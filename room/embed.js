@@ -90,13 +90,24 @@ MKH.room = (function () {
   /* 12-09 망령 「채팅창을 좀 위로 올리고 보드를 좌우 넓게 쓰는 게 나을 수도」: 넓은 화면에서 웹툴은 탁자일 때 채팅 창을 오른쪽 위에 짧게 띄운다(body.v-wide).
      그 자리를 비워 두려고 채팅 창의 크기를 재서 묶음에 알려 준다(css/room.css 의 .rtop 이 그만큼 물러난다). 옆에 길게 두는 쪽(body.mkh-side)은 이 브라우저에 기억한다. */
   const DOCK_KEY = 'mkh.room.chatside';
+  /* 채팅 창 자리 표(12-09 망령 채팅 자리 예시샷 2 「2느낌은 좋은데 …」): [기억하는 값, 이름, body 에 다는 class]. 탁자 메뉴에서 차례로 바꾼다.
+     기본 = 오른쪽 아래에 작게(웹툴 css/app.css 의 body.v-wide 묶음이 그린다). */
+  const DOCKS = [
+    ['', '오른쪽 아래에 작게', ''],
+    ['top', '위쪽에 짧게', 'mkh-top'],
+    ['1', '옆에 길게', 'mkh-side'],
+  ];
+
+  function dock() {
+    return DOCKS.find(([value]) => value === localStorage.getItem(DOCK_KEY)) || DOCKS[0];
+  }
 
   function applyChatDock() {
-    document.body.classList.toggle('mkh-side', localStorage.getItem(DOCK_KEY) === '1');
+    DOCKS.filter(([, , className]) => className).forEach(([value, , className]) => document.body.classList.toggle(className, dock()[0] === value));
   }
 
   function toggleChatDock() {
-    localStorage.setItem(DOCK_KEY, localStorage.getItem(DOCK_KEY) === '1' ? '0' : '1');
+    localStorage.setItem(DOCK_KEY, DOCKS[(DOCKS.indexOf(dock()) + 1) % DOCKS.length][0]);
     applyChatDock();
     window.OM_APP.renderScene();
   }
@@ -140,5 +151,5 @@ MKH.room = (function () {
     return shadow.querySelector('.rboard');
   }
 
-  return { mount, redraw, toggleChatDock, sayBox };
+  return { mount, redraw, toggleChatDock, chatDockLabel: () => dock()[1], sayBox };
 })();

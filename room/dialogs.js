@@ -119,7 +119,7 @@ MKH.roomdialogs = (function () {
       button('seatAddOpen', '조사자 불러오기 · 다시 받기') +
       button('seatRemoveOpen', '조사자 내리기') +
       button('setupOpen', '다른 시나리오 펴기') +
-      button('chatDock', '채팅 창 자리 바꾸기 — 위쪽에 짧게 / 옆에 길게') +
+      button('chatDock', '채팅 창 자리: ' + MKH.room.chatDockLabel() + ' — 눌러서 바꾸기') +
       button('sayToggle', MKH.host.sayOn() ? '판 양옆 대사창(스탠딩) 끄기' : '판 양옆 대사창(스탠딩) 켜기') +
       button('soundToggle', MKH.tablesound.muted() ? '효과음 켜기' : '효과음 끄기') +
       button('motionCycle', '움직임: ' + MKH.tablefx.motionLabel() + ' — 눌러서 바꾸기') +
