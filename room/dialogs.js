@@ -35,11 +35,18 @@ MKH.roomdialogs = (function () {
     return frame(cardOf(code).name, MKH.cardview.render(cardOf(code), {}));
   }
 
-  /* 카드에 적힌 글(팀 번역이 있으면 그것). 동작 창의 그림 옆에 읽기 좋게 풀어 둔다. */
-  function cardText(code) {
+  /* 카드에 적힌 글(팀 번역이 있으면 그것). 동작 창의 그림 옆에 읽기 좋게 풀어 둔다.
+     12-09 망령 「공개 안된 곳 효과는 왜 뜨는 거임? 그리고 왜 영문이야?」:
+     side 가 'back' 이면 뒷면 글만 준다(공개 전 장소 — 앞면 효과를 미리 보이지 않는다).
+     조우 카드 본문은 한국어 자료가 거의 없어 영어였다 — 한글이 없는 글은 내주지 않는다(카드 그림이 한국어판이라 그림을 크게 보면 된다). 팀 번역을 적어 두면 그것이 뜬다. */
+  const HANGUL = /[가-힣]/;
+
+  function cardText(code, side) {
     const card = cardOf(code);
-    const translation = MKH.store.get('translations', code);
-    return (translation && translation.text) || card.text || '';
+    const translation = MKH.store.get('translations', code) || {};
+    const field = side === 'back' ? 'back_text' : 'text';
+    const text = translation[field] || card[field] || '';
+    return HANGUL.test(text) ? text : '';
   }
 
   /* 이 카드의 자동화 구문(구문 DB — js/auto.js). 탁자가 이 줄대로 움직인다는 것을 보여 준다. */
@@ -58,9 +65,9 @@ MKH.roomdialogs = (function () {
   /* 카드 한 장과 그 카드로 할 수 있는 동작들 — 장소 · 적 · 손 · 플레이 영역 카드가 같이 쓰는 창.
      12-09 망령 「적 클릭했을 때 디자인도 좀 개선하고」: 왼쪽에 큰 카드, 오른쪽에 수치 칸(stats) · 상태(body) · 큰 단추(primary) · 작은 단추(secondary) · 카드 글.
      stats: [[글, 값]], body: 수치 단추 · 딱지 HTML, primary / secondary: [[동작, 글, {id, primary, by, tone}]] */
-  function sheetHtml({ title, code, stats = [], body = '', primary = [], secondary = [], note = '' }) {
+  function sheetHtml({ title, code, stats = [], body = '', primary = [], secondary = [], note = '', textSide = '', artBack = false }) {
     const statBoxes = stats.map(([label, value]) => `<span class="statbox"><small>${escape(label)}</small><b>${escape(value)}</b></span>`).join('');
-    const text = cardText(code);
+    const text = cardText(code, textSide);
     const side =
       (statBoxes ? `<div class="statrow">${statBoxes}</div>` : '') +
       (body ? `<div class="actbody">${body}</div>` : '') +
@@ -69,7 +76,10 @@ MKH.roomdialogs = (function () {
       buttonRow('actsecondary', secondary) +
       (text ? `<div class="acttext">${MKH.text.markup(text)}</div>` : '') +
       autoHtml(code);
-    return frame(title, `<div class="actsheet"><div class="actart">${view().cardHtml(code)}</div><div class="actside">${side}</div></div>`);
+    return frame(
+      title,
+      `<div class="actsheet"><div class="actart">${view().cardHtml(code, { back: artBack })}</div><div class="actside">${side}</div></div>`,
+    );
   }
 
   /* 더미 살펴보기. take = 카드마다 붙는 단추 [동작, 글] (없으면 보기만). */
