@@ -31,8 +31,17 @@ MKH.roomscene = (function () {
     return { enc, agenda: byStage(own, 'agenda'), act: byStage(own, 'act'), aside, start: [] };
   }
 
+  /* SCED 구성 자료(조우 덱 · 따로 둔 카드)가 있는 시나리오인가. 시작 장소가 비어 있어도(장소를 모두 덱에서 놓는 시나리오) 자료가 있으면 그것을 쓴다. */
+  function hasScene(reference) {
+    const scene = MKH.data.sceneOf(reference.code) || { start: [], aside: [], enc: {} };
+    return scene.start.length + scene.aside.length + Object.keys(scene.enc).length > 0;
+  }
+
+  /* 장소가 저절로 놓이는가: SCED 에 시작 자리가 있거나, 구문 DB 에 세팅 줄이 있다. 아니면 목록에 「(배치는 손으로)」. */
   function hasLayout(reference) {
-    return ((MKH.data.sceneOf(reference.code) || {}).start || []).length > 0;
+    return (
+      ((MKH.data.sceneOf(reference.code) || {}).start || []).length > 0 || MKH.auto.setupSteps(reference.code).some((step) => step.op !== 'notice')
+    );
   }
 
   function officialChoice(reference) {
@@ -152,7 +161,7 @@ MKH.roomscene = (function () {
   function officialPick(reference, answers) {
     const own = MKH.data.state.encounter.filter((card) => card.encounter_code === reference.encounter_code && !card.hidden);
     const shared = setCards((MKH.store.get('scenarios', reference.code) || {}).sets || []);
-    const scene = hasLayout(reference) ? MKH.data.sceneOf(reference.code) : sceneFromCards(own, shared);
+    const scene = hasScene(reference) ? MKH.data.sceneOf(reference.code) : sceneFromCards(own, shared);
     const steps = MKH.auto.setupSteps(reference.code, answers);
     return { id: reference.code, name: reference.name, reference, scene, steps, buttons: MKH.auto.sceneButtons(reference.code, answers) };
   }

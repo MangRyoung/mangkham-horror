@@ -110,14 +110,14 @@ def scenario_of(box, box_path, base):
     state_path = os.path.join(base, box.get('LuaScriptState_path') or '')
     memory = load(state_path).get('ml', {}) if os.path.isfile(state_path) else {}
     result = {'enc': {}, 'agenda': [], 'act': [], 'aside': [], 'start': []}
-    reference = ''
+    references = []
     placed = []
     for child, path in children(box, box_path):
         nick = child.get('Nickname') or ''
         notes = notes_of(child, base)
         ids = card_ids(child, path, base)
         if notes.get('type') == 'ScenarioReference':
-            reference = notes.get('id', '')
+            references.append(notes.get('id', ''))
         elif nick == 'Encounter Deck':
             for code in ids:
                 result['enc'][code] = result['enc'].get(code, 0) + 1
@@ -135,7 +135,7 @@ def scenario_of(box, box_path, base):
         else:
             result['aside'].extend(ids)
     result['start'] = grid(placed)
-    return reference, result
+    return [reference for reference in references if reference], result
 
 
 # 12-09 「돌아온 …」 상자의 시나리오는 본편과 같은 참조 카드 번호를 달고 있어, 같은 열쇠에 적으면 본편 배치를 덮어썼다.
@@ -169,8 +169,9 @@ def scan(root, folders, sheets):
                     sides = [notes.get('locationFront') or {}, notes.get('locationBack') or {}]
                     locations[notes['id']] = [[side.get('icons', ''), side.get('connections', '')] for side in sides]
             elif notes.get('type') == 'ScenarioBox':
-                reference, scenario = scenario_of(obj, path, pack_base)
-                if reference:
+                # 참조 카드가 둘인 상자(바위에 새겨져 있나니)는 두 번호 모두에 같은 구성을 적는다.
+                references, scenario = scenario_of(obj, path, pack_base)
+                for reference in references:
                     scenarios[scenario_key(reference, path)] = scenario
     return images, locations, scenarios
 

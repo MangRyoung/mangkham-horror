@@ -63,8 +63,11 @@ MKH.data = (function () {
     return (state.sced && state.sced.scen[referenceCode]) || null;
   }
 
+  /* TTS(SCED) 자료는 양면 카드를 번호 하나(10593)로 적고 ArkhamDB 는 면마다(10593a · 10593b) 적는다 — 번호가 없으면 앞면(a)을 찾는다. */
+  const FRONT_SIDE = 'a';
+
   function card(code) {
-    return state.byCode.get(code) || MKH.store.customCard(code) || null;
+    return state.byCode.get(code) || state.byCode.get(code + FRONT_SIDE) || MKH.store.customCard(code) || null;
   }
 
   function nameOf(table, code) {

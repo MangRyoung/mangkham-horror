@@ -486,8 +486,69 @@ MKH.tablestate = (function () {
     });
   }
 
+  /* 주요사건 · 주요목적 빼기: 적힌 카드를 그 줄에서 게임 밖으로 뺀다(날짜에 따라 안 쓰는 판본 등). */
+  function stepDropThread(table, step) {
+    step.codes.forEach((code) => takeFromThread(table, step.thread, code));
+  }
+
+  /* 판 치우기: 판의 장소를 모두 따로 둔 카드로 보내고, 판에 있던 적은 조우 버린 더미로 보낸다(지역을 옮겨 가는 시나리오). 조사자는 판 밖으로. */
+  function stepClearBoard(table) {
+    table.aside.push(...table.places.map((place) => place.code));
+    table.enc.discard.push(...table.enemies.map((enemy) => enemy.code));
+    table.places = [];
+    table.enemies = [];
+    seatList(table).forEach((seat) => (seat.at = ''));
+    log(table, '판을 치웠어요 — 장소는 따로 둔 카드로, 적은 조우 버린 더미로 갔어요.');
+  }
+
+  /* 게임에서 빼기: 조우 덱 · 버린 더미 · 판 위의 적 가운데 적힌 카드를 모두 없앤다(따로 둔 카드는 건드리지 않는다). */
+  function stepPurge(table, step) {
+    const stays = (code) => !step.codes.includes(code);
+    table.enc.deck = table.enc.deck.filter(stays);
+    table.enc.discard = table.enc.discard.filter(stays);
+    table.enemies = table.enemies.filter((enemy) => stays(enemy.code));
+  }
+
+  /* 따로 둔 카드에서 조우 덱에 섞기: 따로 둔 카드에 있는 것만 꺼내 섞는다(여러 번 눌러도 늘어나지 않는다). */
+  function stepAsideIntoDeck(table, step) {
+    const taken = step.codes.filter((code) => takeAside(table, code));
+    table.enc.deck = shuffle(table.enc.deck.concat(taken));
+  }
+
+  /* 주머니 최소: 주머니에 그 토큰이 n개가 되도록 모자란 만큼 넣는다. */
+  function stepBagAtLeast(table, step) {
+    const have = table.bag.filter((token) => token === step.token).length;
+    table.bag.push(...Array.from({ length: Math.max(0, step.count - have) }, () => step.token));
+  }
+
+  /* 더미에서 장소에 놓기: 적힌 장소 중 판에 있는 곳마다 더미 맨 위 카드를 한 장씩 놓는다(판에서는 적처럼 다룬다). */
+  function stepPileSpread(table, step) {
+    const pile = pileOf(table, step.name);
+    placesWith(table, step.codes).forEach((place) => {
+      const code = pile.shift();
+      if (code) {
+        table.enemies.push({ uid: nextUid(table), code, damage: 0, exhausted: false, at: place.uid, engaged: '', clues: 0 });
+      }
+    });
+  }
+
+  /* 주요사건 파멸: 적힌 수만큼(「+인원」이면 조사자 수만큼) 얹는다. */
+  function stepAgendaDoom(table, step) {
+    table.agenda.doom = Math.max(0, table.agenda.doom + (step.perInvestigator ? table.order.length : step.by));
+  }
+
   /* 세팅 동작 표: 구문의 동작 이름 → 실행 함수. */
   const SETUP_STEPS = {
+    clearBoard: stepClearBoard,
+    purge: stepPurge,
+    seatCluesClear: (table) => seatList(table).forEach((seat) => (seat.clues = 0)),
+    asideIntoDeck: stepAsideIntoDeck,
+    bagAtLeast: stepBagAtLeast,
+    pileSpread: stepPileSpread,
+    deckToPile: (table, step) => pileOf(table, step.name).push(...table.enc.deck.splice(0, step.count)),
+    addAside: (table, step) => table.aside.push(...step.codes),
+    dropThread: stepDropThread,
+    agendaDoom: stepAgendaDoom,
     counterBy: stepCounterBy,
     pileDraw: stepPileDraw,
     pileIntoDeck: stepPileIntoDeck,

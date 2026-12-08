@@ -143,6 +143,18 @@ MKH.auto = (function () {
     [/^세팅: 장소 파멸 (\S+) ([+-]\d+)$/, 'step', (found) => ({ op: 'placeDoom', codes: found[1].split('|'), by: Number(found[2]) })],
     [/^세팅: 따로 두기 (\S+)$/, 'step', (found) => ({ op: 'setAside', codes: found[1].split('|') })],
     [/^세팅: 조우 덱 버린 더미와 섞기$/, 'step', () => ({ op: 'reshuffle' })],
+    [/^세팅: 따로 둔 카드에 더하기 (\S+)$/, 'step', (found) => ({ op: 'addAside', codes: found[1].split('|') })],
+    [/^세팅: 주요사건 빼기 (\S+)$/, 'step', (found) => ({ op: 'dropThread', thread: 'agenda', codes: found[1].split('|') })],
+    [/^세팅: 주요목적 빼기 (\S+)$/, 'step', (found) => ({ op: 'dropThread', thread: 'act', codes: found[1].split('|') })],
+    [/^세팅: 주요사건 파멸 \+인원$/, 'step', () => ({ op: 'agendaDoom', perInvestigator: true })],
+    [/^세팅: 주요사건 파멸 ([+-]\d+)$/, 'step', (found) => ({ op: 'agendaDoom', by: Number(found[1]) })],
+    [/^세팅: 판 치우기$/, 'step', () => ({ op: 'clearBoard' })],
+    [/^세팅: 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purge', codes: found[1].split('|') })],
+    [/^세팅: 조사자 단서 비우기$/, 'step', () => ({ op: 'seatCluesClear' })],
+    [/^세팅: 따로 둔 카드에서 조우 덱에 섞기 (\S+)$/, 'step', (found) => ({ op: 'asideIntoDeck', codes: found[1].split('|') })],
+    [/^세팅: 주머니 최소 (\S+) (\d+)$/, 'step', (found) => ({ op: 'bagAtLeast', token: found[1], count: Number(found[2]) })],
+    [/^세팅: 더미 (\S+)에서 장소에 놓기 @ (\S+)$/, 'step', (found) => ({ op: 'pileSpread', name: found[1], codes: found[2].split('|') })],
+    [/^세팅: 더미 (\S+)에 조우 덱 (\d+)$/, 'step', (found) => ({ op: 'deckToPile', name: found[1], count: Number(found[2]) })],
     [/^세팅: 주요목적 다음$/, 'step', () => ({ op: 'advanceThread', thread: 'act' })],
     [/^세팅: 주요사건 다음$/, 'step', () => ({ op: 'advanceThread', thread: 'agenda' })],
     [/^세팅: 조우 덱에 섞기 (\S+)$/, 'step', (found) => ({ op: 'intoDeck', codes: found[1].split('|') })],
@@ -189,7 +201,7 @@ MKH.auto = (function () {
     return { kind: 'unknown', line };
   }
 
-  /* 줄 앞의 「[질문=답] 」은 조건: 그 질문에 그 답을 골랐을 때만 하는 일이다. */
+  /* 줄 앞의 「[질문=답] 」은 조건: 그 질문에 그 답을 골랐을 때만 하는 일이다. 답을 「|」로 이으면 그중 하나일 때. */
   function parse(line) {
     const found = line.match(/^\[(\S+?)=([^\]]+)\] (.+)$/);
     return found ? Object.assign(parsePlain(found[3]), { line, when: { key: found[1], answer: found[2] } }) : parsePlain(line);
@@ -267,7 +279,7 @@ MKH.auto = (function () {
   /* answers = { 질문: 고른 답 } — 안 고른 질문은 첫 답으로 친다. 조건이 붙은 줄은 답이 맞을 때만 남긴다. */
   function answered(referenceCode, answers) {
     const chosen = (key) => answers[key] || (questions(referenceCode).find((ask) => ask.key === key) || { answers: [] }).answers[0];
-    return (effect) => !effect.when || chosen(effect.when.key) === effect.when.answer;
+    return (effect) => !effect.when || effect.when.answer.split('|').includes(chosen(effect.when.key));
   }
 
   function setupSteps(referenceCode, answers = {}) {

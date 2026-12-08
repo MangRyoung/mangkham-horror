@@ -265,15 +265,16 @@ def number_piles(lines):
 
 
 def scenario_box(downloads, box_path):
-    """시나리오 상자 하나: 참조 카드 번호와 구문 줄들."""
+    """시나리오 상자 하나: 참조 카드 번호들과 구문 줄들. 참조 카드가 둘인 상자(바위에 새겨져 있나니)는 두 번호 모두에 같은 줄을 적는다."""
     folder = box_path[:-5]
-    reference = ''
+    references = []
     lines = []
     for path, obj in walk(folder):
         notes = notes_of(obj, path)
-        if notes.get('type') == 'ScenarioReference' and not reference:
-            reference = str(notes.get('id') or '')
-            lines += reference_lines(notes)
+        if notes.get('type') == 'ScenarioReference' and notes.get('id'):
+            if not references:
+                lines += reference_lines(notes)
+            references.append(str(notes['id']))
         lines += [line for line in [pile_line(obj, path)] if line]
         for name in REQUIRE.findall(script_of(obj, path)):
             if name.startswith('DifficultySelectors/'):
@@ -284,7 +285,7 @@ def scenario_box(downloads, box_path):
     for line in lines:
         if line not in unique:
             unique.append(line)
-    return reference, number_piles(unique)
+    return references, number_piles(unique)
 
 
 def inherited_selector(downloads, box_path):
@@ -323,12 +324,13 @@ def build_scenarios(downloads):
             continue
         if notes_of(obj, path).get('type') != 'ScenarioBox' or not os.path.isdir(path[:-5]):
             continue
-        reference, lines = scenario_box(downloads, path)
-        if reference and not any(line.startswith('주머니') for line in lines):
+        references, lines = scenario_box(downloads, path)
+        if references and not any(line.startswith('주머니') for line in lines):
             lines += inherited_selector(downloads, path)
-        key = (RETURN_KEY if RETURN_FOLDER in path else '') + reference
-        if reference and lines and key not in scenarios:
-            scenarios[key] = lines
+        for reference in references:
+            key = (RETURN_KEY if RETURN_FOLDER in path else '') + reference
+            if lines and key not in scenarios:
+                scenarios[key] = list(lines)
     return scenarios
 
 
