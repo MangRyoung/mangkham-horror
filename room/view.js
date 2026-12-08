@@ -404,7 +404,8 @@ MKH.tableview = (function () {
         `<button class="ctl" data-do="cardToken" data-id="${id}" data-by="-1" title="토큰 −1">−</button><b title="토큰(탄약 · 충전 · 피해)">${item.tokens || 0}</b>` +
         `<button class="ctl" data-do="cardToken" data-id="${id}" data-by="1" title="토큰 +1">+</button></div>`
       : '';
-    return `<div class="bcard${item.exhausted ? ' exhausted' : ''}">${cardHtml(item.code, { action: 'zoneCard', id, tilt: item.exhausted })}${controls}</div>`;
+    const sealed = (item.sealed || []).length ? `<div class="sealed" title="봉인한 토큰">${item.sealed.map(tokenChip).join('')}</div>` : '';
+    return `<div class="bcard${item.exhausted ? ' exhausted' : ''}">${cardHtml(item.code, { action: 'zoneCard', id, tilt: item.exhausted })}${sealed}${controls}</div>`;
   }
 
   function slotBoxHtml(name, limit, items, used, canAct) {

@@ -211,16 +211,23 @@ MKH.table = (function () {
   function openZoneCard(id) {
     const [zone, uid] = id.split(':');
     const item = rules().zoneItem(shownSeat(table()), zone, uid);
+    const sealed = (item.sealed || []).map(
+      (token, index) =>
+        `<button class="ghost mini" data-do="cardRelease" data-id="${index}" title="봉인 풀기">${view().tokenChip(token)} 풀기</button>`,
+    );
+    const canSeal = rules().sealable(table(), item).length > 0;
     ui.focus = { reopen: () => openZoneCard(id), zone, uid };
     openDialog('sheet', {
       title: cardOf(item.code).name,
       code: item.code,
-      body: view().counter('cardToken', item.tokens || 0, '토큰(탄약 · 충전 · 피해)', 0, id),
+      body:
+        view().counter('cardToken', item.tokens || 0, '토큰(탄약 · 충전 · 피해)', 0, id) +
+        (sealed.length ? `<div class="bar"><small>봉인한 토큰</small>${sealed.join('')}</div>` : ''),
       primary: [['cardExhaust', item.exhausted ? '준비시키기' : '소진시키기(사용)', { primary: true, id }]],
       secondary: [
         ['zoneReturn', '손으로 되돌리기'],
         ['zoneDiscard', '버리기'],
-      ],
+      ].concat(canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : []),
     });
   }
 
@@ -420,6 +427,11 @@ MKH.table = (function () {
     return rules().placeOf(next, ui.focus.uid);
   }
 
+  /* 동작 창에 떠 있는 플레이 · 위협 영역의 카드. */
+  function focusItem(next) {
+    return rules().zoneItem(shownSeat(next), ui.focus.zone, ui.focus.uid);
+  }
+
   /* 플레이 · 위협 영역의 카드 하나. id = '영역:uid' (카드 위 단추와 동작 창이 같은 꼴로 알린다). */
   function itemOf(next, id) {
     const [zone, uid] = id.split(':');
@@ -443,19 +455,23 @@ MKH.table = (function () {
   }
 
   /* 더미에서 뽑은 카드는 「따로 둔 카드」로 나오므로, 바로 이어서 놓을 자리를 고르게 한다. */
-  function drawPile(name) {
+  function drawPile(name, how = 'drawPile') {
     let index = -1;
     change((next) => {
-      index = rules().drawPile(next, name);
+      index = rules()[how](next, ...(how === 'explorePile' ? [actor(next)] : []), name);
     });
     if (index >= 0) {
       pickAside(index);
     }
   }
 
+  /* 「탐사」 동작이 붙는 더미의 이름(잊힌 시대의 탐사 덱 — tools/build_auto.py 의 PILE_NAMES 가 붙이는 이름). */
+  const EXPLORE_PILE = '탐사';
+
   /* 더미 창의 동작: 고른 것 → 하는 일. */
   const PILE_DOES = {
     draw: drawPile,
+    explore: (name) => drawPile(name, 'explorePile'),
     shuffle: (name) => change((next) => rules().shufflePile(next, name)),
     look: (name) => openPile('더미 「' + name + '」 (맨 위부터)', table().piles.find((pile) => pile.name === name).codes),
   };
@@ -520,6 +536,7 @@ MKH.table = (function () {
       ui.focus = { pile: data.id };
       choose('더미 「' + data.id + '」', 'pileDo', [
         ['draw', '맨 위 카드 뽑기'],
+        ...(data.id === EXPLORE_PILE ? [['explore', '탐사 — 이어진 장소나 재앙이 나올 때까지 (행동 1)']] : []),
         ['shuffle', '섞기'],
         ['look', '들여다보기'],
       ]);
@@ -616,6 +633,16 @@ MKH.table = (function () {
     cardToken: (data) => change((next) => (itemOf(next, data.id).tokens = step(itemOf(next, data.id).tokens || 0, data.by))),
     seatPip: (data) => changeSeat((seat) => (seat.actions = Number(data.id) < seat.actions ? Number(data.id) : Number(data.id) + 1)),
     zoneReturn: () => changeSeat((seat, next) => rules().leaveZone(next, seat, ui.focus.zone, ui.focus.uid, true)),
+    cardSealOpen: () => {
+      const tokens = rules().sealable(table(), focusItem(table()));
+      choose(
+        '어느 토큰을 봉인할까요?',
+        'cardSeal',
+        tokens.map((token) => [token, view().tokenLabel(token)]),
+      );
+    },
+    cardSeal: (data) => changeSeat((seat, next) => rules().sealToken(next, seat, focusItem(next), data.id)),
+    cardRelease: (data) => changeSeat((seat, next) => rules().releaseToken(next, seat, focusItem(next), Number(data.id))),
     zoneDiscard: () => changeSeat((seat, next) => rules().leaveZone(next, seat, ui.focus.zone, ui.focus.uid, false)),
     deckMenu: () =>
       choose('덱', 'deckDo', [
@@ -654,6 +681,7 @@ MKH.table = (function () {
     'enemyExhaust',
     'cardToken',
     'cardExhaust',
+    'cardRelease',
   ];
 
   /* 창 안의 고르는 딱지(MKH.ui.chips 가 만든 data-…): [dataset 이름, 고른 값을 넣을 곳, 칸 이름, 다시 그릴 창] */

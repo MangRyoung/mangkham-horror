@@ -1424,3 +1424,23 @@ img.gi {
   color: var(--gold, #d8b36a);
   font-size: 10px;
 }
+
+/* 카드 위에 봉인한 혼돈 토큰 */
+.bcard {
+  position: relative;
+}
+.sealed {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: 70%;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.sealed .chaos {
+  width: 22px;
+  height: 22px;
+}

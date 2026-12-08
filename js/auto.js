@@ -12,6 +12,15 @@ MKH.auto = (function () {
     [/^사용: (\S+) (\d+)$/, 'uses', (found) => ({ type: found[1], count: Number(found[2]) })],
     [/^고대 표식: (X|[+-]?\d+)$/, 'elderSign', (found) => ({ modifier: number(found[1]) })],
     [/^손 크기: ([+-]?\d+)$/, 'handSize', (found) => ({ by: Number(found[1]) })],
+    [
+      /^봉인: (\S+)(?: 제외 (\S+))?(?: 최대 (\d+))?$/,
+      'seal',
+      (found) => ({
+        tokens: found[1] === '아무거나' ? null : found[1].split('|'),
+        except: found[2] ? found[2].split('|') : [],
+        max: Number(found[3] || 0),
+      }),
+    ],
     [/^영구$/, 'permanent', () => ({})],
     [/^시작: 플레이 영역$/, 'startsInPlay', () => ({})],
     [/^시작: 손$/, 'startsInHand', () => ({})],
@@ -109,6 +118,11 @@ MKH.auto = (function () {
     return effects('cards', code, 'uses').reduce((sum, use) => sum + (use.count || use.perInvestigator * investigators), 0);
   }
 
+  /* 혼돈 토큰을 봉인하는 카드: { tokens(봉인할 수 있는 것, null 이면 아무거나), except(안 되는 것), max(0 이면 제한 없음) }. 아니면 null. */
+  function seal(code) {
+    return effects('cards', code, 'seal')[0] || null;
+  }
+
   function has(code, kind) {
     return effects('cards', code, kind).length > 0;
   }
@@ -148,5 +162,5 @@ MKH.auto = (function () {
     return found ? investigators + Number(found[1] || 0) : Number(text) || 0;
   }
 
-  return { load, parse, linesOf, startingUses, has, elderSign, bag, tokenModifier, questions, setupSteps, count, assets: () => db.assets };
+  return { load, parse, linesOf, startingUses, seal, has, elderSign, bag, tokenModifier, questions, setupSteps, count, assets: () => db.assets };
 })();

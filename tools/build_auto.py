@@ -45,6 +45,11 @@ PILE_NAMES = {
     'tidal tunnel deck': '조수_터널', 'caverns deck': '동굴', 'woods deck': '숲', 'summit deck': '정상', 'enemy deck': '적',
     'scenario deck': '시나리오', 'reel deck': '필름', 'cthulhu deck': '크툴루',
 }
+# 봉인 카드 스크립트의 토큰 이름 → 우리 토큰 열쇠
+SEAL_TOKENS = {
+    'Skull': 'skull', 'Cultist': 'cultist', 'Tablet': 'tablet', 'Elder Thing': 'elder_thing', 'Auto-fail': 'auto_fail',
+    'Elder Sign': 'elder_sign', 'Bless': 'bless', 'Curse': 'curse', 'Frost': 'frost',
+}
 CARD_FLAGS = {'permanent': '영구', 'startsInPlay': '시작: 플레이 영역', 'startsInHand': '시작: 손'}
 # 탁자가 쓰는 그림: 우리 이름 → SCED 토큰 상자(TokenSource)의 이름. 단서 · 파멸은 한 토큰의 앞 · 뒤.
 TOKEN_SOURCE = 'objects/TokenSource.124381'
@@ -114,7 +119,33 @@ def use_line(use):
     return '사용: %s %d' % (kind, use.get('count') or 0)
 
 
-def card_lines(notes, script):
+def seal_line(source):
+    """봉인 카드의 스크립트(VALID_TOKENS · INVALID_TOKENS · MAX_SEALED)를 「봉인: …」 줄로. 봉인 카드가 아니면 빈 글."""
+    if 'CardsThatSealTokens' not in source:
+        return ''
+    tokens = []
+    for name, table in (('VALID_TOKENS', 'valid'), ('INVALID_TOKENS', 'invalid')):
+        found = re.search(name + r'\s*=\s*\{([^}]*)\}', source)
+        names = re.findall(r'\["([^"]+)"\]', found.group(1)) if found else []
+        tokens.append('|'.join(SEAL_TOKENS[item] for item in names if item in SEAL_TOKENS))
+    limit = re.search(r'MAX_SEALED\s*=\s*(\d+)', source)
+    line = '봉인: ' + (tokens[0] or '아무거나')
+    line += ' 제외 ' + tokens[1] if tokens[1] else ''
+    return line + (' 최대 ' + limit.group(1) if limit else '')
+
+
+def script_lines(sced, name):
+    """카드에 달린 스크립트 하나: 봉인 설정뿐이면 「봉인」 줄만, 그 밖의 동작이 있으면 「스크립트」 줄도(아직 손으로 하는 것)."""
+    path = os.path.join(sced, 'src', name + '.ttslua')
+    source = read(path) if os.path.exists(path) else ''
+    seal = seal_line(source)
+    lines = [seal] if seal else []
+    if not seal or 'function' in source:
+        lines.append('스크립트: %s' % name.split('/')[-1])
+    return lines
+
+
+def card_lines(sced, notes, script):
     lines = [use_line(use) for use in notes.get('uses') or [] if isinstance(use, dict)]
     lines += [line for flag, line in CARD_FLAGS.items() if notes.get(flag)]
     elder = notes.get('elderSignEffect')
@@ -124,7 +155,7 @@ def card_lines(notes, script):
         lines.append('손 크기: %s' % modifier_text(notes['handModifier']))
     for name in REQUIRE.findall(script or ''):
         if name.startswith('playercards/cards/') or name == 'playercards/CardsThatSealTokens':
-            lines.append('스크립트: %s' % name.split('/')[-1])
+            lines += script_lines(sced, name)
     return lines
 
 
@@ -134,7 +165,7 @@ def build_cards(sced):
         obj = load(path)
         notes = notes_of(obj, path)
         code = str(notes.get('id') or '')
-        lines = card_lines(notes, script_of(obj, path)) if code else []
+        lines = card_lines(sced, notes, script_of(obj, path)) if code else []
         if lines:
             cards.setdefault(code, [])
             cards[code] += [line for line in lines if line not in cards[code]]

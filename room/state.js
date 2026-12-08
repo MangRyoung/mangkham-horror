@@ -303,6 +303,28 @@ MKH.tablestate = (function () {
     return table.aside.length - 1;
   }
 
+  /* 탐사(잊힌 시대): 더미 위에서부터, 지금 장소와 이어진 장소이거나 장소가 아닌 카드가 나올 때까지 넘긴다. 넘긴 카드는 더미에 도로 섞는다. 행동 1. */
+  function explorePile(table, seat, name) {
+    const pile = pileOf(table, name);
+    const here = placeOf(table, seat.at);
+    const wanted = ((here && MKH.data.locationLinks(here.code)) || []).flatMap((link) => link.connections);
+    const fits = (code) => {
+      const links = MKH.data.locationLinks(code);
+      return (MKH.data.card(code) || {}).type_code !== 'location' || !links || !wanted.length || links.some((link) => wanted.includes(link.icon));
+    };
+    const index = pile.findIndex(fits);
+    if (index < 0) {
+      log(table, seat.name + ': 탐사 — 맞는 카드가 없어요.');
+      return -1;
+    }
+    const [code] = pile.splice(index, 1);
+    pile.splice(0, pile.length, ...shuffle(pile));
+    spendAction(seat, true);
+    table.aside.push(code);
+    log(table, seat.name + ': 탐사 — ' + index + '장을 넘기고 「' + nameOf(code) + '」을(를) 찾았어요.');
+    return table.aside.length - 1;
+  }
+
   function shufflePile(table, name) {
     const codes = pileOf(table, name);
     codes.splice(0, codes.length, ...shuffle(codes));
@@ -466,8 +488,29 @@ MKH.tablestate = (function () {
   function leaveZone(table, seat, zone, uid, toHand) {
     const index = seat[zone].findIndex((item) => item.uid === uid);
     const [item] = seat[zone].splice(index, 1);
+    table.bag.push(...(item.sealed || []));
     seat[toHand ? 'hand' : 'discard'].push(item.code);
     log(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) ' + (toHand ? '손으로 되돌렸어요.' : '버렸어요.'));
+  }
+
+  /* ── 봉인(구문 「봉인: …」): 주머니의 토큰을 카드 위에 올려 둔다. 카드가 플레이 영역을 떠나면 주머니로 돌아간다. ── */
+  function sealable(table, item) {
+    const rule = MKH.auto.seal(item.code);
+    const full = !rule || (rule.max && (item.sealed || []).length >= rule.max);
+    const allowed = (token) => (rule.tokens ? rule.tokens.includes(token) : !rule.except.includes(token));
+    return full ? [] : Array.from(new Set(table.bag.filter(allowed)));
+  }
+
+  function sealToken(table, seat, item, token) {
+    table.bag.splice(table.bag.indexOf(token), 1);
+    item.sealed = (item.sealed || []).concat(token);
+    log(table, seat.name + ': 「' + nameOf(item.code) + '」에 토큰을 봉인했어요.');
+  }
+
+  function releaseToken(table, seat, item, index) {
+    const [token] = item.sealed.splice(index, 1);
+    table.bag.push(token);
+    log(table, seat.name + ': 「' + nameOf(item.code) + '」의 봉인을 풀어 토큰을 주머니에 넣었어요.');
   }
 
   /* 덱 · 버린 더미에서 한 장을 손으로(찾기 효과용). */
@@ -901,6 +944,10 @@ MKH.tablestate = (function () {
     toggleReveal,
     removePlace,
     drawPile,
+    explorePile,
+    sealable,
+    sealToken,
+    releaseToken,
     shufflePile,
     revealUnder,
     moveEnemyRandom,
