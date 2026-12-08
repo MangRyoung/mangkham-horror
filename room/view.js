@@ -148,6 +148,16 @@ MKH.tableview = (function () {
     );
   }
 
+  /* 시나리오가 따로 쌓아 둔 더미들(지하묘지 덱 · 사교도 덱 …). 누르면 뽑기 · 섞기 · 보기를 고른다. 더미가 없으면 칸도 없다. */
+  function pilesHtml(table) {
+    const piles = Object.entries(table.piles || {}).filter(([, codes]) => codes.length);
+    if (!piles.length) {
+      return '';
+    }
+    const backs = piles.map(([name, codes]) => backHtml(name, codes.length, 'pileMenu', name)).join('');
+    return `<div class="bpanel"><div class="bhead"><b>더미</b></div><div class="piles">${backs}</div></div>`;
+  }
+
   /* 주머니에 든 토큰을 종류별로 세어 보여 준다. */
   function bagSummary(table) {
     const counts = new Map();
@@ -170,7 +180,7 @@ MKH.tableview = (function () {
   function topHtml(table) {
     return (
       `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}</div>` +
-      `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${bagHtml(table)}</div></section>`
+      `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${pilesHtml(table)}${bagHtml(table)}</div></section>`
     );
   }
 

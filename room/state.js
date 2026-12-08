@@ -4,7 +4,7 @@
    12-09 망령 「판정 굴리기, 커밋, 업킵 처리, 전투 등등 어느 정도는 자동화하되 손으로도 할 수 있게」: 모든 수치는 화면에서 손으로도 고친다.
    탁자 하나의 모양(웹툴 방의 battle.mkh 에 그대로 담긴다):
      { name, scen(시나리오 — 진행 기록의 열쇠), ref(참조 카드), difficulty, round, phase, seq, bag[], drawn[],
-       agenda{codes,at,doom}, act{codes,at}, enc{deck,discard,shown}, aside[], victory[],
+       agenda{codes,at,doom}, act{codes,at}, enc{deck,discard,shown}, aside[], piles{이름:[맨 위부터]}?, victory[],
        places[{uid,code,row,col,revealed,clues,doom,under?}], enemies[{uid,code,damage,exhausted,at,engaged,doom?,clues?}],
        seats{<자리>:{id,code,name,portrait,deck,hand,discard,play,threat,resources,damage,horror,clues,actions,at,done}}, order[], active, test, log[] } */
 MKH.tablestate = (function () {
@@ -149,6 +149,7 @@ MKH.tablestate = (function () {
     if (index >= 0) {
       table.aside.splice(index, 1);
     }
+    return index >= 0;
   }
 
   function placesWith(table, codes) {
@@ -245,6 +246,57 @@ MKH.tablestate = (function () {
     });
   }
 
+  /* ── 더미: 시나리오가 따로 쌓아 두고 차례로 뽑는 카드들(지하묘지 덱 · 사교도 덱 · 탐사 덱 …). table.piles = { 이름: [맨 위부터] } ──
+     12-09 「운명의 실타래 · 지하묘지처럼 덱을 차례로 뽑는 것」을 구문으로 적을 수 있게. */
+  function pileOf(table, name) {
+    table.piles = table.piles || {};
+    table.piles[name] = table.piles[name] || [];
+    return table.piles[name];
+  }
+
+  /* 더미 만들기: 적힌 카드 중 따로 둔 카드에 있는 것을 꺼내 쌓는다(「차례대로」가 없으면 섞는다). */
+  function stepPile(table, step) {
+    const taken = step.codes.filter((code) => takeAside(table, code));
+    pileOf(table, step.name).push(...(step.ordered ? taken : shuffle(taken)));
+  }
+
+  /* 더미 밑 n장과 섞기: 더미의 맨 밑 n장에 적힌 카드를 섞어 다시 맨 밑에 둔다. */
+  function stepPileBottom(table, step) {
+    const pile = pileOf(table, step.name);
+    step.codes.forEach((code) => takeAside(table, code));
+    const tail = pile.splice(Math.max(0, pile.length - step.count));
+    pile.push(...shuffle(tail.concat(step.codes)));
+  }
+
+  /* 더미에서 놓기: 더미 맨 위 카드를 그 칸에 장소로 놓는다. */
+  function stepPilePlace(table, step) {
+    const code = pileOf(table, step.name).shift();
+    if (code) {
+      table.places.push(newPlace(table, code, step.row, step.col));
+    }
+  }
+
+  /* 더미 빼기: 더미 맨 위 n장을 게임에서 뺀다. */
+  function stepPileDrop(table, step) {
+    pileOf(table, step.name).splice(0, step.count);
+  }
+
+  /* 더미 맨 위 카드를 뽑아 「따로 둔 카드」로 꺼낸다(거기서 판에 놓는다). 뽑은 카드의 자리를 돌려준다. */
+  function drawPile(table, name) {
+    const code = pileOf(table, name).shift();
+    if (!code) {
+      return -1;
+    }
+    table.aside.push(code);
+    log(table, '더미 「' + name + '」에서 「' + nameOf(code) + '」을(를) 뽑았어요.');
+    return table.aside.length - 1;
+  }
+
+  function shufflePile(table, name) {
+    table.piles[name] = shuffle(pileOf(table, name));
+    log(table, '더미 「' + name + '」을(를) 섞었어요.');
+  }
+
   /* 세팅 동작 표: 구문의 동작 이름 → 실행 함수. */
   const SETUP_STEPS = {
     place: stepPlace,
@@ -255,6 +307,10 @@ MKH.tablestate = (function () {
     dropAside: stepDropAside,
     startEnemies: stepStartEnemies,
     notice: stepNotice,
+    pile: stepPile,
+    pileBottom: stepPileBottom,
+    pilePlace: stepPilePlace,
+    pileDrop: stepPileDrop,
     intoDeck: stepIntoDeck,
     seatClues: stepSeatClues,
     toVictory: stepToVictory,
@@ -832,6 +888,8 @@ MKH.tablestate = (function () {
     placeOf,
     toggleReveal,
     removePlace,
+    drawPile,
+    shufflePile,
     revealUnder,
     moveEnemyRandom,
     moveSeat,

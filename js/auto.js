@@ -27,6 +27,22 @@ MKH.auto = (function () {
       'step',
       (found) => ({ op: 'place', codes: found[1].split('|'), row: Number(found[2]), col: Number(found[3]), dropRest: Boolean(found[4]) }),
     ],
+    [
+      /^세팅: 더미 (\S+): (\S+)( 차례대로)?$/,
+      'step',
+      (found) => ({ op: 'pile', name: found[1], codes: found[2].split('|'), ordered: Boolean(found[3]) }),
+    ],
+    [
+      /^세팅: 더미 (\S+) 밑 (\d+)장과 섞기: (\S+)$/,
+      'step',
+      (found) => ({ op: 'pileBottom', name: found[1], count: Number(found[2]), codes: found[3].split('|') }),
+    ],
+    [
+      /^세팅: 더미 (\S+)에서 놓기 @ (\d+),(\d+)$/,
+      'step',
+      (found) => ({ op: 'pilePlace', name: found[1], row: Number(found[2]), col: Number(found[3]) }),
+    ],
+    [/^세팅: 더미 (\S+) 빼기 (\d+)$/, 'step', (found) => ({ op: 'pileDrop', name: found[1], count: Number(found[2]) })],
     [/^세팅: 조우 덱에 섞기 (\S+)$/, 'step', (found) => ({ op: 'intoDeck', codes: found[1].split('|') })],
     [/^세팅: 조사자 단서 (\d+)$/, 'step', (found) => ({ op: 'seatClues', count: Number(found[1]) })],
     [/^세팅: 승점 더미 (\S+)$/, 'step', (found) => ({ op: 'toVictory', codes: found[1].split('|') })],

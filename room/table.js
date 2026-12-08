@@ -442,6 +442,24 @@ MKH.table = (function () {
     }
   }
 
+  /* 더미에서 뽑은 카드는 「따로 둔 카드」로 나오므로, 바로 이어서 놓을 자리를 고르게 한다. */
+  function drawPile(name) {
+    let index = -1;
+    change((next) => {
+      index = rules().drawPile(next, name);
+    });
+    if (index >= 0) {
+      pickAside(index);
+    }
+  }
+
+  /* 더미 창의 동작: 고른 것 → 하는 일. */
+  const PILE_DOES = {
+    draw: drawPile,
+    shuffle: (name) => change((next) => rules().shufflePile(next, name)),
+    look: (name) => openPile('더미 「' + name + '」 (맨 위부터)', table().piles[name]),
+  };
+
   /* 동작 표: data-do → (data = 눌린 것의 dataset). 표에 없는 동작은 무시한다. */
   const ACTIONS = {
     zoom: (data) => openDialog('zoom', { code: data.id }),
@@ -498,6 +516,15 @@ MKH.table = (function () {
     encounterAll: () => change((next) => rules().drawEncounterForAll(next) || says().shown(next)),
     shownCard: (data) => openShownCard(Number(data.id)),
     shownThreat: () => change((next) => rules().shownToThreat(next, ui.focus.index)),
+    pileMenu: (data) => {
+      ui.focus = { pile: data.id };
+      choose('더미 「' + data.id + '」', 'pileDo', [
+        ['draw', '맨 위 카드 뽑기'],
+        ['shuffle', '섞기'],
+        ['look', '들여다보기'],
+      ]);
+    },
+    pileDo: (data) => PILE_DOES[data.id](ui.focus.pile),
     encounterMenu: () =>
       choose('조우 덱', 'encounterDo', [
         ['discard', '버린 더미 보기'],

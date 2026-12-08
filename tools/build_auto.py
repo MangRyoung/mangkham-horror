@@ -35,6 +35,16 @@ USE_TYPES = {
     'Evidence': '증거', 'Time': '시간', 'Durability': '내구', 'Lock': '자물쇠', 'Whistle': '휘슬', 'Ticket': '표', 'Leyline': '지맥',
 }
 # 카드 메타자료의 참 / 거짓 칸 → 구문 줄
+# 「더미」가 되는 TTS 덱: 오브젝트 종류, 건너뛸 이름(조우 덱 · 주요사건 · 주요목적 · 준비 안내), 이름 → 한국어
+DECK_OBJECTS = ('Deck', 'DeckCustom')
+PILE_SKIP = re.compile(r'encounter|agenda|act deck|setup|addition|helper|instruction|choose', re.I)
+PILE_NAMES = {
+    'exploration deck': '탐사', 'catacombs deck': '지하묘지', 'cultist deck': '사교도', 'unknown places deck': '미지의_장소',
+    'leads deck': '단서_추적', 'otherworld deck': '이계', 'prisoner deck': '죄수', 'possibilities deck': '가능성',
+    'deck of possibilities': '가능성', 'scanning deck': '탐지',
+    'tidal tunnel deck': '조수_터널', 'caverns deck': '동굴', 'woods deck': '숲', 'summit deck': '정상', 'enemy deck': '적',
+    'scenario deck': '시나리오', 'reel deck': '필름', 'cthulhu deck': '크툴루',
+}
 CARD_FLAGS = {'permanent': '영구', 'startsInPlay': '시작: 플레이 영역', 'startsInHand': '시작: 손'}
 # 탁자가 쓰는 그림: 우리 이름 → SCED 토큰 상자(TokenSource)의 이름. 단서 · 파멸은 한 토큰의 앞 · 뒤.
 TOKEN_SOURCE = 'objects/TokenSource.124381'
@@ -165,6 +175,28 @@ def walk(folder):
             continue
 
 
+def deck_cards(obj, json_path):
+    """덱 오브젝트에 든 카드 번호들(맨 위부터)."""
+    codes = []
+    for name in obj.get('ContainedObjects_order') or []:
+        card_path = os.path.join(json_path[:-5], name + '.json')
+        if os.path.exists(card_path):
+            code = str(notes_of(load(card_path), card_path).get('id') or '')
+            if code:
+                codes.append(code)
+    return codes
+
+
+def pile_line(obj, json_path):
+    """이름 붙은 덱(조우 덱 · 주요사건 · 주요목적 말고)은 탁자의 「더미」가 된다: 「세팅: 더미 <이름>: <카드들>」. 아니면 빈 글."""
+    nickname = (obj.get('Nickname') or '').strip()
+    if obj.get('Name') not in DECK_OBJECTS or 'deck' not in nickname.lower() or PILE_SKIP.search(nickname):
+        return ''
+    codes = deck_cards(obj, json_path)
+    name = PILE_NAMES.get(nickname.lower(), nickname.replace(' ', '_'))
+    return '세팅: 더미 %s: %s' % (name, '|'.join(codes)) if codes else ''
+
+
 def scenario_box(downloads, box_path):
     """시나리오 상자 하나: 참조 카드 번호와 구문 줄들."""
     folder = box_path[:-5]
@@ -175,6 +207,7 @@ def scenario_box(downloads, box_path):
         if notes.get('type') == 'ScenarioReference' and not reference:
             reference = str(notes.get('id') or '')
             lines += reference_lines(notes)
+        lines += [line for line in [pile_line(obj, path)] if line]
         for name in REQUIRE.findall(script_of(obj, path)):
             if name.startswith('DifficultySelectors/'):
                 lines += selector_lines(downloads, name)
@@ -226,12 +259,18 @@ def build_scenarios(downloads):
     return scenarios
 
 
+# 손으로 더미를 적은 시나리오는 TTS 에서 읽은 더미 줄을 버린다(손으로 적은 것이 우선).
+PILE_PREFIX = '세팅: 더미'
+
+
 def merge_manual(out):
     """손으로 보탠 구문 줄(tools/auto_manual.json)을 얹는다 — SCED 의 도우미 스크립트를 구문으로 옮겨 적은 것들."""
     manual = load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'auto_manual.json'))
     for bucket in ('cards', 'scen'):
         for code, lines in manual.get(bucket, {}).items():
             kept = out[bucket].setdefault(code, [])
+            if any(line.split('] ')[-1].startswith(PILE_PREFIX) for line in lines):
+                kept[:] = [line for line in kept if not line.startswith(PILE_PREFIX)]
             kept += [line for line in lines if line not in kept]
 
 
