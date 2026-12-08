@@ -2056,3 +2056,35 @@ img.gi {
   justify-content: center;
   white-space: nowrap;
 }
+/* 단서 지불 창. */
+.paylist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.payrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.payname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paysum {
+  margin: 10px 0;
+  font-size: 14px;
+}
+.paysum.ok b {
+  color: #8fe0a0;
+}
+.paysum.short {
+  color: #f0957c;
+}

@@ -127,6 +127,34 @@ MKH.roomdialogs = (function () {
     );
   }
 
+  /* 단서 지불 창: 조사자마다 가진 단서와 낼 수(− + · 적기), 아래에 합계 / 필요. 12-09 망령 「단서 지불 버튼 만들어서 ui 띄워야지」. */
+  function payHtml({ table, pay }) {
+    const need = rules().actNeed(table);
+    const already = table.act.clues || 0;
+    const total = Object.values(pay).reduce((sum, count) => sum + count, 0);
+    const rows = rules()
+      .seatList(table)
+      .map(
+        (seat) =>
+          `<div class="payrow">${view().faceHtml(seat)}<b class="payname">${escape(seat.name)}</b><span class="hint">가진 단서 ${seat.clues}</span>` +
+          `<span class="count"><button class="ghost mini" data-do="payBy" data-id="${escape(seat.id)}" data-by="-1">−</button>` +
+          `<b>${view().numberInput('payBy', pay[seat.id] || 0, seat.id)}</b>` +
+          `<button class="ghost mini" data-do="payBy" data-id="${escape(seat.id)}" data-by="1">+</button></span></div>`,
+      );
+    const enough = !need || already + total >= need;
+    return frame(
+      '단서 지불 — ' + cardOf(table.act.codes[table.act.at]).name,
+      `<div class="paylist">${rows.join('')}</div>` +
+        `<p class="paysum ${enough ? 'ok' : 'short'}">${view().glyph('clue')} 낼 단서 <b>${total}</b> · 이미 낸 것 ${already}` +
+        (need ? ` · 필요 ${need} — ${enough ? '충분해요' : need - already - total + '개 모자라요'}` : '') +
+        '</p>' +
+        buttonRow('actprimary', [
+          ['payGo', '지불', { primary: true, id: 'stay' }],
+          ['payGo', '지불하고 다음 장으로', { primary: enough, id: 'advance' }],
+        ]),
+    );
+  }
+
   function bagHtml({ table }) {
     const rows = MKH.campaign.TOKENS.map(([token]) => {
       const count = table.bag.filter((item) => item === token).length;
@@ -296,6 +324,7 @@ MKH.roomdialogs = (function () {
     sheet: sheetHtml,
     pile: pileHtml,
     choose: chooseHtml,
+    pay: payHtml,
     bag: bagHtml,
     menu: menuHtml,
     setup: setupHtml,

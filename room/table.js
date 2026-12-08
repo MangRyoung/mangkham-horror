@@ -10,7 +10,7 @@ MKH.table = (function () {
   const root = () => MKH.dom.byId('roomTable');
   const cardOf = (code) => MKH.data.card(code) || { name: code, code };
   /* 이 브라우저에서만 쓰는 화면 상태: 매트를 보고 있는 자리 · 빈 칸을 고르는 중인 일 · 창이 다루는 대상. */
-  const ui = { shown: '', pick: null, focus: null, opened: false, bagOpen: false };
+  const ui = { shown: '', pick: null, focus: null, opened: false, bagOpen: false, pay: {} };
 
   function table() {
     return host().table();
@@ -120,6 +120,10 @@ MKH.table = (function () {
   }
 
   /* ── 창을 여는 동작들 ── */
+  function openPay() {
+    openDialog('pay', { table: table(), pay: ui.pay });
+  }
+
   function openPlace(uid) {
     const place = rules().placeOf(table(), uid);
     const card = cardOf(place.code);
@@ -611,6 +615,25 @@ MKH.table = (function () {
       show();
     },
     advance: (data) => change((next) => rules().advance(next, data.id)),
+    actClues: (data) => change((next) => (next.act.clues = step(next.act.clues || 0, data.by))),
+    payOpen: () => {
+      ui.pay = rules().payDefault(table());
+      openPay();
+    },
+    payBy: (data) => {
+      const limit = table().seats[data.id].clues;
+      ui.pay[data.id] = Math.min(limit, step(ui.pay[data.id] || 0, data.by));
+      openPay();
+    },
+    payGo: (data) =>
+      change((next) => {
+        rules().payClues(next, ui.pay);
+        const line = says().lastLog('단서 지불', next);
+        if (data.id === 'advance') {
+          rules().advance(next, 'act');
+        }
+        return line;
+      }),
     agendaDoom: (data) => change((next) => (next.agenda.doom = step(next.agenda.doom, data.by))),
     nextPhase: () => change(nextPhase),
     encounterDraw: () => change(drawEncounter),

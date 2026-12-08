@@ -1335,6 +1335,45 @@ MKH.tablestate = (function () {
   }
 
   /* 주요사건 · 주요목적을 다음 장으로. 주요사건이 넘어가면 그 위의 파멸을 치운다. */
+  /* 주요목적에 필요한 단서(조사자당이면 인원만큼 곱한다). 적히지 않았으면 0. */
+  function actNeed(table) {
+    const card = MKH.data.card(table.act.codes[table.act.at]) || {};
+    return (card.clues || 0) * (card.clues_fixed ? 1 : Math.max(1, table.order.length));
+  }
+
+  /* 12-09 망령 「단서 지불 버튼 만들어서 ui 띄워야지」: 조사자마다 낼 만큼(pay — { 자리 id: 수 })을 덜어 주요목적에 올린다. 가진 것보다 많이는 못 낸다. */
+  function payClues(table, pay) {
+    const parts = [];
+    seatList(table).forEach((seat) => {
+      const paid = Math.min(seat.clues, Math.max(0, pay[seat.id] || 0));
+      if (paid) {
+        seat.clues -= paid;
+        table.act.clues = (table.act.clues || 0) + paid;
+        parts.push(seat.name + ' ' + paid);
+      }
+    });
+    log(
+      table,
+      '단서 지불: ' +
+        (parts.join(' · ') || '없음') +
+        ' — 주요목적에 ' +
+        (table.act.clues || 0) +
+        (actNeed(table) ? ' / ' + actNeed(table) : '') +
+        '.',
+    );
+  }
+
+  /* 지불 창의 처음 값: 모자란 만큼을 차례 순서대로 가진 것에서 채운다. */
+  function payDefault(table) {
+    let left = Math.max(0, actNeed(table) - (table.act.clues || 0));
+    const pay = {};
+    seatList(table).forEach((seat) => {
+      pay[seat.id] = Math.min(seat.clues, left);
+      left -= pay[seat.id];
+    });
+    return pay;
+  }
+
   function advance(table, deckName) {
     const deck = table[deckName];
     if (deck.at < deck.codes.length - 1) {
@@ -1342,6 +1381,7 @@ MKH.tablestate = (function () {
       if (deckName === 'agenda') {
         deck.doom = 0;
       }
+      deck.clues = 0;
       log(table, (deckName === 'agenda' ? '주요사건' : '주요목적') + '이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요.');
     }
   }
@@ -1611,6 +1651,9 @@ MKH.tablestate = (function () {
   return {
     PHASES,
     seatMod,
+    actNeed,
+    payClues,
+    payDefault,
     testOdds,
     seatStat,
     changeSeatMod,

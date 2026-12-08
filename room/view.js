@@ -112,14 +112,15 @@ MKH.tableview = (function () {
       return `<div class="tpanel ${deckName} none"><small>${label}</small><span class="hint">이 시나리오에는 없어요.</span></div>`;
     }
     const card = cardOf(code);
-    const need = (card.clues || 0) * (card.clues_fixed ? 1 : Math.max(1, table.order.length));
+    const need = rules().actNeed(table);
     const held = rules()
       .seatList(table)
       .reduce((sum, seat) => sum + seat.clues, 0);
     const meter =
       deckName === 'agenda'
         ? counter('agendaDoom', rules().totalDoom(table), '파멸', rules().doomLimit(table), '', 'doom') + doomPips(table)
-        : `<span class="count">${glyph('clue')}<small>모은 단서</small><b>${held}${need ? '<i>/' + need + '</i>' : ''}</b></span>`;
+        : counter('actClues', deck.clues || 0, '낸 단서', need, '', 'clue') +
+          `<button class="mini" data-do="payOpen" title="조사자들이 가진 단서를 주요목적에 내요">단서 지불</button><span class="hint">가진 단서 ${held}</span>`;
     const last = deck.at >= deck.codes.length - 1;
     return (
       `<div class="tpanel ${deckName}">${sidewaysHtml(code, 'zoom')}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}</small>` +
@@ -756,6 +757,7 @@ MKH.tableview = (function () {
 
   return {
     tokenLabel,
+    numberInput,
     tokenChip,
     cardHtml,
     counter,
