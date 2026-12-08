@@ -1,6 +1,6 @@
 /* 카드 데이터 읽기와 찾기. data/ 는 tools/build_data.py 가 ArkhamDB 원본에서 만든다. */
 MKH.data = (function () {
-  const state = { meta: null, player: [], encounter: null, byCode: new Map(), tabooOn: false };
+  const state = { meta: null, player: [], encounter: null, sced: null, byCode: new Map(), tabooOn: false };
 
   async function fetchJson(name) {
     const response = await fetch('data/' + name + '.json');
@@ -14,8 +14,16 @@ MKH.data = (function () {
     cards.forEach((card) => state.byCode.set(card.code, card));
   }
 
+  /* SCED(TTS 모드)에서 뽑은 것: 카드 그림 자리 · 장소 연결 기호 · 시나리오 구성. tools/build_sced.py 가 만든다. */
+  async function loadSced() {
+    if (!state.sced) {
+      state.sced = await fetchJson('sced');
+    }
+    return state.sced;
+  }
+
   async function loadBase() {
-    const [meta, player] = await Promise.all([fetchJson('meta'), fetchJson('player')]);
+    const [meta, player] = await Promise.all([fetchJson('meta'), fetchJson('player'), loadSced()]);
     state.meta = meta;
     state.player = player;
     index(player);
@@ -28,6 +36,31 @@ MKH.data = (function () {
       index(state.encounter);
     }
     return state.encounter;
+  }
+
+  /* 카드 그림: 한국어 언어 팩이 있으면 그것, 없으면 영어판. back 은 뒷면(양면 카드의 다른 면).
+     돌려주는 값은 스프라이트 시트의 주소와 칸: { url, columns, rows, index } 또는 null. */
+  function imageOf(code, back) {
+    const sced = state.sced;
+    const spot = sced && (sced.imgKo[code] || sced.img[code]);
+    if (!spot) {
+      return null;
+    }
+    const [faceUrl, backUrl, columns, rows, uniqueBack] = sced.sheets[spot[0]];
+    if (back && !uniqueBack) {
+      return null;
+    }
+    return { url: back ? backUrl : faceUrl, columns, rows, index: spot[1] };
+  }
+
+  /* 장소의 연결 기호: [앞면(공개 전), 뒷면(공개 뒤)] 각각 { icon, connections[] }. 없으면 null. */
+  function locationLinks(code) {
+    const raw = state.sced && state.sced.loc[code];
+    return raw ? raw.map(([icon, connections]) => ({ icon, connections: connections ? connections.split('|') : [] })) : null;
+  }
+
+  function sceneOf(referenceCode) {
+    return (state.sced && state.sced.scen[referenceCode]) || null;
   }
 
   function card(code) {
@@ -62,5 +95,20 @@ MKH.data = (function () {
     return state.player.filter((item) => item.type_code !== 'investigator' && !item.hidden && !item.duplicate_of);
   }
 
-  return { state, loadBase, loadEncounter, card, nameOf, tabooOf, cycleOf, cycles, investigators, deckPool };
+  return {
+    state,
+    loadBase,
+    loadEncounter,
+    loadSced,
+    imageOf,
+    locationLinks,
+    sceneOf,
+    card,
+    nameOf,
+    tabooOf,
+    cycleOf,
+    cycles,
+    investigators,
+    deckPool,
+  };
 })();

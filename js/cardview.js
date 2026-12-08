@@ -194,8 +194,23 @@ MKH.cardview = (function () {
       card.ko_text === false
         ? '<button class="ghost mini" data-translate="' + escape(card.code) + '">' + (translationOf(card) ? '번역 고치기' : '번역 넣기') + '</button>'
         : '';
-    const art = card.custom || options.noArt ? '' : '<button class="ghost mini" data-art="' + escape(card.code) + '">영어 그림</button>';
+    const art =
+      card.custom || options.noArt || MKH.data.imageOf(card.code)
+        ? ''
+        : '<button class="ghost mini" data-art="' + escape(card.code) + '">영어 그림</button>';
     return '<footer><span class="hint">' + escape(pack) + '</span><span class="fbtns">' + translate + art + '</span></footer>';
+  }
+
+  /* 가로로 쓰는 카드 종류. 시트에는 세로 칸에 눕혀 들어 있어 돌려서 보인다. */
+  const SIDEWAYS_TYPES = ['investigator', 'act', 'agenda'];
+
+  /* 카드 그림(한국어 언어 팩 우선). 양면 카드는 두 면을 나란히. 그림 자리가 없으면 빈 글. */
+  function artHtml(card) {
+    if (card.custom || !MKH.data.imageOf(card.code)) {
+      return '';
+    }
+    const faces = MKH.locmap.sprite(card.code) + (MKH.data.imageOf(card.code, true) ? MKH.locmap.sprite(card.code, { back: true }) : '');
+    return '<div class="cardart' + (SIDEWAYS_TYPES.includes(card.type_code) ? ' sidewaysart' : '') + '">' + faces + '</div>';
   }
 
   function portrait(card) {
@@ -224,6 +239,7 @@ MKH.cardview = (function () {
       levelDots(card) +
       '</header>' +
       portrait(card) +
+      (card.portrait ? '' : artHtml(card)) +
       typeLine(card) +
       (isInvestigator ? skillBoxes(card) : statRow(card)) +
       '<div class="txt">' +

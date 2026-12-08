@@ -1,6 +1,6 @@
 /* 탭 바꾸기와 첫 불러오기. 탭 모듈은 init(한 번) · show(탭을 열 때마다) 를 낸다. */
 MKH.app = (function () {
-  const TABS = { sheet: MKH.sheet, team: MKH.team, custom: MKH.custom, dex: MKH.dex, scen: MKH.scenario, table: MKH.table };
+  const TABS = { sheet: MKH.sheet, team: MKH.team, custom: MKH.custom, dex: MKH.dex, scen: MKH.scenario };
   let current = 'sheet';
 
   function status(message) {

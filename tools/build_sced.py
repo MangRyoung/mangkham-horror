@@ -1,0 +1,161 @@
+"""TTS 모드 SCED 의 내려받기 저장소(Chr1Z93/SCED-downloads)에서 ArkhamDB 에 없는 것만 뽑아 data/sced.json 을 만든다.
+
+쓰는 법: python tools/build_sced.py <SCED-downloads 폴더>
+뽑는 것: 장소의 연결 기호, 시나리오 구성(조우 덱 · 주요사건 · 주요목적 · 처음 놓이는 장소와 자리 · 따로 둔 카드),
+카드 그림 자리(스프라이트 시트 주소와 칸 번호) — 영어판과 한국어 언어 팩.
+12-09 망령 「지역별 이미지 카드는 어딨고 뒷면 장소는 어딨고 연결되어 있는 길은 어딨고」.
+"""
+import glob
+import json
+import os
+import sys
+
+ROW_STEP = 6.55
+COL_STEP = 7.65
+
+
+def load(path):
+    with open(path, encoding='utf-8') as handle:
+        return json.load(handle)
+
+
+def notes_of(obj, base):
+    """오브젝트의 GMNotes(JSON 글이거나 따로 둔 파일)를 dict 로."""
+    raw = obj.get('GMNotes')
+    path = obj.get('GMNotes_path')
+    if not raw and path:
+        full = os.path.join(base, path)
+        raw = open(full, encoding='utf-8').read() if os.path.exists(full) else ''
+    try:
+        value = json.loads(raw) if raw else {}
+    except ValueError:
+        value = {}
+    return value if isinstance(value, dict) else {}
+
+
+class Sheets:
+    """그림 시트 목록. 같은 시트는 한 번만 싣는다."""
+
+    def __init__(self):
+        self.rows = []
+        self.index = {}
+
+    def add(self, deck):
+        key = (deck.get('FaceURL'), deck.get('BackURL'), deck.get('NumWidth'), deck.get('NumHeight'), bool(deck.get('UniqueBack')))
+        if key not in self.index:
+            self.index[key] = len(self.rows)
+            self.rows.append([key[0], key[1], key[2] or 1, key[3] or 1, 1 if key[4] else 0])
+        return self.index[key]
+
+
+def image_of(obj, sheets):
+    decks = obj.get('CustomDeck') or {}
+    card_id = obj.get('CardID')
+    if not decks or card_id is None:
+        return None
+    deck = decks.get(str(card_id // 100)) or next(iter(decks.values()))
+    return [sheets.add(deck), card_id % 100]
+
+
+def children(obj, obj_path):
+    """가방 · 덱 안의 오브젝트들을 (오브젝트, 파일 경로) 로. 덱은 같은 카드가 여러 번 나올 수 있다."""
+    folder = obj_path[: -len('.json')]
+    for name in obj.get('ContainedObjects_order') or []:
+        path = os.path.join(folder, name + '.json')
+        if os.path.exists(path):
+            yield load(path), path
+    for child in obj.get('ContainedObjects') or []:
+        yield child, obj_path
+
+
+def card_ids(obj, obj_path, base):
+    """오브젝트(카드 · 덱 · 가방) 아래의 카드 번호를 모두 편다."""
+    if obj.get('Name') in ('Card', 'CardCustom'):
+        card = notes_of(obj, base).get('id')
+        return [card] if card else []
+    found = []
+    for child, path in children(obj, obj_path):
+        found.extend(card_ids(child, path, base))
+    return found
+
+
+def grid(placed):
+    """TTS 좌표 → 칸. 위쪽 줄이 x 가 큰 쪽, 왼쪽 칸이 z 가 큰 쪽이다(한밤의 가면 배치로 확인)."""
+    if not placed:
+        return []
+    top = max(item[1] for item in placed)
+    left = max(item[2] for item in placed)
+    return [[code, round((top - x) / ROW_STEP), round((left - z) / COL_STEP)] for code, x, z in placed]
+
+
+def scenario_of(box, box_path, base):
+    state_path = os.path.join(base, box.get('LuaScriptState_path') or '')
+    memory = load(state_path).get('ml', {}) if os.path.isfile(state_path) else {}
+    result = {'enc': {}, 'agenda': [], 'act': [], 'aside': [], 'start': []}
+    reference = ''
+    placed = []
+    for child, path in children(box, box_path):
+        nick = child.get('Nickname') or ''
+        notes = notes_of(child, base)
+        ids = card_ids(child, path, base)
+        if notes.get('type') == 'ScenarioReference':
+            reference = notes.get('id', '')
+        elif nick == 'Encounter Deck':
+            for code in ids:
+                result['enc'][code] = result['enc'].get(code, 0) + 1
+        elif nick == 'Agenda Deck':
+            result['agenda'] = ids[::-1]
+        elif nick == 'Act Deck':
+            result['act'] = ids[::-1]
+        elif notes.get('type') == 'Location' and child.get('GUID') in memory:
+            position = memory[child['GUID']]['pos']
+            placed.append((notes['id'], position['x'], position['z']))
+        else:
+            result['aside'].extend(ids)
+    result['start'] = grid(placed)
+    return reference, result
+
+
+def scan(root, folders, sheets):
+    images, locations, scenarios = {}, {}, {}
+    for folder in folders:
+        base = os.path.join(root, 'decomposed', folder)
+        for path in glob.glob(os.path.join(base, '**', '*.json'), recursive=True):
+            try:
+                obj = load(path)
+            except ValueError:
+                continue
+            if not isinstance(obj, dict):
+                continue
+            pack_base = os.path.join(base, os.path.relpath(path, base).split(os.sep)[0])
+            notes = notes_of(obj, pack_base)
+            if obj.get('Name') in ('Card', 'CardCustom') and notes.get('id'):
+                image = image_of(obj, sheets)
+                if image:
+                    images.setdefault(notes['id'], image)
+                if notes.get('locationFront') or notes.get('locationBack'):
+                    sides = [notes.get('locationFront') or {}, notes.get('locationBack') or {}]
+                    locations[notes['id']] = [[side.get('icons', ''), side.get('connections', '')] for side in sides]
+            elif notes.get('type') == 'ScenarioBox':
+                reference, scenario = scenario_of(obj, path, pack_base)
+                if reference:
+                    scenarios[reference] = scenario
+    return images, locations, scenarios
+
+
+def main():
+    root = sys.argv[1]
+    out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'sced.json')
+    sheets = Sheets()
+    images, locations, scenarios = scan(root, ['campaign', 'scenario', 'playercards'], sheets)
+    korean = {}
+    for folder in sorted(os.listdir(os.path.join(root, 'decomposed', 'language-pack'))):
+        if folder.startswith('Korean'):
+            korean.update(scan(root, [os.path.join('language-pack', folder)], sheets)[0])
+    data = {'sheets': sheets.rows, 'img': images, 'imgKo': korean, 'loc': locations, 'scen': scenarios}
+    with open(out, 'w', encoding='utf-8') as handle:
+        json.dump(data, handle, ensure_ascii=False, separators=(',', ':'))
+    print(out, round(os.path.getsize(out) / 1024), 'KB', {key: len(value) for key, value in data.items()})
+
+
+main()

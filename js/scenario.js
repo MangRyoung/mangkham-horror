@@ -26,6 +26,7 @@ MKH.scenario = (function () {
       custom: false,
       reference,
       own,
+      scene: MKH.data.sceneOf(reference.code),
       doc: MKH.store.get('scenarios', reference.code) || { id: reference.code, gmOnly: true },
     };
   }
@@ -130,6 +131,41 @@ MKH.scenario = (function () {
     );
   }
 
+  /* 12-09 망령 「지역별 이미지 카드 · 뒷면 장소 · 연결되어 있는 길」: SCED 에서 뽑은 시작 배치를 카드 그림과 길로 보인다.
+     같은 칸에 여러 장이면(둘 중 하나를 무작위로 쓰는 장소) 첫 장만 놓는다. */
+  function mapHtml(scenario) {
+    const scene = scenario.scene;
+    if (!scene) {
+      return '';
+    }
+    const taken = new Set();
+    const places = scene.start
+      .filter(([, row, col]) => !taken.has(row + ':' + col) && taken.add(row + ':' + col))
+      .map(([code, row, col]) => ({ code, row, col, revealed: false }));
+    const asideLocations = scene.aside.filter((code) => (MKH.data.card(code) || {}).type_code === 'location');
+    const aside = asideLocations.length
+      ? '<p class="hint">따로 두었다가 나오는 장소 ' +
+        asideLocations.length +
+        '곳</p><div class="asidecards">' +
+        asideLocations.map((code) => '<div class="place static" data-code="' + escape(code) + '">' + MKH.locmap.sprite(code) + '</div>').join('') +
+        '</div>'
+      : '';
+    return (
+      '<h3 class="first">시작 배치 <span class="hint">공개 전 면 · 선은 연결된 길(점선은 한쪽 방향)</span></h3>' + MKH.locmap.board(places) + aside
+    );
+  }
+
+  function encounterDeckHtml(scenario) {
+    const scene = scenario.scene;
+    if (!scene) {
+      return '<p class="hint warnline">이 시나리오의 조우 덱 구성 자료가 없어요. 「준비 · 혼돈 주머니」에서 함께 쓰는 조우 세트를 직접 넣어 주세요.</p>';
+    }
+    const entries = Object.entries(scene.enc).filter(([code]) => MKH.data.card(code));
+    const total = entries.reduce((sum, [, count]) => sum + count, 0);
+    const rows = entries.map(([code, count]) => MKH.cardview.row(MKH.data.card(code), '<span class="qty">×' + count + '</span>'));
+    return '<h3>조우 덱 <span class="hint">' + total + '장 · 함께 쓰는 조우 세트 포함</span></h3><div class="clist two">' + rows.join('') + '</div>';
+  }
+
   function cardsPaneHtml(scenario) {
     const reference = scenario.reference
       ? '<h3 class="first">참조 카드 <span class="hint">난이도별 혼돈 토큰 효과</span></h3><div class="clist">' +
@@ -138,8 +174,10 @@ MKH.scenario = (function () {
       : '';
     const paired = '<div class="pair">' + PAIRED.map((type) => sectionHtml(type, scenario)).join('') + '</div>';
     return (
+      (scenario.custom ? '' : mapHtml(scenario)) +
       reference +
       paired +
+      (scenario.custom ? '' : encounterDeckHtml(scenario)) +
       SECTIONS.filter((type) => !PAIRED.includes(type))
         .map((type) => sectionHtml(type, scenario))
         .join('')
@@ -269,7 +307,7 @@ MKH.scenario = (function () {
       draw();
       return;
     }
-    const target = event.target.closest('button, .crow');
+    const target = event.target.closest('button, .crow, .place');
     const data = target ? target.dataset : {};
     if (data.pane) {
       view.pane = data.pane;
@@ -372,36 +410,5 @@ MKH.scenario = (function () {
     draw();
   }
 
-  /* 탁자가 쓰는 것: 고르는 목록 · 번호로 찾기 · 그 시나리오에 쓰이는 카드 전부(자기 카드 + 함께 쓰는 조우 세트). 조우 카드를 읽은 뒤에 부른다. */
-  function catalog() {
-    const custom = MKH.store
-      .list('scenarios')
-      .filter((doc) => doc.custom)
-      .map((doc) => ({ id: doc.id, name: doc.name }));
-    const official = MKH.data
-      .cycles()
-      .map((cycle) => [
-        cycle.name,
-        MKH.data.state.encounter
-          .filter((card) => card.type_code === 'scenario' && MKH.data.cycleOf(card) === cycle.code)
-          .map((card) => ({ id: card.code, name: card.name })),
-      ]);
-    return [['오리지널 시나리오', custom]].concat(official).filter(([, list]) => list.length);
-  }
-
-  function find(id) {
-    const doc = MKH.store.get('scenarios', id);
-    if (doc && doc.custom) {
-      return customScenario(doc);
-    }
-    const reference = MKH.data.card(id);
-    return reference && reference.type_code === 'scenario' ? officialScenario(reference) : null;
-  }
-
-  function cardsFor(scenario) {
-    const sets = scenario.doc.sets || [];
-    return scenario.own.concat(MKH.data.state.encounter.filter((card) => sets.includes(card.encounter_code) && !card.hidden));
-  }
-
-  return { init: () => {}, show, catalog, find, cardsFor };
+  return { init: () => {}, show };
 })();
