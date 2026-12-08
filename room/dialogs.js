@@ -31,8 +31,31 @@ MKH.roomdialogs = (function () {
   }
 
   /* 카드 크게 보기: 카드 DB 와 같은 글 카드(그림 · 양면 포함). */
-  function zoomHtml({ code }) {
-    return frame(cardOf(code).name, MKH.cardview.render(cardOf(code), {}));
+  /* 12-09 망령 「클릭했을 때 뒷면이 뜨면 어떻게 함」 · 「뒷면은 스포잖아」: 탁자에서는 지금 보이는 면만 보여 준다.
+     주요사건 · 주요목적은 앞면만, 장소는 판에서 공개했으면 공개 면 · 아니면(판에 없는 것도) 공개 전 면만. 그 밖의 카드는 그대로. */
+  function zoomFace(code) {
+    const type = cardOf(code).type_code;
+    if (type === 'agenda' || type === 'act') {
+      return 'front';
+    }
+    if (type !== 'location') {
+      return '';
+    }
+    const table = MKH.host.table();
+    const place = ((table && table.places) || []).find((item) => item.code === code);
+    return place && place.revealed ? 'revealed' : 'unrevealed';
+  }
+
+  /* 12-09 망령 「뒷면 공개 버튼을 만들고 저기엔 뜨지 말아야」: 가린 면은 「뒷면 보기」를 눌러야만 보인다(back = 그 단추를 누른 뒤). */
+  function zoomHtml({ code, back = false }) {
+    const face = back ? '' : zoomFace(code);
+    const card = cardOf(code);
+    const hasBack = Boolean(card.back_text || card.back_name || MKH.data.imageOf(code, true));
+    const reveal =
+      face && hasBack
+        ? `<div class="bar"><span class="sp"></span><button class="ghost mini" data-do="zoomBack" data-id="${escape(code)}">뒷면 보기 — 스포일러 주의</button></div>`
+        : '';
+    return frame(card.name, MKH.cardview.render(card, { face }) + reveal);
   }
 
   /* 카드에 적힌 글(팀 번역이 있으면 그것). 동작 창의 그림 옆에 읽기 좋게 풀어 둔다.

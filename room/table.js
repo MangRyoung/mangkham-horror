@@ -535,6 +535,7 @@ MKH.table = (function () {
   /* 동작 표: data-do → (data = 눌린 것의 dataset). 표에 없는 동작은 무시한다. */
   const ACTIONS = {
     zoom: (data) => openDialog('zoom', { code: data.id }),
+    zoomBack: (data) => openDialog('zoom', { code: data.id, back: true }),
     dialogClose: () => dialogs().close(),
     setupOpen: () => openDialog('setup'),
     setupRef: (data) => {

@@ -127,16 +127,13 @@ MKH.cardview = (function () {
     return shown;
   }
 
-  function originalHtml(card) {
+  function originalHtml(card, face) {
     const translation = translationOf(card);
     if (!translation || !TRANSLATE_FIELDS.some(([field]) => translation[field])) {
       return '';
     }
-    return (
-      '<details class="back"><summary>원문</summary><div class="txt">' +
-      markup([card.text, card.back_text].filter(Boolean).join('\n\n')) +
-      '</div></details>'
-    );
+    const sides = face === 'unrevealed' ? [card.back_text] : face ? [card.text] : [card.text, card.back_text];
+    return '<details class="back"><summary>원문</summary><div class="txt">' + markup(sides.filter(Boolean).join('\n\n')) + '</div></details>';
   }
 
   function translateEditorHtml(card) {
@@ -206,11 +203,22 @@ MKH.cardview = (function () {
   const SIDEWAYS_TYPES = { investigator: ' sidewaysart', act: ' sidewaysart flipback', agenda: ' sidewaysart flipback' };
 
   /* 카드 그림(한국어 언어 팩 우선). 양면 카드는 두 면을 나란히. 그림 자리가 없으면 빈 글. */
-  function artHtml(card) {
+  /* 12-09 망령 「뒷면은 스포잖아」: 탁자에서 크게 볼 때는 지금 보이는 면만 낸다 — face: 'front'(앞면만 — 주요사건 · 주요목적) ·
+     'unrevealed'(공개 전 장소 — 공개 전 면만) · 'revealed'(공개한 장소 — 공개 면만). 안 주면(카드 DB) 두 면 다. */
+  function artFaces(card, face) {
+    const front = MKH.locmap.sprite(card.code);
+    const back = MKH.data.imageOf(card.code, true) ? MKH.locmap.sprite(card.code, { back: true }) : '';
+    if (face === 'revealed') {
+      return back || front;
+    }
+    return face ? front : front + back;
+  }
+
+  function artHtml(card, face) {
     if (card.custom || !MKH.data.imageOf(card.code)) {
       return '';
     }
-    const faces = MKH.locmap.sprite(card.code) + (MKH.data.imageOf(card.code, true) ? MKH.locmap.sprite(card.code, { back: true }) : '');
+    const faces = artFaces(card, face);
     return '<div class="cardart' + (SIDEWAYS_TYPES[card.type_code] || '') + '">' + faces + '</div>';
   }
 
@@ -250,18 +258,18 @@ MKH.cardview = (function () {
       levelDots(card) +
       '</header>' +
       portrait(card) +
-      (card.portrait ? '' : artHtml(card)) +
+      (card.portrait ? '' : artHtml(card, options.face)) +
       typeLine(card) +
-      (isInvestigator ? skillBoxes(card) : statRow(card)) +
+      (isInvestigator ? skillBoxes(card) : options.face === 'unrevealed' ? '' : statRow(card)) +
       '<div class="txt">' +
-      markup(card.text) +
+      markup(options.face === 'unrevealed' ? card.back_text : card.text) +
       '</div>' +
       (card.flavor ? '<p class="flavor">' + markup(card.flavor) + '</p>' : '') +
       (isInvestigator ? '' : commitIcons(card)) +
       tabooHtml(card) +
-      backFace(card) +
+      (options.face ? '' : backFace(card)) +
       autoHtml(card) +
-      originalHtml(source) +
+      originalHtml(source, options.face) +
       footer(source, options) +
       '<div class="art" hidden></div><div class="tredit" hidden></div></article>'
     );
