@@ -112,7 +112,11 @@ MKH.auto = (function () {
       'step',
       (found) => ({ op: 'pileEither', name: found[1], lists: [found[2].split('|'), found[3].split('|')] }),
     ],
-    [/^세팅: 더미 (\S+)에서 더미 (\S+?)(?:으)?로 (\d+)$/, 'step', (found) => ({ op: 'pileMove', name: found[1], to: found[2], count: Number(found[3]) })],
+    [
+      /^세팅: 더미 (\S+)에서 더미 (\S+?)(?:으)?로 (\d+)$/,
+      'step',
+      (found) => ({ op: 'pileMove', name: found[1], to: found[2], count: Number(found[3]) }),
+    ],
     [/^세팅: 더미 (\S+) 섞기$/, 'step', (found) => ({ op: 'pileShuffle', name: found[1] })],
     [/^세팅: 장소 거두기 (\S+)$/, 'step', (found) => ({ op: 'pickUp', codes: found[1].split('|') })],
     [
