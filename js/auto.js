@@ -10,6 +10,10 @@ MKH.auto = (function () {
      12-09 망령 「카드 작업 먼저」: TTS 카드 스크립트의 단추를 카드마다 코드로 짜지 않고, 이 일들의 조합으로 DB 에 적는다. */
   const EFFECTS = [
     [/^주머니 \+(\S+)$/, 'bagAdd', (found) => ({ token: found[1] })],
+    [/^주머니 -(\S+)$/, 'bagRemove', (found) => ({ token: found[1] })],
+    [/^주머니에서 판정에 (\S+)$/, 'bagToTest', (found) => ({ token: found[1] })],
+    [/^토큰 → 행동$/, 'tokensToActions', () => ({})],
+    [/^정비 자원 켜고 끄기$/, 'toggleUpkeepResource', () => ({})],
     [/^자원 ([+-]\d+)$/, 'resources', (found) => ({ by: Number(found[1]) })],
     [/^행동 ([+-]\d+)$/, 'actions', (found) => ({ by: Number(found[1]) })],
     [/^피해 ([+-]\d+)$/, 'damage', (found) => ({ by: Number(found[1]) })],
@@ -55,13 +59,13 @@ MKH.auto = (function () {
         max: Number(found[3] || 0),
       }),
     ],
-    [/^봉인 풀어 쓰기: (.+)$/, 'sealUse', (found) => ({ effects: parseEffects(found[1]) })],
+    [/^봉인 풀어 쓰기(?:: (.+))?$/, 'sealUse', (found) => ({ effects: found[1] ? parseEffects(found[1]) : [] })],
     [
       /^다시 뽑기: (\S+)(?: 제외 (\S+))?$/,
       'redraw',
       (found) => ({ tokens: found[1] === '아무거나' ? null : found[1].split('|'), except: found[2] ? found[2].split('|') : [] }),
     ],
-    [/^단추 (.+?): (.+)$/, 'button', (found) => ({ label: found[1], effects: parseEffects(found[2]) })],
+    [/^단추 (.+?)( \(라운드 1회\))?: (.+)$/, 'button', (found) => ({ label: found[1], once: Boolean(found[2]), effects: parseEffects(found[3]) })],
     [/^영구$/, 'permanent', () => ({})],
     [/^시작: 플레이 영역$/, 'startsInPlay', () => ({})],
     [/^시작: 손$/, 'startsInHand', () => ({})],

@@ -49,6 +49,7 @@ PILE_NAMES = {
 SEAL_TOKENS = {
     'Skull': 'skull', 'Cultist': 'cultist', 'Tablet': 'tablet', 'Elder Thing': 'elder_thing', 'Auto-fail': 'auto_fail',
     'Elder Sign': 'elder_sign', 'Bless': 'bless', 'Curse': 'curse', 'Frost': 'frost',
+    '+1': '+1', '0': '0', '-1': '-1', '-2': '-2', '-3': '-3', '-4': '-4', '-5': '-5', '-6': '-6', '-7': '-7', '-8': '-8',
 }
 CARD_FLAGS = {'permanent': '영구', 'startsInPlay': '시작: 플레이 영역', 'startsInHand': '시작: 손'}
 # 탁자가 쓰는 그림: 우리 이름 → SCED 토큰 상자(TokenSource)의 이름. 단서 · 파멸은 한 토큰의 앞 · 뒤.

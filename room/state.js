@@ -537,6 +537,36 @@ MKH.tablestate = (function () {
     }
   }
 
+  function effectBagRemove(table, seat, item, effect) {
+    const index = table.bag.indexOf(effect.token);
+    if (index >= 0) {
+      table.bag.splice(index, 1);
+    } else {
+      log(table, '주머니에 그 토큰이 없어요.');
+    }
+  }
+
+  /* 주머니에서 그 토큰을 골라 꺼내 지금 판정의 뽑은 토큰으로 쓴다. */
+  function effectBagToTest(table, seat, item, effect) {
+    const index = table.bag.indexOf(effect.token);
+    if (index >= 0) {
+      table.drawn.push(...table.bag.splice(index, 1));
+    } else {
+      log(table, '주머니에 그 토큰이 없어요.');
+    }
+  }
+
+  function effectTokensToActions(table, seat, item) {
+    seat.actions += item.tokens || 0;
+    item.tokens = 0;
+  }
+
+  /* 정비 단계의 자원 1개를 받지 않게 켜고 끈다(「다크호스」). */
+  function effectToggleUpkeepResource(table, seat) {
+    seat.noUpkeepResource = !seat.noUpkeepResource;
+    log(table, seat.name + ': 정비 단계 자원을 ' + (seat.noUpkeepResource ? '받지 않아요.' : '다시 받아요.'));
+  }
+
   function effectMill(table, seat, item, effect) {
     seat.discard.push(...seat.deck.splice(0, effect.count));
   }
@@ -558,6 +588,10 @@ MKH.tablestate = (function () {
 
   const CARD_EFFECTS = {
     bagAdd: effectBagAdd,
+    bagRemove: effectBagRemove,
+    bagToTest: effectBagToTest,
+    tokensToActions: effectTokensToActions,
+    toggleUpkeepResource: effectToggleUpkeepResource,
     resources: (table, seat, item, effect) => (seat.resources = Math.max(0, seat.resources + effect.by)),
     actions: (table, seat, item, effect) => (seat.actions = Math.max(0, seat.actions + effect.by)),
     damage: (table, seat, item, effect) => (seat.damage = Math.max(0, seat.damage + effect.by)),
@@ -582,10 +616,17 @@ MKH.tablestate = (function () {
     effects.forEach((effect) => CARD_EFFECTS[effect.op](table, seat, item, effect));
   }
 
-  /* 카드의 단추를 누른다. item 이 없으면 조사자 카드의 단추. */
+  /* 카드의 단추를 누른다. item 이 없으면 조사자 카드의 단추. 「(라운드 1회)」 단추는 누른 것을 자리에 적어 두고 정비 때 지운다. */
   function pressButton(table, seat, item, index) {
     const card = item || { code: seat.code };
     const button = MKH.auto.buttons(card.code)[index];
+    const key = card.code + ':' + index;
+    seat.pressed = seat.pressed || [];
+    if (button.once && seat.pressed.includes(key)) {
+      log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 이번 라운드에 이미 썼어요.');
+      return;
+    }
+    seat.pressed.push(key);
     log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '.');
     runEffects(table, seat, card, button.effects);
   }
@@ -634,8 +675,9 @@ MKH.tablestate = (function () {
       seat.actions = ACTIONS_PER_TURN;
       seat.done = false;
       seat.play.forEach((item) => (item.exhausted = false));
+      seat.pressed = [];
       drawCard(table, seat);
-      seat.resources += 1;
+      seat.resources += seat.noUpkeepResource ? 0 : 1;
     });
     table.enemies.forEach((enemy) => (enemy.exhausted = false));
     table.active = table.order[0] || '';
