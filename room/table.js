@@ -114,13 +114,14 @@ MKH.table = (function () {
   function openPlace(uid) {
     const place = rules().placeOf(table(), uid);
     const card = cardOf(place.code);
+    const under = (place.under || []).length;
     ui.focus = { reopen: () => openPlace(uid), uid };
     openDialog('sheet', {
       title: card.name,
       code: place.code,
       stats: [['장막', card.shroud == null ? '—' : card.shroud]].concat(card.victory ? [['승점', card.victory]] : []),
       body: view().counter('placeClue', place.clues, '단서') + view().counter('placeDoom', place.doom, '파멸'),
-      note: place.revealed ? '' : '공개 전 — 이동해 들어오면 공개하고 단서를 놓아요.',
+      note: (place.revealed ? '' : '공개 전 — 이동해 들어오면 공개하고 단서를 놓아요. ') + (under ? '밑에 뒤집힌 카드 ' + under + '장.' : ''),
       primary: [
         ['placeMove', '여기로 이동', { primary: true }],
         ['placeInvestigate', '조사 판정', { primary: true }],
@@ -129,7 +130,7 @@ MKH.table = (function () {
         ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
         ['placeShift', '다른 칸으로 옮기기'],
         ['placeRemove', '판에서 치우기'],
-      ],
+      ].concat(under ? [['placeUnder', '밑의 카드 꺼내기']] : []),
     });
   }
 
@@ -162,6 +163,8 @@ MKH.table = (function () {
       ],
       body:
         view().trackHtml('hp', 'damage', 'enemyDamage', '받은 피해 / 체력', enemy.damage, health) +
+        view().counter('enemyClue', enemy.clues || 0, '단서') +
+        view().counter('enemyDoom', enemy.doom || 0, '파멸') +
         `<div class="statechips">${enemyChips(current, enemy)}</div>`,
       primary: [
         ['enemyFight', '전투 판정', { primary: !dead }],
@@ -172,6 +175,7 @@ MKH.table = (function () {
         ['enemyExhaust', enemy.exhausted ? '준비시키기' : '소진시키기'],
         ['enemyEngageOpen', '교전 상대 바꾸기'],
         ['enemyMoveOpen', '다른 장소로'],
+        ['enemyRandomMove', '연결된 장소로 무작위 이동'],
         ['enemyDiscard', '조우 버린 더미로'],
       ],
     });
@@ -521,6 +525,7 @@ MKH.table = (function () {
       pickSlot('옮길 칸을 골라 주세요.', (next, row, col) => Object.assign(rules().placeOf(next, uid), { row, col }) && undefined);
     },
     placeRemove: () => change((next) => rules().removePlace(next, focusPlace(next))),
+    placeUnder: () => change((next) => rules().revealUnder(next, focusPlace(next))),
     slot: (data) => {
       const done = ui.pick.done;
       ui.pick = null;
@@ -534,6 +539,9 @@ MKH.table = (function () {
     enemyFight: () => startTest('fight', ui.focus.uid),
     enemyEvade: () => startTest('evade', ui.focus.uid),
     enemyDamage: (data) => change((next) => (focusEnemy(next).damage = step(focusEnemy(next).damage, data.by))),
+    enemyClue: (data) => change((next) => (focusEnemy(next).clues = step(focusEnemy(next).clues || 0, data.by))),
+    enemyDoom: (data) => change((next) => (focusEnemy(next).doom = step(focusEnemy(next).doom || 0, data.by))),
+    enemyRandomMove: () => change((next) => rules().moveEnemyRandom(next, focusEnemy(next))),
     enemyExhaust: () => change((next) => (focusEnemy(next).exhausted = !focusEnemy(next).exhausted)),
     enemyEngageOpen: () => choose('교전 상대', 'enemyEngage', seatItems(table()).concat([['', '교전 해제']])),
     enemyEngage: (data) =>
@@ -603,7 +611,18 @@ MKH.table = (function () {
     discardTake: (data) => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'discard', Number(data.id))),
   };
   /* 창을 닫지 않고 같은 대상의 창을 다시 여는 동작(수치를 연달아 누르는 것). */
-  const REOPEN = ['placeClue', 'placeDoom', 'placeReveal', 'enemyDamage', 'enemyExhaust', 'cardToken', 'cardExhaust'];
+  const REOPEN = [
+    'placeClue',
+    'placeDoom',
+    'placeReveal',
+    'placeUnder',
+    'enemyDamage',
+    'enemyClue',
+    'enemyDoom',
+    'enemyExhaust',
+    'cardToken',
+    'cardExhaust',
+  ];
 
   /* 창 안의 고르는 딱지(MKH.ui.chips 가 만든 data-…): [dataset 이름, 고른 값을 넣을 곳, 칸 이름, 다시 그릴 창] */
   const CHIPS = [

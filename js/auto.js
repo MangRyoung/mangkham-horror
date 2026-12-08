@@ -17,7 +17,30 @@ MKH.auto = (function () {
     [/^시작: 손$/, 'startsInHand', () => ({})],
     [/^주머니 (\S+): (.+)$/, 'bag', (found) => ({ difficulty: found[1], tokens: found[2].split(' ') })],
     [/^토큰 (앞|뒤) (\S+): (X|[+-]?\d+)$/, 'token', (found) => ({ side: found[1], token: found[2], modifier: number(found[3]) })],
-    [/^시작 적: (\S+) 인원-1 @ (.+)$/, 'startEnemies', (found) => ({ code: found[1], places: found[2].split('|') })],
+    [
+      /^시작 적: (\S+) (\S+) @ (\S+)(?: 파멸 (\d+))?$/,
+      'step',
+      (found) => ({ op: 'startEnemies', code: found[1], count: found[2], places: found[3].split('|'), doom: Number(found[4] || 0) }),
+    ],
+    [
+      /^세팅: 장소 놓기 (\S+) @ (\d+),(\d+)$/,
+      'step',
+      (found) => ({ op: 'place', codes: found[1].split('|'), row: Number(found[2]), col: Number(found[3]) }),
+    ],
+    [/^세팅: 장소 빼기 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropPlaces', count: Number(found[1]), codes: found[2].split('|') })],
+    [
+      /^세팅: 장소 밑에 조우 덱 (\d+)(?: \+ (\S+))? @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'under', count: Number(found[1]), extra: found[2] ? found[2].split('|') : [], codes: found[3].split('|') }),
+    ],
+    [
+      /^세팅: 카드 놓기 (\S+) @ (\S+)(?: 단서 (\S+))?$/,
+      'step',
+      (found) => ({ op: 'spread', cards: found[1].split('|'), codes: found[2].split('|'), clues: found[3] || '0' }),
+    ],
+    [/^세팅: 주요사건 무작위 (\S+)$/, 'step', (found) => ({ op: 'agenda', codes: found[1].split('|') })],
+    [/^세팅: 빼기 무작위 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropAside', count: Number(found[1]), codes: found[2].split('|') })],
+    [/^알림: (.+)$/, 'step', (found) => ({ op: 'notice', text: found[1] })],
     [/^스크립트: (.+)$/, 'script', (found) => ({ name: found[1] })],
   ];
 
@@ -81,9 +104,16 @@ MKH.auto = (function () {
     return found ? found.modifier : undefined;
   }
 
-  function scenario(referenceCode, kind) {
-    return effects('scen', referenceCode, kind);
+  /* 시나리오의 세팅 동작들(「세팅: …」 · 「시작 적: …」 · 「알림: …」)을 적힌 차례대로. */
+  function setupSteps(referenceCode) {
+    return effects('scen', referenceCode, 'step');
   }
 
-  return { load, parse, linesOf, startingUses, has, elderSign, bag, tokenModifier, scenario, assets: () => db.assets };
+  /* 수를 적는 꼴: 숫자, 「인원」, 「인원+1」, 「인원-1」. */
+  function count(text, investigators) {
+    const found = String(text).match(/^인원([+-]\d+)?$/);
+    return found ? investigators + Number(found[1] || 0) : Number(text) || 0;
+  }
+
+  return { load, parse, linesOf, startingUses, has, elderSign, bag, tokenModifier, setupSteps, count, assets: () => db.assets };
 })();

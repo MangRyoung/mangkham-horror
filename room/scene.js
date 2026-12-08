@@ -61,10 +61,82 @@ MKH.roomscene = (function () {
     return { id: doc.id, name: doc.name, reference, scene: sceneFromCards(own, setCards(doc.sets || [])) };
   }
 
+  /* 12-09 「돌아온 …」 상자의 카드(번호 50 ~ 54 로 시작)가 SCED 배치 자료에 본편 시나리오와 섞여 있다.
+     본편을 펼 때는 같은 이름의 본편 카드로 바꾸고(이미 있으면 뺀다), 짝이 없는 것은 뺀다. 「돌아온 …」 시나리오를 펼 때는 그대로 둔다. */
+  const RETURN_BOXES = ['50', '51', '52', '53', '54'];
+
+  function isReturn(code) {
+    return RETURN_BOXES.includes(String(code).slice(0, 2));
+  }
+
+  /* 「돌아온 …」 상자가 갈아 끼우는 조우 세트 → 본편의 세트. */
+  const RETURN_SETS = {
+    erratic_fear: 'striking_fear',
+    neurotic_fear: 'striking_fear',
+    creeping_cold: 'chilling_cold',
+    resurgent_evils: 'ancient_evils',
+    delusory_evils: 'ancient_evils',
+    secret_doors: 'locked_doors',
+    yog_sothoths_emissaries: 'hideous_abominations',
+    beyond_the_threshold: 'sorcery',
+    doomed_expedition: 'expedition',
+    maddening_delusions: 'delusions',
+    hasturs_envoys: 'hasturs_gift',
+    decaying_reality: 'decay',
+  };
+
+  /* 본편의 짝: 같은 종류에 이름이 같은 카드, 없으면(주요사건 · 주요목적) 같은 단계의 카드. */
+  function baseTwin(code, reference) {
+    const card = MKH.data.card(code) || {};
+    const own = MKH.data.state.encounter.filter((item) => item.encounter_code === reference.encounter_code && item.type_code === card.type_code);
+    const twin = own.find((item) => item.name_en === card.name_en) || own.find((item) => card.stage && item.stage === card.stage);
+    return twin ? twin.code : '';
+  }
+
+  /* 번호 목록에서 「돌아온」 카드를 본편 짝으로 바꾼다(차례는 그대로). 짝이 없거나 이미 목록에 있으면 뺀다. */
+  function baseCodes(codes, reference) {
+    const kept = [];
+    codes.forEach((code) => {
+      const base = isReturn(code) ? baseTwin(code, reference) : code;
+      if (base && !kept.includes(base) && (base === code || !codes.includes(base))) {
+        kept.push(base);
+      }
+    });
+    return kept;
+  }
+
+  /* 조우 덱 구성에서 「돌아온」 세트를 본편 세트로 갈아 끼운다. 그 시나리오만의 「돌아온」 카드는 뺀다. */
+  function baseEncounter(enc) {
+    const kept = Object.fromEntries(Object.entries(enc).filter(([code]) => !isReturn(code)));
+    const swapped = new Set(Object.keys(enc).map((code) => RETURN_SETS[(MKH.data.card(code) || {}).encounter_code]));
+    setCards(Array.from(swapped))
+      .filter((card) => ENCOUNTER_TYPES.includes(card.type_code))
+      .forEach((card) => (kept[card.code] = card.quantity || 1));
+    return kept;
+  }
+
+  function withoutReturn(scene, reference) {
+    if (isReturn(reference.code)) {
+      return scene;
+    }
+    const cellOf = (code) => scene.start.find(([other]) => other === code || (isReturn(other) && baseTwin(other, reference) === code));
+    const startCodes = baseCodes(
+      scene.start.map(([code]) => code),
+      reference,
+    );
+    return {
+      enc: baseEncounter(scene.enc),
+      agenda: baseCodes(scene.agenda, reference),
+      act: baseCodes(scene.act, reference),
+      aside: scene.aside.filter((code) => !isReturn(code)),
+      start: startCodes.map((code) => [code, cellOf(code)[1], cellOf(code)[2]]),
+    };
+  }
+
   function officialPick(reference) {
     const own = MKH.data.state.encounter.filter((card) => card.encounter_code === reference.encounter_code && !card.hidden);
     const shared = setCards((MKH.store.get('scenarios', reference.code) || {}).sets || []);
-    const scene = hasLayout(reference) ? MKH.data.sceneOf(reference.code) : sceneFromCards(own, shared);
+    const scene = hasLayout(reference) ? withoutReturn(MKH.data.sceneOf(reference.code), reference) : sceneFromCards(own, shared);
     return { id: reference.code, name: reference.name, reference, scene };
   }
 

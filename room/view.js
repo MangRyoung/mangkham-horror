@@ -186,7 +186,10 @@ MKH.tableview = (function () {
     const card = cardOf(enemy.code);
     const health = rules().enemyHealth(table, card);
     const engaged = table.seats[enemy.engaged];
-    const badge = `<span class="foehp">${enemy.damage}/${health || '?'}</span>` + (engaged ? faceHtml(engaged, 'tiny') : '');
+    const tokens =
+      (enemy.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${enemy.clues}</span>` : '') +
+      (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '');
+    const badge = `<span class="foehp">${enemy.damage}/${health || '?'}</span>` + tokens + (engaged ? faceHtml(engaged, 'tiny') : '');
     return cardHtml(enemy.code, { action: 'enemy', id: enemy.uid, tilt: enemy.exhausted, badge });
   }
 
@@ -197,7 +200,8 @@ MKH.tableview = (function () {
     const foes = table.enemies.filter((enemy) => enemy.at === place.uid);
     const tokens =
       (place.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${place.clues}</span>` : '') +
-      (place.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${place.doom}</span>` : '');
+      (place.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${place.doom}</span>` : '') +
+      ((place.under || []).length ? `<span class="tok under" title="밑에 뒤집힌 카드">밑 ${place.under.length}</span>` : '');
     return (
       `<div class="toks">${tokens}</div>` +
       `<div class="minis">${here.map((seat) => faceHtml(seat, seat.id === table.active ? 'turn' : '')).join('')}</div>` +

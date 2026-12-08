@@ -1411,3 +1411,9 @@ img.gi {
 .lstext:focus {
   background: rgba(255, 255, 255, 0.7);
 }
+
+.tok.under {
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--gold, #d8b36a);
+  font-size: 10px;
+}
