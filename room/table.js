@@ -324,7 +324,28 @@ MKH.table = (function () {
   function drawEncounter(next) {
     const seat = actor(next);
     rules().drawEncounter(next, seat);
-    return next.enc.shown ? '【조우】 ' + (seat ? seat.name + ' — ' : '') + '「' + cardOf(next.enc.shown).name + '」' : '';
+    return shownLine(next);
+  }
+
+  /* 방금 공개한 조우 카드들을 채팅 한 줄로: 【조우】 로랜드 — 「…」 · 웬디 — 「…」 */
+  function shownLine(next) {
+    const parts = rules()
+      .shownList(next)
+      .map((item) => (next.seats[item.seat] ? next.seats[item.seat].name + ' — ' : '') + '「' + cardOf(item.code).name + '」');
+    return parts.length ? '【조우】 ' + parts.join(' · ') : '';
+  }
+
+  /* 공개한 조우 카드를 눌렀을 때: 크게 보기와, 재앙이면 뽑은 조사자의 위협 영역에 놓기. */
+  function openShownCard(index) {
+    const item = rules().shownList(table())[index];
+    const seat = table().seats[item.seat];
+    const toThreat = seat && cardOf(item.code).type_code === 'treachery' ? [['shownThreat', seat.name + '의 위협 영역에 놓기']] : [];
+    ui.focus = { index };
+    openDialog('sheet', {
+      title: cardOf(item.code).name,
+      code: item.code,
+      buttons: [['zoom', '크게 보기 · 글 읽기', { id: item.code, primary: true }]].concat(toThreat),
+    });
   }
 
   function nextPhase(next) {
@@ -408,7 +429,9 @@ MKH.table = (function () {
     agendaDoom: (data) => change((next) => (next.agenda.doom = step(next.agenda.doom, data.by))),
     nextPhase: () => change(nextPhase),
     encounterDraw: () => change(drawEncounter),
-    encounterAll: () => change((next) => rules().drawEncounterForAll(next) || '【조우】 모두 조우 카드를 한 장씩 뽑았어요.'),
+    encounterAll: () => change((next) => rules().drawEncounterForAll(next) || shownLine(next)),
+    shownCard: (data) => openShownCard(Number(data.id)),
+    shownThreat: () => change((next) => rules().shownToThreat(next, ui.focus.index)),
     encounterMenu: () =>
       choose('조우 덱', 'encounterDo', [
         ['discard', '버린 더미 보기'],
@@ -479,7 +502,8 @@ MKH.table = (function () {
     seatResources: (data) => changeSeat((seat) => (seat.resources = step(seat.resources, data.by))),
     seatClues: (data) => changeSeat((seat) => (seat.clues = step(seat.clues, data.by))),
     seatActions: (data) => changeSeat((seat) => (seat.actions = step(seat.actions, data.by))),
-    seatDraw: () => changeSeat((seat, next) => rules().drawCard(next, seat)),
+    seatDraw: () => changeSeat((seat, next) => rules().drawCard(next, seat, true)),
+    seatGain: () => changeSeat((seat, next) => rules().gainResource(next, seat)),
     endTurn: () => changeSeat((seat, next) => rules().endTurn(next, seat)),
     testMenu: openTestMenu,
     testStart: (data) => startTest(data.id, data.id === 'investigate' ? actor(table()).at : ''),
@@ -497,7 +521,7 @@ MKH.table = (function () {
     zoneDiscard: () => changeSeat((seat, next) => rules().leaveZone(next, seat, ui.focus.zone, ui.focus.uid, false)),
     deckMenu: () =>
       choose('덱', 'deckDo', [
-        ['draw', '카드 1장 뽑기'],
+        ['draw', '카드 1장 뽑기 (효과 — 행동 없이)'],
         ['look', '덱 살펴보기(찾기 효과)'],
         ['shuffle', '덱 섞기'],
       ]),

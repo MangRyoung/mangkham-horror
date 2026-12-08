@@ -65,7 +65,16 @@ MKH.tableview = (function () {
   }
 
   function encounterHtml(table) {
-    const shown = table.enc.shown ? cardHtml(table.enc.shown) : '<div class="tcard ghostcard"></div>';
+    const cards = rules()
+      .shownList(table)
+      .map((item, index) =>
+        cardHtml(item.code, {
+          action: 'shownCard',
+          id: String(index),
+          badge: table.seats[item.seat] ? faceHtml(table.seats[item.seat], 'tiny') : '',
+        }),
+      );
+    const shown = cards.join('') || '<div class="tcard ghostcard"></div>';
     return (
       '<div class="thread"><div class="threadhead"><b>조우 덱</b><button class="ghost mini" data-do="encounterMenu">더 보기</button></div><div class="piles">' +
       backHtml('조우 덱', table.enc.deck.length, 'encounterDraw') +
@@ -285,7 +294,8 @@ MKH.tableview = (function () {
     const card = cardOf(seat.code);
     const turn = seat.done ? '턴 되돌리기' : '턴 끝내기';
     const buttons = canAct
-      ? `<button class="mini" data-do="testMenu">판정</button><button class="mini" data-do="seatDraw">카드 뽑기</button><button data-do="endTurn">${turn}</button>`
+      ? '<button class="mini" data-do="testMenu">판정</button><button class="mini" data-do="seatDraw" title="행동 1">카드 뽑기</button>' +
+        `<button class="mini" data-do="seatGain" title="행동 1">자원 +1</button><button data-do="endTurn">${turn}</button>`
       : '';
     return (
       `<header class="mathead">${faceHtml(seat, 'big')}<div class="matname"><b>${escape(seat.name)}</b><small>${escape(card.name)}</small></div>` +

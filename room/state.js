@@ -147,8 +147,23 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': 탁자에서 내려왔어요.');
   }
 
-  /* 덱이 비면 버린 더미를 섞어 덱으로 만들고 공포 1(규칙). */
-  function drawCard(table, seat) {
+  /* 행동으로 한 일이면 남은 행동을 하나 줄인다(남은 것이 없으면 그대로 — 막지는 않는다). */
+  function spendAction(seat, asAction) {
+    if (asAction && seat.actions > 0) {
+      seat.actions -= 1;
+    }
+  }
+
+  /* 행동으로 자원 1개. */
+  function gainResource(table, seat) {
+    spendAction(seat, true);
+    seat.resources += 1;
+    log(table, seat.name + ': 자원 1개를 얻었어요(행동 1).');
+  }
+
+  /* 덱이 비면 버린 더미를 섞어 덱으로 만들고 공포 1(규칙). asAction 이면 행동 1. */
+  function drawCard(table, seat, asAction) {
+    spendAction(seat, asAction);
     if (!seat.deck.length && seat.discard.length) {
       seat.deck = shuffle(seat.discard.splice(0));
       seat.horror += 1;
@@ -163,12 +178,24 @@ MKH.tablestate = (function () {
 
   /* 손에서 낸다. 자산은 플레이 영역에 남고, 약점인 적 · 재앙은 위협 영역에, 그 밖은 버린 더미로 간다.
      pay = 낼 자원(할인 효과가 많아서 누르는 쪽이 「비용만큼」 · 「그대로」를 고른다). */
+  /* 「신속」 카드는 내는 데 행동이 들지 않는다. */
+  function isFast(card) {
+    return /(^|\n|>)\s*(신속|Fast)\./.test(String(card.text || ''));
+  }
+
+  /* 「사용(탄약 4발)」처럼 적힌 자산은 그 수만큼 토큰을 얹고 들어온다. */
+  function startingUses(card) {
+    const match = String(card.text || '').match(/(?:사용|Uses)\s*\([^)]*?(\d+)/);
+    return match ? Number(match[1]) : 0;
+  }
+
   function playCard(table, seat, handIndex, pay = 0) {
     const [code] = seat.hand.splice(handIndex, 1);
     const card = MKH.data.card(code) || { name: code };
     seat.resources = Math.max(0, seat.resources - pay);
+    spendAction(seat, !isFast(card));
     if (card.type_code === 'asset') {
-      seat.play.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
+      seat.play.push({ uid: nextUid(table), code, exhausted: false, tokens: startingUses(card) });
     } else if (card.type_code === 'enemy' || card.type_code === 'treachery') {
       seat.threat.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
     } else {
@@ -254,7 +281,7 @@ MKH.tablestate = (function () {
   }
 
   /* 조우 카드 한 장. 적이면 뽑은 조사자와 교전한 채 그 장소에 놓고, 그 밖은 보여 준 뒤 버린 더미로 간다. */
-  function drawEncounter(table, seat) {
+  function drawEncounter(table, seat, keepShown) {
     if (!table.enc.deck.length) {
       table.enc.deck = shuffle(table.enc.discard.splice(0));
       log(table, '조우 덱이 비어 버린 더미를 섞었어요.');
@@ -264,7 +291,7 @@ MKH.tablestate = (function () {
       return;
     }
     const card = MKH.data.card(code) || { name: code };
-    table.enc.shown = code;
+    table.enc.shown = (keepShown ? shownList(table) : []).concat({ code, seat: seat ? seat.id : '' });
     if (card.type_code === 'enemy') {
       table.enemies.push({ uid: nextUid(table), code, damage: 0, exhausted: false, at: seat ? seat.at : '', engaged: seat ? seat.id : '' });
     } else {
@@ -273,9 +300,28 @@ MKH.tablestate = (function () {
     log(table, (seat ? seat.name + ': ' : '') + '조우 카드 「' + card.name + '」');
   }
 
-  /* 신화 단계: 조사자 모두가 차례로 조우 카드를 한 장씩 뽑는다. */
+  /* 방금 공개한 조우 카드들: [{ code, seat(뽑은 자리) }]. 첫 판 탁자는 카드 하나를 글로 적어 두었으므로 그것도 읽는다. */
+  function shownList(table) {
+    const shown = table.enc.shown;
+    return typeof shown === 'string' ? (shown ? [{ code: shown, seat: '' }] : []) : shown || [];
+  }
+
+  /* 신화 단계: 조사자 모두가 차례로 조우 카드를 한 장씩 뽑는다(뽑은 카드를 나란히 보여 준다). */
   function drawEncounterForAll(table) {
-    seatList(table).forEach((seat) => drawEncounter(table, seat));
+    table.enc.shown = [];
+    seatList(table).forEach((seat) => drawEncounter(table, seat, true));
+  }
+
+  /* 공개한 재앙을 뽑은 조사자의 위협 영역에 놓는다(버린 더미에서 꺼내 온다). */
+  function shownToThreat(table, index) {
+    const item = shownList(table)[index];
+    const seat = table.seats[item.seat];
+    const inDiscard = table.enc.discard.lastIndexOf(item.code);
+    if (seat && inDiscard >= 0) {
+      table.enc.discard.splice(inDiscard, 1);
+      seat.threat.push({ uid: nextUid(table), code: item.code, exhausted: false, tokens: 0 });
+      log(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 위협 영역에 놓았어요.');
+    }
   }
 
   function shuffleEncounter(table, withDiscard) {
@@ -329,9 +375,7 @@ MKH.tablestate = (function () {
   /* 조사자를 옮긴다. 교전 중인 적이 따라오고, 공개 전 장소면 공개한다. asAction 이면 행동 1(처음 자리 잡기는 행동이 아니다). */
   function moveSeat(table, seat, placeUid, asAction) {
     const place = placeOf(table, placeUid);
-    if (asAction && seat.at && seat.actions > 0) {
-      seat.actions -= 1;
-    }
+    spendAction(seat, asAction && Boolean(seat.at));
     seat.at = placeUid;
     table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.at = placeUid));
     if (!place.revealed) {
@@ -584,6 +628,9 @@ MKH.tablestate = (function () {
     doomLimit,
     drawEncounter,
     drawEncounterForAll,
+    shownList,
+    shownToThreat,
+    gainResource,
     shuffleEncounter,
     placeAside,
     spawnAside,
