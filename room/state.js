@@ -93,6 +93,11 @@ MKH.tablestate = (function () {
     return { uid: nextUid(table), code, row, col, revealed: false, clues: 0, doom: 0 };
   }
 
+  /* 주요목적이 한 장뿐인 시나리오는 SCED 자료에서 act 가 비고 그 카드가 따로 둔 카드에 들어 있다 — 거기서 꺼내 온다. */
+  function actCodes(scene) {
+    return scene.act.length ? scene.act.slice() : scene.aside.filter((code) => (MKH.data.card(code) || {}).type_code === 'act');
+  }
+
   /* 탁자를 편다. scene = MKH.data.sceneOf(참조 카드) — 조우 덱 구성 · 주요사건 · 주요목적 · 처음 놓이는 장소 · 따로 둔 카드. */
   function setup({ reference, scene, sheets, run, difficulty }) {
     const table = {
@@ -105,9 +110,9 @@ MKH.tablestate = (function () {
       bag: bagOf(run, difficulty),
       drawn: [],
       agenda: { codes: scene.agenda.slice(), at: 0, doom: 0 },
-      act: { codes: scene.act.slice(), at: 0 },
+      act: { codes: actCodes(scene), at: 0 },
       enc: { deck: shuffle(expand(scene.enc)), discard: [], shown: '' },
-      aside: scene.aside.slice(),
+      aside: scene.aside.filter((code) => !actCodes(scene).includes(code)),
       victory: [],
       places: [],
       enemies: [],
