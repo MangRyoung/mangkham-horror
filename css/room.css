@@ -1749,7 +1749,20 @@ img.gi {
   border-width: 2px;
 }
 .standees.crowd .standee + .standee {
-  margin-bottom: -34px;
+  margin-bottom: -30px;
+}
+/* 겹칠 때는 아래 말이 앞에 온다 — 윗말의 이름표가 아랫말 얼굴을 덮지 않고, 윗말은 얼굴이 보인다. */
+.standees.crowd .standee {
+  position: relative;
+}
+.standees.crowd .standee:nth-child(1) {
+  z-index: 4;
+}
+.standees.crowd .standee:nth-child(2) {
+  z-index: 3;
+}
+.standees.crowd .standee:nth-child(3) {
+  z-index: 2;
 }
 .standee.turn i {
   border-color: var(--gold);
