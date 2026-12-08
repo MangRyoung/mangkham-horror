@@ -56,5 +56,81 @@ MKH.ui = (function () {
       .every((word) => haystack.includes(word));
   }
 
-  return { chips, factionChips, stepper, debounce, matchesQuery };
+  /* 고른 그림 파일을 긴 변 maxSide 로 줄여 webp(투명 유지) 주소 글로 돌려준다. */
+  function readImage(file, maxSide, done) {
+    const image = new Image();
+    image.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(image.width * scale);
+      canvas.height = Math.round(image.height * scale);
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(image.src);
+      done(canvas.toDataURL('image/webp', 0.85));
+    };
+    image.src = URL.createObjectURL(file);
+  }
+
+  /* 12-09 망령 「조사자 이미지 변경은 쉽게, 웹툴 스탠딩 기능도 넣어 둘 수 있게」.
+     그림 칸 표: [칸 이름, 딱지, 설명, 줄일 긴 변]. 시트와 커스텀 조사자가 같이 쓴다. */
+  const IMAGE_SLOTS = [
+    ['portrait', '초상', '카드 머리 아래에 들어가는 얼굴 그림', 480],
+    ['standing', '스탠딩', '배경을 지운 전신 그림 — 웹툴 RP 화면용', 1000],
+  ];
+
+  function imageSlotsHtml(doc) {
+    const slots = IMAGE_SLOTS.map(([field, label, help]) => {
+      const preview = doc[field] ? '<img src="' + escape(doc[field]) + '" alt="' + label + '">' : '<span class="hint">없음</span>';
+      return (
+        '<div class="imgslot"><div class="imgprev ' +
+        field +
+        '">' +
+        preview +
+        '</div><div class="imgctl"><b>' +
+        label +
+        '</b><span class="hint">' +
+        help +
+        '</span>' +
+        '<div class="bar"><label class="filebtn">그림 고르기<input type="file" data-imgfile="' +
+        field +
+        '" accept="image/*" hidden></label>' +
+        (doc[field] ? '<button class="ghost mini" data-imgclear="' + field + '">지우기</button>' : '') +
+        '</div>' +
+        '<input data-imgurl="' +
+        field +
+        '" placeholder="또는 그림 주소 붙여넣기" value="' +
+        (doc[field] && !doc[field].startsWith('data:') ? escape(doc[field]) : '') +
+        '"></div></div>'
+      );
+    });
+    return '<div class="imgslots">' + slots.join('') + '</div>';
+  }
+
+  /* 그림 칸의 눌림 · 입력 · 파일 고르기를 처리한다. 바뀌면 changed(doc) 를 부른다. 처리했으면 true. */
+  function handleImageEvent(event, doc, changed) {
+    const data = event.target.dataset;
+    if (event.type === 'click' && data.imgclear) {
+      delete doc[data.imgclear];
+      changed(doc);
+    } else if (event.type === 'change' && data.imgfile && event.target.files[0]) {
+      const maxSide = IMAGE_SLOTS.find(([field]) => field === data.imgfile)[3];
+      readImage(event.target.files[0], maxSide, (dataUrl) => {
+        doc[data.imgfile] = dataUrl;
+        changed(doc);
+      });
+    } else if (event.type === 'change' && data.imgurl) {
+      const url = event.target.value.trim();
+      if (/^https:\/\//.test(url)) {
+        doc[data.imgurl] = url;
+      } else if (!url) {
+        delete doc[data.imgurl];
+      }
+      changed(doc);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  return { chips, factionChips, stepper, debounce, matchesQuery, readImage, imageSlotsHtml, handleImageEvent };
 })();

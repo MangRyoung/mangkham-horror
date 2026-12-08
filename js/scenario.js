@@ -26,7 +26,7 @@ MKH.scenario = (function () {
       custom: false,
       reference,
       own,
-      doc: MKH.store.get('scenarios', reference.code) || { id: reference.code },
+      doc: MKH.store.get('scenarios', reference.code) || { id: reference.code, gmOnly: true },
     };
   }
 
@@ -51,12 +51,13 @@ MKH.scenario = (function () {
 
   function newCustom() {
     const reference = MKH.cardedit.blank('scenario', {
+      gmOnly: true,
       name: '새 시나리오',
       text: '[skull]: −1.\n[cultist]: −2.\n[tablet]: −3.',
       back_text: '[skull]: −2.\n[cultist]: −3.\n[tablet]: −4.',
     });
     MKH.store.put('cards', reference);
-    const doc = { id: MKH.store.newId('sc'), custom: true, name: '새 시나리오', cards: [reference.code], sets: [], setup: '' };
+    const doc = { id: MKH.store.newId('sc'), custom: true, gmOnly: true, name: '새 시나리오', cards: [reference.code], sets: [], setup: '' };
     MKH.store.put('scenarios', doc);
     view.cycle = CUSTOM;
     view.open = doc.id;
@@ -246,7 +247,7 @@ MKH.scenario = (function () {
 
   function addCard(scenario, type) {
     const sameType = scenario.own.filter((card) => card.type_code === type).length;
-    const card = MKH.cardedit.blank(type, type === 'act' || type === 'agenda' ? { stage: sameType + 1 } : {});
+    const card = MKH.cardedit.blank(type, type === 'act' || type === 'agenda' ? { gmOnly: true, stage: sameType + 1 } : { gmOnly: true });
     MKH.store.put('cards', card);
     scenario.doc.cards.push(card.code);
     view.card = card.code;

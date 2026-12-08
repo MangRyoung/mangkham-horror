@@ -6,5 +6,14 @@ window.MKH.config = {
   imageBase: 'https://arkhamdb.com/bundles/cards/',
   /* 덱 가져오기가 부르는 공개 API. */
   deckApi: { arkhamdb: 'https://arkhamdb.com/api/public', arkhamBuild: 'https://api.arkham.build/v1/public/share' },
+  /* 팀 공유 DB(공개해도 되는 키 — 권한은 DB 정책이 정한다). 묶음마다 kind 하나. */
+  share: {
+    url: 'https://jsnvqcvwspxzfnhdethl.supabase.co',
+    key: 'sb_publishable_HDcgWnb1QS1P6GOiBPqdAA_yBJNhU7R',
+    table: 'docs',
+    kinds: { sheets: 'mkh_sheet', investigators: 'mkh_inv', cards: 'mkh_card', scenarios: 'mkh_scen', campaigns: 'mkh_run', translations: 'mkh_tr' },
+    configKind: 'mkh_cfg',
+    signKind: 'mkh_sig',
+  },
   listPage: 80,
 };

@@ -33,14 +33,30 @@ MKH.store = (function () {
     return docs[bucket][id] || null;
   }
 
+  /* 고친 문서를 넣는다. 서명했으면 팀 DB 에도 올라간다(sync). */
   function put(bucket, doc) {
+    if (MKH.sync) {
+      MKH.sync.touched(bucket, doc);
+    }
     docs[bucket][doc.id || doc.code] = doc;
     write();
   }
 
   function remove(bucket, id) {
+    if (MKH.sync) {
+      MKH.sync.removed(bucket, docs[bucket][id]);
+    }
     delete docs[bucket][id];
     write();
+  }
+
+  /* 팀 DB 에서 받은 것을 넣고 뺄 때: 다시 올리지 않고, 저장은 flush 로 한 번에 한다. */
+  function putQuiet(bucket, doc) {
+    docs[bucket][doc.id || doc.code] = doc;
+  }
+
+  function removeQuiet(bucket, id) {
+    delete docs[bucket][id];
   }
 
   function newId(prefix) {
@@ -51,5 +67,5 @@ MKH.store = (function () {
     return docs.investigators[code] || docs.cards[code] || null;
   }
 
-  return { list, get, put, remove, newId, customCard };
+  return { list, get, put, remove, putQuiet, removeQuiet, flush: write, newId, customCard };
 })();

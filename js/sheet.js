@@ -93,6 +93,17 @@ MKH.sheet = (function () {
     );
   }
 
+  /* 시트에 넣은 초상이 있으면 조사자 카드의 그림을 그것으로 덮어 보인다(조사자 자체는 안 바뀐다). */
+  function shownInvestigator(sheet, investigator) {
+    return sheet.portrait ? Object.assign({}, investigator, { portrait: sheet.portrait }) : investigator;
+  }
+
+  function imageChanged(sheet) {
+    MKH.store.put('sheets', sheet);
+    draw();
+    document.querySelector('#tab-sheet .imgbox').open = true;
+  }
+
   function summaryHtml(sheet, investigator) {
     const result = MKH.deckrules.check(investigator, sheet.deck);
     const warnings = [];
@@ -236,7 +247,10 @@ MKH.sheet = (function () {
       '"><div><label class="note"><span>시트 이름</span><input id="sheetName" value="' +
       escape(sheet.name) +
       '"></label>' +
-      MKH.cardview.render(investigator, { noArt: investigator.custom }) +
+      MKH.cardview.render(shownInvestigator(sheet, investigator), { noArt: investigator.custom }) +
+      '<details class="imgbox"><summary>그림 바꾸기 <span class="hint">초상 · 스탠딩</span></summary>' +
+      MKH.ui.imageSlotsHtml(sheet) +
+      '</details>' +
       '<div id="sheetSummary">' +
       summaryHtml(sheet, investigator) +
       '</div><div id="sheetDeck">' +
@@ -305,6 +319,9 @@ MKH.sheet = (function () {
   }
 
   function onClick(event) {
+    if (current() && MKH.ui.handleImageEvent(event, current(), imageChanged)) {
+      return;
+    }
     const target = event.target.closest('button, .crow');
     if (!target) {
       return;
@@ -366,6 +383,9 @@ MKH.sheet = (function () {
   }
 
   function onChange(event) {
+    if (current() && MKH.ui.handleImageEvent(event, current(), imageChanged)) {
+      return;
+    }
     if (event.target.id === 'sheetPick') {
       view.id = event.target.value;
       draw();
@@ -389,5 +409,5 @@ MKH.sheet = (function () {
     draw();
   }
 
-  return { init, show: draw, choose };
+  return { init, show: draw, choose, shownInvestigator };
 })();

@@ -122,6 +122,7 @@ MKH.custom = (function () {
   function listHtml() {
     const rows = MKH.store
       .list('investigators')
+      .filter(MKH.sign.canEdit)
       .map(
         (doc) =>
           '<button class="srow' +
@@ -254,8 +255,9 @@ MKH.custom = (function () {
       '<h3>전용 카드 <span class="hint">덱 크기에 포함되지 않아요</span></h3>' +
       signatureHtml(doc) +
       '<div id="sigEditor"></div>' +
-      '<h3>초상 그림</h3><div class="bar"><label class="filebtn">그림 고르기<input type="file" id="customPortrait" accept="image/*" hidden></label>' +
-      (doc.portrait ? '<button class="ghost mini" data-noport="1">그림 지우기</button>' : '<span class="hint">카드 머리 아래에 들어가요.</span>') +
+      '<h3>그림</h3>' +
+      MKH.ui.imageSlotsHtml(doc) +
+      '<div class="bar">' +
       '<span class="sp"></span><button class="ghost" data-delete="1">이 조사자 지우기</button></div>'
     );
   }
@@ -329,7 +331,7 @@ MKH.custom = (function () {
 
   function onClick(event) {
     const button = event.target.closest('button');
-    if (!button || MKH.cardedit.onClick(event)) {
+    if (!button || MKH.cardedit.onClick(event) || (current() && MKH.ui.handleImageEvent(event, current(), imageChanged))) {
       return;
     }
     const data = button.dataset;
@@ -360,8 +362,6 @@ MKH.custom = (function () {
     } else if (data.sigedit) {
       document.getElementById('sigEditor').innerHTML = MKH.cardedit.html(data.sigedit);
       return;
-    } else if (data.noport) {
-      delete doc.portrait;
     } else if (data.delete) {
       doc.signatures.forEach((code) => MKH.store.remove('cards', code));
       MKH.store.remove('investigators', doc.id);
@@ -392,19 +392,9 @@ MKH.custom = (function () {
     drawPreview();
   }
 
-  /* 초상은 긴 변 480 으로 줄여 이 브라우저에 담는다. */
-  function readPortrait(file, done) {
-    const image = new Image();
-    image.onload = () => {
-      const scale = Math.min(1, 480 / Math.max(image.width, image.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(image.width * scale);
-      canvas.height = Math.round(image.height * scale);
-      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(image.src);
-      done(canvas.toDataURL('image/webp', 0.85));
-    };
-    image.src = URL.createObjectURL(file);
+  function imageChanged(doc) {
+    save(doc);
+    draw();
   }
 
   function onChange(event) {
@@ -413,13 +403,8 @@ MKH.custom = (function () {
       editing = copy.id;
       save(copy);
       draw();
-    } else if (event.target.id === 'customPortrait' && event.target.files[0]) {
-      readPortrait(event.target.files[0], (dataUrl) => {
-        const doc = current();
-        doc.portrait = dataUrl;
-        save(doc);
-        draw();
-      });
+    } else if (current()) {
+      MKH.ui.handleImageEvent(event, current(), imageChanged);
     }
   }
 
