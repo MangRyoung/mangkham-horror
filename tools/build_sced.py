@@ -79,6 +79,24 @@ def card_ids(obj, obj_path, base):
     return found
 
 
+# 카드 번호 → 영어 이름(data/encounter.json — build_data.py 가 먼저 만든다). 판본 묶음을 알아보는 데 쓴다.
+CARD_NAMES = {card['code']: card.get('name_en') for card in json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'encounter.json'), encoding='utf-8'))}
+VARIANT_MAX = 3
+# 이름은 같지만 판본이 아니라 서로 다른 방인 것(「과거의 메아리」의 역사 협회 층마다의 방들). None 은 이름을 모르는 카드.
+NOT_VARIANTS = {'Historical Society', None}
+
+
+def location_stack(obj, obj_path, base):
+    """같은 장소의 판본 묶음인가: 덱 안의 카드가 모두 장소이고, 이름이 같고, 석 장 이하다.
+    이름이 다르거나 장수가 많은 장소 덱(아컴 숲 · 전시실 …)은 뽑아 쓰는 더미라 판에 놓지 않는다."""
+    if obj.get('Name') not in ('Deck', 'DeckCustom'):
+        return False
+    cards = [child for child, path in children(obj, obj_path)]
+    kinds = {notes_of(child, base).get('type') for child in cards}
+    names = {CARD_NAMES.get(notes_of(child, base).get('id')) for child in cards}
+    return kinds == {'Location'} and len(names) == 1 and not names & NOT_VARIANTS and len(cards) <= VARIANT_MAX
+
+
 def grid(placed):
     """TTS 좌표 → 칸. 위쪽 줄이 x 가 큰 쪽, 왼쪽 칸이 z 가 큰 쪽이다(한밤의 가면 배치로 확인)."""
     if not placed:
@@ -110,6 +128,10 @@ def scenario_of(box, box_path, base):
         elif notes.get('type') == 'Location' and child.get('GUID') in memory:
             position = memory[child['GUID']]['pos']
             placed.append((notes['id'], position['x'], position['z']))
+        elif child.get('GUID') in memory and ids and location_stack(child, path, base):
+            # 판 위에 쌓아 둔 장소 묶음(같은 장소의 판본들): 모두 그 칸에 적는다 — 탁자가 하나를 골라 놓고 나머지는 따로 둔다.
+            position = memory[child['GUID']]['pos']
+            placed.extend((code, position['x'], position['z']) for code in ids)
         else:
             result['aside'].extend(ids)
     result['start'] = grid(placed)

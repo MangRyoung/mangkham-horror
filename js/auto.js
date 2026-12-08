@@ -9,6 +9,8 @@ MKH.auto = (function () {
   /* 카드 단추가 하는 일의 표: [꼴, 동작 이름(room/state.js 의 CARD_EFFECTS 가 실행), 읽은 값]. 「단추 <이름>: <일>; <일>」의 <일> 하나하나.
      12-09 망령 「카드 작업 먼저」: TTS 카드 스크립트의 단추를 카드마다 코드로 짜지 않고, 이 일들의 조합으로 DB 에 적는다. */
   const EFFECTS = [
+    [/^필요 (\S+) (>=|>) (\S+)$/, 'need', (found) => ({ left: found[1], more: found[2] === '>', right: found[3] })],
+    [/^필요 준비됨$/, 'needReady', () => ({})],
     [/^주머니 \+(\S+)$/, 'bagAdd', (found) => ({ token: found[1] })],
     [/^주머니 -(\S+)$/, 'bagRemove', (found) => ({ token: found[1] })],
     [/^주머니에서 판정에 (\S+)$/, 'bagToTest', (found) => ({ token: found[1] })],
@@ -68,6 +70,7 @@ MKH.auto = (function () {
         max: Number(found[3] || 0),
       }),
     ],
+    [/^봉인 출처: 뽑은 토큰$/, 'sealFromDrawn', () => ({})],
     [/^봉인 풀어 쓰기(?:: (.+))?$/, 'sealUse', (found) => ({ effects: found[1] ? parseEffects(found[1]) : [] })],
     [
       /^다시 뽑기: (\S+)(?: 제외 (\S+))?$/,
@@ -126,6 +129,7 @@ MKH.auto = (function () {
     ],
     [/^세팅: 주요목적 남기기 (\S+)$/, 'step', (found) => ({ op: 'keepThread', thread: 'act', codes: found[1].split('|') })],
     [/^세팅: 주요사건 남기기 (\S+)$/, 'step', (found) => ({ op: 'keepThread', thread: 'agenda', codes: found[1].split('|') })],
+    [/^세팅: 주요목적 따로 두기$/, 'step', () => ({ op: 'threadAside', thread: 'act' })],
     [/^세팅: 수치 (\S+) (-?\d+)$/, 'step', (found) => ({ op: 'counter', name: found[1], value: Number(found[2]) })],
     [/^세팅: 조우 덱에 섞기 (\S+)$/, 'step', (found) => ({ op: 'intoDeck', codes: found[1].split('|') })],
     [/^세팅: 조사자 단서 (\d+)$/, 'step', (found) => ({ op: 'seatClues', count: Number(found[1]) })],
@@ -213,6 +217,11 @@ MKH.auto = (function () {
     return effects('cards', code, 'sealUse')[0] || null;
   }
 
+  /* 봉인할 토큰을 주머니가 아니라 방금 뽑은 토큰에서 가져오는 카드인가(「오큘라 옵스큐라」). */
+  function sealsDrawn(code) {
+    return effects('cards', code, 'sealFromDrawn').length > 0;
+  }
+
   function has(code, kind) {
     return effects('cards', code, kind).length > 0;
   }
@@ -258,6 +267,7 @@ MKH.auto = (function () {
     linesOf,
     startingUses,
     seal,
+    sealsDrawn,
     sealUse,
     buttons,
     redraw,

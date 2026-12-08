@@ -492,7 +492,7 @@ MKH.table = (function () {
     },
     setupAnswer: (data) => {
       const pick = dialogs().setupPick;
-      pick.answers[data.id] = MKH.auto.questions(pick.ref).find((ask) => ask.key === data.id).answers[Number(data.by)];
+      pick.answers[data.id] = MKH.roomscene.questions(pick.ref, pick.edition).find((ask) => ask.key === data.id).answers[Number(data.by)];
       openDialog('setup');
     },
     setupSheet: (data) => {

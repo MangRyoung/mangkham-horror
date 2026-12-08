@@ -159,8 +159,8 @@ MKH.roomdialogs = (function () {
       const on = (setupPick.answers[ask.key] || ask.answers[0]) === answer;
       return `<button class="pick${on ? ' on' : ''}" data-do="setupAnswer" data-id="${escape(ask.key)}" data-by="${index}">${escape(answer)}</button>`;
     };
-    return MKH.auto
-      .questions(setupPick.ref)
+    return MKH.roomscene
+      .questions(setupPick.ref, setupPick.edition)
       .map(
         (ask) =>
           `<small>${escape(ask.text)}</small><div class="chips">${ask.answers.map((answer, index) => answerHtml(ask, answer, index)).join('')}</div>`,

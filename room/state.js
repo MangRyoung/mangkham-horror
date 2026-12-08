@@ -323,6 +323,11 @@ MKH.tablestate = (function () {
     table[step.thread].codes = step.codes.slice();
   }
 
+  /* 주요목적 따로 두기: 주요목적 줄에 남은 카드를 모두 따로 둔 카드로 보낸다(주요목적을 더미로 따로 쓰는 시나리오). */
+  function stepThreadAside(table, step) {
+    table.aside.push(...table[step.thread].codes.splice(0));
+  }
+
   /* 수치: 탁자에 이름 붙은 수치 칸을 둔다(깊이 · 경보 단계 …). table.counters = [{ name, value }] */
   function stepCounter(table, step) {
     table.counters = (table.counters || []).concat({ name: step.name, value: step.value });
@@ -419,6 +424,7 @@ MKH.tablestate = (function () {
     pickUp: stepPickUp,
     scatter: stepScatter,
     keepThread: stepKeepThread,
+    threadAside: stepThreadAside,
     counter: stepCounter,
     pile: stepPile,
     pileBottom: stepPileBottom,
@@ -577,11 +583,17 @@ MKH.tablestate = (function () {
     const rule = MKH.auto.seal(item.code);
     const full = !rule || (rule.max && (item.sealed || []).length >= rule.max);
     const allowed = (token) => (rule.tokens ? rule.tokens.includes(token) : !rule.except.includes(token));
-    return full ? [] : Array.from(new Set(table.bag.filter(allowed)));
+    return full ? [] : Array.from(new Set(sealSource(table, item).filter(allowed)));
+  }
+
+  /* 봉인할 토큰을 가져오는 곳: 보통은 주머니, 「봉인 출처: 뽑은 토큰」 카드는 방금 뽑은 토큰. */
+  function sealSource(table, item) {
+    return MKH.auto.sealsDrawn(item.code) ? table.drawn : table.bag;
   }
 
   function sealToken(table, seat, item, token) {
-    table.bag.splice(table.bag.indexOf(token), 1);
+    const source = sealSource(table, item);
+    source.splice(source.indexOf(token), 1);
     item.sealed = (item.sealed || []).concat(token);
     log(table, seat.name + ': 「' + nameOf(item.code) + '」에 토큰을 봉인했어요.');
   }
@@ -726,6 +738,17 @@ MKH.tablestate = (function () {
     effects.forEach((effect) => CARD_EFFECTS[effect.op](table, seat, item, effect));
   }
 
+  /* 단추의 조건(구문 「필요 …」): 하나라도 안 맞으면 그 단추는 아무 일도 하지 않는다. 수는 주머니에 든 그 토큰의 수(숫자를 적으면 그 수). */
+  function bagCount(table, word) {
+    return /^\d+$/.test(word) ? Number(word) : table.bag.filter((token) => token === word).length;
+  }
+
+  const NEEDS = {
+    need: (table, card, effect) =>
+      effect.more ? bagCount(table, effect.left) > bagCount(table, effect.right) : bagCount(table, effect.left) >= bagCount(table, effect.right),
+    needReady: (table, card) => !card.exhausted,
+  };
+
   /* 카드의 단추를 누른다. item 이 없으면 조사자 카드의 단추. 「(라운드 1회)」 단추는 누른 것을 자리에 적어 두고 정비 때 지운다. */
   function pressButton(table, seat, item, index) {
     const card = item || { code: seat.code };
@@ -736,9 +759,19 @@ MKH.tablestate = (function () {
       log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 이번 라운드에 이미 썼어요.');
       return;
     }
+    const unmet = button.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, card, effect));
+    if (unmet.length) {
+      log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 지금 쓸 수 없어요(조건이 안 맞아요).');
+      return;
+    }
     seat.pressed.push(key);
     log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '.');
-    runEffects(table, seat, card, button.effects);
+    runEffects(
+      table,
+      seat,
+      card,
+      button.effects.filter((effect) => !NEEDS[effect.op]),
+    );
   }
 
   /* ── 다시 뽑기(구문 「다시 뽑기: …」): 판정에서 뽑은 토큰을 무르고 새로 뽑는다 ── */

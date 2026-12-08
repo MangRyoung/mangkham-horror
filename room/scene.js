@@ -117,20 +117,27 @@ MKH.roomscene = (function () {
     return widened;
   }
 
+  /* 펴기 전에 묻는 것: 본편의 질문 + (「돌아온」 판이면) 「돌아온」 열쇠의 질문. */
+  function questions(referenceCode, edition) {
+    const extra = edition === 'return' && hasReturn(referenceCode) ? MKH.auto.questions(RETURN_KEY + referenceCode) : [];
+    return MKH.auto.questions(referenceCode).concat(extra);
+  }
+
   function isPileStep(step) {
     return step.op.startsWith('pile');
   }
 
-  /* 「돌아온」 판의 세팅: 본편 구문에 「돌아온」 판본을 보탠 것. 더미는(본편이 더미를 쓰는 시나리오면) 「돌아온」 상자의 더미로 갈아 끼우고,
-     「돌아온」 열쇠에 따로 적은 준비 줄이 있으면 본편 줄 대신 그것을 쓴다. */
+  /* 「돌아온」 판의 세팅: 본편 줄(「돌아온」 판본을 보탠 것)을 먼저 하고, 「돌아온」 열쇠의 줄을 이어서 한다.
+     「돌아온」 상자의 더미 줄은 본편이 더미를 쓰는 시나리오에서만 — 본편 더미에 없는 카드가 얹히고, 얹힌 더미는 다시 섞는다. */
   function returnSteps(reference, scene, answers) {
     const base = MKH.auto.setupSteps(reference.code, answers);
-    const returned = MKH.auto.setupSteps(RETURN_KEY + reference.code, answers);
-    const piles = returned.filter(isPileStep);
-    const others = returned.filter((step) => !isPileStep(step));
-    const usePiles = base.some(isPileStep) && piles.length ? piles : base.filter(isPileStep);
-    const useOthers = others.length ? others : base.filter((step) => !isPileStep(step));
-    return useOthers.concat(usePiles).map((step) => withReturnTwins(step, scene));
+    const fixedBottom = base.filter((step) => step.op === 'pileBottom').map((step) => step.name);
+    const usesPiles = base.some(isPileStep);
+    const returned = MKH.auto.setupSteps(RETURN_KEY + reference.code, answers).filter((step) => usesPiles || !isPileStep(step));
+    const mixed = returned.flatMap((step) =>
+      step.op === 'pile' && !fixedBottom.includes(step.name) ? [step, { op: 'pileShuffle', name: step.name }] : [step],
+    );
+    return base.concat(mixed).map((step) => withReturnTwins(step, scene));
   }
 
   function returnPick(reference, answers) {
@@ -156,5 +163,5 @@ MKH.roomscene = (function () {
     return edition === 'return' && hasReturn(id) ? returnPick(MKH.data.card(id), answers) : officialPick(MKH.data.card(id), answers);
   }
 
-  return { choices, pick, hasReturn };
+  return { choices, pick, hasReturn, questions };
 })();
