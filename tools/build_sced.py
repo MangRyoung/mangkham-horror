@@ -106,6 +106,18 @@ def grid(placed):
     return [[code, round((top - x) / ROW_STEP), round((left - z) / COL_STEP)] for code, x, z in placed]
 
 
+# 조우 덱이 놓이는 자리(TTS 좌표). 이름이 비어 있는 덱이 여기 있으면 조우 덱이다(양육장 — 장소까지 섞인 조우 덱에 이름이 없다).
+ENCOUNTER_SPOT = (-3.9, 5.7)
+SPOT_REACH = 1.0
+
+
+def at_encounter_spot(child, memory):
+    position = memory.get(child.get('GUID'), {}).get('pos')
+    if child.get('Name') not in ('Deck', 'DeckCustom') or not position:
+        return False
+    return abs(position['x'] - ENCOUNTER_SPOT[0]) < SPOT_REACH and abs(position['z'] - ENCOUNTER_SPOT[1]) < SPOT_REACH
+
+
 def scenario_of(box, box_path, base):
     state_path = os.path.join(base, box.get('LuaScriptState_path') or '')
     memory = load(state_path).get('ml', {}) if os.path.isfile(state_path) else {}
@@ -114,16 +126,17 @@ def scenario_of(box, box_path, base):
     placed = []
     for child, path in children(box, box_path):
         nick = child.get('Nickname') or ''
+        label = nick.lower()
         notes = notes_of(child, base)
         ids = card_ids(child, path, base)
         if notes.get('type') == 'ScenarioReference':
             references.append(notes.get('id', ''))
-        elif nick == 'Encounter Deck':
+        elif label == 'encounter deck' or (not nick and at_encounter_spot(child, memory)):
             for code in ids:
                 result['enc'][code] = result['enc'].get(code, 0) + 1
-        elif nick == 'Agenda Deck':
+        elif label == 'agenda deck':
             result['agenda'] = ids[::-1]
-        elif nick == 'Act Deck':
+        elif label == 'act deck':
             result['act'] = ids[::-1]
         elif notes.get('type') == 'Location' and child.get('GUID') in memory:
             position = memory[child['GUID']]['pos']

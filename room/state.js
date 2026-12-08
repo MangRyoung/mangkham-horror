@@ -197,6 +197,15 @@ MKH.tablestate = (function () {
     return index >= 0;
   }
 
+  /* 더미 어딘가에 든 그 카드 한 장을 꺼낸다(판에 놓을 장소가 아직 더미에 남아 있을 때 겹쳐 생기지 않게). */
+  function takeFromPiles(table, code) {
+    const pile = (table.piles || []).find((item) => item.codes.includes(code));
+    if (pile) {
+      pile.codes.splice(pile.codes.indexOf(code), 1);
+    }
+    return Boolean(pile);
+  }
+
   function placesWith(table, codes) {
     return table.places.filter((place) => codes.includes(place.code));
   }
@@ -205,7 +214,7 @@ MKH.tablestate = (function () {
   function stepPlace(table, step) {
     const chosen = shuffle(step.codes.slice())[0];
     const present = placesWith(table, step.codes)[0];
-    (step.dropRest ? step.codes : [chosen]).forEach((code) => takeAside(table, code));
+    (step.dropRest ? step.codes : [chosen]).forEach((code) => takeAside(table, code) || takeFromPiles(table, code));
     if (step.dropRest) {
       table.places = table.places.filter((place) => place === present || !step.codes.includes(place.code));
     }
@@ -366,9 +375,10 @@ MKH.tablestate = (function () {
     pile.push(...shuffle(tail.concat(step.codes)));
   }
 
-  /* 더미에서 놓기: 더미 맨 위 카드를 그 칸에 장소로 놓는다. */
+  /* 더미에서 놓기: 더미 맨 위(「밑에서」면 맨 밑) 카드를 그 칸에 장소로 놓는다. */
   function stepPilePlace(table, step) {
-    const code = pileOf(table, step.name).shift();
+    const pile = pileOf(table, step.name);
+    const code = step.bottom ? pile.pop() : pile.shift();
     if (code) {
       table.places.push(newPlaceAt(table, code, step.row, step.col));
     }
@@ -532,6 +542,69 @@ MKH.tablestate = (function () {
     });
   }
 
+  /* 더미에서 꺼내기: 적힌 카드를 더미에서 따로 둔 카드로 꺼낸다(「돌아온」 판이 본편 더미의 카드를 판본으로 바꿔 넣을 때). */
+  function stepPileTake(table, step) {
+    const pile = pileOf(table, step.name);
+    step.codes.forEach((code) => {
+      const index = pile.indexOf(code);
+      if (index >= 0) {
+        table.aside.push(...pile.splice(index, 1));
+      }
+    });
+  }
+
+  /* 더미에서 하나 놓기: 더미 맨 위 카드를, 그 카드에 적힌 칸에 놓는다(spots = [[카드, 행, 열]] — 어느 카드가 나오느냐에 따라 자리가 다를 때). */
+  function stepPilePlaceBy(table, step) {
+    const code = pileOf(table, step.name).shift();
+    const spot = step.spots.find(([spotCode]) => spotCode === code);
+    if (code) {
+      table.places.push(spot ? newPlaceAt(table, code, Number(spot[1]), Number(spot[2])) : newPlaceAt(table, code, 0, 0));
+    }
+  }
+
+  /* 조우 덱 밑 n장에 섞기: 적힌 카드를(어디에 있든 꺼내) 조우 덱의 맨 밑 n장과 섞어 다시 맨 밑에 둔다. */
+  function stepDeckBottom(table, step) {
+    const taken = step.codes.filter((code) => takeAside(table, code));
+    const tail = table.enc.deck.splice(Math.max(0, table.enc.deck.length - step.count));
+    table.enc.deck.push(...shuffle(tail.concat(taken)));
+  }
+
+  /* 더미 위 n장에 섞기: 적힌 카드를 따로 둔 카드에서 꺼내 더미의 맨 위 n장과 섞어 다시 맨 위에 둔다. */
+  function stepPileTop(table, step) {
+    const pile = pileOf(table, step.name);
+    const taken = step.codes.filter((code) => takeAside(table, code));
+    pile.unshift(...shuffle(pile.splice(0, step.count).concat(taken)));
+  }
+
+  /* 장소 거두어 더미로: 적힌 곳만 남기고 판의 장소를 모두 그 더미에 넣어 섞는다. 거둔 장소에 있던 적은 조우 버린 더미로, 조사자는 판 밖으로. */
+  function stepBoardToPile(table, step) {
+    const gone = table.places.filter((place) => !step.keep.includes(place.code));
+    const goneUids = gone.map((place) => place.uid);
+    const leaving = table.enemies.filter((enemy) => goneUids.includes(enemy.at));
+    table.enc.discard.push(...leaving.map((enemy) => enemy.code));
+    table.enemies = table.enemies.filter((enemy) => !leaving.includes(enemy));
+    seatList(table)
+      .filter((seat) => goneUids.includes(seat.at))
+      .forEach((seat) => (seat.at = ''));
+    table.places = table.places.filter((place) => !gone.includes(place));
+    pileOf(table, step.name).push(...gone.map((place) => place.code));
+    shufflePile(table, step.name);
+  }
+
+  /* 더미에 조사자 덱 n: 조사자마다 덱 맨 위 n장을 그 더미에 넣는다(조사자 카드가 섞이는 「심연」 같은 더미). */
+  function stepSeatDecksToPile(table, step) {
+    seatList(table).forEach((seat) => pileOf(table, step.name).push(...seat.deck.splice(0, step.count)));
+  }
+
+  /* 더미 위 절반에 조사자 카드 섞기: 더미를 섞어 반으로 가르고, 위쪽 절반에 조사자 카드를 넣어 섞은 뒤 아래쪽 절반 위에 얹는다. */
+  function stepPileHalves(table, step) {
+    const pile = pileOf(table, step.name);
+    const all = shuffle(pile.splice(0));
+    const bottom = shuffle(all.splice(0, Math.floor(all.length / 2)));
+    const top = shuffle(all.concat(seatList(table).map((seat) => seat.code)));
+    pile.push(...top, ...bottom);
+  }
+
   /* 주요사건 파멸: 적힌 수만큼(「+인원」이면 조사자 수만큼) 얹는다. */
   function stepAgendaDoom(table, step) {
     table.agenda.doom = Math.max(0, table.agenda.doom + (step.perInvestigator ? table.order.length : step.by));
@@ -539,6 +612,14 @@ MKH.tablestate = (function () {
 
   /* 세팅 동작 표: 구문의 동작 이름 → 실행 함수. */
   const SETUP_STEPS = {
+    pileTop: stepPileTop,
+    boardToPile: stepBoardToPile,
+    seatDecksToPile: stepSeatDecksToPile,
+    pileHalves: stepPileHalves,
+    deckToAside: (table) => table.aside.push(...table.enc.deck.splice(0)),
+    pileTake: stepPileTake,
+    pilePlaceBy: stepPilePlaceBy,
+    deckBottom: stepDeckBottom,
     clearBoard: stepClearBoard,
     purge: stepPurge,
     seatCluesClear: (table) => seatList(table).forEach((seat) => (seat.clues = 0)),
@@ -1042,10 +1123,19 @@ MKH.tablestate = (function () {
     table.enc.shown = (keepShown ? shownList(table) : []).concat({ code, seat: seat ? seat.id : '' });
     if (card.type_code === 'enemy') {
       table.enemies.push({ uid: nextUid(table), code, damage: 0, exhausted: false, at: seat ? seat.at : '', engaged: seat ? seat.id : '' });
+    } else if (card.type_code === 'location') {
+      table.aside.push(code);
     } else {
       table.enc.discard.push(code);
     }
-    log(table, (seat ? seat.name + ': ' : '') + '조우 카드 「' + card.name + '」');
+    log(
+      table,
+      (seat ? seat.name + ': ' : '') +
+        '조우 카드 「' +
+        card.name +
+        '」' +
+        (card.type_code === 'location' ? ' — 장소예요. 따로 둔 카드에서 판에 놓아 주세요.' : ''),
+    );
   }
 
   /* 방금 공개한 조우 카드들: [{ code, seat(뽑은 자리) }]. 첫 판 탁자는 카드 하나를 글로 적어 두었으므로 그것도 읽는다. */
