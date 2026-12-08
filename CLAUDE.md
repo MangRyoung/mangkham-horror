@@ -6,6 +6,7 @@
 ## 쓰는 모양
 
 - 들여쓰기 2칸 · 작은따옴표 · 줄 너비 150 (`.prettierrc.json`). 한 줄에 한 문장, 함수는 한 가지 일만.
+- 카드 그림 칸은 `locmap.sprite` 하나로 그린다. TTS 묶음 시트(7500px)를 통째로 배경에 깔지 않는다 — `js/cardimg.js` 가 시트를 한 번 받아 카드 칸을 잘라 IndexedDB(`mkh-cardimg`)에 넣어 두고 쓴다(판 위는 폭 300 작은 그림, 크게 보기는 `big: true` 원본 크기. 12-09 렉).
 - 같은 일을 하는 코드는 한 벌만: 카드 그리기는 `cardview`, 커스텀 카드 편집은 `cardedit`, 그림 칸은 `ui.imageSlotsHtml`, 덱 규칙은 `deckrules`.
 - 글을 읽어 정하는 것은 표 하나로: 기호 `text.ICONS`, 카드 수치 `cardview.STATS` · `ROW_META`, 편집 칸 `cardedit.FIELDS`, 덱 주소 `deckimport.SOURCES`, 받는 범위 `sync.SCOPE`.
 - 결정 주석은 함수(표) 위에 `/* 12-09 망령 「…」: 무엇을 왜 */`. 지우지 않는다.
@@ -27,6 +28,9 @@
 - `room/` = 웹툴(oremas)의 아컴호러 방(방 설정 `rp.sys = 'mkh'`)에 붙는 탁자. 웹툴에는 연결 줄(`js/mkh_link.js`)만 있고 `room/embed.js` 를 불러 간다(판 번호는 `version.json`).
   - `embed.js` 들머리(부르는 차례 `SCRIPTS`) · `host.js` 웹툴 방 상태 `battle.mkh` 읽고 쓰기 · 채팅 한 줄 · 화자 올리기 · `store.js` 이어 둔 세션 노트 캠페인의 시트 · 커스텀 · 진행을 읽기만 · `state.js` 규칙 동작(화면을 모른다) · `scene.js` 펼 시나리오 목록과 구성(공식 · 배치 자료 없는 공식 · 오리지널) · `says.js` 채팅에 남길 줄 만들기 · `log.js` 그 줄을 채팅 카드로 그리기(`css/roomlog.css` — 웹툴 문서에 걸린다) · `view.js` 그리기 · `dialogs.js` 창 · `table.js` 눌림(동작 표 `ACTIONS`).
   - 움직임 · 효과음(12-09 망령 「효과음이나 모션 작업도」): 화면 조각에 `data-fx="종류:무엇"` 만 달면 `fx.js` 가 앞 화면과 견줘 새로 생긴 것에 움직임 class 를 붙이고 소리 하나를 낸다(종류 표 `KINDS`, 소리 표 `sound.js` 의 `SOUNDS` — 소리 파일 없이 합성). 카드 조각의 `data-code` 는 마우스를 올리면 크게 보여 주는 데 쓴다(`peek.js`).
+  - 끌어서 놓기(`drag.js`): 화면 조각에 `data-drag="종류"`(끄는 것) · `data-drop="자리"`(놓는 곳 — 장소 칸은 저절로)만 달고, 하는 일은 `table.js` 의 표 `DROPS`(`'종류>자리'`)에 줄을 더한다. 마우스일 때만.
+  - 값을 적는 칸(`view.js` `numberInput`)은 적은 값과 전 값의 차이를 그 − + 동작에 넘긴다(`table.js` `onChange`) — 값 넣기 동작을 따로 만들지 않는다.
+  - 자리의 일시 보정은 `seat.mods`(능력치 · 체력 · 정신력 최대치 — `state.js` `seatStat`), 슬롯 칸은 기본 + 구문 「칸: 조력자 +1」 + `seat.slots`(`slotBonus`).
   - 탁자를 바꾸는 동작은 `table.js` 의 `change()` 하나를 거친다(사본을 고쳐 바뀐 칸만 씀). 새 동작은 `ACTIONS` 에 줄을 더하고 화면에는 `data-do` 만 단다.
   - 동기화는 웹툴 방의 기존 쓰기 줄 · 방 신호뿐. 실시간 통로 · 폴링을 새로 만들지 않는다. GM 전용 동작을 두지 않는다(12-09 망령 「다 같이 하는 거라 GM 이란 개념이 잘 없지」).
   - 팀 번역은 `js/teamtr.js` 한 벌을 세션 노트 쪽 · 웹툴 쪽 보관소가 같이 쓴다.
