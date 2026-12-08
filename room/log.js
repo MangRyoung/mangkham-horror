@@ -6,8 +6,12 @@ MKH.roomlog = (function () {
   const VERDICTS = { ok: '성공', bad: '실패', auto: '자동 실패' };
 
   function tokenChip(token) {
-    const kind = token.replace(/[^a-z_]/g, '') || 'num';
-    return `<span class="mkl-token t-${escape(kind)}">${escape(MKH.text.ICONS[token] || token.replace('-', '−'))}</span>`;
+    const label = MKH.text.ICONS[token] || token.replace('-', '−');
+    const url = MKH.auto.assets().chaos[token];
+    if (url) {
+      return `<img class="mkl-token img" src="${escape(url)}" alt="${escape(label)}" title="${escape(label)}">`;
+    }
+    return `<span class="mkl-token t-${escape(token.replace(/[^a-z_]/g, '') || 'num')}">${escape(label)}</span>`;
   }
 
   /* 카드의 작은 그림(자료가 아직 안 왔거나 그림이 없으면 이름만). 누르면 탁자의 크게 보기 창이 뜬다. */
@@ -81,11 +85,18 @@ MKH.roomlog = (function () {
     }
   }
 
+  /* 문서 머리에 거는 것: 채팅 카드 스타일과, 기호 글꼴(shadow root 안의 @font-face 는 듣지 않아 문서에 건다). */
   function init(styleUrl) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = styleUrl;
     document.head.appendChild(link);
+    const font = MKH.auto.assets().iconFont;
+    if (font) {
+      const style = document.createElement('style');
+      style.textContent = `@font-face{font-family:'ArkhamIcons';src:url('${font}');font-display:block}`;
+      document.head.appendChild(style);
+    }
     document.addEventListener('click', onClick);
   }
 

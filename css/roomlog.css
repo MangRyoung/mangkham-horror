@@ -200,3 +200,12 @@ html[data-lt] .mkl {
   color: #241a08;
   font-weight: 700;
 }
+.mkl-token.img {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  object-fit: contain;
+}

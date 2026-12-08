@@ -1433,3 +1433,18 @@ input.title {
 .pooladd select {
   max-width: 260px;
 }
+/* 카드의 자동화 구문(구문 DB) */
+.autobox {
+  margin: 8px 14px 0;
+  font-size: 12px;
+  color: var(--sub);
+}
+.autobox code {
+  display: block;
+  margin-top: 3px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}

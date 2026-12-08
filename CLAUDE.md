@@ -10,6 +10,7 @@
 - 글을 읽어 정하는 것은 표 하나로: 기호 `text.ICONS`, 카드 수치 `cardview.STATS` · `ROW_META`, 편집 칸 `cardedit.FIELDS`, 덱 주소 `deckimport.SOURCES`, 받는 범위 `sync.SCOPE`.
 - 결정 주석은 함수(표) 위에 `/* 12-09 망령 「…」: 무엇을 왜 */`. 지우지 않는다.
 - `data/` 는 `tools/build_data.py` 가 만든다. 손으로 고치지 않는다.
+- **자동화 구문 DB**(12-09 망령 「카드 자동화 · 시나리오 자동화는 구문 DB · 기본 DB 에서」): `data/auto.json` 은 `python -I tools/build_auto.py <SCED> <SCED-downloads>` 가 TTS 모드 자료에서 만든다(그림 주소 `assets` · 카드 구문 `cards` · 시나리오 구문 `scen`). 손으로 보태는 줄은 `tools/auto_manual.json` 에 적고 다시 만든다. 구문의 꼴은 `js/auto.js` 의 표 `SYNTAX` 하나 — 탁자(room/)는 카드 · 시나리오별 동작을 코드에 박지 않고 이 줄을 읽는다. 커스텀 카드 · 오리지널 시나리오는 문서의 `auto` 칸에 같은 꼴로.
 
 ## 저장과 공유
 

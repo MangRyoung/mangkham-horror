@@ -214,6 +214,16 @@ MKH.cardview = (function () {
     return '<div class="cardart' + (SIDEWAYS_TYPES[card.type_code] || '') + '">' + faces + '</div>';
   }
 
+  /* 자동화 구문(구문 DB — js/auto.js): 탁자가 이 카드 · 시나리오에서 읽어 움직이는 줄들. 12-09 망령 「구문 DB 에 넣어둬」. */
+  function autoHtml(card) {
+    const lines = MKH.auto.linesOf(card.type_code === 'scenario' ? 'scen' : 'cards', card.code);
+    if (!lines.length) {
+      return '';
+    }
+    const rows = lines.map((line) => '<code>' + escape(line) + '</code>').join('');
+    return '<details class="autobox"><summary>자동화 구문 ' + lines.length + '줄</summary>' + rows + '</details>';
+  }
+
   function portrait(card) {
     return card.portrait ? '<img class="port" src="' + escape(card.portrait) + '" alt="">' : '';
   }
@@ -250,6 +260,7 @@ MKH.cardview = (function () {
       (isInvestigator ? '' : commitIcons(card)) +
       tabooHtml(card) +
       backFace(card) +
+      autoHtml(card) +
       originalHtml(source) +
       footer(source, options) +
       '<div class="art" hidden></div><div class="tredit" hidden></div></article>'

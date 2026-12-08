@@ -26,15 +26,33 @@ MKH.tableview = (function () {
     doom: 'M12 2a8 8 0 00-5 14.2V19h2.5v2h5v-2H17v-2.8A8 8 0 0012 2zM9 9.5a1.8 1.8 0 110 3.6 1.8 1.8 0 010-3.6zm6 0a1.8 1.8 0 110 3.6 1.8 1.8 0 010-3.6z',
   };
 
+  /* 기호 하나. 구문 DB 의 assets 에 TTS 토큰 그림 주소가 있으면 그 그림을, 없으면(자료를 못 받았을 때) 직접 그린 단색 그림을 쓴다.
+     12-09 망령 「피해 공포 자원 단서 행동은 tts 에 아이콘 있잖아」. */
   function glyph(name) {
+    const url = MKH.auto.assets()[name];
+    if (url) {
+      return `<img class="gi gi-${name}" src="${escape(url)}" alt="">`;
+    }
     return `<svg class="gi gi-${name}" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${GLYPHS[name]}"/></svg>`;
+  }
+
+  /* 능력치 기호: TTS 가 쓰는 기호 글꼴(ArkhamIcons — room/embed.js 가 문서에 건다)의 글자. 12-09 망령 「능력치 아이콘은 어디 갔고」. */
+  const SKILL_GLYPHS = { willpower: 'p', intellect: 'b', combat: 'c', agility: 'a', wild: '?' };
+
+  function skillIcon(key) {
+    return `<i class="aicon s-${key}" aria-hidden="true">${SKILL_GLYPHS[key]}</i>`;
   }
 
   function tokenLabel(token) {
     return MKH.text.ICONS[token] || token.replace('-', '−');
   }
 
+  /* 혼돈 토큰 하나: TTS 의 토큰 그림(12-09 망령 「혼돈 토큰 쪽도 tts 에 잘 되어 있을 거」), 그림 주소가 없으면 글 딱지. */
   function tokenChip(token) {
+    const url = MKH.auto.assets().chaos[token];
+    if (url) {
+      return `<img class="chaos img" src="${escape(url)}" alt="${escape(tokenLabel(token))}" title="${escape(tokenLabel(token))}">`;
+    }
     return `<span class="chaos t-${escape(token.replace(/[^a-z_]/g, '') || 'num')}">${escape(tokenLabel(token))}</span>`;
   }
 
@@ -266,7 +284,7 @@ MKH.tableview = (function () {
       `<section class="rtest"><div class="testhead">${faceHtml(seat)}<b>${escape(seat.name)} · ${label}</b>` +
       (target ? `<span class="hint">대상: ${escape(target)}</span>` : '') +
       '<span class="sp"></span><button class="ghost mini" data-do="testEnd">판정 끝내기</button></div>' +
-      `<div class="sum"><span class="part"><small>${MKH.text.ICONS[skill]}</small><b>${result.base}</b></span>` +
+      `<div class="sum"><span class="part"><small>${skillIcon(skill)} ${MKH.text.ICONS[skill]}</small><b>${result.base}</b></span>` +
       `<span class="part"><small>올린 카드</small><b>+${result.icons}</b></span>` +
       counter('testMod', test.mod, '보정') +
       `<span class="part"><small>토큰</small><b>${result.drawn ? result.tokenSum : '?'}</b></span>` +
@@ -412,9 +430,10 @@ MKH.tableview = (function () {
   }
 
   function skillsHtml(card) {
-    return SKILL_LABELS.map(([key, label]) => `<span class="skill s-${key}"><small>${label}</small><b>${card['skill_' + key] || 0}</b></span>`).join(
-      '',
-    );
+    return SKILL_LABELS.map(
+      ([key, label]) =>
+        `<span class="skill s-${key}" title="${label}">${skillIcon(key)}<small>${label}</small><b>${card['skill_' + key] || 0}</b></span>`,
+    ).join('');
   }
 
   /* 체력 · 정신력 줄: 받은 만큼 차오르는 막대와 − + 단추. */
@@ -443,7 +462,10 @@ MKH.tableview = (function () {
       (unused, index) =>
         `<button class="apip${index < seat.actions ? ' on' : ''}" data-do="seatPip" data-id="${index}" aria-label="행동 ${index + 1}">${glyph('action')}</button>`,
     );
-    return `<div class="actions" title="남은 행동 — 누르면 쓰거나 되돌려요">${buttons.join('')}</div>`;
+    return (
+      '<div class="actions" title="남은 행동 — 구슬을 누르면 쓰거나 되돌리고, − + 로 수를 줄이거나 늘려요">' +
+      `<button class="ctl" data-do="seatActions" data-by="-1">−</button>${buttons.join('')}<button class="ctl" data-do="seatActions" data-by="1">+</button></div>`
+    );
   }
 
   function matHead(seat) {
@@ -517,6 +539,7 @@ MKH.tableview = (function () {
     cardHtml,
     counter,
     glyph,
+    skillIcon,
     trackHtml,
     faceHtml,
     topHtml,

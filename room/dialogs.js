@@ -35,6 +35,14 @@ MKH.roomdialogs = (function () {
     return (translation && translation.text) || card.text || '';
   }
 
+  /* 이 카드의 자동화 구문(구문 DB — js/auto.js). 탁자가 이 줄대로 움직인다는 것을 보여 준다. */
+  function autoHtml(code) {
+    const lines = MKH.auto.linesOf(cardOf(code).type_code === 'scenario' ? 'scen' : 'cards', code);
+    return lines.length
+      ? `<div class="autolines"><small>자동화 구문</small>${lines.map((line) => `<code>${escape(line)}</code>`).join('')}</div>`
+      : '';
+  }
+
   function buttonRow(className, buttons) {
     const list = (buttons || []).map(([action, label, options]) => button(action, label, options)).join('');
     return list ? `<div class="${className}">${list}</div>` : '';
@@ -52,7 +60,8 @@ MKH.roomdialogs = (function () {
       (note ? `<p class="hint">${escape(note)}</p>` : '') +
       buttonRow('actprimary', primary) +
       buttonRow('actsecondary', secondary) +
-      (text ? `<div class="acttext">${MKH.text.markup(text)}</div>` : '');
+      (text ? `<div class="acttext">${MKH.text.markup(text)}</div>` : '') +
+      autoHtml(code);
     return frame(title, `<div class="actsheet"><div class="actart">${view().cardHtml(code)}</div><div class="actside">${side}</div></div>`);
   }
 

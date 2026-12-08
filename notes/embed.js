@@ -11,6 +11,7 @@ MKH.notes = (function () {
     'js/config.js',
     'js/dom.js',
     'js/data.js',
+    'js/auto.js',
     'notes/store.js',
     'js/text.js',
     'js/ui.js',
@@ -98,7 +99,7 @@ MKH.notes = (function () {
       await loadScript(path);
     }
     MKH.dom.mount(shadow);
-    await Promise.all([MKH.data.loadBase(), MKH.store.load()]);
+    await Promise.all([MKH.data.loadBase(), MKH.store.load(), MKH.auto.load()]);
     Object.values(VIEWS).forEach(([, moduleName]) => MKH[moduleName].init());
     document.addEventListener('visibilitychange', () => document.hidden && MKH.store.flush());
     shadow.getElementById('mkhLoading').remove();

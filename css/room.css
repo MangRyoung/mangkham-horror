@@ -52,6 +52,53 @@
   fill: currentColor;
   vertical-align: -0.15em;
 }
+/* TTS 토큰 그림(동그란 토큰 사진)은 글자보다 조금 크게. */
+img.gi {
+  width: 1.5em;
+  height: 1.5em;
+  object-fit: contain;
+  vertical-align: -0.4em;
+}
+.aicon {
+  font-family: 'ArkhamIcons';
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1;
+}
+.aicon.s-willpower {
+  color: #6aa9e6;
+}
+.aicon.s-intellect {
+  color: #c79be8;
+}
+.aicon.s-combat {
+  color: #ef7c85;
+}
+.aicon.s-agility {
+  color: #84d596;
+}
+.autolines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.autolines code {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #cfe3c0;
+  font-size: 12px;
+}
+.chaos.img {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  object-fit: contain;
+}
 
 /* ── 카드 한 장 ── */
 .tcard {
@@ -798,6 +845,9 @@
 .skill b {
   font-size: 18px;
   line-height: 1.1;
+}
+.skill .aicon {
+  font-size: 20px;
 }
 .vitals {
   flex: 1 1 260px;

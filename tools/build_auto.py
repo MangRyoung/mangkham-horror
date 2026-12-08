@@ -1,0 +1,249 @@
+"""TTS 모드 SCED 의 자동화 자료를 뽑아 data/auto.json(자동화 구문 DB)을 만든다.
+
+쓰는 법: python -I tools/build_auto.py <SCED 폴더> <SCED-downloads 폴더>
+12-09 망령 「카드 중에 자동화 스크립트들 있는 거 … 구문 DB 에 넣어둬. 마찬가지로 시나리오 자동화도 기본 DB 에서 작업해」.
+SCED 코드를 옮기지 않는다 — 카드 · 시나리오에 달린 **자료**(사용 횟수 · 고대 표식 보정 · 난이도별 혼돈 주머니 · 기호 토큰 보정)를 구문 줄로 바꿔 적고,
+스크립트가 달린 카드 · 시나리오 도우미는 무엇이 있는지만 「스크립트」 줄로 적어 둔다(아직 손으로 하는 것의 목록).
+
+만드는 것:
+  assets  탁자가 쓰는 그림 · 글꼴 주소(혼돈 토큰 · 피해 · 공포 · 자원 · 단서 · 파멸 · 행동 · 기호 글꼴)
+  cards   카드 번호 → 구문 줄들
+  scen    시나리오 참조 카드 번호 → 구문 줄들
+구문 줄의 꼴은 js/auto.js 의 표(SYNTAX)가 정한다. 여기서 쓰는 꼴을 바꾸면 그 표도 같이 고친다.
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+REQUIRE = re.compile(r'require\("([^"]+)"\)')
+# 난이도 고르개의 토큰 이름 → 우리 토큰 열쇠
+BAG_TOKENS = {
+    'p1': '+1', '0': '0', 'm1': '-1', 'm2': '-2', 'm3': '-3', 'm4': '-4', 'm5': '-5', 'm6': '-6', 'm7': '-7', 'm8': '-8',
+    'skull': 'skull', 'cultist': 'cultist', 'tablet': 'tablet', 'elder': 'elder_thing', 'red': 'auto_fail', 'blue': 'elder_sign',
+    'bless': 'bless', 'curse': 'curse', 'frost': 'frost',
+}
+DIFFICULTIES = {'Easy': '쉬움', 'Standard': '보통', 'Hard': '어려움', 'Expert': '전문가'}
+REFERENCE_TOKENS = {'Skull': 'skull', 'Cultist': 'cultist', 'Tablet': 'tablet', 'Elder Thing': 'elder_thing'}
+SIDES = {'front': '앞', 'back': '뒤'}
+# SCED 가 「X」(글에서 세어야 하는 값)를 적는 숫자
+UNKNOWN_MODIFIER = -999
+# 사용 횟수 종류 → 한국어
+USE_TYPES = {
+    'Charge': '충전', 'Ammo': '탄약', 'Secret': '비밀', 'Supply': '보급품', 'Resource': '자원', 'Clue': '단서', 'Offering': '제물',
+    'Evidence': '증거', 'Time': '시간', 'Durability': '내구', 'Lock': '자물쇠', 'Whistle': '휘슬', 'Ticket': '표', 'Leyline': '지맥',
+}
+# 카드 메타자료의 참 / 거짓 칸 → 구문 줄
+CARD_FLAGS = {'permanent': '영구', 'startsInPlay': '시작: 플레이 영역', 'startsInHand': '시작: 손'}
+# 탁자가 쓰는 그림: 우리 이름 → SCED 토큰 상자(TokenSource)의 이름. 단서 · 파멸은 한 토큰의 앞 · 뒤.
+TOKEN_SOURCE = 'objects/TokenSource.124381'
+TOKEN_IMAGES = {'damage': 'Damage', 'horror': 'Horror', 'resource': 'Resource', 'action': 'UniversalActionAbilityToken'}
+CHAOS_ASSETS = {
+    'token-p1': '+1', 'token-0': '0', 'token-m1': '-1', 'token-m2': '-2', 'token-m3': '-3', 'token-m4': '-4', 'token-m5': '-5',
+    'token-m6': '-6', 'token-m7': '-7', 'token-m8': '-8', 'token-skull': 'skull', 'token-cultist': 'cultist', 'token-tablet': 'tablet',
+    'token-elder': 'elder_thing', 'token-red': 'auto_fail', 'token-blue': 'elder_sign', 'token-bless': 'bless', 'token-curse': 'curse',
+    'token-frost': 'frost',
+}
+
+
+def load(path):
+    with open(path, encoding='utf-8') as handle:
+        return json.load(handle)
+
+
+def read(path):
+    with open(path, encoding='utf-8') as handle:
+        return handle.read()
+
+
+def notes_of(obj, json_path):
+    """오브젝트의 GMNotes(JSON 글이거나 옆에 따로 둔 .gmnotes 파일)를 dict 로."""
+    raw = obj.get('GMNotes')
+    side = json_path[:-5] + '.gmnotes'
+    if not raw and os.path.exists(side):
+        raw = read(side)
+    try:
+        value = json.loads(raw) if raw else {}
+    except ValueError:
+        value = {}
+    return value if isinstance(value, dict) else {}
+
+
+def script_of(obj, json_path):
+    side = json_path[:-5] + '.ttslua'
+    return obj.get('LuaScript') or (read(side) if os.path.exists(side) else '')
+
+
+def modifier_text(value):
+    if value == UNKNOWN_MODIFIER:
+        return 'X'
+    return ('+' if value > 0 else '') + str(value)
+
+
+# ── 그림 · 글꼴 ──
+def token_image(sced, name):
+    found = glob.glob(os.path.join(sced, TOKEN_SOURCE, name + '.*.json'))
+    return load(found[0])['CustomImage'] if found else {}
+
+
+def build_assets(sced):
+    ui = {item['Name']: item['URL'] for item in load(os.path.join(sced, 'modsettings', 'CustomUIAssets.json'))}
+    clue = token_image(sced, 'ClueDoom')
+    assets = {name: token_image(sced, source).get('ImageURL', '') for name, source in TOKEN_IMAGES.items()}
+    assets.update({'clue': clue.get('ImageURL', ''), 'doom': clue.get('ImageSecondaryURL', ''), 'iconFont': ui.get('font_arkhamicons', '')})
+    assets['chaos'] = {ours: ui[theirs] for theirs, ours in CHAOS_ASSETS.items() if theirs in ui}
+    return assets
+
+
+# ── 카드 ──
+def use_line(use):
+    kind = USE_TYPES.get(use.get('type'), use.get('type') or '토큰')
+    if use.get('countPerInvestigator'):
+        return '사용: %s 조사자당 %d' % (kind, use['countPerInvestigator'])
+    return '사용: %s %d' % (kind, use.get('count') or 0)
+
+
+def card_lines(notes, script):
+    lines = [use_line(use) for use in notes.get('uses') or [] if isinstance(use, dict)]
+    lines += [line for flag, line in CARD_FLAGS.items() if notes.get(flag)]
+    elder = notes.get('elderSignEffect')
+    if isinstance(elder, dict) and 'modifier' in elder:
+        lines.append('고대 표식: %s' % modifier_text(elder['modifier']))
+    if notes.get('handModifier'):
+        lines.append('손 크기: %s' % modifier_text(notes['handModifier']))
+    for name in REQUIRE.findall(script or ''):
+        if name.startswith('playercards/cards/') or name == 'playercards/CardsThatSealTokens':
+            lines.append('스크립트: %s' % name.split('/')[-1])
+    return lines
+
+
+def build_cards(sced):
+    cards = {}
+    for path in glob.glob(os.path.join(sced, 'objects', 'AllPlayerCards.*', '**', '*.json'), recursive=True):
+        obj = load(path)
+        notes = notes_of(obj, path)
+        code = str(notes.get('id') or '')
+        lines = card_lines(notes, script_of(obj, path)) if code else []
+        if lines:
+            cards.setdefault(code, [])
+            cards[code] += [line for line in lines if line not in cards[code]]
+    return cards
+
+
+# ── 시나리오 ──
+def selector_lines(downloads, name):
+    """난이도 고르개 스크립트에서 난이도별 주머니를 읽는다."""
+    path = os.path.join(downloads, 'src', name + '.ttslua')
+    if not os.path.exists(path):
+        return []
+    lines = []
+    for english, korean in DIFFICULTIES.items():
+        match = re.search(english + r"\s*=\s*\{\s*token\s*=\s*\{([^}]*)\}", read(path))
+        tokens = [BAG_TOKENS.get(item, item) for item in re.findall(r"'([^']+)'", match.group(1))] if match else []
+        if tokens:
+            lines.append('주머니 %s: %s' % (korean, ' '.join(tokens)))
+    return lines
+
+
+def reference_lines(notes):
+    lines = []
+    for side, korean in SIDES.items():
+        for name, token in REFERENCE_TOKENS.items():
+            entry = ((notes.get('tokens') or {}).get(side) or {}).get(name)
+            if isinstance(entry, dict) and 'modifier' in entry:
+                lines.append('토큰 %s %s: %s' % (korean, token, modifier_text(entry['modifier'])))
+    return lines
+
+
+def walk(folder):
+    """상자 폴더 안의 오브젝트(JSON)를 모두 돌려준다: (경로, 오브젝트)."""
+    for path in glob.glob(os.path.join(folder, '**', '*.json'), recursive=True):
+        try:
+            yield path, load(path)
+        except ValueError:
+            continue
+
+
+def scenario_box(downloads, box_path):
+    """시나리오 상자 하나: 참조 카드 번호와 구문 줄들."""
+    folder = box_path[:-5]
+    reference = ''
+    lines = []
+    for path, obj in walk(folder):
+        notes = notes_of(obj, path)
+        if notes.get('type') == 'ScenarioReference' and not reference:
+            reference = str(notes.get('id') or '')
+            lines += reference_lines(notes)
+        for name in REQUIRE.findall(script_of(obj, path)):
+            if name.startswith('DifficultySelectors/'):
+                lines += selector_lines(downloads, name)
+            elif '/' in name and not name.startswith(('playercards/', 'core/', 'util/')) and 'CampaignLog' not in name:
+                lines.append('스크립트: %s' % name.split('/')[-1])
+    unique = []
+    for line in lines:
+        if line not in unique:
+            unique.append(line)
+    return reference, unique
+
+
+def inherited_selector(downloads, box_path):
+    """시나리오 상자에 난이도 고르개가 없으면 그 캠페인의 고르개를 쓴다(혼돈 주머니는 캠페인을 시작할 때 한 번 정하므로 첫 시나리오 상자에만 들어 있다)."""
+    root = os.path.join(downloads, 'decomposed')
+    parts = os.path.relpath(box_path, root).split(os.sep)
+    campaign = os.path.join(root, *parts[:2])
+    for path in sorted(glob.glob(os.path.join(campaign, '**', '*.json'), recursive=True)):
+        try:
+            names = REQUIRE.findall(script_of(load(path), path))
+        except ValueError:
+            continue
+        for name in names:
+            if name.startswith('DifficultySelectors/'):
+                return selector_lines(downloads, name)
+    return []
+
+
+def box_paths(downloads):
+    """상자 JSON 경로들. 원판 캠페인이 「Return to …」보다 먼저 오게 한다(같은 참조 카드는 먼저 온 쪽을 쓴다)."""
+    paths = glob.glob(os.path.join(downloads, 'decomposed', '**', '*.json'), recursive=True)
+    return sorted(paths, key=lambda path: ('Return to' in path or 'Returnto' in path, path))
+
+
+def build_scenarios(downloads):
+    scenarios = {}
+    for path in box_paths(downloads):
+        try:
+            obj = load(path)
+        except ValueError:
+            continue
+        if notes_of(obj, path).get('type') != 'ScenarioBox' or not os.path.isdir(path[:-5]):
+            continue
+        reference, lines = scenario_box(downloads, path)
+        if reference and not any(line.startswith('주머니') for line in lines):
+            lines += inherited_selector(downloads, path)
+        if reference and lines and reference not in scenarios:
+            scenarios[reference] = lines
+    return scenarios
+
+
+def merge_manual(out):
+    """손으로 보탠 구문 줄(tools/auto_manual.json)을 얹는다 — SCED 의 도우미 스크립트를 구문으로 옮겨 적은 것들."""
+    manual = load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'auto_manual.json'))
+    for bucket in ('cards', 'scen'):
+        for code, lines in manual.get(bucket, {}).items():
+            kept = out[bucket].setdefault(code, [])
+            kept += [line for line in lines if line not in kept]
+
+
+def main():
+    sced, downloads = sys.argv[1], sys.argv[2]
+    out = {'assets': build_assets(sced), 'cards': build_cards(sced), 'scen': build_scenarios(downloads)}
+    merge_manual(out)
+    target = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'auto.json')
+    with open(target, 'w', encoding='utf-8') as handle:
+        json.dump(out, handle, ensure_ascii=False, separators=(',', ':'))
+    print('cards', len(out['cards']), 'scen', len(out['scen']), 'assets', len(out['assets']), 'chaos', len(out['assets']['chaos']))
+
+
+if __name__ == '__main__':
+    main()

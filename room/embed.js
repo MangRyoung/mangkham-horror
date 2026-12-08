@@ -11,6 +11,7 @@ MKH.room = (function () {
     'js/config.js',
     'js/dom.js',
     'js/data.js',
+    'js/auto.js',
     'room/store.js',
     'js/text.js',
     'js/ui.js',
@@ -69,7 +70,7 @@ MKH.room = (function () {
       await loadScript(path);
     }
     MKH.dom.mount(shadow);
-    await Promise.all([MKH.data.loadBase(), MKH.data.loadEncounter(), MKH.store.load(), MKH.teamtr.load()]);
+    await Promise.all([MKH.data.loadBase(), MKH.data.loadEncounter(), MKH.store.load(), MKH.teamtr.load(), MKH.auto.load()]);
     MKH.table.init();
     MKH.roomlog.init(versioned('css/roomlog.css'));
     window.OM_APP.renderLog();

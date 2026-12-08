@@ -61,23 +61,37 @@ MKH.tablestate = (function () {
     return table.order.map((id) => table.seats[id]).filter(Boolean);
   }
 
-  function bagOf(run, difficulty) {
+  /* 혼돈 주머니: 캠페인 진행에 적어 둔 주머니 → 구문 DB 의 그 시나리오 · 난이도 주머니 → 기본 주머니. */
+  function bagOf(run, difficulty, referenceCode) {
     const fromRun = expand(run && run.bag);
-    return fromRun.length ? fromRun : DEFAULT_BAGS[difficulty].concat(SPECIAL_TOKENS);
+    return fromRun.length ? fromRun : MKH.auto.bag(referenceCode, difficulty) || DEFAULT_BAGS[difficulty].concat(SPECIAL_TOKENS);
   }
 
-  function newSeat(sheet) {
+  function playItem(table, code) {
+    return { uid: nextUid(table), code, exhausted: false, tokens: MKH.auto.startingUses(code, Math.max(1, table.order.length)) };
+  }
+
+  /* 덱에서 구문 DB 가 「영구」 · 「시작: 플레이 영역」이라 적은 카드는 플레이 영역으로, 「시작: 손」은 손으로 먼저 뺀다. */
+  function takeStarters(deck, kinds) {
+    const taken = deck.filter((code) => kinds.some((kind) => MKH.auto.has(code, kind)));
+    taken.forEach((code) => deck.splice(deck.indexOf(code), 1));
+    return taken;
+  }
+
+  function newSeat(table, sheet) {
     const investigator = MKH.data.card(sheet.investigator);
     const deck = shuffle(expand(sheet.deck));
+    const inPlay = takeStarters(deck, ['permanent', 'startsInPlay']).map((code) => playItem(table, code));
+    const inHand = takeStarters(deck, ['startsInHand']);
     return {
       id: sheet.id,
       code: investigator.code,
       name: sheet.name || investigator.name,
       portrait: sheet.portrait || investigator.portrait || '',
       deck,
-      hand: deck.splice(0, OPENING_HAND),
+      hand: inHand.concat(deck.splice(0, Math.max(0, OPENING_HAND - inHand.length))),
       discard: [],
-      play: [],
+      play: inPlay,
       threat: [],
       resources: START_RESOURCES,
       damage: sheet.physical || 0,
@@ -98,6 +112,33 @@ MKH.tablestate = (function () {
     return scene.act.length ? scene.act.slice() : scene.aside.filter((code) => (MKH.data.card(code) || {}).type_code === 'act');
   }
 
+  /* 처음 놓이는 장소들. 같은 칸에 둘 이상이 놓이는 것은 「둘 중 하나를 무작위로」인 장소라, 하나만 놓고 나머지는 따로 둔 카드로 보낸다. */
+  function startPlaces(table, scene) {
+    const byCell = new Map();
+    shuffle(scene.start.slice()).forEach(([code, row, col]) => {
+      const cell = row + ',' + col;
+      if (byCell.has(cell)) {
+        table.aside.push(code);
+      } else {
+        byCell.set(cell, newPlace(table, code, row, col));
+      }
+    });
+    return Array.from(byCell.values());
+  }
+
+  /* 구문 「시작 적: <적> 인원-1 @ <장소|장소…>」: 조사자가 둘 이상이면 조우 덱에서 그 적을 (인원 − 1)장 꺼내 적힌 장소에 차례로 놓는다. */
+  function placeStartEnemies(table, effect) {
+    const spots = effect.places.map((name) => table.places.find((place) => (MKH.data.card(place.code) || {}).name_en === name)).filter(Boolean);
+    spots.slice(0, Math.max(0, table.order.length - 1)).forEach((place) => {
+      const index = table.enc.deck.indexOf(effect.code);
+      if (index >= 0) {
+        table.enc.deck.splice(index, 1);
+        table.enemies.push({ uid: nextUid(table), code: effect.code, damage: 0, exhausted: false, at: place.uid, engaged: '' });
+        log(table, '「' + nameOf(effect.code) + '」을(를) 「' + nameOf(place.code) + '」에 놓았어요.');
+      }
+    });
+  }
+
   /* 탁자를 편다. scene = MKH.data.sceneOf(참조 카드) — 조우 덱 구성 · 주요사건 · 주요목적 · 처음 놓이는 장소 · 따로 둔 카드. */
   function setup({ id, name, reference, scene, sheets, run, difficulty }) {
     const table = {
@@ -108,7 +149,7 @@ MKH.tablestate = (function () {
       round: 1,
       phase: 1,
       seq: 0,
-      bag: bagOf(run, difficulty),
+      bag: bagOf(run, difficulty, reference.code),
       drawn: [],
       agenda: { codes: scene.agenda.slice(), at: 0, doom: 0 },
       act: { codes: actCodes(scene), at: 0 },
@@ -122,15 +163,16 @@ MKH.tablestate = (function () {
       active: '',
       log: [],
     };
-    table.places = scene.start.map(([code, row, col]) => newPlace(table, code, row, col));
+    table.places = startPlaces(table, scene);
     sheets.forEach((sheet) => addSeat(table, sheet));
+    MKH.auto.scenario(reference.code, 'startEnemies').forEach((effect) => placeStartEnemies(table, effect));
     log(table, '「' + table.name + '」 탁자를 폈어요. 조우 덱 ' + table.enc.deck.length + '장.');
     return table;
   }
 
   /* 조사자를 탁자에 앉힌다(이미 있으면 덱 · 손을 새로 편다). */
   function addSeat(table, sheet) {
-    table.seats[sheet.id] = newSeat(sheet);
+    table.seats[sheet.id] = newSeat(table, sheet);
     if (!table.order.includes(sheet.id)) {
       table.order.push(sheet.id);
     }
@@ -183,19 +225,13 @@ MKH.tablestate = (function () {
     return /(^|\n|>)\s*(신속|Fast)\./.test(String(card.text || ''));
   }
 
-  /* 「사용(탄약 4발)」처럼 적힌 자산은 그 수만큼 토큰을 얹고 들어온다. */
-  function startingUses(card) {
-    const match = String(card.text || '').match(/(?:사용|Uses)\s*\([^)]*?(\d+)/);
-    return match ? Number(match[1]) : 0;
-  }
-
   function playCard(table, seat, handIndex, pay = 0) {
     const [code] = seat.hand.splice(handIndex, 1);
     const card = MKH.data.card(code) || { name: code };
     seat.resources = Math.max(0, seat.resources - pay);
     spendAction(seat, !isFast(card));
     if (card.type_code === 'asset') {
-      seat.play.push({ uid: nextUid(table), code, exhausted: false, tokens: startingUses(card) });
+      seat.play.push(playItem(table, code));
     } else if (card.type_code === 'enemy' || card.type_code === 'treachery') {
       seat.threat.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
     } else {
@@ -507,7 +543,17 @@ MKH.tablestate = (function () {
     );
   }
 
-  /* 토큰 하나의 보정값. { value, fail(자동 실패), unknown(글에서 숫자를 못 읽음 — 손으로 보정) } */
+  /* 구문 DB 가 아는 보정: 고대 표식은 판정하는 조사자의 것, 기호 토큰은 시나리오 참조 카드의 난이도 면 것. 모르면 undefined, 세어야 하는 값(X)이면 null. */
+  function knownModifier(table, token) {
+    if (token === 'elder_sign') {
+      const seat = table.seats[table.test ? table.test.seat : table.active] || {};
+      return MKH.auto.elderSign(seat.code);
+    }
+    return MKH.auto.tokenModifier(table.ref, ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front', token);
+  }
+
+  /* 토큰 하나의 보정값. { value, fail(자동 실패), unknown(숫자를 모름 — 손으로 보정) }
+     숫자는 구문 DB 에서 먼저 찾고, 없으면(커스텀 조사자 · 오리지널 시나리오) 카드 글에서 읽는다. */
   function tokenValue(table, token) {
     if (token === 'auto_fail') {
       return { value: 0, fail: true };
@@ -517,6 +563,10 @@ MKH.tablestate = (function () {
     }
     if (FIXED_TOKEN_VALUES[token] !== undefined) {
       return { value: FIXED_TOKEN_VALUES[token] };
+    }
+    const known = knownModifier(table, token);
+    if (known !== undefined) {
+      return known === null ? { value: 0, unknown: true } : { value: known };
     }
     const match = tokenLine(table, token).match(/[+−-]\s*\d+/);
     return match ? { value: Number(match[0].replace('−', '-').replace(/\s/g, '')) } : { value: 0, unknown: true };
