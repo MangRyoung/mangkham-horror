@@ -3,7 +3,7 @@
    카드 효과를 자동으로 처리하지 않는다. 펴기 · 뽑기 · 섞기 · 세기 · 단계 진행만 대신 해 준다.
    12-09 망령 「판정 굴리기, 커밋, 업킵 처리, 전투 등등 어느 정도는 자동화하되 손으로도 할 수 있게」: 모든 수치는 화면에서 손으로도 고친다.
    탁자 하나의 모양(웹툴 방의 battle.mkh 에 그대로 담긴다):
-     { name, ref(참조 카드), difficulty, round, phase, seq, bag[], drawn[],
+     { name, scen(시나리오 — 진행 기록의 열쇠), ref(참조 카드), difficulty, round, phase, seq, bag[], drawn[],
        agenda{codes,at,doom}, act{codes,at}, enc{deck,discard,shown}, aside[], victory[],
        places[{uid,code,row,col,revealed,clues,doom}], enemies[{uid,code,damage,exhausted,at,engaged}],
        seats{<자리>:{id,code,name,portrait,deck,hand,discard,play,threat,resources,damage,horror,clues,actions,at,done}}, order[], active, test, log[] } */
@@ -49,7 +49,7 @@ MKH.tablestate = (function () {
   }
 
   function log(table, line) {
-    table.log.unshift('R' + table.round + ' ' + PHASES[table.phase] + ' · ' + line);
+    table.log.unshift('R' + table.round + ' ' + PHASES[table.phase] + ' · ' + MKH.text.josa(line));
     table.log.length = Math.min(table.log.length, LOG_KEEP);
   }
 
@@ -99,9 +99,10 @@ MKH.tablestate = (function () {
   }
 
   /* 탁자를 편다. scene = MKH.data.sceneOf(참조 카드) — 조우 덱 구성 · 주요사건 · 주요목적 · 처음 놓이는 장소 · 따로 둔 카드. */
-  function setup({ reference, scene, sheets, run, difficulty }) {
+  function setup({ id, name, reference, scene, sheets, run, difficulty }) {
     const table = {
-      name: reference.name,
+      name,
+      scen: id,
       ref: reference.code,
       difficulty,
       round: 1,
@@ -160,10 +161,12 @@ MKH.tablestate = (function () {
     }
   }
 
-  /* 손에서 낸다. 자산은 플레이 영역에 남고, 약점인 적 · 재앙은 위협 영역에, 그 밖은 버린 더미로 간다. 자원은 자동으로 빼지 않는다(할인 효과가 많아서). */
-  function playCard(table, seat, handIndex) {
+  /* 손에서 낸다. 자산은 플레이 영역에 남고, 약점인 적 · 재앙은 위협 영역에, 그 밖은 버린 더미로 간다.
+     pay = 낼 자원(할인 효과가 많아서 누르는 쪽이 「비용만큼」 · 「그대로」를 고른다). */
+  function playCard(table, seat, handIndex, pay = 0) {
     const [code] = seat.hand.splice(handIndex, 1);
     const card = MKH.data.card(code) || { name: code };
+    seat.resources = Math.max(0, seat.resources - pay);
     if (card.type_code === 'asset') {
       seat.play.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
     } else if (card.type_code === 'enemy' || card.type_code === 'treachery') {
@@ -171,7 +174,7 @@ MKH.tablestate = (function () {
     } else {
       seat.discard.push(code);
     }
-    log(table, seat.name + ': 「' + card.name + '」을(를) 냈어요.');
+    log(table, seat.name + ': 「' + card.name + '」을(를) 냈어요' + (pay ? '(자원 ' + pay + ').' : '.'));
   }
 
   function discardFromHand(table, seat, handIndex) {
@@ -234,6 +237,12 @@ MKH.tablestate = (function () {
     } else {
       log(table, PHASES[table.phase] + ' 단계가 됐어요.');
     }
+  }
+
+  /* 지금까지 번 승점: 승점 더미의 카드 + 공개했고 단서가 남지 않은 장소의 승점. 「시나리오 끝내기」가 경험치의 처음 값으로 쓴다. */
+  function victoryPoints(table) {
+    const cleared = table.places.filter((place) => place.revealed && !place.clues).map((place) => place.code);
+    return table.victory.concat(cleared).reduce((sum, code) => sum + ((MKH.data.card(code) || {}).victory || 0), 0);
   }
 
   function totalDoom(table) {
@@ -317,9 +326,12 @@ MKH.tablestate = (function () {
     log(table, '장소 「' + nameOf(place.code) + '」을(를) 판에서 치웠어요.');
   }
 
-  /* 조사자를 옮긴다. 교전 중인 적이 따라오고, 공개 전 장소면 공개한다. */
-  function moveSeat(table, seat, placeUid) {
+  /* 조사자를 옮긴다. 교전 중인 적이 따라오고, 공개 전 장소면 공개한다. asAction 이면 행동 1(처음 자리 잡기는 행동이 아니다). */
+  function moveSeat(table, seat, placeUid, asAction) {
     const place = placeOf(table, placeUid);
+    if (asAction && seat.at && seat.actions > 0) {
+      seat.actions -= 1;
+    }
     seat.at = placeUid;
     table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.at = placeUid));
     if (!place.revealed) {
@@ -567,6 +579,7 @@ MKH.tablestate = (function () {
     takeFromPile,
     shuffleDeck,
     nextPhase,
+    victoryPoints,
     totalDoom,
     doomLimit,
     drawEncounter,

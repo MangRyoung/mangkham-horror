@@ -2,12 +2,13 @@
    12-09 망령 「DB 는 거기 두되, 세션 노트 가서 방별로 편하게 제작」 · 「탁자는 웹툴」: 만들고 고치는 곳은 세션 노트, 여기는 불러와서 플레이만.
      시트            ← 자리 문서 pc/<자리> 의 mkh
      커스텀 조사자 · 카드 ← 자리 문서의 mkhc 와 방 문서 mkhi · mkhc
-     캠페인 진행(혼돈 주머니) ← mkhr
+     캠페인 진행(혼돈 주머니) ← mkhr   시나리오 메모 · 오리지널 시나리오 ← mkhs(GM 만 보는 것은 GM 에게만 온다)
+   고치는 것은 둘뿐: 팀 번역, 그리고 「시나리오 끝내기」가 캠페인 진행에 적는 기록(putRun).
    열 때 한 번, 그리고 「다시 받기」를 누를 때만 받는다(실시간 · 폴링 없음). 탁자 자체는 웹툴 방 상태에 있다(room/host.js). */
 MKH.store = (function () {
-  const NOTE_KINDS = ['pc', 'mkhi', 'mkhc', 'mkhr'];
+  const NOTE_KINDS = ['pc', 'mkhi', 'mkhc', 'mkhr', 'mkhs'];
   /* 방 문서로 하나씩 따로 있는 묶음 ← 세션 노트 kind */
-  const ROOM_KINDS = { investigators: 'mkhi', cards: 'mkhc', campaigns: 'mkhr' };
+  const ROOM_KINDS = { investigators: 'mkhi', cards: 'mkhc', campaigns: 'mkhr', scenarios: 'mkhs' };
   const loaded = { camp: null, docs: [] };
 
   /* 세션 노트 비밀구가 없으면 웹툴 계정으로(노트도 같은 계정 · 캠페인 권한을 쓴다). */
@@ -63,12 +64,21 @@ MKH.store = (function () {
     return loaded.camp ? loaded.camp.name : '';
   }
 
-  /* 탁자에서 고칠 수 있는 것은 팀 번역뿐(카드 크게 보기의 「번역 넣기」). */
+  /* 카드 크게 보기의 「번역 넣기」가 부른다. 그 밖의 묶음은 여기서 고치지 않는다. */
   function put(bucket, doc) {
     if (bucket === 'translations') {
       MKH.teamtr.put(doc);
     }
   }
 
-  return { load, list, get, put, customCard, campName };
+  /* 캠페인 진행 문서를 세션 노트에 올린다(공개 범위는 있던 그대로). 자리에 앉은 PL 도 쓸 수 있는 문서다(세션 노트 patch_2026-12-09_아컴호러.sql). */
+  async function putRun(run) {
+    const row = loaded.docs.find((item) => item.kind === ROOM_KINDS.campaigns && item.id === run.id);
+    await window.OM_STORE.ntPut(loaded.camp.id, noteSecret(loaded.camp.id), ROOM_KINDS.campaigns, run.id, run, (row && row.vis) || 'pub');
+    if (row) {
+      row.data = run;
+    }
+  }
+
+  return { load, list, get, put, putRun, customCard, campName };
 })();

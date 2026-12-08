@@ -36,6 +36,28 @@ MKH.text = (function () {
     );
   }
 
+  /* 「을(를) · 이(가) · 은(는) · 과(와) · (으)로」를 앞 글자 받침에 맞춰 하나로 고른다(한글 · 숫자 뒤만, 닫는 낫표는 건너뛴다). 웹툴 채팅의 josa 와 같은 규칙. */
+  const JOSA = { '은(는)': ['은', '는'], '이(가)': ['이', '가'], '을(를)': ['을', '를'], '과(와)': ['과', '와'], '(으)로': ['으로', '로'] };
+  const DIGITS_WITH_FINAL = '013678';
+  const DIGITS_WITH_RIEUL = '178';
+  const RIEUL = 8;
+
+  function finalOf(char) {
+    if (/\d/.test(char)) {
+      return { any: DIGITS_WITH_FINAL.includes(char), rieul: DIGITS_WITH_RIEUL.includes(char) };
+    }
+    const final = (char.charCodeAt(0) - 0xac00) % 28;
+    return { any: final > 0, rieul: final === RIEUL };
+  }
+
+  function josa(text) {
+    return String(text).replace(/([가-힣0-9])([」』)]?)(은\(는\)|이\(가\)|을\(를\)|과\(와\)|\(으\)로)/g, (whole, char, quote, particle) => {
+      const final = finalOf(char);
+      const withFinal = particle === '(으)로' ? final.any && !final.rieul : final.any;
+      return char + quote + JOSA[particle][withFinal ? 0 : 1];
+    });
+  }
+
   function icon(code) {
     return '<span class="ic ic-' + code + '">' + (ICONS[code] || code) + '</span>';
   }
@@ -49,5 +71,5 @@ MKH.text = (function () {
       .replace(/\n/g, '<br>');
   }
 
-  return { ICONS, SKILLS, escape, icon, markup };
+  return { ICONS, SKILLS, escape, josa, icon, markup };
 })();

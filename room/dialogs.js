@@ -10,6 +10,8 @@ MKH.roomdialogs = (function () {
   let current = null;
   /* 시나리오 펴기 창에서 고르는 중인 값. */
   const setupPick = { query: '', ref: '', difficulty: 'standard', run: '', sheets: null };
+  /* 시나리오 끝내기 창에서 적는 중인 값. */
+  const finishPick = { run: '', xp: 0, resolution: '', notes: '' };
 
   function button(action, label, { id = '', primary = false, by = '' } = {}) {
     return `<button class="${primary ? '' : 'ghost'}" data-do="${action}" data-id="${escape(id)}"${by ? ` data-by="${by}"` : ''}>${escape(label)}</button>`;
@@ -24,13 +26,12 @@ MKH.roomdialogs = (function () {
     return frame(cardOf(code).name, MKH.cardview.render(cardOf(code), {}));
   }
 
-  /* 카드 한 장과 그 카드로 할 수 있는 동작들. buttons: [[동작, 글, {id, primary, by}]] */
-  function sheetHtml({ title, code, buttons, note = '' }) {
+  /* 카드 한 장과 그 카드로 할 수 있는 동작들. buttons: [[동작, 글, {id, primary, by}]], counters: [[동작, 글, 값, 한도]] — 수치는 창을 닫지 않고 연달아 누른다. */
+  function sheetHtml({ title, code, buttons, counters = [], note = '' }) {
     const list = buttons.map(([action, label, options]) => button(action, label, options)).join('');
-    return frame(
-      title,
-      `<div class="actsheet"><div class="actart">${view().cardHtml(code)}</div><div class="actlist">${note ? `<p class="hint">${escape(note)}</p>` : ''}${list}</div></div>`,
-    );
+    const steppers = counters.map(([action, label, value, limit]) => view().counter(action, value, label, limit)).join('');
+    const head = (note ? `<p class="hint">${escape(note)}</p>` : '') + (steppers ? `<div class="actcounters">${steppers}</div>` : '');
+    return frame(title, `<div class="actsheet"><div class="actart">${view().cardHtml(code)}</div><div class="actlist">${head}${list}</div></div>`);
   }
 
   /* 더미 살펴보기. take = 카드마다 붙는 단추 [동작, 글] (없으면 보기만). */
@@ -74,6 +75,7 @@ MKH.roomdialogs = (function () {
       button('asideOpen', '따로 둔 카드 ' + table.aside.length + '장') +
       button('victoryOpen', '승점 더미 ' + table.victory.length + '장') +
       button('referenceOpen', '시나리오 참조 카드') +
+      button('finishOpen', '시나리오 끝내기 — 진행에 기록') +
       button('seatAddOpen', '조사자 불러오기 · 다시 받기') +
       button('seatRemoveOpen', '조사자 내리기') +
       button('setupOpen', '다른 시나리오 펴기') +
@@ -83,23 +85,16 @@ MKH.roomdialogs = (function () {
   }
 
   /* ── 시나리오 펴기 ── */
-  function scenarios() {
-    return MKH.data.state.encounter.filter((card) => card.type_code === 'scenario' && (MKH.data.sceneOf(card.code) || { start: [] }).start.length);
-  }
-
   function scenarioListHtml() {
-    const found = scenarios().filter((card) => MKH.ui.matchesQuery(card, setupPick.query));
-    const byCycle = new Map();
-    found.forEach((card) => {
-      const cycle = MKH.data.nameOf('cycles', MKH.data.cycleOf(card));
-      byCycle.set(cycle, (byCycle.get(cycle) || []).concat(card));
-    });
-    const groups = Array.from(byCycle.entries()).map(([cycle, cards]) => {
-      const picks = cards.map(
-        (card) =>
-          `<button class="pick${card.code === setupPick.ref ? ' on' : ''}" data-do="setupRef" data-id="${card.code}">${escape(card.name)}</button>`,
+    const found = MKH.roomscene.choices().filter((choice) => MKH.ui.matchesQuery(choice.search, setupPick.query));
+    const byGroup = new Map();
+    found.forEach((choice) => byGroup.set(choice.group, (byGroup.get(choice.group) || []).concat(choice)));
+    const groups = Array.from(byGroup.entries()).map(([group, choices]) => {
+      const picks = choices.map(
+        (choice) =>
+          `<button class="pick${choice.id === setupPick.ref ? ' on' : ''}" data-do="setupRef" data-id="${escape(choice.id)}">${escape(choice.name)}</button>`,
       );
-      return `<div class="scengroup"><small>${escape(cycle)}</small><div class="chips">${picks.join('')}</div></div>`;
+      return `<div class="scengroup"><small>${escape(group)}</small><div class="chips">${picks.join('')}</div></div>`;
     });
     return groups.join('') || '<p class="hint">찾는 시나리오가 없어요.</p>';
   }
@@ -131,7 +126,41 @@ MKH.roomdialogs = (function () {
     return frame('시나리오 펴기', body);
   }
 
-  const KINDS = { zoom: zoomHtml, sheet: sheetHtml, pile: pileHtml, choose: chooseHtml, bag: bagHtml, menu: menuHtml, setup: setupHtml };
+  /* ── 시나리오 끝내기: 세션 노트의 캠페인 진행(시나리오별 기록)에 결과를 적는다 ── */
+  const NO_RUN_HINT =
+    '세션 노트의 「시나리오 · 진행」 탭에서 캠페인 진행을 먼저 만들어 주세요. 만든 뒤 「탁자 → 조사자 불러오기 · 다시 받기」를 한 번 누르면 여기에 보여요.';
+
+  function finishHtml({ table }) {
+    const runs = MKH.store.list('campaigns');
+    if (!runs.length) {
+      return frame('시나리오 끝내기', `<p class="hint">${NO_RUN_HINT}</p>`);
+    }
+    finishPick.run = runs.some((run) => run.id === finishPick.run) ? finishPick.run : runs[0].id;
+    const runChips = MKH.ui.chips(
+      'finish-run',
+      runs.map((run) => [run.id, run.name]),
+      finishPick.run,
+    );
+    const body =
+      `<p class="hint">「${escape(table.name)}」의 결과를 캠페인 진행에 적어요. 외상 · 덱 바꾸기는 세션 노트의 조사자 시트에서 해 주세요.</p>` +
+      `<small>적을 진행</small>${runChips}` +
+      `<div class="bar">${view().counter('finishXp', finishPick.xp, '얻은 경험치')}<span class="hint">승점으로 센 값이에요. 고쳐도 돼요.</span></div>` +
+      `<input id="finishResolution" placeholder="결말 (예: 결말 1)" value="${escape(finishPick.resolution)}" aria-label="결말">` +
+      `<textarea id="finishNotes" rows="5" placeholder="진행 기록: 기록지에 적을 것, 죽거나 미친 조사자, 얻은 이야기 자산 …" aria-label="진행 기록">${escape(finishPick.notes)}</textarea>` +
+      '<div class="bar"><span class="sp"></span><button data-do="finishGo">진행에 적기</button></div>';
+    return frame('시나리오 끝내기', body);
+  }
+
+  const KINDS = {
+    zoom: zoomHtml,
+    sheet: sheetHtml,
+    pile: pileHtml,
+    choose: chooseHtml,
+    bag: bagHtml,
+    menu: menuHtml,
+    setup: setupHtml,
+    finish: finishHtml,
+  };
 
   function draw() {
     box().innerHTML = KINDS[current.kind](current.args);
@@ -154,7 +183,7 @@ MKH.roomdialogs = (function () {
 
   /* 탁자가 바뀌었을 때: 탁자를 그대로 보여 주던 창(주머니 · 메뉴)만 새 탁자로 다시 그린다. 나머지는 연 쪽이 다시 연다. */
   function refresh(table) {
-    if (current && table && ['bag', 'menu'].includes(current.kind)) {
+    if (current && table && ['bag', 'menu', 'finish'].includes(current.kind)) {
       current.args.table = table;
       draw();
     }
@@ -166,5 +195,5 @@ MKH.roomdialogs = (function () {
     box().querySelector('.scenlist').innerHTML = scenarioListHtml();
   }
 
-  return { open, close, refresh, filterScenarios, setupPick };
+  return { open, close, refresh, filterScenarios, setupPick, finishPick };
 })();

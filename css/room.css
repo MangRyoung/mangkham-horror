@@ -243,8 +243,8 @@
 }
 .toks {
   position: absolute;
-  top: -8px;
-  left: -8px;
+  top: 4px;
+  left: 4px;
   display: flex;
   gap: 3px;
 }
@@ -271,13 +271,13 @@
 }
 .minis {
   position: absolute;
-  left: -10px;
-  bottom: 18px;
+  left: 4px;
+  bottom: 22px;
   display: flex;
 }
 .foes {
   position: absolute;
-  right: -22px;
+  right: -14px;
   top: 24px;
   display: flex;
   flex-direction: column;
@@ -628,6 +628,12 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.actcounters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 4px 0 6px;
 }
 .actlist button,
 .chooselist button {

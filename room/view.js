@@ -230,7 +230,7 @@ MKH.tableview = (function () {
       '</div>' +
       (result.unknown ? '<p class="hint">글에서 숫자를 못 읽은 토큰이 있어요. 「보정」으로 맞춰 주세요.</p>' : '') +
       tokenNotes(table) +
-      '<p class="hint">손의 카드를 눌러 판정에 올릴 수 있어요.</p></section>'
+      '<p class="hint">손의 카드를 누르면 바로 판정에 올라가요. 한 번 더 누르면 내려와요.</p></section>'
     );
   }
 

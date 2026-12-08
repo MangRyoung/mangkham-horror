@@ -112,15 +112,15 @@ MKH.table = (function () {
     openDialog('sheet', {
       title: cardOf(place.code).name,
       code: place.code,
-      note: '단서 ' + place.clues + ' · 파멸 ' + place.doom + (place.revealed ? '' : ' · 공개 전'),
+      note: place.revealed ? '' : '공개 전 — 이동해 들어오면 공개하고 단서를 놓아요.',
+      counters: [
+        ['placeClue', '단서', place.clues],
+        ['placeDoom', '파멸', place.doom],
+      ],
       buttons: [
-        ['placeMove', '여기로 이동', { primary: true }],
-        ['placeInvestigate', '조사 판정'],
+        ['placeMove', '여기로 이동 (행동 1)', { primary: true }],
+        ['placeInvestigate', '조사 판정 (행동 1)'],
         ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
-        ['placeClue', '단서 +1', { by: '1' }],
-        ['placeClue', '단서 −1', { by: '-1' }],
-        ['placeDoom', '파멸 +1', { by: '1' }],
-        ['placeDoom', '파멸 −1', { by: '-1' }],
         ['placeShift', '다른 칸으로 옮기기'],
         ['placeRemove', '판에서 치우기'],
       ],
@@ -136,19 +136,11 @@ MKH.table = (function () {
     openDialog('sheet', {
       title: card.name,
       code: enemy.code,
-      note:
-        '피해 ' +
-        enemy.damage +
-        '/' +
-        (rules().enemyHealth(current, card) || '?') +
-        ' · ' +
-        (engaged ? engaged.name + '와(과) 교전' : '교전 없음') +
-        (enemy.exhausted ? ' · 소진' : ''),
+      note: MKH.text.josa(engaged ? engaged.name + '과(와) 교전' : '교전 없음') + (enemy.exhausted ? ' · 소진' : ''),
+      counters: [['enemyDamage', '피해', enemy.damage, rules().enemyHealth(current, card)]],
       buttons: [
-        ['enemyFight', '전투 판정', { primary: true }],
-        ['enemyEvade', '회피 판정'],
-        ['enemyDamage', '피해 +1', { by: '1' }],
-        ['enemyDamage', '피해 −1', { by: '-1' }],
+        ['enemyFight', '전투 판정 (행동 1)', { primary: true }],
+        ['enemyEvade', '회피 판정 (행동 1)'],
         ['enemyExhaust', enemy.exhausted ? '준비시키기' : '소진시키기'],
         ['enemyEngageOpen', '교전 상대 바꾸기'],
         ['enemyMoveOpen', '다른 장소로'],
@@ -161,17 +153,28 @@ MKH.table = (function () {
   function openHandCard(index) {
     const current = table();
     const seat = shownSeat(current);
-    const testing = current.test && current.test.seat === seat.id;
-    const lifted = testing && current.test.committed.includes(index);
+    const card = cardOf(seat.hand[index]);
+    const cost = Number(card.cost) || 0;
+    const free = [['handPlay', '내기 — 자원은 그대로', { by: '0' }]];
     ui.focus = { index };
     openDialog('sheet', {
-      title: cardOf(seat.hand[index]).name,
+      title: card.name,
       code: seat.hand[index],
-      buttons: (testing ? [['handCommit', lifted ? '판정에서 내리기' : '판정에 올리기', { primary: true }]] : []).concat([
-        ['handPlay', '내기', { primary: !testing }],
-        ['handDiscard', '버리기'],
-      ]),
+      note: cost > seat.resources ? '자원이 모자라요(비용 ' + cost + ' · 가진 자원 ' + seat.resources + ').' : '',
+      buttons: [['handPlay', cost ? '내기 — 자원 ' + cost + ' 내고' : '내기', { primary: true, by: String(cost) }]]
+        .concat(cost ? free : [])
+        .concat([['handDiscard', '버리기']]),
     });
+  }
+
+  /* 판정 중인 조사자의 손 카드는 누르면 바로 판정에 올리고 내린다(커밋이 가장 잦은 동작이라 창을 거치지 않는다). 그 밖에는 동작 창. */
+  function pressHandCard(index) {
+    const current = table();
+    if (current.test && current.test.seat === shownSeat(current).id) {
+      change((next) => rules().toggleCommit(next, index));
+    } else {
+      openHandCard(index);
+    }
   }
 
   function openZoneCard(id) {
@@ -181,11 +184,9 @@ MKH.table = (function () {
     openDialog('sheet', {
       title: cardOf(item.code).name,
       code: item.code,
-      note: item.tokens ? '토큰 ' + item.tokens : '',
+      counters: [['zoneToken', '토큰(탄약 · 충전 · 피해)', item.tokens || 0]],
       buttons: [
         ['zoneExhaust', item.exhausted ? '준비시키기' : '소진시키기', { primary: true }],
-        ['zoneToken', '토큰 +1', { by: '1' }],
-        ['zoneToken', '토큰 −1', { by: '-1' }],
         ['zoneReturn', '손으로 되돌리기'],
         ['zoneDiscard', '버리기'],
       ],
@@ -239,18 +240,12 @@ MKH.table = (function () {
   /* ── 시나리오 펴기 ── */
   function setupGo() {
     const pick = dialogs().setupPick;
-    const reference = cardOf(pick.ref);
+    const chosen = MKH.roomscene.pick(pick.ref);
     const sheets = MKH.store.list('sheets').filter((sheet) => (pick.sheets || []).includes(sheet.id));
-    const made = rules().setup({
-      reference,
-      scene: MKH.data.sceneOf(pick.ref),
-      sheets,
-      run: MKH.store.get('campaigns', pick.run),
-      difficulty: pick.difficulty,
-    });
+    const made = rules().setup(Object.assign(chosen, { sheets, run: MKH.store.get('campaigns', pick.run), difficulty: pick.difficulty }));
     host().write(table(), made);
     host().putSpeakers(sheets);
-    host().say('【아컴호러】 「' + reference.name + '」 탁자를 폈어요.');
+    host().say('【아컴호러】 「' + chosen.name + '」 탁자를 폈어요.');
     ui.shown = '';
     dialogs().close();
     show();
@@ -259,6 +254,39 @@ MKH.table = (function () {
   function toggleSetupSheet(id) {
     const pick = dialogs().setupPick;
     pick.sheets = pick.sheets.includes(id) ? pick.sheets.filter((item) => item !== id) : pick.sheets.concat(id);
+  }
+
+  /* ── 시나리오 끝내기 ── */
+  function openFinish() {
+    Object.assign(dialogs().finishPick, { xp: rules().victoryPoints(table()), resolution: '', notes: '' });
+    openDialog('finish', { table: table() });
+  }
+
+  /* 진행 문서를 지금 다시 받아(그 사이 세션 노트에서 고친 것을 덮지 않게) 이 시나리오의 기록만 바꿔 올린다. */
+  async function finishGo() {
+    const pick = Object.assign({}, dialogs().finishPick);
+    const current = table();
+    const entry = { done: true, xp: pick.xp, resolution: pick.resolution, notes: pick.notes };
+    ui.opened = true;
+    try {
+      await MKH.store.load();
+      const run = structuredClone(MKH.store.get('campaigns', pick.run));
+      run.log = Object.assign({}, run.log, { [current.scen]: Object.assign({}, (run.log || {})[current.scen], entry) });
+      await MKH.store.putRun(run);
+      host().say(
+        '【시나리오 끝】 「' +
+          current.name +
+          '」 — 경험치 ' +
+          pick.xp +
+          (pick.resolution ? ' · ' + pick.resolution : '') +
+          ' (진행 「' +
+          run.name +
+          '」에 적음)',
+      );
+      dialogs().close();
+    } catch (error) {
+      MKH.app.status('진행에 적지 못했어요: ' + error.message);
+    }
   }
 
   /* 판정 띠의 한 줄 요약(채팅에 남긴다). */
@@ -325,7 +353,9 @@ MKH.table = (function () {
     const code = table().aside[index];
     const type = cardOf(code).type_code;
     if (type === 'location') {
-      pickSlot('「' + cardOf(code).name + '」을(를) 놓을 칸을 골라 주세요.', (next, row, col) => rules().placeAside(next, index, row, col));
+      pickSlot(MKH.text.josa('「' + cardOf(code).name + '」을(를) 놓을 칸을 골라 주세요.'), (next, row, col) =>
+        rules().placeAside(next, index, row, col),
+      );
     } else if (type === 'enemy') {
       ui.focus = { index };
       choose('「' + cardOf(code).name + '」이(가) 나타날 장소', 'asideSpawn', placeItems(table()).concat([['', '판 밖']]));
@@ -354,6 +384,12 @@ MKH.table = (function () {
     asideSpawn: (data) => change((next) => rules().spawnAside(next, ui.focus.index, data.id)),
     victoryOpen: () => openPile('승점 더미', table().victory),
     referenceOpen: () => openDialog('zoom', { code: table().ref }),
+    finishOpen: openFinish,
+    finishXp: (data) => {
+      dialogs().finishPick.xp = step(dialogs().finishPick.xp, data.by);
+      openDialog('finish', { table: table() });
+    },
+    finishGo,
     seatAddOpen: openSeatAdd,
     seatAdd: (data) => {
       const sheet = MKH.store.get('sheets', data.id);
@@ -395,7 +431,7 @@ MKH.table = (function () {
       change((next) => rules().changeBag(next, data.id, Number(data.by)));
     },
     place: (data) => openPlace(data.id),
-    placeMove: () => changeActor((seat, next) => rules().moveSeat(next, seat, ui.focus.uid)),
+    placeMove: () => changeActor((seat, next) => rules().moveSeat(next, seat, ui.focus.uid, true)),
     placeInvestigate: () => startTest('investigate', ui.focus.uid),
     placeReveal: () => change((next) => rules().toggleReveal(next, focusPlace(next))),
     placeClue: (data) => change((next) => (focusPlace(next).clues = step(focusPlace(next).clues, data.by))),
@@ -451,9 +487,8 @@ MKH.table = (function () {
     testDifficulty: (data) => change((next) => (next.test.difficulty = step(next.test.difficulty, data.by))),
     outcome: (data) => change((next) => rules().applyOutcome(next, data.id)),
     testEnd: () => change((next) => rules().endTest(next)),
-    handCard: (data) => openHandCard(Number(data.id)),
-    handCommit: () => change((next) => rules().toggleCommit(next, ui.focus.index)),
-    handPlay: () => changeSeat((seat, next) => rules().playCard(next, seat, ui.focus.index)),
+    handCard: (data) => pressHandCard(Number(data.id)),
+    handPlay: (data) => changeSeat((seat, next) => rules().playCard(next, seat, ui.focus.index, Number(data.by))),
     handDiscard: () => changeSeat((seat, next) => rules().discardFromHand(next, seat, ui.focus.index)),
     zoneCard: (data) => openZoneCard(data.id),
     zoneExhaust: () => change((next) => (focusItem(next).exhausted = !focusItem(next).exhausted)),
@@ -488,17 +523,21 @@ MKH.table = (function () {
   /* 창을 닫지 않고 같은 대상의 창을 다시 여는 동작(수치를 연달아 누르는 것). */
   const REOPEN = ['placeClue', 'placeDoom', 'placeReveal', 'enemyDamage', 'enemyExhaust', 'zoneToken', 'zoneExhaust'];
 
-  /* 시나리오 펴기 창의 고르는 딱지(MKH.ui.chips 가 만든 data-setup-…). */
-  function onSetupChip(data) {
-    const pick = dialogs().setupPick;
-    if (data.setupDifficulty !== undefined) {
-      pick.difficulty = data.setupDifficulty;
-    } else if (data.setupRun !== undefined) {
-      pick.run = data.setupRun;
-    } else {
+  /* 창 안의 고르는 딱지(MKH.ui.chips 가 만든 data-…): [dataset 이름, 고른 값을 넣을 곳, 칸 이름, 다시 그릴 창] */
+  const CHIPS = [
+    ['setupDifficulty', () => dialogs().setupPick, 'difficulty', 'setup'],
+    ['setupRun', () => dialogs().setupPick, 'run', 'setup'],
+    ['finishRun', () => dialogs().finishPick, 'run', 'finish'],
+  ];
+
+  function onChip(data) {
+    const chip = CHIPS.find(([name]) => data[name] !== undefined);
+    if (!chip) {
       return false;
     }
-    dialogs().open('setup');
+    const [name, target, field, kind] = chip;
+    target()[field] = data[name];
+    dialogs().open(kind, { table: table() });
     return true;
   }
 
@@ -506,8 +545,8 @@ MKH.table = (function () {
   const SETUP_ACTIONS = ['setupOpen', 'setupRef', 'setupSheet', 'setupGo', 'dialogClose'];
 
   function onClick(event) {
-    const target = event.target.closest('[data-do], [data-setup-difficulty], [data-setup-run]');
-    if (!target || target.disabled || onSetupChip(target.dataset)) {
+    const target = event.target.closest('[data-do], [data-setup-difficulty], [data-setup-run], [data-finish-run]');
+    if (!target || target.disabled || onChip(target.dataset)) {
       return;
     }
     const action = target.dataset.do;
@@ -526,6 +565,10 @@ MKH.table = (function () {
   function onInput(event) {
     if (event.target.id === 'setupQuery') {
       dialogs().filterScenarios(event.target.value);
+    } else if (event.target.id === 'finishResolution') {
+      dialogs().finishPick.resolution = event.target.value;
+    } else if (event.target.id === 'finishNotes') {
+      dialogs().finishPick.notes = event.target.value;
     }
   }
 

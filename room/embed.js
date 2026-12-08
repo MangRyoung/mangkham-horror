@@ -21,6 +21,7 @@ MKH.room = (function () {
     'js/locmap.js',
     'js/campaign.js',
     'room/state.js',
+    'room/scene.js',
     'room/view.js',
     'room/dialogs.js',
     'room/table.js',
