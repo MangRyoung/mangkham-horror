@@ -134,13 +134,26 @@ def seal_line(source):
     return line + (' 최대 ' + limit.group(1) if limit else '')
 
 
+def redraw_line(source):
+    """뽑은 토큰을 무르고 다시 뽑는 카드의 스크립트를 「다시 뽑기: …」 줄로. 아니면 빈 글."""
+    # 토큰 목록을 함수 안에서 그때그때 정하는 카드(들여쓴 VALID_TOKENS)는 읽지 않는다 — 손으로 적는다.
+    if 'CardsThatRedrawTokens' not in source or re.search(r'^\s+VALID_TOKENS\s*=', source, re.M):
+        return ''
+    tokens = []
+    for name in ('VALID_TOKENS', 'INVALID_TOKENS'):
+        found = re.search(r'^' + name + r'\s*=\s*\{([^}]*)\}', source, re.M)
+        names = re.findall(r'\["([^"]+)"\]', found.group(1)) if found else []
+        tokens.append('|'.join(SEAL_TOKENS[item] for item in names if item in SEAL_TOKENS))
+    return '다시 뽑기: ' + (tokens[0] or '아무거나') + (' 제외 ' + tokens[1] if tokens[1] else '')
+
+
 def script_lines(sced, name):
     """카드에 달린 스크립트 하나: 봉인 설정뿐이면 「봉인」 줄만, 그 밖의 동작이 있으면 「스크립트」 줄도(아직 손으로 하는 것)."""
     path = os.path.join(sced, 'src', name + '.ttslua')
     source = read(path) if os.path.exists(path) else ''
-    seal = seal_line(source)
-    lines = [seal] if seal else []
-    if not seal or 'function' in source:
+    known = [line for line in (seal_line(source), redraw_line(source)) if line]
+    lines = list(known)
+    if not known or 'function' in source:
         lines.append('스크립트: %s' % name.split('/')[-1])
     return lines
 
@@ -294,12 +307,29 @@ def build_scenarios(downloads):
 PILE_PREFIX = '세팅: 더미'
 
 
+# auto_manual.json 에서 「@스크립트 이름」 열쇠는 그 스크립트가 달린 카드 모두에 적는다(「스크립트: 이름」 줄을 그 줄들로 바꾼다).
+SCRIPT_KEY = '@'
+# 손으로 구문을 적은 카드 · 시나리오는 「아직 손으로 하는 것」 표시(스크립트 줄)를 뗀다.
+SCRIPT_PREFIX = '스크립트: '
+
+
+def replace_script(bucket, name, lines):
+    marker = '스크립트: ' + name
+    for kept in bucket.values():
+        if marker in kept:
+            kept[kept.index(marker) : kept.index(marker) + 1] = [line for line in lines if line not in kept]
+
+
 def merge_manual(out):
     """손으로 보탠 구문 줄(tools/auto_manual.json)을 얹는다 — SCED 의 도우미 스크립트를 구문으로 옮겨 적은 것들."""
     manual = load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'auto_manual.json'))
     for bucket in ('cards', 'scen'):
         for code, lines in manual.get(bucket, {}).items():
+            if code.startswith(SCRIPT_KEY):
+                replace_script(out[bucket], code[len(SCRIPT_KEY):], lines)
+                continue
             kept = out[bucket].setdefault(code, [])
+            kept[:] = [line for line in kept if not line.startswith(SCRIPT_PREFIX)]
             if any(line.split('] ')[-1].startswith(PILE_PREFIX) for line in lines):
                 kept[:] = [line for line in kept if not line.startswith(PILE_PREFIX)]
             kept += [line for line in lines if line not in kept]

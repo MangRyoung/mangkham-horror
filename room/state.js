@@ -513,6 +513,109 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': 「' + nameOf(item.code) + '」의 봉인을 풀어 토큰을 주머니에 넣었어요.');
   }
 
+  /* 봉인한 토큰을 풀어 지금 판정의 토큰으로 쓴다(구문 「봉인 풀어 쓰기」). 판정 중이 아니면 주머니로 돌아간다. */
+  function useSealed(table, seat, item, index) {
+    const [token] = item.sealed.splice(index, 1);
+    (table.test ? table.drawn : table.bag).push(token);
+    log(table, seat.name + ': 「' + nameOf(item.code) + '」의 봉인을 풀어 토큰을 판정에 썼어요.');
+    runEffects(table, seat, item, MKH.auto.sealUse(item.code).effects);
+  }
+
+  /* ── 카드 단추(구문 「단추 <이름>: <일>; <일>」): 일 하나하나를 실행하는 표. item = 그 카드(조사자 카드의 단추면 { code }만 있다). ── */
+  const BLESS_CURSE_LIMIT = 10;
+
+  function removeFromZones(seat, item) {
+    ['play', 'threat'].forEach((zone) => (seat[zone] = seat[zone].filter((other) => other !== item)));
+  }
+
+  function effectBagAdd(table, seat, item, effect) {
+    const full = SINGLE_USE_TOKENS.includes(effect.token) && table.bag.filter((token) => token === effect.token).length >= BLESS_CURSE_LIMIT;
+    if (full) {
+      log(table, '주머니에 그 토큰이 이미 ' + BLESS_CURSE_LIMIT + '개예요.');
+    } else {
+      table.bag.push(effect.token);
+    }
+  }
+
+  function effectMill(table, seat, item, effect) {
+    seat.discard.push(...seat.deck.splice(0, effect.count));
+  }
+
+  function effectDraw(table, seat, item, effect) {
+    Array.from({ length: effect.count }).forEach(() => drawCard(table, seat, false));
+  }
+
+  function effectIntoEncounterTop(table, seat, item, effect) {
+    removeFromZones(seat, item);
+    const top = table.enc.deck.splice(0, effect.count);
+    table.enc.deck.unshift(...shuffle(top.concat(item.code)));
+  }
+
+  function effectUnderDeck(table, seat, item) {
+    removeFromZones(seat, item);
+    seat.deck.push(item.code);
+  }
+
+  const CARD_EFFECTS = {
+    bagAdd: effectBagAdd,
+    resources: (table, seat, item, effect) => (seat.resources = Math.max(0, seat.resources + effect.by)),
+    actions: (table, seat, item, effect) => (seat.actions = Math.max(0, seat.actions + effect.by)),
+    damage: (table, seat, item, effect) => (seat.damage = Math.max(0, seat.damage + effect.by)),
+    horror: (table, seat, item, effect) => (seat.horror = Math.max(0, seat.horror + effect.by)),
+    draw: effectDraw,
+    mill: effectMill,
+    exhaust: (table, seat, item) => (item.exhausted = true),
+    ready: (table, seat, item) => (item.exhausted = false),
+    tokens: (table, seat, item, effect) => (item.tokens = Math.max(0, (item.tokens || 0) + effect.by)),
+    refill: (table, seat, item, effect) => (item.tokens = Math.max(item.tokens || 0, effect.count)),
+    cashOut: (table, seat, item) => {
+      seat.resources += item.tokens || 0;
+      item.tokens = 0;
+    },
+    clearTokens: (table, seat, item) => (item.tokens = 0),
+    intoEncounterTop: effectIntoEncounterTop,
+    underDeck: effectUnderDeck,
+    unknown: (table, seat, item, effect) => log(table, '모르는 구문이에요: ' + effect.text),
+  };
+
+  function runEffects(table, seat, item, effects) {
+    effects.forEach((effect) => CARD_EFFECTS[effect.op](table, seat, item, effect));
+  }
+
+  /* 카드의 단추를 누른다. item 이 없으면 조사자 카드의 단추. */
+  function pressButton(table, seat, item, index) {
+    const card = item || { code: seat.code };
+    const button = MKH.auto.buttons(card.code)[index];
+    log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '.');
+    runEffects(table, seat, card, button.effects);
+  }
+
+  /* ── 다시 뽑기(구문 「다시 뽑기: …」): 판정에서 뽑은 토큰을 무르고 새로 뽑는다 ── */
+  function redrawable(rule, token) {
+    return rule.tokens ? rule.tokens.includes(token) : !rule.except.includes(token);
+  }
+
+  /* 판정하는 조사자가 지금 쓸 수 있는 다시 뽑기 카드들(조사자 카드 + 플레이 영역): 뽑은 토큰 중 무를 수 있는 것이 있는 카드의 번호. */
+  function redrawSources(table) {
+    const seat = table.test && table.seats[table.test.seat];
+    const codes = seat ? [seat.code].concat(seat.play.map((item) => item.code)) : [];
+    return Array.from(new Set(codes)).filter((code) => {
+      const rule = MKH.auto.redraw(code);
+      return rule && table.drawn.some((token) => redrawable(rule, token));
+    });
+  }
+
+  function redrawToken(table, code) {
+    const rule = MKH.auto.redraw(code);
+    const index = table.drawn.findLastIndex((token) => redrawable(rule, token));
+    const [token] = table.drawn.splice(index, 1);
+    if (!SINGLE_USE_TOKENS.includes(token)) {
+      table.bag.push(token);
+    }
+    log(table, '「' + nameOf(code) + '」: 토큰 ' + (MKH.text.ICONS[token] || token) + '을(를) 무르고 다시 뽑아요.');
+    drawToken(table);
+  }
+
   /* 덱 · 버린 더미에서 한 장을 손으로(찾기 효과용). */
   function takeFromPile(table, seat, pile, index) {
     const [code] = seat[pile].splice(index, 1);
@@ -948,6 +1051,10 @@ MKH.tablestate = (function () {
     sealable,
     sealToken,
     releaseToken,
+    useSealed,
+    pressButton,
+    redrawSources,
+    redrawToken,
     shufflePile,
     revealUnder,
     moveEnemyRandom,

@@ -6,6 +6,40 @@ MKH.auto = (function () {
   let db = { assets: { chaos: {} }, cards: {}, scen: {} };
   const DIFFICULTY_WORDS = { easy: '쉬움', standard: '보통', hard: '어려움', expert: '전문가' };
   const SIDE_WORDS = { front: '앞', back: '뒤' };
+  /* 카드 단추가 하는 일의 표: [꼴, 동작 이름(room/state.js 의 CARD_EFFECTS 가 실행), 읽은 값]. 「단추 <이름>: <일>; <일>」의 <일> 하나하나.
+     12-09 망령 「카드 작업 먼저」: TTS 카드 스크립트의 단추를 카드마다 코드로 짜지 않고, 이 일들의 조합으로 DB 에 적는다. */
+  const EFFECTS = [
+    [/^주머니 \+(\S+)$/, 'bagAdd', (found) => ({ token: found[1] })],
+    [/^자원 ([+-]\d+)$/, 'resources', (found) => ({ by: Number(found[1]) })],
+    [/^행동 ([+-]\d+)$/, 'actions', (found) => ({ by: Number(found[1]) })],
+    [/^피해 ([+-]\d+)$/, 'damage', (found) => ({ by: Number(found[1]) })],
+    [/^공포 ([+-]\d+)$/, 'horror', (found) => ({ by: Number(found[1]) })],
+    [/^카드 뽑기 (\d+)$/, 'draw', (found) => ({ count: Number(found[1]) })],
+    [/^덱 버리기 (\d+)$/, 'mill', (found) => ({ count: Number(found[1]) })],
+    [/^소진$/, 'exhaust', () => ({})],
+    [/^준비$/, 'ready', () => ({})],
+    [/^토큰 ([+-]\d+)$/, 'tokens', (found) => ({ by: Number(found[1]) })],
+    [/^토큰 채우기 (\d+)$/, 'refill', (found) => ({ count: Number(found[1]) })],
+    [/^토큰 → 자원$/, 'cashOut', () => ({})],
+    [/^토큰 비우기$/, 'clearTokens', () => ({})],
+    [/^조우 덱 위 (\d+)장에 섞기$/, 'intoEncounterTop', (found) => ({ count: Number(found[1]) })],
+    [/^덱 밑으로$/, 'underDeck', () => ({})],
+  ];
+
+  function parseEffect(text) {
+    for (const [pattern, op, build] of EFFECTS) {
+      const found = text.match(pattern);
+      if (found) {
+        return Object.assign({ op }, build(found));
+      }
+    }
+    return { op: 'unknown', text };
+  }
+
+  function parseEffects(text) {
+    return text.split('; ').map(parseEffect);
+  }
+
   /* 구문 표: [꼴(정규식), 종류, 읽은 값을 만드는 함수]. 새 구문은 여기에 줄을 더한다 — 다른 곳에서 줄을 따로 뜯어 읽지 않는다. */
   const SYNTAX = [
     [/^사용: (\S+) 조사자당 (\d+)$/, 'uses', (found) => ({ type: found[1], perInvestigator: Number(found[2]) })],
@@ -21,6 +55,13 @@ MKH.auto = (function () {
         max: Number(found[3] || 0),
       }),
     ],
+    [/^봉인 풀어 쓰기: (.+)$/, 'sealUse', (found) => ({ effects: parseEffects(found[1]) })],
+    [
+      /^다시 뽑기: (\S+)(?: 제외 (\S+))?$/,
+      'redraw',
+      (found) => ({ tokens: found[1] === '아무거나' ? null : found[1].split('|'), except: found[2] ? found[2].split('|') : [] }),
+    ],
+    [/^단추 (.+?): (.+)$/, 'button', (found) => ({ label: found[1], effects: parseEffects(found[2]) })],
     [/^영구$/, 'permanent', () => ({})],
     [/^시작: 플레이 영역$/, 'startsInPlay', () => ({})],
     [/^시작: 손$/, 'startsInHand', () => ({})],
@@ -123,6 +164,21 @@ MKH.auto = (function () {
     return effects('cards', code, 'seal')[0] || null;
   }
 
+  /* 그 카드의 단추들: [{ label, effects }] */
+  function buttons(code) {
+    return effects('cards', code, 'button');
+  }
+
+  /* 뽑은 혼돈 토큰을 무르고 다시 뽑게 하는 카드: { tokens(null 이면 아무거나), except }. 아니면 null. */
+  function redraw(code) {
+    return effects('cards', code, 'redraw')[0] || null;
+  }
+
+  /* 봉인한 토큰을 풀어 판정에 쓰는 카드: 풀 때 같이 하는 일들. 아니면 null. */
+  function sealUse(code) {
+    return effects('cards', code, 'sealUse')[0] || null;
+  }
+
   function has(code, kind) {
     return effects('cards', code, kind).length > 0;
   }
@@ -162,5 +218,22 @@ MKH.auto = (function () {
     return found ? investigators + Number(found[1] || 0) : Number(text) || 0;
   }
 
-  return { load, parse, linesOf, startingUses, seal, has, elderSign, bag, tokenModifier, questions, setupSteps, count, assets: () => db.assets };
+  return {
+    load,
+    parse,
+    linesOf,
+    startingUses,
+    seal,
+    sealUse,
+    buttons,
+    redraw,
+    has,
+    elderSign,
+    bag,
+    tokenModifier,
+    questions,
+    setupSteps,
+    count,
+    assets: () => db.assets,
+  };
 })();

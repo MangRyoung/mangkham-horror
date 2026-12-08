@@ -213,8 +213,10 @@ MKH.table = (function () {
     const item = rules().zoneItem(shownSeat(table()), zone, uid);
     const sealed = (item.sealed || []).map(
       (token, index) =>
-        `<button class="ghost mini" data-do="cardRelease" data-id="${index}" title="봉인 풀기">${view().tokenChip(token)} 풀기</button>`,
+        `<button class="ghost mini" data-do="cardRelease" data-id="${index}" title="봉인 풀기">${view().tokenChip(token)} 풀기</button>` +
+        (MKH.auto.sealUse(item.code) ? `<button class="ghost mini" data-do="cardSealUse" data-id="${index}">판정에 쓰기</button>` : ''),
     );
+    const buttons = MKH.auto.buttons(item.code).map((button, index) => ['cardButton', button.label, { id: String(index) }]);
     const canSeal = rules().sealable(table(), item).length > 0;
     ui.focus = { reopen: () => openZoneCard(id), zone, uid };
     openDialog('sheet', {
@@ -223,7 +225,7 @@ MKH.table = (function () {
       body:
         view().counter('cardToken', item.tokens || 0, '토큰(탄약 · 충전 · 피해)', 0, id) +
         (sealed.length ? `<div class="bar"><small>봉인한 토큰</small>${sealed.join('')}</div>` : ''),
-      primary: [['cardExhaust', item.exhausted ? '준비시키기' : '소진시키기(사용)', { primary: true, id }]],
+      primary: [['cardExhaust', item.exhausted ? '준비시키기' : '소진시키기(사용)', { primary: true, id }]].concat(buttons),
       secondary: [
         ['zoneReturn', '손으로 되돌리기'],
         ['zoneDiscard', '버리기'],
@@ -642,6 +644,10 @@ MKH.table = (function () {
       );
     },
     cardSeal: (data) => changeSeat((seat, next) => rules().sealToken(next, seat, focusItem(next), data.id)),
+    cardSealUse: (data) => changeSeat((seat, next) => rules().useSealed(next, seat, focusItem(next), Number(data.id))),
+    cardButton: (data) => changeSeat((seat, next) => rules().pressButton(next, seat, focusItem(next), Number(data.id))),
+    seatButton: (data) => changeSeat((seat, next) => rules().pressButton(next, seat, null, Number(data.id))),
+    tokenRedraw: (data) => change((next) => rules().redrawToken(next, data.id)),
     cardRelease: (data) => changeSeat((seat, next) => rules().releaseToken(next, seat, focusItem(next), Number(data.id))),
     zoneDiscard: () => changeSeat((seat, next) => rules().leaveZone(next, seat, ui.focus.zone, ui.focus.uid, false)),
     deckMenu: () =>

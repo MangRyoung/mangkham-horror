@@ -282,6 +282,14 @@ MKH.tableview = (function () {
       .join('');
   }
 
+  /* 뽑은 토큰을 무르고 다시 뽑게 하는 카드(구문 「다시 뽑기」)가 있으면 그 카드 이름으로 단추를 낸다. */
+  function redrawButtons(table) {
+    return rules()
+      .redrawSources(table)
+      .map((code) => `<button class="ghost mini" data-do="tokenRedraw" data-id="${escape(code)}">다시 뽑기 — ${escape(cardOf(code).name)}</button>`)
+      .join('');
+  }
+
   function testHtml(table) {
     const test = table.test;
     if (!test) {
@@ -307,6 +315,7 @@ MKH.tableview = (function () {
       verdict +
       '</div>' +
       `<div class="bar"><button data-do="tokenDraw">토큰 뽑기</button><div class="drawn">${table.drawn.map(tokenChip).join('')}</div>` +
+      redrawButtons(table) +
       outcomeButtons(table, result) +
       '</div>' +
       (result.unknown ? '<p class="hint">글에서 숫자를 못 읽은 토큰이 있어요. 「보정」으로 맞춰 주세요.</p>' : '') +
@@ -509,7 +518,13 @@ MKH.tableview = (function () {
       ([action, label, costs]) =>
         `<button class="act${costs ? ' costs' : ''}" data-do="${action}"${costs ? ' title="행동 1"' : ''}>${label}${costs ? glyph('action') : ''}</button>`,
     );
-    return `<div class="matacts">${buttons.join('')}<span class="sp"></span><button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
+    const own = MKH.auto
+      .buttons(seat.code)
+      .map(
+        (button, index) =>
+          `<button class="act card" data-do="seatButton" data-id="${index}" title="조사자 카드의 단추">${escape(button.label)}</button>`,
+      );
+    return `<div class="matacts">${buttons.concat(own).join('')}<span class="sp"></span><button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
   }
 
   function matHtml(table, seat, { canAct, canSeeHand }) {
