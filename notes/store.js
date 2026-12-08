@@ -2,15 +2,19 @@
    12-09 망령 「DB 는 거기 두되, 세션 노트 가서 방별로 편하게 제작」 · 「오리지널 시나리오는 세션 노트의 방 안쪽으로」:
    문서는 팀 DB(mkh_*)가 아니라 그 방(캠페인)의 세션 노트 문서로 들어간다.
      시트            → 자리 문서 pc/<자리>.mkh (PL 은 자기 자리만 고친다 — 서버 규칙 nt_put)
-     커스텀 조사자 · 카드 → PL 것은 pc/<자리>.mkhc, GM 것은 mkhi/<id> · mkhc/<id> (gmOnly 면 GM 만 봄)
-     시나리오(GM 칸 · 오리지널) → mkhs/<id> (GM 만 봄)   캠페인 진행 → mkhr/<id> (모두 봄, GM 이 고침)
+     커스텀 조사자 · 카드 → PL 것은 pc/<자리>.mkhc, GM 것은 mkhi/<id> · mkhc/<id>
+     시나리오(준비 메모 · 오리지널) → mkhs/<id>   캠페인 진행 → mkhr/<id>
+   12-09 망령 「이건 다 같이 하는 거니까 GM 이란 개념이 잘 없지」: 시나리오 · 진행은 자리에 앉은 모두가 보고 고친다(서버 규칙은 세션 노트 patch_2026-12-09_아컴호러.sql).
+   숨기는 것은 하나뿐 — GM 이 만든 오리지널 시나리오와 그 카드(SECRET).
      팀 번역          → 방과 상관없는 팀 것이라 그대로 팀 DB(mkh_tr)
    고친 것은 잠깐 모았다가(SAVE_WAIT) 문서 하나에 한 번씩 올린다. */
 MKH.store = (function () {
   const notes = () => window.NT;
   const SAVE_WAIT = 1500;
-  /* GM 이 문서 하나씩 따로 두는 묶음: [세션 노트 kind, 공개 범위] */
-  const GM_KINDS = { investigators: ['mkhi', 'pub'], cards: ['mkhc', 'pub'], scenarios: ['mkhs', 'gm'], campaigns: ['mkhr', 'pub'] };
+  /* 방 문서로 하나씩 따로 두는 묶음 → 세션 노트 kind */
+  const ROOM_KINDS = { investigators: 'mkhi', cards: 'mkhc', scenarios: 'mkhs', campaigns: 'mkhr' };
+  /* 자리에 앉은 PL 도 방 문서로 만들고 고치는 묶음 */
+  const SHARED_BUCKETS = ['scenarios', 'campaigns'];
   /* PL 이 자기 자리 문서 안에 두는 묶음 */
   const SEAT_BUCKETS = ['investigators', 'cards'];
   const pending = new Map();
@@ -46,7 +50,7 @@ MKH.store = (function () {
         .filter((pc) => notes().canEdit('pc', pc.id))
         .map(sheetOf);
     }
-    const [kind] = GM_KINDS[bucket];
+    const kind = ROOM_KINDS[bucket];
     const own = notes()
       .list(kind)
       .map((row) => notes().data(kind, row.id));
@@ -147,12 +151,18 @@ MKH.store = (function () {
     });
   }
 
-  function writeGmDoc(job) {
-    const [kind, visibility] = GM_KINDS[job.bucket];
+  /* GM 이 만든 오리지널 시나리오와 그 카드만 GM 에게만 보인다. 공식 시나리오의 준비 메모 · PL 이 만든 것은 모두 본다. */
+  function isSecret(doc) {
+    return Boolean(doc.gmOnly && doc.custom && notes().gm());
+  }
+
+  function writeRoomDoc(job) {
+    const kind = ROOM_KINDS[job.bucket];
     if (!job.doc) {
       return notes().del(kind, job.id);
     }
-    return notes().put(kind, job.id, job.doc, job.doc.gmOnly ? 'gm' : visibility);
+    const saved = notes().doc(kind, job.id);
+    return notes().put(kind, job.id, job.doc, saved ? saved.vis : isSecret(job.doc) ? 'gm' : 'pub');
   }
 
   function write(job) {
@@ -160,7 +170,7 @@ MKH.store = (function () {
       return writeSheet(job);
     }
     const inSeat = SEAT_BUCKETS.includes(job.bucket) && job.owner && job.owner !== 'gm';
-    return inSeat ? writeSeatDoc(job) : writeGmDoc(job);
+    return inSeat ? writeSeatDoc(job) : writeRoomDoc(job);
   }
 
   /* 모아 둔 고침을 차례로 올린다. 못 올린 것은 남겨 둔다(세션 노트가 까닭을 알림으로 띄운다). */
@@ -198,9 +208,9 @@ MKH.store = (function () {
     return get('investigators', code) || get('cards', code);
   }
 
-  /* 자리(시트)는 GM 이 만들고, 시나리오도 GM 것. 커스텀 조사자 · 카드는 자리에 앉은 PL 도 만든다. */
+  /* 자리(시트)만 GM 이 만든다. 그 밖의 것은 자리에 앉은 PL 도 만든다. */
   function canCreate(bucket) {
-    return notes().gm() || (SEAT_BUCKETS.includes(bucket) && Boolean(notes().me()));
+    return notes().gm() || (SEAT_BUCKETS.concat(SHARED_BUCKETS).includes(bucket) && Boolean(notes().me()));
   }
 
   function canEdit(doc) {
