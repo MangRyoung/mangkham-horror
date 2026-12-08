@@ -19,9 +19,13 @@ MKH.tablefx = (function () {
     ok: ['fx-pop', 'ok', 9],
     bad: ['fx-pop', 'bad', 9],
   };
+  /* 움직임이 이어지는 동안(ms). 그 사이에 화면이 또 그려지면(내가 고친 것이 방을 돌아 다시 들어올 때) 움직임을 처음부터가 아니라 흐른 만큼 뒤에서 잇는다. */
+  const LASTS = 700;
   /* 앞 화면의 열쇠들과 그때 매트에 보이던 자리. 처음 그릴 때와 매트의 자리를 바꿨을 때는 견줄 것이 없으므로 움직이지 않는다. */
   let seen = null;
   let seenScope = '';
+  /* 방금 새로 생긴 열쇠 → 처음 본 때. */
+  let fresh = new Map();
 
   function keysOf(element) {
     return element.dataset.fx.split(' ');
@@ -31,28 +35,34 @@ MKH.tablefx = (function () {
     return KINDS[key.split(':')[0]];
   }
 
-  /* 새 열쇠가 붙은 조각에 움직임 class 를 달고, 낼 소리의 이름을 돌려준다(없으면 빈 글). */
-  function mark(elements, known) {
-    let best = null;
+  /* 아직 움직이는 중인 열쇠가 붙은 조각에 움직임 class 를 달고, 흐른 시간만큼 앞당긴다. */
+  function animate(elements, now) {
     elements.forEach((element) => {
       keysOf(element)
-        .filter((key) => !known.has(key) && kindOf(key))
+        .filter((key) => fresh.has(key))
         .forEach((key) => {
-          const kind = kindOf(key);
-          element.classList.add(kind[0]);
-          best = best && best[2] >= kind[2] ? best : kind;
+          element.classList.add(kindOf(key)[0]);
+          element.style.animationDelay = fresh.get(key) - now + 'ms';
         });
     });
-    return best ? best[1] : '';
+  }
+
+  /* 새 열쇠들 가운데 우선순위가 가장 높은 소리의 이름(없으면 빈 글). */
+  function soundOf(keys) {
+    const kinds = keys.map(kindOf).sort((left, right) => right[2] - left[2]);
+    return kinds.length ? kinds[0][1] : '';
   }
 
   /* 방금 그린 화면(root)에서 새로 생긴 것을 움직이고 소리 낸다. scope = 지금 매트에 보이는 자리. */
   function play(root, scope) {
+    const now = Date.now();
     const elements = Array.from(root.querySelectorAll('[data-fx]'));
     const keys = new Set(elements.flatMap(keysOf));
-    if (seen && scope === seenScope) {
-      MKH.tablesound.play(mark(elements, seen));
-    }
+    const added = seen && scope === seenScope ? Array.from(keys).filter((key) => !seen.has(key) && kindOf(key)) : [];
+    fresh = new Map(Array.from(fresh).filter(([, since]) => now - since < LASTS));
+    added.forEach((key) => fresh.set(key, now));
+    animate(elements, now);
+    MKH.tablesound.play(soundOf(added));
     seen = keys;
     seenScope = scope;
   }
