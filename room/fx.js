@@ -53,9 +53,43 @@ MKH.tablefx = (function () {
     return kinds.length ? kinds[0][1] : '';
   }
 
+  /* 움직임 설정(이 브라우저에 기억): 자동 = 기기의 「움직임 줄이기」를 따름 · 항상 켜기 · 끄기. 탁자 메뉴에서 차례로 바꾼다.
+     12-09: 기기에서 애니메이션 효과를 꺼 둔 사람은 움직임이 아예 안 보여 고장으로 보인다 — 그래도 보고 싶으면 「항상 켜기」. */
+  const MOTION_KEY = 'mkh.room.motion';
+  const MOTIONS = [
+    ['auto', '자동(기기 설정을 따름)', ''],
+    ['on', '항상 켜기', 'fx-force'],
+    ['off', '끄기', 'fx-none'],
+  ];
+
+  function motion() {
+    try {
+      return MOTIONS.find(([name]) => name === localStorage.getItem(MOTION_KEY)) || MOTIONS[0];
+    } catch (error) {
+      return MOTIONS[0];
+    }
+  }
+
+  /* 다음 설정으로 바꾸고 그 이름(글)을 돌려준다. */
+  function cycleMotion() {
+    const next = MOTIONS[(MOTIONS.indexOf(motion()) + 1) % MOTIONS.length];
+    try {
+      localStorage.setItem(MOTION_KEY, next[0]);
+    } catch (error) {
+      MKH.app.status('이 브라우저에서는 움직임 설정을 기억하지 못해요.');
+    }
+    return next[1];
+  }
+
+  /* 설정에 맞는 class 를 탁자 묶음에 단다(css/room.css 가 이것을 보고 움직임을 켜고 끈다). */
+  function applyMotion(frame) {
+    MOTIONS.filter(([, , className]) => className).forEach(([name, , className]) => frame.classList.toggle(className, motion()[0] === name));
+  }
+
   /* 방금 그린 화면(root)에서 새로 생긴 것을 움직이고 소리 낸다. scope = 지금 매트에 보이는 자리. */
   function play(root, scope) {
     const now = Date.now();
+    applyMotion(root.parentNode);
     const elements = Array.from(root.querySelectorAll('[data-fx]'));
     const keys = new Set(elements.flatMap(keysOf));
     const added = seen && scope === seenScope ? Array.from(keys).filter((key) => !seen.has(key) && kindOf(key)) : [];
@@ -67,5 +101,5 @@ MKH.tablefx = (function () {
     seenScope = scope;
   }
 
-  return { play };
+  return { play, cycleMotion, motionLabel: () => motion()[1] };
 })();

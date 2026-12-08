@@ -512,6 +512,10 @@ MKH.table = (function () {
     setupGo,
     tableMenu: () => openDialog('menu', { table: table() }),
     chatDock: () => MKH.room.toggleChatDock(),
+    motionCycle: () => {
+      MKH.app.status('움직임: ' + MKH.tablefx.cycleMotion());
+      show();
+    },
     soundToggle: () => MKH.app.status(MKH.tablesound.toggle() ? '효과음을 켰어요.' : '효과음을 껐어요.'),
     asideOpen: () =>
       openPile(

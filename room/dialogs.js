@@ -121,6 +121,7 @@ MKH.roomdialogs = (function () {
       button('setupOpen', '다른 시나리오 펴기') +
       button('chatDock', '채팅 창 자리 바꾸기 — 위쪽에 짧게 / 옆에 길게') +
       button('soundToggle', MKH.tablesound.muted() ? '효과음 켜기' : '효과음 끄기') +
+      button('motionCycle', '움직임: ' + MKH.tablefx.motionLabel() + ' — 눌러서 바꾸기') +
       button('tableClear', '탁자 치우기') +
       '</div>';
     return frame('탁자', body);

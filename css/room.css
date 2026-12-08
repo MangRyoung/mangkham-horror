@@ -1514,16 +1514,12 @@ img.gi {
     transform: translateX(4px);
   }
 }
+/* 움직임 끄기: 탁자 메뉴에서 「끄기」(.fx-none)이거나, 「자동」인데 기기가 「움직임 줄이기」일 때. 「항상 켜기」(.fx-force)는 기기 설정을 누른다. */
+.mkh-room.fx-none :is(.fx-deal, .fx-rise, .fx-flip .pcard, .fx-drop, .fx-spin, .fx-pulse, .fx-pop, .fx-bump, .cardpeek) {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
-  .fx-deal,
-  .fx-rise,
-  .fx-flip .pcard,
-  .fx-drop,
-  .fx-spin,
-  .fx-pulse,
-  .fx-pop,
-  .fx-bump,
-  .cardpeek {
+  .mkh-room:not(.fx-force) :is(.fx-deal, .fx-rise, .fx-flip .pcard, .fx-drop, .fx-spin, .fx-pulse, .fx-pop, .fx-bump, .cardpeek) {
     animation: none;
   }
 }
