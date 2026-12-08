@@ -37,6 +37,7 @@ MKH.host = (function () {
     return app().set(TABLE_PATH, null);
   }
 
+  /* mkh 표시를 보고 웹툴 rp_ui 가 이 조사자를 화자로 읽는다(자리에 앉은 PL 은 자기 조사자로, GM 은 화자 줄에서 골라 말한다). */
   /* 조사자를 웹툴의 화자(RP 스탠딩 · 초상)로도 올린다. 시노비 방이 닌자를 올리는 것과 같은 자리(battle.trainers). */
   function putSpeakers(sheets) {
     const trainers = (state().battle || {}).trainers || {};
@@ -49,6 +50,7 @@ MKH.host = (function () {
         stands,
         standActive: 0,
         side: 'left',
+        mkh: true,
       };
       return [['battle', 'trainers', sheet.id], Object.assign({}, trainers[sheet.id], speaker)];
     });
