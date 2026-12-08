@@ -76,7 +76,7 @@ MKH.tableview = (function () {
 
   /* 가로 카드(주요사건 · 주요목적)는 시트에 누워 있어 돌려 세운다. */
   function sidewaysHtml(code, action) {
-    return `<button class="tcard sideways" data-do="${action}" data-id="${escape(code)}">${MKH.locmap.sprite(code)}</button>`;
+    return `<button class="tcard sideways" data-do="${action}" data-id="${escape(code)}" data-code="${escape(code)}" data-wide="1">${MKH.locmap.sprite(code)}</button>`;
   }
 
   /* 수치 단추: 글 − 값 + . id 를 주면 눌린 대상을 그대로 알린다(창 없이 누르는 카드 위 단추). */
@@ -233,6 +233,9 @@ MKH.tableview = (function () {
     return cardHtml(enemy.code, { action: 'enemy', id: enemy.uid, tilt: enemy.exhausted, badge, fx: 'enemy:' + enemy.uid });
   }
 
+  /* 범람 단계의 글(place.flood 1 · 2). */
+  const FLOOD_WORDS = ['', '부분 범람', '완전 범람'];
+
   function placeInner(table, place) {
     const here = rules()
       .seatList(table)
@@ -241,6 +244,7 @@ MKH.tableview = (function () {
     const tokens =
       (place.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${place.clues}</span>` : '') +
       (place.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${place.doom}</span>` : '') +
+      (place.flood ? `<span class="tok flood" title="범람">${FLOOD_WORDS[place.flood]}</span>` : '') +
       ((place.under || []).length ? `<span class="tok under" title="밑에 뒤집힌 카드">밑 ${place.under.length}</span>` : '');
     return (
       `<div class="toks">${tokens}</div>` +

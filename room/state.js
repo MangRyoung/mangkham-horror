@@ -605,6 +605,22 @@ MKH.tablestate = (function () {
     pile.push(...top, ...bottom);
   }
 
+  /* ── 범람(인스머스 · 가라앉은 도시): 장소마다 0 없음 · 1 부분 · 2 완전. place.flood ──
+     12-09: TTS 도우미가 놓아 주던 범람 토큰을 알림 글로만 남겨 두었던 것을 장소의 수치로 옮김. */
+  const FLOOD_MAX = 2;
+  const FLOOD_LEVELS = { 부분: 1, 완전: 2 };
+
+  function setFlood(place, level) {
+    place.flood = Math.max(0, Math.min(FLOOD_MAX, level));
+  }
+
+  /* 장소 범람 · 칸 범람: 적힌 장소(「모두」면 판 전체) 또는 적힌 칸의 장소를 그 단계로(「올리기」면 한 단계 위로). */
+  function stepFlood(table, step) {
+    const cells = (step.cells || []).map(([row, col]) => cellOf(table, row, col).join(','));
+    const hit = (place) => (step.cells ? cells.includes(place.row + ',' + place.col) : !step.codes || step.codes.includes(place.code));
+    table.places.filter(hit).forEach((place) => setFlood(place, FLOOD_LEVELS[step.level] || (place.flood || 0) + 1));
+  }
+
   /* 주요사건 파멸: 적힌 수만큼(「+인원」이면 조사자 수만큼) 얹는다. */
   function stepAgendaDoom(table, step) {
     table.agenda.doom = Math.max(0, table.agenda.doom + (step.perInvestigator ? table.order.length : step.by));
@@ -612,6 +628,7 @@ MKH.tablestate = (function () {
 
   /* 세팅 동작 표: 구문의 동작 이름 → 실행 함수. */
   const SETUP_STEPS = {
+    flood: stepFlood,
     pileTop: stepPileTop,
     boardToPile: stepBoardToPile,
     seatDecksToPile: stepSeatDecksToPile,
@@ -1499,6 +1516,7 @@ MKH.tablestate = (function () {
     useSealed,
     pressButton,
     pressSceneButton,
+    setFlood,
     redrawSources,
     redrawToken,
     shufflePile,

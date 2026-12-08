@@ -169,6 +169,16 @@ MKH.auto = (function () {
     [/^세팅: 더미 (\S+)에 조사자 덱 (\d+)$/, 'step', (found) => ({ op: 'seatDecksToPile', name: found[1], count: Number(found[2]) })],
     [/^세팅: 더미 (\S+) 위 절반에 조사자 카드 섞기$/, 'step', (found) => ({ op: 'pileHalves', name: found[1] })],
     [/^세팅: 조우 덱 비우기$/, 'step', () => ({ op: 'deckToAside' })],
+    [
+      /^세팅: 장소 범람 (\S+) (부분|완전|올리기)$/,
+      'step',
+      (found) => ({ op: 'flood', codes: found[1] === '모두' ? null : found[1].split('|'), level: found[2] }),
+    ],
+    [
+      /^세팅: 칸 범람 (\S+) (부분|완전|올리기)$/,
+      'step',
+      (found) => ({ op: 'flood', cells: found[1].split('|').map((cell) => cell.split(',').map(Number)), level: found[2] }),
+    ],
     [/^세팅: 판 치우기$/, 'step', () => ({ op: 'clearBoard' })],
     [/^세팅: 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purge', codes: found[1].split('|') })],
     [/^세팅: 조사자 단서 비우기$/, 'step', () => ({ op: 'seatCluesClear' })],

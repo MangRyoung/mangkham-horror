@@ -1420,6 +1420,26 @@ img.gi {
 .cardpeek .pcard {
   width: 100%;
 }
+/* 가로 카드(주요사건 · 주요목적): 시트에 누워 있는 그림을 돌려 세운다(.tcard.sideways 와 같은 방식). */
+.cardpeek.wide {
+  --cw: min(300px, 30vw);
+  width: calc(var(--cw) * 1.4);
+  height: var(--cw);
+}
+.cardpeek.wide .pcard {
+  position: absolute;
+  left: calc(var(--cw) * 0.2);
+  top: calc(var(--cw) * -0.2);
+  width: var(--cw);
+  transform: rotate(-90deg);
+}
+.cardpeek.wide .pcname {
+  display: none;
+}
+.tok.flood {
+  background: #1f5d7a;
+  color: #e8f6ff;
+}
 @media (hover: hover) {
   .hand .tcard:not(.lift):hover {
     transform: translateY(-10px);

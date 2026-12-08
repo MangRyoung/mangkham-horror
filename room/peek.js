@@ -1,5 +1,5 @@
 /* 카드에 마우스를 올리면 옆에 크게 보여 준다(누르지 않고 글을 읽게). 12-09 망령 「플레이어 핸드는 카드에 커서 올리면 커지나?」.
-   카드 조각(data-code 가 붙은 것)이면 어디에 있든 — 손 · 플레이 영역 · 위협 영역 · 판의 장소와 적 · 조우 카드.
+   카드 조각(data-code 가 붙은 것)이면 어디에 있든 — 손 · 플레이 영역 · 위협 영역 · 판의 장소와 적 · 조우 카드 · 주요사건 · 주요목적(data-wide — 가로 카드).
    손가락으로 누르는 화면에는 「올림」이 없으므로 마우스일 때만 뜬다(휴대폰에서는 카드를 눌러 크게 본다). */
 MKH.tablepeek = (function () {
   const WAIT = 180;
@@ -33,6 +33,7 @@ MKH.tablepeek = (function () {
 
   function show(card) {
     shownFor = card;
+    box.classList.toggle('wide', card.dataset.wide === '1');
     box.innerHTML = MKH.locmap.sprite(card.dataset.code, { back: card.dataset.back === '1' });
     box.hidden = false;
     place(card);
