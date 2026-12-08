@@ -4,7 +4,7 @@
    12-09 망령 「판정 굴리기, 커밋, 업킵 처리, 전투 등등 어느 정도는 자동화하되 손으로도 할 수 있게」: 모든 수치는 화면에서 손으로도 고친다.
    탁자 하나의 모양(웹툴 방의 battle.mkh 에 그대로 담긴다):
      { name, scen(시나리오 — 진행 기록의 열쇠), ref(참조 카드), difficulty, round, phase, seq, bag[], drawn[],
-       agenda{codes,at,doom}, act{codes,at}, enc{deck,discard,shown}, aside[], piles[{name,codes}]?, counters[{name,value}]?, victory[],
+       agenda{codes,at,doom}, act{codes,at}, enc{deck,discard,shown}, aside[], piles[{name,codes}]?, counters[{name,value}]?, helpers[{label,once,does,done?}]?, shift[행,열]?, victory[],
        places[{uid,code,row,col,revealed,clues,doom,under?}], enemies[{uid,code,damage,exhausted,at,engaged,doom?,clues?}],
        seats{<자리>:{id,code,name,portrait,deck,hand,discard,play,threat,resources,damage,horror,clues,actions,at,done}}, order[], active, test, log[] } */
 MKH.tablestate = (function () {
@@ -109,6 +109,30 @@ MKH.tablestate = (function () {
     return { uid: nextUid(table), code, row, col, revealed: false, clues: 0, doom: 0 };
   }
 
+  /* 구문에 적힌 칸 → 지금 판의 칸. 진행 단추가 판의 위 · 왼쪽 바깥(음수 칸)에 장소를 놓으면 판 전체를 밀어 두므로(table.shift), 그만큼 더한다. */
+  function cellOf(table, row, col) {
+    const [rowShift, colShift] = table.shift || [0, 0];
+    return [row + rowShift, col + colShift];
+  }
+
+  function newPlaceAt(table, code, row, col) {
+    return newPlace(table, code, ...cellOf(table, row, col));
+  }
+
+  /* 판을 왼쪽 위로 붙인다: 음수 칸에 놓인 장소가 있거나 위 · 왼쪽 줄이 비었으면 판 전체를 그만큼 밀고, 민 양을 적어 둔다. */
+  function settleBoard(table) {
+    if (!table.places.length) {
+      return;
+    }
+    const rowMove = -Math.min(...table.places.map((place) => place.row));
+    const colMove = -Math.min(...table.places.map((place) => place.col));
+    if (rowMove || colMove) {
+      table.places.forEach((place) => Object.assign(place, { row: place.row + rowMove, col: place.col + colMove }));
+      const [rowShift, colShift] = table.shift || [0, 0];
+      table.shift = [rowShift + rowMove, colShift + colMove];
+    }
+  }
+
   /* SCED 자료에서 조우 덱이 비어 있는 시나리오(준비 주머니에 다 든 것)는 「따로 둔 카드」의 적 · 재앙으로 덱을 만든다. */
   const DECK_TYPES = ['enemy', 'treachery'];
 
@@ -186,9 +210,10 @@ MKH.tablestate = (function () {
       table.places = table.places.filter((place) => place === present || !step.codes.includes(place.code));
     }
     if (present) {
-      Object.assign(present, { row: step.row, col: step.col });
+      const [row, col] = cellOf(table, step.row, step.col);
+      Object.assign(present, { row, col });
     } else {
-      table.places.push(newPlace(table, chosen, step.row, step.col));
+      table.places.push(newPlaceAt(table, chosen, step.row, step.col));
     }
   }
 
@@ -252,7 +277,7 @@ MKH.tablestate = (function () {
 
   /* 알림: 자동으로 못 하는 준비(기록지를 봐야 하는 갈림 등)를 기록에 남겨 손으로 하게 한다. */
   function stepNotice(table, step) {
-    log(table, '세팅 알림 — ' + step.text.replace(/\{(\w+)\}/g, (whole, code) => '「' + nameOf(code) + '」'));
+    log(table, '알림 — ' + step.text.replace(/\{(\w+)\}/g, (whole, code) => '「' + nameOf(code) + '」'));
   }
 
   /* 조우 덱에 섞기: 따로 둔 카드에서 꺼내 조우 덱에 섞는다. */
@@ -312,7 +337,7 @@ MKH.tablestate = (function () {
     step.cells.forEach(([row, col]) => {
       const code = codes.shift();
       if (code && takeAside(table, code)) {
-        table.places.push(newPlace(table, code, row, col));
+        table.places.push(newPlaceAt(table, code, row, col));
       }
     });
   }
@@ -345,7 +370,7 @@ MKH.tablestate = (function () {
   function stepPilePlace(table, step) {
     const code = pileOf(table, step.name).shift();
     if (code) {
-      table.places.push(newPlace(table, code, step.row, step.col));
+      table.places.push(newPlaceAt(table, code, step.row, step.col));
     }
   }
 
@@ -408,8 +433,70 @@ MKH.tablestate = (function () {
     log(table, '더미 「' + name + '」을(를) 섞었어요.');
   }
 
+  /* ── 진행 중에 쓰는 동작(「진행 단추」가 주로 쓴다 — 준비 줄에 적어도 된다) ── */
+  /* 수치 올리기 · 내리기: 그 이름의 수치 칸을 고친다(없으면 0 에서 만든다). */
+  function stepCounterBy(table, step) {
+    table.counters = table.counters || [];
+    if (!table.counters.some((item) => item.name === step.name)) {
+      table.counters.push({ name: step.name, value: 0 });
+    }
+    const counter = table.counters.find((item) => item.name === step.name);
+    counter.value += step.by;
+    log(table, '수치 「' + step.name.replace(/_/g, ' ') + '」 → ' + counter.value);
+  }
+
+  /* 더미 뽑기: 맨 위 n장을 따로 둔 카드로 꺼낸다. */
+  function stepPileDraw(table, step) {
+    Array.from({ length: step.count }).forEach(() => drawPile(table, step.name));
+  }
+
+  /* 더미에서 조우 덱에 섞기: 맨 위 n장을 조우 덱에 섞는다. */
+  function stepPileIntoDeck(table, step) {
+    const taken = pileOf(table, step.name).splice(0, step.count);
+    table.enc.deck = shuffle(table.enc.deck.concat(taken));
+    log(table, '더미 「' + step.name.replace(/_/g, ' ') + '」에서 ' + taken.length + '장을 조우 덱에 섞었어요.');
+  }
+
+  /* 장소 없애기: 판에 놓인 그 장소를 게임에서 뺀다(조사자 · 적은 판 밖으로). */
+  function stepRemovePlaces(table, step) {
+    placesWith(table, step.codes).forEach((place) => removePlace(table, place));
+  }
+
+  /* 장소 공개: 아직 공개 전인 그 장소를 공개한다(단서를 놓는다). */
+  function stepRevealPlaces(table, step) {
+    placesWith(table, step.codes)
+      .filter((place) => !place.revealed)
+      .forEach((place) => toggleReveal(table, place));
+  }
+
+  function stepPlaceDoom(table, step) {
+    placesWith(table, step.codes).forEach((place) => (place.doom = Math.max(0, place.doom + step.by)));
+  }
+
+  /* 따로 두기: 어디에 있든(조우 덱 · 버린 더미 · 줄) 꺼내 따로 둔 카드에 둔다. 이미 따로 둔 카드면 그대로. */
+  function stepSetAside(table, step) {
+    step.codes.forEach((code) => {
+      const index = table.enc.discard.indexOf(code);
+      if (index >= 0) {
+        table.enc.discard.splice(index, 1);
+      }
+      if (index >= 0 || takeAnywhere(table, code)) {
+        table.aside.push(code);
+      }
+    });
+  }
+
   /* 세팅 동작 표: 구문의 동작 이름 → 실행 함수. */
   const SETUP_STEPS = {
+    counterBy: stepCounterBy,
+    pileDraw: stepPileDraw,
+    pileIntoDeck: stepPileIntoDeck,
+    removePlaces: stepRemovePlaces,
+    revealPlaces: stepRevealPlaces,
+    placeDoom: stepPlaceDoom,
+    setAside: stepSetAside,
+    reshuffle: (table) => shuffleEncounter(table, true),
+    advanceThread: (table, step) => advance(table, step.thread),
     place: stepPlace,
     dropPlaces: stepDropPlaces,
     under: stepUnder,
@@ -459,7 +546,7 @@ MKH.tablestate = (function () {
   }
 
   /* 탁자를 편다. scene = MKH.data.sceneOf(참조 카드) — 조우 덱 구성 · 주요사건 · 주요목적 · 처음 놓이는 장소 · 따로 둔 카드. */
-  function setup({ id, name, reference, scene, steps, sheets, run, difficulty }) {
+  function setup({ id, name, reference, scene, steps, buttons, sheets, run, difficulty }) {
     const table = {
       name,
       scen: id,
@@ -485,8 +572,28 @@ MKH.tablestate = (function () {
     table.places = startPlaces(table, scene);
     sheets.forEach((sheet) => addSeat(table, sheet));
     steps.forEach((step) => SETUP_STEPS[step.op](table, step));
+    settleBoard(table);
+    if (buttons && buttons.length) {
+      table.helpers = buttons;
+    }
     log(table, '「' + table.name + '」 탁자를 폈어요. 조우 덱 ' + table.enc.deck.length + '장.');
     return table;
+  }
+
+  /* 12-09 망령 「시나리오 진행 중 단추」: 탁자에 적어 둔 진행 단추(table.helpers)를 누른다. 하는 일은 세팅 동작과 같은 표로 실행한다.
+     모르는 꼴이 하나라도 있으면 아무 일도 하지 않고 알린다. 「(한 번)」 단추는 누르면 꺼진다. */
+  function pressSceneButton(table, index) {
+    const helper = table.helpers[index];
+    const steps = MKH.auto.sceneSteps(helper.does);
+    const unknown = steps.filter((step) => step.kind !== 'step');
+    if (helper.done || unknown.length) {
+      log(table, '시나리오 단추 「' + helper.label + '」 — ' + (helper.done ? '이미 눌렀어요.' : '모르는 구문이에요: ' + unknown[0].line));
+      return;
+    }
+    log(table, '시나리오 단추 — ' + helper.label + '.');
+    steps.forEach((step) => SETUP_STEPS[step.op](table, step));
+    settleBoard(table);
+    helper.done = helper.once;
   }
 
   /* 조사자를 탁자에 앉힌다(이미 있으면 덱 · 손을 새로 편다). */
@@ -1240,6 +1347,7 @@ MKH.tablestate = (function () {
     releaseToken,
     useSealed,
     pressButton,
+    pressSceneButton,
     redrawSources,
     redrawToken,
     shufflePile,

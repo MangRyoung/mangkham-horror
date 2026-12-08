@@ -90,7 +90,7 @@ MKH.auto = (function () {
       (found) => ({ op: 'startEnemies', code: found[1], count: found[2], places: found[3].split('|'), doom: Number(found[4] || 0) }),
     ],
     [
-      /^세팅: 장소 놓기 (\S+) @ (\d+),(\d+)( 나머지 빼기)?$/,
+      /^세팅: 장소 놓기 (\S+) @ (-?\d+),(-?\d+)( 나머지 빼기)?$/,
       'step',
       (found) => ({ op: 'place', codes: found[1].split('|'), row: Number(found[2]), col: Number(found[3]), dropRest: Boolean(found[4]) }),
     ],
@@ -105,7 +105,7 @@ MKH.auto = (function () {
       (found) => ({ op: 'pileBottom', name: found[1], count: Number(found[2]), codes: found[3].split('|') }),
     ],
     [
-      /^세팅: 더미 (\S+)에서 놓기 @ (\d+),(\d+)$/,
+      /^세팅: 더미 (\S+)에서 놓기 @ (-?\d+),(-?\d+)$/,
       'step',
       (found) => ({ op: 'pilePlace', name: found[1], row: Number(found[2]), col: Number(found[3]) }),
     ],
@@ -131,6 +131,20 @@ MKH.auto = (function () {
     [/^세팅: 주요사건 남기기 (\S+)$/, 'step', (found) => ({ op: 'keepThread', thread: 'agenda', codes: found[1].split('|') })],
     [/^세팅: 주요목적 따로 두기$/, 'step', () => ({ op: 'threadAside', thread: 'act' })],
     [/^세팅: 수치 (\S+) (-?\d+)$/, 'step', (found) => ({ op: 'counter', name: found[1], value: Number(found[2]) })],
+    [
+      /^세팅: 수치 (\S+) (올리기|내리기) (\d+)$/,
+      'step',
+      (found) => ({ op: 'counterBy', name: found[1], by: (found[2] === '올리기' ? 1 : -1) * Number(found[3]) }),
+    ],
+    [/^세팅: 더미 (\S+) 뽑기 (\d+)$/, 'step', (found) => ({ op: 'pileDraw', name: found[1], count: Number(found[2]) })],
+    [/^세팅: 더미 (\S+)에서 조우 덱에 섞기 (\d+)$/, 'step', (found) => ({ op: 'pileIntoDeck', name: found[1], count: Number(found[2]) })],
+    [/^세팅: 장소 없애기 (\S+)$/, 'step', (found) => ({ op: 'removePlaces', codes: found[1].split('|') })],
+    [/^세팅: 장소 공개 (\S+)$/, 'step', (found) => ({ op: 'revealPlaces', codes: found[1].split('|') })],
+    [/^세팅: 장소 파멸 (\S+) ([+-]\d+)$/, 'step', (found) => ({ op: 'placeDoom', codes: found[1].split('|'), by: Number(found[2]) })],
+    [/^세팅: 따로 두기 (\S+)$/, 'step', (found) => ({ op: 'setAside', codes: found[1].split('|') })],
+    [/^세팅: 조우 덱 버린 더미와 섞기$/, 'step', () => ({ op: 'reshuffle' })],
+    [/^세팅: 주요목적 다음$/, 'step', () => ({ op: 'advanceThread', thread: 'act' })],
+    [/^세팅: 주요사건 다음$/, 'step', () => ({ op: 'advanceThread', thread: 'agenda' })],
     [/^세팅: 조우 덱에 섞기 (\S+)$/, 'step', (found) => ({ op: 'intoDeck', codes: found[1].split('|') })],
     [/^세팅: 조사자 단서 (\d+)$/, 'step', (found) => ({ op: 'seatClues', count: Number(found[1]) })],
     [/^세팅: 승점 더미 (\S+)$/, 'step', (found) => ({ op: 'toVictory', codes: found[1].split('|') })],
@@ -149,6 +163,7 @@ MKH.auto = (function () {
     [/^세팅: 주요사건 무작위 (\S+)$/, 'step', (found) => ({ op: 'agenda', codes: found[1].split('|') })],
     [/^세팅: 빼기 무작위 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropAside', count: Number(found[1]), codes: found[2].split('|') })],
     [/^알림: (.+)$/, 'step', (found) => ({ op: 'notice', text: found[1] })],
+    [/^진행 단추 (.+?)( \(한 번\))?: (.+)$/, 'sceneButton', (found) => ({ label: found[1], once: Boolean(found[2]), does: found[3] })],
     [/^스크립트: (.+)$/, 'script', (found) => ({ name: found[1] })],
   ];
 
@@ -250,9 +265,34 @@ MKH.auto = (function () {
   }
 
   /* answers = { 질문: 고른 답 } — 안 고른 질문은 첫 답으로 친다. 조건이 붙은 줄은 답이 맞을 때만 남긴다. */
-  function setupSteps(referenceCode, answers = {}) {
+  function answered(referenceCode, answers) {
     const chosen = (key) => answers[key] || (questions(referenceCode).find((ask) => ask.key === key) || { answers: [] }).answers[0];
-    return effects('scen', referenceCode, 'step').filter((step) => !step.when || chosen(step.when.key) === step.when.answer);
+    return (effect) => !effect.when || chosen(effect.when.key) === effect.when.answer;
+  }
+
+  function setupSteps(referenceCode, answers = {}) {
+    return effects('scen', referenceCode, 'step').filter(answered(referenceCode, answers));
+  }
+
+  /* 12-09 망령 「시나리오 진행 중 단추」: 준비가 아니라 진행 중에 누르는 시나리오의 단추. 「진행 단추 <이름>: <일>; <일>」 — <일>은 세팅 줄에서
+     앞의 「세팅: 」을 뗀 것(「알림: …」 · 「시작 적: …」은 그대로). 이름 뒤에 「 (한 번)」을 붙이면 한 번 누르면 꺼진다.
+     주요목적이 넘어갈 때 놓는 장소 · 범람 단계 · 지역 이동처럼 TTS 도우미가 진행 중에 해 주던 일을 이 단추로 적는다. */
+  const WHOLE_STEP_HEADS = ['알림: ', '시작 적: '];
+
+  function sceneStep(text) {
+    return parsePlain(WHOLE_STEP_HEADS.some((head) => text.startsWith(head)) ? text : '세팅: ' + text);
+  }
+
+  /* 단추가 하는 일의 글 → 세팅 동작들(모르는 꼴은 kind 가 'unknown'). */
+  function sceneSteps(does) {
+    return does.split('; ').map(sceneStep);
+  }
+
+  /* 그 시나리오의 진행 단추들: [{ label, once, does }] — 조건이 붙은 줄은 답이 맞을 때만. 탁자에 그대로 적어 둔다. */
+  function sceneButtons(referenceCode, answers = {}) {
+    return effects('scen', referenceCode, 'sceneButton')
+      .filter(answered(referenceCode, answers))
+      .map((button) => ({ label: button.label, once: button.once, does: button.does }));
   }
 
   /* 수를 적는 꼴: 숫자, 「인원」, 「인원+1」, 「인원-1」. */
@@ -277,6 +317,8 @@ MKH.auto = (function () {
     tokenModifier,
     questions,
     setupSteps,
+    sceneSteps,
+    sceneButtons,
     count,
     assets: () => db.assets,
   };

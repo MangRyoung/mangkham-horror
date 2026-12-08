@@ -67,6 +67,7 @@ MKH.roomscene = (function () {
       reference,
       scene: sceneFromCards(own, setCards(doc.sets || [])),
       steps: MKH.auto.setupSteps(reference.code),
+      buttons: MKH.auto.sceneButtons(reference.code),
     };
   }
 
@@ -144,17 +145,19 @@ MKH.roomscene = (function () {
     const scene = returnScene(reference.code);
     const twin = returnReference(reference.code);
     const name = twin ? twin.name : '돌아온 ' + reference.name;
-    return { id: reference.code, name, reference, scene, steps: returnSteps(reference, scene, answers) };
+    const buttons = MKH.auto.sceneButtons(reference.code, answers).concat(MKH.auto.sceneButtons(RETURN_KEY + reference.code, answers));
+    return { id: reference.code, name, reference, scene, steps: returnSteps(reference, scene, answers), buttons };
   }
 
   function officialPick(reference, answers) {
     const own = MKH.data.state.encounter.filter((card) => card.encounter_code === reference.encounter_code && !card.hidden);
     const shared = setCards((MKH.store.get('scenarios', reference.code) || {}).sets || []);
     const scene = hasLayout(reference) ? MKH.data.sceneOf(reference.code) : sceneFromCards(own, shared);
-    return { id: reference.code, name: reference.name, reference, scene, steps: MKH.auto.setupSteps(reference.code, answers) };
+    const steps = MKH.auto.setupSteps(reference.code, answers);
+    return { id: reference.code, name: reference.name, reference, scene, steps, buttons: MKH.auto.sceneButtons(reference.code, answers) };
   }
 
-  /* 고른 시나리오: { id, name, reference(참조 카드), scene, steps(세팅 구문) }. edition = 'return' 이면 「돌아온」 판, answers = 펴기 전 질문에 고른 답. */
+  /* 고른 시나리오: { id, name, reference(참조 카드), scene, steps(세팅 구문), buttons(진행 단추) }. edition = 'return' 이면 「돌아온」 판, answers = 펴기 전 질문에 고른 답. */
   function pick(id, edition, answers) {
     const doc = customDocs().find((item) => item.id === id);
     if (doc) {

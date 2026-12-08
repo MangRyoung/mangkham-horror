@@ -1383,3 +1383,17 @@ img.gi {
   width: 22px;
   height: 22px;
 }
+
+/* 시나리오 진행 단추(구문 「진행 단추 …」) */
+.scenebar {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.scenebtn {
+  white-space: normal;
+  text-align: left;
+}
+.scenebtn:disabled {
+  opacity: 0.45;
+  text-decoration: line-through;
+}

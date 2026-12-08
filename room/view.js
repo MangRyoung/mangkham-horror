@@ -164,6 +164,19 @@ MKH.tableview = (function () {
     return rows.length ? `<div class="bpanel"><div class="bhead"><b>수치</b></div><div class="bar">${rows.join('')}</div></div>` : '';
   }
 
+  /* 12-09 망령 「시나리오 진행 중 단추」: 시나리오가 진행 중에 누르라고 둔 단추들(구문 「진행 단추 …」). 한 번짜리는 누르면 흐려진다. 없으면 칸도 없다. */
+  function helperHtml(helper, index) {
+    const done = helper.done ? ' disabled' : '';
+    return `<button class="ghost mini scenebtn" data-do="sceneButton" data-id="${index}"${done}>${escape(helper.label)}</button>`;
+  }
+
+  function helpersHtml(table) {
+    const buttons = (table.helpers || []).map(helperHtml);
+    return buttons.length
+      ? `<div class="bpanel"><div class="bhead"><b>시나리오 단추</b></div><div class="bar scenebar">${buttons.join('')}</div></div>`
+      : '';
+  }
+
   /* 주머니에 든 토큰을 종류별로 세어 보여 준다. */
   function bagSummary(table) {
     const counts = new Map();
@@ -186,7 +199,7 @@ MKH.tableview = (function () {
   function topHtml(table) {
     return (
       `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}</div>` +
-      `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${pilesHtml(table)}${countersHtml(table)}${bagHtml(table)}</div></section>`
+      `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${pilesHtml(table)}${countersHtml(table)}${helpersHtml(table)}${bagHtml(table)}</div></section>`
     );
   }
 

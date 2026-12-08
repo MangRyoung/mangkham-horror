@@ -296,6 +296,14 @@ MKH.table = (function () {
     pick.sheets = pick.sheets.includes(id) ? pick.sheets.filter((item) => item !== id) : pick.sheets.concat(id);
   }
 
+  /* 시나리오의 진행 단추: 누른 단추 이름을 채팅에 남긴다(이미 누른 한 번짜리는 남기지 않는다). */
+  function pressSceneButton(next, index) {
+    const helper = next.helpers[index];
+    const fresh = !helper.done;
+    rules().pressSceneButton(next, index);
+    return fresh ? says().line('시나리오', helper.label) : '';
+  }
+
   /* ── 캠페인 기록지 ── */
   const SHEET_SAVE_WAIT = 1200;
   let sheetTimer = 0;
@@ -557,6 +565,7 @@ MKH.table = (function () {
     encounterAll: () => change((next) => rules().drawEncounterForAll(next) || says().shown(next)),
     shownCard: (data) => openShownCard(Number(data.id)),
     shownThreat: () => change((next) => rules().shownToThreat(next, ui.focus.index)),
+    sceneButton: (data) => change((next) => pressSceneButton(next, Number(data.id))),
     tableCounter: (data) => change((next) => (next.counters[Number(data.id)].value += Number(data.by))),
     pileMenu: (data) => {
       ui.focus = { pile: data.id };
