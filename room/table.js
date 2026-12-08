@@ -294,7 +294,12 @@ MKH.table = (function () {
     const items = MKH.store
       .list('sheets')
       .map((sheet) => [sheet.id, (sheet.name || cardOf(sheet.investigator).name) + (table().seats[sheet.id] ? ' (다시 펴기)' : '')]);
-    choose('조사자 불러오기', 'seatAdd', items, '세션 노트의 시트를 지금 다시 받았어요(앉아 있는 조사자의 그림도 새로 맞췄어요). 이미 앉은 조사자를 고르면 덱과 손을 새로 펴요.');
+    choose(
+      '조사자 불러오기',
+      'seatAdd',
+      items,
+      '세션 노트의 시트를 지금 다시 받았어요(앉아 있는 조사자의 그림도 새로 맞췄어요). 이미 앉은 조사자를 고르면 덱과 손을 새로 펴요.',
+    );
   }
 
   /* ── 시나리오 펴기 ── */
