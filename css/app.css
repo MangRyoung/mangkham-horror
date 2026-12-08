@@ -1831,3 +1831,25 @@ input.title {
     gap: 7px;
   }
 }
+
+/* 표정 스탠딩 줄(js/ui.js standRowsHtml) */
+.standrows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.standrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.standrow .imgprev {
+  width: 44px;
+  height: 60px;
+  flex: none;
+}
+.standrow input:not([type='file']) {
+  flex: 1;
+  min-width: 0;
+}

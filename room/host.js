@@ -37,18 +37,26 @@ MKH.host = (function () {
     return app().set(TABLE_PATH, null);
   }
 
+  /* 시트의 스탠딩들을 웹툴 화자의 표정 목록으로: 「기본」(스탠딩 칸) + 이름 붙은 표정 스탠딩(그림이 있는 것만). */
+  function standsOf(sheet) {
+    const base = sheet.standing ? [{ label: '기본', src: sheet.standing, point: 0 }] : [];
+    const moods = (sheet.stands || []).filter((stand) => stand.src).map((stand) => ({ label: stand.label || '표정', src: stand.src, point: 0 }));
+    return base.concat(moods);
+  }
+
   /* mkh 표시를 보고 웹툴 rp_ui 가 이 조사자를 화자로 읽는다(자리에 앉은 PL 은 자기 조사자로, GM 은 화자 줄에서 골라 말한다). */
   /* 조사자를 웹툴의 화자(RP 스탠딩 · 초상)로도 올린다. 시노비 방이 닌자를 올리는 것과 같은 자리(battle.trainers). */
   function putSpeakers(sheets) {
     const trainers = (state().battle || {}).trainers || {};
     const ops = sheets.map((sheet) => {
       const investigator = MKH.data.card(sheet.investigator) || {};
-      const stands = sheet.standing ? [{ label: '기본', src: sheet.standing, point: 0 }] : [];
+      const stands = standsOf(sheet);
+      const kept = (trainers[sheet.id] || {}).standActive || 0;
       const speaker = {
         name: sheet.name || investigator.name || '',
         image: sheet.portrait || investigator.portrait || '',
         stands,
-        standActive: 0,
+        standActive: kept < stands.length ? kept : 0,
         side: 'left',
         mkh: true,
       };
@@ -71,7 +79,23 @@ MKH.host = (function () {
     return window.OM_RP_UI.bsayToggle();
   }
 
-  return { table, isGm, seatId, canAct, write, clear, putSpeakers, say, sayOn, sayToggle };
+  /* 매트의 「표정 · 감정」 줄이 쓰는 것(12-09 망령 「표정 감정표현 기능도 쓰기 쉽게」) — 화자 · 표정 · 감정 연출은 웹툴 것을 그대로 부른다.
+     moods: 그 조사자의 표정 이름들과 지금 표정 · 감정 목록 [[열쇠, 이름]]. */
+  function moods(seatKey) {
+    const emotes = Object.values(window.OM_EMO ? window.OM_EMO.E : {}).map((emote) => [emote.k, emote.ko]);
+    const speech = window.OM_RP_UI;
+    return Object.assign({ emotes }, speech.standsOfKey ? speech.standsOfKey(seatKey) : { labels: [], active: 0 });
+  }
+
+  function standSet(seatKey, index) {
+    return window.OM_RP_UI.standSetKey(seatKey, index);
+  }
+
+  function emote(seatKey, key) {
+    window.OM_RP_UI.emoteKey(seatKey, key);
+  }
+
+  return { table, isGm, seatId, canAct, write, clear, putSpeakers, say, sayOn, sayToggle, moods, standSet, emote };
 })();
 
 MKH.app = {

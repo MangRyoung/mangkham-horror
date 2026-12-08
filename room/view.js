@@ -594,6 +594,19 @@ MKH.tableview = (function () {
     return `<div class="matacts">${buttons.concat(own).join('')}<span class="sp"></span><button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
   }
 
+  /* 표정 · 감정 줄: 이 조사자의 표정(스탠딩)을 바꾸고, 대사 없이 감정 연출을 낸다 — 판 양옆 대사창에 뜬다.
+     12-09 망령 「표정 감정표현 기능도 쓰기 쉽게」: 채팅에 「@표정」 · 「!감정」을 치지 않아도 단추로. 목록은 웹툴이 준다(room/host.js moods). */
+  function moodBarHtml(seat) {
+    const { labels, active, emotes } = MKH.host.moods(seat.id);
+    const stands = labels.map(
+      (label, index) =>
+        `<button class="mood${index === active ? ' on' : ''}" data-do="standPick" data-id="${index}">${escape(label || '표정')}</button>`,
+    );
+    const emoteButtons = emotes.map(([key, name]) => `<button class="mood emo" data-do="emote" data-id="${escape(key)}">${escape(name)}</button>`);
+    const standPart = stands.length > 1 ? `<small>표정</small>${stands.join('')}<i class="moodsep"></i>` : '';
+    return `<div class="moodbar">${standPart}<small>감정</small>${emoteButtons.join('')}</div>`;
+  }
+
   function matHtml(table, seat, { canAct, canSeeHand }) {
     if (!seat) {
       return '';
@@ -602,7 +615,7 @@ MKH.tableview = (function () {
     const classes =
       'rmat f-' + escape(cardOf(seat.code).faction_code || 'neutral') + (seat.done ? ' done' : '') + (seat.id === table.active ? ' turn' : '');
     return (
-      `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(seat)}${canAct ? matActionsHtml(seat) : ''}` +
+      `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(seat)}${canAct ? matActionsHtml(seat) + moodBarHtml(seat) : ''}` +
       `<div class="matbody">${playAreaHtml(seat, canAct)}${threatHtml(seat, canAct)}</div>` +
       `<div class="handrow"><div class="pilebox">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox">` +
       (top

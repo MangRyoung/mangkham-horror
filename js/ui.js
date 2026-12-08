@@ -103,7 +103,60 @@ MKH.ui = (function () {
         '"></div></div>'
       );
     });
-    return '<div class="imgslots">' + slots.join('') + '</div>';
+    return '<div class="imgslots">' + slots.join('') + '</div>' + standRowsHtml(doc);
+  }
+
+  /* 표정 스탠딩: 이름 붙은 스탠딩을 여러 장(doc.stands = [{ label, src }]). 웹툴에서 표정을 바꿔 가며 말할 때 쓴다(「기본」은 위의 스탠딩 칸).
+     12-09 망령 「표정 감정표현 기능도 쓰기 쉽게」: 이름을 「놀람」 · 「화남」처럼 감정 이름으로 지으면 웹툴이 그 감정의 움직임도 같이 낸다. */
+  const STAND_SIDE = 1000;
+
+  function standRowsHtml(doc) {
+    const rows = (doc.stands || []).map(
+      (stand, index) =>
+        '<div class="standrow"><div class="imgprev standing">' +
+        (stand.src ? '<img src="' + escape(stand.src) + '" alt="">' : '<span class="hint">없음</span>') +
+        '</div><input data-standlabel="' +
+        index +
+        '" placeholder="표정 이름 (예: 놀람)" value="' +
+        escape(stand.label || '') +
+        '"><label class="filebtn">그림<input type="file" data-standfile="' +
+        index +
+        '" accept="image/*" hidden></label><button class="ghost mini" data-standdrop="' +
+        index +
+        '">지우기</button></div>',
+    );
+    return (
+      '<div class="standrows"><b>표정 스탠딩</b><span class="hint">표정마다 한 장씩 — 웹툴 탁자의 「표정」 단추로 바꿔요</span>' +
+      rows.join('') +
+      '<button class="ghost mini" data-standadd="1">표정 더하기</button></div>'
+    );
+  }
+
+  /* 표정 줄의 눌림 · 이름 고침 · 그림 고르기. 처리했으면 true. */
+  function handleStandEvent(event, doc, changed) {
+    const data = event.target.dataset;
+    const stands = doc.stands || [];
+    if (event.type === 'click' && data.standadd) {
+      doc.stands = stands.concat([{ label: '', src: '' }]);
+    } else if (event.type === 'click' && data.standdrop) {
+      doc.stands = stands.filter((stand, index) => index !== Number(data.standdrop));
+    } else if (event.type === 'change' && data.standlabel) {
+      stands[Number(data.standlabel)].label = event.target.value.trim();
+    } else if (event.type === 'change' && data.standfile && event.target.files[0]) {
+      readImage(event.target.files[0], STAND_SIDE, (dataUrl) => {
+        keepImage(dataUrl, 'standing')
+          .then((kept) => {
+            stands[Number(data.standfile)].src = kept;
+            changed(doc);
+          })
+          .catch((error) => MKH.app.status(error.message));
+      });
+      return true;
+    } else {
+      return false;
+    }
+    changed(doc);
+    return true;
   }
 
   /* 줄인 그림을 문서에 넣을 글로 바꾼다. 세션 노트 안에서는 그쪽 저장소에 올린 주소(문서 크기 한도 때문), 제작기 사이트에서는 주소 글 그대로. */
@@ -114,6 +167,9 @@ MKH.ui = (function () {
   /* 그림 칸의 눌림 · 입력 · 파일 고르기를 처리한다. 바뀌면 changed(doc) 를 부른다. 처리했으면 true. */
   function handleImageEvent(event, doc, changed) {
     const data = event.target.dataset;
+    if (handleStandEvent(event, doc, changed)) {
+      return true;
+    }
     if (event.type === 'click' && data.imgclear) {
       delete doc[data.imgclear];
       changed(doc);

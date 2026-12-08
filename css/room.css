@@ -27,7 +27,9 @@
   font-size: 11px;
 }
 .mkh-room
-  button:not(.ghost):not(.tcard):not(.ctl):not(.apip):not(.pick):not(.seatcard):not(.whois):not(.slot):not(.act):not(.tone-kill):not(.lscheck) {
+  button:not(.ghost):not(.tcard):not(.ctl):not(.apip):not(.pick):not(.seatcard):not(.whois):not(.slot):not(.act):not(.tone-kill):not(.lscheck):not(
+    .mood
+  ) {
   background: var(--gold);
   color: #241a08;
   font-weight: 700;
@@ -1655,4 +1657,43 @@ img.gi {
 /* 눕힌(소진) 카드는 돌려 둔 채로 두어야 하므로 흔들지 않고 빛과 숫자만 낸다. */
 .tcard.tilt:is(.fx-hit, .fx-hurt, .fx-fear) {
   animation: none;
+}
+
+/* 표정 · 감정 줄(매트) — room/view.js moodBarHtml */
+.moodbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+}
+.moodbar small {
+  color: var(--sub);
+  font-size: 12px;
+  margin-right: 2px;
+}
+.moodbar .mood {
+  padding: 3px 10px;
+  font-size: 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.moodbar .mood:hover {
+  border-color: var(--gold);
+}
+.moodbar .mood.on {
+  background: var(--gold);
+  color: #241a08;
+  border-color: var(--gold);
+  font-weight: 700;
+}
+.moodsep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.18);
 }

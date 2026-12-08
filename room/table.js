@@ -521,6 +521,8 @@ MKH.table = (function () {
       show();
     },
     sayToggle: () => MKH.host.sayToggle(),
+    standPick: (data) => MKH.host.standSet(shownSeat(table()).id, Number(data.id)),
+    emote: (data) => MKH.host.emote(shownSeat(table()).id, data.id),
     soundToggle: () => MKH.app.status(MKH.tablesound.toggle() ? '효과음을 켰어요.' : '효과음을 껐어요.'),
     asideOpen: () =>
       openPile(
