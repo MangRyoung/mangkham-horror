@@ -269,7 +269,7 @@ MKH.tableview = (function () {
       ((place.under || []).length ? `<span class="tok under" title="밑에 뒤집힌 카드">밑 ${place.under.length}</span>` : '');
     return (
       `<div class="toks">${tokens}</div>` +
-      `<div class="standees">${here.map((seat) => standeeHtml(table, seat)).join('')}</div>` +
+      `<div class="standees${here.length > 2 ? ' crowd' : ''}">${here.map((seat) => standeeHtml(table, seat)).join('')}</div>` +
       `<div class="foes">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>`
     );
   }

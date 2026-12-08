@@ -1739,6 +1739,18 @@ img.gi {
   white-space: nowrap;
   overflow: hidden;
 }
+/* 12-09: 한 장소에 셋 넘게 서면 맨 위 말이 카드 위로 넘어갔다 — 셋부터는 말을 줄이고 더 겹쳐 카드 높이 안에 세운다. */
+.standees.crowd .standee {
+  width: 44px;
+}
+.standees.crowd .standee i {
+  width: 40px;
+  height: 52px;
+  border-width: 2px;
+}
+.standees.crowd .standee + .standee {
+  margin-bottom: -34px;
+}
 .standee.turn i {
   border-color: var(--gold);
   box-shadow: 0 0 0 2px var(--gold);
