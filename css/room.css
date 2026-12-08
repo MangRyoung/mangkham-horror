@@ -160,6 +160,8 @@
 }
 .bagbtn small {
   color: #d6cdea;
+  font-size: 10px;
+  white-space: nowrap;
 }
 .drawn {
   display: flex;
