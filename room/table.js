@@ -63,6 +63,13 @@ MKH.table = (function () {
   }
 
   /* 동작의 주인(내 조사자)이 있어야 하는 고침. */
+  /* 아직 장소에 서지 않은 조사자들. */
+  function unplaced(current) {
+    return rules()
+      .seatList(current)
+      .filter((seat) => !seat.at);
+  }
+
   function changeActor(edit) {
     if (actor(table())) {
       change((next) => edit(actor(next), next));
@@ -128,10 +135,15 @@ MKH.table = (function () {
         view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)') +
         view().counter('placeMark', place.marks || 0, '표시 토큰'),
       note: (place.revealed ? '' : '공개 전 — 이동해 들어오면 공개하고 단서를 놓아요. ') + (under ? '밑에 뒤집힌 카드 ' + under + '장.' : ''),
-      primary: [
+      /* 12-09 망령 「시작 장소 … 해봐」: 시작 장소가 구문에 없는 시나리오(158 중 141)는 조사자가 「장소 없음」으로 앉는다 —
+         아직 설 곳이 없는 조사자가 있으면 한 번에 모두 세우는 단추를 먼저 보여 준다(시작 장소 줄은 캠페인 안내를 읽어 차례로 채운다). */
+      primary: (unplaced(table()).length
+        ? [['placeStartAll', '모두 여기서 시작 (' + unplaced(table()).length + '명)', { primary: true }]]
+        : []
+      ).concat([
         ['placeMove', '여기로 이동', { primary: true }],
         ['placeInvestigate', '조사 판정', { primary: true }],
-      ],
+      ]),
       secondary: [
         ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
         ['placeShift', '다른 칸으로 옮기기'],
@@ -633,6 +645,7 @@ MKH.table = (function () {
     },
     place: (data) => openPlace(data.id),
     placeMove: () => changeActor((seat, next) => rules().moveSeat(next, seat, ui.focus.uid, true)),
+    placeStartAll: () => change((next) => unplaced(next).forEach((seat) => rules().moveSeat(next, seat, ui.focus.uid, false))),
     placeInvestigate: () => startTest('investigate', ui.focus.uid),
     placeReveal: () => change((next) => rules().toggleReveal(next, focusPlace(next))),
     placeClue: (data) => change((next) => (focusPlace(next).clues = step(focusPlace(next).clues, data.by))),
