@@ -3,7 +3,7 @@ MKH.data = (function () {
   const state = { meta: null, player: [], encounter: null, sced: null, byCode: new Map(), tabooOn: false, traits: null };
 
   async function fetchJson(name) {
-    const response = await fetch(MKH.config.base + 'data/' + name + '.json');
+    const response = await fetch(MKH.config.dataUrl(name));
     if (!response.ok) {
       throw new Error(name + ' 을(를) 불러오지 못했어요.');
     }

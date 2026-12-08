@@ -3,6 +3,12 @@ window.MKH = window.MKH || {};
 window.MKH.config = {
   /* 이 저장소가 놓인 주소. 세션 노트 · 웹툴이 조각을 불러 쓸 때도 자료(data/)와 스타일을 여기서 받는다. */
   base: new URL('..', document.currentScript.src).href,
+  /* 이 파일을 부른 주소에 붙은 판 번호(?v=). 자료 파일도 같은 번호를 붙여 받는다. */
+  version: new URL(document.currentScript.src).searchParams.get('v') || '',
+  /* 12-09 자료 파일(data/*.json)을 판 번호 없이 받아서, 새 판을 올려도 구문 DB 가 10분쯤 묵은 것으로 읽혔다. */
+  dataUrl(name) {
+    return this.base + 'data/' + name + '.json' + (this.version ? '?v=' + this.version : '');
+  },
   storageKey: 'mkh.docs.v1',
   /* 12-09 망령 「추천대로」: 기본은 한국어 글 카드, 영어 그림은 눌렀을 때만 ArkhamDB 에서 불러온다. */
   imageBase: 'https://arkhamdb.com/bundles/cards/',
