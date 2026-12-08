@@ -13,8 +13,10 @@ MKH.roomdialogs = (function () {
   /* 시나리오 끝내기 창에서 적는 중인 값. */
   const finishPick = { run: '', xp: 0, resolution: '', notes: '' };
 
-  function button(action, label, { id = '', primary = false, by = '' } = {}) {
-    return `<button class="${primary ? '' : 'ghost'}" data-do="${action}" data-id="${escape(id)}"${by ? ` data-by="${by}"` : ''}>${escape(label)}</button>`;
+  /* 단추 하나. primary = 채운 단추, tone = 색 갈래(kill: 쓰러뜨림). */
+  function button(action, label, { id = '', primary = false, by = '', tone = '' } = {}) {
+    const classes = (primary ? '' : 'ghost') + (tone ? ' tone-' + tone : '');
+    return `<button class="${classes.trim()}" data-do="${action}" data-id="${escape(id)}"${by ? ` data-by="${by}"` : ''}>${escape(label)}</button>`;
   }
 
   function frame(title, body) {
@@ -26,12 +28,32 @@ MKH.roomdialogs = (function () {
     return frame(cardOf(code).name, MKH.cardview.render(cardOf(code), {}));
   }
 
-  /* 카드 한 장과 그 카드로 할 수 있는 동작들. buttons: [[동작, 글, {id, primary, by}]], counters: [[동작, 글, 값, 한도]] — 수치는 창을 닫지 않고 연달아 누른다. */
-  function sheetHtml({ title, code, buttons, counters = [], note = '' }) {
-    const list = buttons.map(([action, label, options]) => button(action, label, options)).join('');
-    const steppers = counters.map(([action, label, value, limit]) => view().counter(action, value, label, limit)).join('');
-    const head = (note ? `<p class="hint">${escape(note)}</p>` : '') + (steppers ? `<div class="actcounters">${steppers}</div>` : '');
-    return frame(title, `<div class="actsheet"><div class="actart">${view().cardHtml(code)}</div><div class="actlist">${head}${list}</div></div>`);
+  /* 카드에 적힌 글(팀 번역이 있으면 그것). 동작 창의 그림 옆에 읽기 좋게 풀어 둔다. */
+  function cardText(code) {
+    const card = cardOf(code);
+    const translation = MKH.store.get('translations', code);
+    return (translation && translation.text) || card.text || '';
+  }
+
+  function buttonRow(className, buttons) {
+    const list = (buttons || []).map(([action, label, options]) => button(action, label, options)).join('');
+    return list ? `<div class="${className}">${list}</div>` : '';
+  }
+
+  /* 카드 한 장과 그 카드로 할 수 있는 동작들 — 장소 · 적 · 손 · 플레이 영역 카드가 같이 쓰는 창.
+     12-09 망령 「적 클릭했을 때 디자인도 좀 개선하고」: 왼쪽에 큰 카드, 오른쪽에 수치 칸(stats) · 상태(body) · 큰 단추(primary) · 작은 단추(secondary) · 카드 글.
+     stats: [[글, 값]], body: 수치 단추 · 딱지 HTML, primary / secondary: [[동작, 글, {id, primary, by, tone}]] */
+  function sheetHtml({ title, code, stats = [], body = '', primary = [], secondary = [], note = '' }) {
+    const statBoxes = stats.map(([label, value]) => `<span class="statbox"><small>${escape(label)}</small><b>${escape(value)}</b></span>`).join('');
+    const text = cardText(code);
+    const side =
+      (statBoxes ? `<div class="statrow">${statBoxes}</div>` : '') +
+      (body ? `<div class="actbody">${body}</div>` : '') +
+      (note ? `<p class="hint">${escape(note)}</p>` : '') +
+      buttonRow('actprimary', primary) +
+      buttonRow('actsecondary', secondary) +
+      (text ? `<div class="acttext">${MKH.text.markup(text)}</div>` : '');
+    return frame(title, `<div class="actsheet"><div class="actart">${view().cardHtml(code)}</div><div class="actside">${side}</div></div>`);
   }
 
   /* 더미 살펴보기. take = 카드마다 붙는 단추 [동작, 글] (없으면 보기만). */
@@ -79,6 +101,7 @@ MKH.roomdialogs = (function () {
       button('seatAddOpen', '조사자 불러오기 · 다시 받기') +
       button('seatRemoveOpen', '조사자 내리기') +
       button('setupOpen', '다른 시나리오 펴기') +
+      button('chatDock', '채팅 창 자리 바꾸기 — 위쪽에 짧게 / 옆에 길게') +
       button('tableClear', '탁자 치우기') +
       '</div>';
     return frame('탁자', body);
@@ -195,5 +218,9 @@ MKH.roomdialogs = (function () {
     box().querySelector('.scenlist').innerHTML = scenarioListHtml();
   }
 
-  return { open, close, refresh, filterScenarios, setupPick, finishPick };
+  function isOpen() {
+    return Boolean(current);
+  }
+
+  return { open, close, refresh, isOpen, filterScenarios, setupPick, finishPick };
 })();

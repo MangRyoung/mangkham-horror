@@ -57,9 +57,9 @@ MKH.host = (function () {
     return app().setMany(ops);
   }
 
-  /* 방 채팅에 남기는 한 줄(판정 결과 · 조우 카드 · 단계처럼 모두가 알아야 하는 것만). */
-  function say(text) {
-    app().sysLog(text, 'battle');
+  /* 방 채팅에 남기는 한 줄. mkh = 채팅 카드 자료(room/log.js 가 그린다 — 웹툴은 줄의 data.mkh 를 보고 연결 줄을 거쳐 부른다). */
+  function say(text, mkh) {
+    app().sysLog(text, 'battle', mkh ? { mkh } : undefined);
   }
 
   return { table, isGm, seatId, canAct, write, clear, putSpeakers, say };

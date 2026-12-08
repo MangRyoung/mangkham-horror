@@ -1,0 +1,84 @@
+/* 탁자가 웹툴 채팅에 남기는 줄을 만든다: { text(카드를 못 그리는 곳에서 보일 글), mkh(채팅 카드 자료 — room/log.js 가 그린다) }.
+   12-09 망령 「로그 출력도 되게」: 판정 · 조우 · 카드 내기 · 카드 사용 · 격파 · 단계처럼 모두가 알아야 하는 것만 남긴다(수치를 손으로 고친 것은 남기지 않는다). */
+MKH.tablesays = (function () {
+  const rules = () => MKH.tablestate;
+  const cardOf = (code) => MKH.data.card(code) || { name: code, code };
+  const tokenLabel = (token) => MKH.text.ICONS[token] || token.replace('-', '−');
+
+  function targetName(table, test) {
+    const place = rules().placeOf(table, test.target);
+    const enemy = table.enemies.find((item) => item.uid === test.target);
+    return place ? cardOf(place.code).name : enemy ? cardOf(enemy.code).name : '';
+  }
+
+  /* 판정 결과(토큰을 뽑을 때마다). */
+  function test(table) {
+    const result = rules().testResult(table);
+    const seat = table.seats[table.test.seat];
+    const [label, skill] = rules().TEST_KINDS[table.test.kind];
+    const verdict = result.fail ? 'auto' : result.success ? 'ok' : 'bad';
+    const words = { ok: '성공', bad: '실패', auto: '자동 실패' };
+    const tokens = table.drawn.map(tokenLabel).join(' · ');
+    return {
+      text: `【판정】 ${seat.name} · ${label}: 토큰 ${tokens} → 합 ${result.total} 대 난이도 ${table.test.difficulty} — ${words[verdict]}`,
+      mkh: {
+        kind: 'test',
+        who: seat.name,
+        img: seat.portrait,
+        label,
+        skill: MKH.text.ICONS[skill],
+        target: targetName(table, table.test),
+        base: result.base,
+        icons: result.icons,
+        mod: table.test.mod,
+        tokenSum: result.tokenSum,
+        tokens: table.drawn.slice(),
+        total: result.total,
+        difficulty: table.test.difficulty,
+        verdict,
+      },
+    };
+  }
+
+  /* 카드가 나오는 줄. items: [{ code, who, note }] */
+  function cards(head, items, tone) {
+    const named = items.map((item) => Object.assign({ name: cardOf(item.code).name }, item));
+    const parts = named.map((item) => (item.who ? item.who + ' — ' : '') + '「' + item.name + '」' + (item.note ? ' ' + item.note : ''));
+    return { text: `【${head}】 ${parts.join(' · ')}`, mkh: { kind: 'cards', head, tone, items: named } };
+  }
+
+  /* 한 조사자가 카드 한 장으로 한 일(카드 내기 · 카드 사용 · 격파). */
+  function card(head, seat, code, note, tone) {
+    return cards(head, [{ code, who: seat ? seat.name : '', note }], tone);
+  }
+
+  /* 방금 공개한 조우 카드들(누가 무엇을 뽑았는지). 뽑은 것이 없으면 빈 글. */
+  function shown(table) {
+    const items = rules()
+      .shownList(table)
+      .map((item) => ({ code: item.code, who: (table.seats[item.seat] || {}).name || '' }));
+    return items.length ? cards('조우', items, 'enemy') : '';
+  }
+
+  function phase(table) {
+    return {
+      text: `【라운드 ${table.round} · ${rules().PHASES[table.phase]} 단계】`,
+      mkh: { kind: 'phase', round: table.round, phase: table.phase },
+    };
+  }
+
+  function token(drawn) {
+    return { text: '【혼돈 토큰】 ' + tokenLabel(drawn), mkh: { kind: 'token', token: drawn } };
+  }
+
+  function line(head, text) {
+    return { text: `【${head}】 ${text}`, mkh: { kind: 'line', head, text } };
+  }
+
+  /* 탁자 기록의 맨 윗줄(방금 규칙 동작이 적은 것)을 그대로 채팅 줄로. */
+  function lastLog(head, table) {
+    return line(head, table.log[0].replace(/^.*? · /, ''));
+  }
+
+  return { test, cards, card, shown, phase, token, line, lastLog };
+})();

@@ -22,6 +22,8 @@ MKH.room = (function () {
     'js/campaign.js',
     'room/state.js',
     'room/scene.js',
+    'room/says.js',
+    'room/log.js',
     'room/view.js',
     'room/dialogs.js',
     'room/table.js',
@@ -69,6 +71,8 @@ MKH.room = (function () {
     MKH.dom.mount(shadow);
     await Promise.all([MKH.data.loadBase(), MKH.data.loadEncounter(), MKH.store.load(), MKH.teamtr.load()]);
     MKH.table.init();
+    MKH.roomlog.init(versioned('css/roomlog.css'));
+    window.OM_APP.renderLog();
     shadow.getElementById('mkhLoading').remove();
     ready = true;
   }
@@ -78,7 +82,29 @@ MKH.room = (function () {
     shadow.getElementById('mkhLoading').textContent = error.message;
   }
 
+  /* 12-09 망령 「채팅창을 좀 위로 올리고 보드를 좌우 넓게 쓰는 게 나을 수도」: 넓은 화면에서 웹툴은 탁자일 때 채팅 창을 오른쪽 위에 짧게 띄운다(body.v-wide).
+     그 자리를 비워 두려고 채팅 창의 크기를 재서 묶음에 알려 준다(css/room.css 의 .rtop 이 그만큼 물러난다). 옆에 길게 두는 쪽(body.mkh-side)은 이 브라우저에 기억한다. */
+  const DOCK_KEY = 'mkh.room.chatside';
+
+  function applyChatDock() {
+    document.body.classList.toggle('mkh-side', localStorage.getItem(DOCK_KEY) === '1');
+  }
+
+  function toggleChatDock() {
+    localStorage.setItem(DOCK_KEY, localStorage.getItem(DOCK_KEY) === '1' ? '0' : '1');
+    applyChatDock();
+    window.OM_APP.renderScene();
+  }
+
+  function reserveChat() {
+    const side = document.getElementById('side');
+    const floating = side && getComputedStyle(side).position === 'absolute';
+    host.style.setProperty('--chat-w', floating ? side.offsetWidth + 'px' : '0px');
+    host.style.setProperty('--chat-h', floating ? side.offsetHeight + 'px' : '0px');
+  }
+
   function redraw() {
+    reserveChat();
     if (ready) {
       MKH.table.show();
     }
@@ -91,6 +117,7 @@ MKH.room = (function () {
       el.appendChild(host);
     }
     followTheme();
+    applyChatDock();
     if (!booting) {
       shadow.innerHTML = frameHtml();
       booting = boot().then(redraw, fail);
@@ -99,5 +126,5 @@ MKH.room = (function () {
     }
   }
 
-  return { mount, redraw };
+  return { mount, redraw, toggleChatDock };
 })();

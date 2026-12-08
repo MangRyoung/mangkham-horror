@@ -1,0 +1,93 @@
+/* 탁자가 웹툴 채팅에 남기는 줄을 카드로 꾸민다. 웹툴의 채팅 그리기가 연결 줄(js/mkh_link.js)을 거쳐 여기를 부른다 — 줄의 data.mkh 가 있을 때.
+   12-09 망령 「로그 출력도 되게 하시고 그거 디자인도 꾸미시고」: 판정 · 조우 · 카드 내기 · 카드 사용 · 격파 · 단계를 종류별 카드로, 카드는 작은 그림과 함께.
+   채팅 창은 shadow root 밖(웹툴 문서)이라 스타일은 css/roomlog.css 를 문서 머리에 따로 건다(이름은 모두 mkl- 로 시작). */
+MKH.roomlog = (function () {
+  const { escape } = MKH.text;
+  const VERDICTS = { ok: '성공', bad: '실패', auto: '자동 실패' };
+
+  function tokenChip(token) {
+    const kind = token.replace(/[^a-z_]/g, '') || 'num';
+    return `<span class="mkl-token t-${escape(kind)}">${escape(MKH.text.ICONS[token] || token.replace('-', '−'))}</span>`;
+  }
+
+  /* 카드의 작은 그림(자료가 아직 안 왔거나 그림이 없으면 이름만). 누르면 탁자의 크게 보기 창이 뜬다. */
+  function thumb(code) {
+    const ready = MKH.data.state.sced && MKH.data.imageOf(code);
+    return ready ? `<span class="mkl-thumb" data-mkh-zoom="${escape(code)}">${MKH.locmap.sprite(code)}</span>` : '';
+  }
+
+  function face(image) {
+    return image ? `<span class="mkl-face" style="background-image:url('${escape(encodeURI(image))}')"></span>` : '';
+  }
+
+  function head(label, extra = '') {
+    return `<div class="mkl-head"><b>${escape(label)}</b>${extra}</div>`;
+  }
+
+  function testCard(log) {
+    const parts = [
+      [log.skill, log.base],
+      ['올린 카드', '+' + log.icons],
+      ['보정', (log.mod >= 0 ? '+' : '−') + Math.abs(log.mod)],
+      ['토큰', log.tokenSum],
+    ].map(([label, value]) => `<span class="mkl-part"><small>${escape(label)}</small><b>${escape(value)}</b></span>`);
+    return (
+      `<div class="mkl mkl-test v-${escape(log.verdict)}">` +
+      head(log.label, log.target ? `<span class="mkl-sub">${escape(log.target)}</span>` : '') +
+      `<div class="mkl-who">${face(log.img)}<b>${escape(log.who)}</b><span class="mkl-tokens">${log.tokens.map(tokenChip).join('')}</span></div>` +
+      `<div class="mkl-sum">${parts.join('')}<span class="mkl-total"><small>합</small><b>${log.total}</b></span>` +
+      `<span class="mkl-vs">대</span><span class="mkl-part"><small>난이도</small><b>${log.difficulty}</b></span>` +
+      `<span class="mkl-verdict">${VERDICTS[log.verdict]}</span></div></div>`
+    );
+  }
+
+  /* 카드가 나오는 줄(조우 · 카드 내기 · 카드 사용 · 격파): items = [{ code, name, who, note }] */
+  function cardsCard(log) {
+    const rows = log.items.map(
+      (item) =>
+        `<div class="mkl-row">${thumb(item.code)}<div class="mkl-rowtext"><b>${escape(item.name)}</b>` +
+        `<small>${escape([item.who, item.note].filter(Boolean).join(' · '))}</small></div></div>`,
+    );
+    return `<div class="mkl mkl-cards k-${escape(log.tone || 'plain')}">${head(log.head)}${rows.join('')}</div>`;
+  }
+
+  function phaseCard(log) {
+    const steps = MKH.tablestate.PHASES.map((name, index) => `<span class="${index === log.phase ? 'on' : ''}">${name}</span>`);
+    return `<div class="mkl mkl-phase"><b>라운드 ${log.round}</b><div class="mkl-steps">${steps.join('')}</div></div>`;
+  }
+
+  function tokenCard(log) {
+    return `<div class="mkl mkl-line">${head('혼돈 토큰')}<div class="mkl-who">${tokenChip(log.token)}</div></div>`;
+  }
+
+  function lineCard(log) {
+    return `<div class="mkl mkl-line">${head(log.head)}<p>${escape(log.text)}</p></div>`;
+  }
+
+  /* 줄의 종류 → 그리는 함수 */
+  const KINDS = { test: testCard, cards: cardsCard, phase: phaseCard, token: tokenCard, line: lineCard };
+
+  /* 웹툴 채팅이 부른다. 모르는 종류면 null 을 돌려 웹툴의 보통 글 줄로 나가게 한다. */
+  function card(data) {
+    const draw = KINDS[(data.mkh || {}).kind];
+    return draw ? draw(data.mkh) : null;
+  }
+
+  /* 채팅 카드의 작은 그림을 누르면 크게 보기(탁자가 화면에 붙어 있을 때만 — 창이 탁자 묶음 안에 있다). */
+  function onClick(event) {
+    const target = event.target.closest('[data-mkh-zoom]');
+    if (target && MKH.dom.byId('roomDialog').isConnected) {
+      MKH.roomdialogs.open('zoom', { code: target.dataset.mkhZoom });
+    }
+  }
+
+  function init(styleUrl) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = styleUrl;
+    document.head.appendChild(link);
+    document.addEventListener('click', onClick);
+  }
+
+  return { card, init };
+})();

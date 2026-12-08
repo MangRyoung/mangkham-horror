@@ -1,0 +1,202 @@
+/* 탁자가 웹툴 채팅에 남기는 카드(room/log.js). 웹툴 문서에 걸리는 스타일이라 이름을 모두 mkl- 로 시작하고, 웹툴 테마가 화면을 뒤집어도(밝은 테마) 제 색으로 보이게 한다. */
+.mkl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #2a241c, #1b1814);
+  border: 1px solid #8f7a48;
+  color: #efe6d0;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+html[data-lt] .mkl {
+  filter: invert(1) hue-rotate(180deg);
+}
+.mkl small {
+  color: #b5a98c;
+  font-size: 11px;
+}
+.mkl p {
+  margin: 0;
+}
+.mkl-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(217, 184, 106, 0.35);
+}
+.mkl-head b {
+  color: #d9b86a;
+  letter-spacing: 0.06em;
+}
+.mkl-sub {
+  color: #b5a98c;
+  font-size: 12px;
+}
+.mkl-who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mkl-face {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #333 center top / cover no-repeat;
+  border: 2px solid #d9b86a;
+}
+.mkl-tokens {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 3px;
+}
+.mkl-token {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 13px;
+  background: #efe6d0;
+  color: #26231f;
+  border: 2px solid #8b8371;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.mkl-token.t-auto_fail,
+.mkl-token.t-skull,
+.mkl-token.t-cultist,
+.mkl-token.t-tablet,
+.mkl-token.t-elder_thing,
+.mkl-token.t-curse,
+.mkl-token.t-frost {
+  background: #40201c;
+  color: #f6e3da;
+  border-color: #b2523c;
+}
+.mkl-token.t-elder_sign,
+.mkl-token.t-bless {
+  background: #1f3a37;
+  color: #e2f3ee;
+  border-color: #6fc3b6;
+}
+.mkl-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.mkl-part,
+.mkl-total {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 34px;
+  padding: 2px 5px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.mkl-part b {
+  font-size: 14px;
+}
+.mkl-total {
+  background: rgba(217, 184, 106, 0.2);
+}
+.mkl-total b {
+  font-size: 18px;
+  color: #d9b86a;
+}
+.mkl-vs {
+  color: #b5a98c;
+}
+.mkl-verdict {
+  margin-left: auto;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.mkl-test.v-ok {
+  border-color: #57a868;
+}
+.mkl-test.v-ok .mkl-verdict {
+  background: #1f3a2a;
+  color: #8fe0a2;
+}
+.mkl-test.v-bad .mkl-verdict,
+.mkl-test.v-auto .mkl-verdict {
+  background: #40201f;
+  color: #f0957c;
+}
+.mkl-test.v-bad,
+.mkl-test.v-auto {
+  border-color: #b2523c;
+}
+.mkl-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mkl-rowtext {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mkl-thumb {
+  flex: none;
+  width: 46px;
+  cursor: zoom-in;
+}
+.mkl-thumb .pcard {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  border-radius: 5px;
+  background-color: #2b2f33;
+  background-repeat: no-repeat;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+.mkl-thumb .pcname {
+  display: none;
+}
+.mkl-cards.k-enemy {
+  border-color: #b2523c;
+}
+.mkl-cards.k-enemy .mkl-head b {
+  color: #f0957c;
+}
+.mkl-phase {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.mkl-phase b {
+  color: #d9b86a;
+  white-space: nowrap;
+}
+.mkl-steps {
+  flex: 1;
+  display: flex;
+  gap: 3px;
+}
+.mkl-steps span {
+  flex: 1;
+  padding: 2px 0;
+  text-align: center;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #8f866f;
+  font-size: 12px;
+}
+.mkl-steps span.on {
+  background: #d9b86a;
+  color: #241a08;
+  font-weight: 700;
+}

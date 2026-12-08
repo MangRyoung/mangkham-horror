@@ -1,6 +1,6 @@
 /* 탁자를 그린다(글만 만든다 — 눌림은 room/table.js, 창은 room/dialogs.js). 눌리는 것에는 data-do="동작" 과 data-id 를 단다.
    12-09 망령 「보드 꼬라지가 왜 저래? 아캄호러 몰라?」: 목록 · 입력 칸이 아니라 실제 탁자처럼 —
-   위에 주요사건 · 주요목적 · 조우 덱 · 혼돈 주머니, 가운데 펠트에 장소 카드(공개 전 / 뒤 면)와 길 · 토큰 · 조사자 말 · 적, 아래에 조사자 현황판과 매트.
+   맨 위에 주요사건 · 주요목적, 그 아래 단계 · 조우 덱 · 혼돈 주머니, 가운데 펠트에 장소 카드(공개 전 / 뒤 면)와 길 · 토큰 · 조사자 말 · 적, 아래에 조사자 현황판과 매트.
    12-09 망령 「턴 잡은 플레이어가 누군지, 턴 종료 했는지 … 초상화나 행동 카드 강조, 혹은 흑백 처리」 · 「자기 핸드, 덱, 버린 덱도 볼 수 있어야」. */
 MKH.tableview = (function () {
   const { escape, markup } = MKH.text;
@@ -14,6 +14,21 @@ MKH.tableview = (function () {
   ];
   /* 단계마다 그 단계에서 흔히 누르는 도우미 단추: [동작, 글] */
   const PHASE_HELPERS = [[['encounterAll', '모두 조우 카드']], [], [['enemyAttacks', '적 공격']], []];
+
+  /* 탁자에서 쓰는 작은 기호(피해 · 공포 · 자원 · 단서 · 행동 · 파멸). 12-09 망령 「피해 공포 자원 단서 행동은 아이콘」 — 글 딱지 대신 그림으로.
+     직접 그린 단색 그림이라 글자색(currentColor)을 따른다. 이름 → SVG path */
+  const GLYPHS = {
+    damage: 'M12 21s-7-4.6-9.3-9C1 8.6 2.9 5 6.4 5c2 0 3.4 1 4.6 2.6l1 1.3 1-1.3C14.2 6 15.6 5 17.6 5c3.5 0 5.4 3.6 3.7 7-2.3 4.4-9.3 9-9.3 9z',
+    horror: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-4a4 4 0 100 8 4 4 0 000-8zm0 2.2a1.8 1.8 0 110 3.6 1.8 1.8 0 010-3.6z',
+    resource: 'M12 2l9 5v10l-9 5-9-5V7l9-5zm0 2.3L5.5 7.9 12 11.5l6.5-3.6L12 4.3zM5 9.6v6.2l6 3.3v-6.2L5 9.6zm14 0l-6 3.3v6.2l6-3.3V9.6z',
+    clue: 'M10 3a7 7 0 015.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z',
+    action: 'M13 2L4 14h6l-1 8 9-12h-6l1-8z',
+    doom: 'M12 2a8 8 0 00-5 14.2V19h2.5v2h5v-2H17v-2.8A8 8 0 0012 2zM9 9.5a1.8 1.8 0 110 3.6 1.8 1.8 0 010-3.6zm6 0a1.8 1.8 0 110 3.6 1.8 1.8 0 010-3.6z',
+  };
+
+  function glyph(name) {
+    return `<svg class="gi gi-${name}" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${GLYPHS[name]}"/></svg>`;
+  }
 
   function tokenLabel(token) {
     return MKH.text.ICONS[token] || token.replace('-', '−');
@@ -38,32 +53,60 @@ MKH.tableview = (function () {
     return `<button class="tcard sideways" data-do="${action}" data-id="${escape(code)}">${MKH.locmap.sprite(code)}</button>`;
   }
 
-  function counter(action, value, label, limit) {
+  /* 수치 단추: 글 − 값 + . id 를 주면 눌린 대상을 그대로 알린다(창 없이 누르는 카드 위 단추). */
+  function counter(action, value, label, limit, id = '') {
+    const target = id ? ` data-id="${escape(id)}"` : '';
     return (
-      `<span class="count"><small>${escape(label)}</small><button class="ghost mini" data-do="${action}" data-by="-1">−</button>` +
-      `<b>${value}${limit ? '<i>/' + limit + '</i>' : ''}</b><button class="ghost mini" data-do="${action}" data-by="1">+</button></span>`
+      `<span class="count"><small>${escape(label)}</small><button class="ghost mini" data-do="${action}"${target} data-by="-1">−</button>` +
+      `<b>${value}${limit ? '<i>/' + limit + '</i>' : ''}</b><button class="ghost mini" data-do="${action}"${target} data-by="1">+</button></span>`
     );
   }
 
-  /* ── 위 띠: 주요사건 · 주요목적 · 조우 덱 · 혼돈 주머니 · 단계 ── */
+  /* ── 위: 주요사건 · 주요목적을 맨 윗줄에 꽉 채우고, 그 아래에 라운드 · 단계와 조우 덱 · 혼돈 주머니 ──
+     12-09 망령 「사건 목적은 맨 위에 꽉 채우고 그 아래 라운드 단계랑 조우덱」 · 「뽑기는 본인들 ui 에 있는 게 나을 것 같은데, 단 주머니 조작이 필요하긴 할 거임」:
+     토큰 뽑기 단추는 조사자 매트로 갔고, 여기에는 주머니에 든 것과 「주머니 고치기」가 남는다. */
+  function doomPips(table) {
+    const limit = rules().doomLimit(table);
+    const doom = rules().totalDoom(table);
+    return limit ? `<span class="doompips">${pips(doom, limit)}</span>` : '';
+  }
+
+  /* 주요사건 · 주요목적 한 칸: 눕힌 카드 그림(누르면 크게) + 이름 · 단계 · 수치. */
   function threadHtml(table, deckName, label) {
     const deck = table[deckName];
     const code = deck.codes[deck.at];
     if (!code) {
-      return '';
+      return `<div class="tpanel ${deckName} none"><small>${label}</small><span class="hint">이 시나리오에는 없어요.</span></div>`;
     }
-    const doom =
-      deckName === 'agenda' ? counter('agendaDoom', rules().totalDoom(table), '파멸', rules().doomLimit(table)) : '<span class="count"></span>';
+    const card = cardOf(code);
+    const need = (card.clues || 0) * (card.clues_fixed ? 1 : Math.max(1, table.order.length));
+    const held = rules()
+      .seatList(table)
+      .reduce((sum, seat) => sum + seat.clues, 0);
+    const meter =
+      deckName === 'agenda'
+        ? counter('agendaDoom', rules().totalDoom(table), '파멸', rules().doomLimit(table)) + doomPips(table)
+        : `<span class="count"><small>모은 단서</small><b>${held}${need ? '<i>/' + need + '</i>' : ''}</b></span>`;
     const last = deck.at >= deck.codes.length - 1;
     return (
-      `<div class="thread"><div class="threadhead"><b>${label} ${deck.at + 1}/${deck.codes.length}</b>` +
-      `<button class="ghost mini" data-do="advance" data-id="${deckName}"${last ? ' disabled' : ''}>넘기기</button></div>` +
-      sidewaysHtml(code, 'zoom') +
-      doom +
-      '</div>'
+      `<div class="tpanel ${deckName}">${sidewaysHtml(code, 'zoom')}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}</small>` +
+      `<b class="tname">${escape(card.name)}</b><div class="tmeter">${meter}</div>` +
+      `<div class="bar"><button class="ghost mini" data-do="zoom" data-id="${escape(code)}">크게 보기</button>` +
+      `<button class="ghost mini" data-do="advance" data-id="${deckName}"${last ? ' disabled' : ''}>다음 장으로</button></div></div></div>`
     );
   }
 
+  function phaseHtml(table) {
+    const steps = rules().PHASES.map((name, index) => `<span class="step${index === table.phase ? ' on' : ''}">${name}</span>`);
+    const helpers = PHASE_HELPERS[table.phase].map(([action, label]) => `<button class="mini" data-do="${action}">${label}</button>`);
+    return (
+      `<div class="bpanel phase"><div class="bhead"><b>${escape(table.name)}</b><button class="ghost mini" data-do="tableMenu">탁자 메뉴</button></div>` +
+      `<div class="phaseline"><span class="round"><small>라운드</small><b>${table.round}</b></span><div class="steps">${steps.join('')}</div></div>` +
+      `<div class="bar">${helpers.join('')}<button data-do="nextPhase">다음 단계</button></div></div>`
+    );
+  }
+
+  /* 조우 덱: 덱(누르면 내 조사자로 한 장) · 방금 공개한 카드들(누르면 크게 · 위협 영역에) · 버린 더미(누르면 살펴보기). */
   function encounterHtml(table) {
     const cards = rules()
       .shownList(table)
@@ -74,45 +117,42 @@ MKH.tableview = (function () {
           badge: table.seats[item.seat] ? faceHtml(table.seats[item.seat], 'tiny') : '',
         }),
       );
-    const shown = cards.join('') || '<div class="tcard ghostcard"></div>';
+    const top = table.enc.discard[table.enc.discard.length - 1];
+    const discard = top
+      ? cardHtml(top, { action: 'encounterDo', id: 'discard', badge: `<span class="foehp">${table.enc.discard.length}</span>` })
+      : '<div class="tcard ghostcard"><small>버린 더미</small></div>';
     return (
-      '<div class="thread"><div class="threadhead"><b>조우 덱</b><button class="ghost mini" data-do="encounterMenu">더 보기</button></div><div class="piles">' +
+      '<div class="bpanel enc"><div class="bhead"><b>조우 덱</b><button class="ghost mini" data-do="encounterMenu">섞기 · 더 보기</button></div><div class="piles">' +
       backHtml('조우 덱', table.enc.deck.length, 'encounterDraw') +
-      shown +
-      `</div><span class="count"><small>버린 더미 ${table.enc.discard.length}장</small></span></div>`
+      `<div class="shownrow">${cards.join('') || '<span class="hint">공개한 카드가 없어요.</span>'}</div>` +
+      discard +
+      '</div></div>'
     );
+  }
+
+  /* 주머니에 든 토큰을 종류별로 세어 보여 준다. */
+  function bagSummary(table) {
+    const counts = new Map();
+    table.bag.forEach((token) => counts.set(token, (counts.get(token) || 0) + 1));
+    return Array.from(counts.entries())
+      .map(([token, count]) => `<span class="bagtok">${tokenChip(token)}${count > 1 ? `<i>×${count}</i>` : ''}</span>`)
+      .join('');
   }
 
   function bagHtml(table) {
-    const drawn = table.drawn.length ? table.drawn.map(tokenChip).join('') : '<span class="hint">뽑은 토큰이 없어요.</span>';
+    const drawn = table.drawn.length
+      ? `<div class="drawnline"><small>뽑은 토큰</small>${table.drawn.map(tokenChip).join('')}<button class="ghost mini" data-do="tokenReturn">돌려놓기</button></div>`
+      : '';
     return (
-      '<div class="thread bag"><div class="threadhead"><b>혼돈 주머니</b><button class="ghost mini" data-do="bagMenu">주머니</button></div>' +
-      `<button class="bagbtn" data-do="tokenDraw"><b>${table.bag.length}</b><small>토큰 뽑기</small></button>` +
-      `<div class="drawn">${drawn}</div>` +
-      (table.drawn.length ? '<button class="ghost mini" data-do="tokenReturn">돌려놓기</button>' : '') +
-      '</div>'
-    );
-  }
-
-  function phaseHtml(table) {
-    const steps = rules().PHASES.map((name, index) => `<span class="step${index === table.phase ? ' on' : ''}">${name}</span>`);
-    const helpers = PHASE_HELPERS[table.phase].map(([action, label]) => `<button class="mini" data-do="${action}">${label}</button>`);
-    return (
-      `<div class="thread phase"><div class="threadhead"><b>${escape(table.name)}</b><button class="ghost mini" data-do="tableMenu">탁자</button></div>` +
-      `<div class="round">라운드 <b>${table.round}</b></div><div class="steps">${steps.join('')}</div>` +
-      `<div class="bar">${helpers.join('')}<button data-do="nextPhase">다음 단계</button></div></div>`
+      `<div class="bpanel bag"><div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b><button class="ghost mini" data-do="bagMenu">주머니 고치기</button></div>` +
+      `<div class="bagsum">${bagSummary(table)}</div>${drawn}</div>`
     );
   }
 
   function topHtml(table) {
     return (
-      '<section class="rtop">' +
-      threadHtml(table, 'agenda', '주요사건') +
-      threadHtml(table, 'act', '주요목적') +
-      encounterHtml(table) +
-      bagHtml(table) +
-      phaseHtml(table) +
-      '</section>'
+      `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}</div>` +
+      `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${bagHtml(table)}</div></section>`
     );
   }
 
@@ -138,8 +178,8 @@ MKH.tableview = (function () {
       .filter((seat) => seat.at === place.uid);
     const foes = table.enemies.filter((enemy) => enemy.at === place.uid);
     const tokens =
-      (place.clues ? `<span class="tok clue" title="단서">${place.clues}</span>` : '') +
-      (place.doom ? `<span class="tok doom" title="파멸">${place.doom}</span>` : '');
+      (place.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${place.clues}</span>` : '') +
+      (place.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${place.doom}</span>` : '');
     return (
       `<div class="toks">${tokens}</div>` +
       `<div class="minis">${here.map((seat) => faceHtml(seat, seat.id === table.active ? 'turn' : '')).join('')}</div>` +
@@ -248,33 +288,118 @@ MKH.tableview = (function () {
     return Array.from({ length: Math.max(count, total) }, (unused, index) => `<i class="pip${index < count ? ' on' : ''}"></i>`).join('');
   }
 
-  function seatChip(table, seat, shownId) {
-    const card = cardOf(seat.code);
-    const classes = 'seatchip f-' + escape(card.faction_code || 'neutral') + (seat.id === table.active ? ' turn' : '') + (seat.done ? ' done' : '');
+  /* 요약 카드의 작은 막대(피해 · 공포): 기호 + 글 + 받은 만큼 차는 막대. */
+  function miniBarHtml(kind, glyphName, label, value, limit) {
+    const filled = limit ? Math.min(100, Math.round((value / limit) * 100)) : 0;
     return (
-      `<button class="${classes}${seat.id === shownId ? ' shown' : ''}" data-do="seatShow" data-id="${escape(seat.id)}">${faceHtml(seat)}` +
-      `<span class="seatname"><b>${escape(seat.name)}</b><small>${seat.done ? '턴 끝' : seat.id === table.active ? '지금 턴' : '대기'}</small></span>` +
-      `<span class="vital hp" title="피해 / 체력">${seat.damage}/${card.health || '?'}</span>` +
-      `<span class="vital san" title="공포 / 정신력">${seat.horror}/${card.sanity || '?'}</span>` +
-      `<span class="vital res" title="자원">${seat.resources}</span><span class="vital clu" title="단서">${seat.clues}</span>` +
-      `<span class="pips" title="남은 행동">${pips(seat.actions, 3)}</span></button>`
+      `<span class="minibar ${kind}">${glyph(glyphName)}<small>${label}</small><span class="minitrack"><i style="width:${filled}%"></i></span>` +
+      `<b>${value}<em>/${limit || '?'}</em></b></span>`
+    );
+  }
+
+  function miniStatHtml(kind, glyphName, label, value) {
+    return `<span class="ministat ${kind}">${glyph(glyphName)}<small>${label}</small><b>${value}</b></span>`;
+  }
+
+  function turnLabel(table, seat) {
+    return seat.done ? '턴 끝' : seat.id === table.active ? '지금 턴' : '대기';
+  }
+
+  /* 조사자 요약 카드 한 장. 12-09 망령 「플레이어 요약 카드가 뭐가 뭔지 전혀 모르겠음. 4인까지 들어가는 것을 상정해서 디자인」:
+     수치마다 기호와 글을 같이 달고(피해 · 공포는 막대), 있는 장소 · 손 · 덱 장수까지 한 장에. 넷이 한 줄에 서도록 칸 폭을 나눈다. */
+  function seatCard(table, seat, shownId) {
+    const card = cardOf(seat.code);
+    const place = rules().placeOf(table, seat.at);
+    const classes =
+      'seatcard f-' +
+      escape(card.faction_code || 'neutral') +
+      (seat.id === table.active ? ' turn' : '') +
+      (seat.done ? ' done' : '') +
+      (seat.id === shownId ? ' shown' : '');
+    const actionPips = Array.from(
+      { length: Math.max(3, seat.actions) },
+      (unused, index) => `<i class="mpip${index < seat.actions ? ' on' : ''}"></i>`,
+    );
+    return (
+      `<button class="${classes}" data-do="seatShow" data-id="${escape(seat.id)}" title="눌러서 이 조사자의 매트 보기">` +
+      `<span class="sctop">${faceHtml(seat)}<span class="seatname"><b>${escape(seat.name)}</b>` +
+      `<small>${place ? escape(cardOf(place.code).name) : '장소 없음'}</small></span><span class="turntag">${turnLabel(table, seat)}</span></span>` +
+      `<span class="scbars">${miniBarHtml('hp', 'damage', '피해', seat.damage, card.health)}${miniBarHtml('san', 'horror', '공포', seat.horror, card.sanity)}</span>` +
+      `<span class="scstats">${miniStatHtml('res', 'resource', '자원', seat.resources)}${miniStatHtml('clu', 'clue', '단서', seat.clues)}` +
+      `<span class="ministat act">${glyph('action')}<small>행동</small><span class="mpips">${actionPips.join('')}</span></span>` +
+      `<span class="ministat cards"><small>손</small><b>${seat.hand.length}</b><small>덱</small><b>${seat.deck.length}</b></span></span></button>`
     );
   }
 
   function seatsHtml(table, shownId) {
-    const chips = rules()
+    const cards = rules()
       .seatList(table)
-      .map((seat) => seatChip(table, seat, shownId));
-    return `<section class="rseats">${chips.join('') || '<span class="hint">앉은 조사자가 없어요. 「탁자」에서 조사자를 불러와 주세요.</span>'}</section>`;
+      .map((seat) => seatCard(table, seat, shownId));
+    return `<section class="rseats">${cards.join('') || '<span class="hint">앉은 조사자가 없어요. 「탁자 메뉴」에서 조사자를 불러와 주세요.</span>'}</section>`;
   }
 
-  /* ── 매트: 한 조사자의 위협 영역 · 플레이 영역 · 손 · 덱 · 버린 더미 ── */
-  function zoneHtml(seat, zone, label) {
-    const cards = seat[zone].map((item) => {
-      const badge = item.tokens ? `<span class="foehp">${item.tokens}</span>` : '';
-      return cardHtml(item.code, { action: 'zoneCard', id: zone + ':' + item.uid, tilt: item.exhausted, badge });
+  /* ── 매트: 한 조사자의 머리칸 · 행동 줄 · 슬롯별 플레이 영역 · 위협 영역 · 손 · 덱 · 버린 더미 ──
+     12-09 망령 「플레이어 ui 는 진짜 많이 다듬어야겠다. 특히 플레이 영역은 슬롯 별로 나눠두고 카드를 사용(소진) · 카운터 조작 같은 것도 할 수 있어야지」. */
+  /* 자산 슬롯: [카드 자료의 슬롯 이름, 칸 수, 늘 보이는가]. 표에 없는 슬롯 · 슬롯 없는 자산은 「그 밖」 칸으로 간다. */
+  const SLOTS = [
+    ['손', 2, true],
+    ['마법', 2, true],
+    ['액세서리', 1, true],
+    ['신체', 1, true],
+    ['조력자', 1, true],
+    ['타로', 1, false],
+    ['머리', 1, false],
+  ];
+  const NO_SLOT = '그 밖';
+
+  /* 카드가 차지하는 슬롯들: 「손 x2. 마법」 → [['손', 2], ['마법', 1]] */
+  function slotsOf(card) {
+    return String(card.slot || '')
+      .split('.')
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const [name, times] = part.split(/\s*x\s*/);
+        return [name, Number(times) || 1];
+      });
+  }
+
+  /* 카드 한 장 + 그 아래 바로 누르는 단추(소진 · 준비, 토큰 − +). zone = 'play' | 'threat' */
+  function boardCardHtml(zone, item, canAct) {
+    const id = zone + ':' + item.uid;
+    const controls = canAct
+      ? `<div class="cardctl"><button class="ctl exh" data-do="cardExhaust" data-id="${id}" title="${item.exhausted ? '준비시키기' : '소진시키기(사용)'}">${item.exhausted ? '준비' : '소진'}</button>` +
+        `<button class="ctl" data-do="cardToken" data-id="${id}" data-by="-1" title="토큰 −1">−</button><b title="토큰(탄약 · 충전 · 피해)">${item.tokens || 0}</b>` +
+        `<button class="ctl" data-do="cardToken" data-id="${id}" data-by="1" title="토큰 +1">+</button></div>`
+      : '';
+    return `<div class="bcard${item.exhausted ? ' exhausted' : ''}">${cardHtml(item.code, { action: 'zoneCard', id, tilt: item.exhausted })}${controls}</div>`;
+  }
+
+  function slotBoxHtml(name, limit, items, used, canAct) {
+    const cards = items.map((item) => boardCardHtml('play', item, canAct)).join('');
+    const count = limit ? `<i class="${used > limit ? 'over' : ''}">${used} / ${limit}</i>` : '';
+    return `<div class="slotbox${items.length ? '' : ' empty'}"><div class="slothead"><small>${escape(name)}</small>${count}</div><div class="cards">${cards}</div></div>`;
+  }
+
+  /* 플레이 영역을 슬롯별 칸으로. 카드는 첫 슬롯의 칸에 놓이고, 차지한 수는 걸친 슬롯마다 센다(넘치면 붉게). */
+  function playAreaHtml(seat, canAct) {
+    const boxes = new Map(SLOTS.map(([name]) => [name, []]).concat([[NO_SLOT, []]]));
+    const used = new Map();
+    seat.play.forEach((item) => {
+      const slots = slotsOf(cardOf(item.code));
+      slots.forEach(([name, times]) => used.set(name, (used.get(name) || 0) + times));
+      const home = slots.length && boxes.has(slots[0][0]) ? slots[0][0] : NO_SLOT;
+      boxes.get(home).push(item);
     });
-    return `<div class="zone ${zone}"><small>${label}</small><div class="cards">${cards.join('') || '<span class="hint">비어 있어요.</span>'}</div></div>`;
+    const shown = SLOTS.filter(([name, , always]) => always || boxes.get(name).length).map(([name, limit]) =>
+      slotBoxHtml(name, limit, boxes.get(name), used.get(name) || 0, canAct),
+    );
+    return `<div class="playarea">${shown.join('')}${slotBoxHtml(NO_SLOT, 0, boxes.get(NO_SLOT), 0, canAct)}</div>`;
+  }
+
+  function threatHtml(seat, canAct) {
+    const cards = seat.threat.map((item) => boardCardHtml('threat', item, canAct)).join('');
+    return `<div class="threatarea"><div class="slothead"><small>위협 영역</small></div><div class="cards">${cards || '<span class="hint">비어 있어요.</span>'}</div></div>`;
   }
 
   function handHtml(table, seat, canSee) {
@@ -287,26 +412,67 @@ MKH.tableview = (function () {
   }
 
   function skillsHtml(card) {
-    return SKILL_LABELS.map(([key, label]) => `<span class="skill"><small>${label}</small><b>${card['skill_' + key] || 0}</b></span>`).join('');
+    return SKILL_LABELS.map(([key, label]) => `<span class="skill s-${key}"><small>${label}</small><b>${card['skill_' + key] || 0}</b></span>`).join(
+      '',
+    );
   }
 
-  function matHead(table, seat, canAct) {
-    const card = cardOf(seat.code);
-    const turn = seat.done ? '턴 되돌리기' : '턴 끝내기';
-    const buttons = canAct
-      ? '<button class="mini" data-do="testMenu">판정</button><button class="mini" data-do="seatDraw" title="행동 1">카드 뽑기</button>' +
-        `<button class="mini" data-do="seatGain" title="행동 1">자원 +1</button><button data-do="endTurn">${turn}</button>`
-      : '';
+  /* 체력 · 정신력 줄: 받은 만큼 차오르는 막대와 − + 단추. */
+  function trackHtml(kind, glyphName, action, label, value, limit, id = '') {
+    const target = id ? ` data-id="${escape(id)}"` : '';
+    const filled = limit ? Math.min(100, Math.round((value / limit) * 100)) : 0;
     return (
-      `<header class="mathead">${faceHtml(seat, 'big')}<div class="matname"><b>${escape(seat.name)}</b><small>${escape(card.name)}</small></div>` +
-      `<div class="skills">${skillsHtml(card)}</div><span class="sp"></span>` +
-      counter('seatDamage', seat.damage, '피해', card.health) +
-      counter('seatHorror', seat.horror, '공포', card.sanity) +
-      counter('seatResources', seat.resources, '자원') +
-      counter('seatClues', seat.clues, '단서') +
-      counter('seatActions', seat.actions, '행동') +
-      `<button class="ghost mini" data-do="zoom" data-id="${escape(seat.code)}">조사자 카드</button>${buttons}</header>`
+      `<div class="track ${kind}${limit && value >= limit ? ' full' : ''}" title="${label}">${glyph(glyphName)}<button class="ctl" data-do="${action}"${target} data-by="-1">−</button>` +
+      `<span class="trackbar"><i style="width:${filled}%"></i><b>${value}<em> / ${limit || '?'}</em></b></span>` +
+      `<button class="ctl" data-do="${action}"${target} data-by="1">+</button></div>`
     );
+  }
+
+  function poolHtml(kind, glyphName, action, label, value) {
+    return (
+      `<div class="pool ${kind}" title="${label}">${glyph(glyphName)}<button class="ctl" data-do="${action}" data-by="-1">−</button><b>${value}</b>` +
+      `<button class="ctl" data-do="${action}" data-by="1">+</button></div>`
+    );
+  }
+
+  /* 행동 구슬: 누르면 그 자리까지 쓰거나 되돌린다. */
+  function actionPipsHtml(seat) {
+    const total = Math.max(3, seat.actions);
+    const buttons = Array.from(
+      { length: total },
+      (unused, index) =>
+        `<button class="apip${index < seat.actions ? ' on' : ''}" data-do="seatPip" data-id="${index}" aria-label="행동 ${index + 1}">${glyph('action')}</button>`,
+    );
+    return `<div class="actions" title="남은 행동 — 누르면 쓰거나 되돌려요">${buttons.join('')}</div>`;
+  }
+
+  function matHead(seat) {
+    const card = cardOf(seat.code);
+    return (
+      `<header class="mathead"><button class="whois" data-do="zoom" data-id="${escape(seat.code)}" title="조사자 카드 보기">${faceHtml(seat, 'big')}` +
+      `<span class="matname"><b>${escape(seat.name)}</b><small>${escape(card.name)}${card.subname ? ' · ' + escape(card.subname) : ''}</small></span></button>` +
+      `<div class="skills">${skillsHtml(card)}</div>` +
+      `<div class="vitals">${trackHtml('hp', 'damage', 'seatDamage', '피해 / 체력', seat.damage, card.health)}${trackHtml('san', 'horror', 'seatHorror', '공포 / 정신력', seat.horror, card.sanity)}</div>` +
+      `<div class="pools">${poolHtml('res', 'resource', 'seatResources', '자원', seat.resources)}${poolHtml('clu', 'clue', 'seatClues', '단서', seat.clues)}</div>` +
+      `${actionPipsHtml(seat)}</header>`
+    );
+  }
+
+  /* 행동 줄: 자기 차례에 누르는 것들. 행동이 드는 것에는 구슬 표시를 붙인다. */
+  const MAT_ACTIONS = [
+    ['testMenu', '판정', false],
+    ['tokenDraw', '혼돈 토큰 뽑기', false],
+    ['encounterDraw', '조우 카드 뽑기', false],
+    ['seatDraw', '카드 뽑기', true],
+    ['seatGain', '자원 +1', true],
+  ];
+
+  function matActionsHtml(seat) {
+    const buttons = MAT_ACTIONS.map(
+      ([action, label, costs]) =>
+        `<button class="act${costs ? ' costs' : ''}" data-do="${action}"${costs ? ' title="행동 1"' : ''}>${label}${costs ? glyph('action') : ''}</button>`,
+    );
+    return `<div class="matacts">${buttons.join('')}<span class="sp"></span><button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
   }
 
   function matHtml(table, seat, { canAct, canSeeHand }) {
@@ -314,15 +480,16 @@ MKH.tableview = (function () {
       return '';
     }
     const top = seat.discard[seat.discard.length - 1];
-    const classes = 'rmat f-' + escape(cardOf(seat.code).faction_code || 'neutral') + (seat.done ? ' done' : '') + (canAct ? '' : ' readonly');
+    const classes =
+      'rmat f-' + escape(cardOf(seat.code).faction_code || 'neutral') + (seat.done ? ' done' : '') + (seat.id === table.active ? ' turn' : '');
     return (
-      `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(table, seat, canAct)}` +
-      `<div class="zones">${zoneHtml(seat, 'threat', '위협 영역')}${zoneHtml(seat, 'play', '플레이 영역')}</div>` +
-      `<div class="handrow">${backHtml('덱', seat.deck.length, 'deckMenu')}${handHtml(table, seat, canSeeHand)}` +
+      `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(seat)}${canAct ? matActionsHtml(seat) : ''}` +
+      `<div class="matbody">${playAreaHtml(seat, canAct)}${threatHtml(seat, canAct)}</div>` +
+      `<div class="handrow"><div class="pilebox">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox">` +
       (top
         ? cardHtml(top, { action: 'discardMenu', badge: `<span class="foehp">${seat.discard.length}</span>` })
         : '<div class="tcard ghostcard"><small>버린 더미</small></div>') +
-      '</div></section>'
+      '</div></div></section>'
     );
   }
 
@@ -349,6 +516,8 @@ MKH.tableview = (function () {
     tokenChip,
     cardHtml,
     counter,
+    glyph,
+    trackHtml,
     faceHtml,
     topHtml,
     boardHtml,

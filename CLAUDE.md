@@ -23,7 +23,7 @@
   - `embed.js` 들머리(부르는 차례 `SCRIPTS` · 화면 표 `VIEWS`) · `store.js` 그 방의 세션 노트 문서에 저장(자리 문서 `pc.mkh` · `pc.mkhc`, GM 문서 `mkhi` · `mkhc` · `mkhs` · `mkhr`) · `host.js` 알림과 「나」.
   - 화면 조각은 `js/` 의 것을 그대로 쓴다(시트 · 팀 시트 · 커스텀 조사자 · 시나리오). **`js/` 조각을 고치면 세션 노트 안에서도 열어 본다.**
 - `room/` = 웹툴(oremas)의 아컴호러 방(방 설정 `rp.sys = 'mkh'`)에 붙는 탁자. 웹툴에는 연결 줄(`js/mkh_link.js`)만 있고 `room/embed.js` 를 불러 간다(판 번호는 `version.json`).
-  - `embed.js` 들머리(부르는 차례 `SCRIPTS`) · `host.js` 웹툴 방 상태 `battle.mkh` 읽고 쓰기 · 채팅 한 줄 · 화자 올리기 · `store.js` 이어 둔 세션 노트 캠페인의 시트 · 커스텀 · 진행을 읽기만 · `state.js` 규칙 동작(화면을 모른다) · `scene.js` 펼 시나리오 목록과 구성(공식 · 배치 자료 없는 공식 · 오리지널) · `view.js` 그리기 · `dialogs.js` 창 · `table.js` 눌림(동작 표 `ACTIONS`).
+  - `embed.js` 들머리(부르는 차례 `SCRIPTS`) · `host.js` 웹툴 방 상태 `battle.mkh` 읽고 쓰기 · 채팅 한 줄 · 화자 올리기 · `store.js` 이어 둔 세션 노트 캠페인의 시트 · 커스텀 · 진행을 읽기만 · `state.js` 규칙 동작(화면을 모른다) · `scene.js` 펼 시나리오 목록과 구성(공식 · 배치 자료 없는 공식 · 오리지널) · `says.js` 채팅에 남길 줄 만들기 · `log.js` 그 줄을 채팅 카드로 그리기(`css/roomlog.css` — 웹툴 문서에 걸린다) · `view.js` 그리기 · `dialogs.js` 창 · `table.js` 눌림(동작 표 `ACTIONS`).
   - 탁자를 바꾸는 동작은 `table.js` 의 `change()` 하나를 거친다(사본을 고쳐 바뀐 칸만 씀). 새 동작은 `ACTIONS` 에 줄을 더하고 화면에는 `data-do` 만 단다.
   - 동기화는 웹툴 방의 기존 쓰기 줄 · 방 신호뿐. 실시간 통로 · 폴링을 새로 만들지 않는다. GM 전용 동작을 두지 않는다(12-09 망령 「다 같이 하는 거라 GM 이란 개념이 잘 없지」).
   - 팀 번역은 `js/teamtr.js` 한 벌을 세션 노트 쪽 · 웹툴 쪽 보관소가 같이 쓴다.
