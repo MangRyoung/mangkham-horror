@@ -366,7 +366,12 @@ MKH.cardview = (function () {
     return icons ? '<span class="ricons">' + icons + '</span>' : '';
   }
 
-  /* 목록 한 줄. 카드 DB · 덱 · 시나리오가 같이 쓴다. options.type: 종류 이름도 보일지(여러 종류가 섞인 목록). */
+  /* 목록 한 줄. 카드 DB · 덱 · 시나리오가 같이 쓴다. options.type: 종류 이름도 보일지(여러 종류가 섞인 목록) · options.thumb: 줄 머리에 작은 카드 그림. */
+  /* 목록 줄 머리의 작은 카드 그림(options.thumb 일 때만 — 그림이 없는 카드는 빈 글). */
+  function rowThumb(card) {
+    return MKH.data.imageOf(card.code) ? '<span class="cthumb">' + MKH.locmap.sprite(card.code) + '</span>' : '';
+  }
+
   function row(card, extra = '', options = {}) {
     const cost = card.cost === undefined || card.cost === null ? '' : '<span class="rc">' + (card.cost === -2 ? 'X' : card.cost) + '</span>';
     return (
@@ -375,6 +380,7 @@ MKH.cardview = (function () {
       '" data-code="' +
       escape(card.code) +
       '">' +
+      (options.thumb ? rowThumb(card) : '') +
       cost +
       '<span class="cn"><b>' +
       escape(card.name) +

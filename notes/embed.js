@@ -27,6 +27,7 @@ MKH.notes = (function () {
     'js/locmap.js',
     'js/scenario.js',
     'js/custom.js',
+    'js/deckstats.js',
     'js/sheet.js',
     'js/team.js',
   ];

@@ -2,8 +2,38 @@
 MKH.sheet = (function () {
   const { escape } = MKH.text;
   const root = () => MKH.dom.byId('tab-sheet');
-  const view = { id: '', pickFaction: '', query: '', type: '', onlyLegal: true, shown: 0, peek: '', pane: 'deck' };
+  const view = {
+    id: '',
+    pickFaction: '',
+    pickQuery: '',
+    query: '',
+    type: '',
+    faction: '',
+    level: '',
+    sort: 'name',
+    grid: false,
+    onlyLegal: true,
+    shown: 0,
+    peek: '',
+    pane: 'deck',
+  };
   const DECK_TYPES = ['asset', 'event', 'skill', 'treachery', 'enemy'];
+  /* 12-09 망령 「메이킹 시트 쪽도 기능 개선과 ui 전체 개선」: 카드 넣기 목록을 거르고 줄 세우는 표.
+     레벨 표: [값, 딱지, 맞는지]. 줄 세우기 표: [값, 딱지, 견주기]. 새 기준은 여기에 줄을 더한다. */
+  const LEVELS = [
+    ['', '레벨 전체', () => true],
+    ['0', '레벨 0', (card) => !card.xp],
+    ['up', '레벨 1 이상', (card) => card.xp > 0],
+  ];
+  const byName = (left, right) => left.name.localeCompare(right.name, 'ko');
+  const costOf = (card) => (card.cost === undefined || card.cost === null ? 99 : Math.max(0, card.cost));
+  const SORTS = [
+    ['name', '이름순', byName],
+    ['cost', '비용순', (left, right) => costOf(left) - costOf(right) || byName(left, right)],
+    ['level', '레벨순', (left, right) => (left.xp || 0) - (right.xp || 0) || byName(left, right)],
+  ];
+  const WEAKNESS_RULE = 'subtype:basicweakness';
+  const WEAKNESS_SUBTYPE = 'basicweakness';
 
   function current() {
     return MKH.store.get('sheets', view.id);
@@ -23,6 +53,42 @@ MKH.sheet = (function () {
     view.id = sheet.id;
   }
 
+  /* 시트를 그대로 한 벌 더(업그레이드 전 판을 남겨 두거나 다른 구성을 시험할 때). 새 시트를 만들 수 있는 자리에서만 단추가 보인다. */
+  function duplicate(sheet) {
+    const copy = Object.assign({}, sheet, {
+      id: MKH.store.newId('sh'),
+      name: (sheet.name || '이름 없는 시트') + ' (사본)',
+      deck: Object.assign({}, sheet.deck),
+    });
+    MKH.store.put('sheets', copy);
+    view.id = copy.id;
+  }
+
+  /* 무작위 기본 약점: 조사자의 덱 조건이 요구하는 장수와 덱에 든 기본 약점 장수. */
+  function weaknessNeed(investigator) {
+    return MKH.deckrules.parseRequirements(investigator.deck_requirements).random.filter((rule) => rule === WEAKNESS_RULE).length;
+  }
+
+  function weaknessCards() {
+    return MKH.data.deckPool().filter((card) => card.subtype_code === WEAKNESS_SUBTYPE);
+  }
+
+  function weaknessHave(sheet) {
+    return weaknessCards().reduce((sum, card) => sum + (sheet.deck[card.code] || 0), 0);
+  }
+
+  /* 기본 약점 한 장을 무작위로 덱에 넣는다. 카드마다 실물 장수만큼(이미 넣은 장수는 빼고) 주머니에 넣고 뽑는다. 뽑은 카드의 이름을 돌려준다. */
+  function drawWeakness(sheet) {
+    const bag = weaknessCards().flatMap((card) => Array(Math.max(0, (card.quantity || 1) - (sheet.deck[card.code] || 0))).fill(card));
+    if (!bag.length) {
+      return '';
+    }
+    const drawn = bag[Math.floor(Math.random() * bag.length)];
+    sheet.deck[drawn.code] = (sheet.deck[drawn.code] || 0) + 1;
+    MKH.store.put('sheets', sheet);
+    return drawn.name;
+  }
+
   /* 조사자를 정하면 필수 카드(전용 카드 · 전용 약점)를 덱에 미리 넣는다. */
   function choose(sheet, code) {
     const investigator = MKH.data.card(code);
@@ -38,54 +104,84 @@ MKH.sheet = (function () {
     MKH.store.put('sheets', sheet);
   }
 
-  /* 12-09 망령 「초반 UI 가 투박」: 시트 고르기는 목록 상자 대신 이름 딱지 줄로. */
+  /* 12-09 망령 「초반 UI 가 투박」: 시트 고르기는 목록 상자 대신 이름 딱지 줄로. 덱 가져오기 · 글로 복사 같은 가끔 쓰는 것은 「도구」 접이 안에. */
   function topBarHtml() {
     const sheets = MKH.store.list('sheets').map((sheet) => [sheet.id, sheet.name || '이름 없는 시트']);
+    const canCreate = MKH.store.canCreate('sheets');
+    const own = current()
+      ? (canCreate ? '<button class="ghost mini" data-copysheet="1">시트 복제</button>' : '') +
+        '<button class="ghost mini" data-repick="1">조사자 바꾸기</button><button class="ghost mini" data-dropsheet="1">시트 지우기</button>'
+      : '';
     return (
       '<div class="bar"><h2>조사자 시트</h2>' +
       MKH.ui.chips('sheetpick', sheets, view.id) +
-      (MKH.store.canCreate('sheets') ? '<button data-newsheet="1">새 시트</button>' : '') +
+      (canCreate ? '<button data-newsheet="1">새 시트</button>' : '') +
       '<span class="sp"></span>' +
-      (current()
-        ? '<button class="ghost mini" data-repick="1">조사자 바꾸기</button><button class="ghost mini" data-dropsheet="1">시트 지우기</button>'
-        : '') +
+      own +
       '</div>' +
-      '<div class="bar importbar"><input id="deckUrl" placeholder="ArkhamDB · arkham.build 덱 주소나 번호" aria-label="가져올 덱 주소"><button class="ghost" data-importdeck="1">덱 가져오기</button></div>'
+      '<details class="sheettools"><summary>도구 <span class="hint">덱 가져오기 · 덱을 글로 복사</span></summary>' +
+      '<div class="bar importbar"><input id="deckUrl" placeholder="ArkhamDB · arkham.build 덱 주소나 번호" aria-label="가져올 덱 주소">' +
+      '<button class="ghost" data-importdeck="1">덱 가져오기</button>' +
+      (current() ? '<button class="ghost" data-copydeck="1">덱을 글로 복사</button>' : '') +
+      '</div></details>'
     );
   }
 
+  /* 조사자의 얼굴 칸: 시트에 넣은 초상(없으면 조사자 카드의 그림을 돌려 세워 얼굴 쪽만). */
+  function faceHtml(card, portrait) {
+    const picture = portrait || card.portrait;
+    if (picture) {
+      return '<span class="iface"><img src="' + escape(picture) + '" alt=""></span>';
+    }
+    return MKH.data.imageOf(card.code) ? '<span class="iface art">' + MKH.locmap.sprite(card.code) + '</span>' : '<span class="iface blank"></span>';
+  }
+
+  function skillsHtml(card) {
+    return MKH.text.SKILLS.slice(0, 4)
+      .map((skill) => '<i class="ic ic-' + skill + '">' + (card['skill_' + skill] || 0) + '</i>')
+      .join('');
+  }
+
+  function pickerTile(card) {
+    const tag = card.custom ? '<em class="tag">커스텀</em>' : '';
+    return (
+      '<button class="itile f-' +
+      escape(card.faction_code) +
+      '" data-choose="' +
+      escape(card.code) +
+      '"><span class="band"></span>' +
+      faceHtml(card, '') +
+      '<span class="itext"><b>' +
+      escape(card.name) +
+      tag +
+      '</b><small>' +
+      escape(card.subname || '') +
+      '</small><span class="mini-skills">' +
+      skillsHtml(card) +
+      '</span><span class="hp-san">체력 ' +
+      card.health +
+      ' · 정신력 ' +
+      card.sanity +
+      '</span></span></button>'
+    );
+  }
+
+  function pickerTiles() {
+    const cards = allInvestigators().filter(
+      (card) => (!view.pickFaction || card.faction_code === view.pickFaction) && MKH.ui.matchesQuery(card, view.pickQuery),
+    );
+    return cards.map(pickerTile).join('') || '<p class="hint">맞는 조사자가 없어요.</p>';
+  }
+
   function pickerHtml() {
-    const cards = allInvestigators().filter((card) => !view.pickFaction || card.faction_code === view.pickFaction);
-    const tiles = cards.map((card) => {
-      const skills = MKH.text.SKILLS.slice(0, 4)
-        .map((skill) => '<i class="ic ic-' + skill + '">' + (card['skill_' + skill] || 0) + '</i>')
-        .join('');
-      const tag = card.custom ? '<em class="tag">커스텀</em>' : '';
-      return (
-        '<button class="itile f-' +
-        escape(card.faction_code) +
-        '" data-choose="' +
-        escape(card.code) +
-        '"><span class="band"></span><b>' +
-        escape(card.name) +
-        tag +
-        '</b><small>' +
-        escape(card.subname || '') +
-        '</small>' +
-        '<span class="mini-skills">' +
-        skills +
-        '</span><span class="hp-san">체력 ' +
-        card.health +
-        ' · 정신력 ' +
-        card.sanity +
-        '</span></button>'
-      );
-    });
     return (
       '<p class="lead">조사자를 골라 주세요.</p>' +
+      '<div class="bar"><input id="pickQuery" type="search" placeholder="이름 · 특성으로 찾기" value="' +
+      escape(view.pickQuery) +
+      '">' +
       MKH.ui.factionChips('pick', view.pickFaction, true) +
-      '<div class="igrid">' +
-      tiles.join('') +
+      '</div><div class="igrid" id="pickGrid">' +
+      pickerTiles() +
       '</div>'
     );
   }
@@ -114,6 +210,13 @@ MKH.sheet = (function () {
     if (result.manual) {
       warnings.push('글로 적힌 조건이 있는 조사자예요. 덱 구성 글을 직접 확인해 주세요.');
     }
+    const weaknessLeft = weaknessNeed(investigator) - weaknessHave(sheet);
+    const weakness =
+      weaknessLeft > 0
+        ? '<div class="weakbar"><span>무작위 기본 약점 ' +
+          weaknessLeft +
+          '장을 아직 안 뽑았어요.</span><button data-drawweak="1">약점 뽑기</button></div>'
+        : '';
     const sizeClass = result.size === result.need ? 'ok' : 'warn';
     const taboo = MKH.data.state.meta.taboo;
     const tabooCheck =
@@ -141,6 +244,7 @@ MKH.sheet = (function () {
       MKH.ui.stepper('mental', sheet.mental, '정신 외상') +
       '</div>' +
       tabooCheck +
+      weakness +
       (warnings.length ? '<ul class="warns">' + warnings.map((line) => '<li>' + escape(line) + '</li>').join('') + '</ul>' : '')
     );
   }
@@ -150,7 +254,7 @@ MKH.sheet = (function () {
       .map((code) => MKH.data.card(code))
       .filter(Boolean);
     const groups = DECK_TYPES.map((type) => {
-      const own = cards.filter((card) => card.type_code === type).sort((left, right) => left.name.localeCompare(right.name, 'ko'));
+      const own = cards.filter((card) => card.type_code === type).sort(byName);
       if (!own.length) {
         return '';
       }
@@ -165,6 +269,7 @@ MKH.sheet = (function () {
             '</b><button class="ghost mini" data-qty="' +
             card.code +
             '" data-by="1">+</button></span>',
+          { thumb: true },
         ),
       );
       return (
@@ -182,80 +287,167 @@ MKH.sheet = (function () {
 
   function poolCards(investigator) {
     const options = investigator.deck_options || [];
-    return MKH.data.deckPool().filter((card) => {
-      if (!MKH.deckrules.isChoosable(card) || (view.type && card.type_code !== view.type)) {
-        return false;
-      }
-      if (view.onlyLegal && MKH.deckrules.optionIndex(card, options) < 0) {
-        return false;
-      }
-      return MKH.ui.matchesQuery(card, view.query);
-    });
+    const levelFits = LEVELS.find(([value]) => value === view.level)[2];
+    const compare = SORTS.find(([value]) => value === view.sort)[2];
+    return MKH.data
+      .deckPool()
+      .filter((card) => {
+        if (!MKH.deckrules.isChoosable(card) || (view.type && card.type_code !== view.type)) {
+          return false;
+        }
+        if ((view.faction && card.faction_code !== view.faction) || !levelFits(card)) {
+          return false;
+        }
+        if (view.onlyLegal && MKH.deckrules.optionIndex(card, options) < 0) {
+          return false;
+        }
+        return MKH.ui.matchesQuery(card, view.query);
+      })
+      .sort(compare);
+  }
+
+  function addBox(sheet, card) {
+    return (
+      '<span class="qtybox">' +
+      (sheet.deck[card.code] ? '<b>' + sheet.deck[card.code] + '</b>' : '') +
+      '<button class="mini" data-qty="' +
+      card.code +
+      '" data-by="1">넣기</button></span>'
+    );
+  }
+
+  /* 그림으로 보기: 카드 그림 타일(눌러서 글 보기, 「넣기」로 덱에). 그림이 없는 카드는 이름 카드로 나온다. */
+  function poolTile(sheet, card) {
+    const level = card.xp ? '<em class="tlevel">레벨 ' + card.xp + '</em>' : '';
+    return (
+      '<div class="ctile f-' +
+      escape(card.faction_code || 'neutral') +
+      (sheet.deck[card.code] ? ' have' : '') +
+      '" data-code="' +
+      escape(card.code) +
+      '">' +
+      MKH.locmap.sprite(card.code) +
+      level +
+      addBox(sheet, card) +
+      '</div>'
+    );
   }
 
   function poolHtml(sheet, investigator) {
     const found = poolCards(investigator);
     const shown = found.slice(0, view.shown || MKH.config.listPage);
-    const rows = shown.map((card) =>
-      MKH.cardview.row(
-        card,
-        '<span class="qtybox">' +
-          (sheet.deck[card.code] ? '<b>' + sheet.deck[card.code] + '</b>' : '') +
-          '<button class="mini" data-qty="' +
-          card.code +
-          '" data-by="1">넣기</button></span>',
-      ),
-    );
+    const items = shown.map((card) => (view.grid ? poolTile(sheet, card) : MKH.cardview.row(card, addBox(sheet, card), { thumb: true })));
     const more =
       found.length > shown.length
         ? '<button class="ghost more" data-moresheet="1">더 보기 (' + (found.length - shown.length) + '장 남음)</button>'
         : '';
-    return '<p class="hint">' + found.length + '장</p><div class="clist">' + rows.join('') + '</div>' + more;
+    const empty = found.length ? '' : '<p class="hint">맞는 카드가 없어요. 거르는 조건을 풀어 보세요.</p>';
+    return (
+      '<p class="hint">' + found.length + '장</p><div class="' + (view.grid ? 'cgrid' : 'clist') + '">' + items.join('') + '</div>' + empty + more
+    );
   }
 
   function poolBarHtml() {
-    const types = [['', '전체']].concat(DECK_TYPES.slice(0, 3).map((type) => [type, MKH.data.nameOf('types', type)]));
+    const types = [['', '종류 전체']].concat(DECK_TYPES.slice(0, 3).map((type) => [type, MKH.data.nameOf('types', type)]));
     return (
-      '<div class="bar"><input id="poolQuery" type="search" placeholder="넣을 카드 찾기" value="' +
+      '<div class="bar"><input id="poolQuery" type="search" placeholder="넣을 카드 찾기 — 이름 · 특성 · 글" value="' +
       escape(view.query) +
       '">' +
       '<label class="hint"><input type="checkbox" id="poolLegal"' +
       (view.onlyLegal ? ' checked' : '') +
       '> 덱 규칙에 맞는 카드만</label></div>' +
-      MKH.ui.chips('ptype', types, view.type)
+      '<div class="filters">' +
+      MKH.ui.chips('ptype', types, view.type) +
+      MKH.ui.factionChips('pfaction', view.faction, true) +
+      MKH.ui.chips(
+        'plevel',
+        LEVELS.map(([value, label]) => [value, label]),
+        view.level,
+      ) +
+      '<div class="bar tight">' +
+      MKH.ui.chips(
+        'psort',
+        SORTS.map(([value, label]) => [value, label]),
+        view.sort,
+      ) +
+      '<span class="sp"></span>' +
+      MKH.ui.chips(
+        'pgrid',
+        [
+          ['', '목록'],
+          ['1', '그림'],
+        ],
+        view.grid ? '1' : '',
+      ) +
+      '</div></div>'
     );
   }
 
-  function builderHtml(sheet, investigator) {
-    const peek = MKH.data.card(view.peek);
+  /* 시트 머리: 얼굴 · 이름 · 능력치를 한 줄로. 조사자 카드 전체와 그림 바꾸기는 접이 안에(큰 초상이 화면을 다 차지하던 것을 줄였다). */
+  function heroHtml(sheet, investigator) {
     return (
-      '<div class="panes">' +
-      MKH.ui.chips(
-        'sheetpane',
-        [
-          ['deck', '내 덱'],
-          ['pool', '카드 넣기'],
-        ],
-        view.pane,
-      ) +
-      '</div>' +
-      '<div class="cols" id="sheetCols" data-pane="' +
-      view.pane +
-      '"><div><label class="note"><span>시트 이름</span><input id="sheetName" value="' +
+      '<div class="hero f-' +
+      escape(investigator.faction_code || 'neutral') +
+      '">' +
+      faceHtml(investigator, sheet.portrait) +
+      '<div class="heromain"><input id="sheetName" class="heroname" aria-label="시트 이름" value="' +
       escape(sheet.name) +
-      '"></label>' +
-      MKH.cardview.render(shownInvestigator(sheet, investigator), { noArt: investigator.custom }) +
+      '"><span class="herosub">' +
+      escape(investigator.name) +
+      (investigator.subname ? ' · ' + escape(investigator.subname) : '') +
+      ' · ' +
+      escape(MKH.data.nameOf('factions', investigator.faction_code)) +
+      '</span><span class="herostats"><span class="mini-skills">' +
+      skillsHtml(investigator) +
+      '</span><span class="hp-san">체력 ' +
+      investigator.health +
+      ' · 정신력 ' +
+      investigator.sanity +
+      '</span></span></div></div>'
+    );
+  }
+
+  function deckPaneHtml(sheet, investigator) {
+    return (
+      '<div>' +
+      heroHtml(sheet, investigator) +
+      '<div id="sheetSummary">' +
+      summaryHtml(sheet, investigator) +
+      '</div>' +
       '<details class="imgbox"><summary>그림 바꾸기 <span class="hint">초상 · 스탠딩</span></summary>' +
       MKH.ui.imageSlotsHtml(sheet) +
       '</details>' +
-      '<div id="sheetSummary">' +
-      summaryHtml(sheet, investigator) +
+      '<details class="herocard"><summary>조사자 카드 보기 <span class="hint">능력 · 덱 구성 조건</span></summary>' +
+      MKH.cardview.render(shownInvestigator(sheet, investigator), { noArt: investigator.custom }) +
+      '</details>' +
+      '<div id="sheetStats">' +
+      MKH.deckstats.html(sheet.deck) +
       '</div><div id="sheetDeck">' +
       deckHtml(sheet) +
       '</div>' +
       '<label class="note"><span>메모</span><textarea id="sheetNotes" rows="3" placeholder="캠페인 기록, 약점, 이야기 자산 …">' +
       escape(sheet.notes) +
-      '</textarea></label></div>' +
+      '</textarea></label></div>'
+    );
+  }
+
+  function builderHtml(sheet, investigator) {
+    const peek = MKH.data.card(view.peek);
+    const panes = MKH.ui.chips(
+      'sheetpane',
+      [
+        ['deck', '내 덱'],
+        ['pool', '카드 넣기'],
+      ],
+      view.pane,
+    );
+    return (
+      '<div class="panes">' +
+      panes +
+      '</div><div class="cols" id="sheetCols" data-pane="' +
+      view.pane +
+      '">' +
+      deckPaneHtml(sheet, investigator) +
       '<div><h3 class="first">카드 넣기</h3>' +
       poolBarHtml() +
       '<div id="sheetPeek" class="peek">' +
@@ -288,6 +480,7 @@ MKH.sheet = (function () {
     const sheet = current();
     const investigator = investigatorOf(sheet);
     MKH.dom.byId('sheetSummary').innerHTML = summaryHtml(sheet, investigator);
+    MKH.dom.byId('sheetStats').innerHTML = MKH.deckstats.html(sheet.deck);
     MKH.dom.byId('sheetDeck').innerHTML = deckHtml(sheet);
     MKH.dom.byId('sheetPool').innerHTML = poolHtml(sheet, investigator);
   }
@@ -327,11 +520,42 @@ MKH.sheet = (function () {
     }
   }
 
+  /* 덱을 글로 복사한다(채팅 · 메모에 붙여 넣는 용도). 복사를 막아 둔 브라우저에서는 그렇다고 알린다. */
+  function copyDeck(sheet) {
+    const text = MKH.deckstats.asText(sheet.name || '조사자 덱', sheet.deck);
+    navigator.clipboard.writeText(text).then(
+      () => MKH.app.status('덱 목록을 복사했어요.'),
+      () => MKH.app.status('이 브라우저에서는 복사하지 못했어요.'),
+    );
+  }
+
+  function drawWeaknessAndTell(sheet) {
+    const name = drawWeakness(sheet);
+    MKH.app.status(name ? MKH.text.josa('기본 약점 「' + name + '」을(를) 뽑아 덱에 넣었어요.') : '뽑을 기본 약점이 남아 있지 않아요.');
+    redrawDeck();
+  }
+
+  /* 카드 넣기 목록의 거르기 · 줄 세우기 딱지: data-<이름> → view 의 칸. 누르면 목록을 처음부터 다시 보인다. */
+  const POOL_PICKS = { ptype: 'type', pfaction: 'faction', plevel: 'level', psort: 'sort' };
+
+  function pickPoolFilter(data) {
+    const name = Object.keys(POOL_PICKS).find((key) => data[key] !== undefined);
+    if (name) {
+      view[POOL_PICKS[name]] = data[name];
+    } else if (data.pgrid !== undefined) {
+      view.grid = data.pgrid === '1';
+    } else {
+      return false;
+    }
+    view.shown = 0;
+    return true;
+  }
+
   function onClick(event) {
     if (current() && MKH.ui.handleImageEvent(event, current(), imageChanged)) {
       return;
     }
-    const target = event.target.closest('button, .crow');
+    const target = event.target.closest('button, .crow, .ctile');
     if (!target) {
       return;
     }
@@ -340,6 +564,16 @@ MKH.sheet = (function () {
     if (data.importdeck) {
       importDeck();
       return;
+    } else if (data.copydeck) {
+      copyDeck(sheet);
+      return;
+    } else if (data.drawweak) {
+      drawWeaknessAndTell(sheet);
+      return;
+    } else if (data.copysheet) {
+      duplicate(sheet);
+    } else if (pickPoolFilter(data)) {
+      /* view 만 바뀌었다 — 아래에서 다시 그린다. */
     } else if (data.newsheet) {
       newSheet();
     } else if (data.sheetpick) {
@@ -365,9 +599,6 @@ MKH.sheet = (function () {
       return;
     } else if (data.sheetpane) {
       view.pane = data.sheetpane;
-    } else if (data.ptype !== undefined) {
-      view.type = data.ptype;
-      view.shown = 0;
     } else if (data.moresheet) {
       view.shown = (view.shown || MKH.config.listPage) + MKH.config.listPage;
     } else if (data.code) {
@@ -384,7 +615,10 @@ MKH.sheet = (function () {
   function onInput(field) {
     const sheet = current();
     const id = field.id;
-    if (id === 'poolQuery') {
+    if (id === 'pickQuery') {
+      view.pickQuery = field.value.trim();
+      MKH.dom.byId('pickGrid').innerHTML = pickerTiles();
+    } else if (id === 'poolQuery') {
       view.query = field.value.trim();
       view.shown = 0;
       MKH.dom.byId('sheetPool').innerHTML = poolHtml(sheet, investigatorOf(sheet));

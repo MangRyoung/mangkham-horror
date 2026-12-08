@@ -1517,3 +1517,317 @@ input.title {
 .lstext:focus {
   background: rgba(255, 255, 255, 0.7);
 }
+
+/* ── 12-09 망령 「메이킹 시트 쪽도 기능 개선과 ui 전체 개선」: 시트 머리 · 덱 분석 · 카드 넣기 거르기 · 그림 보기 ── */
+.sheettools {
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.sheettools summary,
+.herocard summary {
+  cursor: pointer;
+  color: var(--sub);
+  padding: 4px 0;
+}
+.sheettools .bar {
+  margin-top: 6px;
+}
+.hero {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--fc);
+  border-radius: 6px 14px 14px 6px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--fc) 16%, var(--raise)), var(--raise) 62%);
+}
+.heromain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.heroname {
+  width: 100%;
+  font-size: 19px;
+  font-weight: 700;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom-color: var(--line);
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: var(--ink);
+}
+.heroname:focus {
+  border-color: var(--fc);
+  background: var(--raise);
+}
+.herosub {
+  color: var(--sub);
+  font-size: 13px;
+  padding-left: 6px;
+}
+.herostats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-left: 6px;
+}
+.herostats .mini-skills {
+  margin: 0;
+}
+.herostats .hp-san {
+  color: var(--sub);
+  font-size: 13px;
+}
+.herocard {
+  margin: 8px 0;
+}
+.herocard .acard {
+  margin-top: 6px;
+}
+/* 얼굴 칸: 올린 초상은 위쪽을 맞춰 자르고, 없으면 누워 있는 조사자 카드 그림을 돌려 세워 얼굴 쪽만 보인다. */
+.iface {
+  position: relative;
+  flex: none;
+  width: 84px;
+  height: 84px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--fc) 30%, var(--head));
+  border: 2px solid var(--fc);
+}
+.iface img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+.iface.art .pcard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 190px;
+  border-radius: 0;
+  box-shadow: none;
+  transform: translate(-50%, -50%) rotate(-90deg) translate(-10px, 86px);
+}
+.iface .pcname {
+  display: none;
+}
+.itile {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.itile .iface {
+  width: 62px;
+  height: 62px;
+  border-radius: 10px;
+}
+.itile .iface.art .pcard {
+  width: 140px;
+  transform: translate(-50%, -50%) rotate(-90deg) translate(-7px, 63px);
+}
+.itext {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.weakbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: var(--acc-soft);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.weakbar span {
+  flex: 1;
+  min-width: 160px;
+}
+/* 덱 분석(js/deckstats.js) */
+.deckstats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.dsbox {
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 12px 10px;
+}
+.dsbox.wide {
+  grid-column: 1 / -1;
+}
+.dsbox h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sub);
+}
+.dsbars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 78px;
+}
+.dsbar {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  height: 100%;
+}
+.dsbar b {
+  font-size: 12px;
+  min-height: 14px;
+}
+.dsbar i {
+  width: 100%;
+  max-width: 26px;
+  min-height: 2px;
+  background: var(--acc);
+  border-radius: 4px 4px 0 0;
+}
+.dsbar small {
+  font-size: 11px;
+  color: var(--sub);
+}
+.dsskills {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 6px;
+}
+.dsskill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+}
+.dsskill b {
+  font-size: 15px;
+}
+.dschips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dschip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--acc-soft);
+  font-size: 13px;
+}
+.dschip small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.dschip.weak {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.dschip.slot {
+  background: transparent;
+  border: 1px solid var(--line);
+}
+/* 목록 줄 머리의 작은 카드 그림 */
+.cthumb {
+  flex: none;
+  width: 30px;
+}
+.cthumb .pcard {
+  width: 100%;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.cthumb .pcname {
+  display: none;
+}
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.filters .chips {
+  margin: 0;
+}
+.bar.tight {
+  margin: 0;
+}
+/* 그림으로 보기 */
+.cgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 10px;
+}
+.ctile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-bottom: 4px solid var(--fc);
+  border-radius: 12px;
+  background: var(--raise);
+  cursor: pointer;
+}
+.ctile:hover {
+  border-color: var(--fc);
+}
+.ctile.have {
+  background: var(--acc-soft);
+}
+.ctile .pcard {
+  width: 100%;
+}
+.ctile .tlevel {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(15, 20, 20, 0.82);
+  color: #f3ecdc;
+  font-size: 11px;
+  font-style: normal;
+}
+.ctile .qtybox {
+  justify-content: flex-end;
+}
+@media (max-width: 860px) {
+  .iface {
+    width: 68px;
+    height: 68px;
+  }
+  .iface.art .pcard {
+    width: 154px;
+    transform: translate(-50%, -50%) rotate(-90deg) translate(-8px, 70px);
+  }
+  .heroname {
+    font-size: 17px;
+  }
+  .cgrid {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 7px;
+  }
+}
