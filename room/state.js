@@ -478,6 +478,24 @@ MKH.tablestate = (function () {
   }
 
   /* 장소 없애기: 판에 놓인 그 장소를 게임에서 뺀다(조사자 · 적은 판 밖으로). */
+  /* 조사자 이동: 모든 조사자를 그 장소로 옮긴다(행동을 쓰지 않는다 — 주요목적이 넘어가며 옮기는 것). 그 장소가 판에 없으면 그대로. */
+  function stepSeatsTo(table, step) {
+    const place = table.places.find((item) => item.code === step.code);
+    if (place) {
+      seatList(table).forEach((seat) => (seat.at = place.uid));
+    }
+  }
+
+  /* 단서 쓰기: 조사자들이 모아서 쓴다(「인원」이면 조사자 수 × 적힌 수). 차례 순서대로 가진 만큼 덜어 낸다 — 모자라면 있는 만큼만. */
+  function stepSpendClues(table, step) {
+    let left = step.perInvestigator ? step.count * table.order.length : step.count;
+    seatList(table).forEach((seat) => {
+      const paid = Math.min(seat.clues, left);
+      seat.clues -= paid;
+      left -= paid;
+    });
+  }
+
   function stepRemovePlaces(table, step) {
     placesWith(table, step.codes).forEach((place) => removePlace(table, place));
   }
@@ -660,6 +678,8 @@ MKH.tablestate = (function () {
     clearBoard: stepClearBoard,
     purge: stepPurge,
     seatCluesClear: (table) => seatList(table).forEach((seat) => (seat.clues = 0)),
+    seatsTo: stepSeatsTo,
+    spendClues: stepSpendClues,
     asideIntoDeck: stepAsideIntoDeck,
     bagAtLeast: stepBagAtLeast,
     pileSpread: stepPileSpread,
