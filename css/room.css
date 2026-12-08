@@ -196,12 +196,6 @@ img.gi {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-/* 채팅 창에 자리를 내주고 남은 폭이 좁으면 주요사건 · 주요목적을 위아래로 쌓는다(글이 세로로 찌그러지지 않게). */
-@container (max-width: 700px) {
-  .threads {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .tpanel {
   --cw: 150px;
   display: flex;
@@ -239,6 +233,24 @@ img.gi {
   line-height: 1.3;
   font-family: 'Noto Serif KR', 'Nanum Myeongjo', serif;
   color: #f4ead0;
+}
+/* 12-09 망령 「주요사건과 주요목적은 한 줄에 둬」: 폭이 좁아도 위아래로 쌓지 않는다. 좁으면 카드 그림과 글을 줄이고, 더 좁으면 칸 안에서 그림을 글 위로 올린다. */
+@container (max-width: 700px) {
+  .tpanel {
+    --cw: 92px;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .tname {
+    font-size: 15px;
+  }
+}
+@container (max-width: 460px) {
+  .tpanel {
+    --cw: 76px;
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 .tmeter {
   display: flex;
@@ -1309,16 +1321,6 @@ img.gi {
   .mkh-room {
     --cw: 72px;
     padding: 6px;
-  }
-  .threads {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .tpanel {
-    --cw: 104px;
-    padding: 8px 10px;
-  }
-  .tname {
-    font-size: 15px;
   }
   .rbar {
     --cw: 66px;
