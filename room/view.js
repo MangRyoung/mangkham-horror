@@ -727,7 +727,7 @@ MKH.tableview = (function () {
     }
     const result = rules().testResult(table);
     return (
-      `<div class="commitdrop" data-drop="test">${skillIcon(test.skill)}<b>${rules().TEST_KINDS[test.kind][0]} 판정 중</b>` +
+      `<div class="commitdrop" data-drop="test">${skillIcon(test.skill)}<b>${rules().TEST_KINDS[test.kind][0].replace(/ 판정$/, '')} 판정 중</b>` +
       `<span>손 카드를 여기로 끌어 놓거나 눌러서 올려요 — 올린 카드 ${test.committed.length}장 · +${result.icons} · 합 ${result.total} 대 ${test.difficulty}</span></div>`
     );
   }
