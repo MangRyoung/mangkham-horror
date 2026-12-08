@@ -244,9 +244,19 @@ MKH.tablestate = (function () {
   }
 
   /* 카드 놓기: 적힌 카드를 섞어 적힌 장소들에 한 장씩 놓는다(판에서는 적처럼 다룬다). 단서 수가 적혀 있으면 그 위에 얹는다. */
+  /* 카드 놓기의 자리: 장소 번호, 또는 「칸:행,열」(준비 때의 칸 — 무작위로 놓인 장소를 자리로 가리킬 때). */
+  const CELL_MARK = '칸:';
+
+  function spreadPlaces(table, codes) {
+    const cells = codes
+      .filter((code) => code.startsWith(CELL_MARK))
+      .map((code) => cellOf(table, ...code.slice(CELL_MARK.length).split(',').map(Number)).join(','));
+    return table.places.filter((place) => codes.includes(place.code) || cells.includes(place.row + ',' + place.col));
+  }
+
   function stepSpread(table, step) {
     const cards = shuffle(step.cards.slice());
-    placesWith(table, step.codes).forEach((place) => {
+    spreadPlaces(table, step.codes).forEach((place) => {
       const code = cards.shift();
       if (code) {
         takeAside(table, code);
