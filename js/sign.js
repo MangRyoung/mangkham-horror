@@ -13,7 +13,7 @@ MKH.sign = (function () {
 
   function refresh() {
     me.gm = Boolean(me.hash && gmDoc.hashes.includes(me.hash));
-    const button = document.getElementById('signBtn');
+    const button = MKH.dom.byId('signBtn');
     button.textContent = me.hash ? me.name + (me.gm ? ' · GM' : '') : '서명하기';
     button.classList.toggle('signed', Boolean(me.hash));
     document.body.classList.toggle('is-gm', me.gm);
@@ -96,7 +96,7 @@ MKH.sign = (function () {
   }
 
   function openDialog() {
-    const box = document.getElementById('signBox');
+    const box = MKH.dom.byId('signBox');
     box.innerHTML = dialogHtml();
     if (!box.open) {
       box.showModal();
@@ -104,10 +104,10 @@ MKH.sign = (function () {
   }
 
   async function submit() {
-    const name = document.getElementById('signName').value.trim();
-    const secret = document.getElementById('signSecret').value;
+    const name = MKH.dom.byId('signName').value.trim();
+    const secret = MKH.dom.byId('signSecret').value;
     if (!name || secret.length < 4) {
-      document.getElementById('signError').textContent = '이름과 네 글자 이상의 비밀 문구를 넣어 주세요.';
+      MKH.dom.byId('signError').textContent = '이름과 네 글자 이상의 비밀 문구를 넣어 주세요.';
       return;
     }
     await signIn(name, secret);
@@ -126,12 +126,12 @@ MKH.sign = (function () {
         openDialog();
       } else if (action === 'pull') {
         await MKH.sync.pull();
-        document.getElementById('signBox').close();
+        MKH.dom.byId('signBox').close();
       } else if (action === 'out') {
         signOut();
         openDialog();
       } else if (action === 'close') {
-        document.getElementById('signBox').close();
+        MKH.dom.byId('signBox').close();
       }
     } catch (error) {
       MKH.app.status(error.message);
@@ -139,8 +139,8 @@ MKH.sign = (function () {
   }
 
   function init() {
-    document.getElementById('signBtn').addEventListener('click', openDialog);
-    document.getElementById('signBox').addEventListener('click', onClick);
+    MKH.dom.byId('signBtn').addEventListener('click', openDialog);
+    MKH.dom.byId('signBox').addEventListener('click', onClick);
   }
 
   return { me, load, loadGm, canEdit, init };

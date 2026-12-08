@@ -106,6 +106,11 @@ MKH.ui = (function () {
     return '<div class="imgslots">' + slots.join('') + '</div>';
   }
 
+  /* 줄인 그림을 문서에 넣을 글로 바꾼다. 세션 노트 안에서는 그쪽 저장소에 올린 주소(문서 크기 한도 때문), 제작기 사이트에서는 주소 글 그대로. */
+  function keepImage(dataUrl, field) {
+    return MKH.store.uploadImage ? MKH.store.uploadImage(dataUrl, field) : Promise.resolve(dataUrl);
+  }
+
   /* 그림 칸의 눌림 · 입력 · 파일 고르기를 처리한다. 바뀌면 changed(doc) 를 부른다. 처리했으면 true. */
   function handleImageEvent(event, doc, changed) {
     const data = event.target.dataset;
@@ -115,8 +120,12 @@ MKH.ui = (function () {
     } else if (event.type === 'change' && data.imgfile && event.target.files[0]) {
       const maxSide = IMAGE_SLOTS.find(([field]) => field === data.imgfile)[3];
       readImage(event.target.files[0], maxSide, (dataUrl) => {
-        doc[data.imgfile] = dataUrl;
-        changed(doc);
+        keepImage(dataUrl, data.imgfile)
+          .then((kept) => {
+            doc[data.imgfile] = kept;
+            changed(doc);
+          })
+          .catch((error) => MKH.app.status(error.message));
       });
     } else if (event.type === 'change' && data.imgurl) {
       const url = event.target.value.trim();

@@ -17,6 +17,19 @@
 - 팀 DB: 망켓몬 도구와 같은 Supabase 의 `docs` 표, kind 는 `mkh_*`. **실시간 구독 · 주기 폴링을 넣지 않는다**(요금). 열 때 한 번 받고 고칠 때만 올린다.
 - 시나리오 문서와 그 카드는 `gmOnly: true` — GM 이 아니면 받지 않는다. 비밀 설정을 PL 에게 보이는 자리에 두지 않는다.
 
+## 다른 도구에 붙는 조각 (12-09 망령 「DB 는 거기 두되, 세션 노트 가서 방별로 편하게 제작」 · 「저장소는 분리」 — 저장소는 이것 하나, 폴더로 나눈다)
+
+- `notes/` = 세션 노트(mangketmon-notes)의 아컴호러 방에 붙는 화면. 세션 노트에는 연결 줄(`js/mkh_link.js`)만 있고 `notes/embed.js` 를 불러 간다. 판 번호는 `version.json` 을 읽어 따라온다.
+  - `embed.js` 들머리(부르는 차례 `SCRIPTS` · 화면 표 `VIEWS`) · `store.js` 그 방의 세션 노트 문서에 저장(자리 문서 `pc.mkh` · `pc.mkhc`, GM 문서 `mkhi` · `mkhc` · `mkhs` · `mkhr`) · `host.js` 알림과 「나」.
+  - 화면 조각은 `js/` 의 것을 그대로 쓴다(시트 · 팀 시트 · 커스텀 조사자 · 시나리오). **`js/` 조각을 고치면 세션 노트 안에서도 열어 본다.**
+- `room/` = 웹툴(oremas)의 아컴호러 방(아직 없음).
+- 붙는 자리는 shadow root 다. 그래서:
+  - `document.getElementById` · `document.querySelector` 를 쓰지 않는다 → `MKH.dom.byId` 또는 그 탭의 `root()`.
+  - 늦춰 부르는 처리(`debounce`)에 이벤트를 넘기지 않는다(끝난 이벤트의 `target` 이 빈다) → 글 칸을 넘긴다.
+  - 색은 `:root, :host` 의 `light-dark()` 한 벌. `prefers-color-scheme` 을 따로 쓰지 않는다(붙은 쪽 테마를 `color-scheme` 으로 따른다).
+  - 저장은 `MKH.store` 로만, 만들 수 있는지는 `MKH.store.canCreate`, 고칠 수 있는지는 `MKH.sign.canEdit` 로 묻는다(붙은 곳마다 답이 다르다).
+  - 자료 주소는 `MKH.config.base` 를 앞에 붙인다.
+
 ## push 전 점검
 
 1. 바뀐 js 마다 `node --check`

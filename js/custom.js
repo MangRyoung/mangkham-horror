@@ -2,7 +2,7 @@
    12-09 망령 「커스텀 조사자도 만들기 쉽게」: 숫자는 단추, 덱 규칙은 직업 × 레벨 칸을 눌러 조립, 공식 조사자를 복사해 시작. */
 MKH.custom = (function () {
   const { escape } = MKH.text;
-  const root = () => document.getElementById('tab-custom');
+  const root = () => MKH.dom.byId('tab-custom');
   const FACTIONS = ['guardian', 'seeker', 'rogue', 'mystic', 'survivor', 'neutral'];
   const SKILL_FIELDS = [
     ['skill_willpower', '의지'],
@@ -270,7 +270,7 @@ MKH.custom = (function () {
   }
 
   function drawPreview() {
-    document.getElementById('customPreview').innerHTML = previewHtml(current());
+    MKH.dom.byId('customPreview').innerHTML = previewHtml(current());
   }
 
   function draw() {
@@ -309,13 +309,13 @@ MKH.custom = (function () {
   }
 
   function addSignature(doc) {
-    const name = document.getElementById('sigName').value.trim();
+    const name = MKH.dom.byId('sigName').value.trim();
     if (!name) {
       MKH.app.status('전용 카드 이름을 먼저 적어 주세요.');
       return;
     }
-    const weak = document.getElementById('sigWeak').checked;
-    const card = MKH.cardedit.blank(document.getElementById('sigType').value, {
+    const weak = MKH.dom.byId('sigWeak').checked;
+    const card = MKH.cardedit.blank(MKH.dom.byId('sigType').value, {
       name,
       faction_code: weak ? 'neutral' : doc.faction_code,
       restrictions: { investigator: { [doc.id]: doc.id } },
@@ -360,7 +360,7 @@ MKH.custom = (function () {
       doc.signatures = doc.signatures.filter((code) => code !== data.sigdrop);
       MKH.store.remove('cards', data.sigdrop);
     } else if (data.sigedit) {
-      document.getElementById('sigEditor').innerHTML = MKH.cardedit.html(data.sigedit);
+      MKH.dom.byId('sigEditor').innerHTML = MKH.cardedit.html(data.sigedit);
       return;
     } else if (data.delete) {
       doc.signatures.forEach((code) => MKH.store.remove('cards', code));

@@ -3,7 +3,7 @@
    12-09 망령 「오리지널 시나리오 제작도 좀 해볼 수 있게」: 오리지널은 종류별 「추가」 단추로 카드를 만들고 공식 조우 세트를 섞어 쓴다. */
 MKH.scenario = (function () {
   const { escape } = MKH.text;
-  const root = () => document.getElementById('tab-scen');
+  const root = () => MKH.dom.byId('tab-scen');
   const CUSTOM = 'custom';
   const view = { cycle: 'core', open: '', card: '', pane: 'cards' };
   /* 시나리오 화면의 속 탭. 길게 한 줄로 늘어놓지 않으려고 나눈다(12-09 망령 「초반 UI 가 투박」). */
@@ -332,9 +332,9 @@ MKH.scenario = (function () {
       dropScenario(scenario);
     } else if (scenario && data.code) {
       view.card = data.code;
-      document.getElementById('scenView').innerHTML = paneHtml(scenario);
+      MKH.dom.byId('scenView').innerHTML = paneHtml(scenario);
       if (window.innerWidth < 860) {
-        document.getElementById('scenView').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        MKH.dom.byId('scenView').scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
       return;
     } else {

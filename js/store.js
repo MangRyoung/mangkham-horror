@@ -63,9 +63,28 @@ MKH.store = (function () {
     return prefix + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
   }
 
+  /* 여기서는 누구나 시트 · 커스텀 문서를 새로 만든다. (세션 노트 안에서는 자리를 GM 이 만든다 — notes/store.js) */
+  function canCreate() {
+    return true;
+  }
+
+  /* 팀 시트 탭이 읽는 모두의 시트. 남의 시트를 그리려면 그 사람의 커스텀 조사자 · 전용 카드가 있어야 하므로 같이 받아 둔다(GM 전용은 뺀다). */
+  async function teamSheets() {
+    const kinds = MKH.config.share.kinds;
+    const [sheetRows, investigatorRows, cardRows] = await Promise.all([
+      MKH.share.list(kinds.sheets),
+      MKH.share.list(kinds.investigators),
+      MKH.share.list(kinds.cards),
+    ]);
+    investigatorRows.forEach((row) => get('investigators', row.id) || putQuiet('investigators', row.data));
+    cardRows.filter((row) => !row.data.gmOnly).forEach((row) => get('cards', row.id) || putQuiet('cards', row.data));
+    write();
+    return sheetRows.map((row) => row.data);
+  }
+
   function customCard(code) {
     return docs.investigators[code] || docs.cards[code] || null;
   }
 
-  return { list, get, put, remove, putQuiet, removeQuiet, flush: write, newId, customCard };
+  return { list, get, put, remove, putQuiet, removeQuiet, flush: write, newId, customCard, canCreate, teamSheets };
 })();

@@ -1,54 +1,38 @@
 /* 망캄호러 제작기. 색은 :root 변수로만 쓴다(어두운 화면은 변수만 바꾼다). */
-:root {
-  --bg: #efeae0;
-  --card: #fbf8f1;
-  --raise: #ffffff;
-  --ink: #26231f;
-  --sub: #6d665b;
-  --line: #d8d0c0;
-  --acc: #1f5c57;
-  --acc-soft: #dcebe7;
-  --warn: #9a3b24;
-  --warn-soft: #f6e3da;
-  --ok: #2f6b3a;
-  --head: #1d2a2b;
+/* 색 묶음은 한 벌: light-dark(밝은 화면, 어두운 화면). 세션 노트 · 웹툴 안에 붙을 때는 :host 에 color-scheme 을 정해 그쪽 테마를 따른다. */
+:root,
+:host {
+  color-scheme: light dark;
+  --bg: light-dark(#efeae0, #171a1a);
+  --card: light-dark(#fbf8f1, #202524);
+  --raise: light-dark(#ffffff, #272d2c);
+  --ink: light-dark(#26231f, #e9e3d6);
+  --sub: light-dark(#6d665b, #a39b8c);
+  --line: light-dark(#d8d0c0, #38403e);
+  --acc: light-dark(#1f5c57, #6fc3b6);
+  --acc-soft: light-dark(#dcebe7, #1f3a37);
+  --warn: light-dark(#9a3b24, #f0957c);
+  --warn-soft: light-dark(#f6e3da, #40261f);
+  --ok: light-dark(#2f6b3a, #86c990);
+  --head: light-dark(#1d2a2b, #101616);
   --head-ink: #efe8d8;
-  --guardian: #2b6fb3;
-  --seeker: #c9781c;
-  --rogue: #2e7d3a;
-  --mystic: #6a3fa3;
-  --survivor: #b8333a;
-  --neutral: #7a756c;
-  --mythos: #3a3a40;
+  --guardian: light-dark(#2b6fb3, #6aa9e6);
+  --seeker: light-dark(#c9781c, #e6a04e);
+  --rogue: light-dark(#2e7d3a, #6cc079);
+  --mystic: light-dark(#6a3fa3, #a886de);
+  --survivor: light-dark(#b8333a, #e8747a);
+  --neutral: light-dark(#7a756c, #a8a397);
+  --mythos: light-dark(#3a3a40, #9b9ba6);
   --fc: var(--neutral);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #171a1a;
-    --card: #202524;
-    --raise: #272d2c;
-    --ink: #e9e3d6;
-    --sub: #a39b8c;
-    --line: #38403e;
-    --acc: #6fc3b6;
-    --acc-soft: #1f3a37;
-    --warn: #f0957c;
-    --warn-soft: #40261f;
-    --ok: #86c990;
-    --head: #101616;
-    --guardian: #6aa9e6;
-    --seeker: #e6a04e;
-    --rogue: #6cc079;
-    --mystic: #a886de;
-    --survivor: #e8747a;
-    --neutral: #a8a397;
-    --mythos: #9b9ba6;
-  }
+  --on-fill: light-dark(#fff, #10201e);
+  --cost-bg: light-dark(rgba(0, 0, 0, 0.28), rgba(255, 255, 255, 0.3));
+  --cost-line: light-dark(rgba(255, 255, 255, 0.75), rgba(0, 0, 0, 0.45));
 }
 * {
   box-sizing: border-box;
 }
-body {
+body,
+.mkh-app {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
@@ -192,16 +176,11 @@ button:focus-visible {
 }
 button {
   background: var(--acc);
-  color: #fff;
+  color: var(--on-fill);
   border: 0;
   border-radius: 8px;
   padding: 6px 13px;
   cursor: pointer;
-}
-@media (prefers-color-scheme: dark) {
-  button {
-    color: #10201e;
-  }
 }
 button.ghost {
   background: none;
@@ -477,7 +456,7 @@ button.more {
   height: 24px;
   border-radius: 50%;
   background: var(--fc);
-  color: #fff;
+  color: var(--on-fill);
   font-size: 13px;
   font-weight: 700;
   display: flex;
@@ -527,14 +506,14 @@ button.more {
   gap: 10px;
   padding: 10px 14px;
   background: var(--fc);
-  color: #fff;
+  color: var(--on-fill);
 }
 .acard .cost {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.28);
-  border: 2px solid rgba(255, 255, 255, 0.75);
+  background: var(--cost-bg);
+  border: 2px solid var(--cost-line);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -832,7 +811,7 @@ button.more {
 .lvcell.on {
   background: var(--fc);
   border-color: var(--fc);
-  color: #fff;
+  color: var(--on-fill);
   font-weight: 700;
 }
 .sigform {
@@ -994,7 +973,7 @@ input.title {
 }
 .filebtn {
   background: var(--acc);
-  color: #fff;
+  color: var(--on-fill);
   border-radius: 8px;
   padding: 5px 13px;
   cursor: pointer;
@@ -1125,18 +1104,6 @@ input.title {
 .tabooc {
   margin-top: 8px;
   font-size: 14px;
-}
-@media (prefers-color-scheme: dark) {
-  .acard > header,
-  .crow .rc,
-  .lvcell.on,
-  .filebtn {
-    color: #10201e;
-  }
-  .acard .cost {
-    background: rgba(255, 255, 255, 0.3);
-    border-color: rgba(0, 0, 0, 0.45);
-  }
 }
 
 /* ── 서명 · 팀 시트 · 그림 칸 · 새 판 띠 ── */
@@ -1425,4 +1392,12 @@ input.title {
   color: var(--warn);
   padding: 4px 8px;
   border-radius: 8px;
+}
+
+/* 세션 노트 · 웹툴 안에 붙었을 때의 겉 묶음 */
+:host {
+  display: block;
+}
+.mkh-app {
+  border-radius: 14px;
 }

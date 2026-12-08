@@ -1,23 +1,14 @@
-/* 팀 시트 탭: 팀 DB 에 올라온 모든 조사자 시트를 읽기 전용으로 본다. 탭을 처음 열 때와 「새로 받기」 때만 DB 를 읽는다. */
+/* 팀 시트 탭: 모두의 조사자 시트(제작기 사이트 = 팀 DB, 세션 노트 = 그 방의 자리들)를 읽기 전용으로 본다. 탭을 처음 열 때와 「새로 받기」 때만 DB 를 읽는다. */
 MKH.team = (function () {
   const { escape } = MKH.text;
-  const root = () => document.getElementById('tab-team');
+  const root = () => MKH.dom.byId('tab-team');
   const DECK_TYPES = ['asset', 'event', 'skill', 'treachery', 'enemy'];
   let sheets = null;
   let opened = '';
 
-  /* 남의 시트를 그리려면 그 사람의 커스텀 조사자 · 전용 카드가 있어야 하므로 같이 받아 둔다(GM 전용은 뺀다). */
   async function load() {
-    const kinds = MKH.config.share.kinds;
-    const [sheetRows, investigatorRows, cardRows] = await Promise.all([
-      MKH.share.list(kinds.sheets),
-      MKH.share.list(kinds.investigators),
-      MKH.share.list(kinds.cards),
-    ]);
-    investigatorRows.forEach((row) => MKH.store.get('investigators', row.id) || MKH.store.putQuiet('investigators', row.data));
-    cardRows.filter((row) => !row.data.gmOnly).forEach((row) => MKH.store.get('cards', row.id) || MKH.store.putQuiet('cards', row.data));
-    MKH.store.flush();
-    sheets = sheetRows.map((row) => row.data).filter((sheet) => sheet.investigator && MKH.data.card(sheet.investigator));
+    const all = await MKH.store.teamSheets();
+    sheets = all.filter((sheet) => sheet.investigator && MKH.data.card(sheet.investigator));
   }
 
   function deckCount(sheet) {
@@ -43,8 +34,8 @@ MKH.team = (function () {
       escape(MKH.data.nameOf('factions', investigator.faction_code)) +
       '</small>' +
       '<small>' +
-      escape(sheet.owner || '이름 없음') +
-      ' · 덱 ' +
+      escape(sheet.owner ? sheet.owner + ' · ' : '') +
+      '덱 ' +
       deckCount(sheet) +
       '장 · 경험치 ' +
       (sheet.xp || 0) +
@@ -85,14 +76,14 @@ MKH.team = (function () {
   }
 
   function draw() {
-    let body = '<p class="hint empty">팀 DB 에서 시트를 받는 중이에요.</p>';
+    let body = '<p class="hint empty">시트를 받는 중이에요.</p>';
     if (sheets) {
       body = sheets.length
         ? '<div class="tgrid">' + sheets.map(tileHtml).join('') + '</div>' + viewHtml()
-        : '<p class="hint empty">아직 팀 DB 에 올라온 시트가 없어요. 서명하고 시트를 만들면 여기에 보여요.</p>';
+        : '<p class="hint empty">아직 조사자를 정한 시트가 없어요. 시트를 만들면 여기에 보여요.</p>';
     }
     root().innerHTML =
-      '<section class="card"><div class="bar"><h2>팀 시트</h2><span class="hint">서명한 사람들의 시트 · 읽기 전용</span><span class="sp"></span><button class="ghost mini" data-teamreload="1">새로 받기</button></div>' +
+      '<section class="card"><div class="bar"><h2>팀 시트</h2><span class="hint">모두의 조사자 시트 · 읽기 전용</span><span class="sp"></span><button class="ghost mini" data-teamreload="1">새로 받기</button></div>' +
       body +
       '</section>';
   }
@@ -118,7 +109,7 @@ MKH.team = (function () {
       opened = opened === data.teamsheet ? '' : data.teamsheet;
       draw();
     } else if (data.code) {
-      document.getElementById('teamPeek').innerHTML = MKH.cardview.render(MKH.data.card(data.code));
+      MKH.dom.byId('teamPeek').innerHTML = MKH.cardview.render(MKH.data.card(data.code));
     }
   }
 

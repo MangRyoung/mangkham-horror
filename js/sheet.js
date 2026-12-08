@@ -1,7 +1,7 @@
 /* 조사자 탭: 조사자를 고르고 덱을 짠다. 공식 · 커스텀 조사자를 같은 방식으로 다룬다. */
 MKH.sheet = (function () {
   const { escape } = MKH.text;
-  const root = () => document.getElementById('tab-sheet');
+  const root = () => MKH.dom.byId('tab-sheet');
   const view = { id: '', pickFaction: '', query: '', type: '', onlyLegal: true, shown: 0, peek: '', pane: 'deck' };
   const DECK_TYPES = ['asset', 'event', 'skill', 'treachery', 'enemy'];
 
@@ -38,17 +38,14 @@ MKH.sheet = (function () {
     MKH.store.put('sheets', sheet);
   }
 
+  /* 12-09 망령 「초반 UI 가 투박」: 시트 고르기는 목록 상자 대신 이름 딱지 줄로. */
   function topBarHtml() {
-    const options = MKH.store
-      .list('sheets')
-      .map(
-        (sheet) =>
-          '<option value="' + sheet.id + '"' + (sheet.id === view.id ? ' selected' : '') + '>' + escape(sheet.name || '이름 없는 시트') + '</option>',
-      );
+    const sheets = MKH.store.list('sheets').map((sheet) => [sheet.id, sheet.name || '이름 없는 시트']);
     return (
-      '<div class="bar"><h2>조사자 시트</h2><select id="sheetPick">' +
-      options.join('') +
-      '</select><button data-newsheet="1">새 시트</button><span class="sp"></span>' +
+      '<div class="bar"><h2>조사자 시트</h2>' +
+      MKH.ui.chips('sheetpick', sheets, view.id) +
+      (MKH.store.canCreate('sheets') ? '<button data-newsheet="1">새 시트</button>' : '') +
+      '<span class="sp"></span>' +
       (current()
         ? '<button class="ghost mini" data-repick="1">조사자 바꾸기</button><button class="ghost mini" data-dropsheet="1">시트 지우기</button>'
         : '') +
@@ -101,7 +98,7 @@ MKH.sheet = (function () {
   function imageChanged(sheet) {
     MKH.store.put('sheets', sheet);
     draw();
-    document.querySelector('#tab-sheet .imgbox').open = true;
+    root().querySelector('.imgbox').open = true;
   }
 
   function summaryHtml(sheet, investigator) {
@@ -276,7 +273,10 @@ MKH.sheet = (function () {
     const sheet = current();
     const investigator = investigatorOf(sheet);
     MKH.data.state.tabooOn = Boolean(sheet && sheet.taboo);
-    let body = '<p class="hint empty">「새 시트」를 눌러 조사자를 만들어 보세요.</p>';
+    const emptyHint = MKH.store.canCreate('sheets')
+      ? '「새 시트」를 눌러 조사자를 만들어 보세요.'
+      : '아직 앉은 자리가 없어요. GM 에게 자리를 받으면 여기에서 조사자를 만들 수 있어요.';
+    let body = '<p class="hint empty">' + emptyHint + '</p>';
     if (sheet) {
       body = investigator ? builderHtml(sheet, investigator) : pickerHtml();
     }
@@ -287,9 +287,9 @@ MKH.sheet = (function () {
   function redrawDeck() {
     const sheet = current();
     const investigator = investigatorOf(sheet);
-    document.getElementById('sheetSummary').innerHTML = summaryHtml(sheet, investigator);
-    document.getElementById('sheetDeck').innerHTML = deckHtml(sheet);
-    document.getElementById('sheetPool').innerHTML = poolHtml(sheet, investigator);
+    MKH.dom.byId('sheetSummary').innerHTML = summaryHtml(sheet, investigator);
+    MKH.dom.byId('sheetDeck').innerHTML = deckHtml(sheet);
+    MKH.dom.byId('sheetPool').innerHTML = poolHtml(sheet, investigator);
   }
 
   function changeQuantity(sheet, code, by) {
@@ -304,13 +304,22 @@ MKH.sheet = (function () {
     MKH.store.put('sheets', sheet);
   }
 
+  /* 가져온 덱은 새 시트로 둔다. 새 시트를 만들 수 없는 자리(세션 노트의 PL)에서는 지금 시트의 조사자 · 덱을 가져온 것으로 바꾼다. */
+  function keepImported(sheet) {
+    const old = current();
+    if (old && !MKH.store.canCreate('sheets')) {
+      Object.assign(sheet, { id: old.id, portrait: old.portrait, standing: old.standing });
+    }
+    MKH.store.put('sheets', sheet);
+    view.id = sheet.id;
+  }
+
   async function importDeck() {
-    const input = document.getElementById('deckUrl').value;
+    const input = MKH.dom.byId('deckUrl').value;
     MKH.app.status('덱을 가져오는 중이에요.');
     try {
       const { sheet, unknown } = await MKH.deckimport.run(input);
-      MKH.store.put('sheets', sheet);
-      view.id = sheet.id;
+      keepImported(sheet);
       MKH.app.status('덱을 가져왔어요.' + (unknown ? ' 데이터에 없는 카드 ' + unknown + '종은 뺐어요.' : ''));
       draw();
     } catch (error) {
@@ -333,6 +342,8 @@ MKH.sheet = (function () {
       return;
     } else if (data.newsheet) {
       newSheet();
+    } else if (data.sheetpick) {
+      view.id = data.sheetpick;
     } else if (data.pick !== undefined) {
       view.pickFaction = data.pick;
     } else if (data.choose) {
@@ -350,7 +361,7 @@ MKH.sheet = (function () {
     } else if (data.step) {
       sheet[data.step] = Math.max(0, sheet[data.step] + Number(data.by));
       MKH.store.put('sheets', sheet);
-      document.getElementById('sheetSummary').innerHTML = summaryHtml(sheet, investigatorOf(sheet));
+      MKH.dom.byId('sheetSummary').innerHTML = summaryHtml(sheet, investigatorOf(sheet));
       return;
     } else if (data.sheetpane) {
       view.pane = data.sheetpane;
@@ -361,7 +372,7 @@ MKH.sheet = (function () {
       view.shown = (view.shown || MKH.config.listPage) + MKH.config.listPage;
     } else if (data.code) {
       view.peek = view.peek === data.code ? '' : data.code;
-      document.getElementById('sheetPeek').innerHTML = view.peek ? MKH.cardview.render(MKH.data.card(view.peek)) : '';
+      MKH.dom.byId('sheetPeek').innerHTML = view.peek ? MKH.cardview.render(MKH.data.card(view.peek)) : '';
       return;
     } else {
       return;
@@ -369,15 +380,16 @@ MKH.sheet = (function () {
     draw();
   }
 
-  function onInput(event) {
+  /* 늦춰 부르므로 이벤트가 아니라 글 칸을 받는다 — 붙은 묶음(shadow root) 안에서는 처리가 끝난 이벤트의 target 이 비기 때문. */
+  function onInput(field) {
     const sheet = current();
-    const id = event.target.id;
+    const id = field.id;
     if (id === 'poolQuery') {
-      view.query = event.target.value.trim();
+      view.query = field.value.trim();
       view.shown = 0;
-      document.getElementById('sheetPool').innerHTML = poolHtml(sheet, investigatorOf(sheet));
+      MKH.dom.byId('sheetPool').innerHTML = poolHtml(sheet, investigatorOf(sheet));
     } else if (id === 'sheetName' || id === 'sheetNotes') {
-      sheet[id === 'sheetName' ? 'name' : 'notes'] = event.target.value;
+      sheet[id === 'sheetName' ? 'name' : 'notes'] = field.value;
       MKH.store.put('sheets', sheet);
     }
   }
@@ -386,10 +398,7 @@ MKH.sheet = (function () {
     if (current() && MKH.ui.handleImageEvent(event, current(), imageChanged)) {
       return;
     }
-    if (event.target.id === 'sheetPick') {
-      view.id = event.target.value;
-      draw();
-    } else if (event.target.id === 'sheetTaboo') {
+    if (event.target.id === 'sheetTaboo') {
       const sheet = current();
       sheet.taboo = event.target.checked;
       MKH.store.put('sheets', sheet);
@@ -403,7 +412,8 @@ MKH.sheet = (function () {
   function init() {
     const element = root();
     element.addEventListener('click', onClick);
-    element.addEventListener('input', MKH.ui.debounce(onInput, 150));
+    const onInputLater = MKH.ui.debounce(onInput, 150);
+    element.addEventListener('input', (event) => onInputLater(event.target));
     element.addEventListener('change', onChange);
     MKH.cardview.bindArt(element);
     draw();

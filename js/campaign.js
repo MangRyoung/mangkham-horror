@@ -198,7 +198,7 @@ MKH.campaign = (function () {
       exportFile();
       return false;
     } else if (data.run === 'import') {
-      document.getElementById('runFile').click();
+      MKH.dom.byId('runFile').click();
       return false;
     } else if (run && data.party) {
       run.party = run.party.includes(data.party) ? run.party.filter((id) => id !== data.party) : run.party.concat(data.party);

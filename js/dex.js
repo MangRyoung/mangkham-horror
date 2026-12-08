@@ -1,7 +1,7 @@
 /* 카드 DB 탭: 플레이어 카드 · 조우 카드를 걸러 찾아본다. */
 MKH.dex = (function () {
   const { escape } = MKH.text;
-  const root = () => document.getElementById('tab-dex');
+  const root = () => MKH.dom.byId('tab-dex');
   const filter = { side: 'player', query: '', faction: '', type: '', level: '', cycle: '', shown: 0, open: '' };
   const TYPES = {
     player: ['investigator', 'asset', 'event', 'skill', 'treachery', 'enemy'],
@@ -103,7 +103,7 @@ MKH.dex = (function () {
   }
 
   function redrawList() {
-    document.getElementById('dexList').innerHTML = listHtml();
+    MKH.dom.byId('dexList').innerHTML = listHtml();
   }
 
   async function setSide(side) {
@@ -127,9 +127,9 @@ MKH.dex = (function () {
       setSide(data.side);
     } else if (data.code) {
       filter.open = data.code;
-      document.getElementById('dexView').innerHTML = viewHtml();
+      MKH.dom.byId('dexView').innerHTML = viewHtml();
       if (window.innerWidth < 860) {
-        document.getElementById('dexView').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        MKH.dom.byId('dexView').scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     } else if (data.more) {
       filter.shown = (filter.shown || MKH.config.listPage) + MKH.config.listPage;
