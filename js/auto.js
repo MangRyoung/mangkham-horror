@@ -23,10 +23,14 @@ MKH.auto = (function () {
       (found) => ({ op: 'startEnemies', code: found[1], count: found[2], places: found[3].split('|'), doom: Number(found[4] || 0) }),
     ],
     [
-      /^세팅: 장소 놓기 (\S+) @ (\d+),(\d+)$/,
+      /^세팅: 장소 놓기 (\S+) @ (\d+),(\d+)( 나머지 빼기)?$/,
       'step',
-      (found) => ({ op: 'place', codes: found[1].split('|'), row: Number(found[2]), col: Number(found[3]) }),
+      (found) => ({ op: 'place', codes: found[1].split('|'), row: Number(found[2]), col: Number(found[3]), dropRest: Boolean(found[4]) }),
     ],
+    [/^세팅: 조우 덱에 섞기 (\S+)$/, 'step', (found) => ({ op: 'intoDeck', codes: found[1].split('|') })],
+    [/^세팅: 조사자 단서 (\d+)$/, 'step', (found) => ({ op: 'seatClues', count: Number(found[1]) })],
+    [/^세팅: 승점 더미 (\S+)$/, 'step', (found) => ({ op: 'toVictory', codes: found[1].split('|') })],
+    [/^질문 (\S+): (.+) = (.+)$/, 'ask', (found) => ({ key: found[1], text: found[2], answers: found[3].split('|') })],
     [/^세팅: 장소 빼기 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropPlaces', count: Number(found[1]), codes: found[2].split('|') })],
     [
       /^세팅: 장소 밑에 조우 덱 (\d+)(?: \+ (\S+))? @ (\S+)$/,
@@ -56,7 +60,7 @@ MKH.auto = (function () {
     }
   }
 
-  function parse(line) {
+  function parsePlain(line) {
     for (const [pattern, kind, build] of SYNTAX) {
       const found = line.match(pattern);
       if (found) {
@@ -64,6 +68,12 @@ MKH.auto = (function () {
       }
     }
     return { kind: 'unknown', line };
+  }
+
+  /* 줄 앞의 「[질문=답] 」은 조건: 그 질문에 그 답을 골랐을 때만 하는 일이다. */
+  function parse(line) {
+    const found = line.match(/^\[(\S+?)=([^\]]+)\] (.+)$/);
+    return found ? Object.assign(parsePlain(found[3]), { line, when: { key: found[1], answer: found[2] } }) : parsePlain(line);
   }
 
   /* 카드(또는 시나리오 참조 카드)의 구문 줄: 기본 DB 의 것 + 커스텀 문서의 auto 칸. */
@@ -105,8 +115,15 @@ MKH.auto = (function () {
   }
 
   /* 시나리오의 세팅 동작들(「세팅: …」 · 「시작 적: …」 · 「알림: …」)을 적힌 차례대로. */
-  function setupSteps(referenceCode) {
-    return effects('scen', referenceCode, 'step');
+  /* 펴기 전에 묻는 것(기록지를 봐야 하는 갈림): [{ key, text, answers }] */
+  function questions(referenceCode) {
+    return effects('scen', referenceCode, 'ask');
+  }
+
+  /* answers = { 질문: 고른 답 } — 안 고른 질문은 첫 답으로 친다. 조건이 붙은 줄은 답이 맞을 때만 남긴다. */
+  function setupSteps(referenceCode, answers = {}) {
+    const chosen = (key) => answers[key] || (questions(referenceCode).find((ask) => ask.key === key) || { answers: [] }).answers[0];
+    return effects('scen', referenceCode, 'step').filter((step) => !step.when || chosen(step.when.key) === step.when.answer);
   }
 
   /* 수를 적는 꼴: 숫자, 「인원」, 「인원+1」, 「인원-1」. */
@@ -115,5 +132,5 @@ MKH.auto = (function () {
     return found ? investigators + Number(found[1] || 0) : Number(text) || 0;
   }
 
-  return { load, parse, linesOf, startingUses, has, elderSign, bag, tokenModifier, setupSteps, count, assets: () => db.assets };
+  return { load, parse, linesOf, startingUses, has, elderSign, bag, tokenModifier, questions, setupSteps, count, assets: () => db.assets };
 })();

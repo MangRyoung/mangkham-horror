@@ -9,7 +9,12 @@ MKH.roomdialogs = (function () {
   const cardOf = (code) => MKH.data.card(code) || { name: code, code };
   let current = null;
   /* 시나리오 펴기 창에서 고르는 중인 값. */
-  const setupPick = { query: '', ref: '', difficulty: 'standard', run: '', sheets: null };
+  const setupPick = { query: '', ref: '', edition: 'base', answers: {}, difficulty: 'standard', run: '', sheets: null };
+  /* 12-09 망령 「돌아온 시리즈로 하고 싶으면 돌아온으로 할 수 있게」: 「돌아온」 상자 자료가 있는 시나리오에서만 고르는 칸이 보인다. */
+  const EDITIONS = [
+    ['base', '본편'],
+    ['return', '돌아온 판'],
+  ];
   /* 시나리오 끝내기 창에서 적는 중인 값. */
   const finishPick = { run: '', xp: 0, resolution: '', notes: '' };
   /* 캠페인 기록지 창에서 보고 있는 것: 진행과 기록지 찾기 글. */
@@ -147,11 +152,28 @@ MKH.roomdialogs = (function () {
     return picks.join('') || '<span class="hint">세션 노트에 조사자를 고른 시트가 없어요.</span>';
   }
 
+  /* 구문 DB 의 「질문 …」 줄: 기록지를 봐야 하는 갈림을 펴기 전에 묻는다. 안 고르면 첫 답. */
+  function questionsHtml() {
+    const answerHtml = (ask, answer, index) => {
+      const on = (setupPick.answers[ask.key] || ask.answers[0]) === answer;
+      return `<button class="pick${on ? ' on' : ''}" data-do="setupAnswer" data-id="${escape(ask.key)}" data-by="${index}">${escape(answer)}</button>`;
+    };
+    return MKH.auto
+      .questions(setupPick.ref)
+      .map(
+        (ask) =>
+          `<small>${escape(ask.text)}</small><div class="chips">${ask.answers.map((answer, index) => answerHtml(ask, answer, index)).join('')}</div>`,
+      )
+      .join('');
+  }
+
   function setupHtml() {
     const runs = [['', '기본 주머니']].concat(MKH.store.list('campaigns').map((run) => [run.id, run.name + ' 의 주머니']));
     const body =
       `<input id="setupQuery" placeholder="시나리오 이름으로 찾기" value="${escape(setupPick.query)}" aria-label="시나리오 찾기">` +
       `<div class="scenlist">${scenarioListHtml()}</div>` +
+      (MKH.roomscene.hasReturn(setupPick.ref) ? '<small>판</small>' + MKH.ui.chips('setup-edition', EDITIONS, setupPick.edition) : '') +
+      questionsHtml() +
       '<small>난이도</small>' +
       MKH.ui.chips('setup-difficulty', rules().DIFFICULTIES, setupPick.difficulty) +
       '<small>혼돈 주머니</small>' +

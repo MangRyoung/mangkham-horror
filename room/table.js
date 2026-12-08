@@ -271,7 +271,7 @@ MKH.table = (function () {
   /* ── 시나리오 펴기 ── */
   function setupGo() {
     const pick = dialogs().setupPick;
-    const chosen = MKH.roomscene.pick(pick.ref);
+    const chosen = MKH.roomscene.pick(pick.ref, pick.edition, pick.answers);
     const sheets = MKH.store.list('sheets').filter((sheet) => (pick.sheets || []).includes(sheet.id));
     const made = rules().setup(Object.assign(chosen, { sheets, run: MKH.store.get('campaigns', pick.run), difficulty: pick.difficulty }));
     host().write(table(), made);
@@ -448,7 +448,12 @@ MKH.table = (function () {
     dialogClose: () => dialogs().close(),
     setupOpen: () => openDialog('setup'),
     setupRef: (data) => {
-      dialogs().setupPick.ref = data.id;
+      Object.assign(dialogs().setupPick, { ref: data.id, answers: {} });
+      openDialog('setup');
+    },
+    setupAnswer: (data) => {
+      const pick = dialogs().setupPick;
+      pick.answers[data.id] = MKH.auto.questions(pick.ref).find((ask) => ask.key === data.id).answers[Number(data.by)];
       openDialog('setup');
     },
     setupSheet: (data) => {
@@ -627,6 +632,7 @@ MKH.table = (function () {
   /* 창 안의 고르는 딱지(MKH.ui.chips 가 만든 data-…): [dataset 이름, 고른 값을 넣을 곳, 칸 이름, 다시 그릴 창] */
   const CHIPS = [
     ['setupDifficulty', () => dialogs().setupPick, 'difficulty', 'setup'],
+    ['setupEdition', () => dialogs().setupPick, 'edition', 'setup'],
     ['setupRun', () => dialogs().setupPick, 'run', 'setup'],
     ['finishRun', () => dialogs().finishPick, 'run', 'finish'],
     ['sheetRun', () => dialogs().sheetPick, 'run', 'logsheet'],
@@ -644,13 +650,15 @@ MKH.table = (function () {
   }
 
   /* 탁자가 없을 때도 되는 동작(펴기 창). */
-  const SETUP_ACTIONS = ['setupOpen', 'setupRef', 'setupSheet', 'setupGo', 'dialogClose'];
+  const SETUP_ACTIONS = ['setupOpen', 'setupRef', 'setupAnswer', 'setupSheet', 'setupGo', 'dialogClose'];
 
   function onClick(event) {
     if (onSheetInput(event)) {
       return;
     }
-    const target = event.target.closest('[data-do], [data-setup-difficulty], [data-setup-run], [data-finish-run], [data-sheet-run]');
+    const target = event.target.closest(
+      '[data-do], [data-setup-difficulty], [data-setup-edition], [data-setup-run], [data-finish-run], [data-sheet-run]',
+    );
     if (!target || target.disabled || onChip(target.dataset)) {
       return;
     }
