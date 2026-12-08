@@ -275,12 +275,26 @@ MKH.table = (function () {
     show();
   }
 
+  /* 12-09 시트의 초상 · 스탠딩 · 표정을 바꿔도 이미 앉은 조사자는 옛 그림 그대로였다(「다시 펴기」는 덱과 손까지 새로 편다) —
+     시트를 다시 받을 때 앉아 있는 조사자의 초상과 화자(스탠딩 · 표정)만 새 그림으로 맞춘다. 덱 · 손 · 수치는 건드리지 않는다. */
+  function refreshSeatArt() {
+    const seated = MKH.store.list('sheets').filter((sheet) => table().seats[sheet.id]);
+    const stale = seated.filter((sheet) => sheet.portrait && table().seats[sheet.id].portrait !== sheet.portrait);
+    if (stale.length) {
+      change((next) => stale.forEach((sheet) => (next.seats[sheet.id].portrait = sheet.portrait)));
+    }
+    if (seated.length) {
+      host().putSpeakers(seated);
+    }
+  }
+
   async function openSeatAdd() {
     await MKH.store.load();
+    refreshSeatArt();
     const items = MKH.store
       .list('sheets')
       .map((sheet) => [sheet.id, (sheet.name || cardOf(sheet.investigator).name) + (table().seats[sheet.id] ? ' (다시 펴기)' : '')]);
-    choose('조사자 불러오기', 'seatAdd', items, '세션 노트의 시트를 지금 다시 받았어요. 이미 앉은 조사자를 고르면 덱과 손을 새로 펴요.');
+    choose('조사자 불러오기', 'seatAdd', items, '세션 노트의 시트를 지금 다시 받았어요(앉아 있는 조사자의 그림도 새로 맞췄어요). 이미 앉은 조사자를 고르면 덱과 손을 새로 펴요.');
   }
 
   /* ── 시나리오 펴기 ── */

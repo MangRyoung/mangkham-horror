@@ -122,7 +122,7 @@ MKH.store = (function () {
     const made = await notes().put(
       'pc',
       sheet.id,
-      { name: sheet.name || '새 조사자', image: '', player: '', sub: '', order, log: [], mkh: sheet },
+      { name: sheet.name || '새 조사자', image: sheet.portrait || '', player: '', sub: '', order, log: [], mkh: sheet },
       'pub',
     );
     return made && notes().put('pcp', sheet.id, {}, 'pl:' + sheet.id);
@@ -136,7 +136,8 @@ MKH.store = (function () {
       if (job.doc) {
         pc.mkh = job.doc;
         pc.name = job.doc.name || pc.name;
-        pc.image = pc.image || job.doc.portrait || '';
+        /* 12-09: 초상을 바꿔도 자리 그림이 옛 그림으로 남았다 — 시트에 초상이 있으면 자리 그림도 그것으로 맞춘다. */
+        pc.image = job.doc.portrait || pc.image || '';
       } else {
         delete pc.mkh;
       }
