@@ -193,8 +193,23 @@ img.gi {
 }
 .threads {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+}
+/* 맨 윗줄 셋째 칸: 자주 여는 탁자 메뉴(room/view.js quickHtml). */
+.tpanel.quick {
+  background: linear-gradient(120deg, #2b2a1e, #1b1a14 70%);
+  align-items: flex-start;
+}
+.quickgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.quickgrid button {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tpanel {
   --cw: 150px;
@@ -250,6 +265,18 @@ img.gi {
     --cw: 76px;
     flex-direction: column;
     align-items: stretch;
+  }
+}
+/* 좁으면 주요사건 · 주요목적은 한 줄 그대로, 메뉴 칸만 그 아래 한 줄로 내린다. */
+@container (max-width: 900px) {
+  .threads {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tpanel.quick {
+    grid-column: 1 / -1;
+  }
+  .quickgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 .tmeter {
@@ -330,8 +357,10 @@ img.gi {
 .bpanel.enc {
   flex: 2 1 360px;
 }
+/* 12-09 망령 「혼돈 주머니는 아래 빈칸 저렇게 클 필요 없으니까 한 줄로」: 옆 칸 높이에 맞춰 늘어나지 않고 제 내용 높이만. */
 .bpanel.bag {
   flex: 1 1 240px;
+  align-self: flex-start;
 }
 .phaseline {
   display: flex;

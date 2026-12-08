@@ -207,9 +207,31 @@ MKH.tableview = (function () {
     );
   }
 
+  /* 12-09 망령 「탁자 메뉴는 중요한 거 많은데 … 주요사건 · 주요목적 옆에 메뉴 칸 UI 를 만들어 세 개를 한 줄로」 · 「자주 봐야 하는 것들은 따로 빼 둬」:
+     자주 여는 것(참조 카드 · 따로 둔 카드 · 승점 더미 · 기록지 · 조사자 · 끝내기)을 맨 윗줄 셋째 칸에 단추로 꺼내 둔다.
+     방 설정에 가까운 것(채팅 자리 · 대사창 · 효과음 · 움직임 · 탁자 치우기 · 다른 시나리오)은 「탁자 메뉴」에 그대로. 표 하나로 정한다: [동작, 글]. */
+  function quickItems(table) {
+    return [
+      ['referenceOpen', '시나리오 참조'],
+      ['asideOpen', '따로 둔 카드 ' + table.aside.length],
+      ['victoryOpen', '승점 더미 ' + table.victory.length],
+      ['sheetOpen', '캠페인 기록지'],
+      ['seatAddOpen', '조사자 · 그림 다시 받기'],
+      ['finishOpen', '시나리오 끝내기'],
+    ];
+  }
+
+  function quickHtml(table) {
+    const buttons = quickItems(table).map(([action, label]) => `<button class="ghost mini" data-do="${action}">${escape(label)}</button>`);
+    return (
+      `<div class="tpanel quick"><div class="tinfo"><small>${escape(table.name)}</small><div class="quickgrid">${buttons.join('')}</div>` +
+      '<div class="bar"><button class="ghost mini" data-do="tableMenu">탁자 메뉴 — 설정 · 그 밖</button></div></div></div>'
+    );
+  }
+
   function topHtml(table) {
     return (
-      `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}</div>` +
+      `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}${quickHtml(table)}</div>` +
       `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${pilesHtml(table)}${countersHtml(table)}${helpersHtml(table)}${bagHtml(table)}</div></section>`
     );
   }
