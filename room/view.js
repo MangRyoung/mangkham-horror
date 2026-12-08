@@ -553,7 +553,7 @@ MKH.tableview = (function () {
         : '';
     const classes = 'slotbox' + (items.length ? '' : ' empty') + (name === NO_SLOT ? ' free' : '');
     return (
-      `<div class="${classes}" data-drop="play"><div class="slothead"><small>${slotIcon(name)}${escape(name)}</small>${count}${adjust}</div>` +
+      `<div class="${classes}" data-drop="play" style="--n:${Math.max(1, limit, items.length)}"><div class="slothead"><small>${slotIcon(name)}${escape(name)}</small>${count}${adjust}</div>` +
       `<div class="cards">${cards}</div></div>`
     );
   }

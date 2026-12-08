@@ -1980,8 +1980,13 @@ img.gi {
   display: inline-flex;
   gap: 2px;
 }
+/* 슬롯 칸은 칸 수(--n — 칸 수와 놓인 카드 수 중 큰 쪽)만큼 옆으로 넓어지고 카드는 옆으로 놓인다 — 좁으면 칸들이 다음 줄로 넘어간다(슬롯에 장착을 다 시켜 놓고 본 것: 세로로 쌓이면 너무 길다). */
 .slotbox {
-  flex: 1 1 calc(var(--cw) + 22px);
+  flex: 0 1 auto;
+  min-width: min(100%, calc((var(--cw) + 8px) * var(--n, 1) + 10px));
+}
+.playarea {
+  align-items: flex-start;
 }
 .slotbox.free {
   flex: 1 1 100%;
