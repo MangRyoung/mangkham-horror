@@ -222,10 +222,12 @@ MKH.tablestate = (function () {
     });
   }
 
-  /* 주요사건 무작위: 적힌 주요사건 중 하나만 남기고 나머지는 뺀다. */
+  /* 주요사건 무작위: 적힌 주요사건 중 하나만, 그것들이 있던 첫 자리에 남기고 나머지는 뺀다. */
   function stepAgenda(table, step) {
     const keep = shuffle(step.codes.slice())[0];
-    table.agenda.codes = table.agenda.codes.filter((code) => code === keep || !step.codes.includes(code));
+    const first = table.agenda.codes.findIndex((code) => step.codes.includes(code));
+    table.agenda.codes = table.agenda.codes.filter((code) => !step.codes.includes(code));
+    table.agenda.codes.splice(Math.max(0, first), 0, keep);
   }
 
   /* 빼기 무작위: 따로 둔 카드 중 적힌 것에서 무작위 n장을 게임에서 뺀다. */

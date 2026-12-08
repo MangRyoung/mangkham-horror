@@ -334,6 +334,8 @@ def build_scenarios(downloads):
 
 # 손으로 더미를 적은 시나리오는 TTS 에서 읽은 더미 줄을 버린다(손으로 적은 것이 우선).
 PILE_PREFIX = '세팅: 더미'
+# 더미를 만드는 줄(뽑기 · 빼기 · 섞기 같은 더미 조작 줄은 아니다)
+MAKES_PILE = re.compile(r'^세팅: 더미 \S+( 둘 중 하나)?: ')
 # auto_manual.json 에 이 줄을 적으면 그 시나리오는 TTS 에서 읽은 더미 줄을 쓰지 않는다(구문 줄이 아니라 도구에게 하는 말).
 NO_PILES = '!더미'
 
@@ -361,7 +363,7 @@ def merge_manual(out):
                 continue
             kept = out[bucket].setdefault(code, [])
             kept[:] = [line for line in kept if not line.startswith(SCRIPT_PREFIX)]
-            if any(line == NO_PILES or line.split('] ')[-1].startswith(PILE_PREFIX) for line in lines):
+            if any(line == NO_PILES or MAKES_PILE.match(line.split('] ')[-1]) for line in lines):
                 kept[:] = [line for line in kept if not line.startswith(PILE_PREFIX)]
             kept += [line for line in lines if line not in kept and line != NO_PILES]
 
