@@ -299,7 +299,11 @@ img.gi {
   gap: 10px;
   --cw: 84px;
 }
+/* 12-09 망령 「조우덱이 화면 바깥으로 튀어 나갔잖아」(휴대폰): 공개한 카드가 여럿이면 칸이 그 폭만큼 늘어나 화면을 넘었다 —
+   칸은 줄 폭을 넘지 않고(min-width 0 · max-width 100%), 넘치는 카드는 공개 칸 안에서 옆으로 민다. */
 .bpanel {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -376,6 +380,7 @@ img.gi {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  min-width: 0;
 }
 .shownrow {
   flex: 1;
