@@ -116,6 +116,16 @@ def scenario_of(box, box_path, base):
     return reference, result
 
 
+# 12-09 「돌아온 …」 상자의 시나리오는 본편과 같은 참조 카드 번호를 달고 있어, 같은 열쇠에 적으면 본편 배치를 덮어썼다.
+# 「돌아온」 상자의 것은 열쇠 앞에 return: 을 붙여 따로 둔다(탁자의 「돌아온 판」이 이것을 편다).
+RETURN_FOLDER = 'Return to'
+RETURN_KEY = 'return:'
+
+
+def scenario_key(reference, path):
+    return (RETURN_KEY if RETURN_FOLDER in path else '') + reference
+
+
 def scan(root, folders, sheets):
     images, locations, scenarios = {}, {}, {}
     for folder in folders:
@@ -139,7 +149,7 @@ def scan(root, folders, sheets):
             elif notes.get('type') == 'ScenarioBox':
                 reference, scenario = scenario_of(obj, path, pack_base)
                 if reference:
-                    scenarios[reference] = scenario
+                    scenarios[scenario_key(reference, path)] = scenario
     return images, locations, scenarios
 
 

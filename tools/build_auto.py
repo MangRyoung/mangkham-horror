@@ -309,6 +309,11 @@ def box_paths(downloads):
     return sorted(paths, key=lambda path: ('Return to' in path or 'Returnto' in path, path))
 
 
+# 「돌아온 …」 상자의 시나리오는 본편과 참조 번호가 같다 — 열쇠 앞에 return: 을 붙여 따로 둔다(tools/build_sced.py 와 같은 약속).
+RETURN_FOLDER = 'Return to'
+RETURN_KEY = 'return:'
+
+
 def build_scenarios(downloads):
     scenarios = {}
     for path in box_paths(downloads):
@@ -321,8 +326,9 @@ def build_scenarios(downloads):
         reference, lines = scenario_box(downloads, path)
         if reference and not any(line.startswith('주머니') for line in lines):
             lines += inherited_selector(downloads, path)
-        if reference and lines and reference not in scenarios:
-            scenarios[reference] = lines
+        key = (RETURN_KEY if RETURN_FOLDER in path else '') + reference
+        if reference and lines and key not in scenarios:
+            scenarios[key] = lines
     return scenarios
 
 

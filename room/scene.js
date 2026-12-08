@@ -70,77 +70,24 @@ MKH.roomscene = (function () {
     };
   }
 
-  /* 12-09 「돌아온 …」 상자의 카드(번호 50 ~ 54 로 시작)가 SCED 배치 자료에 본편 시나리오와 섞여 있다.
-     본편을 펼 때는 같은 이름의 본편 카드로 바꾸고(이미 있으면 뺀다), 짝이 없는 것은 뺀다. 「돌아온 …」 시나리오를 펼 때는 그대로 둔다. */
+  /* 「돌아온 …」 상자의 카드는 번호가 50 ~ 54 로 시작한다. */
   const RETURN_BOXES = ['50', '51', '52', '53', '54'];
+  /* 12-09 망령 「돌아온 시리즈로 하고 싶으면 돌아온으로 할 수 있게」: 「돌아온」 상자의 배치 · 구문은 본편 참조 번호 앞에 return: 을 붙인 열쇠에 따로 있다
+     (tools/build_sced.py · build_auto.py). 처음에는 본편 열쇠에 섞여 들어가 본편 배치를 덮어썼었다. */
+  const RETURN_KEY = 'return:';
 
   function isReturn(code) {
     return RETURN_BOXES.includes(String(code).slice(0, 2));
   }
 
-  /* 「돌아온 …」 상자가 갈아 끼우는 조우 세트 → 본편의 세트. */
-  const RETURN_SETS = {
-    erratic_fear: 'striking_fear',
-    neurotic_fear: 'striking_fear',
-    creeping_cold: 'chilling_cold',
-    resurgent_evils: 'ancient_evils',
-    delusory_evils: 'ancient_evils',
-    secret_doors: 'locked_doors',
-    yog_sothoths_emissaries: 'hideous_abominations',
-    beyond_the_threshold: 'sorcery',
-    doomed_expedition: 'expedition',
-    maddening_delusions: 'delusions',
-    hasturs_envoys: 'hasturs_gift',
-    decaying_reality: 'decay',
-  };
-
-  /* 본편의 짝: 같은 종류에 이름이 같은 카드, 없으면(주요사건 · 주요목적) 같은 단계의 카드. */
-  function baseTwin(code, reference) {
-    const card = MKH.data.card(code) || {};
-    const own = MKH.data.state.encounter.filter((item) => item.encounter_code === reference.encounter_code && item.type_code === card.type_code);
-    const twin = own.find((item) => item.name_en === card.name_en) || own.find((item) => card.stage && item.stage === card.stage);
-    return twin ? twin.code : '';
+  function returnScene(referenceCode) {
+    return MKH.data.sceneOf(RETURN_KEY + referenceCode);
   }
 
-  /* 번호 목록에서 「돌아온」 카드를 본편 짝으로 바꾼다(차례는 그대로). 짝이 없거나 이미 목록에 있으면 뺀다. */
-  function baseCodes(codes, reference) {
-    const kept = [];
-    codes.forEach((code) => {
-      const base = isReturn(code) ? baseTwin(code, reference) : code;
-      if (base && !kept.includes(base) && (base === code || !codes.includes(base))) {
-        kept.push(base);
-      }
-    });
-    return kept;
+  function hasReturn(referenceCode) {
+    return Boolean(returnScene(referenceCode));
   }
 
-  /* 조우 덱 구성에서 「돌아온」 세트를 본편 세트로 갈아 끼운다. 그 시나리오만의 「돌아온」 카드는 뺀다. */
-  function baseEncounter(enc) {
-    const kept = Object.fromEntries(Object.entries(enc).filter(([code]) => !isReturn(code)));
-    const swapped = new Set(Object.keys(enc).map((code) => RETURN_SETS[(MKH.data.card(code) || {}).encounter_code]));
-    setCards(Array.from(swapped))
-      .filter((card) => ENCOUNTER_TYPES.includes(card.type_code))
-      .forEach((card) => (kept[card.code] = card.quantity || 1));
-    return kept;
-  }
-
-  function withoutReturn(scene, reference) {
-    const cellOf = (code) => scene.start.find(([other]) => other === code || (isReturn(other) && baseTwin(other, reference) === code));
-    const startCodes = baseCodes(
-      scene.start.map(([code]) => code),
-      reference,
-    );
-    return {
-      enc: baseEncounter(scene.enc),
-      agenda: baseCodes(scene.agenda, reference),
-      act: baseCodes(scene.act, reference),
-      aside: scene.aside.filter((code) => !isReturn(code)),
-      start: startCodes.map((code) => [code, cellOf(code)[1], cellOf(code)[2]]),
-    };
-  }
-
-  /* ── 「돌아온 …」 판으로 펴기 (12-09 망령 「돌아온 시리즈로 하고 싶으면 돌아온으로 할 수 있게」) ──
-     SCED 배치 자료는 본편과 「돌아온」이 한데 섞인 것이라, 거르지 않고 그대로 펴면 「돌아온」 판이 된다. */
   function sceneCodes(scene) {
     return Object.keys(scene.enc).concat(
       scene.aside,
@@ -150,16 +97,10 @@ MKH.roomscene = (function () {
     );
   }
 
-  /* 그 시나리오의 「돌아온」 참조 카드(배치 자료에 섞여 있을 때만). 없으면 null. */
+  /* 그 시나리오의 「돌아온」 참조 카드. 없으면 null. */
   function returnReference(referenceCode) {
-    const scene = MKH.data.sceneOf(referenceCode);
-    const code = scene && scene.aside.find((item) => isReturn(item) && (MKH.data.card(item) || {}).type_code === 'scenario');
+    const code = returnScene(referenceCode).aside.find((item) => isReturn(item) && (MKH.data.card(item) || {}).type_code === 'scenario');
     return code ? MKH.data.card(code) : null;
-  }
-
-  function hasReturn(referenceCode) {
-    const scene = MKH.data.sceneOf(referenceCode);
-    return Boolean(scene) && !isReturn(referenceCode) && sceneCodes(scene).some(isReturn);
   }
 
   /* 본편의 세팅 구문에 적힌 카드 번호 옆에, 이름이 같은 「돌아온」 판본을 보탠다(장소 판본 고르기에 같이 들어가게). */
@@ -176,15 +117,20 @@ MKH.roomscene = (function () {
     return widened;
   }
 
-  /* 「돌아온」 판의 세팅: 그 참조 카드에 적어 둔 구문이 있으면 그것을, 없으면 본편 구문에 「돌아온」 판본을 보태서. */
+  function isPileStep(step) {
+    return step.op.startsWith('pile');
+  }
+
+  /* 「돌아온」 판의 세팅: 본편 구문에 「돌아온」 판본을 보탠 것. 더미는(본편이 더미를 쓰는 시나리오면) 「돌아온」 상자의 더미로 갈아 끼운다. */
   function returnSteps(reference, scene, answers) {
-    const twin = returnReference(reference.code);
-    const own = twin ? MKH.auto.setupSteps(twin.code, answers) : [];
-    return own.length ? own : MKH.auto.setupSteps(reference.code, answers).map((step) => withReturnTwins(step, scene));
+    const base = MKH.auto.setupSteps(reference.code, answers);
+    const piles = MKH.auto.setupSteps(RETURN_KEY + reference.code, answers).filter(isPileStep);
+    const own = base.some(isPileStep) && piles.length ? base.filter((step) => !isPileStep(step)).concat(piles) : base;
+    return own.map((step) => withReturnTwins(step, scene));
   }
 
   function returnPick(reference, answers) {
-    const scene = MKH.data.sceneOf(reference.code);
+    const scene = returnScene(reference.code);
     const twin = returnReference(reference.code);
     const name = twin ? twin.name : '돌아온 ' + reference.name;
     return { id: reference.code, name, reference, scene, steps: returnSteps(reference, scene, answers) };
@@ -193,7 +139,7 @@ MKH.roomscene = (function () {
   function officialPick(reference, answers) {
     const own = MKH.data.state.encounter.filter((card) => card.encounter_code === reference.encounter_code && !card.hidden);
     const shared = setCards((MKH.store.get('scenarios', reference.code) || {}).sets || []);
-    const scene = hasLayout(reference) ? withoutReturn(MKH.data.sceneOf(reference.code), reference) : sceneFromCards(own, shared);
+    const scene = hasLayout(reference) ? MKH.data.sceneOf(reference.code) : sceneFromCards(own, shared);
     return { id: reference.code, name: reference.name, reference, scene, steps: MKH.auto.setupSteps(reference.code, answers) };
   }
 
