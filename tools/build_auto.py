@@ -37,13 +37,18 @@ USE_TYPES = {
 # 카드 메타자료의 참 / 거짓 칸 → 구문 줄
 # 「더미」가 되는 TTS 덱: 오브젝트 종류, 건너뛸 이름(조우 덱 · 주요사건 · 주요목적 · 준비 안내), 이름 → 한국어
 DECK_OBJECTS = ('Deck', 'DeckCustom')
-PILE_SKIP = re.compile(r'encounter|agenda|act deck|setup|addition|helper|instruction|choose', re.I)
+PILE_SKIP = re.compile(r'encounter|agenda|^act\b|act deck|setup|addition|helper|instruction|choose|story|resolute|portrait|bonded|token|randomizer|set aside', re.I)
+PILE_MIN_KINDS = 3
 PILE_NAMES = {
     'exploration deck': '탐사', 'catacombs deck': '지하묘지', 'cultist deck': '사교도', 'unknown places deck': '미지의_장소',
     'leads deck': '단서_추적', 'otherworld deck': '이계', 'prisoner deck': '죄수', 'possibilities deck': '가능성',
     'deck of possibilities': '가능성', 'scanning deck': '탐지',
     'tidal tunnel deck': '조수_터널', 'caverns deck': '동굴', 'woods deck': '숲', 'summit deck': '정상', 'enemy deck': '적',
     'scenario deck': '시나리오', 'reel deck': '필름', 'cthulhu deck': '크툴루',
+    'tidal tunnels': '조수_터널', 'the cosmos': '우주', 'bystanders': '손님', 'heretics': '이단자', 'train cars': '객차', 'engine cars': '기관차',
+    'arkham woods': '아컴_숲', 'residents': '주민', 'suspects': '용의자', 'guests': '손님', 'catacombs': '지하묘지', 'locations': '장소',
+    'otherworld locations': '이계_장소', 'ruins of carcosa': '카르코사의_폐허', 'bleak plains': '황량한_평원', 'depths of demhe': '뎀헤의_심연',
+    'monsters': '괴물', 'ground floor': '1층', 'second floor': '2층', 'third floor': '3층',
 }
 # 봉인 카드 스크립트의 토큰 이름 → 우리 토큰 열쇠
 SEAL_TOKENS = {
@@ -235,11 +240,28 @@ def deck_cards(obj, json_path):
 def pile_line(obj, json_path):
     """이름 붙은 덱(조우 덱 · 주요사건 · 주요목적 말고)은 탁자의 「더미」가 된다: 「세팅: 더미 <이름>: <카드들>」. 아니면 빈 글."""
     nickname = (obj.get('Nickname') or '').strip()
-    if obj.get('Name') not in DECK_OBJECTS or 'deck' not in nickname.lower() or PILE_SKIP.search(nickname):
+    if obj.get('Name') not in DECK_OBJECTS or not nickname or PILE_SKIP.search(nickname):
         return ''
     codes = deck_cards(obj, json_path)
+    # 같은 카드 여러 장(따로 둔 약점 · 재앙 사본)이나 두 장짜리 묶음(장소 판본 쌍)은 더미가 아니다.
+    if len(set(codes)) < PILE_MIN_KINDS:
+        return ''
     name = PILE_NAMES.get(nickname.lower(), nickname.replace(' ', '_'))
     return '세팅: 더미 %s: %s' % (name, '|'.join(codes)) if codes else ''
+
+
+def number_piles(lines):
+    """한 시나리오에 같은 이름의 더미가 둘 이상이면 뒤의 것에 _2, _3 … 을 붙인다(서로 다른 덱이 한 더미로 합쳐지지 않게)."""
+    seen = {}
+    out = []
+    for line in lines:
+        found = re.match(r'^(세팅: 더미 )(\S+)(: .+)$', line)
+        if found:
+            seen[found.group(2)] = seen.get(found.group(2), 0) + 1
+            count = seen[found.group(2)]
+            line = found.group(1) + found.group(2) + ('_%d' % count if count > 1 else '') + found.group(3)
+        out.append(line)
+    return out
 
 
 def scenario_box(downloads, box_path):
@@ -262,7 +284,7 @@ def scenario_box(downloads, box_path):
     for line in lines:
         if line not in unique:
             unique.append(line)
-    return reference, unique
+    return reference, number_piles(unique)
 
 
 def inherited_selector(downloads, box_path):
@@ -306,6 +328,8 @@ def build_scenarios(downloads):
 
 # 손으로 더미를 적은 시나리오는 TTS 에서 읽은 더미 줄을 버린다(손으로 적은 것이 우선).
 PILE_PREFIX = '세팅: 더미'
+# auto_manual.json 에 이 줄을 적으면 그 시나리오는 TTS 에서 읽은 더미 줄을 쓰지 않는다(구문 줄이 아니라 도구에게 하는 말).
+NO_PILES = '!더미'
 
 
 # auto_manual.json 에서 「@스크립트 이름」 열쇠는 그 스크립트가 달린 카드 모두에 적는다(「스크립트: 이름」 줄을 그 줄들로 바꾼다).
@@ -331,9 +355,9 @@ def merge_manual(out):
                 continue
             kept = out[bucket].setdefault(code, [])
             kept[:] = [line for line in kept if not line.startswith(SCRIPT_PREFIX)]
-            if any(line.split('] ')[-1].startswith(PILE_PREFIX) for line in lines):
+            if any(line == NO_PILES or line.split('] ')[-1].startswith(PILE_PREFIX) for line in lines):
                 kept[:] = [line for line in kept if not line.startswith(PILE_PREFIX)]
-            kept += [line for line in lines if line not in kept]
+            kept += [line for line in lines if line not in kept and line != NO_PILES]
 
 
 def main():

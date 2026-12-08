@@ -154,8 +154,14 @@ MKH.tableview = (function () {
     if (!piles.length) {
       return '';
     }
-    const backs = piles.map((pile) => backHtml(pile.name, pile.codes.length, 'pileMenu', pile.name)).join('');
+    const backs = piles.map((pile) => backHtml(pile.name.replace(/_/g, ' '), pile.codes.length, 'pileMenu', pile.name)).join('');
     return `<div class="bpanel"><div class="bhead"><b>더미</b></div><div class="piles">${backs}</div></div>`;
+  }
+
+  /* 시나리오가 둔 수치 칸들(깊이 · 경보 단계 …). 없으면 칸도 없다. */
+  function countersHtml(table) {
+    const rows = (table.counters || []).map((item, index) => counter('tableCounter', item.value, item.name.replace(/_/g, ' '), 0, String(index)));
+    return rows.length ? `<div class="bpanel"><div class="bhead"><b>수치</b></div><div class="bar">${rows.join('')}</div></div>` : '';
   }
 
   /* 주머니에 든 토큰을 종류별로 세어 보여 준다. */
@@ -180,7 +186,7 @@ MKH.tableview = (function () {
   function topHtml(table) {
     return (
       `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}</div>` +
-      `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${pilesHtml(table)}${bagHtml(table)}</div></section>`
+      `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${pilesHtml(table)}${countersHtml(table)}${bagHtml(table)}</div></section>`
     );
   }
 

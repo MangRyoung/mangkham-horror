@@ -4,7 +4,7 @@
    12-09 망령 「판정 굴리기, 커밋, 업킵 처리, 전투 등등 어느 정도는 자동화하되 손으로도 할 수 있게」: 모든 수치는 화면에서 손으로도 고친다.
    탁자 하나의 모양(웹툴 방의 battle.mkh 에 그대로 담긴다):
      { name, scen(시나리오 — 진행 기록의 열쇠), ref(참조 카드), difficulty, round, phase, seq, bag[], drawn[],
-       agenda{codes,at,doom}, act{codes,at}, enc{deck,discard,shown}, aside[], piles[{name,codes}]?, victory[],
+       agenda{codes,at,doom}, act{codes,at}, enc{deck,discard,shown}, aside[], piles[{name,codes}]?, counters[{name,value}]?, victory[],
        places[{uid,code,row,col,revealed,clues,doom,under?}], enemies[{uid,code,damage,exhausted,at,engaged,doom?,clues?}],
        seats{<자리>:{id,code,name,portrait,deck,hand,discard,play,threat,resources,damage,horror,clues,actions,at,done}}, order[], active, test, log[] } */
 MKH.tablestate = (function () {
@@ -160,6 +160,19 @@ MKH.tablestate = (function () {
     return index >= 0;
   }
 
+  /* 어디에 있든 꺼낸다: 따로 둔 카드 → 조우 덱 → 주요목적 · 주요사건 줄. */
+  function takeAnywhere(table, code) {
+    return takeAside(table, code) || takeFromDeck(table, code) || THREADS.some((thread) => takeFromThread(table, thread, code));
+  }
+
+  function takeFromThread(table, thread, code) {
+    const index = table[thread].codes.indexOf(code);
+    if (index >= 0) {
+      table[thread].codes.splice(index, 1);
+    }
+    return index >= 0;
+  }
+
   function placesWith(table, codes) {
     return table.places.filter((place) => codes.includes(place.code));
   }
@@ -267,8 +280,47 @@ MKH.tablestate = (function () {
 
   /* 더미 만들기: 적힌 카드를 따로 둔 카드(없으면 조우 덱)에서 꺼내 쌓는다(「차례대로」가 없으면 섞는다). */
   function stepPile(table, step) {
-    const taken = step.codes.filter((code) => takeAside(table, code) || takeFromDeck(table, code));
+    const taken = step.codes.filter((code) => takeAnywhere(table, code));
     pileOf(table, step.name).push(...(step.ordered ? taken : shuffle(taken)));
+  }
+
+  /* 둘 중 하나: 적힌 두 묶음 중 하나를 무작위로 골라 적힌 차례대로 쌓는다(안 고른 묶음에만 있는 카드는 게임에서 뺀다). */
+  function stepPileEither(table, step) {
+    const chosen = shuffle(step.lists.slice())[0];
+    step.lists.flat().forEach((code) => takeAnywhere(table, code));
+    pileOf(table, step.name).push(...chosen);
+  }
+
+  function stepPileMove(table, step) {
+    pileOf(table, step.to).push(...pileOf(table, step.name).splice(0, step.count));
+  }
+
+  /* 장소 거두기: 판에 놓인 그 장소를 따로 둔 카드로 되돌린다. */
+  function stepPickUp(table, step) {
+    placesWith(table, step.codes).forEach((place) => table.aside.push(place.code));
+    table.places = table.places.filter((place) => !step.codes.includes(place.code));
+  }
+
+  /* 장소 섞어 놓기: 적힌 장소를 섞어 적힌 칸들에 차례로 한 곳씩 놓는다(칸보다 많으면 남은 것은 따로 둔 카드에). */
+  function stepScatter(table, step) {
+    const codes = shuffle(step.codes.slice());
+    step.cells.forEach(([row, col]) => {
+      const code = codes.shift();
+      if (code && takeAside(table, code)) {
+        table.places.push(newPlace(table, code, row, col));
+      }
+    });
+  }
+
+  /* 주요목적 · 주요사건 남기기: 적힌 것만 그 줄에 남긴다(따로 둔 카드에 있으면 꺼내 온다). */
+  function stepKeepThread(table, step) {
+    step.codes.forEach((code) => takeAside(table, code));
+    table[step.thread].codes = step.codes.slice();
+  }
+
+  /* 수치: 탁자에 이름 붙은 수치 칸을 둔다(깊이 · 경보 단계 …). table.counters = [{ name, value }] */
+  function stepCounter(table, step) {
+    table.counters = (table.counters || []).concat({ name: step.name, value: step.value });
   }
 
   /* 더미 밑 n장과 섞기: 더미의 맨 밑 n장에 적힌 카드를 섞어 다시 맨 밑에 둔다. */
@@ -341,6 +393,13 @@ MKH.tablestate = (function () {
     dropAside: stepDropAside,
     startEnemies: stepStartEnemies,
     notice: stepNotice,
+    pileEither: stepPileEither,
+    pileMove: stepPileMove,
+    pileShuffle: (table, step) => shufflePile(table, step.name),
+    pickUp: stepPickUp,
+    scatter: stepScatter,
+    keepThread: stepKeepThread,
+    counter: stepCounter,
     pile: stepPile,
     pileBottom: stepPileBottom,
     pilePlace: stepPilePlace,

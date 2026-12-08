@@ -534,6 +534,7 @@ MKH.table = (function () {
     encounterAll: () => change((next) => rules().drawEncounterForAll(next) || says().shown(next)),
     shownCard: (data) => openShownCard(Number(data.id)),
     shownThreat: () => change((next) => rules().shownToThreat(next, ui.focus.index)),
+    tableCounter: (data) => change((next) => (next.counters[Number(data.id)].value += Number(data.by))),
     pileMenu: (data) => {
       ui.focus = { pile: data.id };
       choose('더미 「' + data.id + '」', 'pileDo', [
