@@ -72,7 +72,7 @@ MKH.room = (function () {
     MKH.dom.mount(shadow);
     await Promise.all([MKH.data.loadBase(), MKH.data.loadEncounter(), MKH.store.load(), MKH.teamtr.load(), MKH.auto.load()]);
     MKH.table.init();
-    MKH.roomlog.init(versioned('css/roomlog.css'));
+    MKH.roomlog.init(versioned('css/roomlog.css'), versioned('fonts/arkham-icons.woff'));
     window.OM_APP.renderLog();
     shadow.getElementById('mkhLoading').remove();
     ready = true;

@@ -85,18 +85,16 @@ MKH.roomlog = (function () {
     }
   }
 
-  /* 문서 머리에 거는 것: 채팅 카드 스타일과, 기호 글꼴(shadow root 안의 @font-face 는 듣지 않아 문서에 건다). */
-  function init(styleUrl) {
+  /* 문서 머리에 거는 것: 채팅 카드 스타일과, 기호 글꼴(shadow root 안의 @font-face 는 듣지 않아 문서에 건다).
+     글꼴은 ArkhamDB 의 기호 글꼴(fonts/arkham-icons.woff) — TTS 모드에 든 같은 글꼴은 TTS 전용 묶음이라 웹에서 못 읽는다. */
+  function init(styleUrl, fontUrl) {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = styleUrl;
     document.head.appendChild(link);
-    const font = MKH.auto.assets().iconFont;
-    if (font) {
-      const style = document.createElement('style');
-      style.textContent = `@font-face{font-family:'ArkhamIcons';src:url('${font}');font-display:block}`;
-      document.head.appendChild(style);
-    }
+    const style = document.createElement('style');
+    style.textContent = `@font-face{font-family:'ArkhamIcons';src:url('${fontUrl}') format('woff');font-display:block}`;
+    document.head.appendChild(style);
     document.addEventListener('click', onClick);
   }
 

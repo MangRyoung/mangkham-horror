@@ -6,7 +6,7 @@ SCED 코드를 옮기지 않는다 — 카드 · 시나리오에 달린 **자료
 스크립트가 달린 카드 · 시나리오 도우미는 무엇이 있는지만 「스크립트」 줄로 적어 둔다(아직 손으로 하는 것의 목록).
 
 만드는 것:
-  assets  탁자가 쓰는 그림 · 글꼴 주소(혼돈 토큰 · 피해 · 공포 · 자원 · 단서 · 파멸 · 행동 · 기호 글꼴)
+  assets  탁자가 쓰는 그림 주소(혼돈 토큰 · 피해 · 공포 · 자원 · 단서 · 파멸 · 행동)
   cards   카드 번호 → 구문 줄들
   scen    시나리오 참조 카드 번호 → 구문 줄들
 구문 줄의 꼴은 js/auto.js 의 표(SYNTAX)가 정한다. 여기서 쓰는 꼴을 바꾸면 그 표도 같이 고친다.
@@ -91,7 +91,7 @@ def build_assets(sced):
     ui = {item['Name']: item['URL'] for item in load(os.path.join(sced, 'modsettings', 'CustomUIAssets.json'))}
     clue = token_image(sced, 'ClueDoom')
     assets = {name: token_image(sced, source).get('ImageURL', '') for name, source in TOKEN_IMAGES.items()}
-    assets.update({'clue': clue.get('ImageURL', ''), 'doom': clue.get('ImageSecondaryURL', ''), 'iconFont': ui.get('font_arkhamicons', '')})
+    assets.update({'clue': clue.get('ImageURL', ''), 'doom': clue.get('ImageSecondaryURL', '')})
     assets['chaos'] = {ours: ui[theirs] for theirs, ours in CHAOS_ASSETS.items() if theirs in ui}
     return assets
 
