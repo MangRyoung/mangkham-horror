@@ -283,6 +283,47 @@ MKH.table = (function () {
     pick.sheets = pick.sheets.includes(id) ? pick.sheets.filter((item) => item !== id) : pick.sheets.concat(id);
   }
 
+  /* ── 캠페인 기록지 ── */
+  const SHEET_SAVE_WAIT = 1200;
+  let sheetTimer = 0;
+
+  async function openSheet() {
+    ui.opened = true;
+    await Promise.all([MKH.logsheet.load(), MKH.store.load()]);
+    openDialog('logsheet');
+  }
+
+  function saveRun(run) {
+    MKH.store.putRun(run).catch((error) => MKH.app.status('기록지를 저장하지 못했어요: ' + error.message));
+  }
+
+  /* 보고 있는 진행 문서를 고쳐 바로 올리고 창을 다시 그린다(기록지 고르기 · 바꾸기). */
+  function editRun(edit) {
+    const run = MKH.store.get('campaigns', dialogs().sheetPick.run);
+    edit(run);
+    saveRun(run);
+    openDialog('logsheet');
+  }
+
+  /* 기록지의 칸을 누르거나 적었을 때: 값만 고쳐 두고 잠깐 모았다가 올린다. 글 칸은 적던 것이 끊기지 않게 창을 다시 그리지 않는다. */
+  function onSheetInput(event) {
+    const data = event.target.dataset || {};
+    const run = data.ls && MKH.store.get('campaigns', dialogs().sheetPick.run);
+    const isText = data.ls === 't';
+    if (!run || (event.type === 'click') === isText) {
+      return false;
+    }
+    run.sheets = run.sheets || {};
+    run.sheets[run.sheet] = run.sheets[run.sheet] || {};
+    MKH.logsheet.apply(run.sheets[run.sheet], event.target);
+    clearTimeout(sheetTimer);
+    sheetTimer = setTimeout(() => saveRun(run), SHEET_SAVE_WAIT);
+    if (!isText) {
+      dialogs().open('logsheet');
+    }
+    return true;
+  }
+
   /* ── 시나리오 끝내기 ── */
   function openFinish() {
     Object.assign(dialogs().finishPick, { xp: rules().victoryPoints(table()), resolution: '', notes: '' });
@@ -419,6 +460,9 @@ MKH.table = (function () {
     victoryOpen: () => openPile('승점 더미', table().victory),
     referenceOpen: () => openDialog('zoom', { code: table().ref }),
     finishOpen: openFinish,
+    sheetOpen: openSheet,
+    sheetPickLog: (data) => editRun((run) => (run.sheet = data.id)),
+    sheetChange: () => editRun((run) => (run.sheet = '')),
     finishXp: (data) => {
       dialogs().finishPick.xp = step(dialogs().finishPick.xp, data.by);
       openDialog('finish', { table: table() });
@@ -566,6 +610,7 @@ MKH.table = (function () {
     ['setupDifficulty', () => dialogs().setupPick, 'difficulty', 'setup'],
     ['setupRun', () => dialogs().setupPick, 'run', 'setup'],
     ['finishRun', () => dialogs().finishPick, 'run', 'finish'],
+    ['sheetRun', () => dialogs().sheetPick, 'run', 'logsheet'],
   ];
 
   function onChip(data) {
@@ -583,7 +628,10 @@ MKH.table = (function () {
   const SETUP_ACTIONS = ['setupOpen', 'setupRef', 'setupSheet', 'setupGo', 'dialogClose'];
 
   function onClick(event) {
-    const target = event.target.closest('[data-do], [data-setup-difficulty], [data-setup-run], [data-finish-run]');
+    if (onSheetInput(event)) {
+      return;
+    }
+    const target = event.target.closest('[data-do], [data-setup-difficulty], [data-setup-run], [data-finish-run], [data-sheet-run]');
     if (!target || target.disabled || onChip(target.dataset)) {
       return;
     }
@@ -601,7 +649,11 @@ MKH.table = (function () {
   }
 
   function onInput(event) {
-    if (event.target.id === 'setupQuery') {
+    if (event.target.id === 'sheetQuery') {
+      dialogs().filterSheets(event.target.value);
+    } else if (onSheetInput(event)) {
+      return;
+    } else if (event.target.id === 'setupQuery') {
       dialogs().filterScenarios(event.target.value);
     } else if (event.target.id === 'finishResolution') {
       dialogs().finishPick.resolution = event.target.value;

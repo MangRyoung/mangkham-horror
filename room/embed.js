@@ -21,6 +21,7 @@ MKH.room = (function () {
     'js/cardview.js',
     'js/locmap.js',
     'js/campaign.js',
+    'js/logsheet.js',
     'room/state.js',
     'room/scene.js',
     'room/says.js',

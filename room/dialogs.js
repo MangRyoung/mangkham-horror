@@ -12,6 +12,8 @@ MKH.roomdialogs = (function () {
   const setupPick = { query: '', ref: '', difficulty: 'standard', run: '', sheets: null };
   /* 시나리오 끝내기 창에서 적는 중인 값. */
   const finishPick = { run: '', xp: 0, resolution: '', notes: '' };
+  /* 캠페인 기록지 창에서 보고 있는 것: 진행과 기록지 찾기 글. */
+  const sheetPick = { run: '', query: '' };
 
   /* 단추 하나. primary = 채운 단추, tone = 색 갈래(kill: 쓰러뜨림). */
   function button(action, label, { id = '', primary = false, by = '', tone = '' } = {}) {
@@ -107,6 +109,7 @@ MKH.roomdialogs = (function () {
       button('victoryOpen', '승점 더미 ' + table.victory.length + '장') +
       button('referenceOpen', '시나리오 참조 카드') +
       button('finishOpen', '시나리오 끝내기 — 진행에 기록') +
+      button('sheetOpen', '캠페인 기록지') +
       button('seatAddOpen', '조사자 불러오기 · 다시 받기') +
       button('seatRemoveOpen', '조사자 내리기') +
       button('setupOpen', '다른 시나리오 펴기') +
@@ -183,7 +186,50 @@ MKH.roomdialogs = (function () {
     return frame('시나리오 끝내기', body);
   }
 
+  /* ── 캠페인 기록지: 진행마다 기록지 하나를 골라 두고(run.sheet), 그림 위의 칸에 적는다(js/logsheet.js) ── */
+  function sheetChoicesHtml() {
+    const found = MKH.logsheet.list().filter((log) => log.name.toLowerCase().includes(sheetPick.query.toLowerCase()));
+    return found.map((log) => `<button class="pick" data-do="sheetPickLog" data-id="${escape(log.id)}">${escape(log.name)}</button>`).join('');
+  }
+
+  function sheetHtmlOf(run) {
+    const log = MKH.logsheet.get(run.sheet);
+    if (!log) {
+      return (
+        '<p class="hint">이 진행에 쓸 기록지를 골라 주세요. 이름은 TTS 모드의 것이라 영어예요.</p>' +
+        `<input id="sheetQuery" placeholder="캠페인 이름으로 찾기 (예: Zealot, Dunwich)" value="${escape(sheetPick.query)}" aria-label="기록지 찾기">` +
+        `<div class="chips sheetlist">${sheetChoicesHtml()}</div>`
+      );
+    }
+    const values = (run.sheets || {})[log.id] || {};
+    return (
+      `<div class="bar"><b>${escape(log.name)}</b><span class="sp"></span><button class="ghost mini" data-do="sheetChange">다른 기록지로</button></div>` +
+      MKH.logsheet.html(log, values)
+    );
+  }
+
+  function logsheetHtml() {
+    const runs = MKH.store.list('campaigns');
+    if (!runs.length) {
+      return frame('캠페인 기록지', `<p class="hint">${NO_RUN_HINT}</p>`);
+    }
+    sheetPick.run = runs.some((run) => run.id === sheetPick.run) ? sheetPick.run : runs[0].id;
+    const runChips = MKH.ui.chips(
+      'sheet-run',
+      runs.map((run) => [run.id, run.name]),
+      sheetPick.run,
+    );
+    return frame('캠페인 기록지', `<small>진행</small>${runChips}${sheetHtmlOf(MKH.store.get('campaigns', sheetPick.run))}`);
+  }
+
+  /* 기록지 찾기 칸에 적는 동안: 목록만 다시 그린다. */
+  function filterSheets(query) {
+    sheetPick.query = query;
+    box().querySelector('.sheetlist').innerHTML = sheetChoicesHtml();
+  }
+
   const KINDS = {
+    logsheet: logsheetHtml,
     zoom: zoomHtml,
     sheet: sheetHtml,
     pile: pileHtml,
@@ -200,6 +246,7 @@ MKH.roomdialogs = (function () {
 
   function open(kind, args = {}) {
     current = { kind, args };
+    box().classList.toggle('wide', kind === 'logsheet');
     draw();
     if (!box().open) {
       box().showModal();
@@ -231,5 +278,5 @@ MKH.roomdialogs = (function () {
     return Boolean(current);
   }
 
-  return { open, close, refresh, isOpen, filterScenarios, setupPick, finishPick };
+  return { open, close, refresh, isOpen, filterScenarios, filterSheets, setupPick, finishPick, sheetPick };
 })();
