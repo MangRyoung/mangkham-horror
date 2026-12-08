@@ -80,9 +80,31 @@ MKH.tablestate = (function () {
     return taken;
   }
 
+  /* 12-09 ArkhamDB 에서 가져온 덱에는 「무작위 기본 약점」(01000) 자리 카드가 그대로 들어 있다 — 앉을 때 진짜 기본 약점 하나로 바꾼다.
+     조건이 붙은 약점(여럿이서만 · 캠페인 전용 등 restrictions)과 이미 덱에 있는 약점은 뽑지 않는다. 고르고 싶으면 시트에서 그 카드로 바꿔 두면 된다. */
+  const RANDOM_WEAKNESS = '01000';
+
+  function drawWeakness(deck) {
+    const pool = MKH.data
+      .deckPool()
+      .filter((card) => card.subtype_code === 'basicweakness' && card.code !== RANDOM_WEAKNESS && !card.restrictions && !deck.includes(card.code));
+    return pool.length ? shuffle(pool)[0].code : RANDOM_WEAKNESS;
+  }
+
+  function withWeaknesses(table, sheet, codes) {
+    return codes.map((code) => {
+      if (code !== RANDOM_WEAKNESS) {
+        return code;
+      }
+      const drawn = drawWeakness(codes);
+      log(table, (sheet.name || '조사자') + ': 무작위 기본 약점으로 「' + nameOf(drawn) + '」을(를) 덱에 넣었어요.');
+      return drawn;
+    });
+  }
+
   function newSeat(table, sheet) {
     const investigator = MKH.data.card(sheet.investigator);
-    const deck = shuffle(expand(sheet.deck));
+    const deck = shuffle(withWeaknesses(table, sheet, expand(sheet.deck)));
     const inPlay = takeStarters(deck, ['permanent', 'startsInPlay']).map((code) => playItem(table, code));
     const inHand = takeStarters(deck, ['startsInHand']);
     return {
