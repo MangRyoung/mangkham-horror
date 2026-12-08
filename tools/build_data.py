@@ -79,6 +79,16 @@ def named_table(root, name):
     return table
 
 
+def latest_taboo(root):
+    """가장 새 금기 목록 하나만 싣는다. 카드 번호 → 바뀌는 칸(경험치 증감 · 글 · 장수 제한)."""
+    newest = sorted(load(os.path.join(root, 'taboos.json')), key=lambda row: row['date_start'])[-1]
+    cards = newest['cards'] if isinstance(newest['cards'], list) else json.loads(newest['cards'])
+    kept = {}
+    for entry in cards:
+        kept[entry['code']] = {key: entry[key] for key in ('xp', 'text', 'deck_limit', 'exceptional') if key in entry}
+    return {'code': newest['code'], 'date': newest['date_start'], 'cards': kept}
+
+
 def dump(path, value):
     with open(path, 'w', encoding='utf-8') as handle:
         json.dump(value, handle, ensure_ascii=False, separators=(',', ':'))
@@ -97,6 +107,7 @@ def main():
     player = [card for card in ordered if not card.get('encounter_code')]
     encounter = [card for card in ordered if card.get('encounter_code')]
     meta = {name: named_table(root, name + '.json') for name in ['packs', 'cycles', 'encounters', 'types', 'factions', 'subtypes']}
+    meta['taboo'] = latest_taboo(root)
     meta['count'] = {'player': len(player), 'encounter': len(encounter), 'korean': sum(1 for card in ordered if card['ko']), 'english_text': sum(1 for card in ordered if not card['ko_text'])}
     dump(os.path.join(out, 'player.json'), player)
     dump(os.path.join(out, 'encounter.json'), encounter)

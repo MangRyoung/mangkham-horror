@@ -79,7 +79,8 @@ MKH.deckrules = (function () {
       if (!card || !isChoosable(card)) {
         return;
       }
-      summary.xp += (card.xp || 0) * quantity * (card.exceptional ? 2 : 1);
+      const taboo = MKH.data.tabooOf(code) || {};
+      summary.xp += ((card.xp || 0) + (taboo.xp || 0)) * quantity * (card.exceptional || taboo.exceptional ? 2 : 1);
       if (countsTowardSize(card)) {
         summary.size += quantity;
       }

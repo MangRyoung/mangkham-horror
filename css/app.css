@@ -1090,3 +1090,51 @@ input.title {
     display: none;
   }
 }
+.taboo {
+  margin: 0 14px 10px;
+  padding: 8px 10px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-radius: 9px;
+  font-size: 13px;
+}
+.fbtns {
+  display: flex;
+  gap: 6px;
+}
+.tredit {
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--card);
+}
+.tredit .orig {
+  padding: 6px 0;
+  font-size: 13px;
+  color: var(--sub);
+}
+.importbar input {
+  flex: 1;
+  min-width: 180px;
+  max-width: 420px;
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tabooc {
+  margin-top: 8px;
+  font-size: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  .acard > header,
+  .crow .rc,
+  .lvcell.on,
+  .filebtn {
+    color: #10201e;
+  }
+  .acard .cost {
+    background: rgba(255, 255, 255, 0.3);
+    border-color: rgba(0, 0, 0, 0.45);
+  }
+}

@@ -52,7 +52,8 @@ MKH.sheet = (function () {
       (current()
         ? '<button class="ghost mini" data-repick="1">조사자 바꾸기</button><button class="ghost mini" data-dropsheet="1">시트 지우기</button>'
         : '') +
-      '</div>'
+      '</div>' +
+      '<div class="bar importbar"><input id="deckUrl" placeholder="ArkhamDB · arkham.build 덱 주소나 번호" aria-label="가져올 덱 주소"><button class="ghost" data-importdeck="1">덱 가져오기</button></div>'
     );
   }
 
@@ -106,6 +107,15 @@ MKH.sheet = (function () {
       warnings.push('글로 적힌 조건이 있는 조사자예요. 덱 구성 글을 직접 확인해 주세요.');
     }
     const sizeClass = result.size === result.need ? 'ok' : 'warn';
+    const taboo = MKH.data.state.meta.taboo;
+    const tabooCheck =
+      '<label class="check tabooc"><input type="checkbox" id="sheetTaboo"' +
+      (sheet.taboo ? ' checked' : '') +
+      '> 금기 목록 적용 <span class="hint">' +
+      taboo.date +
+      ' · ' +
+      Object.keys(taboo.cards).length +
+      '장</span></label>';
     return (
       '<div class="meters"><span class="meter ' +
       sizeClass +
@@ -122,6 +132,7 @@ MKH.sheet = (function () {
       MKH.ui.stepper('physical', sheet.physical, '육체 외상') +
       MKH.ui.stepper('mental', sheet.mental, '정신 외상') +
       '</div>' +
+      tabooCheck +
       (warnings.length ? '<ul class="warns">' + warnings.map((line) => '<li>' + escape(line) + '</li>').join('') + '</ul>' : '')
     );
   }
@@ -250,6 +261,7 @@ MKH.sheet = (function () {
     }
     const sheet = current();
     const investigator = investigatorOf(sheet);
+    MKH.data.state.tabooOn = Boolean(sheet && sheet.taboo);
     let body = '<p class="hint empty">「새 시트」를 눌러 조사자를 만들어 보세요.</p>';
     if (sheet) {
       body = investigator ? builderHtml(sheet, investigator) : pickerHtml();
@@ -278,6 +290,20 @@ MKH.sheet = (function () {
     MKH.store.put('sheets', sheet);
   }
 
+  async function importDeck() {
+    const input = document.getElementById('deckUrl').value;
+    MKH.app.status('덱을 가져오는 중이에요.');
+    try {
+      const { sheet, unknown } = await MKH.deckimport.run(input);
+      MKH.store.put('sheets', sheet);
+      view.id = sheet.id;
+      MKH.app.status('덱을 가져왔어요.' + (unknown ? ' 데이터에 없는 카드 ' + unknown + '종은 뺐어요.' : ''));
+      draw();
+    } catch (error) {
+      MKH.app.status(error.message);
+    }
+  }
+
   function onClick(event) {
     const target = event.target.closest('button, .crow');
     if (!target) {
@@ -285,7 +311,10 @@ MKH.sheet = (function () {
     }
     const data = target.dataset;
     const sheet = current();
-    if (data.newsheet) {
+    if (data.importdeck) {
+      importDeck();
+      return;
+    } else if (data.newsheet) {
       newSheet();
     } else if (data.pick !== undefined) {
       view.pickFaction = data.pick;
@@ -339,6 +368,11 @@ MKH.sheet = (function () {
   function onChange(event) {
     if (event.target.id === 'sheetPick') {
       view.id = event.target.value;
+      draw();
+    } else if (event.target.id === 'sheetTaboo') {
+      const sheet = current();
+      sheet.taboo = event.target.checked;
+      MKH.store.put('sheets', sheet);
       draw();
     } else if (event.target.id === 'poolLegal') {
       view.onlyLegal = event.target.checked;

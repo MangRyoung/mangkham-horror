@@ -1,7 +1,7 @@
-/* 이 브라우저에 보관하는 문서: 커스텀 조사자 · 커스텀 카드 · 조사자 시트 · 시나리오(GM 칸 · 오리지널) · 캠페인 진행.
+/* 이 브라우저에 보관하는 문서: 커스텀 조사자 · 커스텀 카드 · 조사자 시트 · 시나리오(GM 칸 · 오리지널) · 캠페인 진행 · 팀 번역.
    서명과 팀 공유는 아직 없다(다음 작업). 묶음 이름 → { id: 문서 } 꼴. */
 MKH.store = (function () {
-  const BUCKETS = ['investigators', 'cards', 'sheets', 'scenarios', 'campaigns'];
+  const BUCKETS = ['investigators', 'cards', 'sheets', 'scenarios', 'campaigns', 'translations'];
   let docs = read();
 
   function read() {

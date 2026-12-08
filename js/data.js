@@ -1,6 +1,6 @@
 /* 카드 데이터 읽기와 찾기. data/ 는 tools/build_data.py 가 ArkhamDB 원본에서 만든다. */
 MKH.data = (function () {
-  const state = { meta: null, player: [], encounter: null, byCode: new Map() };
+  const state = { meta: null, player: [], encounter: null, byCode: new Map(), tabooOn: false };
 
   async function fetchJson(name) {
     const response = await fetch('data/' + name + '.json');
@@ -39,6 +39,11 @@ MKH.data = (function () {
     return row ? row.name : code || '';
   }
 
+  /* 금기 목록이 켜져 있을 때 그 카드의 바뀐 점. 꺼져 있거나 대상이 아니면 null. */
+  function tabooOf(code) {
+    return state.tabooOn && state.meta.taboo ? state.meta.taboo.cards[code] || null : null;
+  }
+
   function cycleOf(cardItem) {
     const pack = state.meta.packs[cardItem.pack_code];
     return pack ? pack.cycle_code : '';
@@ -57,5 +62,5 @@ MKH.data = (function () {
     return state.player.filter((item) => item.type_code !== 'investigator' && !item.hidden && !item.duplicate_of);
   }
 
-  return { state, loadBase, loadEncounter, card, nameOf, cycleOf, cycles, investigators, deckPool };
+  return { state, loadBase, loadEncounter, card, nameOf, tabooOf, cycleOf, cycles, investigators, deckPool };
 })();

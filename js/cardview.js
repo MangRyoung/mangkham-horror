@@ -103,18 +103,107 @@ MKH.cardview = (function () {
     );
   }
 
+  /* 12-09: 조우 카드 본문은 대부분 영어라, 4판 제작기처럼 칸별 번역을 따로 넣어 덮어 보인다(원문은 접어 둔다). */
+  const TRANSLATE_FIELDS = [
+    ['text', '본문'],
+    ['back_text', '뒷면'],
+  ];
+
+  function translationOf(card) {
+    return card.ko_text === false ? MKH.store.get('translations', card.code) : null;
+  }
+
+  function translated(card) {
+    const translation = translationOf(card);
+    if (!translation) {
+      return card;
+    }
+    const shown = Object.assign({}, card);
+    TRANSLATE_FIELDS.forEach(([field]) => {
+      if (translation[field]) {
+        shown[field] = translation[field];
+      }
+    });
+    return shown;
+  }
+
+  function originalHtml(card) {
+    const translation = translationOf(card);
+    if (!translation || !TRANSLATE_FIELDS.some(([field]) => translation[field])) {
+      return '';
+    }
+    return (
+      '<details class="back"><summary>원문</summary><div class="txt">' +
+      markup([card.text, card.back_text].filter(Boolean).join('\n\n')) +
+      '</div></details>'
+    );
+  }
+
+  function translateEditorHtml(card) {
+    const saved = MKH.store.get('translations', card.code) || {};
+    const fields = TRANSLATE_FIELDS.filter(([field]) => card[field]).map(
+      ([field, label]) =>
+        '<label class="note"><span>' +
+        label +
+        ' 번역</span><div class="txt orig">' +
+        markup(card[field]) +
+        '</div><textarea data-tr="' +
+        field +
+        '" rows="4" placeholder="기호는 원문 그대로: [action] [reaction] [[특성]]">' +
+        escape(saved[field] || '') +
+        '</textarea></label>',
+    );
+    return (
+      fields.join('') +
+      '<div class="bar"><span class="sp"></span><button class="mini" data-trdone="' +
+      escape(card.code) +
+      '">번역 적용</button></div>'
+    );
+  }
+
+  /* 금기 목록이 켜져 있으면 그 카드의 바뀐 점을 보여 준다(원문은 영어). */
+  function tabooHtml(card) {
+    const taboo = MKH.data.tabooOf(card.code);
+    if (!taboo) {
+      return '';
+    }
+    const parts = [];
+    if (taboo.xp) {
+      parts.push('경험치 ' + (taboo.xp > 0 ? '+' : '') + taboo.xp);
+    }
+    if (taboo.deck_limit !== undefined) {
+      parts.push('덱에 최대 ' + taboo.deck_limit + '장');
+    }
+    if (taboo.exceptional) {
+      parts.push('특출(경험치 2배 · 1장)');
+    }
+    return (
+      '<div class="taboo"><b>금기 목록 ' +
+      escape(MKH.data.state.meta.taboo.date) +
+      '</b> ' +
+      escape(parts.join(' · ')) +
+      (taboo.text ? '<div>' + markup(taboo.text) + '</div>' : '') +
+      '</div>'
+    );
+  }
+
   function footer(card, options) {
-    const untranslated = card.ko_text === false ? ' · 본문 미번역' : '';
+    const untranslated = card.ko_text === false && !translationOf(card) ? ' · 본문 미번역' : '';
     const pack = card.custom ? '커스텀' : MKH.data.nameOf('packs', card.pack_code) + ' #' + card.position + untranslated;
+    const translate =
+      card.ko_text === false
+        ? '<button class="ghost mini" data-translate="' + escape(card.code) + '">' + (translationOf(card) ? '번역 고치기' : '번역 넣기') + '</button>'
+        : '';
     const art = card.custom || options.noArt ? '' : '<button class="ghost mini" data-art="' + escape(card.code) + '">영어 그림</button>';
-    return '<footer><span class="hint">' + escape(pack) + '</span>' + art + '</footer>';
+    return '<footer><span class="hint">' + escape(pack) + '</span><span class="fbtns">' + translate + art + '</span></footer>';
   }
 
   function portrait(card) {
     return card.portrait ? '<img class="port" src="' + escape(card.portrait) + '" alt="">' : '';
   }
 
-  function render(card, options = {}) {
+  function render(source, options = {}) {
+    const card = translated(source);
     const isInvestigator = card.type_code === 'investigator';
     const unique = card.is_unique ? '<span class="uniq" title="고유">✦</span> ' : '';
     const subname = card.subname ? '<small>' + escape(card.subname) + '</small>' : '';
@@ -142,29 +231,61 @@ MKH.cardview = (function () {
       '</div>' +
       (card.flavor ? '<p class="flavor">' + markup(card.flavor) + '</p>' : '') +
       (isInvestigator ? '' : commitIcons(card)) +
+      tabooHtml(card) +
       backFace(card) +
-      footer(card, options) +
-      '<div class="art" hidden></div></article>'
+      originalHtml(source) +
+      footer(source, options) +
+      '<div class="art" hidden></div><div class="tredit" hidden></div></article>'
     );
   }
 
-  /* 「영어 그림」 단추: 눌렀을 때만 ArkhamDB 그림을 불러온다. 한 번만 걸어 두면 된다. */
+  function toggleArt(button) {
+    const box = button.closest('.acard').querySelector('.art');
+    box.hidden = !box.hidden;
+    if (!box.firstChild) {
+      const image = document.createElement('img');
+      image.alt = '영어 카드 그림';
+      image.src = MKH.config.imageBase + button.dataset.art + '.png';
+      image.onerror = () => {
+        box.textContent = '그림을 불러오지 못했어요.';
+      };
+      box.appendChild(image);
+    }
+  }
+
+  function toggleTranslate(button) {
+    const box = button.closest('.acard').querySelector('.tredit');
+    box.hidden = !box.hidden;
+    if (!box.hidden) {
+      box.innerHTML = translateEditorHtml(MKH.data.card(button.dataset.translate));
+    }
+  }
+
+  function saveTranslation(area) {
+    const code = area.closest('.acard').querySelector('[data-translate]').dataset.translate;
+    const doc = MKH.store.get('translations', code) || { id: code };
+    doc[area.dataset.tr] = area.value;
+    MKH.store.put('translations', doc);
+  }
+
+  /* 카드 안 단추(영어 그림 · 번역)를 한 번에 건다. 탭마다 뿌리 요소에 한 번만 부른다. */
   function bindArt(root) {
     root.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-art]');
+      const button = event.target.closest('[data-art], [data-translate], [data-trdone]');
       if (!button) {
         return;
       }
-      const box = button.closest('.acard').querySelector('.art');
-      box.hidden = !box.hidden;
-      if (!box.firstChild) {
-        const image = document.createElement('img');
-        image.alt = '영어 카드 그림';
-        image.src = MKH.config.imageBase + button.dataset.art + '.png';
-        image.onerror = () => {
-          box.textContent = '그림을 불러오지 못했어요.';
-        };
-        box.appendChild(image);
+      if (button.dataset.art) {
+        toggleArt(button);
+      } else if (button.dataset.translate) {
+        toggleTranslate(button);
+      } else {
+        button.closest('.acard').outerHTML = render(MKH.data.card(button.dataset.trdone));
+      }
+    });
+    root.addEventListener('input', (event) => {
+      if (event.target.dataset.tr) {
+        saveTranslation(event.target);
       }
     });
   }

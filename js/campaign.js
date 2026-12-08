@@ -143,12 +143,15 @@ MKH.campaign = (function () {
     );
   }
 
-  /* 진행 하나를 파티 시트 · 커스텀 조사자 · 커스텀 카드와 함께 한 파일로 묶는다. */
+  /* 진행 하나를 한 파일로 묶는다: 파티 시트 · 그 커스텀 조사자와 전용 카드 · 시나리오 문서(GM 칸 · 오리지널과 그 카드) · 팀 번역.
+     팀 공유가 생기기 전까지 다른 기기 · 다른 사람에게 옮기는 길이다. */
   function bundle(run) {
     const sheets = run.party.map((id) => MKH.store.get('sheets', id)).filter(Boolean);
     const investigators = sheets.map((sheet) => MKH.store.get('investigators', sheet.investigator)).filter(Boolean);
-    const cards = investigators.flatMap((doc) => doc.signatures.map((code) => MKH.store.get('cards', code))).filter(Boolean);
-    return { kind: 'mangkham-run', version: 1, run, sheets, investigators, cards };
+    const scenarios = MKH.store.list('scenarios');
+    const cardCodes = investigators.flatMap((doc) => doc.signatures).concat(scenarios.flatMap((doc) => doc.cards || []));
+    const cards = cardCodes.map((code) => MKH.store.get('cards', code)).filter(Boolean);
+    return { kind: 'mangkham-run', version: 1, run, sheets, investigators, cards, scenarios, translations: MKH.store.list('translations') };
   }
 
   function exportFile() {
@@ -171,9 +174,9 @@ MKH.campaign = (function () {
       MKH.app.status('망캄호러 진행 파일이 아니에요.');
       return;
     }
-    (data.cards || []).forEach((card) => MKH.store.put('cards', card));
-    (data.investigators || []).forEach((doc) => MKH.store.put('investigators', doc));
-    (data.sheets || []).forEach((sheet) => MKH.store.put('sheets', sheet));
+    ['cards', 'investigators', 'sheets', 'scenarios', 'translations'].forEach((bucket) => {
+      (data[bucket] || []).forEach((doc) => MKH.store.put(bucket, doc));
+    });
     MKH.store.put('campaigns', data.run);
     currentId = data.run.id;
     MKH.app.status('「' + data.run.name + '」 진행을 불러왔어요.');
