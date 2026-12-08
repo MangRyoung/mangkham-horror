@@ -1372,6 +1372,9 @@ input.title {
   transform: rotate(-90deg);
   margin: -22px 40px;
 }
+.cardart.flipback .pcard + .pcard {
+  transform: rotate(90deg);
+}
 .asidecards {
   display: flex;
   gap: 10px;

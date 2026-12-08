@@ -201,8 +201,9 @@ MKH.cardview = (function () {
     return '<footer><span class="hint">' + escape(pack) + '</span><span class="fbtns">' + translate + art + '</span></footer>';
   }
 
-  /* 가로로 쓰는 카드 종류. 시트에는 세로 칸에 눕혀 들어 있어 돌려서 보인다. */
-  const SIDEWAYS_TYPES = ['investigator', 'act', 'agenda'];
+  /* 가로로 쓰는 카드 종류 → 그림 묶음에 붙일 클래스. 시트에는 세로 칸에 눕혀 들어 있어 돌려서 보인다.
+     주요사건 · 주요목적은 뒷면이 앞면과 반대쪽으로 누워 있어 뒷면만 거꾸로 돌린다(flipback). */
+  const SIDEWAYS_TYPES = { investigator: ' sidewaysart', act: ' sidewaysart flipback', agenda: ' sidewaysart flipback' };
 
   /* 카드 그림(한국어 언어 팩 우선). 양면 카드는 두 면을 나란히. 그림 자리가 없으면 빈 글. */
   function artHtml(card) {
@@ -210,7 +211,7 @@ MKH.cardview = (function () {
       return '';
     }
     const faces = MKH.locmap.sprite(card.code) + (MKH.data.imageOf(card.code, true) ? MKH.locmap.sprite(card.code, { back: true }) : '');
-    return '<div class="cardart' + (SIDEWAYS_TYPES.includes(card.type_code) ? ' sidewaysart' : '') + '">' + faces + '</div>';
+    return '<div class="cardart' + (SIDEWAYS_TYPES[card.type_code] || '') + '">' + faces + '</div>';
   }
 
   function portrait(card) {

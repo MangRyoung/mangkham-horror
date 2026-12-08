@@ -137,5 +137,17 @@ MKH.locmap = (function () {
     );
   }
 
-  return { sprite, board, connections, CELL };
+  /* 그려 넣은 배치도를 놓인 칸의 폭에 맞춰 줄인다(MIN_FIT 보다 작아지면 거기서 멈추고 옆으로 민다). 다시 그린 뒤와 창 크기가 바뀔 때 부른다. */
+  const MIN_FIT = 0.5;
+
+  function fit(container) {
+    container.querySelectorAll('.felt').forEach((felt) => {
+      const map = felt.querySelector('.mapbox');
+      const style = getComputedStyle(felt);
+      const room = felt.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      map.style.zoom = Math.max(MIN_FIT, Math.min(1, room / parseFloat(map.style.width)));
+    });
+  }
+
+  return { sprite, board, fit, connections, CELL };
 })();

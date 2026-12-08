@@ -277,6 +277,7 @@ MKH.scenario = (function () {
       '</aside><div id="scenDetail">' +
       detailHtml() +
       '</div></div></section>';
+    MKH.locmap.fit(root());
   }
 
   function saveDoc(scenario) {
@@ -407,6 +408,10 @@ MKH.scenario = (function () {
     element.addEventListener('input', onInput);
     element.addEventListener('change', onChange);
     MKH.cardview.bindArt(element);
+    window.addEventListener(
+      'resize',
+      MKH.ui.debounce(() => MKH.locmap.fit(root()), 150),
+    );
     draw();
   }
 
