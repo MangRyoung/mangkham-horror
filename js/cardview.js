@@ -206,8 +206,8 @@ MKH.cardview = (function () {
   /* 12-09 망령 「뒷면은 스포잖아」: 탁자에서 크게 볼 때는 지금 보이는 면만 낸다 — face: 'front'(앞면만 — 주요사건 · 주요목적) ·
      'unrevealed'(공개 전 장소 — 공개 전 면만) · 'revealed'(공개한 장소 — 공개 면만). 안 주면(카드 DB) 두 면 다. */
   function artFaces(card, face) {
-    const front = MKH.locmap.sprite(card.code);
-    const back = MKH.data.imageOf(card.code, true) ? MKH.locmap.sprite(card.code, { back: true }) : '';
+    const front = MKH.locmap.sprite(card.code, { big: true });
+    const back = MKH.data.imageOf(card.code, true) ? MKH.locmap.sprite(card.code, { back: true, big: true }) : '';
     if (face === 'revealed') {
       return back || front;
     }

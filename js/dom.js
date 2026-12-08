@@ -11,5 +11,11 @@ MKH.dom = (function () {
     return root.getElementById(id);
   }
 
-  return { mount, byId };
+  /* 붙은 묶음과 바깥 문서(웹툴 채팅 카드처럼 묶음 밖에 그린 조각) 양쪽에서 찾는다. */
+  function all(selector) {
+    const found = Array.from(root.querySelectorAll(selector));
+    return root === document ? found : found.concat(Array.from(document.querySelectorAll(selector)));
+  }
+
+  return { mount, byId, all };
 })();

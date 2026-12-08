@@ -19,6 +19,7 @@ MKH.room = (function () {
     'js/teamtr.js',
     'room/host.js',
     'js/cardview.js',
+    'js/cardimg.js',
     'js/locmap.js',
     'js/campaign.js',
     'js/logsheet.js',

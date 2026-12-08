@@ -24,6 +24,7 @@ MKH.notes = (function () {
     'js/logsheet.js',
     'js/campaign.js',
     'js/deckimport.js',
+    'js/cardimg.js',
     'js/locmap.js',
     'js/scenario.js',
     'js/custom.js',

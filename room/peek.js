@@ -41,7 +41,7 @@ MKH.tablepeek = (function () {
   function show(card) {
     shownFor = card;
     box.classList.toggle('wide', card.dataset.wide === '1');
-    box.innerHTML = MKH.locmap.sprite(card.dataset.code, { back: card.dataset.back === '1' });
+    box.innerHTML = MKH.locmap.sprite(card.dataset.code, { back: card.dataset.back === '1', big: true });
     box.hidden = false;
     place(card);
   }

@@ -1853,3 +1853,9 @@ input.title {
   flex: 1;
   min-width: 0;
 }
+
+/* 카드 그림을 자르는 중(js/cardimg.js): 그림이 올 때까지 이름을 보인다. */
+.pcard.cutwait .pcname {
+  display: block;
+  white-space: normal;
+}

@@ -5,31 +5,29 @@ MKH.locmap = (function () {
   /* 한 칸의 크기(px)와 카드 크기. 선은 칸 가운데끼리 잇는다. */
   const CELL = { width: 190, height: 230 };
 
-  /* 스프라이트 시트의 한 칸을 카드 한 장으로. 그림이 없으면 빈 글 카드. */
-  function sprite(code, { back = false, label = '', extra = '' } = {}) {
+  /* 카드 한 장의 그림 칸. 그림이 없으면 빈 글 카드. 묶음 시트의 카드는 잘라 둔 한 장짜리 그림을 쓴다(js/cardimg.js) — big 이면 크게 보기용 원본 크기. */
+  function sprite(code, { back = false, label = '', extra = '', big = false } = {}) {
     const image = MKH.data.imageOf(code, back);
     const name = label || (MKH.data.card(code) || { name: code }).name;
     if (!image) {
       return '<div class="pcard blank">' + extra + '<span class="pcname">' + escape(name) + '</span></div>';
     }
-    const column = image.index % image.columns;
-    const row = Math.floor(image.index / image.columns);
-    const x = image.columns > 1 ? (column / (image.columns - 1)) * 100 : 0;
-    const y = image.rows > 1 ? (row / (image.rows - 1)) * 100 : 0;
-    const style =
-      'background-image:url(' +
-      escape(image.url) +
-      ');background-size:' +
-      image.columns * 100 +
-      '% ' +
-      image.rows * 100 +
-      '%;background-position:' +
-      x.toFixed(3) +
-      '% ' +
-      y.toFixed(3) +
-      '%';
+    const cut = MKH.cardimg.of(image, big);
+    const classes = 'pcard' + (cut.wait ? ' cutwait' : '');
     return (
-      '<div class="pcard" style="' + style + '" title="' + escape(name) + '">' + extra + '<span class="pcname">' + escape(name) + '</span></div>'
+      '<div class="' +
+      classes +
+      '" style="' +
+      escape(cut.style) +
+      '"' +
+      cut.mark +
+      ' title="' +
+      escape(name) +
+      '">' +
+      extra +
+      '<span class="pcname">' +
+      escape(name) +
+      '</span></div>'
     );
   }
 
