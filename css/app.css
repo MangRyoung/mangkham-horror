@@ -1402,3 +1402,31 @@ input.title {
 .mkh-app {
   border-radius: 14px;
 }
+
+/* 커스텀 조사자: 카드풀 더 넣기 · 빼기 */
+.poolrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  margin-bottom: 5px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--ok);
+  border-radius: 8px;
+  background: var(--raise);
+  font-size: 14px;
+}
+.poolrow.not {
+  border-left-color: var(--warn);
+}
+.pooladd {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+.pooladd select {
+  max-width: 260px;
+}

@@ -12,6 +12,11 @@ MKH.custom = (function () {
   ];
   const SYMBOLS = ['reaction', 'action', 'fast', 'willpower', 'intellect', 'combat', 'agility', 'wild', 'elder_sign'];
   const CARD_TYPES = ['asset', 'event', 'skill', 'treachery', 'enemy'];
+  /* 12-09 망령 「커스텀 조사자도 카드풀 지정 가능하게」: 직업 × 레벨 표로 안 되는 조건(특성 · 종류로 더 넣기 / 빼기)을 한 줄씩 보탠다.
+     줄 하나 = deck_options 조건 하나. adder 는 아직 넣지 않은, 짜는 중인 줄. */
+  const POOL_TYPES = ['asset', 'event', 'skill'];
+  const blankAdder = () => ({ trait: '', type: '', max: 5, limit: 0, not: false });
+  let adder = blankAdder();
   let editing = '';
 
   function blank() {
@@ -33,8 +38,41 @@ MKH.custom = (function () {
       elder: '+1.',
       deckSize: 30,
       rule: { max: { guardian: 5, seeker: -1, rogue: -1, mystic: -1, survivor: -1, neutral: 5 }, splash: 0 },
+      extra: [],
       signatures: [],
     };
+  }
+
+  /* 보탠 조건을 판정 차례로: 「제외」가 먼저 걸려야 하고, 장수 제한이 있는 줄이 직업 조건보다 먼저 세어져야 한다. */
+  function extraOptions(doc) {
+    const extra = doc.extra || [];
+    return extra.filter((option) => option.not).concat(extra.filter((option) => !option.not));
+  }
+
+  function adderOption() {
+    const option = { level: { min: 0, max: adder.max } };
+    if (adder.trait) {
+      option.trait = [adder.trait];
+    }
+    if (adder.type) {
+      option.type = [adder.type];
+    }
+    if (adder.limit && !adder.not) {
+      option.limit = adder.limit;
+    }
+    if (adder.not) {
+      option.not = true;
+    }
+    return option;
+  }
+
+  function addExtra(doc) {
+    if (!adder.trait && !adder.type) {
+      MKH.app.status('특성이나 종류를 하나는 골라 주세요.');
+      return;
+    }
+    doc.extra = (doc.extra || []).concat(adderOption());
+    adder = blankAdder();
   }
 
   /* 공식 조사자의 덱 조건이 「직업 + 레벨 0~N」 꼴뿐이면 단순 규칙 표로 옮긴다. 아니면 null(원본 조건을 그대로 둔다). */
@@ -94,7 +132,7 @@ MKH.custom = (function () {
   function finish(doc) {
     doc.code = doc.id;
     doc.text = [doc.ability, doc.elder ? '[elder_sign] 효과: ' + doc.elder : ''].filter(Boolean).join('\n');
-    doc.deck_options = doc.keptOptions || optionsFromRule(doc.rule);
+    doc.deck_options = extraOptions(doc).concat(doc.keptOptions || optionsFromRule(doc.rule));
     doc.deck_requirements = ['size:' + doc.deckSize]
       .concat(
         doc.signatures.map((code) => 'card:' + code),
@@ -193,6 +231,65 @@ MKH.custom = (function () {
     );
   }
 
+  function extraRowsHtml(doc) {
+    const rows = (doc.extra || []).map(
+      (option, position) =>
+        '<div class="poolrow' +
+        (option.not ? ' not' : '') +
+        '"><span class="tag">' +
+        (option.not ? '빼기' : '더 넣기') +
+        '</span><span>' +
+        escape(MKH.deckrules.describe(option)) +
+        '</span><span class="sp"></span><button class="ghost mini" data-extradrop="' +
+        position +
+        '">빼기</button></div>',
+    );
+    return rows.join('') || '<p class="hint">아직 보탠 조건이 없어요.</p>';
+  }
+
+  /* 짜는 중인 줄: 특성(자주 쓰이는 것부터 고르는 목록) · 종류 · 레벨 · 장수 · 넣기/빼기. */
+  function adderHtml() {
+    const traits = MKH.data
+      .traits()
+      .map(
+        (item) =>
+          '<option value="' +
+          escape(item.en) +
+          '"' +
+          (item.en === adder.trait ? ' selected' : '') +
+          '>' +
+          escape(item.ko) +
+          ' (' +
+          item.count +
+          ')</option>',
+      );
+    const types = [['', '종류 상관없이']].concat(POOL_TYPES.map((type) => [type, MKH.data.nameOf('types', type)]));
+    const modes = [
+      ['add', '더 넣기'],
+      ['not', '빼기'],
+    ];
+    return (
+      '<div class="pooladd">' +
+      MKH.ui.chips('poolmode', modes, adder.not ? 'not' : 'add') +
+      '<select id="poolTrait" aria-label="특성"><option value="">특성 상관없이</option>' +
+      traits.join('') +
+      '</select>' +
+      MKH.ui.chips('pooltype', types, adder.type) +
+      '<div class="bar">' +
+      MKH.ui.stepper('adder.max', adder.max, '레벨 0 ~') +
+      (adder.not ? '' : MKH.ui.stepper('adder.limit', adder.limit, '최대 장수 (0 = 제한 없음)')) +
+      '<span class="sp"></span><button class="mini" data-extraadd="1">조건 넣기</button></div></div>'
+    );
+  }
+
+  function poolHtml(doc) {
+    return (
+      '<h3>카드풀 더 넣기 · 빼기 <span class="hint">특성이나 종류로 — 예: 「마법」 레벨 0 ~ 2 를 5장까지, 「불법」은 빼기</span></h3>' +
+      extraRowsHtml(doc) +
+      adderHtml()
+    );
+  }
+
   function signatureHtml(doc) {
     const rows = doc.signatures.map((code) => {
       const card = MKH.data.card(code);
@@ -252,6 +349,7 @@ MKH.custom = (function () {
       MKH.ui.stepper('deckSize', doc.deckSize, '덱 크기') +
       '</div>' +
       ruleGridHtml(doc) +
+      poolHtml(doc) +
       '<h3>전용 카드 <span class="hint">덱 크기에 포함되지 않아요</span></h3>' +
       signatureHtml(doc) +
       '<div id="sigEditor"></div>' +
@@ -301,11 +399,13 @@ MKH.custom = (function () {
   }
 
   /* 숫자 단추의 범위. 표에 없으면 0 ~ 9. */
-  const LIMITS = { health: [1, 15], sanity: [1, 15], deckSize: [10, 60], 'rule.splash': [0, 15] };
+  const LIMITS = { health: [1, 15], sanity: [1, 15], deckSize: [10, 60], 'rule.splash': [0, 15], 'adder.max': [0, 5], 'adder.limit': [0, 30] };
 
+  /* adder.* 는 조사자 문서가 아니라 짜는 중인 조건 줄의 숫자다. */
   function step(doc, path, by) {
     const [low, high] = LIMITS[path] || [0, 9];
-    setPath(doc, path, Math.max(low, Math.min(high, getPath(doc, path) + by)));
+    const target = path.startsWith('adder.') ? { adder } : doc;
+    setPath(target, path, Math.max(low, Math.min(high, getPath(target, path) + by)));
   }
 
   function addSignature(doc) {
@@ -352,6 +452,14 @@ MKH.custom = (function () {
       doc.rule.max[data.rule] = Number(data.level);
     } else if (data.simplify) {
       doc.keptOptions = null;
+    } else if (data.poolmode) {
+      adder.not = data.poolmode === 'not';
+    } else if (data.pooltype !== undefined) {
+      adder.type = data.pooltype;
+    } else if (data.extraadd) {
+      addExtra(doc);
+    } else if (data.extradrop) {
+      doc.extra.splice(Number(data.extradrop), 1);
     } else if (data.symbol) {
       doc.ability += '[' + data.symbol + '] ';
     } else if (data.signew) {
@@ -398,7 +506,9 @@ MKH.custom = (function () {
   }
 
   function onChange(event) {
-    if (event.target.id === 'customCopy' && event.target.value) {
+    if (event.target.id === 'poolTrait') {
+      adder.trait = event.target.value;
+    } else if (event.target.id === 'customCopy' && event.target.value) {
       const copy = copyOf(event.target.value);
       editing = copy.id;
       save(copy);

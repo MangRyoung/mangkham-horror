@@ -111,7 +111,7 @@ MKH.deckrules = (function () {
       parts.push(option.faction.map((faction) => MKH.data.nameOf('factions', faction)).join(' · '));
     }
     if (option.trait) {
-      parts.push('특성 ' + option.trait.join(' · '));
+      parts.push('특성 ' + option.trait.map(MKH.data.traitName).join(' · '));
     }
     if (option.type) {
       parts.push(option.type.map((type) => MKH.data.nameOf('types', type)).join(' · '));

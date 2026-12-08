@@ -1,6 +1,6 @@
 /* 카드 데이터 읽기와 찾기. data/ 는 tools/build_data.py 가 ArkhamDB 원본에서 만든다. */
 MKH.data = (function () {
-  const state = { meta: null, player: [], encounter: null, sced: null, byCode: new Map(), tabooOn: false };
+  const state = { meta: null, player: [], encounter: null, sced: null, byCode: new Map(), tabooOn: false, traits: null };
 
   async function fetchJson(name) {
     const response = await fetch(MKH.config.base + 'data/' + name + '.json');
@@ -90,6 +90,34 @@ MKH.data = (function () {
     return state.player.filter((item) => item.type_code === 'investigator');
   }
 
+  /* 플레이어 카드의 특성 목록: [{ en, ko, count }] 많이 쓰이는 차례. 덱 조건은 영어 특성으로 판정하므로(deckrules) 짝을 같이 둔다. */
+  function traits() {
+    if (!state.traits) {
+      const found = new Map();
+      deckPool().forEach((item) => {
+        const korean = String(item.traits || '').split('.');
+        String(item.traits_en || '')
+          .split('.')
+          .forEach((english, position) => {
+            const en = english.trim();
+            if (en) {
+              const entry = found.get(en) || { en, ko: (korean[position] || en).trim(), count: 0 };
+              entry.count += 1;
+              found.set(en, entry);
+            }
+          });
+      });
+      state.traits = Array.from(found.values()).sort((left, right) => right.count - left.count);
+    }
+    return state.traits;
+  }
+
+  /* 영어 특성의 한국어 이름. 목록에 없으면 받은 글 그대로. */
+  function traitName(english) {
+    const entry = traits().find((item) => item.en.toLowerCase() === String(english).toLowerCase());
+    return entry ? entry.ko : english;
+  }
+
   /* 덱에 넣을 수 있는 카드: 조사자 · 숨은 뒷면 · 중복 재판을 뺀 플레이어 카드. */
   function deckPool() {
     return state.player.filter((item) => item.type_code !== 'investigator' && !item.hidden && !item.duplicate_of);
@@ -110,5 +138,7 @@ MKH.data = (function () {
     cycles,
     investigators,
     deckPool,
+    traits,
+    traitName,
   };
 })();
