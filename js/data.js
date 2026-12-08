@@ -29,10 +29,20 @@ MKH.data = (function () {
     index(player);
   }
 
+  /* 이름 칸의 표기([tdc_rune_n] · [day])를 읽히는 글로(js/text.js plainName). 읽어 들일 때 한 번만 바꾼다 — 화면마다 따로 바꾸지 않는다. */
+  const NAME_KEYS = ['name', 'back_name'];
+
+  function tidyNames(card) {
+    NAME_KEYS.filter((key) => card[key]).forEach((key) => {
+      card[key] = MKH.text.plainName(card[key]);
+    });
+  }
+
   /* 조우 카드는 크기가 커서(4.8MB) 카드 DB 조우 칸 · 시나리오 DB 를 처음 열 때만 읽는다. */
   async function loadEncounter() {
     if (!state.encounter) {
       state.encounter = await fetchJson('encounter');
+      state.encounter.forEach(tidyNames);
       index(state.encounter);
     }
     return state.encounter;

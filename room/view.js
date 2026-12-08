@@ -230,7 +230,13 @@ MKH.tableview = (function () {
       (enemy.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${enemy.clues}</span>` : '') +
       (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '');
     const badge = `<span class="foehp">${enemy.damage}/${health || '?'}</span>` + tokens + (engaged ? faceHtml(engaged, 'tiny') : '');
-    return cardHtml(enemy.code, { action: 'enemy', id: enemy.uid, tilt: enemy.exhausted, badge, fx: 'enemy:' + enemy.uid });
+    return cardHtml(enemy.code, {
+      action: 'enemy',
+      id: enemy.uid,
+      tilt: enemy.exhausted,
+      badge,
+      fx: `enemy:${enemy.uid} foehit:${enemy.uid}=${enemy.damage}`,
+    });
   }
 
   /* 범람 단계의 글(place.flood 1 · 2). */
@@ -245,6 +251,7 @@ MKH.tableview = (function () {
       (place.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${place.clues}</span>` : '') +
       (place.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${place.doom}</span>` : '') +
       (place.flood ? `<span class="tok flood" title="범람">${FLOOD_WORDS[place.flood]}</span>` : '') +
+      (place.marks ? `<span class="tok mark" title="표시 토큰">${glyph('resource')}${place.marks}</span>` : '') +
       ((place.under || []).length ? `<span class="tok under" title="밑에 뒤집힌 카드">밑 ${place.under.length}</span>` : '');
     return (
       `<div class="toks">${tokens}</div>` +
@@ -401,14 +408,19 @@ MKH.tableview = (function () {
       (unused, index) => `<i class="mpip${index < seat.actions ? ' on' : ''}"></i>`,
     );
     return (
-      `<button class="${classes}" data-do="seatShow" data-id="${escape(seat.id)}" title="눌러서 이 조사자의 매트 보기">` +
+      `<button class="${classes}" data-do="seatShow" data-id="${escape(seat.id)}" title="눌러서 이 조사자의 매트 보기" data-fx="${escape(hurtKeys(seat))}">` +
       `<span class="sctop">${faceHtml(seat)}<span class="seatname"><b>${escape(seat.name)}</b>` +
       `<small>${place ? escape(cardOf(place.code).name) : '장소 없음'}</small></span><span class="turntag">${turnLabel(table, seat)}</span></span>` +
-      `<span class="scbars" data-fx="bump:${escape(seat.id)}:${seat.damage}:${seat.horror}">${miniBarHtml('hp', 'damage', '피해', seat.damage, card.health)}${miniBarHtml('san', 'horror', '공포', seat.horror, card.sanity)}</span>` +
+      `<span class="scbars">${miniBarHtml('hp', 'damage', '피해', seat.damage, card.health)}${miniBarHtml('san', 'horror', '공포', seat.horror, card.sanity)}</span>` +
       `<span class="scstats">${miniStatHtml('res', 'resource', '자원', seat.resources)}${miniStatHtml('clu', 'clue', '단서', seat.clues)}` +
       `<span class="ministat act">${glyph('action')}<small>행동</small><span class="mpips">${actionPips.join('')}</span></span>` +
       `<span class="ministat cards"><small>손</small><b>${seat.hand.length}</b><small>덱</small><b>${seat.deck.length}</b></span></span></button>`
     );
+  }
+
+  /* 피격 움직임의 열쇠(room/fx.js): 피해 · 공포 수치가 오르면 그 자리 카드가 흔들리고 숫자가 뜬다. */
+  function hurtKeys(seat) {
+    return `hurt:${seat.id}=${seat.damage} fear:${seat.id}=${seat.horror}`;
   }
 
   function seatsHtml(table, shownId) {
@@ -508,14 +520,22 @@ MKH.tableview = (function () {
   }
 
   /* 체력 · 정신력 줄: 받은 만큼 차오르는 막대와 − + 단추. */
-  function trackHtml(kind, glyphName, action, label, value, limit, id = '') {
+  function trackHtml(kind, glyphName, action, label, value, limit, id = '', fx = '') {
     const target = id ? ` data-id="${escape(id)}"` : '';
+    const mark = fx ? ` data-fx="${escape(fx)}"` : '';
     const filled = limit ? Math.min(100, Math.round((value / limit) * 100)) : 0;
     return (
-      `<div class="track ${kind}${limit && value >= limit ? ' full' : ''}" title="${label}">${glyph(glyphName)}<button class="ctl" data-do="${action}"${target} data-by="-1">−</button>` +
+      `<div class="track ${kind}${limit && value >= limit ? ' full' : ''}" title="${label}"${mark}>${glyph(glyphName)}<button class="ctl" data-do="${action}"${target} data-by="-1">−</button>` +
       `<span class="trackbar"><i style="width:${filled}%"></i><b>${value}<em> / ${limit || '?'}</em></b></span>` +
       `<button class="ctl" data-do="${action}"${target} data-by="1">+</button></div>`
     );
+  }
+
+  /* 매트의 피해 · 공포 칸(피격 움직임의 열쇠는 자리 카드와 같은 것 — hurtKeys 참고). */
+  function vitalsHtml(seat, card) {
+    const damage = trackHtml('hp', 'damage', 'seatDamage', '피해 / 체력', seat.damage, card.health, '', `hurt:${seat.id}=${seat.damage}`);
+    const horror = trackHtml('san', 'horror', 'seatHorror', '공포 / 정신력', seat.horror, card.sanity, '', `fear:${seat.id}=${seat.horror}`);
+    return `<div class="vitals">${damage}${horror}</div>`;
   }
 
   function poolHtml(kind, glyphName, action, label, value) {
@@ -545,7 +565,7 @@ MKH.tableview = (function () {
       `<header class="mathead"><button class="whois" data-do="zoom" data-id="${escape(seat.code)}" title="조사자 카드 보기">${faceHtml(seat, 'big')}` +
       `<span class="matname"><b>${escape(seat.name)}</b><small>${escape(card.name)}${card.subname ? ' · ' + escape(card.subname) : ''}</small></span></button>` +
       `<div class="skills">${skillsHtml(card)}</div>` +
-      `<div class="vitals">${trackHtml('hp', 'damage', 'seatDamage', '피해 / 체력', seat.damage, card.health)}${trackHtml('san', 'horror', 'seatHorror', '공포 / 정신력', seat.horror, card.sanity)}</div>` +
+      vitalsHtml(seat, card) +
       `<div class="pools">${poolHtml('res', 'resource', 'seatResources', '자원', seat.resources)}${poolHtml('clu', 'clue', 'seatClues', '단서', seat.clues)}</div>` +
       `${actionPipsHtml(seat)}</header>`
     );

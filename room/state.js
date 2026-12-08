@@ -621,6 +621,15 @@ MKH.tablestate = (function () {
     table.places.filter(hit).forEach((place) => setFlood(place, FLOOD_LEVELS[step.level] || (place.flood || 0) + 1));
   }
 
+  /* 장소 표시 · 칸 표시: 장소에 얹는 표시 토큰(TTS 에서 자원 토큰으로 표시하던 것 — 「작동」 · 시작 지점 · 낱개 범람 토큰). place.marks.
+     12-09: 알림 글로 「자원을 얹어 주세요」 하던 것을 수치로. 적힌 수만큼(「인원」이면 조사자 수만큼) 얹는다. */
+  function stepMark(table, step) {
+    const cells = (step.cells || []).map(([row, col]) => cellOf(table, row, col).join(','));
+    const hit = (place) => (step.cells ? cells.includes(place.row + ',' + place.col) : step.codes.includes(place.code));
+    const count = step.perInvestigator ? table.order.length : step.count;
+    table.places.filter(hit).forEach((place) => (place.marks = (place.marks || 0) + count));
+  }
+
   /* 주요사건 파멸: 적힌 수만큼(「+인원」이면 조사자 수만큼) 얹는다. */
   function stepAgendaDoom(table, step) {
     table.agenda.doom = Math.max(0, table.agenda.doom + (step.perInvestigator ? table.order.length : step.by));
@@ -629,6 +638,7 @@ MKH.tablestate = (function () {
   /* 세팅 동작 표: 구문의 동작 이름 → 실행 함수. */
   const SETUP_STEPS = {
     flood: stepFlood,
+    mark: stepMark,
     pileTop: stepPileTop,
     boardToPile: stepBoardToPile,
     seatDecksToPile: stepSeatDecksToPile,

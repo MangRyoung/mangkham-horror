@@ -179,6 +179,21 @@ MKH.auto = (function () {
       'step',
       (found) => ({ op: 'flood', cells: found[1].split('|').map((cell) => cell.split(',').map(Number)), level: found[2] }),
     ],
+    [
+      /^세팅: 장소 표시 (\S+) (\d+|인원)$/,
+      'step',
+      (found) => ({ op: 'mark', codes: found[1].split('|'), count: Number(found[2]) || 0, perInvestigator: found[2] === '인원' }),
+    ],
+    [
+      /^세팅: 칸 표시 (\S+) (\d+|인원)$/,
+      'step',
+      (found) => ({
+        op: 'mark',
+        cells: found[1].split('|').map((cell) => cell.split(',').map(Number)),
+        count: Number(found[2]) || 0,
+        perInvestigator: found[2] === '인원',
+      }),
+    ],
     [/^세팅: 판 치우기$/, 'step', () => ({ op: 'clearBoard' })],
     [/^세팅: 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purge', codes: found[1].split('|') })],
     [/^세팅: 조사자 단서 비우기$/, 'step', () => ({ op: 'seatCluesClear' })],

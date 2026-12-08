@@ -62,6 +62,20 @@ MKH.text = (function () {
     return '<span class="ic ic-' + code + '">' + (ICONS[code] || code) + '</span>';
   }
 
+  /* 카드 이름 끝의 표기를 화면 글로: 「고대 보관소 [tdc_rune_n]」 → 「고대 보관소 (룬 N)」, 「혼종 가재 [day]」 → 「혼종 가재 (낮)」.
+     12-09: 가라앉은 도시 카드 이름에 표기가 글자 그대로 보였다. 같은 이름의 카드를 가리는 표시라 지우지 않고 읽히게 바꾼다(표 NAME_MARKS, 없으면 ICONS). */
+  const NAME_MARKS = { day: '낮', night: '밤' };
+  const RUNE_MARK = /^tdc_rune_([a-z])$/;
+
+  function nameMark(code) {
+    const rune = RUNE_MARK.exec(code);
+    return rune ? '룬 ' + rune[1].toUpperCase() : NAME_MARKS[code] || ICONS[code] || code;
+  }
+
+  function plainName(name) {
+    return String(name || '').replace(/\[([a-z_]+)\]/g, (whole, code) => '(' + nameMark(code) + ')');
+  }
+
   function markup(raw) {
     return escape(raw)
       .replace(/&lt;(\/?)(b|i|em|strong|u)&gt;/g, '<$1$2>')
@@ -71,5 +85,5 @@ MKH.text = (function () {
       .replace(/\n/g, '<br>');
   }
 
-  return { ICONS, SKILLS, escape, josa, icon, markup };
+  return { ICONS, SKILLS, escape, josa, icon, markup, plainName };
 })();

@@ -125,7 +125,8 @@ MKH.table = (function () {
       body:
         view().counter('placeClue', place.clues, '단서') +
         view().counter('placeDoom', place.doom, '파멸') +
-        view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)'),
+        view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)') +
+        view().counter('placeMark', place.marks || 0, '표시 토큰'),
       note: (place.revealed ? '' : '공개 전 — 이동해 들어오면 공개하고 단서를 놓아요. ') + (under ? '밑에 뒤집힌 카드 ' + under + '장.' : ''),
       primary: [
         ['placeMove', '여기로 이동', { primary: true }],
@@ -614,6 +615,7 @@ MKH.table = (function () {
     placeReveal: () => change((next) => rules().toggleReveal(next, focusPlace(next))),
     placeClue: (data) => change((next) => (focusPlace(next).clues = step(focusPlace(next).clues, data.by))),
     placeFlood: (data) => change((next) => rules().setFlood(focusPlace(next), (focusPlace(next).flood || 0) + Number(data.by))),
+    placeMark: (data) => change((next) => (focusPlace(next).marks = step(focusPlace(next).marks || 0, data.by))),
     placeDoom: (data) => change((next) => (focusPlace(next).doom = step(focusPlace(next).doom, data.by))),
     placeShift: () => {
       const uid = ui.focus.uid;
@@ -724,6 +726,7 @@ MKH.table = (function () {
     'placeClue',
     'placeDoom',
     'placeFlood',
+    'placeMark',
     'placeReveal',
     'placeUnder',
     'enemyDamage',

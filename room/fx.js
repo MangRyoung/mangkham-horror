@@ -8,7 +8,7 @@ MKH.tablefx = (function () {
     hand: ['fx-deal', 'card', 1],
     play: ['fx-deal', 'card', 2],
     shown: ['fx-deal', 'card', 2],
-    bump: ['fx-bump', 'bump', 2],
+    mend: ['fx-mend', 'mend', 2],
     doom: ['fx-pulse', 'doom', 3],
     phase: ['fx-pulse', 'phase', 3],
     place: ['fx-rise', 'place', 4],
@@ -18,13 +18,21 @@ MKH.tablefx = (function () {
     helper: ['fx-pulse', 'scene', 8],
     ok: ['fx-pop', 'ok', 9],
     bad: ['fx-pop', 'bad', 9],
+    hurt: ['fx-hurt', 'hurt', 10, 'mend'],
+    fear: ['fx-fear', 'fear', 10, 'mend'],
+    foehit: ['fx-hit', 'hit', 10, 'mend'],
   };
+  /* 12-09 망령 「피격 이펙트는 넣은 거지?」: 수치가 딸린 열쇠 「종류:무엇=수」(피해 · 공포 · 적의 피해)는 수가 「올랐을 때」만 그 종류의 움직임을 낸다.
+     내렸을 때(치유)는 표의 넷째 칸에 적힌 종류로 바꿔 낸다. 바뀐 만큼은 조각의 data-fx-delta 에 적어 css 가 숫자를 띄운다.
+     사라졌을 때 소리를 내는 종류(쓰러진 적)는 표 GONE. */
+  const AMOUNT_MARK = '=';
+  const GONE = { enemy: 'fall' };
   /* 움직임이 이어지는 동안(ms). 그 사이에 화면이 또 그려지면(내가 고친 것이 방을 돌아 다시 들어올 때) 움직임을 처음부터가 아니라 흐른 만큼 뒤에서 잇는다. */
   const LASTS = 700;
-  /* 앞 화면의 열쇠들과 그때 매트에 보이던 자리. 처음 그릴 때와 매트의 자리를 바꿨을 때는 견줄 것이 없으므로 움직이지 않는다. */
+  /* 앞 화면의 열쇠들(이름 → 수치)과 그때 매트에 보이던 자리. 처음 그릴 때와 매트의 자리를 바꿨을 때는 견줄 것이 없으므로 움직이지 않는다. */
   let seen = null;
   let seenScope = '';
-  /* 방금 새로 생긴 열쇠 → 처음 본 때. */
+  /* 방금 움직이기 시작한 열쇠 → { kind 낼 종류, delta 바뀐 만큼, since 처음 본 때 }. */
   let fresh = new Map();
 
   function keysOf(element) {
@@ -35,21 +43,58 @@ MKH.tablefx = (function () {
     return KINDS[key.split(':')[0]];
   }
 
+  /* 열쇠 묶음 → 이름별 수치(수치 없는 열쇠는 null). 「hurt:u1=3」 → hurt:u1 → 3. */
+  function amountsOf(keys) {
+    return new Map(
+      keys.map((key) => {
+        const [name, amount] = key.split(AMOUNT_MARK);
+        return [name, amount === undefined ? null : Number(amount)];
+      }),
+    );
+  }
+
+  /* 앞 화면과 견줘 새로 움직일 것들: [조각에 붙은 열쇠, 낼 종류의 이름, 바뀐 만큼(수치 열쇠만)]. */
+  function changesOf(keys, amounts) {
+    return keys
+      .map((key) => {
+        const name = key.split(AMOUNT_MARK)[0];
+        const now = amounts.get(name);
+        if (now === null) {
+          return seen.has(name) ? null : [key, name.split(':')[0], 0];
+        }
+        const delta = seen.has(name) ? now - seen.get(name) : 0;
+        const kind = delta > 0 ? name.split(':')[0] : KINDS[name.split(':')[0]][3];
+        return delta ? [key, kind, delta] : null;
+      })
+      .filter((change) => change && KINDS[change[1]]);
+  }
+
+  /* 앞 화면에 있다가 사라진 것 가운데 소리가 정해진 종류(표 GONE)의 소리 이름. */
+  function goneSound(amounts) {
+    const lost = Array.from(seen.keys()).find((name) => !amounts.has(name) && GONE[name.split(':')[0]]);
+    return lost ? GONE[lost.split(':')[0]] : '';
+  }
+
   /* 아직 움직이는 중인 열쇠가 붙은 조각에 움직임 class 를 달고, 흐른 시간만큼 앞당긴다. */
   function animate(elements, now) {
     elements.forEach((element) => {
       keysOf(element)
         .filter((key) => fresh.has(key))
         .forEach((key) => {
-          element.classList.add(kindOf(key)[0]);
-          element.style.animationDelay = fresh.get(key) - now + 'ms';
+          const { kind, delta, since } = fresh.get(key);
+          element.classList.add(KINDS[kind][0]);
+          element.style.setProperty('--fx-delay', since - now + 'ms');
+          element.style.animationDelay = since - now + 'ms';
+          if (delta) {
+            element.dataset.fxDelta = (delta > 0 ? '+' : '−') + Math.abs(delta);
+          }
         });
     });
   }
 
   /* 새 열쇠들 가운데 우선순위가 가장 높은 소리의 이름(없으면 빈 글). */
-  function soundOf(keys) {
-    const kinds = keys.map(kindOf).sort((left, right) => right[2] - left[2]);
+  function soundOf(changes) {
+    const kinds = changes.map(([, kind]) => KINDS[kind]).sort((left, right) => right[2] - left[2]);
     return kinds.length ? kinds[0][1] : '';
   }
 
@@ -91,13 +136,15 @@ MKH.tablefx = (function () {
     const now = Date.now();
     applyMotion(root.parentNode);
     const elements = Array.from(root.querySelectorAll('[data-fx]'));
-    const keys = new Set(elements.flatMap(keysOf));
-    const added = seen && scope === seenScope ? Array.from(keys).filter((key) => !seen.has(key) && kindOf(key)) : [];
-    fresh = new Map(Array.from(fresh).filter(([, since]) => now - since < LASTS));
-    added.forEach((key) => fresh.set(key, now));
+    const keys = Array.from(new Set(elements.flatMap(keysOf))).filter(kindOf);
+    const amounts = amountsOf(keys);
+    const comparable = seen && scope === seenScope;
+    const changes = comparable ? changesOf(keys, amounts) : [];
+    fresh = new Map(Array.from(fresh).filter(([, { since }]) => now - since < LASTS));
+    changes.forEach(([key, kind, delta]) => fresh.set(key, { kind, delta, since: now }));
     animate(elements, now);
-    MKH.tablesound.play(soundOf(added));
-    seen = keys;
+    MKH.tablesound.play(soundOf(changes) || (comparable ? goneSound(amounts) : ''));
+    seen = amounts;
     seenScope = scope;
   }
 
