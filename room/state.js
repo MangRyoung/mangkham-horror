@@ -152,6 +152,14 @@ MKH.tablestate = (function () {
     return index >= 0;
   }
 
+  function takeFromDeck(table, code) {
+    const index = table.enc.deck.indexOf(code);
+    if (index >= 0) {
+      table.enc.deck.splice(index, 1);
+    }
+    return index >= 0;
+  }
+
   function placesWith(table, codes) {
     return table.places.filter((place) => codes.includes(place.code));
   }
@@ -254,9 +262,9 @@ MKH.tablestate = (function () {
     return table.piles[name];
   }
 
-  /* 더미 만들기: 적힌 카드 중 따로 둔 카드에 있는 것을 꺼내 쌓는다(「차례대로」가 없으면 섞는다). */
+  /* 더미 만들기: 적힌 카드를 따로 둔 카드(없으면 조우 덱)에서 꺼내 쌓는다(「차례대로」가 없으면 섞는다). */
   function stepPile(table, step) {
-    const taken = step.codes.filter((code) => takeAside(table, code));
+    const taken = step.codes.filter((code) => takeAside(table, code) || takeFromDeck(table, code));
     pileOf(table, step.name).push(...(step.ordered ? taken : shuffle(taken)));
   }
 
