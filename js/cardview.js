@@ -1,0 +1,242 @@
+/* 카드 한 장을 한국어 글 카드로 그린다. 공식 카드와 커스텀 카드가 같은 틀을 쓴다. */
+MKH.cardview = (function () {
+  const { escape, markup, icon, SKILLS } = MKH.text;
+
+  /* 종류마다 머리 아래에 보여 줄 수치: [칸 이름, 딱지]. 새 종류는 이 표에 줄을 더한다. */
+  const STATS = {
+    investigator: [],
+    asset: [
+      ['health', '체력'],
+      ['sanity', '정신력'],
+    ],
+    enemy: [
+      ['enemy_fight', '전투'],
+      ['health', '체력'],
+      ['enemy_evade', '회피'],
+      ['enemy_damage', '피해'],
+      ['enemy_horror', '공포'],
+    ],
+    location: [
+      ['shroud', '장막'],
+      ['clues', '단서'],
+    ],
+    act: [['clues', '단서']],
+    agenda: [['doom', '파멸']],
+  };
+
+  function levelDots(card) {
+    return card.xp ? '<span class="lv" title="레벨 ' + card.xp + '">' + '●'.repeat(card.xp) + '</span>' : '';
+  }
+
+  function costBadge(card) {
+    if (card.type_code === 'investigator' || card.cost === undefined) {
+      return '';
+    }
+    return '<span class="cost" title="비용">' + (card.cost === null ? '–' : card.cost === -2 ? 'X' : card.cost) + '</span>';
+  }
+
+  function typeLine(card) {
+    const parts = [MKH.data.nameOf('types', card.type_code)];
+    if (card.subtype_code) {
+      parts.push(MKH.data.nameOf('subtypes', card.subtype_code));
+    }
+    if (card.slot) {
+      parts.push(card.slot);
+    }
+    if (card.stage) {
+      parts.push(card.stage + '단계');
+    }
+    const traits = card.traits ? ' <i class="traits">' + escape(card.traits) + '</i>' : '';
+    return '<div class="typ"><span>' + parts.map(escape).join(' · ') + '</span>' + traits + '</div>';
+  }
+
+  function statValue(card, key) {
+    const value = card[key];
+    const perInvestigator =
+      (key === 'health' && card.health_per_investigator) || (key === 'clues' && card.type_code !== 'asset' && !card.clues_fixed);
+    return (value === null || value === -2 ? 'X' : value) + (perInvestigator && value ? icon('per_investigator') : '');
+  }
+
+  function statRow(card) {
+    const cells = (STATS[card.type_code] || [])
+      .filter(([key]) => card[key] !== undefined)
+      .map(([key, label]) => '<span class="stat s-' + key + '"><small>' + label + '</small><b>' + statValue(card, key) + '</b></span>');
+    if (card.victory) {
+      cells.push('<span class="stat"><small>승점</small><b>' + card.victory + '</b></span>');
+    }
+    return cells.length ? '<div class="stats">' + cells.join('') + '</div>' : '';
+  }
+
+  function skillBoxes(card) {
+    const cells = SKILLS.slice(0, 4).map(
+      (skill) =>
+        '<span class="skill ic-' + skill + '"><small>' + MKH.text.ICONS[skill] + '</small><b>' + (card['skill_' + skill] || 0) + '</b></span>',
+    );
+    cells.push('<span class="skill hp"><small>체력</small><b>' + (card.health || 0) + '</b></span>');
+    cells.push('<span class="skill san"><small>정신력</small><b>' + (card.sanity || 0) + '</b></span>');
+    return '<div class="skills">' + cells.join('') + '</div>';
+  }
+
+  function commitIcons(card) {
+    const icons = [];
+    SKILLS.forEach((skill) => {
+      for (let count = 0; count < (card['skill_' + skill] || 0); count += 1) {
+        icons.push(icon(skill));
+      }
+    });
+    return icons.length ? '<div class="commit">' + icons.join('') + '</div>' : '';
+  }
+
+  function backFace(card) {
+    if (!card.back_text && !card.back_name) {
+      return '';
+    }
+    const title = card.type_code === 'investigator' ? '덱 구성' : '뒷면' + (card.back_name ? ' — ' + escape(card.back_name) : '');
+    return (
+      '<details class="back"' +
+      (card.type_code === 'scenario' ? ' open' : '') +
+      '><summary>' +
+      title +
+      '</summary><div class="txt">' +
+      markup(card.back_text) +
+      '</div></details>'
+    );
+  }
+
+  function footer(card, options) {
+    const untranslated = card.ko_text === false ? ' · 본문 미번역' : '';
+    const pack = card.custom ? '커스텀' : MKH.data.nameOf('packs', card.pack_code) + ' #' + card.position + untranslated;
+    const art = card.custom || options.noArt ? '' : '<button class="ghost mini" data-art="' + escape(card.code) + '">영어 그림</button>';
+    return '<footer><span class="hint">' + escape(pack) + '</span>' + art + '</footer>';
+  }
+
+  function portrait(card) {
+    return card.portrait ? '<img class="port" src="' + escape(card.portrait) + '" alt="">' : '';
+  }
+
+  function render(card, options = {}) {
+    const isInvestigator = card.type_code === 'investigator';
+    const unique = card.is_unique ? '<span class="uniq" title="고유">✦</span> ' : '';
+    const subname = card.subname ? '<small>' + escape(card.subname) + '</small>' : '';
+    return (
+      '<article class="acard f-' +
+      escape(card.faction_code || 'neutral') +
+      ' t-' +
+      escape(card.type_code) +
+      '">' +
+      '<header>' +
+      costBadge(card) +
+      '<div class="nm"><strong>' +
+      unique +
+      escape(card.name) +
+      '</strong>' +
+      subname +
+      '</div>' +
+      levelDots(card) +
+      '</header>' +
+      portrait(card) +
+      typeLine(card) +
+      (isInvestigator ? skillBoxes(card) : statRow(card)) +
+      '<div class="txt">' +
+      markup(card.text) +
+      '</div>' +
+      (card.flavor ? '<p class="flavor">' + markup(card.flavor) + '</p>' : '') +
+      (isInvestigator ? '' : commitIcons(card)) +
+      backFace(card) +
+      footer(card, options) +
+      '<div class="art" hidden></div></article>'
+    );
+  }
+
+  /* 「영어 그림」 단추: 눌렀을 때만 ArkhamDB 그림을 불러온다. 한 번만 걸어 두면 된다. */
+  function bindArt(root) {
+    root.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-art]');
+      if (!button) {
+        return;
+      }
+      const box = button.closest('.acard').querySelector('.art');
+      box.hidden = !box.hidden;
+      if (!box.firstChild) {
+        const image = document.createElement('img');
+        image.alt = '영어 카드 그림';
+        image.src = MKH.config.imageBase + button.dataset.art + '.png';
+        image.onerror = () => {
+          box.textContent = '그림을 불러오지 못했어요.';
+        };
+        box.appendChild(image);
+      }
+    });
+  }
+
+  /* 목록 한 줄에 이름 밑으로 보여 줄 정보. 종류마다 [딱지, 칸] 을 표로 둔다(없는 칸은 건너뛴다). */
+  const ROW_META = {
+    enemy: [
+      ['전투', 'enemy_fight'],
+      ['체력', 'health'],
+      ['회피', 'enemy_evade'],
+    ],
+    enemy_location: [
+      ['전투', 'enemy_fight'],
+      ['체력', 'health'],
+      ['회피', 'enemy_evade'],
+    ],
+    location: [
+      ['장막', 'shroud'],
+      ['단서', 'clues'],
+    ],
+    act: [
+      ['단계', 'stage'],
+      ['단서', 'clues'],
+    ],
+    agenda: [
+      ['단계', 'stage'],
+      ['파멸', 'doom'],
+    ],
+  };
+
+  function rowMeta(card, showType) {
+    const parts = showType ? [MKH.data.nameOf('types', card.type_code)] : [];
+    if (card.xp) {
+      parts.push('레벨 ' + card.xp);
+    }
+    if (ROW_META[card.type_code]) {
+      ROW_META[card.type_code]
+        .filter(([, key]) => card[key] != null)
+        .forEach(([label, key]) => parts.push(label + ' ' + (card[key] === -2 ? 'X' : card[key])));
+    } else {
+      parts.push(card.subname || card.slot || '', card.type_code === 'investigator' ? '' : card.traits || '');
+    }
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  function rowIcons(card) {
+    const icons = SKILLS.map((skill) =>
+      card.type_code !== 'investigator' && card['skill_' + skill] ? '<i class="ic ic-' + skill + '">' + card['skill_' + skill] + '</i>' : '',
+    ).join('');
+    return icons ? '<span class="ricons">' + icons + '</span>' : '';
+  }
+
+  /* 목록 한 줄. 카드 DB · 덱 · 시나리오가 같이 쓴다. options.type: 종류 이름도 보일지(여러 종류가 섞인 목록). */
+  function row(card, extra = '', options = {}) {
+    const cost = card.cost === undefined || card.cost === null ? '' : '<span class="rc">' + (card.cost === -2 ? 'X' : card.cost) + '</span>';
+    return (
+      '<div class="crow f-' +
+      escape(card.faction_code || 'neutral') +
+      '" data-code="' +
+      escape(card.code) +
+      '">' +
+      cost +
+      '<span class="cn"><b>' +
+      escape(card.name) +
+      '</b><small>' +
+      escape(rowMeta(card, options.type)) +
+      '</small></span>' +
+      rowIcons(card) +
+      extra +
+      '</div>'
+    );
+  }
+
+  return { render, row, bindArt };
+})();

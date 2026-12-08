@@ -1,0 +1,1092 @@
+/* 망캄호러 제작기. 색은 :root 변수로만 쓴다(어두운 화면은 변수만 바꾼다). */
+:root {
+  --bg: #efeae0;
+  --card: #fbf8f1;
+  --raise: #ffffff;
+  --ink: #26231f;
+  --sub: #6d665b;
+  --line: #d8d0c0;
+  --acc: #1f5c57;
+  --acc-soft: #dcebe7;
+  --warn: #9a3b24;
+  --warn-soft: #f6e3da;
+  --ok: #2f6b3a;
+  --head: #1d2a2b;
+  --head-ink: #efe8d8;
+  --guardian: #2b6fb3;
+  --seeker: #c9781c;
+  --rogue: #2e7d3a;
+  --mystic: #6a3fa3;
+  --survivor: #b8333a;
+  --neutral: #7a756c;
+  --mythos: #3a3a40;
+  --fc: var(--neutral);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #171a1a;
+    --card: #202524;
+    --raise: #272d2c;
+    --ink: #e9e3d6;
+    --sub: #a39b8c;
+    --line: #38403e;
+    --acc: #6fc3b6;
+    --acc-soft: #1f3a37;
+    --warn: #f0957c;
+    --warn-soft: #40261f;
+    --ok: #86c990;
+    --head: #101616;
+    --guardian: #6aa9e6;
+    --seeker: #e6a04e;
+    --rogue: #6cc079;
+    --mystic: #a886de;
+    --survivor: #e8747a;
+    --neutral: #a8a397;
+    --mythos: #9b9ba6;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    15px/1.6 'Pretendard',
+    'Malgun Gothic',
+    system-ui,
+    sans-serif;
+}
+h1 {
+  font-size: 18px;
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+h2 {
+  font-size: 17px;
+  margin: 0 0 10px;
+}
+h3 {
+  font-size: 13px;
+  margin: 18px 0 8px;
+  color: var(--sub);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+h3::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+  order: 5;
+}
+h3 .addcard,
+h3 .symbols {
+  order: 9;
+}
+h3.first {
+  margin-top: 0;
+}
+.hint {
+  font-size: 12px;
+  color: var(--sub);
+  font-weight: 400;
+}
+.lead {
+  margin: 4px 0 10px;
+  font-weight: 600;
+}
+.empty {
+  padding: 36px 12px;
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+
+/* 머리 */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 10px 18px;
+  background: var(--head);
+  color: var(--head-ink);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.top h1 .hint {
+  color: #a9b5ad;
+  margin-left: 6px;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-width: none;
+}
+.tabs button {
+  border: 0;
+  background: none;
+  padding: 6px 13px;
+  border-radius: 999px;
+  white-space: nowrap;
+  color: #b9c2ba;
+  flex: none;
+}
+.tabs button.on {
+  background: var(--head-ink);
+  color: var(--head);
+  font-weight: 600;
+}
+.status {
+  font-size: 12px;
+  color: #d9c58a;
+  margin-left: auto;
+}
+.tab {
+  padding: 16px;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+
+/* 입력 */
+input,
+select,
+button,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+input,
+select,
+textarea {
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  max-width: 100%;
+}
+textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.55;
+}
+input:focus,
+select:focus,
+textarea:focus,
+button:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+}
+button {
+  background: var(--acc);
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 13px;
+  cursor: pointer;
+}
+@media (prefers-color-scheme: dark) {
+  button {
+    color: #10201e;
+  }
+}
+button.ghost {
+  background: none;
+  color: var(--sub);
+  border: 1px solid var(--line);
+}
+button.ghost:hover {
+  color: var(--ink);
+  border-color: var(--sub);
+}
+button.mini {
+  padding: 2px 9px;
+  font-size: 13px;
+}
+button.more {
+  width: 100%;
+  margin-top: 8px;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.bar h2 {
+  margin: 0;
+}
+.sp {
+  flex: 1;
+}
+.row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.row label {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: var(--sub);
+  flex: 1;
+  min-width: 96px;
+  gap: 2px;
+}
+.row label input {
+  font-size: 15px;
+  color: var(--ink);
+}
+.row label:has(.num) {
+  flex: 0 0 68px;
+  min-width: 0;
+}
+.note {
+  display: block;
+  margin: 10px 0;
+  font-size: 12px;
+  color: var(--sub);
+}
+.note > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+.note input,
+.note textarea {
+  width: 100%;
+  font-size: 15px;
+  color: var(--ink);
+}
+.chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.pick {
+  background: var(--raise);
+  color: var(--sub);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: 13px;
+}
+.pick.on {
+  background: var(--acc-soft);
+  color: var(--acc);
+  border-color: var(--acc);
+  font-weight: 600;
+}
+.tag {
+  font-style: normal;
+  font-size: 11px;
+  background: var(--acc-soft);
+  color: var(--acc);
+  border-radius: 999px;
+  padding: 1px 8px;
+  margin-left: 6px;
+  font-weight: 600;
+}
+.symbols {
+  display: inline-flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.symbols button {
+  font-size: 11px;
+  padding: 1px 7px;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px 6px 4px 10px;
+}
+.stepper small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.stepper b {
+  min-width: 22px;
+  text-align: center;
+  font-size: 16px;
+}
+.steppers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.steppers .stepper {
+  justify-content: space-between;
+}
+.steppers .stepper small {
+  flex: 1;
+}
+
+/* 직업 색: f-<직업> 이 붙은 요소 안에서 --fc 가 그 직업 색이 된다. */
+.f-guardian {
+  --fc: var(--guardian);
+}
+.f-seeker {
+  --fc: var(--seeker);
+}
+.f-rogue {
+  --fc: var(--rogue);
+}
+.f-mystic {
+  --fc: var(--mystic);
+}
+.f-survivor {
+  --fc: var(--survivor);
+}
+.f-neutral {
+  --fc: var(--neutral);
+}
+.f-mythos {
+  --fc: var(--mythos);
+}
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--fc);
+  flex: none;
+}
+
+/* 배치 */
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 22px;
+  align-items: start;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  gap: 20px;
+  align-items: start;
+}
+.split.wide {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+}
+.scen {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.scen aside {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.view,
+.peek:not(:empty) {
+  position: sticky;
+  top: 62px;
+}
+.peek:not(:empty) {
+  position: static;
+  margin-bottom: 10px;
+}
+.view .acard + .acard {
+  margin-top: 12px;
+}
+.slist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 68vh;
+  overflow: auto;
+}
+.srow {
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+.srow small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.srow:hover {
+  background: var(--raise);
+}
+.srow.on {
+  background: var(--acc-soft);
+  border-color: var(--acc);
+}
+.donemark {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ok);
+  margin-left: 6px;
+}
+
+/* 카드 줄 */
+.clist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.crow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--fc);
+  border-radius: 4px 9px 9px 4px;
+  padding: 5px 10px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.crow:hover {
+  border-color: var(--fc);
+}
+.crow .dot {
+  display: none;
+}
+.crow .rc {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--fc);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.crow .cn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.crow .cn small {
+  color: var(--sub);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qty {
+  font-size: 13px;
+  color: var(--sub);
+}
+.qtybox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.qtybox b {
+  min-width: 16px;
+  text-align: center;
+}
+
+/* 카드 한 장 */
+.acard {
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.acard > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--fc);
+  color: #fff;
+}
+.acard .cost {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.28);
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 17px;
+  flex: none;
+}
+.acard .nm {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.acard .nm strong {
+  font-size: 17px;
+}
+.acard .nm small {
+  opacity: 0.85;
+  font-size: 12px;
+}
+.acard .lv {
+  letter-spacing: 2px;
+  font-size: 12px;
+}
+.acard .port {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  object-position: top;
+}
+.acard .typ {
+  padding: 6px 14px;
+  font-size: 12px;
+  color: var(--sub);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.acard .typ span {
+  font-weight: 600;
+  color: var(--fc);
+}
+.acard .txt {
+  padding: 10px 14px;
+  line-height: 1.65;
+}
+.acard .txt:empty {
+  display: none;
+}
+.acard .flavor {
+  margin: 0;
+  padding: 0 14px 10px;
+  font-size: 13px;
+  color: var(--sub);
+  font-style: italic;
+}
+.acard .trait {
+  font-style: italic;
+}
+.stats,
+.skills {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 10px 14px 0;
+}
+.stat,
+.skill {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  text-align: center;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.stat small,
+.skill small {
+  font-size: 11px;
+  color: var(--sub);
+}
+.stat b,
+.skill b {
+  font-size: 18px;
+}
+.skill.hp b,
+.s-health b,
+.s-enemy_damage b {
+  color: var(--survivor);
+}
+.skill.san b,
+.s-sanity b,
+.s-enemy_horror b {
+  color: var(--guardian);
+}
+.commit {
+  padding: 0 14px 10px;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.acard .back {
+  border-top: 1px solid var(--line);
+  background: var(--card);
+}
+.acard .back summary {
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sub);
+  cursor: pointer;
+}
+.acard footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 14px;
+  border-top: 1px solid var(--line);
+}
+.acard .art img {
+  display: block;
+  width: 100%;
+}
+.ic {
+  display: inline-block;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--raise);
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.ic-willpower {
+  background: var(--guardian);
+  color: #fff;
+}
+.ic-intellect {
+  background: var(--seeker);
+  color: #fff;
+}
+.ic-combat {
+  background: var(--survivor);
+  color: #fff;
+}
+.ic-agility {
+  background: var(--rogue);
+  color: #fff;
+}
+.ic-wild {
+  background: var(--neutral);
+  color: #fff;
+}
+.ic-elder_sign {
+  background: var(--acc);
+  color: #fff;
+}
+.ic-per_investigator {
+  background: none;
+  color: var(--sub);
+  border: 1px solid var(--line);
+  margin-left: 3px;
+}
+.skill.ic-willpower,
+.skill.ic-intellect,
+.skill.ic-combat,
+.skill.ic-agility {
+  background: var(--card);
+  color: var(--ink);
+  font-size: inherit;
+  padding: 4px 2px;
+}
+.skill.ic-willpower small {
+  color: var(--guardian);
+}
+.skill.ic-intellect small {
+  color: var(--seeker);
+}
+.skill.ic-combat small {
+  color: var(--survivor);
+}
+.skill.ic-agility small {
+  color: var(--rogue);
+}
+
+/* 조사자 고르기 */
+.igrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.itile {
+  position: relative;
+  background: var(--raise);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 12px 10px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+.itile .band {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: var(--fc);
+}
+.itile:hover {
+  border-color: var(--fc);
+}
+.itile small,
+.itile .hp-san {
+  color: var(--sub);
+  font-size: 12px;
+}
+.mini-skills {
+  display: flex;
+  gap: 4px;
+  margin: 6px 0 2px;
+}
+.mini-skills .ic {
+  font-size: 13px;
+  min-width: 26px;
+  text-align: center;
+}
+
+/* 시트 요약 */
+.meters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0 4px;
+}
+.meter {
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px 12px;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.meter small {
+  font-size: 12px;
+  color: var(--sub);
+}
+.meter.ok b {
+  color: var(--ok);
+}
+.meter.warn b {
+  color: var(--warn);
+}
+.warns {
+  margin: 8px 0 0;
+  padding: 8px 12px 8px 28px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+/* 커스텀 조사자 덱 규칙 */
+.rulerow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+.rulerow .rname {
+  width: 84px;
+  font-size: 13px;
+}
+.lvcell {
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  background: var(--raise);
+  color: var(--sub);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.lvcell.on {
+  background: var(--fc);
+  border-color: var(--fc);
+  color: #fff;
+  font-weight: 700;
+}
+.sigform {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 8px;
+}
+.cardedit {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 8px;
+}
+.cardpreview {
+  margin-top: 10px;
+}
+
+/* 캠페인 진행 */
+.runbox {
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px 4px;
+  margin-bottom: 16px;
+}
+.runlabel {
+  color: var(--acc);
+}
+.party small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.pmember {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  color: var(--sub);
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  padding: 2px 12px 2px 8px;
+  font-size: 13px;
+}
+.pmember.on {
+  border: 1px solid var(--fc);
+  color: var(--ink);
+  background: var(--card);
+  font-weight: 600;
+}
+.logbox {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.logbox.done {
+  border-color: var(--ok);
+}
+.logbox .check {
+  font-weight: 600;
+}
+.logbox input[data-log='resolution'] {
+  flex: 1;
+  min-width: 120px;
+}
+.setbox {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  background: var(--raise);
+}
+.setbox summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.setbox summary button {
+  margin-left: auto;
+}
+.setbox .clist {
+  margin-top: 8px;
+}
+input.title {
+  font-size: 17px;
+  font-weight: 600;
+  flex: 1;
+  min-width: 160px;
+}
+
+@media (max-width: 860px) {
+  .tab {
+    padding: 10px 8px;
+  }
+  .card {
+    padding: 12px;
+  }
+  .cols,
+  .split,
+  .split.wide,
+  .scen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .view {
+    position: static;
+  }
+  .slist {
+    flex-direction: row;
+    overflow-x: auto;
+    max-height: none;
+    padding-bottom: 4px;
+  }
+  .srow {
+    flex: none;
+    border-color: var(--line);
+  }
+  .top {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .top h1 .hint {
+    display: none;
+  }
+  .igrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lvcell {
+    width: 30px;
+  }
+  .rulerow .rname {
+    width: 70px;
+  }
+}
+
+/* ── 12-09 첫 화면 검토 뒤 손본 것 ── */
+.ricons {
+  display: flex;
+  gap: 3px;
+  flex: none;
+}
+.ricons .ic {
+  min-width: 20px;
+  text-align: center;
+}
+.clist.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.filebtn {
+  background: var(--acc);
+  color: #fff;
+  border-radius: 8px;
+  padding: 5px 13px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.note .symbols {
+  margin-bottom: 5px;
+}
+.panes {
+  display: none;
+}
+.bag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  background: var(--head);
+  border-radius: 14px;
+  padding: 12px;
+  min-height: 70px;
+}
+.bag .hint {
+  color: #a9b5ad;
+}
+.chaos {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.1;
+  background: #2f3338;
+  color: #efe8d8;
+  border: 2px solid #6c7178;
+}
+.chaos:hover {
+  border-color: #fff;
+}
+.chaos.ck-num {
+  background: #e9dfc6;
+  color: #26231f;
+  border-color: #b9a777;
+  font-size: 16px;
+}
+.chaos.ck-auto_fail {
+  background: #8f2a2a;
+  border-color: #d98a8a;
+}
+.chaos.ck-elder_sign {
+  background: #1f5c57;
+  border-color: #8fd0c4;
+}
+.chaos.ck-bless {
+  background: #b8892b;
+  border-color: #f0d79a;
+  color: #2a1f05;
+}
+.chaos.ck-curse {
+  background: #4f2f78;
+  border-color: #b99be0;
+}
+.chaos.ck-frost {
+  background: #2b5f8a;
+  border-color: #a5cdee;
+}
+.adders {
+  align-items: center;
+}
+.adders small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.meters + .meters {
+  margin-top: 6px;
+}
+@media (max-width: 860px) {
+  .clist.two,
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .panes {
+    display: block;
+    position: sticky;
+    top: 86px;
+    z-index: 3;
+    background: var(--card);
+    padding: 6px 0 2px;
+  }
+  .cols[data-pane='deck'] > :last-child,
+  .cols[data-pane='pool'] > :first-child {
+    display: none;
+  }
+}

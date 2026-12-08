@@ -1,0 +1,242 @@
+/* 캠페인 진행: 파티 · 혼돈 주머니 · 시나리오별 기록을 한 문서로 묶고 파일로 저장 · 불러오기 한다.
+   12-09 망령 「시나리오별 진행 사항 기록이나 파티 저장, 불러오기 그리고 세팅 같은 거 쉽게」. 화면은 시나리오 DB 탭이 불러다 쓴다. */
+MKH.campaign = (function () {
+  const { escape } = MKH.text;
+  /* 혼돈 토큰 차례: [열쇠, 딱지]. 숫자 토큰은 딱지가 곧 값. */
+  const TOKENS = [
+    ['+1', '+1'],
+    ['0', '0'],
+    ['-1', '−1'],
+    ['-2', '−2'],
+    ['-3', '−3'],
+    ['-4', '−4'],
+    ['-5', '−5'],
+    ['-6', '−6'],
+    ['-8', '−8'],
+  ].concat(
+    ['skull', 'cultist', 'tablet', 'elder_thing', 'auto_fail', 'elder_sign', 'bless', 'curse', 'frost'].map((code) => [code, MKH.text.ICONS[code]]),
+  );
+  let currentId = '';
+
+  function current() {
+    if (!MKH.store.get('campaigns', currentId)) {
+      currentId = (MKH.store.list('campaigns')[0] || {}).id || '';
+    }
+    return MKH.store.get('campaigns', currentId);
+  }
+
+  function create() {
+    const run = { id: MKH.store.newId('run'), name: '진행 ' + (MKH.store.list('campaigns').length + 1), party: [], bag: {}, log: {} };
+    MKH.store.put('campaigns', run);
+    currentId = run.id;
+  }
+
+  function isDone(code) {
+    const run = current();
+    return Boolean(run && run.log[code] && run.log[code].done);
+  }
+
+  function partyHtml(run) {
+    const sheets = MKH.store.list('sheets').filter((sheet) => sheet.investigator);
+    if (!sheets.length) {
+      return '<span class="hint">「조사자」 탭에서 시트를 만들면 여기에서 파티에 넣을 수 있어요.</span>';
+    }
+    return sheets
+      .map((sheet) => {
+        const investigator = MKH.data.card(sheet.investigator) || {};
+        const inParty = run.party.includes(sheet.id);
+        return (
+          '<button class="pmember f-' +
+          escape(investigator.faction_code || 'neutral') +
+          (inParty ? ' on' : '') +
+          '" data-party="' +
+          sheet.id +
+          '"><span class="dot"></span>' +
+          escape(sheet.name || investigator.name) +
+          '</button>'
+        );
+      })
+      .join('');
+  }
+
+  function barHtml() {
+    const run = current();
+    const options = MKH.store
+      .list('campaigns')
+      .map((item) => '<option value="' + item.id + '"' + (item.id === currentId ? ' selected' : '') + '>' + escape(item.name) + '</option>');
+    const head =
+      '<div class="bar"><b class="runlabel">캠페인 진행</b>' +
+      (options.length > 1 ? '<select id="runPick" aria-label="진행 고르기">' + options.join('') + '</select>' : '') +
+      (run ? '<input id="runName" value="' + escape(run.name) + '" aria-label="진행 이름">' : '') +
+      '<button class="mini" data-run="new">진행 추가</button><span class="sp"></span>' +
+      (run ? '<button class="ghost mini" data-run="export">파일로 저장</button>' : '') +
+      '<button class="ghost mini" data-run="import">불러오기</button><input type="file" id="runFile" accept="application/json" hidden></div>';
+    if (!run) {
+      return '<div class="runbox">' + head + '<p class="hint">진행을 만들면 파티, 혼돈 주머니, 시나리오별 기록을 묶어 둘 수 있어요.</p></div>';
+    }
+    const done = Object.values(run.log).filter((entry) => entry.done).length;
+    const earned = Object.values(run.log).reduce((sum, entry) => sum + (entry.xp || 0), 0);
+    return (
+      '<div class="runbox">' +
+      head +
+      '<div class="bar party"><small>파티</small>' +
+      partyHtml(run) +
+      '<span class="sp"></span><span class="hint">끝낸 시나리오 ' +
+      done +
+      ' · 얻은 경험치 ' +
+      earned +
+      '</span></div></div>'
+    );
+  }
+
+  function logHtml(code) {
+    const run = current();
+    if (!run) {
+      return '<p class="hint empty">진행 기록은 캠페인 진행에 저장돼요. 위에서 「진행 추가」을 눌러 주세요.</p>';
+    }
+    const entry = run.log[code] || {};
+    return (
+      '<div class="logbox' +
+      (entry.done ? ' done' : '') +
+      '"><div class="bar"><label class="check"><input type="checkbox" data-log="done"' +
+      (entry.done ? ' checked' : '') +
+      '> 이 시나리오를 끝냈어요</label>' +
+      MKH.ui.stepper('log.xp', entry.xp || 0, '얻은 경험치') +
+      '<input data-log="resolution" value="' +
+      escape(entry.resolution || '') +
+      '" placeholder="결말 (예: 결말 1)"></div>' +
+      '<textarea data-log="notes" rows="6" placeholder="진행 기록: 기록지에 적을 것, 죽거나 미친 조사자, 얻은 이야기 자산 …">' +
+      escape(entry.notes || '') +
+      '</textarea></div>'
+    );
+  }
+
+  function bagHtml() {
+    const run = current();
+    if (!run) {
+      return '<p class="hint">혼돈 주머니는 캠페인 진행에 저장돼요. 위에서 「진행 추가」을 눌러 주세요.</p>';
+    }
+    const total = Object.values(run.bag).reduce((sum, count) => sum + count, 0);
+    const faces = TOKENS.flatMap(([key, label]) =>
+      Array.from(
+        { length: run.bag[key] || 0 },
+        () =>
+          '<button class="chaos ck-' +
+          (/^[a-z_]+$/.test(key) ? key : 'num') +
+          '" data-bag="' +
+          key +
+          '" data-by="-1" title="누르면 빠져요">' +
+          label +
+          '</button>',
+      ),
+    );
+    const adders = TOKENS.map(([key, label]) => '<button class="pick" data-bag="' + key + '" data-by="1">' + label + '</button>');
+    return (
+      '<div class="bag">' +
+      (faces.join('') || '<span class="hint">아직 비어 있어요. 아래에서 토큰을 넣어 주세요.</span>') +
+      '</div>' +
+      '<p class="hint">토큰 ' +
+      total +
+      '개 · 주머니의 토큰을 누르면 빠져요 · 시나리오를 넘어가도 그대로 이어져요.</p><div class="chips adders"><small>넣기</small>' +
+      adders.join('') +
+      '</div>'
+    );
+  }
+
+  /* 진행 하나를 파티 시트 · 커스텀 조사자 · 커스텀 카드와 함께 한 파일로 묶는다. */
+  function bundle(run) {
+    const sheets = run.party.map((id) => MKH.store.get('sheets', id)).filter(Boolean);
+    const investigators = sheets.map((sheet) => MKH.store.get('investigators', sheet.investigator)).filter(Boolean);
+    const cards = investigators.flatMap((doc) => doc.signatures.map((code) => MKH.store.get('cards', code))).filter(Boolean);
+    return { kind: 'mangkham-run', version: 1, run, sheets, investigators, cards };
+  }
+
+  function exportFile() {
+    const run = current();
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(bundle(run), null, 1)], { type: 'application/json' }));
+    link.download = '망캄호러_' + run.name.replace(/[^\w가-힣]+/g, '_') + '.json';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  async function importFile(file, done) {
+    let data = null;
+    try {
+      data = JSON.parse(await file.text());
+    } catch (error) {
+      data = null;
+    }
+    if (!data || data.kind !== 'mangkham-run' || !data.run) {
+      MKH.app.status('망캄호러 진행 파일이 아니에요.');
+      return;
+    }
+    (data.cards || []).forEach((card) => MKH.store.put('cards', card));
+    (data.investigators || []).forEach((doc) => MKH.store.put('investigators', doc));
+    (data.sheets || []).forEach((sheet) => MKH.store.put('sheets', sheet));
+    MKH.store.put('campaigns', data.run);
+    currentId = data.run.id;
+    MKH.app.status('「' + data.run.name + '」 진행을 불러왔어요.');
+    done();
+  }
+
+  function entryOf(run, code) {
+    run.log[code] = run.log[code] || {};
+    return run.log[code];
+  }
+
+  /* 진행에 관한 눌림이면 처리하고 true. code 는 지금 열린 시나리오. */
+  function onClick(event, code) {
+    const data = (event.target.closest('button') || { dataset: {} }).dataset;
+    const run = current();
+    if (data.run === 'new') {
+      create();
+    } else if (data.run === 'export') {
+      exportFile();
+      return false;
+    } else if (data.run === 'import') {
+      document.getElementById('runFile').click();
+      return false;
+    } else if (run && data.party) {
+      run.party = run.party.includes(data.party) ? run.party.filter((id) => id !== data.party) : run.party.concat(data.party);
+    } else if (run && data.bag) {
+      run.bag[data.bag] = Math.max(0, (run.bag[data.bag] || 0) + Number(data.by));
+    } else if (run && data.step === 'log.xp') {
+      const entry = entryOf(run, code);
+      entry.xp = Math.max(0, (entry.xp || 0) + Number(data.by));
+    } else {
+      return false;
+    }
+    MKH.store.put('campaigns', current());
+    return true;
+  }
+
+  /* 진행에 관한 입력이면 저장하고 true. 다시 그려야 하면 'redraw'. */
+  function onInput(event, code) {
+    const run = current();
+    const target = event.target;
+    if (!run) {
+      return false;
+    }
+    if (target.id === 'runName') {
+      run.name = target.value;
+    } else if (target.dataset.log) {
+      entryOf(run, code)[target.dataset.log] = target.type === 'checkbox' ? target.checked : target.value;
+    } else {
+      return false;
+    }
+    MKH.store.put('campaigns', run);
+    return target.type === 'checkbox' ? 'redraw' : true;
+  }
+
+  function onChange(event, done) {
+    if (event.target.id === 'runPick') {
+      currentId = event.target.value;
+      done();
+    } else if (event.target.id === 'runFile' && event.target.files[0]) {
+      importFile(event.target.files[0], done);
+    }
+  }
+
+  return { barHtml, logHtml, bagHtml, isDone, onClick, onInput, onChange };
+})();

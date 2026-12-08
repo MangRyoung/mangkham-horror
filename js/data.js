@@ -1,0 +1,61 @@
+/* 카드 데이터 읽기와 찾기. data/ 는 tools/build_data.py 가 ArkhamDB 원본에서 만든다. */
+MKH.data = (function () {
+  const state = { meta: null, player: [], encounter: null, byCode: new Map() };
+
+  async function fetchJson(name) {
+    const response = await fetch('data/' + name + '.json');
+    if (!response.ok) {
+      throw new Error(name + ' 을(를) 불러오지 못했어요.');
+    }
+    return response.json();
+  }
+
+  function index(cards) {
+    cards.forEach((card) => state.byCode.set(card.code, card));
+  }
+
+  async function loadBase() {
+    const [meta, player] = await Promise.all([fetchJson('meta'), fetchJson('player')]);
+    state.meta = meta;
+    state.player = player;
+    index(player);
+  }
+
+  /* 조우 카드는 크기가 커서(4.8MB) 카드 DB 조우 칸 · 시나리오 DB 를 처음 열 때만 읽는다. */
+  async function loadEncounter() {
+    if (!state.encounter) {
+      state.encounter = await fetchJson('encounter');
+      index(state.encounter);
+    }
+    return state.encounter;
+  }
+
+  function card(code) {
+    return state.byCode.get(code) || MKH.store.customCard(code) || null;
+  }
+
+  function nameOf(table, code) {
+    const row = state.meta[table][code];
+    return row ? row.name : code || '';
+  }
+
+  function cycleOf(cardItem) {
+    const pack = state.meta.packs[cardItem.pack_code];
+    return pack ? pack.cycle_code : '';
+  }
+
+  function cycles() {
+    return Object.values(state.meta.cycles).sort((left, right) => left.position - right.position);
+  }
+
+  function investigators() {
+    return state.player.filter((item) => item.type_code === 'investigator');
+  }
+
+  /* 덱에 넣을 수 있는 카드: 조사자 · 숨은 뒷면 · 중복 재판을 뺀 플레이어 카드. */
+  function deckPool() {
+    return state.player.filter((item) => item.type_code !== 'investigator' && !item.hidden && !item.duplicate_of);
+  }
+
+  return { state, loadBase, loadEncounter, card, nameOf, cycleOf, cycles, investigators, deckPool };
+})();
