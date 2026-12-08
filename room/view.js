@@ -719,6 +719,19 @@ MKH.tableview = (function () {
     return `<div class="moodbar">${standPart}<small>감정</small>${emoteButtons.join('')}</div>`;
   }
 
+  /* 판정 띠는 판 위쪽이라 손에서 멀다(끌어 가려면 화면을 굴려야 한다) — 판정 중에는 손 바로 위에 「판정에 올리기」 놓는 자리를 둔다. 올린 카드 수와 합도 같이. */
+  function commitDropHtml(table, seat, canAct) {
+    const test = table.test;
+    if (!canAct || !test || test.seat !== seat.id) {
+      return '';
+    }
+    const result = rules().testResult(table);
+    return (
+      `<div class="commitdrop" data-drop="test">${skillIcon(test.skill)}<b>${rules().TEST_KINDS[test.kind][0]} 판정 중</b>` +
+      `<span>손 카드를 여기로 끌어 놓거나 눌러서 올려요 — 올린 카드 ${test.committed.length}장 · +${result.icons} · 합 ${result.total} 대 ${test.difficulty}</span></div>`
+    );
+  }
+
   function matHtml(table, seat, { canAct, canSeeHand }) {
     if (!seat) {
       return '';
@@ -729,6 +742,7 @@ MKH.tableview = (function () {
     return (
       `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(seat, canAct)}${canAct ? matActionsHtml(seat) + moodBarHtml(seat) : ''}` +
       `<div class="matbody">${playAreaHtml(seat, canAct)}${threatHtml(seat, canAct)}</div>` +
+      commitDropHtml(table, seat, canAct) +
       `<div class="handrow"><div class="pilebox">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox">` +
       (top
         ? cardHtml(top, { action: 'discardMenu', badge: `<span class="foehp">${seat.discard.length}</span>` })

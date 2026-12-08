@@ -2088,3 +2088,21 @@ img.gi {
 .paysum.short {
   color: #f0957c;
 }
+/* 판정 중 손 바로 위의 「판정에 올리기」 놓는 자리. */
+.commitdrop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 2px dashed var(--gold-dim);
+  background: rgba(217, 184, 106, 0.08);
+  color: var(--gold);
+  font-size: 13px;
+}
+.commitdrop .aicon {
+  font-size: 22px;
+}
+.commitdrop span {
+  color: var(--sub);
+}
