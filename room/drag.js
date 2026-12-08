@@ -1,0 +1,118 @@
+/* 끌어서 놓기. 12-09 망령 「손패 카드는 드래그 해서 내거나 커밋할 수 있게」 · 「맵 보드에 스탠디 토큰은 드래그 해서 이동 처리」.
+   화면 조각에 data-drag="종류" 가 달린 것(또는 그 안의 카드)을 마우스로 끌면 그림자가 따라오고, 놓은 자리의 data-drop · 장소 칸을 찾아 알린다(무엇을 할지는 room/table.js 의 표 DROPS).
+   손가락으로 누르는 화면은 끌기가 굴리기와 겹치므로 마우스일 때만 — 휴대폰은 지금처럼 눌러서 한다. */
+MKH.tabledrag = (function () {
+  /* 이만큼(px) 움직여야 끌기로 본다 — 그 전에는 그냥 누름. */
+  const START = 8;
+  let frame = null;
+  let onDrop = null;
+  let held = null;
+
+  /* 끌 수 있는 것: 손의 카드 한 장(묶음에 data-drag, 카드에 data-id) 또는 data-drag 가 바로 달린 것(스탠디). */
+  function grabbable(target) {
+    const item = target.closest('[data-drag]');
+    if (!item) {
+      return null;
+    }
+    const piece = item.dataset.id ? item : target.closest('.tcard[data-id]');
+    return piece ? { kind: item.dataset.drag, id: piece.dataset.id, piece } : null;
+  }
+
+  function makeGhost(piece) {
+    const rect = piece.getBoundingClientRect();
+    const ghost = piece.cloneNode(true);
+    ghost.classList.add('dragghost');
+    ghost.removeAttribute('data-do');
+    ghost.style.width = rect.width + 'px';
+    ghost.style.height = rect.height + 'px';
+    frame.appendChild(ghost);
+    return ghost;
+  }
+
+  /* 붙은 곳(웹툴)의 위쪽 묶음에 변형이 걸려 있어 「화면에 고정」 자리가 화면 기준이 아니다(room/peek.js 와 같은 사정) — 묶음 안의 자리로 놓는다. */
+  function moveGhost(event) {
+    const base = frame.getBoundingClientRect();
+    held.ghost.style.left = event.clientX - base.left - held.ghost.offsetWidth / 2 + 'px';
+    held.ghost.style.top = event.clientY - base.top - held.ghost.offsetHeight / 2 + 'px';
+  }
+
+  /* 놓을 수 있는 자리: data-drop 이 달린 칸 또는 판의 장소. */
+  function spotAt(event) {
+    const under = frame.getRootNode().elementFromPoint(event.clientX, event.clientY);
+    return under && under.closest ? under.closest('[data-drop], .place[data-id]') : null;
+  }
+
+  function mark(spot) {
+    if (held.over !== spot) {
+      if (held.over) {
+        held.over.classList.remove('dropover');
+      }
+      held.over = spot;
+      if (spot) {
+        spot.classList.add('dropover');
+      }
+    }
+  }
+
+  function onDown(event) {
+    const grabbed = event.pointerType === 'mouse' && event.button === 0 ? grabbable(event.target) : null;
+    held = grabbed ? Object.assign(grabbed, { x: event.clientX, y: event.clientY, ghost: null, over: null }) : null;
+  }
+
+  function onMove(event) {
+    if (!held) {
+      return;
+    }
+    if (!held.ghost) {
+      if (Math.hypot(event.clientX - held.x, event.clientY - held.y) < START) {
+        return;
+      }
+      held.ghost = makeGhost(held.piece);
+      held.piece.classList.add('dragging');
+      frame.classList.add('dragmode');
+      MKH.tablepeek.hide();
+    }
+    moveGhost(event);
+    mark(spotAt(event));
+  }
+
+  /* 끌기를 마치면 바로 뒤따르는 「눌림」 한 번은 삼킨다(놓은 자리의 단추가 눌리지 않게). */
+  function swallowClick() {
+    const stop = (event) => {
+      event.stopPropagation();
+      event.preventDefault();
+    };
+    frame.addEventListener('click', stop, { capture: true, once: true });
+    setTimeout(() => frame.removeEventListener('click', stop, { capture: true }), 0);
+  }
+
+  function onUp(event) {
+    const done = held;
+    held = null;
+    if (!done || !done.ghost) {
+      return;
+    }
+    const spot = spotAt(event);
+    done.ghost.remove();
+    done.piece.classList.remove('dragging');
+    frame.classList.remove('dragmode');
+    if (done.over) {
+      done.over.classList.remove('dropover');
+    }
+    swallowClick();
+    if (spot) {
+      onDrop({ kind: done.kind, id: done.id }, { drop: spot.dataset.drop || 'place', id: spot.dataset.id || '' });
+    }
+  }
+
+  /* drop(끈 것 { kind, id }, 놓은 자리 { drop, id }) */
+  function init(root, drop) {
+    frame = root;
+    onDrop = drop;
+    frame.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  return { init };
+})();

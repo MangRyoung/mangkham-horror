@@ -10,7 +10,7 @@ MKH.table = (function () {
   const root = () => MKH.dom.byId('roomTable');
   const cardOf = (code) => MKH.data.card(code) || { name: code, code };
   /* 이 브라우저에서만 쓰는 화면 상태: 매트를 보고 있는 자리 · 빈 칸을 고르는 중인 일 · 창이 다루는 대상. */
-  const ui = { shown: '', pick: null, focus: null, opened: false };
+  const ui = { shown: '', pick: null, focus: null, opened: false, bagOpen: false };
 
   function table() {
     return host().table();
@@ -103,7 +103,7 @@ MKH.table = (function () {
     const scroll = root().querySelector('.felt');
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
     root().innerHTML =
-      view().topHtml(current) +
+      view().topHtml(current, { bagOpen: ui.bagOpen }) +
       view().boardHtml(current, ui.pick ? ui.pick.hint : '') +
       view().testHtml(current) +
       view().seatsHtml(current, seat ? seat.id : '') +
@@ -136,8 +136,8 @@ MKH.table = (function () {
         ? [['장막', card.shroud == null ? '—' : card.shroud]].concat(card.victory ? [['승점', card.victory]] : [])
         : [['장막', '?']],
       body:
-        view().counter('placeClue', place.clues, '단서') +
-        view().counter('placeDoom', place.doom, '파멸') +
+        view().counter('placeClue', place.clues, '단서', 0, '', 'clue') +
+        view().counter('placeDoom', place.doom, '파멸', 0, '', 'doom') +
         view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)') +
         view().counter('placeMark', place.marks || 0, '표시 토큰'),
       note: (place.revealed ? '' : '공개 전 — 이동해 들어오면 공개하고 단서를 놓아요. ') + (under ? '밑에 뒤집힌 카드 ' + under + '장.' : ''),
@@ -187,8 +187,8 @@ MKH.table = (function () {
       ],
       body:
         view().trackHtml('hp', 'damage', 'enemyDamage', '받은 피해 / 체력', enemy.damage, health) +
-        view().counter('enemyClue', enemy.clues || 0, '단서') +
-        view().counter('enemyDoom', enemy.doom || 0, '파멸') +
+        view().counter('enemyClue', enemy.clues || 0, '단서', 0, '', 'clue') +
+        view().counter('enemyDoom', enemy.doom || 0, '파멸', 0, '', 'doom') +
         `<div class="statechips">${enemyChips(current, enemy)}</div>`,
       primary: [
         ['enemyFight', '전투 판정', { primary: !dead }],
@@ -646,6 +646,10 @@ MKH.table = (function () {
     tokenDraw: () => change(drawToken),
     tokenReturn: () => change((next) => rules().returnTokens(next)),
     bagMenu: () => openDialog('bag', { table: table() }),
+    bagFold: () => {
+      ui.bagOpen = !ui.bagOpen;
+      show();
+    },
     bagChange: (data) => {
       ui.opened = true;
       change((next) => rules().changeBag(next, data.id, Number(data.by)));
@@ -706,6 +710,8 @@ MKH.table = (function () {
     seatResources: (data) => changeSeat((seat) => (seat.resources = step(seat.resources, data.by))),
     seatClues: (data) => changeSeat((seat) => (seat.clues = step(seat.clues, data.by))),
     seatActions: (data) => changeSeat((seat) => (seat.actions = step(seat.actions, data.by))),
+    seatMod: (data) => changeSeat((seat) => rules().changeSeatMod(seat, data.id, Number(data.by))),
+    seatSlot: (data) => changeSeat((seat) => rules().changeSlot(seat, data.id, Number(data.by))),
     seatDraw: () => changeSeat((seat, next) => rules().drawCard(next, seat, true)),
     seatGain: () => changeSeat((seat, next) => rules().gainResource(next, seat)),
     endTurn: () => changeSeat((seat, next) => rules().endTurn(next, seat)),
@@ -819,16 +825,62 @@ MKH.table = (function () {
     if (!target || target.disabled || onChip(target.dataset)) {
       return;
     }
-    const action = target.dataset.do;
+    run(target.dataset.do, target.dataset);
+  }
+
+  /* 동작 하나를 실행하고, 창을 다시 열지 닫을지 정한다. data = 눌린 것의 dataset 꼴({ id, by … }). */
+  function run(action, data) {
     if (!ACTIONS[action] || (!table() && !SETUP_ACTIONS.includes(action))) {
       return;
     }
     ui.opened = false;
-    ACTIONS[action](target.dataset);
+    ACTIONS[action](data);
     if (REOPEN.includes(action) && dialogs().isOpen()) {
       ui.focus.reopen();
     } else if (!ui.opened && action !== 'dialogClose') {
       dialogs().close();
+    }
+  }
+
+  /* 값을 적는 칸(view 의 numberInput): 적은 값과 전 값의 차이를 그 칸의 − + 동작에 넘긴다. 숫자가 아니면 전 값으로 되돌린다. */
+  function onChange(event) {
+    const field = event.target;
+    if (!field.dataset || !field.dataset.set) {
+      return;
+    }
+    const was = Number(field.dataset.was);
+    const typed = Math.round(Number(field.value));
+    if (field.value === '' || Number.isNaN(typed) || typed === was) {
+      field.value = was;
+      return;
+    }
+    run(field.dataset.set, { id: field.dataset.id, by: String(typed - was) });
+  }
+
+  /* 끌어서 놓기의 표(room/drag.js): [끈 것, 놓은 자리] → 하는 일.
+     손 카드 → 플레이 영역 = 내기(비용만큼 자원), 손 카드 → 판정 띠 = 판정에 올리기, 스탠디 → 장소 = 이동(행동 1 — 처음 서는 것이면 행동 없이). */
+  const DROPS = {
+    'hand>play': (index) => {
+      ui.focus = { index };
+      changeSeat((seat, next) => playCard(next, seat, Number(cardOf(seat.hand[index]).cost) || 0));
+    },
+    'hand>test': (index) => {
+      const test = table().test;
+      if (test && test.seat === shownSeat(table()).id && !test.committed.includes(index)) {
+        change((next) => rules().toggleCommit(next, index));
+      }
+    },
+    'seat>place': (seatId, placeUid) => {
+      if (table().seats[seatId].at !== placeUid) {
+        change((next) => rules().moveSeat(next, next.seats[seatId], placeUid, true));
+      }
+    },
+  };
+
+  function onDrop(piece, spot) {
+    const drop = DROPS[piece.kind + '>' + spot.drop];
+    if (drop && host().canAct()) {
+      drop(piece.kind === 'hand' ? Number(piece.id) : piece.id, spot.id);
     }
   }
 
@@ -850,6 +902,8 @@ MKH.table = (function () {
     const frame = root().parentNode;
     frame.addEventListener('click', onClick);
     frame.addEventListener('input', onInput);
+    frame.addEventListener('change', onChange);
+    MKH.tabledrag.init(frame, onDrop);
     frame.addEventListener('pointerdown', MKH.tablesound.wake, { once: true });
     MKH.tablepeek.init(frame);
     MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));

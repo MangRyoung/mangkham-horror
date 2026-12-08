@@ -1818,3 +1818,202 @@ img.gi {
   z-index: 3;
   transform: translateY(-3px);
 }
+
+/* ── 12-09 아침: 토큰 기호 · 역할별 행동 토큰 · 값 적는 칸 · 보정 − + · 슬롯 기호 · 끌어서 놓기 ── */
+/* 값을 적는 칸: 평소에는 숫자처럼 보이고, 누르면 적을 수 있다. */
+.numin {
+  width: 2.6em;
+  padding: 0 2px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.numin::-webkit-outer-spin-button,
+.numin::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.numin:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+.numin:focus {
+  outline: none;
+  border-color: var(--gold);
+  background: rgba(0, 0, 0, 0.45);
+}
+.count > .gi {
+  font-size: 18px;
+}
+/* 주요사건의 파멸 토큰 자리. */
+.dtok {
+  display: inline-flex;
+  font-size: 20px;
+  opacity: 0.22;
+  filter: grayscale(1);
+}
+.dtok.on {
+  opacity: 1;
+  filter: none;
+}
+/* 행동 토큰: 역할 색 바탕 + 테 + 역할 기호. 쓴 토큰은 흐리게. 색은 TTS 행동 토큰의 역할 색. */
+.atok {
+  --tok: #6c6e70;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9em;
+  height: 1.9em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--tok) 70%, #fff), var(--tok) 60%);
+  border: 2px solid #e9dcb8;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  color: #fff;
+  opacity: 0.28;
+  filter: grayscale(0.85);
+}
+.atok.on {
+  opacity: 1;
+  filter: none;
+}
+.atok .aicon {
+  font-size: 1.05em;
+}
+.atok.f-guardian {
+  --tok: #1354a5;
+}
+.atok.f-seeker {
+  --tok: #d77323;
+}
+.atok.f-rogue {
+  --tok: #114836;
+}
+.atok.f-mystic {
+  --tok: #521261;
+}
+.atok.f-survivor {
+  --tok: #be1e2d;
+}
+.mpips .atok {
+  font-size: 9px;
+  border-width: 1px;
+}
+.apip,
+.apip.on {
+  width: auto;
+  height: auto;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  font-size: 18px;
+}
+.apip:hover .atok {
+  outline: 2px solid var(--gold);
+}
+/* 능력치 보정. */
+.skill b em,
+.maxadj em {
+  margin-left: 2px;
+  font-size: 11px;
+  font-style: normal;
+}
+.skill.up b,
+.maxadj em.up {
+  color: #8fe0a0;
+}
+.skill.down b,
+.maxadj em.down {
+  color: #f0957c;
+}
+.skilladj {
+  display: inline-flex;
+  gap: 2px;
+  margin-top: 2px;
+}
+.skilladj .ctl,
+.maxadj .ctl,
+.slotadj .ctl {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  font-size: 12px;
+  border-radius: 5px;
+}
+.vital {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.vital .track {
+  flex: 1 1 auto;
+}
+.maxadj {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--sub);
+}
+/* 슬롯 머리: 기호 · 이름 · 쓴 수 · 칸 − + . 「그 밖」 칸은 아랫줄을 통째로(12-09 망령 「올려둬야 하는 카드가 많아서 두 줄 써야 될 수도」). */
+.slothead small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.slotgi {
+  font-size: 16px;
+}
+.slotadj {
+  display: inline-flex;
+  gap: 2px;
+}
+.slotbox {
+  flex: 1 1 calc(var(--cw) + 22px);
+}
+.slotbox.free {
+  flex: 1 1 100%;
+}
+.slotbox.free .cards {
+  min-height: calc(var(--cw) * 0.5);
+}
+.odds {
+  font-size: 12px;
+  color: var(--sub);
+}
+.odds b {
+  color: var(--gold);
+  font-size: 15px;
+}
+/* 끌어서 놓기(room/drag.js). */
+.dragghost {
+  position: absolute;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.85;
+  transform: rotate(-4deg) scale(1.05);
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.6));
+}
+.dragging {
+  opacity: 0.35;
+}
+.dragmode {
+  cursor: grabbing;
+  user-select: none;
+}
+.dragmode [data-drop],
+.dragmode .place[data-id] {
+  outline: 2px dashed rgba(217, 184, 106, 0.45);
+  outline-offset: 2px;
+}
+.dragmode .dropover {
+  outline: 3px solid var(--gold) !important;
+  background-color: rgba(217, 184, 106, 0.12);
+}
+.standee[data-drag],
+.hand[data-drag] .tcard {
+  cursor: grab;
+}

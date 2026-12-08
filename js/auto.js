@@ -61,6 +61,7 @@ MKH.auto = (function () {
     [/^사용: (\S+) (\d+)$/, 'uses', (found) => ({ type: found[1], count: Number(found[2]) })],
     [/^고대 표식: (X|[+-]?\d+)$/, 'elderSign', (found) => ({ modifier: number(found[1]) })],
     [/^손 크기: ([+-]?\d+)$/, 'handSize', (found) => ({ by: Number(found[1]) })],
+    [/^칸: (\S+) ([+-]\d+)$/, 'slot', (found) => ({ slot: found[1], by: Number(found[2]) })],
     [
       /^봉인: (\S+)(?: 제외 (\S+))?(?: 최대 (\d+))?$/,
       'seal',
@@ -272,6 +273,13 @@ MKH.auto = (function () {
     return effects('cards', code, 'uses').reduce((sum, use) => sum + (use.count || use.perInvestigator * investigators), 0);
   }
 
+  /* 이 카드가 플레이 영역에 있는 동안 늘려 주는 슬롯 칸 수(구문 「칸: 조력자 +1」). */
+  function slotBonus(code, slot) {
+    return effects('cards', code, 'slot')
+      .filter((effect) => effect.slot === slot)
+      .reduce((sum, effect) => sum + effect.by, 0);
+  }
+
   /* 혼돈 토큰을 봉인하는 카드: { tokens(봉인할 수 있는 것, null 이면 아무거나), except(안 되는 것), max(0 이면 제한 없음) }. 아니면 null. */
   function seal(code) {
     return effects('cards', code, 'seal')[0] || null;
@@ -366,6 +374,7 @@ MKH.auto = (function () {
     parse,
     linesOf,
     startingUses,
+    slotBonus,
     seal,
     sealsDrawn,
     sealUse,

@@ -1474,10 +1474,59 @@ MKH.tablestate = (function () {
     return match ? { value: Number(match[0].replace('−', '-').replace(/\s/g, '')) } : { value: 0, unknown: true };
   }
 
+  /* 12-09 망령 「의지 지식 힘 민첩 같은 스테이터스는 클릭해서 변동을 줄 수 있게(장비에 그런 것들이 많으니까) … 체력, 정신력도 일시적으로 최대치를 변동(트라우마라던가)」:
+     조사자 카드의 수치는 그대로 두고 자리에 보정(seat.mods — { willpower: +1, health: -1 … })을 따로 적는다. 수치 이름 → 카드 자료의 칸. */
+  const SEAT_STATS = {
+    willpower: 'skill_willpower',
+    intellect: 'skill_intellect',
+    combat: 'skill_combat',
+    agility: 'skill_agility',
+    health: 'health',
+    sanity: 'sanity',
+  };
+
+  function seatMod(seat, key) {
+    return (seat.mods || {})[key] || 0;
+  }
+
+  /* 보정을 더한 지금 수치(0 아래로는 안 내려간다). */
+  function seatStat(seat, key) {
+    const base = (MKH.data.card(seat.code) || {})[SEAT_STATS[key]] || 0;
+    return Math.max(0, base + seatMod(seat, key));
+  }
+
+  function changeSeatMod(seat, key, by) {
+    seat.mods = Object.assign({}, seat.mods, { [key]: seatMod(seat, key) + by });
+  }
+
+  /* 12-09 망령 「칸 추가할 수 있는 기능은? 카리스마 같은 거 어떻게 처리하게」: 슬롯 칸 수 = 기본 + 플레이 영역 카드의 구문(「칸: 조력자 +1」) + 손으로 늘린 것(seat.slots). */
+  function slotBonus(seat, name) {
+    const fromCards = seat.play.reduce((sum, item) => sum + MKH.auto.slotBonus(item.code, name), 0);
+    return fromCards + ((seat.slots || {})[name] || 0);
+  }
+
+  function changeSlot(seat, name, by) {
+    seat.slots = Object.assign({}, seat.slots, { [name]: ((seat.slots || {})[name] || 0) + by });
+  }
+
+  /* 지금 판정을 주머니의 토큰 하나하나로 해 봤을 때 성공하는 비율(0 ~ 100). 12-09 망령 「아니면 차라리 확률표를 보여주던가」 — 주머니 칸 대신 판정 띠에 보인다.
+     글에서 숫자를 못 읽는 토큰은 0 으로, 다시 뽑는 토큰(축복 · 저주 · 서리)은 그 값만 센 어림이다. */
+  function testOdds(table) {
+    if (!table.bag.length) {
+      return 0;
+    }
+    const before = testResult(Object.assign({}, table, { drawn: [] }));
+    const wins = table.bag.filter((token) => {
+      const drawn = tokenValue(table, token);
+      return !drawn.fail && Math.max(0, before.total + drawn.value) >= table.test.difficulty;
+    });
+    return Math.round((wins.length / table.bag.length) * 100);
+  }
+
   function testResult(table) {
     const test = table.test;
     const seat = table.seats[test.seat];
-    const base = (MKH.data.card(seat.code) || {})['skill_' + test.skill] || 0;
+    const base = seatStat(seat, test.skill);
     const icons = test.committed.reduce((sum, handIndex) => {
       const card = MKH.data.card(seat.hand[handIndex]) || {};
       return sum + (card['skill_' + test.skill] || 0) + (card.skill_wild || 0);
@@ -1561,6 +1610,12 @@ MKH.tablestate = (function () {
 
   return {
     PHASES,
+    seatMod,
+    testOdds,
+    seatStat,
+    changeSeatMod,
+    slotBonus,
+    changeSlot,
     DIFFICULTIES,
     TEST_KINDS,
     setup,
