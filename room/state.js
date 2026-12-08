@@ -182,6 +182,9 @@ MKH.tablestate = (function () {
     const chosen = shuffle(step.codes.slice())[0];
     const present = placesWith(table, step.codes)[0];
     (step.dropRest ? step.codes : [chosen]).forEach((code) => takeAside(table, code));
+    if (step.dropRest) {
+      table.places = table.places.filter((place) => place === present || !step.codes.includes(place.code));
+    }
     if (present) {
       Object.assign(present, { row: step.row, col: step.col });
     } else {

@@ -121,12 +121,16 @@ MKH.roomscene = (function () {
     return step.op.startsWith('pile');
   }
 
-  /* 「돌아온」 판의 세팅: 본편 구문에 「돌아온」 판본을 보탠 것. 더미는(본편이 더미를 쓰는 시나리오면) 「돌아온」 상자의 더미로 갈아 끼운다. */
+  /* 「돌아온」 판의 세팅: 본편 구문에 「돌아온」 판본을 보탠 것. 더미는(본편이 더미를 쓰는 시나리오면) 「돌아온」 상자의 더미로 갈아 끼우고,
+     「돌아온」 열쇠에 따로 적은 준비 줄이 있으면 본편 줄 대신 그것을 쓴다. */
   function returnSteps(reference, scene, answers) {
     const base = MKH.auto.setupSteps(reference.code, answers);
-    const piles = MKH.auto.setupSteps(RETURN_KEY + reference.code, answers).filter(isPileStep);
-    const own = base.some(isPileStep) && piles.length ? base.filter((step) => !isPileStep(step)).concat(piles) : base;
-    return own.map((step) => withReturnTwins(step, scene));
+    const returned = MKH.auto.setupSteps(RETURN_KEY + reference.code, answers);
+    const piles = returned.filter(isPileStep);
+    const others = returned.filter((step) => !isPileStep(step));
+    const usePiles = base.some(isPileStep) && piles.length ? piles : base.filter(isPileStep);
+    const useOthers = others.length ? others : base.filter((step) => !isPileStep(step));
+    return useOthers.concat(usePiles).map((step) => withReturnTwins(step, scene));
   }
 
   function returnPick(reference, answers) {
