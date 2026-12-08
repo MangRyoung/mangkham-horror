@@ -11,7 +11,7 @@ MKH.sync = (function () {
 
   /* 팀 번역은 누구나 고친다. 그 밖에는 주인이나 GM 만 올린다. */
   function mayUpload(bucket, doc) {
-    return Boolean(me().hash) && (bucket === 'translations' || MKH.sign.canEdit(doc));
+    return Boolean(kindOf(bucket)) && Boolean(me().hash) && (bucket === 'translations' || MKH.sign.canEdit(doc));
   }
 
   async function flush() {

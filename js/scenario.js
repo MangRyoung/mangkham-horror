@@ -372,5 +372,36 @@ MKH.scenario = (function () {
     draw();
   }
 
-  return { init: () => {}, show };
+  /* 탁자가 쓰는 것: 고르는 목록 · 번호로 찾기 · 그 시나리오에 쓰이는 카드 전부(자기 카드 + 함께 쓰는 조우 세트). 조우 카드를 읽은 뒤에 부른다. */
+  function catalog() {
+    const custom = MKH.store
+      .list('scenarios')
+      .filter((doc) => doc.custom)
+      .map((doc) => ({ id: doc.id, name: doc.name }));
+    const official = MKH.data
+      .cycles()
+      .map((cycle) => [
+        cycle.name,
+        MKH.data.state.encounter
+          .filter((card) => card.type_code === 'scenario' && MKH.data.cycleOf(card) === cycle.code)
+          .map((card) => ({ id: card.code, name: card.name })),
+      ]);
+    return [['오리지널 시나리오', custom]].concat(official).filter(([, list]) => list.length);
+  }
+
+  function find(id) {
+    const doc = MKH.store.get('scenarios', id);
+    if (doc && doc.custom) {
+      return customScenario(doc);
+    }
+    const reference = MKH.data.card(id);
+    return reference && reference.type_code === 'scenario' ? officialScenario(reference) : null;
+  }
+
+  function cardsFor(scenario) {
+    const sets = scenario.doc.sets || [];
+    return scenario.own.concat(MKH.data.state.encounter.filter((card) => sets.includes(card.encounter_code) && !card.hidden));
+  }
+
+  return { init: () => {}, show, catalog, find, cardsFor };
 })();
