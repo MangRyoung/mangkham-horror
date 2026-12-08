@@ -520,6 +520,7 @@ MKH.table = (function () {
       MKH.app.status('움직임: ' + MKH.tablefx.cycleMotion());
       show();
     },
+    sayToggle: () => MKH.host.sayToggle(),
     soundToggle: () => MKH.app.status(MKH.tablesound.toggle() ? '효과음을 켰어요.' : '효과음을 껐어요.'),
     asideOpen: () =>
       openPile(

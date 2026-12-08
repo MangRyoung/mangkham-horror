@@ -134,5 +134,11 @@ MKH.room = (function () {
     }
   }
 
-  return { mount, redraw, toggleChatDock };
+  /* 웹툴의 배틀 대사창(rp_ui battleSay)이 스탠딩 · 대사를 띄울 자리 = 지도 판. 12-09 망령 「맵 보드 좌우가 좀 비는데 … 대사칸 · 스탠딩 … 양쪽에서 나오게」.
+     판이 shadow root 안이라 웹툴이 직접 못 찾으므로 연결 줄(js/mkh_link.js sayBox)이 여기서 받아 간다. 그리는 것은 웹툴 쪽 한 벌 그대로. */
+  function sayBox() {
+    return shadow.querySelector('.rboard');
+  }
+
+  return { mount, redraw, toggleChatDock, sayBox };
 })();

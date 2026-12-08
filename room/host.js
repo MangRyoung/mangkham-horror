@@ -62,7 +62,16 @@ MKH.host = (function () {
     app().sysLog(text, 'battle', mkh ? { mkh } : undefined);
   }
 
-  return { table, isGm, seatId, canAct, write, clear, putSpeakers, say };
+  /* 지도 판 양옆의 대사창(웹툴 rp_ui 의 배틀 말풍선) 켜고 끄기 — 설정은 웹툴 것 하나를 같이 쓴다. 켜졌는지를 돌려준다. */
+  function sayOn() {
+    return window.OM_RP_UI.bsayOn();
+  }
+
+  function sayToggle() {
+    return window.OM_RP_UI.bsayToggle();
+  }
+
+  return { table, isGm, seatId, canAct, write, clear, putSpeakers, say, sayOn, sayToggle };
 })();
 
 MKH.app = {
