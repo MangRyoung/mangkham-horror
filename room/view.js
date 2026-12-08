@@ -222,6 +222,20 @@ MKH.tableview = (function () {
     return `<span class="face f-${escape(faction)} ${extraClass}"${style} title="${escape(seat.name)}">${letter}</span>`;
   }
 
+  /* 장소 옆에 세우는 조사자 말: 적 카드가 장소 오른쪽에 붙듯 왼쪽에 붙는다 — 장소 카드의 글을 가리지 않게.
+     12-09 망령 「플레이어 토큰 좀 더 스탠디한 느낌으로 크게」 · 「효과 안 가리게 몹처럼 부착식으로」. 누르면 그 조사자의 매트. */
+  function standeeHtml(table, seat) {
+    const faction = cardOf(seat.code).faction_code || 'neutral';
+    const classes = 'standee f-' + escape(faction) + (seat.id === table.active ? ' turn' : '') + (seat.done ? ' done' : '');
+    const picture = seat.portrait
+      ? `<i style="background-image:url('${escape(encodeURI(seat.portrait))}')"></i>`
+      : `<i>${escape(seat.name.slice(0, 1))}</i>`;
+    return (
+      `<span class="${classes}" data-do="seatShow" data-id="${escape(seat.id)}" data-fx="stand:${escape(seat.id)}:${escape(seat.at)}" title="${escape(seat.name)}">` +
+      `${picture}<b>${escape(seat.name.slice(0, 4))}</b></span>`
+    );
+  }
+
   function enemyHtml(table, enemy) {
     const card = cardOf(enemy.code);
     const health = rules().enemyHealth(table, card);
@@ -255,7 +269,7 @@ MKH.tableview = (function () {
       ((place.under || []).length ? `<span class="tok under" title="밑에 뒤집힌 카드">밑 ${place.under.length}</span>` : '');
     return (
       `<div class="toks">${tokens}</div>` +
-      `<div class="minis">${here.map((seat) => faceHtml(seat, seat.id === table.active ? 'turn' : '')).join('')}</div>` +
+      `<div class="standees">${here.map((seat) => standeeHtml(table, seat)).join('')}</div>` +
       `<div class="foes">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>`
     );
   }

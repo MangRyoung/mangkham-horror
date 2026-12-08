@@ -288,7 +288,19 @@ MKH.tablestate = (function () {
       const index = table.enc.deck.indexOf(step.code);
       if (index >= 0) {
         table.enc.deck.splice(index, 1);
-        table.enemies.push({ uid: nextUid(table), code: step.code, damage: 0, exhausted: false, at: place.uid, engaged: '', doom: step.doom });
+      }
+      /* 12-09: 따로 둔 카드에 있는 적(「회합」의 구울 사제)도 꺼내 놓는다. 그 장소에 조사자가 있으면 첫 조사자와 교전(사냥감 규칙은 적 창에서 바꾼다). */
+      if (index >= 0 || takeAside(table, step.code)) {
+        const here = seatList(table).find((seat) => seat.at === place.uid);
+        table.enemies.push({
+          uid: nextUid(table),
+          code: step.code,
+          damage: 0,
+          exhausted: false,
+          at: place.uid,
+          engaged: here ? here.id : '',
+          doom: step.doom,
+        });
         log(table, '「' + nameOf(step.code) + '」을(를) 「' + nameOf(place.code) + '」에 놓았어요.');
       }
     });
@@ -1283,6 +1295,16 @@ MKH.tablestate = (function () {
     return (card.health || 0) * (card.health_per_investigator ? Math.max(1, table.order.length) : 1);
   }
 
+  /* 12-09 「회합」을 끝까지 돌려 보니 피해가 체력에 닿아도 「쓰러뜨림」을 따로 눌러야 했다 — 판정으로 넣은 피해가 체력을 채우면 바로 쓰러뜨린다.
+     체력이 적히지 않은 적(0)과 손으로 고친 피해는 그대로 둔다(손으로 「쓰러뜨림」). */
+  function defeatIfDead(table, enemy) {
+    const health = enemyHealth(table, MKH.data.card(enemy.code) || {});
+    if (health > 0 && enemy.damage >= health) {
+      log(table, '「' + nameOf(enemy.code) + '」을(를) 쓰러뜨렸어요.');
+      defeatEnemy(table, enemy.uid);
+    }
+  }
+
   function defeatEnemy(table, uid) {
     const index = table.enemies.findIndex((enemy) => enemy.uid === uid);
     const [enemy] = table.enemies.splice(index, 1);
@@ -1468,6 +1490,7 @@ MKH.tablestate = (function () {
     } else if (outcome === 'hit' && enemy) {
       enemy.damage += 1;
       log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 1.');
+      defeatIfDead(table, enemy);
     } else if (outcome === 'evade' && enemy) {
       enemy.exhausted = true;
       enemy.engaged = '';
