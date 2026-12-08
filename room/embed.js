@@ -27,6 +27,9 @@ MKH.room = (function () {
     'room/says.js',
     'room/log.js',
     'room/view.js',
+    'room/sound.js',
+    'room/fx.js',
+    'room/peek.js',
     'room/dialogs.js',
     'room/table.js',
   ];

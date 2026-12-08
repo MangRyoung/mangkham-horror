@@ -1400,3 +1400,126 @@ img.gi {
   opacity: 0.45;
   text-decoration: line-through;
 }
+
+/* ── 마우스를 올린 카드 크게 보기(room/peek.js) ── */
+.cardpeek {
+  position: fixed;
+  z-index: 60;
+  width: min(300px, 40vw);
+  --cw: min(300px, 40vw);
+  pointer-events: none;
+  border-radius: 14px;
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.7),
+    0 0 0 2px var(--gold);
+  animation: fx-peek 0.12s ease-out;
+}
+.cardpeek .pcard {
+  width: 100%;
+}
+@media (hover: hover) {
+  .hand .tcard:not(.lift):hover {
+    transform: translateY(-10px);
+  }
+}
+
+/* ── 움직임(room/fx.js 의 표 KINDS 가 새로 생긴 조각에 붙이는 class) ── */
+.fx-deal {
+  animation: fx-deal 0.32s cubic-bezier(0.2, 0.8, 0.3, 1.1) both;
+}
+.fx-rise {
+  animation: fx-rise 0.4s ease-out both;
+}
+.fx-flip .pcard {
+  animation: fx-flip 0.5s ease-out both;
+}
+.fx-drop {
+  animation: fx-drop 0.38s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.fx-spin {
+  animation: fx-spin 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.fx-pulse {
+  animation: fx-pulse 0.7s ease-out;
+}
+.fx-pop {
+  animation: fx-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.fx-bump {
+  animation: fx-bump 0.35s ease-out;
+}
+@keyframes fx-peek {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@keyframes fx-deal {
+  from {
+    opacity: 0;
+    transform: translate(-40px, 26px) rotate(-8deg);
+  }
+}
+@keyframes fx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.92);
+  }
+}
+@keyframes fx-flip {
+  0% {
+    transform: perspective(600px) rotateY(90deg);
+    filter: brightness(1.6);
+  }
+  100% {
+    transform: perspective(600px) rotateY(0deg);
+    filter: brightness(1);
+  }
+}
+@keyframes fx-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-34px) scale(1.25);
+  }
+}
+@keyframes fx-spin {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) rotate(-200deg) scale(0.4);
+  }
+}
+@keyframes fx-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(217, 184, 106, 0.85);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(217, 184, 106, 0);
+  }
+}
+@keyframes fx-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes fx-bump {
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-deal,
+  .fx-rise,
+  .fx-flip .pcard,
+  .fx-drop,
+  .fx-spin,
+  .fx-pulse,
+  .fx-pop,
+  .fx-bump,
+  .cardpeek {
+    animation: none;
+  }
+}

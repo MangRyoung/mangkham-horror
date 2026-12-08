@@ -107,6 +107,8 @@ MKH.table = (function () {
     }
     MKH.locmap.fit(root());
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
+    MKH.tablepeek.hide();
+    MKH.tablefx.play(root(), seat ? seat.id : '');
     dialogs().refresh(current);
   }
 
@@ -510,6 +512,7 @@ MKH.table = (function () {
     setupGo,
     tableMenu: () => openDialog('menu', { table: table() }),
     chatDock: () => MKH.room.toggleChatDock(),
+    soundToggle: () => MKH.app.status(MKH.tablesound.toggle() ? '효과음을 켰어요.' : '효과음을 껐어요.'),
     asideOpen: () =>
       openPile(
         '따로 둔 카드',
@@ -787,6 +790,8 @@ MKH.table = (function () {
     const frame = root().parentNode;
     frame.addEventListener('click', onClick);
     frame.addEventListener('input', onInput);
+    frame.addEventListener('pointerdown', MKH.tablesound.wake, { once: true });
+    MKH.tablepeek.init(frame);
     MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));
     window.addEventListener('resize', () => table() && MKH.locmap.fit(root()));
   }
