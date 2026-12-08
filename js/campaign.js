@@ -111,6 +111,39 @@ MKH.campaign = (function () {
     );
   }
 
+  /* 캠페인 기록지(TTS 의 기록지를 옮긴 것 — js/logsheet.js): 진행마다 한 장을 골라 그림 위의 칸에 적는다. 탁자(room/)의 「캠페인 기록지」와 같은 값을 쓴다. */
+  function sheetHtml() {
+    const run = current();
+    if (!run) {
+      return '';
+    }
+    const log = MKH.logsheet.get(run.sheet);
+    if (!log) {
+      const options = MKH.logsheet
+        .choices()
+        .map((item) => '<option value="' + escape(item.id) + '">' + escape(MKH.logsheet.label(item)) + '</option>');
+      return (
+        '<h3>캠페인 기록지 <span class="hint">TTS 모드의 기록지를 옮긴 것이에요</span></h3>' +
+        '<select id="runSheet" aria-label="기록지 고르기"><option value="">기록지 고르기…</option>' +
+        options.join('') +
+        '</select>'
+      );
+    }
+    return (
+      '<h3>캠페인 기록지 <span class="hint">' +
+      escape(MKH.logsheet.label(log)) +
+      '</span> <button class="ghost mini" data-run="sheetChange">다른 기록지로</button></h3>' +
+      MKH.logsheet.html(log, (run.sheets || {})[log.id] || {})
+    );
+  }
+
+  /* 기록지의 칸에 적은 것을 진행에 넣는다. */
+  function writeSheet(run, target) {
+    run.sheets = run.sheets || {};
+    run.sheets[run.sheet] = run.sheets[run.sheet] || {};
+    MKH.logsheet.apply(run.sheets[run.sheet], target);
+  }
+
   function bagHtml() {
     const run = current();
     if (!run) {
@@ -200,6 +233,10 @@ MKH.campaign = (function () {
     } else if (data.run === 'import') {
       MKH.dom.byId('runFile').click();
       return false;
+    } else if (run && data.run === 'sheetChange') {
+      run.sheet = '';
+    } else if (run && data.ls) {
+      writeSheet(run, event.target.closest('button'));
     } else if (run && data.party) {
       run.party = run.party.includes(data.party) ? run.party.filter((id) => id !== data.party) : run.party.concat(data.party);
     } else if (run && data.bag) {
@@ -223,6 +260,8 @@ MKH.campaign = (function () {
     }
     if (target.id === 'runName') {
       run.name = target.value;
+    } else if (target.dataset.ls) {
+      writeSheet(run, target);
     } else if (target.dataset.log) {
       entryOf(run, code)[target.dataset.log] = target.type === 'checkbox' ? target.checked : target.value;
     } else {
@@ -236,10 +275,14 @@ MKH.campaign = (function () {
     if (event.target.id === 'runPick') {
       currentId = event.target.value;
       done();
+    } else if (event.target.id === 'runSheet' && current()) {
+      current().sheet = event.target.value;
+      MKH.store.put('campaigns', current());
+      done();
     } else if (event.target.id === 'runFile' && event.target.files[0]) {
       importFile(event.target.files[0], done);
     }
   }
 
-  return { TOKENS, barHtml, logHtml, bagHtml, isDone, onClick, onInput, onChange };
+  return { TOKENS, barHtml, logHtml, sheetHtml, bagHtml, isDone, onClick, onInput, onChange };
 })();

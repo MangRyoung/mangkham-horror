@@ -22,6 +22,38 @@ MKH.logsheet = (function () {
     return logs || [];
   }
 
+  /* 기록지의 스크립트 폴더 → 우리 자료의 캠페인 열쇠. 공식 캠페인은 한국어 이름으로 보여 주고 목록 앞에 둔다. */
+  const CYCLE_OF = {
+    NightOfTheZealot: 'core',
+    TheDunwichLegacy: 'dwl',
+    ThePathToCarcosa: 'ptc',
+    TheForgottenAge: 'tfa',
+    TheCircleUndone: 'tcu',
+    'TheDream-Eaters': 'tde',
+    TheInnsmouthConspiracy: 'tic',
+    EdgeOfTheEarth: 'eoe',
+    TheScarletKeys: 'tsk',
+    TheFeastOfHemlockVale: 'fhv',
+    TheDrownedCity: 'tdc',
+  };
+
+  function cycleOf(log) {
+    return CYCLE_OF[log.id.split('/')[0]] || '';
+  }
+
+  /* 보여 줄 이름: 공식 캠페인은 「<캠페인> 기록지 <쪽>」, 그 밖은 TTS 의 이름 그대로. */
+  function label(log) {
+    const page = (log.id.match(/(\d+)$/) || [])[1];
+    return cycleOf(log) ? MKH.data.nameOf('cycles', cycleOf(log)) + ' 기록지' + (page ? ' ' + page : '') : log.name;
+  }
+
+  /* 고르는 목록: 공식 캠페인이 먼저. */
+  function choices() {
+    return list()
+      .slice()
+      .sort((left, right) => Boolean(cycleOf(right)) - Boolean(cycleOf(left)));
+  }
+
   function get(id) {
     return list().find((log) => log.id === id) || null;
   }
@@ -79,5 +111,5 @@ MKH.logsheet = (function () {
     return true;
   }
 
-  return { load, list, get, html, apply };
+  return { load, list, choices, label, get, html, apply };
 })();

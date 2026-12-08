@@ -73,9 +73,10 @@ MKH.roomdialogs = (function () {
   }
 
   /* 더미 살펴보기. take = 카드마다 붙는 단추 [동작, 글] (없으면 보기만). */
-  function pileHtml({ title, codes, take, note = '' }) {
+  /* takes = 카드마다 다는 단추들: [[동작, 글], …] */
+  function pileHtml({ title, codes, takes = [], note = '' }) {
     const cards = codes.map((code, index) => {
-      const pick = take ? `<button class="ghost mini" data-do="${take[0]}" data-id="${index}">${take[1]}</button>` : '';
+      const pick = takes.map(([action, label]) => `<button class="ghost mini" data-do="${action}" data-id="${index}">${label}</button>`).join('');
       return `<div class="pilecard">${view().cardHtml(code)}${pick}</div>`;
     });
     return frame(
@@ -210,22 +211,25 @@ MKH.roomdialogs = (function () {
 
   /* ── 캠페인 기록지: 진행마다 기록지 하나를 골라 두고(run.sheet), 그림 위의 칸에 적는다(js/logsheet.js) ── */
   function sheetChoicesHtml() {
-    const found = MKH.logsheet.list().filter((log) => log.name.toLowerCase().includes(sheetPick.query.toLowerCase()));
-    return found.map((log) => `<button class="pick" data-do="sheetPickLog" data-id="${escape(log.id)}">${escape(log.name)}</button>`).join('');
+    const wanted = sheetPick.query.toLowerCase();
+    const found = MKH.logsheet.choices().filter((log) => (MKH.logsheet.label(log) + ' ' + log.name).toLowerCase().includes(wanted));
+    return found
+      .map((log) => `<button class="pick" data-do="sheetPickLog" data-id="${escape(log.id)}">${escape(MKH.logsheet.label(log))}</button>`)
+      .join('');
   }
 
   function sheetHtmlOf(run) {
     const log = MKH.logsheet.get(run.sheet);
     if (!log) {
       return (
-        '<p class="hint">이 진행에 쓸 기록지를 골라 주세요. 이름은 TTS 모드의 것이라 영어예요.</p>' +
-        `<input id="sheetQuery" placeholder="캠페인 이름으로 찾기 (예: Zealot, Dunwich)" value="${escape(sheetPick.query)}" aria-label="기록지 찾기">` +
+        '<p class="hint">이 진행에 쓸 기록지를 골라 주세요. 공식 캠페인이 앞에 있어요.</p>' +
+        `<input id="sheetQuery" placeholder="캠페인 이름으로 찾기 (예: 던위치)" value="${escape(sheetPick.query)}" aria-label="기록지 찾기">` +
         `<div class="chips sheetlist">${sheetChoicesHtml()}</div>`
       );
     }
     const values = (run.sheets || {})[log.id] || {};
     return (
-      `<div class="bar"><b>${escape(log.name)}</b><span class="sp"></span><button class="ghost mini" data-do="sheetChange">다른 기록지로</button></div>` +
+      `<div class="bar"><b>${escape(MKH.logsheet.label(log))}</b><span class="sp"></span><button class="ghost mini" data-do="sheetChange">다른 기록지로</button></div>` +
       MKH.logsheet.html(log, values)
     );
   }

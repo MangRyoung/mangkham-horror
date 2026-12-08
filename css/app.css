@@ -1448,3 +1448,67 @@ input.title {
   border: 1px solid var(--line);
   color: var(--ink);
 }
+
+/* ── 캠페인 기록지(js/logsheet.js): 기록지 그림 위에 칸을 얹는다. 크기는 그림 폭에 맞춰(cqw) 같이 줄고 는다. ── */
+.logsheet {
+  position: relative;
+  container-type: inline-size;
+}
+.logsheet img {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+.logsheet > button,
+.logsheet > span,
+.logsheet > textarea {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.logsheet .lscheck {
+  width: 2.6cqw;
+  height: 2.6cqw;
+  padding: 0;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.35);
+  border: 1px dashed rgba(60, 40, 20, 0.6);
+  color: #8a1c1c;
+  font-size: 2cqw;
+  line-height: 1;
+}
+.lscount {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2cqw;
+}
+.lscount b {
+  min-width: 2.2cqw;
+  text-align: center;
+  color: #2a1a0a;
+  font-size: 2cqw;
+}
+.logsheet .lscount button {
+  width: 1.8cqw;
+  height: 1.8cqw;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(60, 40, 20, 0.5);
+  color: #2a1a0a;
+  font-size: 1.3cqw;
+  line-height: 1;
+}
+.lstext {
+  padding: 0 0.4cqw;
+  resize: none;
+  background: rgba(255, 255, 255, 0.25);
+  border: 1px dashed rgba(60, 40, 20, 0.35);
+  border-radius: 3px;
+  color: #1c1208;
+  font-size: 1.5cqw;
+  line-height: 1.25;
+  font-family: inherit;
+}
+.lstext:focus {
+  background: rgba(255, 255, 255, 0.7);
+}

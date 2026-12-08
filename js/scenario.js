@@ -254,7 +254,7 @@ MKH.scenario = (function () {
     const panes = {
       cards: () => cardsPaneHtml(scenario),
       setup: () => setsHtml(scenario) + setupHtml(scenario),
-      log: () => MKH.campaign.logHtml(scenario.id),
+      log: () => MKH.campaign.logHtml(scenario.id) + MKH.campaign.sheetHtml(),
     };
     return (
       '<div class="split"><div>' +

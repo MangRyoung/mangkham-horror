@@ -377,6 +377,21 @@ MKH.tablestate = (function () {
     return table.aside.length - 1;
   }
 
+  /* 따로 둔 카드 한 장을 더미에 넣고 섞는다(더미가 없으면 만든다). */
+  function asideToPile(table, asideIndex, name) {
+    const [code] = table.aside.splice(asideIndex, 1);
+    pileOf(table, name).push(code);
+    shufflePile(table, name);
+    log(table, '「' + nameOf(code) + '」을(를) 더미 「' + name + '」에 넣었어요.');
+  }
+
+  /* 따로 둔 카드 한 장을 조우 덱에 섞는다. */
+  function asideToDeck(table, asideIndex) {
+    const [code] = table.aside.splice(asideIndex, 1);
+    table.enc.deck = shuffle(table.enc.deck.concat(code));
+    log(table, '「' + nameOf(code) + '」을(를) 조우 덱에 섞었어요.');
+  }
+
   function shufflePile(table, name) {
     const codes = pileOf(table, name);
     codes.splice(0, codes.length, ...shuffle(codes));
@@ -1179,6 +1194,8 @@ MKH.tablestate = (function () {
     toggleReveal,
     removePlace,
     drawPile,
+    asideToPile,
+    asideToDeck,
     explorePile,
     sealable,
     sealToken,

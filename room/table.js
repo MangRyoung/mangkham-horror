@@ -247,8 +247,8 @@ MKH.table = (function () {
       .map((seat) => [seat.id, seat.name]);
   }
 
-  function openPile(title, codes, take, note) {
-    openDialog('pile', { title, codes, take, note });
+  function openPile(title, codes, takes, note) {
+    openDialog('pile', { title, codes, takes, note });
   }
 
   function openTestMenu() {
@@ -467,6 +467,9 @@ MKH.table = (function () {
     }
   }
 
+  /* 따로 둔 카드를 새 더미로 보낼 때 그 더미의 이름. */
+  const NEW_PILE = '새_더미';
+
   /* 「탐사」 동작이 붙는 더미의 이름(잊힌 시대의 탐사 덱 — tools/build_auto.py 의 PILE_NAMES 가 붙이는 이름). */
   const EXPLORE_PILE = '탐사';
 
@@ -499,7 +502,27 @@ MKH.table = (function () {
     setupGo,
     tableMenu: () => openDialog('menu', { table: table() }),
     chatDock: () => MKH.room.toggleChatDock(),
-    asideOpen: () => openPile('따로 둔 카드', table().aside, ['asidePick', '판에 놓기'], '장소는 놓을 칸을, 적은 나타날 장소를 골라요.'),
+    asideOpen: () =>
+      openPile(
+        '따로 둔 카드',
+        table().aside,
+        [
+          ['asidePick', '판에 놓기'],
+          ['asideToPileOpen', '더미로'],
+          ['asideToDeck', '조우 덱에 섞기'],
+        ],
+        '장소는 놓을 칸을, 적은 나타날 장소를 골라요. 더미에서 뽑았다가 아닌 카드는 「더미로」 되돌려요.',
+      ),
+    asideToPileOpen: (data) => {
+      ui.focus = { index: Number(data.id) };
+      choose(
+        '어느 더미에 넣을까요? (넣고 섞어요)',
+        'asideToPile',
+        (table().piles || []).map((pile) => [pile.name, pile.name.replace(/_/g, ' ')]).concat([[NEW_PILE, '새 더미']]),
+      );
+    },
+    asideToPile: (data) => change((next) => rules().asideToPile(next, ui.focus.index, data.id)),
+    asideToDeck: (data) => change((next) => rules().asideToDeck(next, Number(data.id))),
     asidePick: (data) => pickAside(Number(data.id)),
     asideSpawn: (data) => change((next) => rules().spawnAside(next, ui.focus.index, data.id)),
     victoryOpen: () => openPile('승점 더미', table().victory),
@@ -660,7 +683,7 @@ MKH.table = (function () {
     deckDo: (data) => {
       const seat = shownSeat(table());
       if (data.id === 'look' && canSeeHand(seat)) {
-        openPile(seat.name + '의 덱', seat.deck, ['deckTake', '손으로'], '위에서부터 차례예요. 다 보고 나면 덱을 섞어 주세요.');
+        openPile(seat.name + '의 덱', seat.deck, [['deckTake', '손으로']], '위에서부터 차례예요. 다 보고 나면 덱을 섞어 주세요.');
       } else if (data.id === 'look') {
         MKH.app.status('남의 덱은 살펴볼 수 없어요.');
       } else if (data.id === 'draw') {
@@ -672,7 +695,7 @@ MKH.table = (function () {
     deckTake: (data) => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'deck', Number(data.id))),
     discardMenu: () => {
       const seat = shownSeat(table());
-      openPile(seat.name + '의 버린 더미', seat.discard, ['discardTake', '손으로']);
+      openPile(seat.name + '의 버린 더미', seat.discard, [['discardTake', '손으로']]);
     },
     discardTake: (data) => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'discard', Number(data.id))),
   };

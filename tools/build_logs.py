@@ -13,6 +13,8 @@ import os
 import re
 import sys
 
+# 다른 언어로 옮긴 기록지 폴더(같은 기록지의 번역판)는 뺀다.
+SKIP_FOLDER = 'localization/'
 REQUIRE = re.compile(r'require\("([^"]*CampaignLog[^"]*)"\)')
 SECTIONS = ('checkbox', 'counter', 'textbox')
 NUMBER = r'(-?\d+(?:\.\d+)?)'
@@ -98,7 +100,7 @@ def main():
             match = REQUIRE.search(script)
             source = os.path.join(downloads, 'src', match.group(1) + '.ttslua') if match else ''
             image = (obj.get('CustomImage') or {}).get('ImageURL')
-            if not match or not image or not os.path.exists(source) or match.group(1) in logs:
+            if not match or not image or not os.path.exists(source) or match.group(1) in logs or match.group(1).startswith(SKIP_FOLDER):
                 continue
             kinds = parse_script(source)
             if any(kinds.values()):
