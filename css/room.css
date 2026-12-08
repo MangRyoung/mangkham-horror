@@ -459,6 +459,15 @@ img.gi {
 }
 
 /* ── 장소 판 ── */
+/* 대사창(스탠딩)이 뜰 자리 — room/embed.js sayArea 가 채팅 창에 덮인 만큼 오른쪽을 줄인다. 그리는 것은 없다. */
+.rboard {
+  position: relative;
+}
+.sayarea {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 .rboard .felt {
   min-height: 260px;
   border: 6px solid #3a2a1c;

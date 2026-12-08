@@ -148,7 +148,34 @@ MKH.room = (function () {
   /* 웹툴의 배틀 대사창(rp_ui battleSay)이 스탠딩 · 대사를 띄울 자리 = 지도 판. 12-09 망령 「맵 보드 좌우가 좀 비는데 … 대사칸 · 스탠딩 … 양쪽에서 나오게」.
      판이 shadow root 안이라 웹툴이 직접 못 찾으므로 연결 줄(js/mkh_link.js sayBox)이 여기서 받아 간다. 그리는 것은 웹툴 쪽 한 벌 그대로. */
   function sayBox() {
-    return shadow.querySelector('.rboard');
+    const board = shadow.querySelector('.rboard');
+    return board ? sayArea(board) : null;
+  }
+
+  /* 12-09 망령 「오른쪽 아래 채팅 창이 오른쪽 대사창 스탠딩 자리를 덮는 건 문제」: 웹툴은 여기서 준 칸의 자리(크기)에 맞춰 대사창을 띄운다.
+     채팅 창이 떠서 판의 오른쪽을 덮고 있으면 그만큼 오른쪽을 뺀 칸(.sayarea)을 내준다 — 오른쪽 스탠딩이 채팅 창 바로 왼쪽에 선다.
+     판은 방 상태가 바뀔 때마다 다시 그려지므로 칸은 부를 때마다 있는지 보고 만든다. */
+  function sayArea(board) {
+    let area = board.querySelector('.sayarea');
+    if (!area) {
+      area = document.createElement('div');
+      area.className = 'sayarea';
+      board.appendChild(area);
+    }
+    area.style.right = chatOverlap(board) + 'px';
+    return area;
+  }
+
+  /* 떠 있는 채팅 창이 판의 오른쪽을 덮은 폭(덮지 않으면 0). */
+  function chatOverlap(board) {
+    const side = document.getElementById('side');
+    if (!side || !['absolute', 'fixed'].includes(getComputedStyle(side).position)) {
+      return 0;
+    }
+    const chat = side.getBoundingClientRect();
+    const box = board.getBoundingClientRect();
+    const covers = chat.width > 0 && chat.top < box.bottom && chat.bottom > box.top && chat.left > box.left + box.width / 2;
+    return covers ? Math.max(0, Math.round(box.right - chat.left)) : 0;
   }
 
   return { mount, redraw, toggleChatDock, chatDockLabel: () => dock()[1], sayBox };
