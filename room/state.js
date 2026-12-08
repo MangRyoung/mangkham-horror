@@ -1322,7 +1322,6 @@ MKH.tablestate = (function () {
   function defeatIfDead(table, enemy) {
     const health = enemyHealth(table, MKH.data.card(enemy.code) || {});
     if (health > 0 && enemy.damage >= health) {
-      log(table, '「' + nameOf(enemy.code) + '」을(를) 쓰러뜨렸어요.');
       defeatEnemy(table, enemy.uid);
     }
   }
