@@ -28,15 +28,20 @@ MKH.store = (function () {
     return { id: pc.id, name: pc.name || '', investigator: '', deck: {}, xp: 0, physical: 0, mental: 0, notes: '' };
   }
 
+  /* 12-09: 세션 노트가 쥐고 있는 문서를 그대로 내주면 화면 조각이 그 안쪽(덱 · 기록지 칸)을 바로 고쳐 버려, 올릴 때 「바뀐 것 없음」으로 보이고
+     고친 것이 잠시 뒤 되돌아갔다(덱에 카드를 넣어도 1.5초 뒤 사라짐). 내줄 때는 늘 사본을 준다. */
+  const copyOf = (doc) => notes().clone(doc);
+
   function sheetOf(pc) {
-    return Object.assign(blankSheet(pc), pc.mkh, { id: pc.id });
+    return Object.assign(blankSheet(pc), copyOf(pc.mkh || {}), { id: pc.id });
   }
 
   /* 자리 문서 안에 든 PL 의 커스텀 문서들. */
   function seatDocs(bucket) {
     return notes()
       .list('pc')
-      .flatMap((pc) => Object.values((pc.mkhc && pc.mkhc[bucket]) || {}));
+      .flatMap((pc) => Object.values((pc.mkhc && pc.mkhc[bucket]) || {}))
+      .map(copyOf);
   }
 
   function savedList(bucket) {
@@ -52,7 +57,7 @@ MKH.store = (function () {
     const kind = ROOM_KINDS[bucket];
     const own = notes()
       .list(kind)
-      .map((row) => notes().data(kind, row.id));
+      .map((row) => copyOf(notes().data(kind, row.id)));
     return SEAT_BUCKETS.includes(bucket) ? own.concat(seatDocs(bucket)) : own;
   }
 
