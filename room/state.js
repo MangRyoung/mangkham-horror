@@ -567,6 +567,34 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': 정비 단계 자원을 ' + (seat.noUpkeepResource ? '받지 않아요.' : '다시 받아요.'));
   }
 
+  /* 주머니에 그 토큰이 있고 카드에 자리가 남았으면 하나 봉인한다. 봉인했는지를 돌려준다. */
+  function sealIfPossible(table, item, token) {
+    const rule = MKH.auto.seal(item.code) || { max: 0 };
+    const index = table.bag.indexOf(token);
+    const full = rule.max && (item.sealed || []).length >= rule.max;
+    if (index < 0 || full) {
+      return false;
+    }
+    table.bag.splice(index, 1);
+    item.sealed = (item.sealed || []).concat(token);
+    return true;
+  }
+
+  /* 봉인 우선: 적힌 차례대로 토큰을 골라 n개까지 봉인한다(「집요함」의 똑똑한 봉인). */
+  function effectSealPriority(table, seat, item, effect) {
+    let left = effect.count;
+    effect.tokens.forEach((token) => {
+      while (left > 0 && sealIfPossible(table, item, token)) {
+        left -= 1;
+      }
+    });
+  }
+
+  function effectReleaseAll(table, seat, item) {
+    table.bag.push(...(item.sealed || []));
+    item.sealed = [];
+  }
+
   function effectMill(table, seat, item, effect) {
     seat.discard.push(...seat.deck.splice(0, effect.count));
   }
@@ -588,6 +616,9 @@ MKH.tablestate = (function () {
 
   const CARD_EFFECTS = {
     bagAdd: effectBagAdd,
+    sealOne: (table, seat, item, effect) => sealIfPossible(table, item, effect.token),
+    sealPriority: effectSealPriority,
+    releaseAll: effectReleaseAll,
     bagRemove: effectBagRemove,
     bagToTest: effectBagToTest,
     tokensToActions: effectTokensToActions,

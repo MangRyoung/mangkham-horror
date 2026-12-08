@@ -48,7 +48,7 @@ PILE_NAMES = {
 # 봉인 카드 스크립트의 토큰 이름 → 우리 토큰 열쇠
 SEAL_TOKENS = {
     'Skull': 'skull', 'Cultist': 'cultist', 'Tablet': 'tablet', 'Elder Thing': 'elder_thing', 'Auto-fail': 'auto_fail',
-    'Elder Sign': 'elder_sign', 'Bless': 'bless', 'Curse': 'curse', 'Frost': 'frost',
+    'Elder Sign': 'elder_sign', 'Bless': 'bless', 'Curse': 'curse', 'Frost': 'frost', 'Blood': 'blood',
     '+1': '+1', '0': '0', '-1': '-1', '-2': '-2', '-3': '-3', '-4': '-4', '-5': '-5', '-6': '-6', '-7': '-7', '-8': '-8',
 }
 CARD_FLAGS = {'permanent': '영구', 'startsInPlay': '시작: 플레이 영역', 'startsInHand': '시작: 손'}

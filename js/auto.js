@@ -13,6 +13,9 @@ MKH.auto = (function () {
     [/^주머니 -(\S+)$/, 'bagRemove', (found) => ({ token: found[1] })],
     [/^주머니에서 판정에 (\S+)$/, 'bagToTest', (found) => ({ token: found[1] })],
     [/^토큰 → 행동$/, 'tokensToActions', () => ({})],
+    [/^봉인 (\S+)$/, 'sealOne', (found) => ({ token: found[1] })],
+    [/^봉인 우선 (\S+) (\d+)$/, 'sealPriority', (found) => ({ tokens: found[1].split('|'), count: Number(found[2]) })],
+    [/^봉인 모두 풀기$/, 'releaseAll', () => ({})],
     [/^정비 자원 켜고 끄기$/, 'toggleUpkeepResource', () => ({})],
     [/^자원 ([+-]\d+)$/, 'resources', (found) => ({ by: Number(found[1]) })],
     [/^행동 ([+-]\d+)$/, 'actions', (found) => ({ by: Number(found[1]) })],
@@ -40,8 +43,14 @@ MKH.auto = (function () {
     return { op: 'unknown', text };
   }
 
+  /* 「<일> ×n」은 그 일을 n번. */
+  function repeated(text) {
+    const found = text.match(/^(.+) ×(\d+)$/);
+    return found ? Array.from({ length: Number(found[2]) }, () => parseEffect(found[1])) : [parseEffect(text)];
+  }
+
   function parseEffects(text) {
-    return text.split('; ').map(parseEffect);
+    return text.split('; ').flatMap(repeated);
   }
 
   /* 구문 표: [꼴(정규식), 종류, 읽은 값을 만드는 함수]. 새 구문은 여기에 줄을 더한다 — 다른 곳에서 줄을 따로 뜯어 읽지 않는다. */
@@ -66,6 +75,7 @@ MKH.auto = (function () {
       (found) => ({ tokens: found[1] === '아무거나' ? null : found[1].split('|'), except: found[2] ? found[2].split('|') : [] }),
     ],
     [/^단추 (.+?)( \(라운드 1회\))?: (.+)$/, 'button', (found) => ({ label: found[1], once: Boolean(found[2]), effects: parseEffects(found[3]) })],
+    [/^참고: (.+)$/, 'note', (found) => ({ text: found[1] })],
     [/^영구$/, 'permanent', () => ({})],
     [/^시작: 플레이 영역$/, 'startsInPlay', () => ({})],
     [/^시작: 손$/, 'startsInHand', () => ({})],
