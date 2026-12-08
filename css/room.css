@@ -186,11 +186,18 @@ img.gi {
   gap: 10px;
   margin-right: var(--chat-w, 0px);
   min-height: var(--chat-h, 0px);
+  container-type: inline-size;
 }
 .threads {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+/* 채팅 창에 자리를 내주고 남은 폭이 좁으면 주요사건 · 주요목적을 위아래로 쌓는다(글이 세로로 찌그러지지 않게). */
+@container (max-width: 700px) {
+  .threads {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .tpanel {
   --cw: 150px;

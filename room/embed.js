@@ -105,6 +105,9 @@ MKH.room = (function () {
     host.style.setProperty('--chat-h', floating ? side.offsetHeight + 'px' : '0px');
   }
 
+  /* 창 크기가 바뀌면 채팅 창이 뜨거나 내려앉으므로 비울 자리를 다시 잰다. */
+  window.addEventListener('resize', reserveChat);
+
   function redraw() {
     reserveChat();
     if (ready) {
