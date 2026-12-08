@@ -26,9 +26,16 @@ MKH.tablepeek = (function () {
     const height = box.offsetHeight;
     const fitsRight = rect.right + GAP + width <= window.innerWidth - EDGE;
     const left = fitsRight ? rect.right + GAP : Math.max(EDGE, rect.left - GAP - width);
-    const top = Math.min(Math.max(EDGE, rect.top + rect.height / 2 - height / 2), window.innerHeight - height - EDGE);
+    const top = Math.min(Math.max(visibleTop() + EDGE, rect.top + rect.height / 2 - height / 2), window.innerHeight - height - EDGE);
     box.style.left = left - frame.left + 'px';
     box.style.top = top - frame.top + 'px';
+  }
+
+  /* 탁자가 보이는 칸의 위쪽 끝(웹툴의 위 띠 아래). 붙은 곳에 굴러가는 칸(.body)이 없으면 화면 맨 위. */
+  function visibleTop() {
+    const host = box.getRootNode().host;
+    const scroller = host && host.closest('.body');
+    return scroller ? Math.max(0, scroller.getBoundingClientRect().top) : 0;
   }
 
   function show(card) {
