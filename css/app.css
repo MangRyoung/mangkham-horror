@@ -1359,17 +1359,18 @@ input.title {
 .cardart .pcname {
   display: none;
 }
+/* 가로 카드(조사자 · 주요사건 · 주요목적)는 시트에 세로로 누워 있어 왼쪽으로 돌려 세운다. 칸이 좁으면 두 면을 위아래로 놓는다. */
 .cardart.sidewaysart {
   padding: 0 14px;
-  height: 190px;
+  flex-wrap: wrap;
   align-items: center;
 }
 .cardart.sidewaysart .pcard {
   width: 150px;
   max-width: 150px;
   flex: none;
-  transform: rotate(90deg);
-  margin: 0 40px;
+  transform: rotate(-90deg);
+  margin: -22px 40px;
 }
 .asidecards {
   display: flex;
