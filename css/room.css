@@ -1385,6 +1385,9 @@ img.gi {
 }
 
 /* 시나리오 진행 단추(구문 「진행 단추 …」) */
+.bpanel.scene {
+  flex: 1 1 240px;
+}
 .scenebar {
   flex-wrap: wrap;
   gap: 6px;

@@ -173,7 +173,7 @@ MKH.tableview = (function () {
   function helpersHtml(table) {
     const buttons = (table.helpers || []).map(helperHtml);
     return buttons.length
-      ? `<div class="bpanel"><div class="bhead"><b>시나리오 단추</b></div><div class="bar scenebar">${buttons.join('')}</div></div>`
+      ? `<div class="bpanel scene"><div class="bhead"><b>시나리오 단추</b></div><div class="bar scenebar">${buttons.join('')}</div></div>`
       : '';
   }
 
