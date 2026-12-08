@@ -150,11 +150,11 @@ MKH.tableview = (function () {
 
   /* 시나리오가 따로 쌓아 둔 더미들(지하묘지 덱 · 사교도 덱 …). 누르면 뽑기 · 섞기 · 보기를 고른다. 더미가 없으면 칸도 없다. */
   function pilesHtml(table) {
-    const piles = Object.entries(table.piles || {}).filter(([, codes]) => codes.length);
+    const piles = (table.piles || []).filter((pile) => pile.codes.length);
     if (!piles.length) {
       return '';
     }
-    const backs = piles.map(([name, codes]) => backHtml(name, codes.length, 'pileMenu', name)).join('');
+    const backs = piles.map((pile) => backHtml(pile.name, pile.codes.length, 'pileMenu', pile.name)).join('');
     return `<div class="bpanel"><div class="bhead"><b>더미</b></div><div class="piles">${backs}</div></div>`;
   }
 

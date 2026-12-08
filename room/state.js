@@ -4,7 +4,7 @@
    12-09 망령 「판정 굴리기, 커밋, 업킵 처리, 전투 등등 어느 정도는 자동화하되 손으로도 할 수 있게」: 모든 수치는 화면에서 손으로도 고친다.
    탁자 하나의 모양(웹툴 방의 battle.mkh 에 그대로 담긴다):
      { name, scen(시나리오 — 진행 기록의 열쇠), ref(참조 카드), difficulty, round, phase, seq, bag[], drawn[],
-       agenda{codes,at,doom}, act{codes,at}, enc{deck,discard,shown}, aside[], piles{이름:[맨 위부터]}?, victory[],
+       agenda{codes,at,doom}, act{codes,at}, enc{deck,discard,shown}, aside[], piles[{name,codes}]?, victory[],
        places[{uid,code,row,col,revealed,clues,doom,under?}], enemies[{uid,code,damage,exhausted,at,engaged,doom?,clues?}],
        seats{<자리>:{id,code,name,portrait,deck,hand,discard,play,threat,resources,damage,horror,clues,actions,at,done}}, order[], active, test, log[] } */
 MKH.tablestate = (function () {
@@ -254,12 +254,15 @@ MKH.tablestate = (function () {
     });
   }
 
-  /* ── 더미: 시나리오가 따로 쌓아 두고 차례로 뽑는 카드들(지하묘지 덱 · 사교도 덱 · 탐사 덱 …). table.piles = { 이름: [맨 위부터] } ──
+  /* ── 더미: 시나리오가 따로 쌓아 두고 차례로 뽑는 카드들(지하묘지 덱 · 사교도 덱 · 탐사 덱 …). table.piles = [{ name, codes: [맨 위부터] }] ──
+     (이름을 열쇠로 쓰지 않는다 — 웹툴 방 상태의 열쇠에 한글 이름을 쓰면 저장되지 않는다.)
      12-09 「운명의 실타래 · 지하묘지처럼 덱을 차례로 뽑는 것」을 구문으로 적을 수 있게. */
   function pileOf(table, name) {
-    table.piles = table.piles || {};
-    table.piles[name] = table.piles[name] || [];
-    return table.piles[name];
+    table.piles = table.piles || [];
+    if (!table.piles.some((pile) => pile.name === name)) {
+      table.piles.push({ name, codes: [] });
+    }
+    return table.piles.find((pile) => pile.name === name).codes;
   }
 
   /* 더미 만들기: 적힌 카드를 따로 둔 카드(없으면 조우 덱)에서 꺼내 쌓는다(「차례대로」가 없으면 섞는다). */
@@ -301,7 +304,8 @@ MKH.tablestate = (function () {
   }
 
   function shufflePile(table, name) {
-    table.piles[name] = shuffle(pileOf(table, name));
+    const codes = pileOf(table, name);
+    codes.splice(0, codes.length, ...shuffle(codes));
     log(table, '더미 「' + name + '」을(를) 섞었어요.');
   }
 

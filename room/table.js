@@ -457,7 +457,7 @@ MKH.table = (function () {
   const PILE_DOES = {
     draw: drawPile,
     shuffle: (name) => change((next) => rules().shufflePile(next, name)),
-    look: (name) => openPile('더미 「' + name + '」 (맨 위부터)', table().piles[name]),
+    look: (name) => openPile('더미 「' + name + '」 (맨 위부터)', table().piles.find((pile) => pile.name === name).codes),
   };
 
   /* 동작 표: data-do → (data = 눌린 것의 dataset). 표에 없는 동작은 무시한다. */
