@@ -91,7 +91,7 @@ MKH.logsheet = (function () {
 
   function html(log, values) {
     const controls = KINDS.flatMap(([name, draw]) => log.kinds[name].map((entry, index) => draw(entry, index, values || {})));
-    return `<div class="logsheet"><img src="${escape(log.image)}" alt="${escape(log.name)}">${controls.join('')}</div>`;
+    return `<div class="logscroll"><div class="logsheet"><img src="${escape(log.image)}" alt="${escape(log.name)}">${controls.join('')}</div></div>`;
   }
 
   /* 눌림 · 입력을 값에 적는다. 기록지의 칸이 아니면 false. */
