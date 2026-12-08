@@ -15,6 +15,7 @@ MKH.notes = (function () {
     'js/text.js',
     'js/ui.js',
     'js/share.js',
+    'js/teamtr.js',
     'notes/host.js',
     'js/cardview.js',
     'js/deckrules.js',

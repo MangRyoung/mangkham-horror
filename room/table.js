@@ -1,0 +1,541 @@
+/* 탁자의 눌림. 화면(room/view.js) · 창(room/dialogs.js)이 단 data-do 를 동작 표(ACTIONS)에서 찾아 실행한다.
+   탁자를 바꾸는 동작은 모두 change() 를 거친다: 지금 탁자의 사본을 고친 뒤 바뀐 칸만 웹툴 방에 쓴다(room/host.js).
+   12-09 망령 「다 같이 하는 거라 GM 이란 개념이 잘 없지」: GM 이든 자리에 앉은 PL 이든 판을 만진다. 남의 손패만 못 본다. */
+MKH.table = (function () {
+  const rules = () => MKH.tablestate;
+  const view = () => MKH.tableview;
+  const dialogs = () => MKH.roomdialogs;
+  const host = () => MKH.host;
+  const root = () => MKH.dom.byId('roomTable');
+  const cardOf = (code) => MKH.data.card(code) || { name: code, code };
+  /* 이 브라우저에서만 쓰는 화면 상태: 매트를 보고 있는 자리 · 빈 칸을 고르는 중인 일 · 창이 다루는 대상. */
+  const ui = { shown: '', pick: null, focus: null, opened: false };
+
+  function table() {
+    return host().table();
+  }
+
+  /* 매트에 보이는 자리: 고른 자리 → 내 자리 → 지금 턴. */
+  function shownSeat(current) {
+    return current.seats[ui.shown] || current.seats[host().seatId()] || current.seats[current.active] || null;
+  }
+
+  /* 뽑기 · 판정 같은 동작의 주인: 내 자리가 탁자에 있으면 나, 아니면(GM) 매트에 보이는 자리. */
+  function actor(current) {
+    return current.seats[host().seatId()] || shownSeat(current);
+  }
+
+  function canSeeHand(seat) {
+    return host().isGm() || seat.id === host().seatId();
+  }
+
+  function openDialog(kind, args) {
+    ui.opened = true;
+    dialogs().open(kind, args);
+  }
+
+  /* 탁자의 사본을 고쳐 방에 쓴다. 고친 내용이 채팅에 남길 만하면 line 을 돌려준다. */
+  function change(edit) {
+    if (!host().canAct()) {
+      MKH.app.status('자리에 앉아야 탁자를 만질 수 있어요.');
+      return;
+    }
+    const before = table();
+    const after = structuredClone(before);
+    const line = edit(after);
+    host().write(before, after);
+    if (line && typeof line === 'string') {
+      host().say(line);
+    }
+    show();
+  }
+
+  /* 매트에 보이는 자리를 고친다. */
+  function changeSeat(edit) {
+    if (shownSeat(table())) {
+      change((next) => edit(shownSeat(next), next));
+    }
+  }
+
+  /* 동작의 주인(내 조사자)이 있어야 하는 고침. */
+  function changeActor(edit) {
+    if (actor(table())) {
+      change((next) => edit(actor(next), next));
+    } else {
+      MKH.app.status('앉은 조사자가 없어요. 「탁자」에서 조사자를 불러와 주세요.');
+    }
+  }
+
+  function step(value, by, floor = 0) {
+    return Math.max(floor, value + Number(by));
+  }
+
+  /* ── 그리기 ── */
+  function drawSlots(current) {
+    const map = root().querySelector('.mapbox');
+    const { width, height } = MKH.locmap.CELL;
+    const rows = Math.max(0, ...current.places.map((place) => place.row + 1)) + 1;
+    const columns = Math.max(0, ...current.places.map((place) => place.col + 1)) + 1;
+    map.style.width = columns * width + 'px';
+    map.style.height = rows * height + 'px';
+    map.insertAdjacentHTML('beforeend', view().slotsHtml(current));
+  }
+
+  function show() {
+    const current = table();
+    if (!current) {
+      root().innerHTML = view().emptyHtml(MKH.store.campName(), host().canAct());
+      return;
+    }
+    const seat = shownSeat(current);
+    const scroll = root().querySelector('.felt');
+    const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
+    root().innerHTML =
+      view().topHtml(current) +
+      view().boardHtml(current, ui.pick ? ui.pick.hint : '') +
+      view().testHtml(current) +
+      view().seatsHtml(current, seat ? seat.id : '') +
+      view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
+      view().logHtml(current);
+    if (ui.pick) {
+      drawSlots(current);
+    }
+    MKH.locmap.fit(root());
+    root().querySelector('.felt').scrollTo(kept[0], kept[1]);
+    dialogs().refresh(current);
+  }
+
+  /* ── 창을 여는 동작들 ── */
+  function openPlace(uid) {
+    const place = rules().placeOf(table(), uid);
+    ui.focus = { reopen: () => openPlace(uid), uid };
+    openDialog('sheet', {
+      title: cardOf(place.code).name,
+      code: place.code,
+      note: '단서 ' + place.clues + ' · 파멸 ' + place.doom + (place.revealed ? '' : ' · 공개 전'),
+      buttons: [
+        ['placeMove', '여기로 이동', { primary: true }],
+        ['placeInvestigate', '조사 판정'],
+        ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
+        ['placeClue', '단서 +1', { by: '1' }],
+        ['placeClue', '단서 −1', { by: '-1' }],
+        ['placeDoom', '파멸 +1', { by: '1' }],
+        ['placeDoom', '파멸 −1', { by: '-1' }],
+        ['placeShift', '다른 칸으로 옮기기'],
+        ['placeRemove', '판에서 치우기'],
+      ],
+    });
+  }
+
+  function openEnemy(uid) {
+    const current = table();
+    const enemy = current.enemies.find((item) => item.uid === uid);
+    const card = cardOf(enemy.code);
+    const engaged = current.seats[enemy.engaged];
+    ui.focus = { reopen: () => openEnemy(uid), uid };
+    openDialog('sheet', {
+      title: card.name,
+      code: enemy.code,
+      note:
+        '피해 ' +
+        enemy.damage +
+        '/' +
+        (rules().enemyHealth(current, card) || '?') +
+        ' · ' +
+        (engaged ? engaged.name + '와(과) 교전' : '교전 없음') +
+        (enemy.exhausted ? ' · 소진' : ''),
+      buttons: [
+        ['enemyFight', '전투 판정', { primary: true }],
+        ['enemyEvade', '회피 판정'],
+        ['enemyDamage', '피해 +1', { by: '1' }],
+        ['enemyDamage', '피해 −1', { by: '-1' }],
+        ['enemyExhaust', enemy.exhausted ? '준비시키기' : '소진시키기'],
+        ['enemyEngageOpen', '교전 상대 바꾸기'],
+        ['enemyMoveOpen', '다른 장소로'],
+        ['enemyDefeat', '쓰러뜨림'],
+        ['enemyDiscard', '조우 버린 더미로'],
+      ],
+    });
+  }
+
+  function openHandCard(index) {
+    const current = table();
+    const seat = shownSeat(current);
+    const testing = current.test && current.test.seat === seat.id;
+    const lifted = testing && current.test.committed.includes(index);
+    ui.focus = { index };
+    openDialog('sheet', {
+      title: cardOf(seat.hand[index]).name,
+      code: seat.hand[index],
+      buttons: (testing ? [['handCommit', lifted ? '판정에서 내리기' : '판정에 올리기', { primary: true }]] : []).concat([
+        ['handPlay', '내기', { primary: !testing }],
+        ['handDiscard', '버리기'],
+      ]),
+    });
+  }
+
+  function openZoneCard(id) {
+    const [zone, uid] = id.split(':');
+    const item = rules().zoneItem(shownSeat(table()), zone, uid);
+    ui.focus = { reopen: () => openZoneCard(id), zone, uid };
+    openDialog('sheet', {
+      title: cardOf(item.code).name,
+      code: item.code,
+      note: item.tokens ? '토큰 ' + item.tokens : '',
+      buttons: [
+        ['zoneExhaust', item.exhausted ? '준비시키기' : '소진시키기', { primary: true }],
+        ['zoneToken', '토큰 +1', { by: '1' }],
+        ['zoneToken', '토큰 −1', { by: '-1' }],
+        ['zoneReturn', '손으로 되돌리기'],
+        ['zoneDiscard', '버리기'],
+      ],
+    });
+  }
+
+  function choose(title, action, items, note) {
+    openDialog('choose', { title, action, items, note });
+  }
+
+  function placeItems(current) {
+    return current.places.map((place) => [place.uid, cardOf(place.code).name]);
+  }
+
+  function seatItems(current) {
+    return rules()
+      .seatList(current)
+      .map((seat) => [seat.id, seat.name]);
+  }
+
+  function openPile(title, codes, take, note) {
+    openDialog('pile', { title, codes, take, note });
+  }
+
+  function openTestMenu() {
+    const seat = actor(table());
+    if (!seat) {
+      return;
+    }
+    const items = Object.entries(rules().TEST_KINDS)
+      .filter(([kind]) => !['fight', 'evade'].includes(kind) && (kind !== 'investigate' || seat.at))
+      .map(([kind, [label]]) => [kind, kind === 'investigate' ? '지금 장소 조사' : label]);
+    choose(seat.name + '의 판정', 'testStart', items, '전투 · 회피 판정은 적 카드를 눌러 시작해요.');
+  }
+
+  /* 빈 칸 고르기를 시작한다. done(next, row, col) 이 고른 칸으로 탁자를 고친다. */
+  function pickSlot(hint, done) {
+    ui.pick = { hint, done };
+    dialogs().close();
+    show();
+  }
+
+  async function openSeatAdd() {
+    await MKH.store.load();
+    const items = MKH.store
+      .list('sheets')
+      .map((sheet) => [sheet.id, (sheet.name || cardOf(sheet.investigator).name) + (table().seats[sheet.id] ? ' (다시 펴기)' : '')]);
+    choose('조사자 불러오기', 'seatAdd', items, '세션 노트의 시트를 지금 다시 받았어요. 이미 앉은 조사자를 고르면 덱과 손을 새로 펴요.');
+  }
+
+  /* ── 시나리오 펴기 ── */
+  function setupGo() {
+    const pick = dialogs().setupPick;
+    const reference = cardOf(pick.ref);
+    const sheets = MKH.store.list('sheets').filter((sheet) => (pick.sheets || []).includes(sheet.id));
+    const made = rules().setup({
+      reference,
+      scene: MKH.data.sceneOf(pick.ref),
+      sheets,
+      run: MKH.store.get('campaigns', pick.run),
+      difficulty: pick.difficulty,
+    });
+    host().write(table(), made);
+    host().putSpeakers(sheets);
+    host().say('【아컴호러】 「' + reference.name + '」 탁자를 폈어요.');
+    ui.shown = '';
+    dialogs().close();
+    show();
+  }
+
+  function toggleSetupSheet(id) {
+    const pick = dialogs().setupPick;
+    pick.sheets = pick.sheets.includes(id) ? pick.sheets.filter((item) => item !== id) : pick.sheets.concat(id);
+  }
+
+  /* 판정 띠의 한 줄 요약(채팅에 남긴다). */
+  function testLine(current) {
+    const result = rules().testResult(current);
+    const seat = current.seats[current.test.seat];
+    const label = rules().TEST_KINDS[current.test.kind][0];
+    const verdict = result.fail ? '자동 실패' : result.success ? '성공' : '실패';
+    const tokens = current.drawn.map(view().tokenLabel).join(' · ');
+    return (
+      '【판정】 ' +
+      seat.name +
+      ' · ' +
+      label +
+      ': 토큰 ' +
+      tokens +
+      ' → 합 ' +
+      result.total +
+      ' 대 난이도 ' +
+      current.test.difficulty +
+      ' — ' +
+      verdict
+    );
+  }
+
+  function drawToken(next) {
+    const token = rules().drawToken(next);
+    if (!token) {
+      MKH.app.status('주머니가 비었어요.');
+      return '';
+    }
+    return next.test ? testLine(next) : '【혼돈 토큰】 ' + view().tokenLabel(token);
+  }
+
+  function drawEncounter(next) {
+    const seat = actor(next);
+    rules().drawEncounter(next, seat);
+    return next.enc.shown ? '【조우】 ' + (seat ? seat.name + ' — ' : '') + '「' + cardOf(next.enc.shown).name + '」' : '';
+  }
+
+  function nextPhase(next) {
+    rules().nextPhase(next);
+    return '【라운드 ' + next.round + ' · ' + rules().PHASES[next.phase] + ' 단계】';
+  }
+
+  function startTest(kind, targetUid) {
+    changeActor((seat, next) => rules().startTest(next, seat, kind, targetUid));
+  }
+
+  function focusEnemy(next) {
+    return next.enemies.find((item) => item.uid === ui.focus.uid);
+  }
+
+  function focusPlace(next) {
+    return rules().placeOf(next, ui.focus.uid);
+  }
+
+  function focusItem(next) {
+    return rules().zoneItem(shownSeat(next), ui.focus.zone, ui.focus.uid);
+  }
+
+  /* 따로 둔 카드를 판에 올린다: 장소는 빈 칸을, 적은 장소를 고른다. 그 밖의 카드는 크게 보기만. */
+  function pickAside(index) {
+    const code = table().aside[index];
+    const type = cardOf(code).type_code;
+    if (type === 'location') {
+      pickSlot('「' + cardOf(code).name + '」을(를) 놓을 칸을 골라 주세요.', (next, row, col) => rules().placeAside(next, index, row, col));
+    } else if (type === 'enemy') {
+      ui.focus = { index };
+      choose('「' + cardOf(code).name + '」이(가) 나타날 장소', 'asideSpawn', placeItems(table()).concat([['', '판 밖']]));
+    } else {
+      openDialog('zoom', { code });
+    }
+  }
+
+  /* 동작 표: data-do → (data = 눌린 것의 dataset). 표에 없는 동작은 무시한다. */
+  const ACTIONS = {
+    zoom: (data) => openDialog('zoom', { code: data.id }),
+    dialogClose: () => dialogs().close(),
+    setupOpen: () => openDialog('setup'),
+    setupRef: (data) => {
+      dialogs().setupPick.ref = data.id;
+      openDialog('setup');
+    },
+    setupSheet: (data) => {
+      toggleSetupSheet(data.id);
+      openDialog('setup');
+    },
+    setupGo,
+    tableMenu: () => openDialog('menu', { table: table() }),
+    asideOpen: () => openPile('따로 둔 카드', table().aside, ['asidePick', '판에 놓기'], '장소는 놓을 칸을, 적은 나타날 장소를 골라요.'),
+    asidePick: (data) => pickAside(Number(data.id)),
+    asideSpawn: (data) => change((next) => rules().spawnAside(next, ui.focus.index, data.id)),
+    victoryOpen: () => openPile('승점 더미', table().victory),
+    referenceOpen: () => openDialog('zoom', { code: table().ref }),
+    seatAddOpen: openSeatAdd,
+    seatAdd: (data) => {
+      const sheet = MKH.store.get('sheets', data.id);
+      change((next) => rules().addSeat(next, sheet));
+      host().putSpeakers([sheet]);
+    },
+    seatRemoveOpen: () => choose('조사자 내리기', 'seatRemove', seatItems(table())),
+    seatRemove: (data) => change((next) => rules().removeSeat(next, data.id)),
+    tableClear: () => choose('탁자를 치울까요?', 'tableClearYes', [['yes', '치우기 — 판 · 덱 · 손이 모두 사라져요']]),
+    tableClearYes: () => {
+      host().clear();
+      dialogs().close();
+      show();
+    },
+    advance: (data) => change((next) => rules().advance(next, data.id)),
+    agendaDoom: (data) => change((next) => (next.agenda.doom = step(next.agenda.doom, data.by))),
+    nextPhase: () => change(nextPhase),
+    encounterDraw: () => change(drawEncounter),
+    encounterAll: () => change((next) => rules().drawEncounterForAll(next) || '【조우】 모두 조우 카드를 한 장씩 뽑았어요.'),
+    encounterMenu: () =>
+      choose('조우 덱', 'encounterDo', [
+        ['discard', '버린 더미 보기'],
+        ['shuffle', '덱 섞기'],
+        ['shuffleAll', '버린 더미까지 넣어 섞기'],
+      ]),
+    encounterDo: (data) => {
+      if (data.id === 'discard') {
+        openPile('조우 버린 더미', table().enc.discard);
+      } else {
+        change((next) => rules().shuffleEncounter(next, data.id === 'shuffleAll'));
+      }
+    },
+    enemyAttacks: () => change((next) => rules().enemyAttacks(next) || '【적 단계】 ' + next.log[0].replace(/^.*? · /, '')),
+    tokenDraw: () => change(drawToken),
+    tokenReturn: () => change((next) => rules().returnTokens(next)),
+    bagMenu: () => openDialog('bag', { table: table() }),
+    bagChange: (data) => {
+      ui.opened = true;
+      change((next) => rules().changeBag(next, data.id, Number(data.by)));
+    },
+    place: (data) => openPlace(data.id),
+    placeMove: () => changeActor((seat, next) => rules().moveSeat(next, seat, ui.focus.uid)),
+    placeInvestigate: () => startTest('investigate', ui.focus.uid),
+    placeReveal: () => change((next) => rules().toggleReveal(next, focusPlace(next))),
+    placeClue: (data) => change((next) => (focusPlace(next).clues = step(focusPlace(next).clues, data.by))),
+    placeDoom: (data) => change((next) => (focusPlace(next).doom = step(focusPlace(next).doom, data.by))),
+    placeShift: () => {
+      const uid = ui.focus.uid;
+      pickSlot('옮길 칸을 골라 주세요.', (next, row, col) => Object.assign(rules().placeOf(next, uid), { row, col }) && undefined);
+    },
+    placeRemove: () => change((next) => rules().removePlace(next, focusPlace(next))),
+    slot: (data) => {
+      const done = ui.pick.done;
+      ui.pick = null;
+      change((next) => done(next, Number(data.row), Number(data.col)));
+    },
+    cancelPick: () => {
+      ui.pick = null;
+      show();
+    },
+    enemy: (data) => openEnemy(data.id),
+    enemyFight: () => startTest('fight', ui.focus.uid),
+    enemyEvade: () => startTest('evade', ui.focus.uid),
+    enemyDamage: (data) => change((next) => (focusEnemy(next).damage = step(focusEnemy(next).damage, data.by))),
+    enemyExhaust: () => change((next) => (focusEnemy(next).exhausted = !focusEnemy(next).exhausted)),
+    enemyEngageOpen: () => choose('교전 상대', 'enemyEngage', seatItems(table()).concat([['', '교전 해제']])),
+    enemyEngage: (data) =>
+      change((next) => {
+        const enemy = focusEnemy(next);
+        enemy.engaged = data.id;
+        enemy.at = data.id ? next.seats[data.id].at : enemy.at;
+      }),
+    enemyMoveOpen: () => choose('어느 장소로?', 'enemyMove', placeItems(table()).concat([['', '판 밖']])),
+    enemyMove: (data) => change((next) => (focusEnemy(next).at = data.id)),
+    enemyDefeat: () => change((next) => rules().defeatEnemy(next, ui.focus.uid) || '【격파】 ' + next.log[0].replace(/^.*? · /, '')),
+    enemyDiscard: () =>
+      change((next) => {
+        next.enc.discard.push(focusEnemy(next).code);
+        next.enemies = next.enemies.filter((item) => item.uid !== ui.focus.uid);
+      }),
+    seatShow: (data) => {
+      ui.shown = data.id;
+      show();
+    },
+    seatDamage: (data) => changeSeat((seat) => (seat.damage = step(seat.damage, data.by))),
+    seatHorror: (data) => changeSeat((seat) => (seat.horror = step(seat.horror, data.by))),
+    seatResources: (data) => changeSeat((seat) => (seat.resources = step(seat.resources, data.by))),
+    seatClues: (data) => changeSeat((seat) => (seat.clues = step(seat.clues, data.by))),
+    seatActions: (data) => changeSeat((seat) => (seat.actions = step(seat.actions, data.by))),
+    seatDraw: () => changeSeat((seat, next) => rules().drawCard(next, seat)),
+    endTurn: () => changeSeat((seat, next) => rules().endTurn(next, seat)),
+    testMenu: openTestMenu,
+    testStart: (data) => startTest(data.id, data.id === 'investigate' ? actor(table()).at : ''),
+    testMod: (data) => change((next) => (next.test.mod = step(next.test.mod, data.by, -99))),
+    testDifficulty: (data) => change((next) => (next.test.difficulty = step(next.test.difficulty, data.by))),
+    outcome: (data) => change((next) => rules().applyOutcome(next, data.id)),
+    testEnd: () => change((next) => rules().endTest(next)),
+    handCard: (data) => openHandCard(Number(data.id)),
+    handCommit: () => change((next) => rules().toggleCommit(next, ui.focus.index)),
+    handPlay: () => changeSeat((seat, next) => rules().playCard(next, seat, ui.focus.index)),
+    handDiscard: () => changeSeat((seat, next) => rules().discardFromHand(next, seat, ui.focus.index)),
+    zoneCard: (data) => openZoneCard(data.id),
+    zoneExhaust: () => change((next) => (focusItem(next).exhausted = !focusItem(next).exhausted)),
+    zoneToken: (data) => change((next) => (focusItem(next).tokens = step(focusItem(next).tokens || 0, data.by))),
+    zoneReturn: () => changeSeat((seat, next) => rules().leaveZone(next, seat, ui.focus.zone, ui.focus.uid, true)),
+    zoneDiscard: () => changeSeat((seat, next) => rules().leaveZone(next, seat, ui.focus.zone, ui.focus.uid, false)),
+    deckMenu: () =>
+      choose('덱', 'deckDo', [
+        ['draw', '카드 1장 뽑기'],
+        ['look', '덱 살펴보기(찾기 효과)'],
+        ['shuffle', '덱 섞기'],
+      ]),
+    deckDo: (data) => {
+      const seat = shownSeat(table());
+      if (data.id === 'look' && canSeeHand(seat)) {
+        openPile(seat.name + '의 덱', seat.deck, ['deckTake', '손으로'], '위에서부터 차례예요. 다 보고 나면 덱을 섞어 주세요.');
+      } else if (data.id === 'look') {
+        MKH.app.status('남의 덱은 살펴볼 수 없어요.');
+      } else if (data.id === 'draw') {
+        changeSeat((mine, next) => rules().drawCard(next, mine));
+      } else {
+        changeSeat((mine, next) => rules().shuffleDeck(next, mine));
+      }
+    },
+    deckTake: (data) => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'deck', Number(data.id))),
+    discardMenu: () => {
+      const seat = shownSeat(table());
+      openPile(seat.name + '의 버린 더미', seat.discard, ['discardTake', '손으로']);
+    },
+    discardTake: (data) => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'discard', Number(data.id))),
+  };
+  /* 창을 닫지 않고 같은 대상의 창을 다시 여는 동작(수치를 연달아 누르는 것). */
+  const REOPEN = ['placeClue', 'placeDoom', 'placeReveal', 'enemyDamage', 'enemyExhaust', 'zoneToken', 'zoneExhaust'];
+
+  /* 시나리오 펴기 창의 고르는 딱지(MKH.ui.chips 가 만든 data-setup-…). */
+  function onSetupChip(data) {
+    const pick = dialogs().setupPick;
+    if (data.setupDifficulty !== undefined) {
+      pick.difficulty = data.setupDifficulty;
+    } else if (data.setupRun !== undefined) {
+      pick.run = data.setupRun;
+    } else {
+      return false;
+    }
+    dialogs().open('setup');
+    return true;
+  }
+
+  /* 탁자가 없을 때도 되는 동작(펴기 창). */
+  const SETUP_ACTIONS = ['setupOpen', 'setupRef', 'setupSheet', 'setupGo', 'dialogClose'];
+
+  function onClick(event) {
+    const target = event.target.closest('[data-do], [data-setup-difficulty], [data-setup-run]');
+    if (!target || target.disabled || onSetupChip(target.dataset)) {
+      return;
+    }
+    const action = target.dataset.do;
+    if (!ACTIONS[action] || (!table() && !SETUP_ACTIONS.includes(action))) {
+      return;
+    }
+    ui.opened = false;
+    ACTIONS[action](target.dataset);
+    if (REOPEN.includes(action)) {
+      ui.focus.reopen();
+    } else if (!ui.opened && action !== 'dialogClose') {
+      dialogs().close();
+    }
+  }
+
+  function onInput(event) {
+    if (event.target.id === 'setupQuery') {
+      dialogs().filterScenarios(event.target.value);
+    }
+  }
+
+  function init() {
+    const frame = root().parentNode;
+    frame.addEventListener('click', onClick);
+    frame.addEventListener('input', onInput);
+    MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));
+    window.addEventListener('resize', () => table() && MKH.locmap.fit(root()));
+  }
+
+  return { init, show };
+})();

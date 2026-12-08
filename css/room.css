@@ -1,0 +1,693 @@
+/* 웹툴(oremas)의 아컴호러 방에 붙는 탁자. 색 · 단추 · 카드(.pcard) · 펠트(.felt)는 app.css 것을 그대로 쓰고, 여기에는 탁자 배치만 둔다.
+   12-09 망령 「보드 아래쪽엔 조사자 현황판」 · 「턴 잡은 플레이어 강조, 턴 종료는 흑백」. */
+.mkh-room {
+  --cw: 92px;
+  display: block;
+  padding: 10px;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+}
+.mkh-room small {
+  color: var(--sub);
+  font-size: 11px;
+}
+#roomTable {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ── 카드 한 장 ── */
+.tcard {
+  position: relative;
+  flex: none;
+  width: var(--cw);
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.tcard .pcard {
+  width: 100%;
+}
+.tcard:hover .pcard {
+  outline: 2px solid var(--acc);
+}
+.tcard.tilt {
+  transform: rotate(90deg) scale(0.86);
+}
+.tcard.lift {
+  transform: translateY(-16px);
+}
+.tcard.lift .pcard {
+  outline: 3px solid var(--acc);
+}
+.cardback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: repeating-linear-gradient(45deg, #23363a 0 8px, #1c2c30 8px 16px);
+  border: 2px solid #46605f;
+  color: #e9dfc6;
+}
+.cardback b {
+  font-size: 22px;
+}
+.ghostcard {
+  aspect-ratio: 5 / 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--line);
+  cursor: default;
+}
+/* 가로 카드(주요사건 · 주요목적): 눕혀 있는 그림을 왼쪽으로 돌려 세운다. */
+.tcard.sideways {
+  width: calc(var(--cw) * 1.4);
+  height: var(--cw);
+}
+.tcard.sideways .pcard {
+  position: absolute;
+  left: calc(var(--cw) * 0.2);
+  top: calc(var(--cw) * -0.2);
+  width: var(--cw);
+  transform: rotate(-90deg);
+}
+.tcard.sideways .pcname {
+  display: none;
+}
+.foehp {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 1;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: #b8333a;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ── 위 띠 ── */
+.rtop {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.thread {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.threadhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  font-size: 12px;
+}
+.piles {
+  display: flex;
+  gap: 8px;
+}
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  font-size: 12px;
+}
+.count b {
+  min-width: 22px;
+  text-align: center;
+  font-size: 14px;
+}
+.count i {
+  font-style: normal;
+  color: var(--sub);
+  font-size: 11px;
+}
+.thread.bag {
+  min-width: 150px;
+  max-width: 220px;
+}
+.bagbtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #5a4a78, #2c2340);
+  color: #efe8d8;
+  border: 2px solid #7d6aa5;
+}
+.bagbtn b {
+  font-size: 22px;
+}
+.bagbtn small {
+  color: #d6cdea;
+}
+.drawn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+.chaos {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 15px;
+  background: #efe8d8;
+  color: #26231f;
+  border: 2px solid #8b8371;
+  font-size: 12px;
+  font-weight: 700;
+}
+.chaos.t-auto_fail,
+.chaos.t-skull,
+.chaos.t-cultist,
+.chaos.t-tablet,
+.chaos.t-elder_thing,
+.chaos.t-curse,
+.chaos.t-frost {
+  background: #40261f;
+  color: #f6e3da;
+  border-color: #9a3b24;
+}
+.chaos.t-elder_sign,
+.chaos.t-bless {
+  background: #1f3a37;
+  color: #dcebe7;
+  border-color: #6fc3b6;
+}
+.thread.phase {
+  flex: 1;
+  min-width: 220px;
+  align-items: stretch;
+}
+.round b {
+  font-size: 18px;
+}
+.steps {
+  display: flex;
+  gap: 4px;
+}
+.step {
+  flex: 1;
+  padding: 4px 0;
+  text-align: center;
+  border-radius: 8px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  color: var(--sub);
+  font-size: 12px;
+}
+.step.on {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on-fill);
+  font-weight: 700;
+}
+
+/* ── 장소 판 ── */
+.rboard .felt {
+  min-height: 250px;
+}
+.pickhint {
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--acc-soft);
+  color: var(--acc);
+}
+.place .pcard {
+  overflow: visible;
+}
+.toks {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  display: flex;
+  gap: 3px;
+}
+.tok {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.tok.clue {
+  background: #3d7d4a;
+  color: #fff;
+  border: 2px solid #b9e3bf;
+}
+.tok.doom {
+  background: #6a2330;
+  color: #fff;
+  border: 2px solid #e8a3ac;
+}
+.minis {
+  position: absolute;
+  left: -10px;
+  bottom: 18px;
+  display: flex;
+}
+.foes {
+  position: absolute;
+  right: -22px;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  --cw: 54px;
+}
+.foes .tcard + .tcard {
+  margin-top: -36px;
+}
+.foes .tcard:hover {
+  z-index: 2;
+}
+.foes .pcname,
+.strays .pcname {
+  display: none;
+}
+.strays {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  --cw: 64px;
+}
+.slot {
+  position: absolute;
+  width: 140px;
+  height: 196px;
+  margin: 17px 25px;
+  border: 2px dashed #e9dfc6;
+  border-radius: 9px;
+  background: rgba(233, 223, 198, 0.12);
+  color: #e9dfc6;
+}
+.slot:hover {
+  background: rgba(233, 223, 198, 0.3);
+}
+
+/* ── 조사자 얼굴 ── */
+.face {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--fc) center top / cover no-repeat;
+  color: var(--on-fill);
+  border: 2px solid var(--fc);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.minis .face + .face {
+  margin-left: -8px;
+}
+.face.turn {
+  outline: 3px solid #ffd76a;
+}
+.face.tiny {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
+.face.big {
+  width: 52px;
+  height: 52px;
+  font-size: 20px;
+}
+
+/* ── 판정 띠 ── */
+.rtest {
+  padding: 10px 12px;
+  background: var(--card);
+  border: 2px solid var(--acc);
+  border-radius: 12px;
+}
+.testhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.part {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 44px;
+}
+.part b {
+  font-size: 18px;
+}
+.part.total b {
+  font-size: 24px;
+  color: var(--acc);
+}
+.versus {
+  color: var(--sub);
+}
+.verdict {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 15px;
+}
+.verdict.ok {
+  background: var(--acc-soft);
+  color: var(--ok);
+}
+.verdict.bad {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.tokennote {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+/* ── 조사자 현황판 ── */
+.rseats {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+.seatchip {
+  flex: 1;
+  min-width: 250px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  text-align: left;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--fc);
+  border-radius: 10px;
+}
+.seatchip.turn {
+  border-color: #ffd76a;
+  box-shadow: 0 0 0 2px #ffd76a inset;
+}
+.seatchip.done {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.seatchip.shown {
+  background: var(--raise);
+}
+.seatname {
+  flex: 1;
+  min-width: 64px;
+  display: flex;
+  flex-direction: column;
+}
+.seatname small {
+  white-space: nowrap;
+}
+.seatname b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vital {
+  padding: 1px 7px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+}
+.vital.hp {
+  background: #a8323a;
+}
+.vital.san {
+  background: #3c5fa0;
+}
+.vital.res {
+  background: #8a6a1c;
+}
+.vital.clu {
+  background: #3d7d4a;
+}
+.pips {
+  display: inline-flex;
+  gap: 3px;
+}
+.pip {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--sub);
+}
+.pip.on {
+  background: #ffd76a;
+  border-color: #ffd76a;
+}
+
+/* ── 매트 ── */
+.rmat {
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--fc);
+  border-radius: 12px;
+}
+.rmat.done .mathead .face {
+  filter: grayscale(1);
+}
+.mathead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.matname {
+  display: flex;
+  flex-direction: column;
+}
+.skills {
+  display: flex;
+  gap: 6px;
+}
+.skill {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 34px;
+  padding: 2px 4px;
+  border-radius: 8px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+}
+.zones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0;
+}
+.zone {
+  flex: 1;
+  min-width: 200px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--raise);
+  border: 1px dashed var(--line);
+}
+.zone.threat {
+  flex: 0 1 260px;
+  border-color: var(--warn);
+}
+.zone .cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-height: 60px;
+  padding-top: 4px;
+  align-items: center;
+}
+.handrow {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.hand {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 18px 4px 4px;
+  --cw: 104px;
+}
+.hand.closed {
+  --cw: 46px;
+}
+.hand.closed .tcard {
+  cursor: default;
+}
+
+/* ── 기록 · 빈 탁자 ── */
+.rlog {
+  padding: 6px 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 12px;
+}
+.rlog p {
+  margin: 3px 0;
+}
+.rempty {
+  margin: 40px auto;
+  max-width: 460px;
+  padding: 24px;
+  text-align: center;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+/* ── 창 ── */
+.roomdialog {
+  width: min(680px, 94vw);
+  max-height: 88vh;
+  padding: 0;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.roomdialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+.dhead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--head);
+  color: var(--head-ink);
+}
+.dbody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+}
+.actsheet {
+  display: flex;
+  gap: 14px;
+}
+.actart {
+  --cw: 200px;
+}
+.actlist,
+.chooselist {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.actlist button,
+.chooselist button {
+  text-align: left;
+}
+.pilegrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  --cw: 110px;
+}
+.pilecard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.baggrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 6px;
+}
+.bagrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bagrow .chaos {
+  flex: 1;
+}
+.scenlist {
+  max-height: 34vh;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.scengroup {
+  margin-bottom: 6px;
+}
+
+@media (max-width: 700px) {
+  .mkh-room {
+    --cw: 70px;
+    padding: 6px;
+  }
+  .hand {
+    --cw: 84px;
+  }
+  .actsheet {
+    flex-direction: column;
+    align-items: center;
+  }
+  .actart {
+    --cw: 150px;
+  }
+  .actlist {
+    width: 100%;
+  }
+  .seatchip {
+    min-width: 300px;
+  }
+}

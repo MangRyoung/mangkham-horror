@@ -6,7 +6,7 @@
      시나리오(준비 메모 · 오리지널) → mkhs/<id>   캠페인 진행 → mkhr/<id>
    12-09 망령 「이건 다 같이 하는 거니까 GM 이란 개념이 잘 없지」: 시나리오 · 진행은 자리에 앉은 모두가 보고 고친다(서버 규칙은 세션 노트 patch_2026-12-09_아컴호러.sql).
    숨기는 것은 하나뿐 — GM 이 만든 오리지널 시나리오와 그 카드(SECRET).
-     팀 번역          → 방과 상관없는 팀 것이라 그대로 팀 DB(mkh_tr)
+     팀 번역          → 방과 상관없는 팀 것이라 그대로 팀 DB(mkh_tr) — js/teamtr.js
    고친 것은 잠깐 모았다가(SAVE_WAIT) 문서 하나에 한 번씩 올린다. */
 MKH.store = (function () {
   const notes = () => window.NT;
@@ -18,7 +18,6 @@ MKH.store = (function () {
   /* PL 이 자기 자리 문서 안에 두는 묶음 */
   const SEAT_BUCKETS = ['investigators', 'cards'];
   const pending = new Map();
-  const translations = new Map();
   let timer = 0;
 
   const seat = () => (notes().gm() ? 'gm' : notes().me());
@@ -42,7 +41,7 @@ MKH.store = (function () {
 
   function savedList(bucket) {
     if (bucket === 'translations') {
-      return Array.from(translations.values());
+      return MKH.teamtr.list();
     }
     if (bucket === 'sheets') {
       return notes()
@@ -185,21 +184,6 @@ MKH.store = (function () {
     }
   }
 
-  function putTranslation(doc) {
-    translations.set(doc.id, doc);
-    MKH.share.put(MKH.config.share.kinds.translations, doc.id, doc).catch((error) => MKH.app.status('번역을 저장하지 못했어요: ' + error.message));
-  }
-
-  /* 붙을 때 한 번: 팀 번역을 받아 둔다(실시간 · 폴링 없음). */
-  async function load() {
-    try {
-      const rows = await MKH.share.list(MKH.config.share.kinds.translations);
-      rows.forEach((row) => translations.set(row.id, row.data));
-    } catch (error) {
-      MKH.app.status('팀 번역을 받지 못했어요: ' + error.message);
-    }
-  }
-
   function newId(prefix) {
     return prefix + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
   }
@@ -239,7 +223,7 @@ MKH.store = (function () {
   return {
     list,
     get,
-    put: (bucket, doc) => (bucket === 'translations' ? putTranslation(doc) : put(bucket, doc)),
+    put: (bucket, doc) => (bucket === 'translations' ? MKH.teamtr.put(doc) : put(bucket, doc)),
     remove,
     newId,
     customCard,
@@ -247,7 +231,7 @@ MKH.store = (function () {
     canEdit,
     teamSheets,
     uploadImage,
-    load,
+    load: () => MKH.teamtr.load(),
     flush,
   };
 })();

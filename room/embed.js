@@ -1,0 +1,102 @@
+/* 웹툴(oremas)이 부르는 들머리. 방 설정이 「아컴호러 방」(rp.sys = 'mkh')이면 배틀 탭 자리에 탁자를 붙인다.
+   12-09 망령 「시노비가미처럼 웹툴에 아캄호러 방 설정」 · 「저장소는 분리」: 웹툴 저장소에는 이 파일을 부르는 연결 줄(js/mkh_link.js)만 있고,
+   화면 · 규칙(room/) · 카드 조각(js/) · 자료(data/) · 스타일(css/)은 전부 이 저장소에서 받는다. 붙는 자리는 shadow root 라 웹툴 스타일 · id 와 섞이지 않는다. */
+window.MKH = window.MKH || {};
+MKH.room = (function () {
+  const source = new URL(document.currentScript.src);
+  const BASE = new URL('..', source).href;
+  const VERSION = source.searchParams.get('v') || '';
+  /* 부르는 차례. js/store.js · sign.js · app.js 자리에 room/store.js · room/host.js 가 들어간다. */
+  const SCRIPTS = [
+    'js/config.js',
+    'js/dom.js',
+    'js/data.js',
+    'room/store.js',
+    'js/text.js',
+    'js/ui.js',
+    'js/share.js',
+    'js/teamtr.js',
+    'room/host.js',
+    'js/cardview.js',
+    'js/locmap.js',
+    'js/campaign.js',
+    'room/state.js',
+    'room/view.js',
+    'room/dialogs.js',
+    'room/table.js',
+  ];
+  const STYLES = ['css/app.css', 'css/room.css'];
+  const host = document.createElement('div');
+  const shadow = host.attachShadow({ mode: 'open' });
+  let booting = null;
+  let ready = false;
+
+  function versioned(path) {
+    return BASE + path + (VERSION ? '?v=' + VERSION : '');
+  }
+
+  function loadScript(path) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = versioned(path);
+      script.onload = resolve;
+      script.onerror = () => reject(new Error(path + ' 을(를) 불러오지 못했어요.'));
+      document.head.appendChild(script);
+    });
+  }
+
+  function frameHtml() {
+    const links = STYLES.map((path) => '<link rel="stylesheet" href="' + versioned(path) + '">');
+    return (
+      links.join('') +
+      '<div class="mkh-app mkh-room"><p id="mkhLoading" class="hint empty">아컴호러 자료를 불러오는 중이에요.</p>' +
+      '<main id="roomTable"></main><dialog id="roomDialog" class="roomdialog"></dialog></div>'
+    );
+  }
+
+  /* 웹툴의 밝은 테마(화이트 · 시노비)는 화면 전체를 뒤집어(filter) 만든다. 붙은 묶음은 한 번 더 뒤집어 제 색으로 돌리고 밝은 색 묶음을 쓴다. */
+  function followTheme() {
+    const light = document.documentElement.hasAttribute('data-lt');
+    host.style.colorScheme = light ? 'light' : 'dark';
+    host.style.filter = light ? 'invert(1) hue-rotate(180deg)' : '';
+  }
+
+  async function boot() {
+    for (const path of SCRIPTS) {
+      await loadScript(path);
+    }
+    MKH.dom.mount(shadow);
+    await Promise.all([MKH.data.loadBase(), MKH.data.loadEncounter(), MKH.store.load(), MKH.teamtr.load()]);
+    MKH.table.init();
+    shadow.getElementById('mkhLoading').remove();
+    ready = true;
+  }
+
+  function fail(error) {
+    booting = null;
+    shadow.getElementById('mkhLoading').textContent = error.message;
+  }
+
+  function redraw() {
+    if (ready) {
+      MKH.table.show();
+    }
+  }
+
+  /* 웹툴이 배틀 탭 칸(el)을 그릴 때마다 부른다(방 상태가 바뀔 때마다). 처음에만 조각을 받고, 그 뒤로는 같은 묶음을 옮겨 붙여 다시 그린다. */
+  function mount(el) {
+    if (host.parentNode !== el) {
+      el.textContent = '';
+      el.appendChild(host);
+    }
+    followTheme();
+    if (!booting) {
+      shadow.innerHTML = frameHtml();
+      booting = boot().then(redraw, fail);
+    } else {
+      redraw();
+    }
+  }
+
+  return { mount, redraw };
+})();

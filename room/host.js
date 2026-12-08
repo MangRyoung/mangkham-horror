@@ -1,0 +1,90 @@
+/* 웹툴(oremas) 안에서 js/app.js · js/sign.js 를 대신하는 조각. 알림은 웹툴 알림 띠로, 「나」는 그 방의 자리로 읽는다.
+   탁자는 웹툴 방 상태의 battle.mkh 에 담긴다 — 서버 규칙이 자리에 앉은 PL 에게도 battle 아래 쓰기를 열어 둔 자리다.
+   12-09 망령 「다 같이 하는 거라 GM 이란 개념이 잘 없지」: 판 조작은 GM 이든 자리에 앉은 PL 이든 누구나 한다.
+   동기화는 웹툴 방의 기존 통로(setDiff → 쓰기 줄 → 방 신호)만 쓴다. 새 실시간 통로를 만들지 않는다(요금). */
+MKH.host = (function () {
+  const app = () => window.OM_APP;
+  const TABLE_PATH = ['battle', 'mkh'];
+  /* 바뀐 칸만 올리려고 내려가는 깊이: 탁자 → 묶음(agenda · seats …) → 자리 하나. 그 아래(배열 · 카드 목록)는 통째로. */
+  const DIFF_DEPTH = 3;
+
+  function state() {
+    return app().ST.state || {};
+  }
+
+  function table() {
+    return (state().battle || {}).mkh || null;
+  }
+
+  function isGm() {
+    return app().ST.role === 'gm';
+  }
+
+  function seatId() {
+    return isGm() ? '' : app().ST.seat || '';
+  }
+
+  function canAct() {
+    return isGm() || Boolean(app().ST.seat);
+  }
+
+  /* 고친 사본(after)과 고치기 전(before)을 견줘 바뀐 칸만 방에 쓴다. */
+  function write(before, after) {
+    return app().setDiff(TABLE_PATH, before || undefined, after, DIFF_DEPTH);
+  }
+
+  function clear() {
+    return app().set(TABLE_PATH, null);
+  }
+
+  /* 조사자를 웹툴의 화자(RP 스탠딩 · 초상)로도 올린다. 시노비 방이 닌자를 올리는 것과 같은 자리(battle.trainers). */
+  function putSpeakers(sheets) {
+    const trainers = (state().battle || {}).trainers || {};
+    const ops = sheets.map((sheet) => {
+      const investigator = MKH.data.card(sheet.investigator) || {};
+      const stands = sheet.standing ? [{ label: '기본', src: sheet.standing, point: 0 }] : [];
+      const speaker = {
+        name: sheet.name || investigator.name || '',
+        image: sheet.portrait || investigator.portrait || '',
+        stands,
+        standActive: 0,
+        side: 'left',
+      };
+      return [['battle', 'trainers', sheet.id], Object.assign({}, trainers[sheet.id], speaker)];
+    });
+    return app().setMany(ops);
+  }
+
+  /* 방 채팅에 남기는 한 줄(판정 결과 · 조우 카드 · 단계처럼 모두가 알아야 하는 것만). */
+  function say(text) {
+    app().sysLog(text, 'battle');
+  }
+
+  return { table, isGm, seatId, canAct, write, clear, putSpeakers, say };
+})();
+
+MKH.app = {
+  status(message) {
+    if (message) {
+      window.OM_APP.toast(message);
+    }
+  },
+  redraw() {
+    MKH.room.redraw();
+  },
+};
+
+MKH.sign = {
+  me: {
+    get name() {
+      return MKH.host.seatId();
+    },
+    get hash() {
+      return MKH.host.seatId();
+    },
+    get gm() {
+      return MKH.host.isGm();
+    },
+  },
+  canEdit: () => MKH.host.canAct(),
+};

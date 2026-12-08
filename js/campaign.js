@@ -241,5 +241,5 @@ MKH.campaign = (function () {
     }
   }
 
-  return { barHtml, logHtml, bagHtml, isDone, onClick, onInput, onChange };
+  return { TOKENS, barHtml, logHtml, bagHtml, isDone, onClick, onInput, onChange };
 })();

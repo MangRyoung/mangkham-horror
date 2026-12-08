@@ -4,5 +4,5 @@ set -e
 cd "$(dirname "$0")/.."
 V=$(TZ=Asia/Seoul date +%Y%m%d%H%M)
 sed -i -E "s/\?v=[0-9]+/?v=$V/g; s/(name=\"mkh-version\" content=\")[0-9]+/\1$V/" index.html
-printf '{"v":"%s"}\n' "$V" > version.json
+printf '{ "v": "%s" }\n' "$V" > version.json
 echo "$V"
