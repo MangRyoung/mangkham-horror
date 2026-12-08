@@ -1959,10 +1959,19 @@ img.gi {
   color: var(--sub);
 }
 /* 슬롯 머리: 기호 · 이름 · 쓴 수 · 칸 − + . 「그 밖」 칸은 아랫줄을 통째로(12-09 망령 「올려둬야 하는 카드가 많아서 두 줄 써야 될 수도」). */
+.slothead {
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
 .slothead small {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+}
+.slothead > i {
+  white-space: nowrap;
+  margin-left: auto;
 }
 .slotgi {
   font-size: 16px;
@@ -2016,4 +2025,22 @@ img.gi {
 .standee[data-drag],
 .hand[data-drag] .tcard {
   cursor: grab;
+}
+/* 윗줄 세 칸이 좁을 때(채팅 고정 칸을 뺀 폭): 카드를 줄이고, 수치의 글은 기호에 맡기고, 단추 글이 세로로 꺾이지 않게. */
+.count small,
+.tinfo .bar button {
+  white-space: nowrap;
+}
+.tmeter .count > .gi + small {
+  display: none;
+}
+@container (min-width: 901px) and (max-width: 1180px) {
+  .tpanel {
+    --cw: 108px;
+    gap: 10px;
+    padding: 8px 10px;
+  }
+  .tname {
+    font-size: 16px;
+  }
 }
