@@ -17,16 +17,18 @@ MKH.tablepeek = (function () {
     }
   }
 
-  /* 카드 오른쪽에 자리가 있으면 오른쪽, 없으면 왼쪽. 위아래는 화면 안에 들어오게 민다. */
+  /* 카드 오른쪽에 자리가 있으면 오른쪽, 없으면 왼쪽. 위아래는 화면 안에 들어오게 민다.
+     붙은 곳(웹툴)의 위쪽 묶음에 필터 · 변형이 걸려 있어 「화면에 고정」 자리가 화면 기준이 아니다 — 묶음(frame) 안의 자리로 바꿔 놓는다. */
   function place(card) {
     const rect = card.getBoundingClientRect();
+    const frame = box.parentNode.getBoundingClientRect();
     const width = box.offsetWidth;
     const height = box.offsetHeight;
     const fitsRight = rect.right + GAP + width <= window.innerWidth - EDGE;
     const left = fitsRight ? rect.right + GAP : Math.max(EDGE, rect.left - GAP - width);
     const top = Math.min(Math.max(EDGE, rect.top + rect.height / 2 - height / 2), window.innerHeight - height - EDGE);
-    box.style.left = left + 'px';
-    box.style.top = top + 'px';
+    box.style.left = left - frame.left + 'px';
+    box.style.top = top - frame.top + 'px';
   }
 
   function show(card) {
