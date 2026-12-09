@@ -719,6 +719,17 @@ MKH.table = (function () {
     openDialog('finish', { table: table() });
   }
 
+  /* 12-10 미스캐토닉 박물관 2인 시험: 「다른 시나리오 펴기」가 늘 시트 전부를 골라 둬서 다섯 명을 하나씩 빼야 했다 —
+     처음 여는 창은 지금 탁자의 조사자 · 난이도로 고른 채 연다(창에서 고른 것은 그대로 남는다). */
+  function openSetup() {
+    const pick = dialogs().setupPick;
+    const current = table();
+    if (!pick.sheets && current && current.order.length) {
+      Object.assign(pick, { sheets: current.order.slice(), difficulty: current.difficulty || pick.difficulty });
+    }
+    openDialog('setup');
+  }
+
   /* 다음 시나리오: 세션 노트의 시트를 다시 받아(정산 · 덱 고친 것) 펴기 창을 그 시나리오 · 같은 진행 · 같은 난이도 · 같은 조사자로 연다. */
   async function finishNext(data) {
     const current = table();
@@ -903,7 +914,7 @@ MKH.table = (function () {
     seatOnePage: (data) => openDialog('onepage', { id: data.id }),
     zoomBack: (data) => openDialog('zoom', { code: data.id, back: true }),
     dialogClose: () => dialogs().close(),
-    setupOpen: () => openDialog('setup'),
+    setupOpen: () => openSetup(),
     setupRef: (data) => {
       Object.assign(dialogs().setupPick, { ref: data.id, answers: {} });
       openDialog('setup');

@@ -609,10 +609,15 @@ MKH.tablestate = (function () {
 
   /* 장소 없애기: 판에 놓인 그 장소를 게임에서 뺀다(조사자 · 적은 판 밖으로). */
   /* 조사자 이동: 모든 조사자를 그 장소로 옮긴다(행동을 쓰지 않는다 — 주요목적이 넘어가며 옮기는 것). 그 장소가 판에 없으면 그대로. */
+  /* 12-10 미스캐토닉 박물관 2인 시험: 박물관 입구에 세웠는데 공개 전이라 단서가 없었다(회합의 서재도 같았다) — 조사자가 선 장소는 공개한다(규칙). */
   function stepSeatsTo(table, step) {
     const place = table.places.find((item) => item.code === step.code);
-    if (place) {
-      seatList(table).forEach((seat) => (seat.at = place.uid));
+    if (!place) {
+      return;
+    }
+    seatList(table).forEach((seat) => (seat.at = place.uid));
+    if (!place.revealed) {
+      toggleReveal(table, place);
     }
   }
 
