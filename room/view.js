@@ -748,7 +748,7 @@ MKH.tableview = (function () {
       boostButtonsHtml(table) +
       (result.unknown ? '<p class="hint">글에서 숫자를 못 읽은 토큰이 있어요. 「보정」으로 맞춰 주세요.</p>' : '') +
       tokenNotes(table) +
-      '<p class="hint">손의 카드를 누르거나 여기로 끌어 오면 판정에 올라가요. 한 번 더 누르면 내려와요.</p></section>'
+      `<p class="hint">${table.drawn.length ? COMMIT_HINT_DRAWN : COMMIT_HINT}</p></section>`
     );
   }
 
@@ -1119,6 +1119,10 @@ MKH.tableview = (function () {
     return `<div class="moodbar">${offNote}${standRow}<div class="moodrow emotes"><small>감정</small>${emoteButtons.join('')}</div></div>`;
   }
 
+  /* 판정 띠 아래 풀이: 토큰을 뽑기 전에는 눌러서 올리고, 뽑은 뒤에는 눌러도 올라가지 않는다(table.js pressHandCard). */
+  const COMMIT_HINT = '손의 카드를 누르거나 여기로 끌어 오면 판정에 올라가요. 한 번 더 누르면 내려와요.';
+  const COMMIT_HINT_DRAWN = '토큰을 뽑은 뒤라 손 카드를 누르면 카드 창이 열려요. 올린 카드는 눌러서 내리고, 더 올리려면 끌어다 놓아요.';
+
   /* 판정 띠는 판 위쪽이라 손에서 멀다(끌어 가려면 화면을 굴려야 한다) — 판정 중에는 손 바로 위에 「판정에 올리기」 놓는 자리를 둔다. 올린 카드 수와 합도 같이. */
   function commitDropHtml(table, seat, canAct) {
     const test = table.test;
@@ -1128,7 +1132,7 @@ MKH.tableview = (function () {
     const result = rules().testResult(table);
     return (
       `<div class="commitdrop" data-drop="test">${skillIcon(test.skill)}<b>${rules().TEST_KINDS[test.kind][0].replace(/ 판정$/, '')} 판정 중</b>` +
-      `<span>손 카드를 여기로 끌어 놓거나 눌러서 올려요 — 올린 카드 ${test.committed.length}장 · +${result.icons} · 합 ${result.total} 대 ${test.difficulty}</span></div>`
+      `<span>${table.drawn.length ? '토큰을 뽑았어요 — 손 카드를 누르면 카드 창' : '손 카드를 여기로 끌어 놓거나 눌러서 올려요'} — 올린 카드 ${test.committed.length}장 · +${result.icons} · 합 ${result.total} 대 ${test.difficulty}</span></div>`
     );
   }
 

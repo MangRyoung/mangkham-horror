@@ -631,6 +631,26 @@ MKH.tablestate = (function () {
     });
   }
 
+  /* 그 장소의 조사자들이 단서를 모아 쓴다. 모자라면 쓰지 않고 false — 진행 단추가 거기서 멈춘다(pressSceneButton). */
+  function stepSpendCluesAt(table, step) {
+    const place = table.places.find((item) => item.code === step.code);
+    const here = place ? seatList(table).filter((seat) => seat.at === place.uid) : [];
+    const need = step.perInvestigator ? step.count * table.order.length : step.count;
+    const have = here.reduce((sum, seat) => sum + seat.clues, 0);
+    if (have < need) {
+      log(table, '알림 — 「' + nameOf(step.code) + '」의 조사자들이 가진 단서가 ' + have + '개라 ' + need + '개를 낼 수 없어요.');
+      return false;
+    }
+    let left = need;
+    here.forEach((seat) => {
+      const paid = Math.min(seat.clues, left);
+      seat.clues -= paid;
+      left -= paid;
+    });
+    log(table, '「' + nameOf(step.code) + '」의 조사자들이 단서 ' + need + '개를 냈어요.');
+    return true;
+  }
+
   function stepRemovePlaces(table, step) {
     placesWith(table, step.codes).forEach((place) => removePlace(table, place));
   }
@@ -815,6 +835,7 @@ MKH.tablestate = (function () {
     seatCluesClear: (table) => seatList(table).forEach((seat) => (seat.clues = 0)),
     seatsTo: stepSeatsTo,
     spendClues: stepSpendClues,
+    spendCluesAt: stepSpendCluesAt,
     asideIntoDeck: stepAsideIntoDeck,
     bagAtLeast: stepBagAtLeast,
     pileSpread: stepPileSpread,
@@ -925,9 +946,10 @@ MKH.tablestate = (function () {
       return;
     }
     log(table, '시나리오 단추 — ' + helper.label + '.');
-    steps.forEach((step) => SETUP_STEPS[step.op](table, step));
+    /* 단계가 false 를 돌려주면(단서가 모자라는 등) 거기서 멈추고 「한 번」 단추도 끄지 않는다. */
+    const finished = steps.every((step) => SETUP_STEPS[step.op](table, step) !== false);
     settleBoard(table);
-    helper.done = helper.once;
+    helper.done = helper.once && finished;
   }
 
   /* 조사자를 탁자에 앉힌다(이미 있으면 덱 · 손을 새로 편다). */

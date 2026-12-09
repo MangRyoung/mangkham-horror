@@ -414,9 +414,13 @@ MKH.table = (function () {
   }
 
   /* 판정 중인 조사자의 손 카드는 누르면 바로 판정에 올리고 내린다(커밋이 가장 잦은 동작이라 창을 거치지 않는다). 그 밖에는 동작 창. */
+  /* 12-10 미스캐토닉 박물관 2인 시험: 토큰을 뽑은 뒤 손 카드를 눌렀더니 판정에 올라가 버렸다(규칙상 올리기는 뽑기 전) —
+     뽑은 뒤에는 누르면 카드 창이 열린다(뽑은 뒤 내는 카드도 있다). 올린 카드는 눌러서 내릴 수 있고, 끌어다 놓으면 그래도 올라간다(손으로 고치기). */
   function pressHandCard(index) {
     const current = table();
-    if (current.test && current.test.seat === shownSeat(current).id) {
+    const test = current.test;
+    const committing = test && test.seat === shownSeat(current).id && (!current.drawn.length || test.committed.includes(index));
+    if (committing) {
       change((next) => rules().toggleCommit(next, index));
     } else {
       openHandCard(index);
