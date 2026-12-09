@@ -592,8 +592,9 @@ MKH.custom = (function () {
     } else {
       return;
     }
-    if (current()) {
-      save(current());
+    /* 고친 그 문서를 저장한다 — 세션 노트의 보관소는 부를 때마다 사본을 주므로, 다시 꺼내 저장하면 방금 고친 것이 사라진다(12-09 감우 조사자 시험에서 직업 딱지가 안 먹음). */
+    if (doc && !data.new && !data.edit) {
+      save(doc);
     }
     draw();
   }
