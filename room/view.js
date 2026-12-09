@@ -272,7 +272,7 @@ MKH.tableview = (function () {
   }
 
   function referenceHtml(table) {
-    const hardSide = ['hard', 'expert'].includes(table.difficulty) && Boolean(MKH.data.imageOf(table.ref, true));
+    const hardSide = ['hard', 'expert'].includes(table.difficulty) && MKH.locmap.hasBack(table.ref);
     const difficulty = (rules().DIFFICULTIES.find(([key]) => key === table.difficulty) || ['', ''])[1];
     const card = table.ref
       ? `<button class="tcard refcard" data-do="referenceOpen" data-code="${escape(table.ref)}"${hardSide ? ' data-back="1"' : ''} title="시나리오 참조 카드 크게 보기">` +
@@ -426,7 +426,7 @@ MKH.tableview = (function () {
 
   /* 장소 칸에 붙는 속성: 눌림 · 움직임 열쇠(새로 놓임 place, 공개됨 flip) · 마우스를 올렸을 때 보여 줄 면(공개한 양면 장소는 뒷면). */
   function placeAttrs(place) {
-    const flipped = place.revealed && MKH.data.imageOf(place.code, true);
+    const flipped = place.revealed && MKH.locmap.hasBack(place.code);
     const fx = 'place:' + place.uid + (place.revealed ? ' flip:' + place.uid : '');
     return `data-do="place" data-drag="place" data-id="${place.uid}" data-fx="${fx}"` + (flipped ? ' data-back="1"' : '');
   }

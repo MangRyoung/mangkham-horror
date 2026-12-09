@@ -10,7 +10,7 @@ MKH.locmap = (function () {
     const image = MKH.data.imageOf(code, back);
     const name = label || (MKH.data.card(code) || { name: code }).name;
     if (!image) {
-      return faceSprite(code, name, extra) || '<div class="pcard blank">' + extra + '<span class="pcname">' + escape(name) + '</span></div>';
+      return faceSprite(code, name, extra, back) || '<div class="pcard blank">' + extra + '<span class="pcname">' + escape(name) + '</span></div>';
     }
     const cut = MKH.cardimg.of(image, big);
     const classes = 'pcard' + (cut.wait ? ' cutwait' : '');
@@ -33,17 +33,18 @@ MKH.locmap = (function () {
 
   /* 커스텀 카드: 틀이 있는 종류면 그 자리에서 그린 카드 그림(js/cardart.js face — 저장하지 않는다)으로. 아직 그리는 중이면 빈 칸으로 두고 다 그려지면 채워진다.
      틀이 없는 종류면 빈 글(글 카드로 보인다). */
-  function faceSprite(code, name, extra) {
+  function faceSprite(code, name, extra, back) {
     const card = MKH.data.card(code);
-    if (!card || !card.custom || !MKH.cardart || !MKH.cardart.templateOf(card)) {
+    const side = customSide(card, back);
+    if (!card || !card.custom || !MKH.cardart || !MKH.cardart.templateOf(card, side)) {
       return '';
     }
-    const url = MKH.cardart.face(card);
+    const url = MKH.cardart.face(card, side);
     return (
       '<div class="pcard' +
       (url ? '' : ' blank') +
       '" data-face="' +
-      escape(code) +
+      escape(MKH.cardart.faceKey(code, side)) +
       '"' +
       (url ? ' style="' + escape(MKH.cardart.faceStyle(url)) + '"' : '') +
       ' title="' +
@@ -54,6 +55,17 @@ MKH.locmap = (function () {
       escape(name) +
       '</span></div>'
     );
+  }
+
+  /* 그림 시트의 면 → 커스텀 카드의 면: 장소는 시트의 앞면이 공개 전 면이라(공식 자료가 그렇다) 뒤집어 읽는다. */
+  function customSide(card, back) {
+    return card && card.type_code === 'location' ? !back : Boolean(back);
+  }
+
+  /* 이 카드에 다른 면의 그림이 있나(공식: 시트의 뒷면, 커스텀: 뒷면 틀). */
+  function hasBack(code) {
+    const card = MKH.data.card(code);
+    return Boolean(MKH.data.imageOf(code, true) || (card && card.custom && MKH.cardart && MKH.cardart.templateOf(card, true)));
   }
 
   /* 공개 여부에 맞는 면의 연결 정보. */
@@ -130,7 +142,7 @@ MKH.locmap = (function () {
     const width = columns * CELL.width;
     const height = rows * CELL.height;
     const cards = places.map((place) => {
-      const twoSided = MKH.data.imageOf(place.code, true);
+      const twoSided = hasBack(place.code);
       const face = sprite(place.code, { back: Boolean(place.revealed && twoSided), extra: place.inner || '' });
       return (
         '<div class="place' +
@@ -172,5 +184,5 @@ MKH.locmap = (function () {
     });
   }
 
-  return { sprite, board, fit, connections, CELL };
+  return { sprite, board, fit, connections, CELL, hasBack };
 })();

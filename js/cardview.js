@@ -241,8 +241,14 @@ MKH.cardview = (function () {
     return Boolean(card.custom && MKH.cardart && MKH.cardart.templateOf(card));
   }
 
+  /* 두 면이 있는 종류(장소 · 주요사건 · 주요목적 · 참조 · 조사자)는 두 면을 나란히, 가로 카드는 돌려 세운다. */
   function faceHtml(card, options) {
-    return hasFace(card) && !options.noFace ? '<div class="cardface">' + MKH.locmap.sprite(card.code) + '</div>' : '';
+    if (!hasFace(card) || options.noFace) {
+      return '';
+    }
+    const back = MKH.locmap.hasBack(card.code) ? MKH.locmap.sprite(card.code, { back: true }) : '';
+    const wide = MKH.cardart.isWide(card) ? ' sidewaysart' : '';
+    return '<div class="cardart cardface' + (back ? ' twofaces' : '') + wide + '">' + MKH.locmap.sprite(card.code) + back + '</div>';
   }
 
   function render(source, options = {}) {

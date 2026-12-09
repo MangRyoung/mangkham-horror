@@ -141,7 +141,13 @@ MKH.data = (function () {
   /* 장소의 연결 기호: [앞면(공개 전), 뒷면(공개 뒤)] 각각 { icon, connections[] }. 없으면 null. */
   function locationLinks(code) {
     const raw = state.sced && state.sced.loc[code];
-    return raw ? raw.map(([icon, connections]) => ({ icon, connections: connections ? connections.split('|') : [] })) : null;
+    if (raw) {
+      return raw.map(([icon, connections]) => ({ icon, connections: connections ? connections.split('|') : [] }));
+    }
+    /* 커스텀 장소(12-09 16:05 「전부다」): 카드에 적은 기호 · 연결을 두 면에 같이 쓴다. */
+    const custom = MKH.store.customCard(code);
+    const side = custom && custom.icon ? { icon: custom.icon, connections: custom.connections || [] } : null;
+    return side ? [side, side] : null;
   }
 
   function sceneOf(referenceCode) {

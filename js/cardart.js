@@ -4,6 +4,8 @@
    틀이 있는 종류: 자산 · 이벤트 · 능력 + 약점 자산 · 이벤트 · 능력 · 음모(표 TEMPLATES). 그 밖의 종류(조사자 · 이야기 · 열쇠 …)는 글 카드로만 보인다.
    12-09 15:53 망령 「자」(조우 카드 틀 PSD): 시나리오 카드 — 적 · 음모 · 장소 · 주요사건 · 주요목적 — 도 틀에 그린다. 이 틀들은 직업 색이 없고(틀 그림 `plain`),
    수치는 그림이 아니라 글자로 그리며(틀 자료의 numbers), 효과 글은 틀 자료의 body 네모에 흘린다. 주요사건 · 주요목적은 가로 카드(1400 × 1000)다.
+   12-09 16:05 망령 「전부다」: 약점 적 · 이야기 자산(시나리오 자산 틀) · 이야기 · 참조 · 열쇠 · 조사자 앞뒤 · 장소/주요사건/주요목적의 뒷면(표 BACKS) · 장소 연결 기호(표 SYMBOLS) ·
+   조사자당 표시까지. 틀마다 다른 그리기는 표 STYLE 에 적는다.
    글꼴: 원본 편집기의 한양 · 산돌 글꼴은 상용이라 싣지 않는다 — 공개 글꼴(표 FONTS, 구글 글꼴)로 그리고 기호는 저장소의 ArkhamIcons 글꼴로 그린다. */
 MKH.cardart = (function () {
   const UNIT = 1000;
@@ -13,11 +15,19 @@ MKH.cardart = (function () {
     event: ['event', 'weak_event'],
     skill: ['skill', 'weak_skill'],
     treachery: ['treachery', 'weak_treachery'],
-    enemy: ['enemy', 'enemy'],
+    enemy: ['enemy', 'weak_enemy'],
     location: ['location', 'location'],
     agenda: ['agenda', 'agenda'],
     act: ['act', 'act'],
+    story: ['story', 'story'],
+    scenario: ['scenario', 'scenario'],
+    key: ['key', 'key'],
+    investigator: ['investigator', 'investigator'],
   };
+  /* 뒷면 틀(카드 종류 → 틀 이름). 장소의 뒷면 = 공개 전 면, 참조 카드의 뒷면 = 어려움 / 전문가. 뒷면의 글은 back_text. */
+  const BACKS = { location: 'location_back', agenda: 'agenda_back', act: 'act_back', scenario: 'scenario', investigator: 'investigator_back' };
+  const STORY_ASSET = 'story_asset';
+  const WIDE_TYPES = ['agenda', 'act', 'investigator'];
   const WEAK_OWNERS = { basicweakness: 'basic', weakness: 'weak' };
   /* 일러스트가 들어갈 자리(틀의 뚫린 창을 넉넉히 덮는 네모): [x0, y0, x1, y1]. 틀 그림 밑에 깔린다. */
   const ART_BOX = {
@@ -33,7 +43,62 @@ MKH.cardart = (function () {
     location: [0, 90, 1000, 800],
     agenda: [0, 0, 660, 1000],
     act: [760, 0, 1400, 1000],
+    weak_enemy: [0, 700, 1000, 1400],
+    location_back: [0, 90, 1000, 800],
+    story_asset: [0, 60, 1000, 800],
+    key: [50, 50, 950, 800],
+    investigator: [10, 150, 760, 1000],
+    investigator_back: [0, 0, 500, 575],
   };
+  /* 틀마다 다른 그리기: flavorFirst(읽을거리가 효과 글 위) · side(「주요사건 1a」의 끝 글자) · vertical(이름을 세로로 — 주요사건/목적 뒷면) ·
+     tokens(참조 카드: 토큰 그림 옆에 그 줄) · artOver(일러스트를 틀 위에, 잘리지 않게 — 조사자 앞면) · level(난이도 글). */
+  const STYLE = {
+    agenda: { flavorFirst: true, side: 'a' },
+    act: { flavorFirst: true, side: 'a' },
+    agenda_back: { side: 'b', vertical: true },
+    act_back: { side: 'b', vertical: true },
+    story: { flavorFirst: true },
+    scenario: { tokens: true },
+    investigator: { artOver: true },
+  };
+  const LEVEL_WORDS = ['쉬움 / 보통', '어려움 / 전문가'];
+  const TOKEN_LINE = /^\[(skull|cultist|tablet|elder_thing)\]\s*:?\s*(.*)$/;
+  /* 조사자 수만큼 곱하는 수치(숫자 옆에 조사자당 기호): 카드 칸 → 그런지 묻는 함수. 탁자(room/state.js)가 세는 법과 같다. */
+  const PER_INVESTIGATOR = {
+    health: (card) => card.type_code === 'enemy' && card.health_per_investigator,
+    clues: (card) => !card.clues_fixed,
+  };
+  /* 장소 연결 기호: [이름(공식 자료 SCED 의 이름), 보이는 글자]. 틀 그림은 tools/build_cardart.py 의 SYMBOLS 가 같은 이름으로 옮겨 둔다. */
+  const SYMBOLS = [
+    ['Circle', '○'],
+    ['Square', '□'],
+    ['Triangle', '△'],
+    ['Diamond', '◇'],
+    ['Hourglass', '⏳'],
+    ['Crescent', '☾'],
+    ['Moon', '☽'],
+    ['Star', '☆'],
+    ['Heart', '♡'],
+    ['SlantedEquals', '='],
+    ['Plus', '┼'],
+    ['Tee', '┯'],
+    ['T', '┻'],
+    ['Cross', '×'],
+    ['Slash', '＼'],
+    ['DoubleSlash', '/'],
+    ['Tilde', '▽'],
+    ['Spade', '♠'],
+    ['Clover', '☘'],
+    ['Apostrophe', '¿'],
+    ['Quote', '⛧'],
+    ['CircleAlt', '○′'],
+    ['SquareAlt', '□′'],
+    ['DiamondAlt', '◇′'],
+    ['HourglassAlt', '⏳′'],
+    ['SlantedEqualsAlt', '=′'],
+    ['HeartAlt', '♡′'],
+  ];
+  const MAX_LINKS = 6;
   /* 효과 글 네모(body)에서 읽을거리가 효과 글보다 먼저 오는 틀(주요사건 · 주요목적 앞면). */
   const FLAVOR_FIRST = ['agenda', 'act'];
   /* 틀의 종류 이름표 글: 주요사건 · 주요목적은 「주요사건 1a」처럼 단계와 같이 적는다. */
@@ -52,14 +117,26 @@ MKH.cardart = (function () {
   const MAX_COST = 19;
   const MAX_LEVEL = 5;
   const MAX_PIPS = 5;
+  const NUMBER_MAX = 74;
   let db = null;
   let fontsAsked = null;
   const pictures = new Map();
 
-  /* 이 카드를 틀에 그릴 수 있나: 틀 이름, 없으면 ''. */
-  function templateOf(card) {
+  /* 이 카드(의 그 면)를 틀에 그릴 수 있나: 틀 이름, 없으면 ''. 시나리오의 자산(gmOnly)은 시나리오 자산 틀로. */
+  function templateOf(card, back) {
+    if (back) {
+      return BACKS[card.type_code] || '';
+    }
+    if (card.type_code === 'asset' && card.gmOnly && !WEAK_OWNERS[card.subtype_code]) {
+      return STORY_ASSET;
+    }
     const pair = TEMPLATES[card.type_code];
     return pair ? pair[WEAK_OWNERS[card.subtype_code] ? 1 : 0] || '' : '';
+  }
+
+  /* 뒷면을 그릴 때 보는 카드: 글은 back_text, 수치 · 승점 · 읽을거리는 없다. */
+  function sideOf(card, back) {
+    return back ? Object.assign({}, card, { text: card.back_text || '', flavor: '', victory: 0, back: true }) : card;
   }
 
   function ownerOf(card) {
@@ -127,7 +204,33 @@ MKH.cardart = (function () {
     ['sanity', statKeys('sanity')],
     ['damage', pipKeys('enemy_damage')],
     ['horror', pipKeys('enemy_horror')],
+    ['tokens', (card) => tokenLines(card).map(([token]) => token)],
   ];
+
+  /* 참조 카드의 글에서 「[skull]: …」 줄만: [[토큰, 그 줄의 글]]. */
+  function tokenLines(card) {
+    return String(card.text || '')
+      .split('\n')
+      .map((line) => TOKEN_LINE.exec(line.trim()))
+      .filter(Boolean)
+      .map((found) => [found[1], found[2]]);
+  }
+
+  /* 장소 연결 기호의 그림 자리: 자기 기호(바탕 + 기호)와 연결 자리 1 ~ 6. */
+  function symbolPlacements(card, template) {
+    const symbols = template.symbols;
+    if (!symbols || !card.icon) {
+      return [];
+    }
+    const links = (card.connections || []).slice(0, MAX_LINKS).map((key, at) => symbols.slots[at][key]);
+    return [symbols.own.bg, symbols.own[card.icon]].concat(links).filter(Boolean);
+  }
+
+  /* 일러스트 위에 덮는 틀(조사자 앞면의 윗줄). */
+  function overlayOf(card, template) {
+    const group = template.groups.overlay;
+    return group ? group[ownerOf(card)] || group.neutral : null;
+  }
 
   function placements(card, template) {
     return LAYERS.flatMap(([name, keysOf]) => {
@@ -368,41 +471,128 @@ MKH.cardart = (function () {
   }
 
   /* 수치 하나: 네모 가운데에 흰 글자 + 검은 테. */
-  function drawNumber(context, value, box) {
-    const [left, top, right, bottom] = box;
-    const text = value == null ? '–' : value === NUMBER_X ? 'X' : String(value);
-    context.font = fontOf(Math.round((bottom - top) * 1.05), true, false, FONTS.name);
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
+  function outlined(context, text, x, y) {
     context.lineJoin = 'round';
     context.lineWidth = 9;
     context.strokeStyle = '#1b1b1b';
-    context.strokeText(text, (left + right) / 2, (top + bottom) / 2 + 2);
+    context.strokeText(text, x, y);
     context.fillStyle = '#fff';
-    context.fillText(text, (left + right) / 2, (top + bottom) / 2 + 2);
+    context.fillText(text, x, y);
   }
 
-  /* 주요사건 · 주요목적의 「주요사건 1a」: 종류 글과 단계 글 자리를 합친 가운데에. */
-  function drawKind(context, card, texts) {
+  /* 수치 하나: 네모 가운데에 흰 글자 + 검은 테. perInvestigator 면 숫자 옆에 조사자당 기호를 붙인다. */
+  function drawNumber(context, value, box, perInvestigator) {
+    const [left, top, right, bottom] = box;
+    const text = value == null ? '–' : value === NUMBER_X ? 'X' : String(value);
+    const size = Math.round(Math.min(NUMBER_MAX, bottom - top) * 1.05);
+    const mark = perInvestigator && value > 0;
+    const shift = mark ? size * 0.2 : 0;
+    context.font = fontOf(size, true, false, FONTS.name);
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    outlined(context, text, (left + right) / 2 - shift, (top + bottom) / 2 + 2);
+    if (mark) {
+      const width = context.measureText(text).width;
+      context.font = Math.round(size * 0.5) + 'px ' + FONTS.icon;
+      context.textAlign = 'left';
+      outlined(context, MKH.text.GLYPHS.per_investigator, (left + right) / 2 - shift + width / 2 + 3, (top + bottom) / 2 + size * 0.14);
+    }
+  }
+
+  /* 주요사건 · 주요목적의 「주요사건 1a」: 앞면은 한 줄로(종류 글과 단계 글 자리를 합친 가운데), 뒷면은 두 줄로(종류 글 아래에 단계). */
+  function drawKind(context, card, texts, style) {
     if (!texts.kind || !KIND_WORDS[card.type_code]) {
       return;
     }
+    const stage = (card.stage || 1) + (style.side || '');
+    if (style.vertical) {
+      drawLine(context, KIND_WORDS[card.type_code], centered(texts.kind), FONTS.body, true, false, 110);
+      drawLine(context, stage, centered(texts.stage), FONTS.body, true, false, 110);
+      return;
+    }
     const box = [texts.kind.box[0], texts.kind.box[1], texts.stage.box[2], texts.kind.box[3]];
-    const label = KIND_WORDS[card.type_code] + ' ' + (card.stage || 1) + 'a';
-    drawLine(context, label, { box, size: texts.kind.size, align: 'center' }, FONTS.body, true, false, 400);
+    drawLine(context, KIND_WORDS[card.type_code] + ' ' + stage, { box, size: texts.kind.size, align: 'center' }, FONTS.body, true, false, 400);
+  }
+
+  /* 이름을 세로로(아래에서 위로 읽히게 눕혀서): 주요사건 · 주요목적 뒷면의 왼쪽 띠. */
+  function drawVerticalName(context, card, spot) {
+    const [left, top, right, bottom] = spot.box;
+    context.save();
+    context.translate((left + right) / 2, (top + bottom) / 2);
+    context.rotate(-Math.PI / 2);
+    drawLine(context, MKH.text.plainName(card.name), { box: [-400, -30, 400, 30], size: 50, align: 'center' }, FONTS.name, false, false, 640);
+    context.restore();
+  }
+
+  /* 참조 카드: 토큰 그림 옆에 그 토큰의 줄을. 토큰 줄이 아닌 글은 맨 아래에 작게. */
+  function drawTokens(context, card, template) {
+    const [left, , right, bottom] = template.body.box;
+    tokenLines(card).forEach(([token, text]) => {
+      const spot = template.groups.tokens[token];
+      if (!spot) {
+        return;
+      }
+      const middle = spot[2] + spot[4] / 2;
+      let size = template.body.size;
+      let laid = layout(context, text, size, right - left);
+      while (size > MIN_TEXT && laid.height > spot[4] + 60) {
+        size -= 1;
+        laid = layout(context, text, size, right - left);
+      }
+      drawLayout(context, laid, left, middle - laid.height / 2, right - left, false);
+    });
+    const rest = String(card.text || '')
+      .split('\n')
+      .filter((line) => line.trim() && !TOKEN_LINE.test(line.trim()))
+      .join('\n');
+    const note = layout(context, rest, MIN_TEXT + 4, right - left + 140);
+    drawLayout(context, note, left - 140, bottom + 20, right - left + 140, false);
   }
 
   function drawScenarioTexts(context, card, template, name) {
     const texts = template.texts;
+    const style = STYLE[name] || {};
     context.fillStyle = '#000';
-    drawLine(context, MKH.text.plainName(card.name), centered(texts.name), FONTS.name, false, false, 560);
+    if (style.vertical) {
+      drawVerticalName(context, card, texts.name);
+    } else {
+      drawLine(context, MKH.text.plainName(card.name), centered(texts.name), FONTS.name, false, false, 560);
+    }
     drawLine(context, card.subname, centered(texts.subname), FONTS.body, true, false, 520);
     drawLine(context, card.traits, centered(texts.traits), FONTS.body, true, true, 700);
-    drawKind(context, card, texts);
-    drawBox(context, card, template.body, FLAVOR_FIRST.includes(name));
+    drawLine(context, texts.level ? LEVEL_WORDS[card.back ? 1 : 0] : '', centered(texts.level), FONTS.body, true, false, 400);
+    drawKind(context, card, texts, style);
+    if (style.tokens) {
+      drawTokens(context, card, template);
+    } else {
+      drawBox(context, card, template.body, style.flavorFirst);
+    }
     drawLine(context, card.victory ? '승점 ' + card.victory + '점.' : '', centered(texts.victory), FONTS.body, true, false, 300);
-    Object.entries(template.numbers).forEach(([field, box]) => drawNumber(context, card[field], box));
+    Object.entries(template.numbers).forEach(([field, box]) =>
+      drawNumber(context, card[field], box, PER_INVESTIGATOR[field] && PER_INVESTIGATOR[field](card)),
+    );
     drawIllustrator(context, card, texts);
+  }
+
+  /* 일러스트를 네모 안에 잘리지 않게(contain), 아래쪽에 붙여 놓는다 — 조사자 앞면의 스탠딩. 맞춘 값(artFit)은 같은 뜻. */
+  function drawArtInside(context, image, box, fit = {}) {
+    const [left, top, right, bottom] = box;
+    const scale = Math.min((right - left) / image.width, (bottom - top) / image.height) * (fit.zoom || 1);
+    const width = image.width * scale;
+    const height = image.height * scale;
+    const spareX = (right - left - width) / 2;
+    context.save();
+    context.beginPath();
+    context.rect(left, top, right - left, bottom - top);
+    context.clip();
+    context.drawImage(
+      image,
+      left + spareX + (fit.x || 0) * Math.abs(spareX),
+      bottom - height + (fit.y || 0) * (bottom - top - height),
+      width,
+      height,
+    );
+    context.restore();
   }
 
   /* 일러스트를 창에 꽉 차게 깔고(cover), 맞춘 값(card.artFit { x, y, zoom })만큼 키우고 민다. x · y 는 −1 ~ 1(남는 만큼의 비율). */
@@ -423,39 +613,56 @@ MKH.cardart = (function () {
   }
 
   /* 카드를 canvas 에 그린다(canvas 의 폭에 맞춰 줄인다 — 높이는 틀의 비율로 맞춘다). 틀이 없는 종류면 false. */
-  async function paint(canvas, card) {
-    const name = templateOf(card);
+  async function paint(canvas, card, back = false) {
+    const name = templateOf(card, back);
     if (!name) {
       return false;
     }
     const template = (await ready()).types[name];
-    const placed = placements(card, template);
-    const [frames, art] = await Promise.all([
-      Promise.all(placed.map(([file]) => picture(MKH.config.base + 'img/cardart/' + file, false))),
-      card.art ? artPicture(card.art) : null,
-      fontsFor(card),
+    const shown = sideOf(card, back);
+    const style = STYLE[name] || {};
+    const placed = placements(shown, template);
+    const above = [overlayOf(shown, template)].concat(symbolPlacements(shown, template)).filter(Boolean);
+    const source = artOf(card);
+    const load = (spots) => Promise.all(spots.map(([file]) => picture(MKH.config.base + 'img/cardart/' + file, false)));
+    const [frames, covers, art] = await Promise.all([
+      load(placed),
+      load(above),
+      source && ART_BOX[name] ? artPicture(source) : null,
+      fontsFor(shown),
     ]);
     const [unitWidth, unitHeight] = template.canvas;
     canvas.height = Math.round((canvas.width * unitHeight) / unitWidth);
     const context = canvas.getContext('2d');
+    const stamp = (spots, pictures) =>
+      spots.forEach(([, x, y, width, height], at) => pictures[at] && context.drawImage(pictures[at], x, y, width, height));
     context.setTransform(canvas.width / unitWidth, 0, 0, canvas.width / unitWidth, 0, 0);
     context.fillStyle = '#2a2d33';
     context.fillRect(0, 0, unitWidth, unitHeight);
-    if (art) {
+    if (art && !style.artOver) {
       drawArt(context, art, ART_BOX[name], card.artFit);
     }
-    placed.forEach(([, x, y, width, height], at) => frames[at] && context.drawImage(frames[at], x, y, width, height));
+    stamp(placed, frames);
+    if (art && style.artOver) {
+      drawArtInside(context, art, ART_BOX[name], card.artFit);
+    }
+    stamp(above, covers);
     if (template.body) {
-      drawScenarioTexts(context, card, template, name);
+      drawScenarioTexts(context, shown, template, name);
     } else {
-      drawTexts(context, card, template.texts);
+      drawTexts(context, shown, template.texts);
     }
     return true;
   }
 
+  /* 일러스트 주소: 카드의 일러스트, 조사자는 스탠딩(없으면 초상). */
+  function artOf(card) {
+    return card.art || (card.type_code === 'investigator' ? card.standing || card.portrait : '') || '';
+  }
+
   /* 가로 틀(주요사건 · 주요목적)인가. */
   function isWide(card) {
-    return ['agenda', 'act'].includes(card.type_code);
+    return WIDE_TYPES.includes(card.type_code);
   }
 
   /* 가로 카드를 세로 칸에 눕힌 그림으로(시계 방향 90°) — 공식 카드 그림 시트와 같은 모양이라 화면이 같은 식으로 돌려 세운다. */
@@ -474,7 +681,7 @@ MKH.cardart = (function () {
   async function dataUrl(card, width, type, options = {}) {
     const canvas = document.createElement('canvas');
     canvas.width = options.laid && isWide(card) ? Math.round(width * 1.4) : width;
-    if (!(await paint(canvas, card))) {
+    if (!(await paint(canvas, card, Boolean(options.back)))) {
       return '';
     }
     try {
@@ -504,34 +711,38 @@ MKH.cardart = (function () {
     return "background-image:url('" + url + "');background-size:100% 100%";
   }
 
-  function fillFaces(code, url) {
-    MKH.dom.all('[data-face="' + code + '"]').forEach((element) => {
+  /* 화면 칸의 표시(data-face)와 기억의 열쇠: 카드 번호, 뒷면이면 뒤에 「|b」. */
+  const faceKey = (code, back) => code + (back ? '|b' : '');
+
+  function fillFaces(key, url) {
+    MKH.dom.all('[data-face="' + key + '"]').forEach((element) => {
       element.style.cssText += ';' + faceStyle(url);
       element.classList.remove('blank');
     });
   }
 
-  function face(card) {
-    if (!card || !templateOf(card)) {
+  function face(card, back = false) {
+    if (!card || !templateOf(card, back)) {
       return '';
     }
+    const key = faceKey(card.code, back);
     const stamp = stampOf(card);
-    const known = faces.get(card.code);
+    const known = faces.get(key);
     if (known && known.stamp === stamp) {
       return known.url;
     }
     const entry = { stamp, url: '' };
-    faces.set(card.code, entry);
-    dataUrl(card, FACE_WIDTH, 'image/webp', { laid: true })
+    faces.set(key, entry);
+    dataUrl(card, FACE_WIDTH, 'image/webp', { laid: true, back })
       .then((url) => {
         entry.url = url;
-        if (url && faces.get(card.code) === entry) {
-          fillFaces(card.code, url);
+        if (url && faces.get(key) === entry) {
+          fillFaces(key, url);
         }
       })
       .catch(() => {});
     return '';
   }
 
-  return { templateOf, paint, dataUrl, face, faceStyle, isWide };
+  return { templateOf, paint, dataUrl, face, faceKey, faceStyle, isWide, SYMBOLS, MAX_LINKS };
 })();

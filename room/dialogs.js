@@ -50,7 +50,7 @@ MKH.roomdialogs = (function () {
   function zoomHtml({ code, back = false }) {
     const face = back ? '' : zoomFace(code);
     const card = cardOf(code);
-    const hasBack = Boolean(card.back_text || card.back_name || MKH.data.imageOf(code, true));
+    const hasBack = Boolean(card.back_text || card.back_name || MKH.locmap.hasBack(code));
     const reveal =
       face && hasBack
         ? `<div class="bar"><span class="sp"></span><button class="ghost mini" data-do="zoomBack" data-id="${escape(code)}">뒷면 보기 — 스포일러 주의</button></div>`

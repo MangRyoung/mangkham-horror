@@ -2517,3 +2517,28 @@ input.title {
 .codechip:hover {
   border-color: var(--acc);
 }
+
+/* 12-09 16:05 망령 「전부다」: 커스텀 카드의 두 면(앞 · 뒤)을 나란히. */
+.cardart.cardface {
+  width: auto;
+  margin: 10px 0 4px;
+  justify-content: center;
+}
+.cardart.cardface .pcard {
+  width: min(100%, 300px);
+}
+.cardart.cardface.twofaces .pcard {
+  width: min(48%, 220px);
+}
+.cardart.cardface.sidewaysart .pcard {
+  width: 150px;
+}
+.symbolrow .pick {
+  padding: 2px 8px;
+  min-width: 34px;
+  font-size: 15px;
+}
+.sidelabel {
+  margin: 10px 0 4px;
+  text-align: center;
+}

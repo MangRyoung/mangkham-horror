@@ -186,6 +186,56 @@ MKH.cardedit = (function () {
     return sectionHtml('비용', `<div class="bar tight">${chipRow('costmode', modes, mode)}${number}</div>`);
   }
 
+  /* 조사자 수만큼 곱하는 수치: 적의 체력, 장소 · 주요목적의 단서. [카드 종류, 이름, 칸, 지금 조사자당인가, 조사자당으로 켜고 끄기]. */
+  const PER_FIELDS = [
+    ['enemy', '체력', 'healthper', (card) => Boolean(card.health_per_investigator), (card, on) => toggle(card, 'health_per_investigator', on)],
+    ['location', '단서', 'cluesper', (card) => !card.clues_fixed, (card, on) => toggle(card, 'clues_fixed', !on)],
+    ['act', '단서', 'cluesper', (card) => !card.clues_fixed, (card, on) => toggle(card, 'clues_fixed', !on)],
+  ];
+  const PER_MODES = [
+    ['fixed', '그대로'],
+    ['per', '조사자당'],
+  ];
+
+  function toggle(card, field, on) {
+    if (on) {
+      card[field] = true;
+    } else {
+      delete card[field];
+    }
+  }
+
+  function perHtml(card) {
+    return PER_FIELDS.filter(([type]) => type === card.type_code)
+      .map(([, label, field, isPer]) => sectionHtml(label, chipRow(field, PER_MODES, isPer(card) ? 'per' : 'fixed'), '조사자 수만큼 곱할지'))
+      .join('');
+  }
+
+  /* 장소의 연결 기호: 이 장소의 기호 하나 + 이어지는 장소의 기호들(6개까지). 탁자의 길도 이것으로 그어진다(js/data.js locationLinks). */
+  function linksHtml(card) {
+    if (card.type_code !== 'location') {
+      return '';
+    }
+    const own = [['', '없음']].concat(MKH.cardart.SYMBOLS);
+    const linked = card.connections || [];
+    const links = MKH.cardart.SYMBOLS.map(
+      ([key, glyph]) => `<button class="pick symbol${linked.includes(key) ? ' on' : ''}" data-clink="${key}">${escape(glyph)}</button>`,
+    );
+    return (
+      sectionHtml('이 장소 기호', `<div class="symbolrow">${chipRow('icon', own, card.icon || '')}</div>`) +
+      sectionHtml('이어진 곳', `<div class="chips symbolrow">${links.join('')}</div>`, `${linked.length} / ${MKH.cardart.MAX_LINKS}`)
+    );
+  }
+
+  function toggleLink(card, key) {
+    const linked = card.connections || [];
+    if (linked.includes(key)) {
+      card.connections = linked.filter((other) => other !== key);
+    } else if (linked.length < MKH.cardart.MAX_LINKS) {
+      card.connections = linked.concat(key);
+    }
+  }
+
   function skillTotal(card) {
     return MKH.text.SKILLS.reduce((sum, skill) => sum + (card['skill_' + skill] || 0), 0);
   }
@@ -362,9 +412,14 @@ MKH.cardedit = (function () {
   }
 
   /* 미리 보기: 틀이 있으면 카드 그림(canvas) + 저장 단추, 그 아래에 목록 · 탁자에서 보일 글 카드. */
+  function canvasHtml(card, back) {
+    return `<canvas class="cardcanvas" data-paint="${escape(card.code)}"${back ? ' data-back="1"' : ''} width="${PREVIEW_WIDTH}" height="${Math.round(PREVIEW_WIDTH * 1.4)}"></canvas>`;
+  }
+
   function previewHtml(card) {
     const drawn = MKH.cardart.templateOf(card)
-      ? `<canvas class="cardcanvas" data-paint="${escape(card.code)}" width="${PREVIEW_WIDTH}" height="${Math.round(PREVIEW_WIDTH * 1.4)}"></canvas>` +
+      ? canvasHtml(card, false) +
+        (MKH.cardart.templateOf(card, true) ? `<p class="hint sidelabel">${BACK[card.type_code] || '뒷면'}</p>` + canvasHtml(card, true) : '') +
         '<div class="bar tight"><button class="mini" data-cpng="1">PNG 로 저장</button><span class="hint">덱 목록 · 탁자에도 이 그림으로 떠요(저장하지 않고 그 자리에서 그려요).</span></div>'
       : '';
     const textCard = MKH.cardview.render(card, { noArt: true, noFace: true });
@@ -373,12 +428,16 @@ MKH.cardedit = (function () {
       : textCard;
   }
 
+  /* 편집 칸을 그릴 때 받은 options(카드 번호별) — 딱지를 눌러 다시 그릴 때 같은 것으로 그린다. */
+  const shownWith = new Map();
+
   /* options: codes(구문 칸의 카드 딱지) · noAuto(구문 칸을 빼고 — 시나리오 탭은 참조 카드의 구문을 「탁자 자동화」 갈래에서 따로 적는다). */
-  function html(code, options = {}) {
+  function html(code, options = shownWith.get(code) || {}) {
     const card = MKH.store.get('cards', code);
     if (!card) {
       return '';
     }
+    shownWith.set(code, options);
     const fields = COMMON.concat(FIELDS[card.type_code] || []);
     const words = fields.filter(([, , kind]) => kind !== NUMBER).map((field) => inputHtml(field, card));
     const numbers = fields.filter(([, , kind]) => kind === NUMBER).map((field) => inputHtml(field, card));
@@ -390,8 +449,10 @@ MKH.cardedit = (function () {
         '이름과 수치',
         `<div class="row words">${words.join('')}</div>` +
           `<div class="row">${numbers.join('')}${inputHtml(['quantity', '장수', NUMBER], card)}${slotHtml(card)}</div>` +
+          perHtml(card) +
           costHtml(card) +
-          skillHtml(card),
+          skillHtml(card) +
+          linksHtml(card),
       ) +
       panelHtml('카드 글', textHtml(card), '위 단추로 기호 · 굵은 글 · 특성을 넣어요') +
       panelHtml('그림', artHtml(card)) +
@@ -408,7 +469,7 @@ MKH.cardedit = (function () {
   function paintCanvas(canvas) {
     const card = MKH.store.get('cards', canvas.dataset.paint);
     if (card) {
-      MKH.cardart.paint(canvas, card).catch((error) => MKH.app.status(error.message));
+      MKH.cardart.paint(canvas, card, canvas.dataset.back === '1').catch((error) => MKH.app.status(error.message));
     }
   }
 
@@ -427,10 +488,7 @@ MKH.cardedit = (function () {
 
   /* 미리 보기만 새로(글 칸을 적는 중 — 칸을 다시 그리면 커서가 날아간다). */
   function refreshPreview(box, card) {
-    const canvas = box.querySelector('canvas[data-paint]');
-    if (canvas) {
-      paintCanvas(canvas);
-    }
+    box.querySelectorAll('canvas[data-paint]').forEach(paintCanvas);
     const textCard = box.querySelector('.cardpreview .acard');
     if (textCard) {
       textCard.outerHTML = MKH.cardview.render(card, { noArt: true, noFace: true });
@@ -528,6 +586,9 @@ MKH.cardedit = (function () {
     kind: (card, value) => setKind(card, value),
     xp: (card, value) => (card.xp = Number(value)),
     costmode: (card, value) => (card.cost = value === 'x' ? COST_X : value === 'none' ? null : 0),
+    icon: (card, value) => toggle(card, 'icon', false) || (value && (card.icon = value)),
+    healthper: (card, value) => PER_FIELDS[0][4](card, value === 'per'),
+    cluesper: (card, value) => PER_FIELDS[1][4](card, value === 'per'),
   };
 
   function stepSkill(card, field, by) {
@@ -600,6 +661,8 @@ MKH.cardedit = (function () {
     }
     if (data.cset) {
       SETTERS[data.cset](card, data.value);
+    } else if (data.clink) {
+      toggleLink(card, data.clink);
     } else if (data.cfaction) {
       card.faction_code = data.cfaction;
     } else if (data.cstep) {

@@ -1,6 +1,6 @@
 """커스텀 카드 제작기의 카드 틀 자료를 만든다: data/cardart.json + img/cardart/*.webp
 
-쓰기: python -I tools/build_cardart.py <ArkhamCardEditor 의 templates 폴더> <「캠페인 제작 관련」 PSD 폴더>
+쓰기: python -I tools/build_cardart.py <ArkhamCardEditor 의 templates 폴더> <PSD 폴더들의 부모(「캠페인 제작 관련」 · 「조사자 제작 관련」이 든 폴더)>
 
 12-09 14:22 망령 「이거 참고해서 잘~ 다듬어가지고 커스텀 카드 제작기 기능도 추가해둬」: 망령 님이 준 카드 편집기(ArkhamCardEditor)의
 종류별 template.json(PSD 레이어 나무)과 틀 그림(_assets)을 읽어, 화면(js/cardart.js)이 쓰는 꼴로 옮긴다.
@@ -147,48 +147,145 @@ def read_template(folder, images):
     return {"canvas": [canvas["width"], canvas["height"]], "groups": groups, "texts": texts}
 
 
-# ── 시나리오 카드 틀(PSD) ──
-# 틀 이름 → { file, frame(「틀」 묶음에서 쓸 그림들: 열쇠 → 레이어 이름), texts(글 레이어 이름 → 열쇠), numbers(수치 묶음 이름 → 열쇠),
-#            pips(점 묶음 이름 → 열쇠), body(효과 글이 흐르는 네모 [x0, y0, x1, y1]) }
+# ── PSD 를 바로 읽는 틀 ──
+# 12-09 16:05 망령 「전부다」: 받은 PSD 를 모두 옮긴다 — 시나리오 카드(적 · 음모 · 장소 앞뒤 · 주요사건/목적 앞뒤 · 이야기 · 참조 · 열쇠),
+# 약점 적, 시나리오 자산, 조사자 앞뒤, 장소 연결 기호.
+# 틀 이름 → { file(PSD 폴더들의 부모에서), frame(「틀」 묶음에서 쓸 그림: 열쇠 → 레이어 이름 — frame_group 으로 묶음 이름을 바꾼다),
+#            texts(글 레이어 이름 → 열쇠), numbers(수치 묶음 이름 → 카드 칸), pips(점 묶음 → 열쇠), sets(그림 묶음 이름 → [열쇠, 이름 바꿈 표]),
+#            body(효과 글이 흐르는 네모 [x0, y0, x1, y1]), symbols(장소 연결 기호를 옮길지),
+#            overlay([묶음 이름, 열쇠 → 레이어 이름] — 일러스트 위에 덮는 틀: 조사자 앞면의 윗줄), tokens(참조 카드의 혼돈 토큰 그림) }
+CAMPAIGN = "캠페인 제작 관련/"
+MAKER = "조사자 제작 관련/"
+FACTION_FRAMES = {key: name for name, key in FACTIONS.items()}
+ENEMY_PARTS = {
+    "texts": {"이름": "name", "특성": "traits", "승점 표기": "victory", "일러스트": "illustrator"},
+    "numbers": {"적 전투값": "enemy_fight", "적 체력": "health", "적 회피값": "enemy_evade"},
+    "pips": {"피해값": "damage", "공포값": "horror"},
+    "body": [110, 318, 890, 578],
+}
+THREAD_BACK = {"frame": {"plain": "아이콘 없음"}, "body": [300, 105, 1296, 900]}
+TOKENS = {"해골": "skull", "추종자": "cultist", "석판": "tablet", "옛것": "elder_thing"}
 PSD_TYPES = {
-    "enemy": {
-        "file": "조우/적.psd",
-        "frame": {"plain": "아이콘 없음"},
-        "texts": {"이름": "name", "특성": "traits", "승점 표기": "victory", "일러스트": "illustrator"},
-        "numbers": {"적 전투값": "enemy_fight", "적 체력": "health", "적 회피값": "enemy_evade"},
-        "pips": {"피해값": "damage", "공포값": "horror"},
-        "body": [110, 318, 890, 578],
-    },
+    "enemy": {"file": CAMPAIGN + "조우/적.psd", "frame": {"plain": "아이콘 없음"}, **ENEMY_PARTS},
+    "weak_enemy": {"file": MAKER + "약점 카드/약점적.psd", "frame": {"weak": "약점 틀", "basic": "기본약점 틀"}, **ENEMY_PARTS},
     "treachery": {
-        "file": "조우/음모.psd",
+        "file": CAMPAIGN + "조우/음모.psd",
         "frame": {"plain": "아이콘 없음"},
         "texts": {"이름": "name", "특성": "traits", "일러스트": "illustrator"},
         "body": [103, 965, 898, 1290],
     },
     "location": {
-        "file": "장소/공개 장소.psd",
+        "file": CAMPAIGN + "장소/공개 장소.psd",
         "frame": {"plain": "아이콘 없음", "plain_sub": "아이콘 없음 부제목"},
         "texts": {"이름": "name", "보조이름": "subname", "특성": "traits", "승점 표기": "victory", "일러스트": "illustrator"},
         "numbers": {"장소 장막값": "shroud", "장소 단서값": "clues"},
         "body": [60, 852, 945, 1165],
+        "symbols": True,
+    },
+    "location_back": {
+        "file": CAMPAIGN + "장소/미공개 장소.psd",
+        "frame": {"plain": "아이콘 없음"},
+        "texts": {"이름": "name", "특성": "traits", "일러스트": "illustrator"},
+        "body": [70, 852, 940, 1050],
+        "symbols": True,
     },
     "agenda": {
-        "file": "주요사건, 목적/주요사건_앞면.psd",
+        "file": CAMPAIGN + "주요사건, 목적/주요사건_앞면.psd",
         "frame": {"plain": "아이콘 없음"},
         "texts": {"이름": "name", "주요사건": "kind", "주요사건 번호": "stage", "일러스트": "illustrator"},
         "numbers": {"파멸 한계값": "doom"},
         "body": [668, 262, 1372, 800],
     },
     "act": {
-        "file": "주요사건, 목적/주요목적_앞면.psd",
+        "file": CAMPAIGN + "주요사건, 목적/주요목적_앞면.psd",
         "frame": {"plain": "아이콘 없음"},
         "texts": {"이름": "name", "주요목적": "kind", "주요목적 번호": "stage", "일러스트": "illustrator"},
         "numbers": {"단서 요구수량": "clues"},
         "body": [22, 262, 728, 800],
     },
+    "agenda_back": {
+        "file": CAMPAIGN + "주요사건, 목적/주요사건_뒷면.psd",
+        "texts": {"이름": "name", "주요사건": "kind", "주요사건 번호": "stage"},
+        **THREAD_BACK,
+    },
+    "act_back": {
+        "file": CAMPAIGN + "주요사건, 목적/주요목적_뒷면.psd",
+        "texts": {"이름": "name", "주요목적": "kind", "주요목적 번호": "stage"},
+        **THREAD_BACK,
+    },
+    "story": {"file": CAMPAIGN + "기타/이야기 카드.psd", "frame": {"plain": "아이콘 없음"}, "texts": {"이름": "name"}, "body": [90, 285, 905, 1260]},
+    "scenario": {
+        "file": CAMPAIGN + "기타/참조카드.psd",
+        "frame": {"plain": "아이콘 없음"},
+        "texts": {"이름": "name", "쉬움 / 보통": "level"},
+        "tokens": TOKENS,
+        "body": [276, 400, 880, 1160],
+    },
+    "key": {
+        "file": CAMPAIGN + "기타/열쇠.psd",
+        "frame": {"plain": "열쇠 앞면"},
+        "texts": {"이름": "name", "보조이름": "subname", "특성": "traits", "일러스트": "illustrator"},
+        "body": [55, 884, 950, 1215],
+    },
+    "investigator": {
+        "file": MAKER + "조사자 카드/조사자_앞면.psd",
+        "frame": FACTION_FRAMES,
+        "overlay": ["확장틀", {key: name + " 틀" for key, name in FACTION_FRAMES.items()}],
+        "body": [805, 272, 1342, 800],
+        "texts": {"조사자 이름": "name", "조사자 보조이름": "subname", "특성": "traits", "효과": "text", "고대표식 효과": "elder"},
+        "numbers": {
+            "의지": "skill_willpower",
+            "지식": "skill_intellect",
+            "힘": "skill_combat",
+            "민첩": "skill_agility",
+            "체력": "health",
+            "정신력": "sanity",
+        },
+    },
+    "investigator_back": {
+        "file": MAKER + "조사자 카드/조사자_뒷면.psd",
+        "frame_group": "역할군",
+        "frame": FACTION_FRAMES,
+        "body": [535, 200, 1338, 940],
+        "texts": {"조사자 이름": "name", "조사자 보조이름": "subname", "덱 크기": "text", "읽을거리": "flavor"},
+    },
 }
 ALIGNS = {0: "left", 1: "right", 2: "center"}
 BODY_SIZE = 33
+# 장소 연결 기호: PSD 레이어 이름(기호 글자) → 화면이 쓰는 이름(공식 자료 SCED 의 이름에 맞춘다. 「(대체)」는 …Alt).
+SYMBOLS = {
+    "○": "Circle",
+    "□": "Square",
+    "△": "Triangle",
+    "◇": "Diamond",
+    "⏳": "Hourglass",
+    "☾": "Crescent",
+    "☽": "Moon",
+    "☆": "Star",
+    "♡": "Heart",
+    "=": "SlantedEquals",
+    "┼": "Plus",
+    "┯": "Tee",
+    "┻": "T",
+    "×": "Cross",
+    "＼": "Slash",
+    "/": "DoubleSlash",
+    "▽": "Tilde",
+    "♠": "Spade",
+    "☘": "Clover",
+    "¿": "Apostrophe",
+    "⛧": "Quote",
+}
+SYMBOL_ALT = "(대체)"
+SYMBOL_SELF = "장소기호"
+SYMBOL_BACKGROUND = "아이콘 배경"
+SYMBOL_SLOT = "번 아이콘"
+
+
+def symbol_key(name):
+    words = name.split()
+    base = SYMBOLS.get(words[0]) if words else None
+    return base + ("Alt" if SYMBOL_ALT in name else "") if base else None
 
 
 def psd_layers(node):
@@ -203,7 +300,7 @@ def psd_text_spot(layer):
     """글 레이어의 자리 · 크기 · 맞춤(틀 자료의 글 자리와 같은 꼴)."""
     run = layer.engine_dict["StyleRun"]["RunArray"][0]["StyleSheet"]["StyleSheetData"]
     paragraph = layer.engine_dict["ParagraphRun"]["RunArray"][0]["ParagraphSheet"]["Properties"]
-    scale = abs(layer.transform[3]) or 1
+    scale = abs(layer.transform[3]) or abs(layer.transform[1]) or 1
     return {
         "box": list(layer.bbox),
         "size": round(float(run.get("FontSize", 30)) * scale),
@@ -211,7 +308,7 @@ def psd_text_spot(layer):
     }
 
 
-class LayerImages(Images):
+class LayerImages:
     """PSD 레이어 그림을 임시 PNG 로 꺼내 Images 와 같은 길로 적는다."""
 
     def __init__(self, shared, scratch):
@@ -220,31 +317,94 @@ class LayerImages(Images):
         self.count = 0
 
     def put_layer(self, layer):
+        """캔버스 밖으로 나간 부분은 잘라 낸다(조사자 틀은 캔버스보다 크게 그려져 있다)."""
         self.count += 1
         path = self.scratch / f"layer{self.count}.png"
-        layer.topil().save(path)
-        return self.shared.put(path, layer.left, layer.top)
+        width, height = self.canvas
+        left, top_edge = max(0, layer.left), max(0, layer.top)
+        box = (left - layer.left, top_edge - layer.top, min(width, layer.right) - layer.left, min(height, layer.bottom) - layer.top)
+        layer.topil().crop(box).save(path)
+        return self.shared.put(path, left, top_edge)
+
+
+def top(psd, name):
+    return next(layer for layer in psd if layer.name == name)
+
+
+def read_symbols(psd, images):
+    """장소 기호: own(자기 기호 자리의 그림들 + 바탕), slots(연결 자리 1 ~ 6 의 그림들)."""
+    own = {}
+    for layer in top(psd, SYMBOL_SELF):
+        key = "bg" if layer.name == SYMBOL_BACKGROUND else symbol_key(layer.name)
+        if key:
+            own[key] = images.put_layer(layer)
+    slots = []
+    for at in range(1, 7):
+        slot = {}
+        for layer in top(psd, f"{at}{SYMBOL_SLOT}"):
+            key = symbol_key(layer.name)
+            if key:
+                slot[key] = images.put_layer(layer)
+        slots.append(slot)
+    return {"own": own, "slots": slots}
 
 
 def read_psd(spec, folder, images):
     from psd_tools import PSDImage
 
     psd = PSDImage.open(folder / spec["file"])
+    images.canvas = psd.size
     layers = list(psd_layers(psd))
     groups = {}
-    frame = next(layer for layer in psd if layer.name == "틀")
+    frame = top(psd, spec.get("frame_group", "틀"))
     for key, name in spec["frame"].items():
         groups.setdefault("frame", {})[key] = images.put_layer(next(layer for layer in frame if layer.name == name))
+    if spec.get("overlay"):
+        group, names = spec["overlay"]
+        for key, name in names.items():
+            groups.setdefault("overlay", {})[key] = images.put_layer(next(layer for layer in top(psd, group) if layer.name == name))
     for name, key in spec.get("pips", {}).items():
-        group = next(layer for layer in psd if layer.name == name)
-        for pip in group:
+        for pip in top(psd, name):
             groups.setdefault(key, {})[pip.name.strip()] = images.put_layer(pip)
+    for name, key in spec.get("tokens", {}).items():
+        groups.setdefault("tokens", {})[key] = images.put_layer(next(layer for layer in top(psd, name) if layer.kind != "type"))
     texts = {}
     for layer in layers:
         if layer.kind == "type" and layer.name in spec["texts"] and spec["texts"][layer.name] not in texts:
             texts[spec["texts"][layer.name]] = psd_text_spot(layer)
-    numbers = {key: list(next(layer for layer in psd if layer.name == name).bbox) for name, key in spec.get("numbers", {}).items()}
-    return {"canvas": list(psd.size), "groups": groups, "texts": texts, "numbers": numbers, "body": {"box": spec["body"], "size": BODY_SIZE}}
+    numbers = {key: list(top(psd, name).bbox) for name, key in spec.get("numbers", {}).items()}
+    template = {"canvas": list(psd.size), "groups": groups, "texts": texts, "numbers": numbers}
+    if spec.get("body"):
+        template["body"] = {"box": spec["body"], "size": BODY_SIZE}
+    if spec.get("symbols"):
+        template["symbols"] = read_symbols(psd, images)
+    return template
+
+
+def read_psd_like_template(path, images):
+    """편집기 틀과 같은 레이어 짜임의 PSD(시나리오 자산)를 read_template 과 같은 꼴로 읽는다."""
+    from psd_tools import PSDImage
+
+    psd = PSDImage.open(path)
+    images.canvas = psd.size
+    groups = {}
+    texts = {}
+    for layer in psd:
+        if not layer.is_group():
+            continue
+        for child in layer:
+            if child.kind == "type" and child.name in TEXTS:
+                texts[TEXTS[child.name]] = psd_text_spot(child)
+        group = group_name(layer.name)
+        if not group:
+            continue
+        for child in layer:
+            key = child_key(group, child.name)
+            if key and child.kind != "type":
+                placed = images.put_layer(child)
+                if placed:
+                    groups.setdefault(group, {})[key] = placed
+    return {"canvas": list(psd.size), "groups": groups, "texts": texts}
 
 
 def read_psd_types(folder, images):
@@ -252,12 +412,14 @@ def read_psd_types(folder, images):
 
     with tempfile.TemporaryDirectory() as scratch:
         layer_images = LayerImages(images, Path(scratch))
-        return {name: read_psd(spec, folder, layer_images) for name, spec in PSD_TYPES.items()}
+        types = {name: read_psd(spec, folder, layer_images) for name, spec in PSD_TYPES.items()}
+        types["story_asset"] = read_psd_like_template(folder / (CAMPAIGN + "플레이어 카드(캠페인)/시나리오 자산.psd"), layer_images)
+        return types
 
 
 def main():
     if len(sys.argv) < 3:
-        sys.exit("쓰기: python -I tools/build_cardart.py <templates 폴더> <「캠페인 제작 관련」 PSD 폴더> — 둘 다 있어야 틀이 빠지지 않는다.")
+        sys.exit("쓰기: python -I tools/build_cardart.py <templates 폴더> <PSD 폴더들의 부모> — 둘 다 있어야 틀이 빠지지 않는다.")
     templates = Path(sys.argv[1])
     OUT_IMAGES.mkdir(parents=True, exist_ok=True)
     for old in OUT_IMAGES.glob("*.webp"):
