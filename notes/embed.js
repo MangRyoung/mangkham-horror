@@ -29,6 +29,7 @@ MKH.notes = (function () {
     'js/scenario.js',
     'js/custom.js',
     'js/deckstats.js',
+    'js/sheetver.js',
     'js/sheet.js',
     'js/team.js',
   ];

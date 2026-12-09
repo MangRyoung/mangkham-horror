@@ -1532,6 +1532,67 @@ input.title {
 .sheettools .bar {
   margin-top: 6px;
 }
+/* 12-09 망령 「시트 버전별로 여러개 저장」: 덱 판 접이 (js/sheetver.js) */
+.sheetvers {
+  margin: 10px 0;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px 12px;
+  background: var(--raise);
+}
+.sheetvers summary {
+  cursor: pointer;
+  color: var(--sub);
+  padding: 4px 0;
+}
+.sheetvers[open] summary {
+  color: var(--ink);
+}
+.sheetvers .bar {
+  margin: 6px 0;
+}
+.sheetvers #verName {
+  flex: 1;
+  min-width: 180px;
+}
+.verlist {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.verrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+.verrow.now {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+}
+.verrow .vername {
+  flex: 1 1 140px;
+  min-width: 120px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 600;
+}
+.verrow .vername:focus {
+  border-color: var(--line);
+  background: var(--card);
+}
+.vermeta {
+  color: var(--sub);
+  font-size: 12px;
+  flex: 1 1 150px;
+}
 .hero {
   display: flex;
   gap: 14px;

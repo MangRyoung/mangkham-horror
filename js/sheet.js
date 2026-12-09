@@ -59,6 +59,7 @@ MKH.sheet = (function () {
       id: MKH.store.newId('sh'),
       name: (sheet.name || '이름 없는 시트') + ' (사본)',
       deck: Object.assign({}, sheet.deck),
+      versions: (sheet.versions || []).slice(),
     });
     MKH.store.put('sheets', copy);
     view.id = copy.id;
@@ -411,6 +412,7 @@ MKH.sheet = (function () {
     return (
       '<div>' +
       heroHtml(sheet, investigator) +
+      MKH.sheetver.html(sheet) +
       '<div id="sheetSummary">' +
       summaryHtml(sheet, investigator) +
       '</div>' +
@@ -470,7 +472,8 @@ MKH.sheet = (function () {
       : '아직 앉은 자리가 없어요. GM 에게 자리를 받으면 여기에서 조사자를 만들 수 있어요.';
     let body = '<p class="hint empty">' + emptyHint + '</p>';
     if (sheet) {
-      body = investigator ? builderHtml(sheet, investigator) : pickerHtml();
+      /* 조사자를 고르는 중이어도 남긴 판이 있으면 판 접이를 위에 보인다(판을 불러와 조사자째 되돌릴 수 있게). */
+      body = investigator ? builderHtml(sheet, investigator) : ((sheet.versions || []).length ? MKH.sheetver.html(sheet) : '') + pickerHtml();
     }
     root().innerHTML = '<section class="card">' + topBarHtml() + body + '</section>';
   }
@@ -561,6 +564,13 @@ MKH.sheet = (function () {
     }
     const data = target.dataset;
     const sheet = current();
+    const told = MKH.sheetver.handle(data, sheet);
+    if (told !== null) {
+      MKH.store.put('sheets', sheet);
+      MKH.app.status(told);
+      draw();
+      return;
+    }
     if (data.importdeck) {
       importDeck();
       return;
@@ -622,6 +632,9 @@ MKH.sheet = (function () {
       view.query = field.value.trim();
       view.shown = 0;
       MKH.dom.byId('sheetPool').innerHTML = poolHtml(sheet, investigatorOf(sheet));
+    } else if (field.dataset.vername) {
+      MKH.sheetver.rename(sheet, field.dataset.vername, field.value);
+      MKH.store.put('sheets', sheet);
     } else if (id === 'sheetName' || id === 'sheetNotes') {
       sheet[id === 'sheetName' ? 'name' : 'notes'] = field.value;
       MKH.store.put('sheets', sheet);
@@ -649,6 +662,8 @@ MKH.sheet = (function () {
     const onInputLater = MKH.ui.debounce(onInput, 150);
     element.addEventListener('input', (event) => onInputLater(event.target));
     element.addEventListener('change', onChange);
+    /* toggle 은 올라오지 않으므로 잡는 단계에서 듣는다 — 판 접이를 펼친 채로 다시 그리기 위해. */
+    element.addEventListener('toggle', (event) => event.target.matches('.sheetvers') && MKH.sheetver.setOpen(event.target.open), true);
     MKH.cardview.bindArt(element);
     draw();
   }
