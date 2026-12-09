@@ -1,5 +1,8 @@
-/* 커스텀 조사자 탭. 공식 조사자와 같은 카드 틀로 저장하므로 시트 · 덱 검사가 그대로 받아 쓴다.
-   12-09 망령 「커스텀 조사자도 만들기 쉽게」: 숫자는 단추, 덱 규칙은 직업 × 레벨 칸을 눌러 조립, 공식 조사자를 복사해 시작. */
+/* 커스텀 탭: 커스텀 조사자와 커스텀 카드. 공식 조사자 · 카드와 같은 카드 틀로 저장하므로 시트 · 덱 검사가 그대로 받아 쓴다.
+   12-09 망령 「커스텀 조사자도 만들기 쉽게」: 숫자는 단추, 덱 규칙은 직업 × 레벨 칸을 눌러 조립, 공식 조사자를 복사해 시작.
+   12-09 14:22 망령 「커스텀 카드 제작기 기능도 추가해둬」: 탭 안을 「조사자」 · 「카드」 두 갈래로 — 「카드」는 조사자에 묶이지 않고 덱에 넣는 카드를 만든다
+   (편집 칸은 js/cardedit.js, 틀 그림은 js/cardart.js). 탭을 새로 내지 않고 이 탭을 넓힌 까닭: 세션 노트가 이 탭(mkcustom)을 이미 붙여 쓰고 있어
+   그쪽을 고치지 않아도 같은 화면이 실린다. */
 MKH.custom = (function () {
   const { escape } = MKH.text;
   const root = () => MKH.dom.byId('tab-custom');
@@ -18,6 +21,13 @@ MKH.custom = (function () {
   const blankAdder = () => ({ trait: '', type: '', max: 5, limit: 0, not: false });
   let adder = blankAdder();
   let editing = '';
+  /* 탭 안의 갈래와, 「카드」 갈래에서 고치는 카드. */
+  const MODES = [
+    ['investigator', '조사자'],
+    ['card', '카드'],
+  ];
+  let mode = 'investigator';
+  let editingCard = '';
 
   function blank() {
     return {
@@ -371,7 +381,7 @@ MKH.custom = (function () {
     MKH.dom.byId('customPreview').innerHTML = previewHtml(current());
   }
 
-  function draw() {
+  function investigatorModeHtml() {
     const doc = current();
     const body = doc
       ? '<div class="split wide"><div id="customForm">' +
@@ -380,12 +390,106 @@ MKH.custom = (function () {
         previewHtml(doc) +
         '</div></div>'
       : '<p class="hint empty">새로 만들거나, 공식 조사자를 복사해서 시작해 보세요.</p>';
+    return '<div class="scen"><aside>' + listHtml() + '</aside><div>' + body + '</div></div>';
+  }
+
+  /* ── 「카드」 갈래: 덱에 넣는 커스텀 카드 ── */
+  function ownCards() {
+    return MKH.store
+      .list('cards')
+      .filter((card) => card.player && MKH.sign.canEdit(card))
+      .sort((left, right) => left.name.localeCompare(right.name, 'ko'));
+  }
+
+  function cardRowMeta(card) {
+    const kind = card.subtype_code ? MKH.data.nameOf('subtypes', card.subtype_code) : MKH.data.nameOf('factions', card.faction_code);
+    return [MKH.data.nameOf('types', card.type_code), kind, card.xp ? '레벨 ' + card.xp : ''].filter(Boolean).join(' · ');
+  }
+
+  function cardListHtml() {
+    const rows = ownCards().map(
+      (card) =>
+        '<button class="srow f-' +
+        escape(card.faction_code || 'neutral') +
+        (card.code === editingCard ? ' on' : '') +
+        '" data-cardopen="' +
+        escape(card.code) +
+        '"><b>' +
+        escape(card.name) +
+        '</b><small>' +
+        escape(cardRowMeta(card)) +
+        '</small></button>',
+    );
+    return (
+      '<button data-cardnew="1">새 카드</button><div class="slist" id="customCardList">' +
+      (rows.join('') || '<p class="hint">아직 만든 카드가 없어요.</p>') +
+      '</div>'
+    );
+  }
+
+  function cardModeHtml() {
+    const card = MKH.store.get('cards', editingCard);
+    const body = card
+      ? MKH.cardedit.html(card.code) +
+        '<div class="bar"><span class="hint">만든 카드는 「조사자」 탭의 「카드 넣기」 목록에 「커스텀」 딱지로 떠요.</span><span class="sp"></span>' +
+        '<button class="ghost mini" data-cardcopy="1">복사해서 새로</button><button class="ghost" data-carddrop="1">이 카드 지우기</button></div>'
+      : '<p class="hint empty">「새 카드」를 눌러 자산 · 이벤트 · 능력 · 약점 카드를 만들어 보세요. 틀 그림 위에 바로 그려져요.</p>';
+    return '<div class="scen cardmode"><aside>' + cardListHtml() + '</aside><div>' + body + '</div></div>';
+  }
+
+  /* 편집기 안에서 이름 · 직업이 바뀌면 왼쪽 목록의 줄만 새로 그린다(편집 칸은 그대로 — 적던 커서가 남는다). */
+  function refreshCardList() {
+    const aside = root().querySelector('.cardmode aside');
+    if (aside) {
+      aside.innerHTML = cardListHtml();
+    }
+  }
+
+  function copyCard(source) {
+    const copy = Object.assign(structuredClone(source), { id: MKH.store.newId('cc'), name: source.name + ' (복사)' });
+    copy.code = copy.id;
+    ['ownerHash', 'owner', 'at'].forEach((field) => delete copy[field]);
+    return copy;
+  }
+
+  function onCardClick(event, data) {
+    if (MKH.cardedit.onClick(event)) {
+      refreshCardList();
+      return;
+    }
+    const card = MKH.store.get('cards', editingCard);
+    if (data.cardnew) {
+      const fresh = MKH.cardedit.blankPlayer();
+      editingCard = fresh.code;
+      MKH.store.put('cards', fresh);
+    } else if (data.cardopen) {
+      editingCard = data.cardopen;
+    } else if (data.cardcopy && card) {
+      const copy = copyCard(card);
+      editingCard = copy.code;
+      MKH.store.put('cards', copy);
+    } else if (data.carddrop && card) {
+      MKH.store.remove('cards', card.code);
+      editingCard = '';
+    } else {
+      return;
+    }
+    draw();
+  }
+
+  function draw() {
+    const hints = {
+      investigator: '만든 조사자는 「조사자」 탭에서 공식 조사자와 같이 고를 수 있어요',
+      card: '덱에 넣는 커스텀 카드 — 틀 그림 위에 그려 보고 PNG 로 저장할 수 있어요',
+    };
     root().innerHTML =
-      '<section class="card"><h2>커스텀 조사자 <span class="hint">만든 조사자는 「조사자」 탭에서 공식 조사자와 같이 고를 수 있어요</span></h2><div class="scen"><aside>' +
-      listHtml() +
-      '</aside><div>' +
-      body +
-      '</div></div></section>';
+      '<section class="card"><h2 class="modehead">커스텀 ' +
+      MKH.ui.chips('custommode', MODES, mode) +
+      '<span class="hint">' +
+      hints[mode] +
+      '</span></h2>' +
+      (mode === 'card' ? cardModeHtml() : investigatorModeHtml()) +
+      '</section>';
   }
 
   function setPath(doc, path, value) {
@@ -431,6 +535,15 @@ MKH.custom = (function () {
 
   function onClick(event) {
     const button = event.target.closest('button');
+    if (button && button.dataset.custommode) {
+      mode = button.dataset.custommode;
+      draw();
+      return;
+    }
+    if (button && mode === 'card') {
+      onCardClick(event, button.dataset);
+      return;
+    }
     if (!button || MKH.cardedit.onClick(event) || (current() && MKH.ui.handleImageEvent(event, current(), imageChanged))) {
       return;
     }
@@ -487,6 +600,12 @@ MKH.custom = (function () {
 
   /* 글 칸은 화면을 다시 그리지 않고 미리 보기만 고친다(입력 중 커서가 날아가지 않게). */
   function onInput(event) {
+    if (mode === 'card') {
+      if (MKH.cardedit.onInput(event)) {
+        refreshCardList();
+      }
+      return;
+    }
     const doc = current();
     const field = event.target.dataset.f;
     if (doc && MKH.cardedit.onInput(event)) {
@@ -506,6 +625,9 @@ MKH.custom = (function () {
   }
 
   function onChange(event) {
+    if (mode === 'card') {
+      return;
+    }
     if (event.target.id === 'poolTrait') {
       adder.trait = event.target.value;
     } else if (event.target.id === 'customCopy' && event.target.value) {

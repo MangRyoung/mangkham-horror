@@ -32,6 +32,33 @@ MKH.text = (function () {
     survivor: '생존자',
   };
   const SKILLS = ['willpower', 'intellect', 'combat', 'agility', 'wild'];
+  /* 기호 글꼴(fonts/arkham-icons.woff — ArkhamDB 의 기호 글꼴)에서 그 기호의 글자. 카드 그림(js/cardart.js)의 본문에 기호를 그릴 때 쓴다.
+     글꼴에 없는 기호(만능 · 낮 · 밤 …)는 ICONS 의 한국어 딱지로 대신 적는다. */
+  const GLYPHS = {
+    action: 'i',
+    reaction: '!',
+    fast: 'j',
+    free: 'j',
+    willpower: 'p',
+    intellect: 'b',
+    combat: 'c',
+    agility: 'a',
+    skull: 'k',
+    cultist: 'l',
+    tablet: 'q',
+    elder_thing: 'n',
+    elder_sign: 'o',
+    auto_fail: 'm',
+    bless: 'v',
+    curse: 'w',
+    frost: 'x',
+    per_investigator: 'u',
+    guardian: 'f',
+    seeker: 'h',
+    rogue: 'd',
+    mystic: 'g',
+    survivor: 'e',
+  };
 
   function escape(value) {
     return String(value == null ? '' : value).replace(
@@ -92,5 +119,5 @@ MKH.text = (function () {
       .replace(/\n/g, '<br>');
   }
 
-  return { ICONS, SKILLS, escape, josa, icon, markup, plainName };
+  return { ICONS, GLYPHS, SKILLS, escape, josa, icon, markup, plainName };
 })();

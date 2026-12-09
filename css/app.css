@@ -1931,3 +1931,225 @@ input.title {
   display: block;
   white-space: normal;
 }
+
+/* ── 커스텀 카드 편집기(js/cardedit.js) · 카드 그림(js/cardart.js) ──
+   12-09 14:22 망령 「잘~ 다듬어가지고 커스텀 카드 제작기」: 넓으면 왼쪽에 고치는 칸 · 오른쪽에 카드 그림(붙박이), 좁으면(휴대폰 · 전용 카드 칸) 그림이 위로 온다. */
+.modehead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.modehead .chips {
+  margin: 0;
+}
+.cardedit {
+  container-type: inline-size;
+  padding: 14px;
+}
+.cardedit .cardpreview {
+  margin: 0 0 14px;
+}
+.cardcanvas {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  margin: 0 auto 8px;
+  border-radius: 4.2% / 3%;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  background: #2a2d33;
+}
+.cardpreview > .bar {
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.cardpreview .acard {
+  max-width: 340px;
+  margin: 0 auto;
+}
+.cewrap {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.cewrap > .ceform {
+  min-width: 0;
+}
+@container (min-width: 700px) {
+  .cewrap {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 20px;
+  }
+  .cewrap > .ceform {
+    flex: 1;
+  }
+  .cewrap > .cardpreview {
+    flex: none;
+    width: 340px;
+    position: sticky;
+    top: 66px;
+    margin: 0;
+  }
+}
+.cesec {
+  margin-bottom: 10px;
+}
+.cesec h4 {
+  margin: 0 0 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sub);
+}
+.cesec .chips {
+  margin-bottom: 0;
+}
+.cesec .bar.tight {
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cesec .bar.tight .chips {
+  flex: none;
+}
+.cesec .illus {
+  flex: 1;
+  min-width: 120px;
+}
+.row label select {
+  font-size: 15px;
+  color: var(--ink);
+}
+.fitrows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 4px 14px;
+  margin-top: 8px;
+}
+.fitrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.fitrow input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--acc);
+}
+.ceauto {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--raise);
+}
+.ceauto > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ceauto > .symbols {
+  margin: 8px 0 6px;
+}
+.ceauto textarea {
+  width: 100%;
+  font:
+    13px/1.5 ui-monospace,
+    'D2Coding',
+    monospace;
+}
+.autocheck {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.autoline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--acc-soft);
+}
+.autoline i {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--ok);
+}
+.autoline code {
+  font-size: 12px;
+}
+.autoline span {
+  color: var(--sub);
+}
+.autoline.bad {
+  background: var(--warn-soft);
+}
+.autoline.bad i,
+.autoline.bad span {
+  color: var(--warn);
+}
+.autoguide {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.autoguide > summary {
+  cursor: pointer;
+  color: var(--sub);
+}
+.autofx {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.autofx code {
+  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+/* 목록 줄의 「커스텀」 딱지 · 글 카드 머리의 굳혀 둔 카드 그림. */
+.ctag {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--acc-soft);
+  color: var(--acc);
+  vertical-align: 1px;
+}
+.cardface {
+  display: block;
+  width: min(100%, 320px);
+  margin: 10px auto 4px;
+  border-radius: 12px;
+}
+.srow[class*='f-'] b::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--fc);
+}
+
+.row.words label {
+  min-width: 140px;
+}
+.cetext {
+  max-width: 340px;
+  margin: 0 auto;
+}
+.cetext > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--sub);
+  margin-bottom: 6px;
+}

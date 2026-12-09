@@ -10,7 +10,7 @@ MKH.locmap = (function () {
     const image = MKH.data.imageOf(code, back);
     const name = label || (MKH.data.card(code) || { name: code }).name;
     if (!image) {
-      return '<div class="pcard blank">' + extra + '<span class="pcname">' + escape(name) + '</span></div>';
+      return faceSprite(code, name, extra) || '<div class="pcard blank">' + extra + '<span class="pcname">' + escape(name) + '</span></div>';
     }
     const cut = MKH.cardimg.of(image, big);
     const classes = 'pcard' + (cut.wait ? ' cutwait' : '');
@@ -22,6 +22,26 @@ MKH.locmap = (function () {
       '"' +
       cut.mark +
       ' title="' +
+      escape(name) +
+      '">' +
+      extra +
+      '<span class="pcname">' +
+      escape(name) +
+      '</span></div>'
+    );
+  }
+
+  /* 커스텀 카드: 편집기가 굳혀 둔 카드 그림(card.face — js/cardedit.js makeFace)이 있으면 그 그림으로. 없으면 빈 글(글 카드로 보인다). */
+  function faceSprite(code, name, extra) {
+    const face = (MKH.data.card(code) || {}).face;
+    if (!face) {
+      return '';
+    }
+    const style = "background-image:url('" + encodeURI(face) + "');background-size:100% 100%";
+    return (
+      '<div class="pcard" style="' +
+      escape(style) +
+      '" title="' +
       escape(name) +
       '">' +
       extra +

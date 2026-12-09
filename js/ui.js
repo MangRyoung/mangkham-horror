@@ -197,5 +197,5 @@ MKH.ui = (function () {
     return true;
   }
 
-  return { chips, factionChips, stepper, debounce, matchesQuery, readImage, imageSlotsHtml, handleImageEvent };
+  return { chips, factionChips, stepper, debounce, matchesQuery, readImage, keepImage, imageSlotsHtml, handleImageEvent };
 })();

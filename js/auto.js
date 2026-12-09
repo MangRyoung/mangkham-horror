@@ -9,30 +9,35 @@ MKH.auto = (function () {
   /* 카드 단추가 하는 일의 표: [꼴, 동작 이름(room/state.js 의 CARD_EFFECTS 가 실행), 읽은 값]. 「단추 <이름>: <일>; <일>」의 <일> 하나하나.
      12-09 망령 「카드 작업 먼저」: TTS 카드 스크립트의 단추를 카드마다 코드로 짜지 않고, 이 일들의 조합으로 DB 에 적는다. */
   const EFFECTS = [
-    [/^필요 (\S+) (>=|>) (\S+)$/, 'need', (found) => ({ left: found[1], more: found[2] === '>', right: found[3] })],
-    [/^필요 준비됨$/, 'needReady', () => ({})],
-    [/^주머니 \+(\S+)$/, 'bagAdd', (found) => ({ token: found[1] })],
-    [/^주머니 -(\S+)$/, 'bagRemove', (found) => ({ token: found[1] })],
+    [
+      /^필요 (\S+) (>=|>) (\S+)$/,
+      'need',
+      (found) => ({ left: found[1], more: found[2] === '>', right: found[3] }),
+      ['조건(모자라면 멈춤)', '필요 토큰 > 0'],
+    ],
+    [/^필요 준비됨$/, 'needReady', () => ({}), ['준비된 카드만', '필요 준비됨']],
+    [/^주머니 \+(\S+)$/, 'bagAdd', (found) => ({ token: found[1] }), ['주머니에 토큰 넣기', '주머니 +bless']],
+    [/^주머니 -(\S+)$/, 'bagRemove', (found) => ({ token: found[1] }), ['주머니에서 토큰 빼기', '주머니 -curse']],
     [/^주머니에서 판정에 (\S+)$/, 'bagToTest', (found) => ({ token: found[1] })],
     [/^토큰 → 행동$/, 'tokensToActions', () => ({})],
     [/^봉인 (\S+)$/, 'sealOne', (found) => ({ token: found[1] })],
     [/^봉인 우선 (\S+) (\d+)$/, 'sealPriority', (found) => ({ tokens: found[1].split('|'), count: Number(found[2]) })],
     [/^봉인 모두 풀기$/, 'releaseAll', () => ({})],
     [/^정비 자원 켜고 끄기$/, 'toggleUpkeepResource', () => ({})],
-    [/^자원 ([+-]\d+)$/, 'resources', (found) => ({ by: Number(found[1]) })],
-    [/^행동 ([+-]\d+)$/, 'actions', (found) => ({ by: Number(found[1]) })],
-    [/^피해 ([+-]\d+)$/, 'damage', (found) => ({ by: Number(found[1]) })],
-    [/^공포 ([+-]\d+)$/, 'horror', (found) => ({ by: Number(found[1]) })],
-    [/^카드 뽑기 (\d+)$/, 'draw', (found) => ({ count: Number(found[1]) })],
-    [/^덱 버리기 (\d+)$/, 'mill', (found) => ({ count: Number(found[1]) })],
-    [/^소진$/, 'exhaust', () => ({})],
-    [/^준비$/, 'ready', () => ({})],
-    [/^토큰 ([+-]\d+)$/, 'tokens', (found) => ({ by: Number(found[1]) })],
-    [/^토큰 채우기 (\d+)$/, 'refill', (found) => ({ count: Number(found[1]) })],
-    [/^토큰 → 자원$/, 'cashOut', () => ({})],
-    [/^토큰 비우기$/, 'clearTokens', () => ({})],
+    [/^자원 ([+-]\d+)$/, 'resources', (found) => ({ by: Number(found[1]) }), ['자원', '자원 +2']],
+    [/^행동 ([+-]\d+)$/, 'actions', (found) => ({ by: Number(found[1]) }), ['행동', '행동 +1']],
+    [/^피해 ([+-]\d+)$/, 'damage', (found) => ({ by: Number(found[1]) }), ['피해(− 는 치유)', '피해 -1']],
+    [/^공포 ([+-]\d+)$/, 'horror', (found) => ({ by: Number(found[1]) }), ['공포(− 는 치유)', '공포 +1']],
+    [/^카드 뽑기 (\d+)$/, 'draw', (found) => ({ count: Number(found[1]) }), ['카드 뽑기', '카드 뽑기 1']],
+    [/^덱 버리기 (\d+)$/, 'mill', (found) => ({ count: Number(found[1]) }), ['덱 위에서 버리기', '덱 버리기 3']],
+    [/^소진$/, 'exhaust', () => ({}), ['이 카드 소진', '소진']],
+    [/^준비$/, 'ready', () => ({}), ['이 카드 준비', '준비']],
+    [/^토큰 ([+-]\d+)$/, 'tokens', (found) => ({ by: Number(found[1]) }), ['이 카드의 토큰', '토큰 -1']],
+    [/^토큰 채우기 (\d+)$/, 'refill', (found) => ({ count: Number(found[1]) }), ['토큰을 그 수까지 채우기', '토큰 채우기 4']],
+    [/^토큰 → 자원$/, 'cashOut', () => ({}), ['토큰을 모두 자원으로', '토큰 → 자원']],
+    [/^토큰 비우기$/, 'clearTokens', () => ({}), ['토큰 비우기', '토큰 비우기']],
     [/^조우 덱 위 (\d+)장에 섞기$/, 'intoEncounterTop', (found) => ({ count: Number(found[1]) })],
-    [/^덱 밑으로$/, 'underDeck', () => ({})],
+    [/^덱 밑으로$/, 'underDeck', () => ({}), ['이 카드를 덱 밑으로', '덱 밑으로']],
   ];
 
   function parseEffect(text) {
@@ -55,13 +60,19 @@ MKH.auto = (function () {
     return text.split('; ').flatMap(repeated);
   }
 
-  /* 구문 표: [꼴(정규식), 종류, 읽은 값을 만드는 함수]. 새 구문은 여기에 줄을 더한다 — 다른 곳에서 줄을 따로 뜯어 읽지 않는다. */
+  /* 구문 표: [꼴(정규식), 종류, 읽은 값을 만드는 함수, 본보기 [이름, 줄]]. 새 구문은 여기에 줄을 더한다 — 다른 곳에서 줄을 따로 뜯어 읽지 않는다.
+     본보기는 카드에 적을 수 있는 구문에만 단다(커스텀 카드 편집기가 그 줄을 단추로 보여 준다 — cardGuide). EFFECTS 의 넷째 칸도 같은 본보기. */
   const SYNTAX = [
-    [/^사용: (\S+) 조사자당 (\d+)$/, 'uses', (found) => ({ type: found[1], perInvestigator: Number(found[2]) })],
-    [/^사용: (\S+) (\d+)$/, 'uses', (found) => ({ type: found[1], count: Number(found[2]) })],
+    [
+      /^사용: (\S+) 조사자당 (\d+)$/,
+      'uses',
+      (found) => ({ type: found[1], perInvestigator: Number(found[2]) }),
+      ['사용 횟수(조사자당)', '사용: 단서 조사자당 1'],
+    ],
+    [/^사용: (\S+) (\d+)$/, 'uses', (found) => ({ type: found[1], count: Number(found[2]) }), ['사용 횟수', '사용: 탄약 4']],
     [/^고대 표식: (X|[+-]?\d+)$/, 'elderSign', (found) => ({ modifier: number(found[1]) })],
-    [/^손 크기: ([+-]?\d+)$/, 'handSize', (found) => ({ by: Number(found[1]) })],
-    [/^칸: (\S+) ([+-]\d+)$/, 'slot', (found) => ({ slot: found[1], by: Number(found[2]) })],
+    [/^손 크기: ([+-]?\d+)$/, 'handSize', (found) => ({ by: Number(found[1]) }), ['손 크기', '손 크기: +2']],
+    [/^칸: (\S+) ([+-]\d+)$/, 'slot', (found) => ({ slot: found[1], by: Number(found[2]) }), ['슬롯 칸 늘리기', '칸: 조력자 +1']],
     [
       /^봉인: (\S+)(?: 제외 (\S+))?(?: 최대 (\d+))?$/,
       'seal',
@@ -70,6 +81,7 @@ MKH.auto = (function () {
         except: found[2] ? found[2].split('|') : [],
         max: Number(found[3] || 0),
       }),
+      ['토큰 봉인', '봉인: bless|curse 최대 3'],
     ],
     [/^봉인 출처: 뽑은 토큰$/, 'sealFromDrawn', () => ({})],
     [/^봉인 풀어 쓰기(?:: (.+))?$/, 'sealUse', (found) => ({ effects: found[1] ? parseEffects(found[1]) : [] })],
@@ -77,12 +89,18 @@ MKH.auto = (function () {
       /^다시 뽑기: (\S+)(?: 제외 (\S+))?$/,
       'redraw',
       (found) => ({ tokens: found[1] === '아무거나' ? null : found[1].split('|'), except: found[2] ? found[2].split('|') : [] }),
+      ['뽑은 토큰 무르기', '다시 뽑기: 아무거나 제외 auto_fail'],
     ],
-    [/^단추 (.+?)( \(라운드 1회\))?: (.+)$/, 'button', (found) => ({ label: found[1], once: Boolean(found[2]), effects: parseEffects(found[3]) })],
-    [/^참고: (.+)$/, 'note', (found) => ({ text: found[1] })],
-    [/^영구$/, 'permanent', () => ({})],
-    [/^시작: 플레이 영역$/, 'startsInPlay', () => ({})],
-    [/^시작: 손$/, 'startsInHand', () => ({})],
+    [
+      /^단추 (.+?)( \(라운드 1회\))?: (.+)$/,
+      'button',
+      (found) => ({ label: found[1], once: Boolean(found[2]), effects: parseEffects(found[3]) }),
+      ['단추', '단추 쓰기: 필요 토큰 > 0; 토큰 -1; 자원 +1'],
+    ],
+    [/^참고: (.+)$/, 'note', (found) => ({ text: found[1] }), ['참고 글', '참고: 손으로 처리해요']],
+    [/^영구$/, 'permanent', () => ({}), ['영구', '영구']],
+    [/^시작: 플레이 영역$/, 'startsInPlay', () => ({}), ['플레이 영역에서 시작', '시작: 플레이 영역']],
+    [/^시작: 손$/, 'startsInHand', () => ({}), ['손에서 시작', '시작: 손']],
     [/^주머니 (\S+): (.+)$/, 'bag', (found) => ({ difficulty: found[1], tokens: found[2].split(' ') })],
     [/^토큰 (앞|뒤) (\S+): (X|[+-]?\d+)$/, 'token', (found) => ({ side: found[1], token: found[2], modifier: number(found[3]) })],
     [
@@ -253,6 +271,63 @@ MKH.auto = (function () {
     return found ? Object.assign(parsePlain(found[3]), { line, when: { key: found[1], answer: found[2] } }) : parsePlain(line);
   }
 
+  /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
+     카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
+  const CARD_KINDS = [
+    'uses',
+    'elderSign',
+    'handSize',
+    'slot',
+    'seal',
+    'sealFromDrawn',
+    'sealUse',
+    'redraw',
+    'button',
+    'note',
+    'permanent',
+    'startsInPlay',
+    'startsInHand',
+  ];
+  const KIND_WORDS = {
+    uses: '사용 횟수',
+    elderSign: '고대 표식 보정',
+    handSize: '손 크기',
+    slot: '슬롯 칸',
+    seal: '토큰 봉인',
+    sealFromDrawn: '봉인 출처',
+    sealUse: '봉인 풀어 쓰기',
+    redraw: '다시 뽑기',
+    button: '단추',
+    note: '참고 글',
+    permanent: '영구',
+    startsInPlay: '시작 자리',
+    startsInHand: '시작 자리',
+  };
+
+  function cardGuide() {
+    const examples = (table) => table.filter((row) => row[3]).map((row) => row[3]);
+    return { lines: examples(SYNTAX), effects: examples(EFFECTS) };
+  }
+
+  /* 줄 하나가 카드 구문으로 읽히는지: { ok, note(무엇으로 읽혔는지 · 왜 안 되는지) }. */
+  function check(line) {
+    const parsed = parse(line);
+    if (parsed.kind === 'unknown') {
+      return { ok: false, note: '모르는 구문이에요.' };
+    }
+    if (!CARD_KINDS.includes(parsed.kind)) {
+      return { ok: false, note: '시나리오 구문이라 카드에서는 읽지 않아요.' };
+    }
+    const unknown = (parsed.effects || []).filter((effect) => effect.op === 'unknown').map((effect) => effect.text);
+    if (unknown.length) {
+      return { ok: false, note: '모르는 일: ' + unknown.join(' / ') };
+    }
+    return {
+      ok: true,
+      note: KIND_WORDS[parsed.kind] + (parsed.kind === 'button' ? ' 「' + parsed.label + '」 — 일 ' + parsed.effects.length + '가지' : ''),
+    };
+  }
+
   /* 카드(또는 시나리오 참조 카드)의 구문 줄: 기본 DB 의 것 + 커스텀 문서의 auto 칸. */
   function linesOf(bucket, code) {
     const custom = (MKH.data.card(code) || {}).auto || [];
@@ -377,6 +452,8 @@ MKH.auto = (function () {
   return {
     load,
     parse,
+    check,
+    cardGuide,
     linesOf,
     startingUses,
     usesLabel,

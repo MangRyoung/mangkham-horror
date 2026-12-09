@@ -236,6 +236,11 @@ MKH.cardview = (function () {
     return card.portrait ? '<img class="port" src="' + escape(card.portrait) + '" alt="">' : '';
   }
 
+  /* 커스텀 카드의 굳혀 둔 카드 그림(card.face). 편집기의 미리 보기는 그림을 따로 그리므로 뺀다(options.noFace). */
+  function faceHtml(card, options) {
+    return card.face && !options.noFace ? '<img class="cardface" src="' + escape(card.face) + '" alt="">' : '';
+  }
+
   function render(source, options = {}) {
     const card = translated(source);
     const isInvestigator = card.type_code === 'investigator';
@@ -258,6 +263,7 @@ MKH.cardview = (function () {
       levelDots(card) +
       '</header>' +
       portrait(card) +
+      faceHtml(card, options) +
       (card.portrait ? '' : artHtml(card, options.face)) +
       typeLine(card) +
       (isInvestigator ? skillBoxes(card) : options.face === 'unrevealed' ? '' : statRow(card)) +
@@ -377,7 +383,7 @@ MKH.cardview = (function () {
   /* 목록 한 줄. 카드 DB · 덱 · 시나리오가 같이 쓴다. options.type: 종류 이름도 보일지(여러 종류가 섞인 목록) · options.thumb: 줄 머리에 작은 카드 그림. */
   /* 목록 줄 머리의 작은 카드 그림(options.thumb 일 때만 — 그림이 없는 카드는 빈 글). */
   function rowThumb(card) {
-    return MKH.data.imageOf(card.code) ? '<span class="cthumb">' + MKH.locmap.sprite(card.code) + '</span>' : '';
+    return MKH.data.imageOf(card.code) || card.face ? '<span class="cthumb">' + MKH.locmap.sprite(card.code) + '</span>' : '';
   }
 
   function row(card, extra = '', options = {}) {
@@ -392,6 +398,7 @@ MKH.cardview = (function () {
       cost +
       '<span class="cn"><b>' +
       escape(card.name) +
+      (card.custom ? ' <i class="ctag">커스텀</i>' : '') +
       '</b><small>' +
       escape(rowMeta(card, options.type)) +
       '</small></span>' +

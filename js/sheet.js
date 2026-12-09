@@ -286,20 +286,28 @@ MKH.sheet = (function () {
     return groups.join('') || '<p class="hint">오른쪽에서 카드를 골라 넣어 주세요.</p>';
   }
 
+  /* 12-09 14:22 망령 「커스텀 카드 제작기」: 커스텀 탭의 「카드」에서 만든 카드(player 표시)도 넣을 카드 목록에 뜬다(이름 옆 「커스텀」 딱지).
+     커스텀 약점은 덱 규칙과 상관없이 손으로 넣는 카드라 「덱 규칙에 맞는 카드만」에 걸리지 않는다. */
+  function customPool() {
+    return MKH.store.list('cards').filter((card) => card.player);
+  }
+
   function poolCards(investigator) {
     const options = investigator.deck_options || [];
     const levelFits = LEVELS.find(([value]) => value === view.level)[2];
     const compare = SORTS.find(([value]) => value === view.sort)[2];
     return MKH.data
       .deckPool()
+      .concat(customPool())
       .filter((card) => {
-        if (!MKH.deckrules.isChoosable(card) || (view.type && card.type_code !== view.type)) {
+        const customWeakness = card.custom && Boolean(card.subtype_code);
+        if (!(MKH.deckrules.isChoosable(card) || customWeakness) || (view.type && card.type_code !== view.type)) {
           return false;
         }
         if ((view.faction && card.faction_code !== view.faction) || !levelFits(card)) {
           return false;
         }
-        if (view.onlyLegal && MKH.deckrules.optionIndex(card, options) < 0) {
+        if (view.onlyLegal && !customWeakness && MKH.deckrules.optionIndex(card, options) < 0) {
           return false;
         }
         return MKH.ui.matchesQuery(card, view.query);

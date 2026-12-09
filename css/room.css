@@ -2599,6 +2599,10 @@ img.gi {
   flex-direction: row-reverse;
   --cw: 40px;
 }
+/* 적이 셋 넘게 쌓이면 적 줄이 장소 아래쪽까지 내려와 부착 카드를 덮는다 — 그때는 적 줄(장소에 22px 걸친다) 왼쪽으로 비켜 선다. */
+.foes:has(> :nth-child(3)) + .attached {
+  right: 26px;
+}
 .attached .tcard + .tcard {
   margin-right: -14px;
 }
