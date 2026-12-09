@@ -63,6 +63,11 @@ MKH.tablestate = (function () {
     return table.order.map((id) => table.seats[id]).filter(Boolean);
   }
 
+  /* 아직 쓰러지지 않은 조사자들 — 정비 · 모두 조우 카드 · 다음 턴이 이들만 센다. */
+  function standingSeats(table) {
+    return seatList(table).filter((seat) => !seat.defeated);
+  }
+
   /* 혼돈 주머니: 캠페인 진행에 적어 둔 주머니 → 구문 DB 의 그 시나리오 · 난이도 주머니 → 기본 주머니. */
   function bagOf(run, difficulty, referenceCode) {
     const fromRun = expand(run && run.bag);
@@ -1188,7 +1193,7 @@ MKH.tablestate = (function () {
 
   /* 정비 단계: 행동 채우기 → 소진한 카드 준비 → 카드 1장 · 자원 1개. */
   function upkeep(table) {
-    seatList(table).forEach((seat) => {
+    standingSeats(table).forEach((seat) => {
       seat.actions = ACTIONS_PER_TURN;
       seat.once = false;
       seat.done = false;
@@ -1198,7 +1203,7 @@ MKH.tablestate = (function () {
       seat.resources += seat.noUpkeepResource ? 0 : 1;
     });
     table.enemies.forEach((enemy) => (enemy.exhausted = false));
-    table.active = table.order[0] || '';
+    table.active = (standingSeats(table)[0] || { id: table.order[0] || '' }).id;
     log(table, '정비: 모두 준비하고 카드 1장 · 자원 1개를 얻었어요.');
     seatList(table)
       .filter((seat) => seat.hand.length > HAND_LIMIT)
@@ -1299,7 +1304,7 @@ MKH.tablestate = (function () {
   /* 신화 단계: 조사자 모두가 차례로 조우 카드를 한 장씩 뽑는다(뽑은 카드를 나란히 보여 준다). */
   function drawEncounterForAll(table) {
     clearShown(table);
-    seatList(table).forEach((seat) => drawEncounter(table, seat, true));
+    standingSeats(table).forEach((seat) => drawEncounter(table, seat, true));
   }
 
   /* 공개한 줄에서 카드를 치운다: 줄에 놓인 채인 카드(held)는 조우 버린 더미로 간다(적 · 장소는 이미 판 · 따로 둔 카드에 있다). index 가 −1 이면 모두. */
@@ -1906,6 +1911,39 @@ MKH.tablestate = (function () {
     );
   }
 
+  /* 12-09 「회합」 2인 시험: 브라니티가 피해 8/8 · 공포 7/6 이 됐는데 아무 표시가 없었다 — 체력이나 정신력이 다하면 쓰러짐으로 적고 알린다.
+     규칙대로 교전 중인 적은 그 장소에 남아 교전이 풀리고, 가진 단서는 그 장소에 놓인다. 외상(시트) · 카드 정리는 손으로(알림에 적는다). 탁자를 바꿀 때마다(table.js change) 본다. */
+  function checkDefeats(table) {
+    seatList(table)
+      .filter((seat) => !seat.defeated)
+      .forEach((seat) => {
+        const body = seat.damage >= seatStat(seat, 'health');
+        const mind = seat.horror >= seatStat(seat, 'sanity');
+        if (body || mind) {
+          defeatSeat(table, seat, body, mind);
+        }
+      });
+  }
+
+  function defeatSeat(table, seat, body, mind) {
+    seat.defeated = body && mind ? 'both' : body ? 'body' : 'mind';
+    table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
+    const place = placeOf(table, seat.at);
+    if (place && seat.clues) {
+      place.clues += seat.clues;
+    }
+    seat.clues = 0;
+    const trauma = [body ? '육체 외상 1' : '', mind ? '정신 외상 1' : ''].filter(Boolean).join(' · ');
+    log(
+      table,
+      '알림 — ' +
+        seat.name +
+        ': 쓰러졌어요. 이번 시나리오에서 빠지고 ' +
+        trauma +
+        '을(를) 받아요(세션 노트 시트에 적어 주세요). 교전하던 적은 그 자리에 남고, 가진 단서는 장소에 놓였어요.',
+    );
+  }
+
   /* 적 단계: 준비된 교전 중인 적이 교전 상대에게 피해 · 공포를 주고 소진한다. 추적 이동 · 특수 공격은 손으로. */
   function enemyAttacks(table) {
     const attackers = table.enemies.filter((enemy) => !enemy.exhausted && table.seats[enemy.engaged]);
@@ -1944,7 +1982,7 @@ MKH.tablestate = (function () {
     seat.done = !seat.done;
     if (seat.done) {
       log(table, seat.name + ': 턴을 끝냈어요.');
-      const next = seatList(table).find((item) => !item.done);
+      const next = standingSeats(table).find((item) => !item.done);
       table.active = next ? next.id : table.active;
     }
   }
@@ -2033,6 +2071,7 @@ MKH.tablestate = (function () {
     toggleCommit,
     testResult,
     shortfall,
+    checkDefeats,
     strikeBack,
     applyOutcome,
     endTest,

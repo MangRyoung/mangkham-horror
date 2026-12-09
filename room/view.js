@@ -598,6 +598,9 @@ MKH.tableview = (function () {
   }
 
   function turnLabel(table, seat) {
+    if (seat.defeated) {
+      return '쓰러짐';
+    }
     return seat.done ? '턴 끝' : seat.id === table.active ? '지금 턴' : '대기';
   }
 
@@ -610,7 +613,8 @@ MKH.tableview = (function () {
       'seatcard f-' +
       escape(card.faction_code || 'neutral') +
       (seat.id === table.active ? ' turn' : '') +
-      (seat.done ? ' done' : '') +
+      (seat.done || seat.defeated ? ' done' : '') +
+      (seat.defeated ? ' defeated' : '') +
       (seat.id === shownId ? ' shown' : '');
     const actionPips = Array.from({ length: Math.max(3, seat.actions) }, (unused, index) => actionToken(card.faction_code, index < seat.actions));
     return (

@@ -2803,3 +2803,10 @@ img.gi {
     box-shadow: 0 0 14px 3px rgba(192, 57, 43, 0.7);
   }
 }
+
+/* 쓰러진 조사자(room/state.js checkDefeats): 현황판 카드에 붉은 띠. */
+.seatcard.defeated .turntag {
+  background: #7a1f1a;
+  border-color: #c0392b;
+  color: #fde3df;
+}

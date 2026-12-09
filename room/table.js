@@ -59,6 +59,7 @@ MKH.table = (function () {
     const before = table();
     const after = structuredClone(before);
     const line = edit(after);
+    rules().checkDefeats(after);
     host().write(before, after);
     if (line && line.text) {
       host().say(line.text, line.mkh);
