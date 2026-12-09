@@ -227,7 +227,9 @@ MKH.table = (function () {
         ['placeInvestigate', '조사 판정', { primary: true }],
       ]),
       /* 12-09 「회합」 2인 시험: 질풍각의 [자유] 이동 · 도피 · 지름길처럼 카드로 옮길 때 행동이 빠졌다 — 행동 없이 옮기는 단추(들어온 뒤 효과는 그대로 걸린다). */
-      secondary: ((place.attach || []).length ? [['placeDetach', '부착한 카드 ' + place.attach.length + '장 버리기']] : [])
+      secondary: (place.attach || [])
+        .map((item, index) => ['placeTake', '「' + cardOf(item.code || item).name + '」 가져오기', { id: String(index) }])
+        .concat((place.attach || []).length ? [['placeDetach', '부착한 카드 ' + place.attach.length + '장 버리기']] : [])
         .concat([
           ['placeMoveFree', '행동 없이 이동 (카드 효과)'],
           ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
@@ -857,6 +859,7 @@ MKH.table = (function () {
     },
     placeRemove: () => change((next) => rules().removePlace(next, focusPlace(next))),
     placeDetach: () => change((next) => rules().detachPlace(next, focusPlace(next))),
+    placeTake: (data) => changeActor((seat, next) => rules().takeAttached(next, seat, focusPlace(next), Number(data.id))),
     placeUnder: () => change((next) => rules().revealUnder(next, focusPlace(next))),
     slot: (data) => {
       const done = ui.pick.done;

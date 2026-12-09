@@ -276,15 +276,21 @@ MKH.tablestate = (function () {
     return table.places.filter((place) => codes.includes(place.code) || cells.includes(place.row + ',' + place.col));
   }
 
+  /* 12-09 「회합」 2인 시험: 리타 챈들러(이야기 자산)가 적으로 놓였다 — 적이 아닌 카드는 그 장소에 부착한다(장소 창에서 조사자가 가져갈 수 있다). */
   function stepSpread(table, step) {
     const cards = shuffle(step.cards.slice());
     spreadPlaces(table, step.codes).forEach((place) => {
       const code = cards.shift();
-      if (code) {
-        takeAside(table, code);
-        const clues = MKH.auto.count(step.clues, table.order.length);
-        table.enemies.push({ uid: nextUid(table), code, damage: 0, exhausted: false, at: place.uid, engaged: '', clues });
+      if (!code) {
+        return;
       }
+      takeAside(table, code);
+      if ((MKH.data.card(code) || {}).type_code !== 'enemy') {
+        place.attach = (place.attach || []).concat(code);
+        return;
+      }
+      const clues = MKH.auto.count(step.clues, table.order.length);
+      table.enemies.push({ uid: nextUid(table), code, damage: 0, exhausted: false, at: place.uid, engaged: '', clues });
     });
   }
 
@@ -1378,6 +1384,14 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.');
   }
 
+  /* 장소에 부착한 카드 한 장을 조사자의 플레이 영역으로 가져온다(리타 챈들러처럼 장소에 놓였다가 조사자가 맡는 이야기 자산). */
+  function takeAttached(table, seat, place, index) {
+    const [item] = (place.attach || []).splice(index, 1);
+    const code = item.code || item;
+    seat.play.push(playItem(table, code));
+    log(table, seat.name + ': 「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 플레이 영역으로 가져왔어요.');
+  }
+
   /* 장소에 부착한 카드를 모두 뗀다: 조사자의 카드는 그 조사자의 버린 더미로, 조우 카드는 조우 버린 더미로. */
   function detachPlace(table, place) {
     (place.attach || []).forEach((item) => {
@@ -1923,6 +1937,7 @@ MKH.tablestate = (function () {
     PHASES,
     seatMod,
     attachToPlace,
+    takeAttached,
     retreat,
     shownTo,
     detachPlace,
