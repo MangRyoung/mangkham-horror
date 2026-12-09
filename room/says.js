@@ -77,6 +77,11 @@ MKH.tablesays = (function () {
     return { text: `【${head}】 ${text}`, mkh: { kind: 'line', head, text } };
   }
 
+  /* 같은 머리의 줄 여럿(카드 이동 여러 장) — 채팅 카드는 한 줄씩. */
+  function lines(head, texts) {
+    return { text: `【${head}】 ${texts.join(' / ')}`, mkh: { kind: 'line', head, text: texts.join(' / '), lines: texts } };
+  }
+
   /* 탁자가 대신 한 일(자동 처리)들을 한 장으로. */
   function auto(lines) {
     return { text: '【자동 처리】 ' + lines.join(' / '), mkh: { kind: 'auto', lines } };
@@ -87,5 +92,5 @@ MKH.tablesays = (function () {
     return line(head, table.log[0].replace(/^.*? · /, ''));
   }
 
-  return { test, cards, card, shown, phase, token, line, auto, lastLog };
+  return { test, cards, card, shown, phase, token, line, lines, auto, lastLog };
 })();

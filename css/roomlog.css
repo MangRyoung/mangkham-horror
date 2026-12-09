@@ -172,34 +172,6 @@ html[data-lt] .mkl {
 .mkl-cards.k-enemy .mkl-head b {
   color: #f0957c;
 }
-.mkl-phase {
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-}
-.mkl-phase b {
-  color: #d9b86a;
-  white-space: nowrap;
-}
-.mkl-steps {
-  flex: 1;
-  display: flex;
-  gap: 3px;
-}
-.mkl-steps span {
-  flex: 1;
-  padding: 2px 0;
-  text-align: center;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.35);
-  color: #8f866f;
-  font-size: 12px;
-}
-.mkl-steps span.on {
-  background: #d9b86a;
-  color: #241a08;
-  font-weight: 700;
-}
 .mkl-token.img {
   width: 30px;
   height: 30px;
@@ -314,4 +286,128 @@ html[data-lt] .mkl :is(img, [style*='url(']) {
 }
 .mkl-auto li::marker {
   color: #8fb8e0;
+}
+
+/* ── 단계 띠(12-10 08:52 망령 「이런 것도...」): 라운드 메달 + 단계 이름 + 네 칸, 단계마다 색. ── */
+.mkl-phase {
+  --ph: #d9b86a;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-color: var(--ph);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ph) 22%, transparent), transparent 70%), linear-gradient(180deg, #221d17, #16130f);
+}
+.mkl-phase.p-0 {
+  --ph: #a77fd6;
+}
+.mkl-phase.p-1 {
+  --ph: #6fbf8a;
+}
+.mkl-phase.p-2 {
+  --ph: #e0566a;
+}
+.mkl-phase.p-3 {
+  --ph: #d9b86a;
+}
+.mkl-round {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px solid var(--ph);
+  background: radial-gradient(circle at 50% 35%, #3a3126, #14110d);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ph) 45%, transparent);
+  line-height: 1;
+}
+.mkl-round small {
+  font-size: 9px;
+  letter-spacing: 0.05em;
+}
+.mkl-round b {
+  color: #f4ead0;
+  font-size: 19px;
+}
+.mkl-phasebody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.mkl-phasename {
+  color: var(--ph);
+  font-size: 15px;
+  letter-spacing: 0.08em;
+}
+.mkl-steps {
+  display: flex;
+  gap: 3px;
+}
+.mkl-steps span {
+  flex: 1;
+  padding: 2px 0;
+  text-align: center;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #8f866f;
+  font-size: 11px;
+}
+.mkl-steps span.on {
+  background: var(--ph);
+  color: #17120a;
+  font-weight: 700;
+}
+
+/* ── 한 줄 카드: 머리 딱지 + 글(여럿이면 줄마다), 머리에 따라 색(12-10 08:51 망령 「이런거 ui도 좀 꾸며봐」). ── */
+.mkl-line {
+  --tone: #d9b86a;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  border-left: 4px solid var(--tone);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 14%, transparent), transparent 60%), linear-gradient(180deg, #2a241c, #1b1814);
+}
+.mkl-line.t-move {
+  --tone: #6fa8dc;
+}
+.mkl-line.t-play {
+  --tone: #6fbf8a;
+}
+.mkl-line.t-foe {
+  --tone: #e0566a;
+}
+.mkl-line.t-scene {
+  --tone: #c79be8;
+}
+.mkl-line.t-undo {
+  --tone: #b5a98c;
+}
+.mkl-tag {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 22%, #15120e);
+  color: #f4ead0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.mkl-line p,
+.mkl-line ul {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.mkl-line ul {
+  padding-left: 1.1em;
+}
+.mkl-line li::marker {
+  color: var(--tone);
 }

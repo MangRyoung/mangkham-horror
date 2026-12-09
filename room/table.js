@@ -79,7 +79,7 @@ MKH.table = (function () {
 
   /* 이번 조작의 카드 움직임(state.js moveLog)을 채팅 한 줄로 — 여럿이면 「 / 」로 잇는다. 조작이 제 줄을 돌려주면 그 줄이 우선. */
   function movesLine(lines) {
-    return lines.length ? says().line('카드 이동', lines.join(' / ')) : null;
+    return lines.length ? says().lines('카드 이동', lines) : null;
   }
 
   /* 12-10 01:20 망령 「계속 해」(적이 공격하면 피해 나누기 창을 바로): 이번 조작으로 피해 · 공포를 받은 조사자에게 대신 받을 자산이 있으면 피해 나누기 창을 연다.

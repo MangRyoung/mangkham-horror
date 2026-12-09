@@ -78,13 +78,16 @@ MKH.room = (function () {
     host.style.filter = light ? 'invert(1) hue-rotate(180deg)' : '';
   }
 
+  /* 12-10 08:51 망령 「망각 테마로 오니까 색반전 되버림」: 화이트 → 망각처럼 테마만 바꾸면 탁자를 다시 그리지 않아 뒤집기가 남았다 — 테마 표시(data-lt)가 바뀌면 바로 따른다. */
+  new MutationObserver(followTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-lt'] });
+
   async function boot() {
     await Promise.all(SCRIPTS.map(loadScript));
     MKH.dom.mount(shadow);
     await Promise.all([MKH.data.loadBase(), MKH.data.loadEncounter(), MKH.store.load(), MKH.teamtr.load(), MKH.auto.load()]);
     MKH.table.init();
     MKH.roomlog.init(versioned('css/roomlog.css'), versioned('fonts/arkham-icons.woff'));
-    window.OM_APP.renderLog();
+    (window.OM_APP.relog || window.OM_APP.renderLog)();
     shadow.getElementById('mkhLoading').remove();
     ready = true;
   }
@@ -135,6 +138,14 @@ MKH.room = (function () {
     reserveChat();
     if (ready) {
       MKH.table.show();
+    }
+  }
+
+  /* 12-10 08:51 망령 「이런거 ui도 좀 꾸며봐」: 탁자 탭을 열지 않은 채팅에서도 채팅 카드(room/log.js)를 쓰게 조각만 먼저 받아 둔다(붙이는 것은 mount 때). */
+  function warm() {
+    if (!booting) {
+      shadow.innerHTML = frameHtml();
+      booting = boot().then(redraw, fail);
     }
   }
 
@@ -193,5 +204,5 @@ MKH.room = (function () {
     return hand && getComputedStyle(hand).position === 'sticky' ? hand.getBoundingClientRect().top : Infinity;
   }
 
-  return { mount, redraw, toggleChatDock, chatDockLabel: () => dock()[1], sayBox, sayFloor };
+  return { mount, warm, redraw, toggleChatDock, chatDockLabel: () => dock()[1], sayBox, sayFloor };
 })();

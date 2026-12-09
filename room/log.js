@@ -91,17 +91,38 @@ MKH.roomlog = (function () {
     return `<div class="mkl mkl-cards k-${escape(log.tone || 'plain')}">${head(log.head)}${rows.join('')}</div>`;
   }
 
+  /* 12-10 08:52 망령 「이런 것도...」: 단계 줄은 채팅을 가르는 띠로 — 라운드 메달 · 단계 이름 · 네 단계 칸, 단계마다 색(신화 보라 · 조사 초록 · 적 빨강 · 정비 금). */
   function phaseCard(log) {
-    const steps = MKH.tablestate.PHASES.map((name, index) => `<span class="${index === log.phase ? 'on' : ''}">${name}</span>`);
-    return `<div class="mkl mkl-phase"><b>라운드 ${log.round}</b><div class="mkl-steps">${steps.join('')}</div></div>`;
+    const names = MKH.tablestate.PHASES;
+    const steps = names.map((name, index) => `<span class="${index === log.phase ? 'on' : ''}">${name}</span>`);
+    return (
+      `<div class="mkl mkl-phase p-${log.phase}"><span class="mkl-round"><small>라운드</small><b>${log.round}</b></span>` +
+      `<div class="mkl-phasebody"><b class="mkl-phasename">${escape(names[log.phase] || '')} 단계</b><div class="mkl-steps">${steps.join('')}</div></div></div>`
+    );
   }
 
   function tokenCard(log) {
-    return `<div class="mkl mkl-line">${head('혼돈 토큰')}<div class="mkl-who">${tokenChip(log.token)}</div></div>`;
+    return `<div class="mkl mkl-line t-plain"><span class="mkl-tag">혼돈 토큰</span><div class="mkl-who">${tokenChip(log.token)}</div></div>`;
   }
 
+  /* 12-10 08:51 망령 「이런거 ui도 좀 꾸며봐」: 한 줄 카드는 머리에 따라 색 · 딱지를 달리한다(카드 이동 · 카드 내기 · 적 · 시나리오 · 되돌림). 표에 없는 머리는 기본 금색. */
+  const LINE_TONES = {
+    '카드 이동': 'move',
+    '카드 내기': 'play',
+    '카드 사용': 'play',
+    '적의 공격': 'foe',
+    '적 단계': 'foe',
+    격파: 'foe',
+    시나리오: 'scene',
+    '시나리오 끝': 'scene',
+    아컴호러: 'scene',
+    되돌림: 'undo',
+  };
+
   function lineCard(log) {
-    return `<div class="mkl mkl-line">${head(log.head)}<p>${escape(log.text)}</p></div>`;
+    const tone = LINE_TONES[log.head] || 'plain';
+    const body = log.lines ? `<ul>${log.lines.map((text) => `<li>${escape(text)}</li>`).join('')}</ul>` : `<p>${escape(log.text)}</p>`;
+    return `<div class="mkl mkl-line t-${tone}"><span class="mkl-tag">${escape(log.head)}</span>${body}</div>`;
   }
 
   /* 12-10 00:04 망령 「자동 처리된 건 로그로 출력시키고(ui 디자인도 꾸며놔)」: 탁자가 대신 한 일을 톱니 딱지가 달린 푸른 카드로. */
