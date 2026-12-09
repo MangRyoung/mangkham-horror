@@ -33,6 +33,7 @@
   - `embed.js` 들머리(부르는 차례 `SCRIPTS`) · `host.js` 웹툴 방 상태 `battle.mkh` 읽고 쓰기 · 채팅 한 줄 · 화자 올리기 · `store.js` 이어 둔 세션 노트 캠페인의 시트 · 커스텀 · 진행을 읽기만 · `state.js` 규칙 동작(화면을 모른다) · `scene.js` 펼 시나리오 목록과 구성(공식 · 배치 자료 없는 공식 · 오리지널) · `says.js` 채팅에 남길 줄 만들기 · `log.js` 그 줄을 채팅 카드로 그리기(`css/roomlog.css` — 웹툴 문서에 걸린다) · `view.js` 그리기 · `dialogs.js` 창 · `table.js` 눌림(동작 표 `ACTIONS`).
   - 움직임 · 효과음(12-09 망령 「효과음이나 모션 작업도」): 화면 조각에 `data-fx="종류:무엇"` 만 달면 `fx.js` 가 앞 화면과 견줘 새로 생긴 것에 움직임 class 를 붙이고 소리 하나를 낸다(종류 표 `KINDS`, 소리 표 `sound.js` 의 `SOUNDS` — 웹툴 `sfx/` 의 효과음 파일, 한 번에 한 소리). 카드 조각의 `data-code` 는 마우스를 올리면 크게 보여 주는 데 쓴다(`peek.js`).
   - 끌어서 놓기(`drag.js`): 화면 조각에 `data-drag="종류"`(끄는 것) · `data-drop="자리"`(놓는 곳 — 장소 칸은 저절로)만 달고, 하는 일은 `table.js` 의 표 `DROPS`(`'종류>자리'`)에 줄을 더한다. 마우스일 때만.
+  - 카드를 옮기는 규칙 동작은 `log` 대신 `moveLog` 로 적는다 — `change()` 가 그 조작의 채팅 줄 「카드 이동」으로 보낸다(조작이 제 줄을 돌려주면 그 줄이 우선, 12-10 08:48 망령 「이런 카드 움직임 들은 로그 나와줘야지」).
   - 장소에 부착한 카드(`place.attach`)는 누르면 그 카드 창(`table.js` `openAttached` — 누구의 플레이 · 위협 영역 · 다른 장소 · 승점 더미 · 버리기), 끌면 `attached>play|threat|victory|place|encdiscard`(실행 `state.js` `takeAttached` · `moveAttached` — 12-10 08:44 망령 「쟬 어떻게 들고가」). 시나리오 더미는 라운드 · 단계 칸 안(`view.js` `pilesHtml`), 더미 창은 카드 창 꼴(`openPileMenu` — `sheetHtml` 의 `art`).
   - 값을 적는 칸(`view.js` `numberInput`)은 적은 값과 전 값의 차이를 그 − + 동작에 넘긴다(`table.js` `onChange`) — 값 넣기 동작을 따로 만들지 않는다.
   - 자리의 일시 보정은 `seat.mods`(능력치 · 체력 · 정신력 최대치 — `state.js` `seatStat`), 슬롯 칸은 기본 + 구문 「칸: 조력자 +1」 + `seat.slots`(`slotBonus`).
