@@ -1194,9 +1194,10 @@ MKH.tableview = (function () {
     '<span class="hint">폭로 · 교전 · 사냥꾼 이동 같은 것을 탁자가 대신 하지 않아요. 손으로 처리한 뒤 다시 켜 주세요.</span>' +
     '<span class="sp"></span><button data-do="autoToggle">자동 처리 다시 켜기</button></div></section>';
 
+  /* 12-10 엑셀시어 2인 시험: 적을 쓰러뜨린 순간 줄(lines) 없는 되돌리기 자료로 그리다 탁자 전체가 멈췄다(방 상태가 조각으로 들어오는 사이) — 줄이 없으면 띠를 그리지 않는다. */
   function autoHtml(table) {
     const undo = table.undo;
-    if (!undo) {
+    if (!undo || !Array.isArray(undo.lines)) {
       return table.autoOff ? AUTO_OFF_HTML : '';
     }
     const rows = undo.lines.map((line) => `<li>${escape(line)}</li>`).join('');

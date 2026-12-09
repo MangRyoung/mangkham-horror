@@ -113,8 +113,8 @@ MKH.tablestate = (function () {
     if (fresh.length) {
       after.undo = { id: after.logN, lines: fresh.map((line) => line.split(' · ' + AUTO_MARK)[1]).reverse(), keys: {}, absent: [], steps: 0 };
       keepBefore(after.undo, before, keys);
-    } else if (before.undo && before.undo.steps < UNDO_STEPS) {
-      after.undo = structuredClone(before.undo);
+    } else if (before.undo && Array.isArray(before.undo.lines) && before.undo.steps < UNDO_STEPS) {
+      after.undo = Object.assign({ keys: {}, absent: [], steps: 0 }, structuredClone(before.undo));
       after.undo.steps += 1;
       keepBefore(after.undo, before, keys);
     } else {
@@ -125,11 +125,11 @@ MKH.tablestate = (function () {
   /* 가장 최근 자동 처리를 그 조작 전으로 되돌린다(그 뒤에 한 조작도 함께). 기록은 지우지 않고 「되돌림」 줄을 남긴다. 되돌린 줄들을 돌려준다. */
   function undoAuto(table) {
     const undo = table.undo;
-    if (!undo) {
+    if (!undo || !Array.isArray(undo.lines)) {
       return [];
     }
-    Object.entries(undo.keys).forEach(([key, value]) => (table[key] = value));
-    undo.absent.forEach((key) => delete table[key]);
+    Object.entries(undo.keys || {}).forEach(([key, value]) => (table[key] = value));
+    (undo.absent || []).forEach((key) => delete table[key]);
     table.undo = null;
     table.autoOff = true;
     log(table, '되돌림 — 자동 처리(' + undo.lines.join(' / ') + ')를 그 조작 전으로 되돌리고 자동 처리를 껐어요. 손으로 처리한 뒤 다시 켜 주세요.');
