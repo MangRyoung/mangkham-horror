@@ -87,6 +87,7 @@ MKH.data = (function () {
       const [encounter, kotext] = await Promise.all([fetchJson('encounter'), fetchJson('kotext').catch(() => ({}))]);
       state.encounter = encounter;
       state.encounter.forEach((card) => applyKoreanText(card, kotext[card.code]));
+      state.englishText = state.encounter.filter((card) => card.ko_text === false).length;
       state.encounter.forEach(tidyNames);
       index(state.encounter);
     }

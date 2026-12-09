@@ -85,14 +85,23 @@ MKH.dex = (function () {
     return card ? MKH.cardview.render(card) : '<p class="hint empty">왼쪽에서 카드를 고르면 여기에 보여요.</p>';
   }
 
+  /* 12-09 16시 조우 카드 본문을 다 옮긴 뒤: 영어로 남은 수는 만들 때의 수(meta.count)가 아니라 한국어 본문을 덮은 뒤의 수로 센다(조우 카드를 읽었을 때만). */
+  function englishNote() {
+    const left = MKH.data.state.englishText;
+    if (left === undefined) {
+      return '';
+    }
+    return left ? ' · 조우 카드 본문은 ' + left + '장이 아직 영어예요' : ' · 조우 카드 본문은 모두 한국어예요';
+  }
+
   function draw() {
     const count = MKH.data.state.meta.count;
     root().innerHTML =
       '<section class="card"><h2>카드 DB <span class="hint">ArkhamDB 원본 ' +
       (count.player + count.encounter) +
-      '장 · 조우 카드 본문은 ' +
-      count.english_text +
-      '장이 아직 영어예요</span></h2>' +
+      '장' +
+      englishNote() +
+      '</span></h2>' +
       '<div id="dexBar">' +
       barHtml() +
       '</div><div class="split"><div id="dexList">' +
