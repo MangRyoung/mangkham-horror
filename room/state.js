@@ -1503,7 +1503,7 @@ MKH.tablestate = (function () {
     const target = here.length === 1 ? here[0] : here.find((seat) => seat === prefer);
     if (target) {
       enemy.engaged = target.id;
-      log(table, '「' + nameOf(enemy.code) + '」이(가) ' + target.name + '와(과) 교전해요.');
+      log(table, '「' + nameOf(enemy.code) + '」이(가) ' + target.name + '과(와) 교전해요.');
     } else if (here.length) {
       log(table, '알림 — 「' + nameOf(enemy.code) + '」이(가) 조사자 여럿과 같은 장소에 있어요. 먹잇감을 보고 교전할 조사자를 정해 주세요.');
     }
