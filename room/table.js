@@ -10,7 +10,7 @@ MKH.table = (function () {
   const root = () => MKH.dom.byId('roomTable');
   const cardOf = (code) => MKH.data.card(code) || { name: code, code };
   /* 이 브라우저에서만 쓰는 화면 상태: 매트를 보고 있는 자리 · 빈 칸을 고르는 중인 일 · 창이 다루는 대상. */
-  const ui = { shown: '', pick: null, focus: null, opened: false, bagOpen: false, pay: {} };
+  const ui = { shown: '', pick: null, focus: null, opened: false, bagOpen: false, pay: {}, placePick: null };
 
   function table() {
     return host().table();
@@ -104,7 +104,7 @@ MKH.table = (function () {
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
     root().innerHTML =
       view().topHtml(current, { bagOpen: ui.bagOpen }) +
-      view().boardHtml(current, ui.pick ? ui.pick.hint : '') +
+      view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick)) +
       view().testHtml(current) +
       view().seatsHtml(current, seat ? seat.id : '') +
       view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
@@ -328,6 +328,21 @@ MKH.table = (function () {
   }
 
   /* 빈 칸 고르기를 시작한다. done(next, row, col) 이 고른 칸으로 탁자를 고친다. */
+  /* 12-09 09:22 망령 (장소 이름 목록 창) 「이런 건 이미지를 띄워주던지 아님 걍 보드 클릭해서 배치할 수 있게 하면 되잖아」:
+     장소를 고르는 일은 이름 목록 대신 판에서 그 장소를 누른다. done(next, 장소 uid — 「판 밖」이면 빈 글). */
+  function pickPlace(hint, done) {
+    ui.placePick = { hint, done };
+    dialogs().close();
+    show();
+    root().querySelector('.rboard').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  function finishPlacePick(placeUid) {
+    const done = ui.placePick.done;
+    ui.placePick = null;
+    change((next) => done(next, placeUid));
+  }
+
   function pickSlot(hint, done) {
     ui.pick = { hint, done };
     dialogs().close();
@@ -545,10 +560,16 @@ MKH.table = (function () {
         rules().placeAside(next, index, row, col),
       );
     } else if (type === 'enemy') {
-      ui.focus = { index };
-      choose('「' + cardOf(code).name + '」이(가) 나타날 장소', 'asideSpawn', placeItems(table()).concat([['', '판 밖']]));
+      pickPlace(MKH.text.josa('「' + cardOf(code).name + '」이(가) 나타날 장소를 판에서 눌러 주세요.'), (next, placeUid) =>
+        rules().spawnAside(next, index, placeUid),
+      );
     } else {
-      openDialog('zoom', { code });
+      ui.focus = { index };
+      choose(
+        MKH.text.josa('「' + cardOf(code).name + '」을(를) 누구에게 줄까요? (자산은 플레이 영역에, 그 밖의 카드는 손에)'),
+        'asideGive',
+        seatItems(table()),
+      );
     }
   }
 
@@ -632,7 +653,6 @@ MKH.table = (function () {
     asideToPile: (data) => change((next) => rules().asideToPile(next, ui.focus.index, data.id)),
     asideToDeck: (data) => change((next) => rules().asideToDeck(next, Number(data.id))),
     asidePick: (data) => pickAside(Number(data.id)),
-    asideSpawn: (data) => change((next) => rules().spawnAside(next, ui.focus.index, data.id)),
     victoryOpen: () => openPile('승점 더미', table().victory),
     referenceOpen: () => openDialog('zoom', { code: table().ref }),
     finishOpen: openFinish,
@@ -731,7 +751,9 @@ MKH.table = (function () {
       ui.opened = true;
       change((next) => rules().changeBag(next, data.id, Number(data.by)));
     },
-    place: (data) => openPlace(data.id),
+    place: (data) => (ui.placePick ? finishPlacePick(data.id) : openPlace(data.id)),
+    pickOutside: () => finishPlacePick(''),
+    asideGive: (data) => change((next) => rules().giveAside(next, ui.focus.index, data.id)),
     placeMove: () => changeActor((seat, next) => rules().moveSeat(next, seat, ui.focus.uid, true)),
     placeStartAll: () => change((next) => unplaced(next).forEach((seat) => rules().moveSeat(next, seat, ui.focus.uid, false))),
     placeInvestigate: () => startTest('investigate', ui.focus.uid),
@@ -753,6 +775,7 @@ MKH.table = (function () {
     },
     cancelPick: () => {
       ui.pick = null;
+      ui.placePick = null;
       show();
     },
     enemy: (data) => openEnemy(data.id),

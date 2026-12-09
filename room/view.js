@@ -384,14 +384,17 @@ MKH.tableview = (function () {
   }
 
   /* 빈 칸 단추는 배치도(mapbox) 안에 같이 놓여야 하므로, 판을 한 칸 넓혀 그린 뒤 끼워 넣는다. */
-  function boardHtml(table, picking) {
+  function boardHtml(table, picking, pickingPlace = false) {
     const places = table.places.map((place) => Object.assign({}, place, { inner: placeInner(table, place), attrs: placeAttrs(place) }));
     const strays = table.enemies.filter((enemy) => !enemy.at);
     const stray = strays.length
       ? `<div class="strays" data-drag="enemy"><small>판 밖의 적</small>${strays.map((enemy) => enemyHtml(table, enemy)).join('')}</div>`
       : '';
-    const hint = picking ? `<p class="pickhint">${escape(picking)} <button class="ghost mini" data-do="cancelPick">그만두기</button></p>` : '';
-    return `<section class="rboard${picking ? ' picking' : ''}">${hint}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}</section>`;
+    const outside = pickingPlace ? '<button class="ghost mini" data-do="pickOutside">판 밖에 두기</button>' : '';
+    const hint = picking
+      ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
+      : '';
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}">${hint}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}</section>`;
   }
 
   /* ── 판정 띠 ── */

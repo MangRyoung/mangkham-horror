@@ -1284,6 +1284,19 @@ MKH.tablestate = (function () {
     log(table, '「' + nameOf(code) + '」이(가) 나타났어요.');
   }
 
+  /* 따로 둔 카드를 조사자에게 준다: 자산은 그 조사자의 플레이 영역에, 그 밖의 카드는 손에(12-09 09:22 망령 「조력자 카드는 판에 놓기가 안 먹히는데?」 — 이야기 조력자 등). */
+  function giveAside(table, asideIndex, seatId) {
+    const [code] = table.aside.splice(asideIndex, 1);
+    const seat = table.seats[seatId];
+    const toPlay = (MKH.data.card(code) || {}).type_code === 'asset';
+    if (toPlay) {
+      seat.play.push(playItem(table, code));
+    } else {
+      seat.hand.push(code);
+    }
+    log(table, seat.name + ': 따로 둔 「' + nameOf(code) + '」을(를) ' + (toPlay ? '플레이 영역에 놓았어요.' : '손에 받았어요.'));
+  }
+
   function placeOf(table, uid) {
     return table.places.find((place) => place.uid === uid);
   }
@@ -1690,6 +1703,7 @@ MKH.tablestate = (function () {
   return {
     PHASES,
     seatMod,
+    giveAside,
     dropDrawn,
     setTestKind,
     startTurn,
