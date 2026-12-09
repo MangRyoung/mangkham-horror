@@ -337,6 +337,16 @@ MKH.cardedit = (function () {
     return card ? `<div class="cardedit autoonly" data-card="${escape(code)}">${autoHtml(card, Object.assign({ open: true }, options))}</div>` : '';
   }
 
+  /* 확인 줄에서는 커스텀 카드 번호를 「이름」으로 바꿔 보인다(번호는 외울 수 없는 글자라). */
+  const CUSTOM_CODE = /cc[a-z0-9]{8,}/g;
+
+  function readable(line) {
+    return line.replace(CUSTOM_CODE, (code) => {
+      const card = MKH.store.get('cards', code);
+      return card ? '「' + card.name + '」' : code;
+    });
+  }
+
   function autoCheckHtml(card) {
     const lines = card.auto || [];
     if (!lines.length) {
@@ -345,7 +355,7 @@ MKH.cardedit = (function () {
     return lines
       .map((line) => {
         const result = MKH.auto.check(line, card.type_code === 'scenario');
-        return `<div class="autoline ${result.ok ? 'ok' : 'bad'}"><i>${result.ok ? '✓' : '✕'}</i><code>${escape(line)}</code><span>${escape(result.note)}</span></div>`;
+        return `<div class="autoline ${result.ok ? 'ok' : 'bad'}"><i>${result.ok ? '✓' : '✕'}</i><code>${escape(readable(line))}</code><span>${escape(result.note)}</span></div>`;
       })
       .join('');
   }
