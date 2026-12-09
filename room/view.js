@@ -136,7 +136,7 @@ MKH.tableview = (function () {
     const steps = rules().PHASES.map(stepHtml);
     const helpers = PHASE_HELPERS[table.phase].map(([action, label]) => `<button class="mini" data-do="${action}">${label}</button>`);
     return (
-      `<div class="bpanel phase"><div class="bhead"><b>${escape(table.name)}</b></div>` +
+      `<div class="bpanel phase"><div class="bhead"><b>${escape(table.name)}</b><button class="ghost mini" data-do="tableMenu">탁자 메뉴</button></div>` +
       `<div class="phaseline"><span class="round"><small>라운드</small><b>${table.round}</b></span><div class="steps">${steps.join('')}</div></div>` +
       `<div class="bar">${helpers.join('')}<button data-do="nextPhase">다음 단계</button></div>` +
       `<div class="phasemore">${sidePilesHtml(table)}<div class="phasebtns">${menuButtonsHtml()}</div></div></div>`
@@ -242,7 +242,6 @@ MKH.tableview = (function () {
     ['sheetOpen', '캠페인 기록지'],
     ['seatAddOpen', '조사자 · 그림'],
     ['finishOpen', '시나리오 끝내기'],
-    ['tableMenu', '탁자 메뉴'],
   ];
   const HANGUL = /[가-힣]/;
 
@@ -274,7 +273,8 @@ MKH.tableview = (function () {
   }
 
   /* 12-09 09:23 망령 (라운드 칸) 「여기 아래 빈칸 많은데 따로 둔 카드랑 기록지 이런 건 저기로 보내버리고」 · 09:24 「승점 더미는 … 따로 둔 더미 옆에다 … 라운드 쪽에」:
-     라운드 · 단계 칸의 아래쪽에 두 더미(따로 둔 카드 · 승점 더미)와 자주 여는 단추(기록지 · 조사자 · 끝내기 · 탁자 메뉴)를 둔다. */
+     라운드 · 단계 칸의 아래쪽에 두 더미(따로 둔 카드 · 승점 더미)와 자주 여는 단추(기록지 · 조사자 · 끝내기)를 둔다.
+     09:27 「글자 안 잘리게 한 줄씩 배치하자. 탁자 메뉴는 오른쪽 위로」: 단추는 한 줄에 하나씩, 탁자 메뉴는 칸 머리 오른쪽. */
   function menuButtonsHtml() {
     return REFERENCE_BUTTONS.map(([action, label]) => `<button class="ghost mini" data-do="${action}">${label}</button>`).join('');
   }
