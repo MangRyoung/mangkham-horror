@@ -1247,7 +1247,7 @@ MKH.tablestate = (function () {
     }
   }
 
-  /* 그 단추가 대상을 골라야 하면 후보 [[id, 딱지]], 아니면 null. 적 = 같은 장소의 적, 치유 = 같은 장소의 조사자가 받은 피해 · 공포(0 인 것은 빼고). */
+  /* 그 단추가 대상을 골라야 하면 후보 [{ id, enemy(uid) } | { id, seat, take, count }], 아니면 null(대상 창 — dialogs.js targetHtml 이 그림과 함께 보여 준다). 적 = 같은 장소의 적, 치유 = 같은 장소의 조사자가 받은 피해 · 공포(0 인 것은 빼고). */
   function buttonTargets(table, seat, item, index) {
     const button = MKH.auto.buttons(item.code)[index];
     const effect = button.effects.find((other) => other.target);
@@ -1255,16 +1255,14 @@ MKH.tablestate = (function () {
       return null;
     }
     if (effect.target === 'enemy') {
-      return table.enemies
-        .filter((enemy) => seat.at && enemy.at === seat.at)
-        .map((enemy) => [enemy.uid, nameOf(enemy.code) + ' (피해 ' + enemy.damage + ')']);
+      return table.enemies.filter((enemy) => seat.at && enemy.at === seat.at).map((enemy) => ({ id: enemy.uid, enemy: enemy.uid }));
     }
     return standingSeats(table)
       .filter((other) => seat.at && other.at === seat.at)
       .flatMap((other) =>
         effect.kinds
           .filter((kind) => other[kind] > 0)
-          .map((kind) => [other.id + ':' + kind, other.name + ' — ' + TAKE_WORDS[kind] + ' ' + other[kind]]),
+          .map((kind) => ({ id: other.id + ':' + kind, seat: other.id, take: kind, count: Math.min(effect.count, other[kind]) })),
       );
   }
 

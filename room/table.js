@@ -358,8 +358,7 @@ MKH.table = (function () {
       runHandAct(pay, targets[0]);
       return;
     }
-    const names = targets.map((uid) => [uid, cardOf((table().enemies.find((enemy) => enemy.uid === uid) || {}).code).name]);
-    choose(act.label + ' — 누구를?', 'handActTarget', names);
+    openTargets('handActTarget', seat.hand[ui.focus.index], enemyTargets(targets));
   }
 
   function runHandAct(pay, targetUid) {
@@ -431,6 +430,16 @@ MKH.table = (function () {
   }
 
   /* 12-10 00:35 망령 「응 계속 해」(대상 고르기): 카드 단추가 대상을 골라야 하면(「적 피해 1」 · 「치유 …」) 후보를 묻는다 — 하나뿐이어도 누구에게인지 보여 주고 고르게 한다. */
+  /* 12-10 00:44 망령 「대상창은 이미지도 띄워주고 하는 식으로 ui 개선 해야지 ㅋㅋ 기초야 이런건」: 대상 고르기는 글 목록이 아니라 그림 타일 창으로(dialogs.js targetHtml) —
+     쓰는 카드를 위에, 후보(적 카드 그림 · 조사자 초상과 지금 피해 · 공포)를 타일로. 대상을 고르는 곳은 모두 이 창을 쓴다. */
+  function openTargets(action, sourceCode, items) {
+    openDialog('target', { table: table(), action, source: sourceCode, items });
+  }
+
+  function enemyTargets(uids) {
+    return uids.map((uid) => ({ id: uid, enemy: uid }));
+  }
+
   function pressCardButton(index) {
     const targets = rules().buttonTargets(table(), shownSeat(table()), focusItem(table()), index);
     if (!targets) {
@@ -439,7 +448,7 @@ MKH.table = (function () {
       MKH.app.status('고를 대상이 없어요(같은 장소의 적 · 치유할 피해나 공포).');
     } else {
       ui.pendingButton = index;
-      choose('누구에게 쓸까요?', 'cardButtonTarget', targets);
+      openTargets('cardButtonTarget', focusItem(table()).code, targets);
     }
   }
 
@@ -465,8 +474,7 @@ MKH.table = (function () {
       runAct(index, targets[0]);
       return;
     }
-    const names = targets.map((uid) => [uid, cardOf((table().enemies.find((enemy) => enemy.uid === uid) || {}).code).name]);
-    choose(act.label + ' — 누구를?', 'cardActTarget', names);
+    openTargets('cardActTarget', item.code, enemyTargets(targets));
   }
 
   function runAct(index, targetUid) {

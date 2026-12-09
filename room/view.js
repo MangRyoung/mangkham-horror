@@ -542,6 +542,40 @@ MKH.tableview = (function () {
     return `<div class="testkinds swap"><small>쓰는 능력</small>${chips.join('')}<span class="hint">${note}</span></div>`;
   }
 
+  /* 대상 고르기 창의 타일 하나(12-10 00:44 망령 「대상창은 이미지도 띄워주고」). 적: 카드 그림 · 피해 / 체력 · 교전 상대. 조사자: 초상 · 지금 피해 · 공포와 고르면 되는 일. */
+  function meterHtml(label, value, limit, tone) {
+    const width = limit ? Math.min(100, Math.round((value / limit) * 100)) : 0;
+    return `<span class="tmeter ${tone}"><i style="width:${width}%"></i><em>${escape(label)} ${value}${limit ? ' / ' + limit : ''}</em></span>`;
+  }
+
+  function enemyTileHtml(table, action, item) {
+    const enemy = table.enemies.find((other) => other.uid === item.enemy);
+    const card = cardOf(enemy.code);
+    const engaged = table.seats[enemy.engaged];
+    const notes = [engaged ? '교전: ' + engaged.name : '교전 없음', enemy.exhausted ? '소진' : ''].filter(Boolean).join(' · ');
+    return (
+      `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}"><span class="targetart" data-code="${escape(enemy.code)}">${MKH.locmap.sprite(enemy.code)}</span>` +
+      `<b>${escape(card.name)}</b>${meterHtml('피해', enemy.damage, rules().enemyHealth(table, card), 'damage')}<small>${escape(notes)}</small></button>`
+    );
+  }
+
+  const TAKE_LABELS = { damage: '피해', horror: '공포' };
+
+  function seatTileHtml(table, action, item) {
+    const seat = table.seats[item.seat];
+    const does = `${TAKE_LABELS[item.take]} ${seat[item.take]} → ${seat[item.take] - item.count}`;
+    return (
+      `<button class="targettile seat" data-do="${action}" data-id="${escape(item.id)}">${faceHtml(seat, 'big')}<b>${escape(seat.name)}</b>` +
+      meterHtml('피해', seat.damage, rules().seatStat(seat, 'health'), 'damage') +
+      meterHtml('공포', seat.horror, rules().seatStat(seat, 'sanity'), 'horror') +
+      `<small class="targetdoes ${item.take}">${escape(does)}</small></button>`
+    );
+  }
+
+  function targetTileHtml(table, action, item) {
+    return item.enemy ? enemyTileHtml(table, action, item) : seatTileHtml(table, action, item);
+  }
+
   /* 지금 판정에 쓸 수 있는 카드 단추(재능 카드의 「자원 1: +1」)를 판정 띠에서 바로 누르게. 조건(자원)이 모자라면 흐리게. */
   function boostButtonsHtml(table) {
     const buttons = rules()
@@ -1069,6 +1103,7 @@ MKH.tableview = (function () {
     faceHtml,
     topHtml,
     boardHtml,
+    targetTileHtml,
     autoHtml,
     slotsHtml,
     testHtml,
