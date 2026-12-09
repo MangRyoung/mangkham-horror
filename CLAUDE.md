@@ -7,7 +7,7 @@
 
 - 들여쓰기 2칸 · 작은따옴표 · 줄 너비 150 (`.prettierrc.json`). 한 줄에 한 문장, 함수는 한 가지 일만.
 - 카드 그림 칸은 `locmap.sprite` 하나로 그린다. TTS 묶음 시트(7500px)를 통째로 배경에 깔지 않는다 — `js/cardimg.js` 가 시트를 한 번 받아 카드 칸을 잘라 IndexedDB(`mkh-cardimg`)에 넣어 두고 쓴다(판 위는 폭 300 작은 그림, 크게 보기는 `big: true` 원본 크기. 12-09 렉).
-- 같은 일을 하는 코드는 한 벌만: 카드 그리기는 `cardview`, 커스텀 카드 편집은 `cardedit`, 그림 칸은 `ui.imageSlotsHtml`, 덱 규칙은 `deckrules`.
+- 같은 일을 하는 코드는 한 벌만: 카드 그리기는 `cardview`, 커스텀 카드 편집은 `cardedit`, 카드 글 칸(기호 딱지 · 굵게 · 특성 단추 — 저장은 전과 같은 표기)은 `richtext`, 그림 칸은 `ui.imageSlotsHtml`, 덱 규칙은 `deckrules`.
 - **커스텀 카드 제작기**(12-09 14:22 망령 「커스텀 카드 제작기 기능도 추가해둬. 스크립트도 구문으로」): 커스텀 탭의 「카드」 갈래(`js/custom.js`)에서 덱에 넣는 카드(`player: true`)를 만든다. 고치는 칸은 `js/cardedit.js`(전용 카드 · 시나리오 카드와 한 벌), 틀 그림 위에 그리는 것은 `js/cardart.js`(그리는 차례 표 `LAYERS` · 틀 표 `TEMPLATES` · 일러스트 자리 `ART_BOX`). 틀 자료 `data/cardart.json` · `img/cardart/` 는 `python -I tools/build_cardart.py <ArkhamCardEditor templates 폴더>` 가 만든다(손으로 고치지 않는다 — 새 틀은 그 도구의 `TYPES` 에 줄을 더한다). 원본 편집기의 글꼴(한양 · 산돌 · 아캄_AC)은 싣지 않는다 — 공개 글꼴(`cardart.FONTS`)과 `fonts/arkham-icons.woff`(기호 글자 표 `text.GLYPHS`)로 그린다. 덱 목록 · 탁자에 보이는 카드 그림은 **저장하지 않는다** — `cardart.face` 가 보는 자리에서 그려 그 화면의 기억에만 두고 `locmap.sprite` 가 쓴다(12-09 15:10 망령 「용량 문제가 있지 않나」 — Supabase 에는 일러스트만, 그것도 그림 주소를 붙여 넣으면 안 올라간다), 자동화 구문은 문서의 `auto`(본보기 · 확인은 `auto.cardGuide` · `auto.check` — 본보기는 구문 표 줄의 넷째 칸).
 - 글을 읽어 정하는 것은 표 하나로: 기호 `text.ICONS`, 카드 수치 `cardview.STATS` · `ROW_META`, 편집 칸 `cardedit.FIELDS`, 덱 주소 `deckimport.SOURCES`, 받는 범위 `sync.SCOPE`.
 - 결정 주석은 함수(표) 위에 `/* 12-09 망령 「…」: 무엇을 왜 */`. 지우지 않는다.

@@ -2243,8 +2243,14 @@ input.title {
   font-size: 12px;
   font-weight: 700;
 }
+.cepanel > h3 {
+  flex-wrap: wrap;
+  white-space: nowrap;
+}
 .cepanel > h3 .hint {
   font-weight: 400;
+  white-space: normal;
+  flex: 1 1 160px;
 }
 .cepanel .cesec {
   display: grid;
