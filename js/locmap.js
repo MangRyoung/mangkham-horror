@@ -31,17 +31,22 @@ MKH.locmap = (function () {
     );
   }
 
-  /* 커스텀 카드: 편집기가 굳혀 둔 카드 그림(card.face — js/cardedit.js makeFace)이 있으면 그 그림으로. 없으면 빈 글(글 카드로 보인다). */
+  /* 커스텀 카드: 틀이 있는 종류면 그 자리에서 그린 카드 그림(js/cardart.js face — 저장하지 않는다)으로. 아직 그리는 중이면 빈 칸으로 두고 다 그려지면 채워진다.
+     틀이 없는 종류면 빈 글(글 카드로 보인다). */
   function faceSprite(code, name, extra) {
-    const face = (MKH.data.card(code) || {}).face;
-    if (!face) {
+    const card = MKH.data.card(code);
+    if (!card || !card.custom || !MKH.cardart || !MKH.cardart.templateOf(card)) {
       return '';
     }
-    const style = "background-image:url('" + encodeURI(face) + "');background-size:100% 100%";
+    const url = MKH.cardart.face(card);
     return (
-      '<div class="pcard" style="' +
-      escape(style) +
-      '" title="' +
+      '<div class="pcard' +
+      (url ? '' : ' blank') +
+      '" data-face="' +
+      escape(code) +
+      '"' +
+      (url ? ' style="' + escape(MKH.cardart.faceStyle(url)) + '"' : '') +
+      ' title="' +
       escape(name) +
       '">' +
       extra +

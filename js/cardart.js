@@ -368,5 +368,54 @@ MKH.cardart = (function () {
     }
   }
 
-  return { templateOf, paint, dataUrl };
+  /* 12-09 15:10 망령 「그림 저장소란게 DB에 올린다는거야? 그럼 용량 문제가 있지 않나」: 덱 목록 · 탁자에 보이는 커스텀 카드 그림은 저장하지 않는다 —
+     카드 정보로 그 자리에서 그려 이 화면의 기억에만 둔다(카드가 바뀌면 지문이 달라져 다시 그린다). 그리는 동안은 빈 글을 돌려주고,
+     다 그리면 화면의 `data-face="<카드 번호>"` 칸에 그림을 채운다. 틀이 없는 종류 · 꺼낼 수 없는 일러스트면 늘 빈 글(글 카드로 보인다). */
+  const FACE_WIDTH = 500;
+  const faces = new Map();
+
+  /* 카드 그림에 드러나는 칸들의 지문(장수 · 구문 · 올린 때처럼 그림과 무관한 칸은 뺀다). */
+  function stampOf(card) {
+    const text = JSON.stringify(Object.assign({}, card, { at: 0, auto: 0, quantity: 0 }));
+    let hash = 0;
+    for (let at = 0; at < text.length; at += 1) {
+      hash = (hash * 31 + text.charCodeAt(at)) | 0;
+    }
+    return String(hash);
+  }
+
+  function faceStyle(url) {
+    return "background-image:url('" + url + "');background-size:100% 100%";
+  }
+
+  function fillFaces(code, url) {
+    MKH.dom.all('[data-face="' + code + '"]').forEach((element) => {
+      element.style.cssText += ';' + faceStyle(url);
+      element.classList.remove('blank');
+    });
+  }
+
+  function face(card) {
+    if (!card || !templateOf(card)) {
+      return '';
+    }
+    const stamp = stampOf(card);
+    const known = faces.get(card.code);
+    if (known && known.stamp === stamp) {
+      return known.url;
+    }
+    const entry = { stamp, url: '' };
+    faces.set(card.code, entry);
+    dataUrl(card, FACE_WIDTH, 'image/webp')
+      .then((url) => {
+        entry.url = url;
+        if (url && faces.get(card.code) === entry) {
+          fillFaces(card.code, url);
+        }
+      })
+      .catch(() => {});
+    return '';
+  }
+
+  return { templateOf, paint, dataUrl, face, faceStyle };
 })();

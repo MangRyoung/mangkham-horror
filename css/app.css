@@ -2124,11 +2124,16 @@ input.title {
   color: var(--acc);
   vertical-align: 1px;
 }
+.arturl {
+  flex: 1;
+  min-width: 160px;
+}
 .cardface {
-  display: block;
   width: min(100%, 320px);
   margin: 10px auto 4px;
-  border-radius: 12px;
+}
+.cardface .pcname {
+  display: none;
 }
 .srow[class*='f-'] b::before {
   content: '';

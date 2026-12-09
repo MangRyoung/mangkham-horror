@@ -79,18 +79,15 @@ MKH.cardedit = (function () {
   const MAX_LEVEL = 5;
   const MAX_ICONS = 6;
   const SLOT_JOIN = '. ';
-  /* 그림: 일러스트는 긴 변 ART_SIDE 로 줄여 넣고, 덱 목록 · 탁자에 보일 카드 그림(face)은 폭 FACE_WIDTH 의 webp 로 굳혀 둔다. PNG 저장은 폭 PNG_WIDTH. */
+  /* 그림: 일러스트는 긴 변 ART_SIDE 로 줄여 넣는다. PNG 저장은 폭 PNG_WIDTH. 덱 목록 · 탁자에 보일 카드 그림은 저장하지 않고 보는 자리에서 그린다(js/cardart.js face). */
   const ART_SIDE = 720;
-  const FACE_WIDTH = 500;
   const PNG_WIDTH = 1000;
   const PREVIEW_WIDTH = 750;
-  const FACE_WAIT = 1500;
   const FIT_RANGES = [
     ['zoom', '크기', 1, 3, 1],
     ['x', '좌우', -1, 1, 0],
     ['y', '상하', -1, 1, 0],
   ];
-  const faceTimers = new Map();
 
   function blank(type, extra) {
     const card = Object.assign(
@@ -249,7 +246,22 @@ MKH.cardedit = (function () {
     );
   }
 
-  /* 일러스트: 그림 고르기 · 지우기 · 자리 맞추기(크기 · 좌우 · 상하). 틀이 있는 종류에만. */
+  function urlOf(art) {
+    return art && !art.startsWith('data:') ? art : '';
+  }
+
+  /* 12-09 15:10 망령 「용량 문제가 있지 않나」: 일러스트는 그림 주소로도 넣는다(초상 · 스탠딩 칸과 같게) — 주소만 적히고 저장소에는 아무것도 올라가지 않는다. */
+  function setArtUrl(card, url) {
+    if (/^https:\/\//.test(url)) {
+      card.art = url;
+      delete card.artFit;
+    } else if (!url) {
+      delete card.art;
+      delete card.artFit;
+    }
+  }
+
+  /* 일러스트: 그림 고르기 · 주소 붙여넣기 · 지우기 · 자리 맞추기(크기 · 좌우 · 상하). 틀이 있는 종류에만. */
   function artHtml(card) {
     if (!MKH.cardart.templateOf(card)) {
       return '';
@@ -266,7 +278,9 @@ MKH.cardedit = (function () {
       '일러스트',
       `<div class="bar tight"><label class="filebtn">그림 고르기<input type="file" data-cartfile="1" accept="image/*" hidden></label>` +
         (card.art ? '<button class="ghost mini" data-cartclear="1">지우기</button>' : '') +
-        `<input class="illus" data-cf="illustrator" placeholder="그린 이 (Illus.)" value="${escape(card.illustrator || '')}"></div>${controls}`,
+        `<input class="illus" data-cf="illustrator" placeholder="그린 이 (Illus.)" value="${escape(card.illustrator || '')}"></div>` +
+        `<div class="bar tight"><input class="arturl" placeholder="또는 그림 주소 (https://… — 올리지 않고 주소만 적어 둬요)" value="${escape(urlOf(card.art))}" aria-label="일러스트 주소">` +
+        `<button class="ghost mini" data-carturl="1">주소로 넣기</button></div>${controls}`,
     );
   }
 
@@ -306,21 +320,12 @@ MKH.cardedit = (function () {
   function previewHtml(card) {
     const drawn = MKH.cardart.templateOf(card)
       ? `<canvas class="cardcanvas" data-paint="${escape(card.code)}" width="${PREVIEW_WIDTH}" height="${Math.round(PREVIEW_WIDTH * 1.4)}"></canvas>` +
-        `<div class="bar tight"><button class="mini" data-cpng="1">PNG 로 저장</button>${faceNoteHtml(card)}</div>`
+        '<div class="bar tight"><button class="mini" data-cpng="1">PNG 로 저장</button><span class="hint">덱 목록 · 탁자에도 이 그림으로 떠요(저장하지 않고 그 자리에서 그려요).</span></div>'
       : '';
     const textCard = MKH.cardview.render(card, { noArt: true, noFace: true });
     return drawn
       ? `${drawn}<details class="cetext"><summary>글 카드로 보기 <span class="hint">목록 · 크게 보기에 같이 뜨는 글</span></summary>${textCard}</details>`
       : textCard;
-  }
-
-  /* 덱 목록 · 탁자에 보이는 카드 그림(face)의 상태. 제작기 사이트에서는 고칠 때마다 저절로 굳히고, 그림을 올려야 하는 곳(세션 노트)에서는 단추로 굳힌다. */
-  function faceNoteHtml(card) {
-    if (!MKH.store.uploadImage) {
-      return '<span class="hint">덱 목록 · 탁자의 그림은 저절로 바뀌어요.</span>';
-    }
-    const stale = card.faceOf !== stampOf(card);
-    return `<button class="ghost mini" data-cface="1">${card.face ? '탁자용 그림 다시 만들기' : '탁자용 그림 만들기'}</button>${stale && card.face ? '<span class="hint">고친 뒤로 다시 만들지 않았어요.</span>' : ''}`;
   }
 
   function html(code) {
@@ -367,49 +372,8 @@ MKH.cardedit = (function () {
     );
   }
 
-  /* 카드 그림에 드러나는 칸들의 지문 — 굳혀 둔 그림(face)이 지금 카드와 같은지 견준다. */
-  function stampOf(card) {
-    const shown = Object.assign({}, card, { face: '', faceOf: '', at: 0, auto: 0, quantity: 0 });
-    const text = JSON.stringify(shown);
-    let hash = 0;
-    for (let at = 0; at < text.length; at += 1) {
-      hash = (hash * 31 + text.charCodeAt(at)) | 0;
-    }
-    return String(hash);
-  }
-
-  /* 카드 그림을 굳혀 문서에 넣는다(덱 목록 · 탁자가 쓰는 작은 그림). 틀이 없는 종류 · 꺼낼 수 없는 일러스트면 그대로 둔다. */
-  async function makeFace(code) {
-    const card = MKH.store.get('cards', code);
-    if (!card || !MKH.cardart.templateOf(card)) {
-      return;
-    }
-    const stamp = stampOf(card);
-    const drawn = await MKH.cardart.dataUrl(card, FACE_WIDTH, 'image/webp');
-    if (!drawn) {
-      MKH.app.status('카드 그림을 만들지 못했어요(일러스트를 다시 골라 보세요).');
-      return;
-    }
-    card.face = await MKH.ui.keepImage(drawn, 'cardface');
-    card.faceOf = stamp;
-    MKH.store.put('cards', card);
-  }
-
-  /* 고친 뒤 잠깐 손을 멈추면 카드 그림을 다시 굳힌다 — 그림을 올려야 하는 곳(세션 노트)에서는 단추로만. */
-  function faceLater(code) {
-    if (MKH.store.uploadImage) {
-      return;
-    }
-    clearTimeout(faceTimers.get(code));
-    faceTimers.set(
-      code,
-      setTimeout(() => makeFace(code).catch((error) => MKH.app.status(error.message)), FACE_WAIT),
-    );
-  }
-
   function save(card) {
     MKH.store.put('cards', card);
-    faceLater(card.code);
   }
 
   /* 미리 보기만 새로(글 칸을 적는 중 — 칸을 다시 그리면 커서가 날아간다). */
@@ -576,19 +540,14 @@ MKH.cardedit = (function () {
       savePng(card).catch((error) => MKH.app.status(error.message));
       return true;
     }
-    if (data.cface) {
-      makeFace(card.code).then(
-        () => redraw(box),
-        (error) => MKH.app.status(error.message),
-      );
-      return true;
-    }
     if (data.cset) {
       SETTERS[data.cset](card, data.value);
     } else if (data.cfaction) {
       card.faction_code = data.cfaction;
     } else if (data.cstep) {
       stepSkill(card, data.cstep, Number(data.by));
+    } else if (data.carturl) {
+      setArtUrl(card, box.querySelector('.arturl').value.trim());
     } else if (data.cartclear) {
       delete card.art;
       delete card.artFit;
