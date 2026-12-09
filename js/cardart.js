@@ -55,7 +55,8 @@ MKH.cardart = (function () {
     investigator_parallel_back: [0, 0, 500, 575],
   };
   /* 틀마다 다른 그리기: flavorFirst(읽을거리가 효과 글 위) · side(「주요사건 1a」의 끝 글자) · vertical(이름을 세로로 — 주요사건/목적 뒷면) ·
-     tokens(참조 카드: 토큰 그림 옆에 그 줄) · artOver(일러스트를 틀 위에, 잘리지 않게 — 조사자 앞면) · level(난이도 글). */
+     tokens(참조 카드: 토큰 그림 옆에 그 줄) · artOver(일러스트를 틀 위에, 잘리지 않게 — 조사자 앞면) ·
+     late(윗줄 덮개보다 나중에 그릴 묶음 — 조사자 앞면의 체력 · 정신력: 덮개가 책장 아래쪽까지 덮는다) · noFlavor(읽을거리를 이 면에 안 그린다 — 조사자의 배경 이야기는 뒷면). */
   const STYLE = {
     agenda: { flavorFirst: true, side: 'a' },
     act: { flavorFirst: true, side: 'a' },
@@ -63,8 +64,8 @@ MKH.cardart = (function () {
     act_back: { side: 'b', vertical: true },
     story: { flavorFirst: true },
     scenario: { tokens: true },
-    investigator: { artOver: true },
-    investigator_parallel: { artOver: true },
+    investigator: { artOver: true, noFlavor: true, late: ['health', 'sanity'] },
+    investigator_parallel: { artOver: true, noFlavor: true, late: ['health', 'sanity'] },
   };
   const LEVEL_WORDS = ['쉬움 / 보통', '어려움 / 전문가'];
   const TOKEN_LINE = /^\[(skull|cultist|tablet|elder_thing)\]\s*:?\s*(.*)$/;
@@ -241,8 +242,9 @@ MKH.cardart = (function () {
     return group ? group[ownerOf(card)] || group.neutral : null;
   }
 
-  function placements(card, template) {
-    return LAYERS.flatMap(([name, keysOf]) => {
+  /* 틀 위에 놓는 그림들(차례대로). only 를 주면 그 묶음만, skip 을 주면 그 묶음을 빼고. */
+  function placements(card, template, { only, skip } = {}) {
+    return LAYERS.filter(([name]) => (!only || only.includes(name)) && !(skip || []).includes(name)).flatMap(([name, keysOf]) => {
       const group = template.groups[name];
       return group
         ? keysOf(card, group)
@@ -589,7 +591,7 @@ MKH.cardart = (function () {
     if (style.tokens) {
       drawTokens(context, card, template);
     } else {
-      drawBox(context, card, template.body, style.flavorFirst);
+      drawBox(context, style.noFlavor ? Object.assign({}, card, { flavor: '' }) : card, template.body, style.flavorFirst);
     }
     drawStory(context, card, template.body);
     drawLine(context, card.victory ? '승점 ' + card.victory + '점.' : '', centered(texts.victory), FONTS.body, true, false, 300);
@@ -646,8 +648,9 @@ MKH.cardart = (function () {
     const template = (await ready()).types[name];
     const shown = sideOf(card, back);
     const style = STYLE[name] || {};
-    const placed = placements(shown, template);
-    const above = [overlayOf(shown, template)].concat(symbolPlacements(shown, template)).filter(Boolean);
+    const placed = placements(shown, template, { skip: style.late });
+    const late = style.late ? placements(shown, template, { only: style.late }) : [];
+    const above = [overlayOf(shown, template)].concat(symbolPlacements(shown, template), late).filter(Boolean);
     const source = artOf(card);
     const load = (spots) => Promise.all(spots.map(([file]) => picture(MKH.config.base + 'img/cardart/' + file, false)));
     const [frames, covers, art] = await Promise.all([
