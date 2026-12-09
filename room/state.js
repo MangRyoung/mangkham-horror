@@ -638,13 +638,13 @@ MKH.tablestate = (function () {
 
   /* 장소 없애기: 판에 놓인 그 장소를 게임에서 뺀다(조사자 · 적은 판 밖으로). */
   /* 조사자 이동: 모든 조사자를 그 장소로 옮긴다(행동을 쓰지 않는다 — 주요목적이 넘어가며 옮기는 것). 그 장소가 판에 없으면 그대로. */
-  /* 12-10 망령 「다른 시나리오도 테스트」: 차원 너머의 보이지 않는 존재는 던위치 마을이 두 판(02242 · 02243) 중 하나로 깔려서
-     적힌 번호로는 시작 장소를 못 찾았다 — 같은 이름(영어 이름 · 부제)의 다른 판이면 같은 장소로 본다(돌아온 판의 장소도). */
+  /* 12-10 망령 「다른 시나리오도 테스트」: 차원 너머의 보이지 않는 존재는 던위치 마을이 두 판(02242 · 02243) 중 하나로 깔리고,
+     돌아온 판은 장소가 부제 붙은 새 번호(마을 광장 51033)로 바뀌어 적힌 번호로는 시작 장소를 못 찾았다 —
+     적힌 번호가 판에 없으면 같은 영어 이름의 장소가 판에 꼭 하나일 때만 거기로 본다(stepSeatsTo). */
   function sameLocation(left, right) {
     const one = MKH.data.card(left) || {};
     const other = MKH.data.card(right) || {};
-    const name = (card) => (card.name_en || card.name || '') + '|' + (card.subname || '');
-    return Boolean(one.name) && name(one) === name(other);
+    return Boolean(one.name_en) && one.name_en === other.name_en;
   }
 
   /* 12-10 망령 「다른 시나리오도 테스트」: 163개를 펴 보니 시작 장소가 적히지 않은 시나리오가 많았다 —
@@ -660,7 +660,8 @@ MKH.tablestate = (function () {
 
   /* 12-10 미스캐토닉 박물관 2인 시험: 박물관 입구에 세웠는데 공개 전이라 단서가 없었다(회합의 서재도 같았다) — 조사자가 선 장소는 공개한다(규칙). */
   function stepSeatsTo(table, step) {
-    const place = table.places.find((item) => item.code === step.code) || table.places.find((item) => sameLocation(item.code, step.code));
+    const namesakes = table.places.filter((item) => sameLocation(item.code, step.code));
+    const place = table.places.find((item) => item.code === step.code) || (namesakes.length === 1 ? namesakes[0] : null);
     if (!place) {
       return;
     }
