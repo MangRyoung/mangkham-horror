@@ -385,6 +385,17 @@ MKH.scenario = (function () {
     MKH.store.put('scenarios', scenario.doc);
   }
 
+  /* 12-09 시험: 시나리오 이름을 바꿔도 참조 카드는 「새 시나리오」로 남아 탁자 크게 보기에 그 이름이 떴다.
+     참조 카드 이름이 시나리오 이름과 같으면(따로 고치지 않았으면) 같이 바꾼다. */
+  function renameReference(scenario, name) {
+    scenario.own
+      .filter((card) => card.type_code === 'scenario' && card.name === scenario.doc.name)
+      .forEach((card) => {
+        card.name = name;
+        MKH.store.put('cards', card);
+      });
+  }
+
   /* 새 카드에 미리 넣는 값(종류별). 이야기 자산은 중립 자산 틀로 그려진다. */
   const NEW_CARD = {
     act: (count) => ({ stage: count + 1 }),
@@ -479,6 +490,7 @@ MKH.scenario = (function () {
       scenario.doc[target.dataset.note] = target.value;
       saveDoc(scenario);
     } else if (scenario && target.id === 'scenName') {
+      renameReference(scenario, target.value);
       scenario.doc.name = target.value;
       saveDoc(scenario);
       root().querySelector('.srow.on b').textContent = target.value;
