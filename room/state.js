@@ -2085,12 +2085,39 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.');
   }
 
-  /* 장소에 부착한 카드 한 장을 조사자의 플레이 영역으로 가져온다(리타 챈들러처럼 장소에 놓였다가 조사자가 맡는 이야기 자산). */
-  function takeAttached(table, seat, place, index) {
+  /* 장소에 부착한 카드 한 장을 조사자의 플레이 영역(zone 'play') · 위협 영역('threat')으로 가져온다(리타 챈들러 · 먼로 경사처럼 장소에 놓였다가 조사자가 맡는 이야기 자산). */
+  function takeAttached(table, seat, place, index, zone = 'play') {
     const [item] = (place.attach || []).splice(index, 1);
+    if (!item) {
+      return;
+    }
     const code = item.code || item;
-    seat.play.push(playItem(table, code));
-    log(table, seat.name + ': 「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 플레이 영역으로 가져왔어요.');
+    seat[zone].push(zone === 'play' ? playItem(table, code) : { uid: nextUid(table), code, exhausted: false, tokens: 0 });
+    log(table, seat.name + ': 「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) ' + ZONE_WORDS[zone] + '으로 가져왔어요.');
+  }
+
+  const ZONE_WORDS = { play: '플레이 영역', threat: '위협 영역' };
+
+  /* 12-10 08:44 망령 「장소에 부착된 인물이나 자산 … 플레이 보드나 승점 더미로 드래그 해서 옮길 수 있거나 클릭 후 나오는 메뉴에서 보낼 수 있어야지」:
+     부착한 카드 한 장을 승점 더미(where 'victory') · 버린 더미('discard' — 주인이 있으면 그 조사자의, 아니면 조우) · 다른 장소(where = 장소 uid)로. */
+  function moveAttached(table, place, index, where) {
+    const [item] = (place.attach || []).splice(index, 1);
+    if (!item) {
+      return;
+    }
+    const code = item.code || item;
+    const owner = table.seats[item.owner];
+    const other = placeOf(table, where);
+    if (where === 'victory') {
+      table.victory.push(code);
+      log(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 승점 더미에 놓았어요.');
+    } else if (other) {
+      other.attach = (other.attach || []).concat(item);
+      log(table, '「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에서 「' + nameOf(other.code) + '」(으)로 옮겼어요.');
+    } else {
+      (owner ? owner.discard : table.enc.discard).push(code);
+      log(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 버렸어요.');
+    }
   }
 
   /* 장소에 부착한 카드를 모두 뗀다: 조사자의 카드는 그 조사자의 버린 더미로, 조우 카드는 조우 버린 더미로. */
@@ -2856,6 +2883,7 @@ MKH.tablestate = (function () {
     playAct,
     turnActions,
     attachToPlace,
+    moveAttached,
     takeAttached,
     retreat,
     shownTo,

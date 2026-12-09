@@ -3120,3 +3120,22 @@ img.gi {
   border-color: var(--gold);
   font-size: 11px;
 }
+
+/* 시나리오 더미(단서 추적 · 장소 …)는 라운드 · 단계 칸 안의 빈 자리에(12-10 08:45 망령 「여기 아래쪽 빈 공간에 배치 시키자」). */
+.phasepiles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.phasepiles > small {
+  color: var(--gold);
+  font-size: 12px;
+}
+.phasepiles .piles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  --cw: 62px;
+}

@@ -157,6 +157,7 @@ MKH.tableview = (function () {
       `<div class="bpanel phase"><div class="bhead"><b>${escape(table.name)}</b><button class="ghost mini" data-do="tableMenu">탁자 메뉴</button></div>` +
       `<div class="phaseline"><span class="round"><small>라운드</small><b>${table.round}</b></span><div class="steps">${steps.join('')}</div></div>` +
       `<div class="bar">${helpers.join('')}<button data-do="nextPhase">다음 단계</button></div>` +
+      pilesHtml(table) +
       `<div class="phasemore">${sidePilesHtml(table)}<div class="phasebtns">${menuButtonsHtml()}</div></div></div>`
     );
   }
@@ -185,14 +186,15 @@ MKH.tableview = (function () {
     );
   }
 
-  /* 시나리오가 따로 쌓아 둔 더미들(지하묘지 덱 · 사교도 덱 …). 누르면 뽑기 · 섞기 · 보기를 고른다. 더미가 없으면 칸도 없다. */
+  /* 시나리오가 따로 쌓아 둔 더미들(지하묘지 덱 · 사교도 덱 …). 누르면 뽑기 · 섞기 · 보기를 고른다. 더미가 없으면 칸도 없다.
+     12-10 08:45 망령 「더미가 저 자리를 밀어내면 조우덱 부분이 가독성이 엉망이 되니까」 · 「여기 아래쪽 빈 공간에 배치 시키자」: 라운드 · 단계 칸의 빈 자리(단계 단추와 아래 두 더미 사이)에. */
   function pilesHtml(table) {
     const piles = (table.piles || []).filter((pile) => pile.codes.length);
     if (!piles.length) {
       return '';
     }
     const backs = piles.map((pile) => backHtml(pile.name.replace(/_/g, ' '), pile.codes.length, 'pileMenu', pile.name)).join('');
-    return `<div class="bpanel"><div class="bhead"><b>더미</b></div><div class="piles">${backs}</div></div>`;
+    return `<div class="phasepiles"><small>시나리오 더미</small><div class="piles">${backs}</div></div>`;
   }
 
   /* 시나리오가 둔 수치 칸들(깊이 · 경보 단계 …). 없으면 칸도 없다. */
@@ -298,7 +300,7 @@ MKH.tableview = (function () {
     return (
       '<div class="sidepiles">' +
       backHtml('따로 둔 카드', table.aside.length, 'asideOpen') +
-      backHtml('승점 더미', table.victory.length, 'victoryOpen') +
+      `<span class="victorydrop" data-drop="victory" title="승점 더미 — 장소에 부착한 카드를 끌어 놓으면 승점 더미로">${backHtml('승점 더미', table.victory.length, 'victoryOpen')}</span>` +
       '</div>'
     );
   }
@@ -306,7 +308,7 @@ MKH.tableview = (function () {
   function topHtml(table, { bagOpen = false } = {}) {
     return (
       `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}${referenceHtml(table)}</div>` +
-      `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${pilesHtml(table)}${countersHtml(table)}${helpersHtml(table)}${bagHtml(table, bagOpen)}</div></section>`
+      `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${countersHtml(table)}${helpersHtml(table)}${bagHtml(table, bagOpen)}</div></section>`
     );
   }
 
@@ -394,7 +396,7 @@ MKH.tableview = (function () {
       `<div class="toks">${tokens}</div>` +
       `<div class="standees${here.length > 2 ? ' crowd' : ''}">${here.map((seat) => standeeHtml(table, seat)).join('')}</div>` +
       `<div class="foes" data-drag="enemy" style="--step:${foeStep(foes.length)}px">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>` +
-      `<div class="attached">${(place.attach || []).map((item) => cardHtml(item.code || item)).join('')}</div>`
+      `<div class="attached" data-drag="attached">${(place.attach || []).map((item, index) => cardHtml(item.code || item, { action: 'attachedOpen', id: place.uid + ':' + index })).join('')}</div>`
     );
   }
 
@@ -1229,6 +1231,7 @@ MKH.tableview = (function () {
     sidewaysHtml,
     tokenChip,
     cardHtml,
+    backHtml,
     counter,
     glyph,
     skillIcon,

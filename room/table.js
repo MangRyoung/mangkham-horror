@@ -239,6 +239,40 @@ MKH.table = (function () {
       : [];
   }
 
+  /* 12-10 08:44 망령 「장소에 부착된 인물이나 자산 … 클릭 후 나오는 메뉴에서 보낼 수 있어야지」: 부착한 카드를 누르면 그 카드 창 — 누구의 플레이 · 위협 영역으로, 승점 더미 · 다른 장소 · 버리기. */
+  function openAttached(id) {
+    const [uid, index] = id.split(':');
+    const place = rules().placeOf(table(), uid);
+    const item = place && (place.attach || [])[Number(index)];
+    if (!item) {
+      return;
+    }
+    const code = item.code || item;
+    const owner = table().seats[item.owner];
+    ui.focus = { reopen: () => openAttached(id), uid, attached: Number(index) };
+    openDialog('sheet', {
+      title: cardOf(code).name,
+      code,
+      note:
+        '「' +
+        cardOf(place.code).name +
+        '」에 부착한 카드' +
+        (owner ? ' — ' + owner.name + '의 카드' : '') +
+        '. 판에서 조사자 매트 · 승점 더미 · 다른 장소로 끌어 놓아도 돼요.',
+      primary: rules()
+        .seatList(table())
+        .map((seat) => ['attachedTake', seat.name + '의 플레이 영역으로', { id: seat.id, primary: true }]),
+      secondary: rules()
+        .seatList(table())
+        .map((seat) => ['attachedThreat', seat.name + '의 위협 영역으로', { id: seat.id }])
+        .concat([
+          ['attachedMoveOpen', '다른 장소로'],
+          ['attachedVictory', '승점 더미로'],
+          ['attachedDiscard', owner ? owner.name + '의 버린 더미로' : '조우 버린 더미로'],
+        ]),
+    });
+  }
+
   function openPlace(uid) {
     const place = rules().placeOf(table(), uid);
     const card = cardOf(place.code);
@@ -902,11 +936,38 @@ MKH.table = (function () {
   const EXPLORE_PILE = '탐사';
 
   /* 더미 창의 동작: 고른 것 → 하는 일. */
+  function pileLabel(name) {
+    return name.replace(/_/g, ' ');
+  }
+
+  /* 12-10 08:45 망령 「이거 ui 보강 안되있고」: 시나리오 더미 창 — 글 목록 대신 카드 창 꼴(왼쪽 더미 뒷면 · 장수, 오른쪽 큰 단추 · 작은 단추). */
+  function openPileMenu(name) {
+    const pile = (table().piles || []).find((item) => item.name === name);
+    if (!pile) {
+      return;
+    }
+    ui.focus = { pile: name, reopen: () => openPileMenu(name) };
+    openDialog('sheet', {
+      title: '더미 「' + pileLabel(name) + '」',
+      code: '',
+      art: view().backHtml(pileLabel(name), pile.codes.length, 'dialogClose'),
+      stats: [['남은 카드', pile.codes.length + '장']],
+      note: '시나리오가 따로 쌓아 둔 더미예요. 뒷면이라 무엇이 있는지는 들여다보기로만 봐요.',
+      primary: [['pileDo', '맨 위 카드 뽑기', { id: 'draw', primary: true }]].concat(
+        name === EXPLORE_PILE ? [['pileDo', '탐사 — 이어진 장소나 재앙이 나올 때까지 (행동 1)', { id: 'explore', primary: true }]] : [],
+      ),
+      secondary: [
+        ['pileDo', '섞기', { id: 'shuffle' }],
+        ['pileDo', '들여다보기 (맨 위부터)', { id: 'look' }],
+      ],
+    });
+  }
+
   const PILE_DOES = {
     draw: drawPile,
     explore: (name) => drawPile(name, 'explorePile'),
     shuffle: (name) => change((next) => rules().shufflePile(next, name)),
-    look: (name) => openPile('더미 「' + name + '」 (맨 위부터)', table().piles.find((pile) => pile.name === name).codes),
+    look: (name) => openPile('더미 「' + pileLabel(name) + '」 (맨 위부터)', table().piles.find((pile) => pile.name === name).codes),
   };
 
   /* 12-09 09:09 망령 「살펴보기는 덱 맨 위에서 X 장을 보고 ~ 같은 식이 많으니」: 덱 살펴보기에서 고르는 장수(카드 효과에 흔한 수). 덱보다 많은 수는 빼고 「덱 전체」를 덧붙인다. */
@@ -1035,15 +1096,7 @@ MKH.table = (function () {
     },
     sceneButton: (data) => change((next) => pressSceneButton(next, Number(data.id))),
     tableCounter: (data) => change((next) => (next.counters[Number(data.id)].value += Number(data.by))),
-    pileMenu: (data) => {
-      ui.focus = { pile: data.id };
-      choose('더미 「' + data.id + '」', 'pileDo', [
-        ['draw', '맨 위 카드 뽑기'],
-        ...(data.id === EXPLORE_PILE ? [['explore', '탐사 — 이어진 장소나 재앙이 나올 때까지 (행동 1)']] : []),
-        ['shuffle', '섞기'],
-        ['look', '들여다보기'],
-      ]);
-    },
+    pileMenu: (data) => openPileMenu(data.id),
     pileDo: (data) => PILE_DOES[data.id](ui.focus.pile),
     encounterMenu: () =>
       choose('조우 덱', 'encounterDo', [
@@ -1104,6 +1157,22 @@ MKH.table = (function () {
     placeDetach: () => change((next) => rules().detachPlace(next, focusPlace(next))),
     placeResign: () => changeActor((seat, next) => rules().resignSeat(next, seat)),
     placeTake: (data) => changeActor((seat, next) => rules().takeAttached(next, seat, focusPlace(next), Number(data.id))),
+    attachedOpen: (data) => openAttached(data.id),
+    attachedTake: (data) => change((next) => rules().takeAttached(next, next.seats[data.id], focusPlace(next), ui.focus.attached)),
+    attachedThreat: (data) => change((next) => rules().takeAttached(next, next.seats[data.id], focusPlace(next), ui.focus.attached, 'threat')),
+    attachedVictory: () => change((next) => rules().moveAttached(next, focusPlace(next), ui.focus.attached, 'victory')),
+    attachedDiscard: () => change((next) => rules().moveAttached(next, focusPlace(next), ui.focus.attached, 'discard')),
+    attachedMoveOpen: () =>
+      openTargets(
+        'attachedMove',
+        '',
+        placeTargets(table()).filter((target) => target.id !== ui.focus.uid),
+        {
+          title: '어느 장소로?',
+          hint: '이 카드를 옮겨 붙일 장소를 눌러 주세요.',
+        },
+      ),
+    attachedMove: (data) => change((next) => rules().moveAttached(next, focusPlace(next), ui.focus.attached, data.id)),
     placeUnder: () => change((next) => rules().revealUnder(next, focusPlace(next))),
     slot: (data) => {
       const done = ui.pick.done;
@@ -1452,6 +1521,16 @@ MKH.table = (function () {
        적은 뽑을 때 이미 판에 나와 있으므로 줄에서 치우기만 한다. */
     'hand>place': (index, placeUid) => changeSeat((seat, next) => rules().attachToPlace(next, seat, 'hand', index, placeUid)),
     'zone>place': (id, placeUid) => changeSeat((seat, next) => rules().attachToPlace(next, seat, ...id.split(':'), placeUid)),
+    /* 12-10 08:44 망령: 장소에 부착한 카드(id 「장소:차례」) → 보고 있는 조사자의 플레이 · 위협 영역 · 승점 더미 · 다른 장소. */
+    'attached>play': (id) => changeSeat((seat, next) => rules().takeAttached(next, seat, ...attachedRef(next, id))),
+    'attached>threat': (id) => changeSeat((seat, next) => rules().takeAttached(next, seat, ...attachedRef(next, id), 'threat')),
+    'attached>victory': (id) => change((next) => rules().moveAttached(next, ...attachedRef(next, id), 'victory')),
+    'attached>encdiscard': (id) => change((next) => rules().moveAttached(next, ...attachedRef(next, id), 'discard')),
+    'attached>place': (id, placeUid) => {
+      if (id.split(':')[0] !== placeUid) {
+        change((next) => rules().moveAttached(next, ...attachedRef(next, id), placeUid));
+      }
+    },
     'shown>place': (index, placeUid) => change((next) => rules().shownTo(next, index, 'place', placeUid)),
     'shown>hand': (index) => changeSeat((seat, next) => rules().shownTo(next, index, 'hand', seat.id)),
     'shown>threat': (index) => changeSeat((seat, next) => rules().shownTo(next, index, 'threat', seat.id)),
@@ -1469,6 +1548,12 @@ MKH.table = (function () {
       }
     },
   };
+
+  /* 부착한 카드의 끌기 id(「장소 uid:차례」) → [장소, 차례]. */
+  function attachedRef(next, id) {
+    const [uid, index] = id.split(':');
+    return [rules().placeOf(next, uid), Number(index)];
+  }
 
   /* 끈 것의 id 가 차례 번호인 종류(손 · 공개한 조우 카드). */
   const NUMBERED_DRAGS = ['hand', 'shown'];
