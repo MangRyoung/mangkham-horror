@@ -1228,6 +1228,7 @@ MKH.tablestate = (function () {
   }
 
   const CARD_EFFECTS = {
+    testMod: (table, seat, item, effect) => (table.test.mod += effect.by),
     discover: effectDiscover,
     doom: effectDoom,
     test: effectTest,
@@ -1288,6 +1289,8 @@ MKH.tablestate = (function () {
       return effect.more ? left > right : left >= right;
     },
     needReady: (table, card) => !card.exhausted,
+    needResources: (table, card, effect, seat) => seat.resources >= effect.count,
+    needTest: (table, card, effect, seat) => Boolean(table.test && table.test.seat === seat.id && table.test.skill === effect.skill),
   };
 
   /* 카드의 단추를 누른다. item 이 없으면 조사자 카드의 단추. 「(라운드 1회)」 단추는 누른 것을 자리에 적어 두고 정비 때 지운다. */
@@ -1300,7 +1303,7 @@ MKH.tablestate = (function () {
       log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 이번 라운드에 이미 썼어요.');
       return;
     }
-    const unmet = button.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, card, effect));
+    const unmet = button.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, card, effect, seat));
     if (unmet.length) {
       log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 지금 쓸 수 없어요(조건이 안 맞아요).');
       return;
@@ -1350,7 +1353,7 @@ MKH.tablestate = (function () {
 
   function pressAct(table, seat, item, index, targetUid) {
     const act = MKH.auto.acts(item.code)[index];
-    const unmet = act.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, item, effect));
+    const unmet = act.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, item, effect, seat));
     if (unmet.length) {
       log(table, seat.name + ': 「' + nameOf(item.code) + '」 — ' + act.label + '은(는) 지금 쓸 수 없어요(조건이 안 맞아요).');
       return;
@@ -1398,6 +1401,28 @@ MKH.tablestate = (function () {
       log(table, seat.name + ': 「' + nameOf(test.source) + '」 — 판정에 실패해 ' + TAKE_WORDS[rule.take] + ' ' + count + '.');
     });
     test.failTaken = true;
+  }
+
+  /* 12-10 00:22 망령 「플레이어 카드 중에선 자동화 할 거 있는지 봐봐」: 지금 판정에 쓸 수 있는 카드 단추들(조건에 「필요 판정 …」이 있는 단추 — 재능 카드).
+     판정하는 조사자의 플레이 영역에서 찾아 [{ id('play:uid'), index, name, label, ready(지금 누를 수 있나) }]. 판정 띠가 바로 누르게 보여 준다. */
+  function testButtons(table) {
+    const seat = table.test && table.seats[table.test.seat];
+    if (!seat) {
+      return [];
+    }
+    return seat.play.flatMap((item) =>
+      MKH.auto
+        .buttons(item.code)
+        .map((button, index) => ({ button, index }))
+        .filter(({ button }) => button.effects.some((effect) => effect.op === 'needTest' && NEEDS.needTest(table, item, effect, seat)))
+        .map(({ button, index }) => ({
+          id: 'play:' + item.uid,
+          index,
+          name: nameOf(item.code),
+          label: button.label,
+          ready: button.effects.every((effect) => !NEEDS[effect.op] || NEEDS[effect.op](table, item, effect, seat)),
+        })),
+    );
   }
 
   /* ── 다시 뽑기(구문 「다시 뽑기: …」): 판정에서 뽑은 토큰을 무르고 새로 뽑는다 ── */
@@ -2455,6 +2480,7 @@ MKH.tablestate = (function () {
     PHASES,
     seatMod,
     revealShown,
+    testButtons,
     trackUndo,
     undoAuto,
     dismissUndo,

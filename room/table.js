@@ -714,6 +714,11 @@ MKH.table = (function () {
     return rules().zoneItem(shownSeat(next), ui.focus.zone, ui.focus.uid);
   }
 
+  function itemOfSeat(seat, id) {
+    const [zone, uid] = id.split(':');
+    return rules().zoneItem(seat, zone, uid);
+  }
+
   /* 플레이 · 위협 영역의 카드 하나. id = '영역:uid' (카드 위 단추와 동작 창이 같은 꼴로 알린다). */
   function itemOf(next, id) {
     const [zone, uid] = id.split(':');
@@ -1054,6 +1059,8 @@ MKH.table = (function () {
     cardSealUse: (data) => changeSeat((seat, next) => rules().useSealed(next, seat, focusItem(next), Number(data.id))),
     cardButton: (data) => changeSeat((seat, next) => rules().pressButton(next, seat, focusItem(next), Number(data.id))),
     cardAct: (data) => pressAct(Number(data.id)),
+    bandButton: (data) =>
+      change((next) => rules().pressButton(next, next.seats[next.test.seat], itemOfSeat(next.seats[next.test.seat], data.id), Number(data.by))),
     undoAuto: () => change((next) => says().line('되돌림', '자동 처리 — ' + rules().undoAuto(next).join(' / '))),
     undoDismiss: () => change((next) => rules().dismissUndo(next)),
     autoToggle: () => {

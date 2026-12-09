@@ -558,6 +558,22 @@ def whole_text_line(card, text, kind, head, table):
     return ([head + '; '.join(parts)], plain != text) if parts else ([], False)
 
 
+TALENT_LINE = re.compile(r'^\[fast\] Spend (\d) resources?: You get \+(\d) \[(willpower|intellect|combat|agility)\] for this skill test\.$')
+
+
+def talent_lines(card, text):
+    """재능 자산의 「[fast] 자원 N: 이 판정에 +M」 → 판정 띠에 뜨는 단추."""
+    if card.get('type_code') != 'asset':
+        return []
+    out = []
+    for line in text.split('\n'):
+        found = TALENT_LINE.match(line)
+        if found:
+            cost, plus, skill = found.group(1), found.group(2), SKILL_WORDS[found.group(3)]
+            out.append('단추 %s +%s (자원 %s): 필요 판정 %s; 필요 자원 %s; 자원 -%s; 판정 보정 +%s' % (skill, plus, cost, skill, cost, cost, plus))
+    return out
+
+
 def lines_from_text(card):
     text = english_text(card)
     out, conditional = [], False
@@ -570,6 +586,7 @@ def lines_from_text(card):
             out.append(made[0])
             conditional = conditional or made[1]
     out += keyword_lines(card, text)
+    out += talent_lines(card, text)
     for kind, head, table in (('skill', '올리면: ', COMMIT_SENTENCES), ('event', '내면: ', PLAY_SENTENCES)):
         made, loose = whole_text_line(card, text, kind, head, table)
         out += made
@@ -584,7 +601,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('올리면: ',), ('내면: ',))
+TEXT_KINDS = (('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('올리면: ',), ('내면: ',), ('단추 ',))
 
 
 def merge_text_lines(out):

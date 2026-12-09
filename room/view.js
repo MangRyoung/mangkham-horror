@@ -542,6 +542,17 @@ MKH.tableview = (function () {
     return `<div class="testkinds swap"><small>쓰는 능력</small>${chips.join('')}<span class="hint">${note}</span></div>`;
   }
 
+  /* 지금 판정에 쓸 수 있는 카드 단추(재능 카드의 「자원 1: +1」)를 판정 띠에서 바로 누르게. 조건(자원)이 모자라면 흐리게. */
+  function boostButtonsHtml(table) {
+    const buttons = rules()
+      .testButtons(table)
+      .map(
+        (item) =>
+          `<button class="ghost mini" data-do="bandButton" data-id="${escape(item.id)}" data-by="${item.index}"${item.ready ? '' : ' disabled'}>${escape(item.name)} — ${escape(item.label)}</button>`,
+      );
+    return buttons.length ? `<div class="bar boosts"><small>카드 능력</small>${buttons.join('')}</div>` : '';
+  }
+
   /* 늘 붙는 수치(구문 「능력치: …」 — 돋보기 · 순찰 경찰)가 판정 능력치에 들어 있으면 그 몫을 작게 적는다. */
   function cardBonusNote(result) {
     if (!result.fromCards) {
@@ -581,6 +592,7 @@ MKH.tableview = (function () {
       redrawButtons(table) +
       outcomeButtons(table, result) +
       '</div>' +
+      boostButtonsHtml(table) +
       (result.unknown ? '<p class="hint">글에서 숫자를 못 읽은 토큰이 있어요. 「보정」으로 맞춰 주세요.</p>' : '') +
       tokenNotes(table) +
       '<p class="hint">손의 카드를 누르거나 여기로 끌어 오면 판정에 올라가요. 한 번 더 누르면 내려와요.</p></section>'

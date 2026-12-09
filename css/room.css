@@ -2886,3 +2886,9 @@ img.gi {
   border-color: #8a8f98;
   color: #cfd3da;
 }
+
+/* 12-10 00:22 판정 띠의 카드 능력 단추 줄(재능 카드) */
+.rtest .boosts {
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
