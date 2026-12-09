@@ -94,11 +94,19 @@ MKH.sheetver = (function () {
     const investigator = MKH.data.card(version.investigator);
     const who = investigator && current && investigator.code !== current ? ' · ' + escape(investigator.name) : '';
     const when = new Date(version.at);
+    const id = escape(version.id);
+    const buttons = version.isNow
+      ? '<em class="tag">지금</em>'
+      : '<button class="mini" data-verload="' +
+        id +
+        '">불러오기</button><button class="ghost mini" data-verover="' +
+        id +
+        '" title="지금 구성으로 이 판을 덮어써요">덮어쓰기</button>';
     return (
       '<li class="verrow' +
       (version.isNow ? ' now' : '') +
-      '"><input class="vername" data-vername="' +
-      escape(version.id) +
+      '"><div class="vermain"><input class="vername" data-vername="' +
+      id +
       '" value="' +
       escape(version.name) +
       '" aria-label="판 이름"><span class="vermeta">덱 ' +
@@ -110,14 +118,11 @@ MKH.sheetver = (function () {
       (when.getMonth() + 1) +
       '/' +
       when.getDate() +
-      '</span>' +
-      (version.isNow ? '<em class="tag">지금</em>' : '<button class="mini" data-verload="' + escape(version.id) + '">불러오기</button>') +
-      '<button class="ghost mini" data-verover="' +
-      escape(version.id) +
-      '" title="지금 구성으로 이 판을 덮어써요">덮어쓰기</button>' +
+      '</span></div><div class="verbtns">' +
+      buttons +
       '<button class="ghost mini" data-verdrop="' +
-      escape(version.id) +
-      '" aria-label="이 판 지우기">지우기</button></li>'
+      id +
+      '" aria-label="이 판 지우기" title="이 판 지우기">✕</button></div></li>'
     );
   }
 
@@ -136,9 +141,7 @@ MKH.sheetver = (function () {
       (opened ? ' open' : '') +
       '><summary>' +
       head +
-      '</summary><div class="bar"><input id="verName" placeholder="판 이름 — 비우면 「' +
-      escape(defaultName(sheet)) +
-      '」" aria-label="새 판 이름"><button data-versave="1">지금 구성을 판으로 저장</button></div>' +
+      '</summary><div class="bar"><input id="verName" placeholder="새 판 이름 (비우면 경험치 · 날짜)" aria-label="새 판 이름"><button data-versave="1">지금 구성 저장</button></div>' +
       (rows.length
         ? '<ul class="verlist">' + rows.join('') + '</ul>'
         : '<p class="hint">조사자 · 덱 · 경험치 · 외상 · 금기 적용을 판 하나로 남겨요. 불러오면 지금 시트가 그 판으로 바뀌고, 지금 구성이 어느 판에도 없으면 「' +

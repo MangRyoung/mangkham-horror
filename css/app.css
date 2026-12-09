@@ -1567,19 +1567,24 @@ input.title {
 .verrow {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 8px;
   padding: 4px 8px;
   border-radius: 8px;
-  border: 1px solid transparent;
+  border: 1px solid var(--line);
 }
 .verrow.now {
   border-color: var(--acc);
   background: var(--acc-soft);
 }
+.vermain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
 .verrow .vername {
-  flex: 1 1 140px;
-  min-width: 120px;
+  width: 100%;
+  padding: 2px 4px;
   border-color: transparent;
   background: transparent;
   font-weight: 600;
@@ -1591,7 +1596,13 @@ input.title {
 .vermeta {
   color: var(--sub);
   font-size: 12px;
-  flex: 1 1 150px;
+  padding-left: 4px;
+}
+.verbtns {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex: none;
 }
 .hero {
   display: flex;
