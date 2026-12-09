@@ -48,11 +48,31 @@ MKH.roomlog = (function () {
   /* 카드가 나오는 줄(조우 · 카드 내기 · 카드 사용 · 격파): items = [{ code, name, who, note }] */
   /* 12-09 09:11 망령 「로그 꼬라지 왜 이래 효과는 왜 안 내보내고」: 카드 줄에 그 카드의 특성, 적이면 수치, 그리고 효과 글(한국어 글이나 팀 번역이 있을 때)을 같이 적는다.
      한국어 글이 없는 조우 카드는 그림을 크게 두어 그림에서 읽게 한다(누르면 더 크게). */
+  /* 12-09 09:56 망령 「이것도 좀 꾸며봐 … 아이콘도 멀쩡하게 다 잘 있는데 왜 굳이 이렇게 적어놓는 거야」: 적의 수치는 글 대신 기호 딱지로 —
+     전투 · 회피는 능력 기호(기호 글꼴), 체력 · 피해 · 공포는 TTS 토큰 그림. [종류, 기호(글꼴 글자 또는 그림 이름), 값] */
+  const SKILL_LETTERS = { combat: 'c', agility: 'a' };
+
+  function statChip(kind, label, value) {
+    const url = MKH.auto.assets()[kind];
+    const icon = SKILL_LETTERS[kind] ? `<i class="mkl-ai s-${kind}">${SKILL_LETTERS[kind]}</i>` : url ? `<img src="${escape(url)}" alt="">` : '';
+    return `<span class="mkl-stat k-${kind}" title="${escape(label)}">${icon}<b>${escape(value == null ? '—' : value)}</b></span>`;
+  }
+
   function enemyLine(card) {
-    const show = (value) => (value == null ? '—' : value);
-    return card.type_code === 'enemy'
-      ? `<span class="mkl-stats">전투 ${show(card.enemy_fight)} · 체력 ${show(card.health)} · 회피 ${show(card.enemy_evade)} · 피해 ${card.enemy_damage || 0} · 공포 ${card.enemy_horror || 0}</span>`
-      : '';
+    if (card.type_code !== 'enemy') {
+      return '';
+    }
+    const attack =
+      (card.enemy_damage ? statChip('damage', '공격 — 피해', card.enemy_damage) : '') +
+      (card.enemy_horror ? statChip('horror', '공격 — 공포', card.enemy_horror) : '');
+    return (
+      '<span class="mkl-stats">' +
+      statChip('combat', '전투', card.enemy_fight) +
+      `<span class="mkl-stat k-health" title="체력"><small>체력</small><b>${escape(card.health == null ? '—' : card.health)}</b></span>` +
+      statChip('agility', '회피', card.enemy_evade) +
+      (attack ? `<span class="mkl-attack"><small>공격</small>${attack}</span>` : '') +
+      '</span>'
+    );
   }
 
   function effectHtml(code) {

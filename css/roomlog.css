@@ -250,3 +250,48 @@ html[data-lt] .mkl {
 html[data-lt] .mkl :is(img, [style*='url(']) {
   filter: none !important;
 }
+/* 적 수치 딱지(전투 · 체력 · 회피 · 공격). */
+.mkl-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+.mkl-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(217, 184, 106, 0.4);
+  color: #fff;
+  font-size: 13px;
+}
+.mkl-stat img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+.mkl-ai {
+  font-family: 'ArkhamIcons';
+  font-style: normal;
+  font-size: 15px;
+  line-height: 1;
+}
+.mkl-ai.s-combat {
+  color: #ef7c85;
+}
+.mkl-ai.s-agility {
+  color: #84d596;
+}
+.mkl-stat.k-health {
+  border-color: #c2434b;
+}
+.mkl-attack {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+}
