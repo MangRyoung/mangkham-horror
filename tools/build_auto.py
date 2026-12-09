@@ -398,10 +398,11 @@ STAT_PART = re.compile(r'^([+-]\d) (?:\[(willpower|intellect|combat|agility)\]|(
 STAT_LINE = re.compile(r'^You get (.+?)(?: while (investigating|attacking|evading))?\.$')
 EXTRA_ACTION = 'You may take an additional action during your turn.'
 ACT_LINE = re.compile(r'^\[action\](?: (Spend 1 \w+|Exhaust [^:]+|Discard [^:]+))?: <b>(Fight|Investigate|Evade)\.</b> ?(.*)$')
+# 「Exhaust X and spend 1 ammo」처럼 비용이 둘인 것은 읽지 않는다(하나만 치르는 단추가 되면 틀린다 — 12-10 순찰 경찰 2레벨에서 찾음).
 COST_LINES = (
     (re.compile(r'^Spend 1 (\w+)$'), lambda found: ['필요 토큰 > 0', '토큰 -1'], lambda found: found.group(1)),
-    (re.compile(r'^Exhaust '), lambda found: ['필요 준비됨', '소진'], lambda found: '소진'),
-    (re.compile(r'^Discard '), lambda found: ['이 카드 버리기'], lambda found: '버림'),
+    (re.compile(r'^Exhaust (?!.* and )'), lambda found: ['필요 준비됨', '소진'], lambda found: '소진'),
+    (re.compile(r'^Discard (?!.* and )'), lambda found: ['이 카드 버리기'], lambda found: '버림'),
 )
 COST_NAMES = {'ammo': '탄약', 'charge': '충전', 'charges': '충전', 'supply': '보급품', 'supplies': '보급품', 'secret': '비밀', 'secrets': '비밀'}
 # 행동 능력의 문장 하나 → 그 행동 줄에 더할 것들. 끝의 「(if …, instead)」 같은 괄호 조건은 떼고 기본 값만 읽는다(참고 줄을 단다).
@@ -574,6 +575,42 @@ def talent_lines(card, text):
     return out
 
 
+# 12-10 00:35 망령 「응 계속 해」: 대상을 고르는 자산 능력 — 「[action|fast] <비용>: Deal N damage to an enemy at your location.」 · 「… Heal N … from an investigator at your location.」
+TARGET_LINE = re.compile(r'^\[(action|fast)\](?: (Spend 1 \w+|Exhaust [^:,]+|Discard [^:,]+))?: (.+)$')
+TARGET_EFFECTS = (
+    (re.compile(r'^Deal (\d) damage to an enemy at your location\.(?: This action does not provoke attacks of opportunity\.)?$'),
+     lambda found: ('적에게 피해 ' + found.group(1), '적 피해 ' + found.group(1))),
+    (re.compile(r'^Heal (\d) (damage|horror) from an investigator at your location\.$'),
+     lambda found: (TAKE_WORDS[found.group(2)] + ' ' + found.group(1) + ' 치유', '치유 ' + TAKE_WORDS[found.group(2)] + ' ' + found.group(1))),
+    (re.compile(r'^Heal (\d) damage or horror from an investigator at your location\.$'),
+     lambda found: ('피해나 공포 ' + found.group(1) + ' 치유', '치유 피해|공포 ' + found.group(1))),
+)
+
+
+def target_lines(card, text):
+    if card.get('type_code') != 'asset':
+        return [], False
+    out, loose = [], False
+    for line in text.split('\n'):
+        found = TARGET_LINE.match(line)
+        if not found:
+            continue
+        plain = PARENS.sub('', found.group(3))
+        made = next((build(hit) for pattern, build in TARGET_EFFECTS for hit in [pattern.match(plain)] if hit), None)
+        cost, note = [], ''
+        for pattern, build, name in COST_LINES:
+            matched = pattern.match(found.group(2) or '')
+            if matched:
+                cost, note = build(matched), name(matched)
+        if not made or (found.group(2) and not cost):
+            continue
+        action = ['행동 -1'] if found.group(1) == 'action' else []
+        label = made[0] + (' (' + COST_NAMES.get(note, note) + ')' if note else '')
+        out.append('단추 ' + label + ': ' + '; '.join(cost + action + [made[1]]))
+        loose = loose or plain != found.group(3)
+    return out, loose
+
+
 def lines_from_text(card):
     text = english_text(card)
     out, conditional = [], False
@@ -587,6 +624,9 @@ def lines_from_text(card):
             conditional = conditional or made[1]
     out += keyword_lines(card, text)
     out += talent_lines(card, text)
+    targeted, loose = target_lines(card, text)
+    out += targeted
+    conditional = conditional or loose
     for kind, head, table in (('skill', '올리면: ', COMMIT_SENTENCES), ('event', '내면: ', PLAY_SENTENCES)):
         made, loose = whole_text_line(card, text, kind, head, table)
         out += made

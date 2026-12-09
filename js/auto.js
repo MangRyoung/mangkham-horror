@@ -24,6 +24,14 @@ MKH.auto = (function () {
       (found) => ({ skill: SKILL_KEYS[found[1]] }),
       ['내가 그 능력으로 판정 중일 때만', '필요 판정 의지'],
     ],
+    /* 12-10 00:35 망령 「응 계속 해」(대상 고르기): 대상을 골라야 하는 일 — 누르면 탁자가 후보(같은 장소의 적 · 조사자)를 묻는다. */
+    [/^적 피해 (\d+)$/, 'hitEnemy', (found) => ({ count: Number(found[1]), target: 'enemy' }), ['같은 장소의 적 하나에게 피해', '적 피해 1']],
+    [
+      /^치유 (피해|공포|피해\|공포) (\d+)$/,
+      'heal',
+      (found) => ({ kinds: found[1].split('|').map((word) => TAKE_KEYS[word]), count: Number(found[2]), target: 'heal' }),
+      ['같은 장소의 조사자 하나를 치유', '치유 피해|공포 1'],
+    ],
     [/^판정 보정 ([+-]\d+)$/, 'testMod', (found) => ({ by: Number(found[1]) }), ['지금 판정의 보정', '판정 보정 +1']],
     [/^주머니 \+(\S+)$/, 'bagAdd', (found) => ({ token: found[1] }), ['주머니에 토큰 넣기', '주머니 +bless']],
     [/^주머니 -(\S+)$/, 'bagRemove', (found) => ({ token: found[1] }), ['주머니에서 토큰 빼기', '주머니 -curse']],

@@ -1227,7 +1227,50 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': 단서 ' + found + '개를 발견했어요.');
   }
 
+  /* 12-10 00:35 망령 「응 계속 해」: 대상을 고르는 일(구문 「적 피해 1」 · 「치유 피해|공포 1」). 고른 대상은 누르는 동안 table.target 에 있다.
+     적은 uid, 치유는 「자리:damage」 · 「자리:horror」. */
+  function effectHitEnemy(table, seat, item, effect) {
+    const enemy = table.enemies.find((other) => other.uid === table.target);
+    if (enemy) {
+      enemy.damage += effect.count;
+      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + effect.count + '.');
+      defeatIfDead(table, enemy);
+    }
+  }
+
+  function effectHeal(table, seat, item, effect) {
+    const [seatId, kind] = String(table.target || '').split(':');
+    const healed = table.seats[seatId];
+    if (healed && effect.kinds.includes(kind)) {
+      healed[kind] = Math.max(0, healed[kind] - effect.count);
+      log(table, seat.name + ': ' + healed.name + '의 ' + TAKE_WORDS[kind] + ' ' + effect.count + '을(를) 치유했어요.');
+    }
+  }
+
+  /* 그 단추가 대상을 골라야 하면 후보 [[id, 딱지]], 아니면 null. 적 = 같은 장소의 적, 치유 = 같은 장소의 조사자가 받은 피해 · 공포(0 인 것은 빼고). */
+  function buttonTargets(table, seat, item, index) {
+    const button = MKH.auto.buttons(item.code)[index];
+    const effect = button.effects.find((other) => other.target);
+    if (!effect) {
+      return null;
+    }
+    if (effect.target === 'enemy') {
+      return table.enemies
+        .filter((enemy) => seat.at && enemy.at === seat.at)
+        .map((enemy) => [enemy.uid, nameOf(enemy.code) + ' (피해 ' + enemy.damage + ')']);
+    }
+    return standingSeats(table)
+      .filter((other) => seat.at && other.at === seat.at)
+      .flatMap((other) =>
+        effect.kinds
+          .filter((kind) => other[kind] > 0)
+          .map((kind) => [other.id + ':' + kind, other.name + ' — ' + TAKE_WORDS[kind] + ' ' + other[kind]]),
+      );
+  }
+
   const CARD_EFFECTS = {
+    hitEnemy: effectHitEnemy,
+    heal: effectHeal,
     testMod: (table, seat, item, effect) => (table.test.mod += effect.by),
     discover: effectDiscover,
     doom: effectDoom,
@@ -1294,7 +1337,7 @@ MKH.tablestate = (function () {
   };
 
   /* 카드의 단추를 누른다. item 이 없으면 조사자 카드의 단추. 「(라운드 1회)」 단추는 누른 것을 자리에 적어 두고 정비 때 지운다. */
-  function pressButton(table, seat, item, index) {
+  function pressButton(table, seat, item, index, target = '') {
     const card = item || { code: seat.code };
     const button = MKH.auto.buttons(card.code)[index];
     const key = card.code + ':' + index;
@@ -1308,14 +1351,20 @@ MKH.tablestate = (function () {
       log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 지금 쓸 수 없어요(조건이 안 맞아요).');
       return;
     }
+    if (button.effects.some((effect) => effect.target) && !target) {
+      log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 대상을 골라야 해요.');
+      return;
+    }
     seat.pressed.push(key);
     log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '.');
+    table.target = target;
     runEffects(
       table,
       seat,
       card,
       button.effects.filter((effect) => !NEEDS[effect.op]),
     );
+    delete table.target;
   }
 
   /* ── 폭로(구문 「폭로: …」): 재앙을 뽑자마자 그 조사자에게 하는 일 ──
@@ -2480,6 +2529,7 @@ MKH.tablestate = (function () {
     PHASES,
     seatMod,
     revealShown,
+    buttonTargets,
     testButtons,
     trackUndo,
     undoAuto,

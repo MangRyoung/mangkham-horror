@@ -396,6 +396,26 @@ MKH.table = (function () {
     });
   }
 
+  /* 12-10 00:35 망령 「응 계속 해」(대상 고르기): 카드 단추가 대상을 골라야 하면(「적 피해 1」 · 「치유 …」) 후보를 묻는다 — 하나뿐이어도 누구에게인지 보여 주고 고르게 한다. */
+  function pressCardButton(index) {
+    const targets = rules().buttonTargets(table(), shownSeat(table()), focusItem(table()), index);
+    if (!targets) {
+      runCardButton(index, '');
+    } else if (!targets.length) {
+      MKH.app.status('고를 대상이 없어요(같은 장소의 적 · 치유할 피해나 공포).');
+    } else {
+      ui.pendingButton = index;
+      choose('누구에게 쓸까요?', 'cardButtonTarget', targets);
+    }
+  }
+
+  function runCardButton(index, target) {
+    changeSeat((seat, next) => rules().pressButton(next, seat, focusItem(next), index, target));
+    if (target) {
+      dialogs().close();
+    }
+  }
+
   /* 12-09 23:00 망령 「무기/주문 공격」: 카드의 행동 능력(구문 「행동 …」) — 대상이 여럿이면 고르고, 하나면 바로 판정을 연다. */
   function pressAct(index) {
     const seat = shownSeat(table());
@@ -1057,7 +1077,8 @@ MKH.table = (function () {
     },
     cardSeal: (data) => changeSeat((seat, next) => rules().sealToken(next, seat, focusItem(next), data.id)),
     cardSealUse: (data) => changeSeat((seat, next) => rules().useSealed(next, seat, focusItem(next), Number(data.id))),
-    cardButton: (data) => changeSeat((seat, next) => rules().pressButton(next, seat, focusItem(next), Number(data.id))),
+    cardButton: (data) => pressCardButton(Number(data.id)),
+    cardButtonTarget: (data) => runCardButton(ui.pendingButton, data.id),
     cardAct: (data) => pressAct(Number(data.id)),
     bandButton: (data) =>
       change((next) => rules().pressButton(next, next.seats[next.test.seat], itemOfSeat(next.seats[next.test.seat], data.id), Number(data.by))),
