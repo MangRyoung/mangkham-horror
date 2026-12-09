@@ -20,6 +20,10 @@ MKH.text = (function () {
     bless: '축복',
     curse: '저주',
     frost: '서리',
+    blood: '피',
+    day: '낮',
+    night: '밤',
+    codex: '코덱스',
     per_investigator: '조사자당',
     guardian: '수호자',
     seeker: '탐구자',
@@ -58,8 +62,11 @@ MKH.text = (function () {
     });
   }
 
+  /* 12-09: 표에 없는 기호 중 상형문자(tdc_rune_x)는 「룬 X」로 — 본문에 영어 열쇠 글이 그대로 뜨지 않게. */
   function icon(code) {
-    return '<span class="ic ic-' + code + '">' + (ICONS[code] || code) + '</span>';
+    const rune = RUNE_MARK.exec(code);
+    const label = ICONS[code] || (rune ? '룬 ' + rune[1].toUpperCase() : code);
+    return '<span class="ic ic-' + code + '">' + label + '</span>';
   }
 
   /* 카드 이름 끝의 표기를 화면 글로: 「고대 보관소 [tdc_rune_n]」 → 「고대 보관소 (룬 N)」, 「혼종 가재 [day]」 → 「혼종 가재 (낮)」.
