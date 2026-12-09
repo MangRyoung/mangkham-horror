@@ -17,6 +17,7 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KEYS = ['text', 'back_text']
 NAME_KEYS = ['name', 'subname', 'back_name', 'traits']
+META_KEY = '@meta'
 
 
 def load(path):
@@ -26,6 +27,15 @@ def load(path):
 
 def twin_key(card):
     return (card.get('name_en') or card.get('name'), card.get('text'), card.get('back_text'))
+
+
+def write_meta(tables):
+    """조우 세트 · 확장 이름처럼 카드가 아닌 이름(name_manual.json 의 「@meta」 — 표 이름 → 번호 → 한국어 이름)은 data/kometa.json 에 따로 적는다.
+    카드 DB 를 열 때 바로 쓰는 작은 파일이다(kotext.json 은 조우 카드를 열 때만 읽는다)."""
+    path = os.path.join(ROOT, 'data', 'kometa.json')
+    with open(path, 'w', encoding='utf-8') as handle:
+        json.dump(tables, handle, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    print(path, sum(len(table) for table in tables.values()), '개')
 
 
 def merge(out, manual, keys, cards, by_code):
@@ -42,6 +52,7 @@ def main():
     cards = load(os.path.join(ROOT, 'data', 'encounter.json'))
     by_code = {card['code']: card for card in cards}
     names = load(os.path.join(ROOT, 'tools', 'name_manual.json'))
+    write_meta(names.pop(META_KEY, {}))
     out = {}
     merge(out, manual, KEYS, cards, by_code)
     merge(out, names, NAME_KEYS, cards, by_code)

@@ -50,8 +50,22 @@ MKH.data = (function () {
     return state.sced;
   }
 
+  /* 12-09 21:39 「시험해봐」 탁자에서 찾음: 조우 세트 · 확장 이름도 영어뿐인 것이 있다(83 · 8개) — data/kometa.json(tools/name_manual.json 의 「@meta」)으로 덮는다. */
+  function applyKoreanMeta(meta, kometa) {
+    Object.entries(kometa).forEach(([table, names]) => {
+      Object.entries(names).forEach(([code, name]) => {
+        const row = meta[table] && meta[table][code];
+        if (row && hasEnglish(row.name)) {
+          row.name_en = row.name_en || row.name;
+          row.name = name;
+        }
+      });
+    });
+  }
+
   async function loadBase() {
-    const [meta, player] = await Promise.all([fetchJson('meta'), fetchJson('player'), loadSced()]);
+    const [meta, player, , kometa] = await Promise.all([fetchJson('meta'), fetchJson('player'), loadSced(), fetchJson('kometa').catch(() => ({}))]);
+    applyKoreanMeta(meta, kometa);
     state.meta = meta;
     state.player = player;
     index(player);
