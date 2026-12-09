@@ -2921,10 +2921,11 @@ img.gi {
   gap: 6px;
   width: 174px;
   padding: 10px;
-  background: linear-gradient(180deg, #2a241c, #1b1814);
+  /* 탁자의 기본 단추 색(금색 — :not 이 길게 붙은 규칙)이 이기지 않게 !important */
+  background: linear-gradient(180deg, #2a241c, #1b1814) !important;
   border: 1px solid #6b5c3a;
   border-radius: 12px;
-  color: #efe6d0;
+  color: #efe6d0 !important;
   cursor: pointer;
   transition:
     transform 0.12s,
@@ -2994,15 +2995,15 @@ img.gi {
   border-radius: 8px;
   border: 1px solid transparent;
   font-weight: 600;
-  color: #fff;
+  color: #fff !important;
   cursor: pointer;
 }
 .roomdialog .targetdoes.damage {
-  background: #8f3a3c;
+  background: #8f3a3c !important;
   border-color: #d98587;
 }
 .roomdialog .targetdoes.horror {
-  background: #3d5aa0;
+  background: #3d5aa0 !important;
   border-color: #9db4ea;
 }
 .roomdialog .targetdoes:hover {
