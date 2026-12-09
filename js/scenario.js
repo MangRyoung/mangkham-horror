@@ -337,7 +337,9 @@ MKH.scenario = (function () {
     if (!card) {
       return '';
     }
-    return scenario.custom && card.custom ? MKH.cardedit.html(card.code, { codes: codeChips(scenario), noAuto: card.type_code === 'scenario' }) : MKH.cardview.render(card);
+    return scenario.custom && card.custom
+      ? MKH.cardedit.html(card.code, { codes: codeChips(scenario), noAuto: card.type_code === 'scenario' })
+      : MKH.cardview.render(card);
   }
 
   function detailHtml() {
