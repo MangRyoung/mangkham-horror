@@ -271,7 +271,7 @@ MKH.auto = (function () {
   }
 
   /* 이 카드에 얹는 토큰의 종류 이름(구문 「사용: 탄약 4」의 「탄약」). 구문이 없으면 빈 글. TTS 자료에 영어로 적힌 종류는 표 USE_WORDS 로 옮긴다. */
-  const USE_WORDS = { Universal: '토큰' };
+  const USE_WORDS = { Universal: '토큰', Horror: '공포', Damage: '피해', Doom: '파멸', Key: '열쇠' };
 
   function usesLabel(code) {
     const [use] = effects('cards', code, 'uses');
