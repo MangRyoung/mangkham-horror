@@ -452,10 +452,23 @@ MKH.tableview = (function () {
     return place ? cardOf(place.code).name : enemy ? cardOf(enemy.code).name : '';
   }
 
+  /* 12-09 「회합」 2인 시험: 움켜쥐는 손(「실패한 만큼 피해」)처럼 모자란 만큼 받는 재앙이 많다 — 실패하면 모자란 수만큼 피해 · 공포를 받는 단추. */
+  function shortfallButtons(table, result) {
+    const short = rules().shortfall(table);
+    if (!result.drawn || result.success || !short) {
+      return '';
+    }
+    return (
+      `<span class="hint">모자란 만큼: ${short}</span>` +
+      `<button class="ghost" data-do="outcome" data-id="failDamage">피해 ${short} 받기</button>` +
+      `<button class="ghost" data-do="outcome" data-id="failHorror">공포 ${short} 받기</button>`
+    );
+  }
+
   function outcomeButtons(table, result) {
     const kind = table.test.kind;
     if (!result.drawn || !result.success) {
-      return '';
+      return shortfallButtons(table, result);
     }
     const amount = table.test.amount || 1;
     const offers = { investigate: ['clue', '단서 ' + amount + ' 발견'], fight: ['hit', '피해 ' + amount], evade: ['evade', '회피 처리'] };

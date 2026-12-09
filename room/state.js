@@ -1834,7 +1834,24 @@ MKH.tablestate = (function () {
       enemy.exhausted = true;
       enemy.engaged = '';
       log(table, seat.name + ': 「' + nameOf(enemy.code) + '」을(를) 회피했어요(소진 · 교전 해제).');
+    } else if (SHORTFALL_TAKES[outcome]) {
+      const [field, word] = SHORTFALL_TAKES[outcome];
+      const short = shortfall(table);
+      seat[field] += short;
+      log(table, seat.name + ': 판정에 ' + short + ' 모자라 ' + word + ' ' + short + '을(를) 받았어요.');
     }
+  }
+
+  /* 실패했을 때 모자란 만큼 받는 것: 마무리 이름 → [자리 칸, 이름]. */
+  const SHORTFALL_TAKES = { failDamage: ['damage', '피해'], failHorror: ['horror', '공포'] };
+
+  /* 판정에 모자란 수(성공했거나 아직 안 뽑았으면 0). 자동 실패는 합을 0 으로 친다. */
+  function shortfall(table) {
+    const result = testResult(table);
+    if (!result.drawn || result.success) {
+      return 0;
+    }
+    return Math.max(0, table.test.difficulty - (result.fail ? 0 : result.total));
   }
 
   /* 판정을 끝낸다: 올린 카드는 버린 더미로, 토큰은 주머니로. */
@@ -1984,6 +2001,7 @@ MKH.tablestate = (function () {
     startTest,
     toggleCommit,
     testResult,
+    shortfall,
     applyOutcome,
     endTest,
     enemyAttacks,
