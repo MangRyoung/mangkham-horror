@@ -10,7 +10,7 @@ MKH.table = (function () {
   const root = () => MKH.dom.byId('roomTable');
   const cardOf = (code) => MKH.data.card(code) || { name: code, code };
   /* 이 브라우저에서만 쓰는 화면 상태: 매트를 보고 있는 자리 · 빈 칸을 고르는 중인 일 · 창이 다루는 대상. */
-  const ui = { shown: '', pick: null, focus: null, opened: false, pay: {}, placePick: null };
+  const ui = { shown: '', pick: null, focus: null, opened: false, drawnPick: -1, pay: {}, placePick: null };
 
   function table() {
     return host().table();
@@ -129,7 +129,7 @@ MKH.table = (function () {
     root().innerHTML =
       view().topHtml(current) +
       view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick)) +
-      view().testHtml(current) +
+      view().testHtml(current, ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1) +
       view().seatsHtml(current, seat ? seat.id : '') +
       view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
       view().logHtml(current) +
@@ -767,13 +767,14 @@ MKH.table = (function () {
     enemyAttacks: () => change((next) => rules().enemyAttacks(next) || says().lastLog('적 단계', next)),
     tokenDraw: () => change(drawToken),
     drawnToken: (data) => {
-      ui.focus = { index: Number(data.id) };
-      choose('뽑은 토큰 — ' + view().tokenLabel(table().drawn[Number(data.id)]), 'drawnDo', [
-        ['drop', '이 토큰 취소 — 주머니로 돌려놓기'],
-        ['only', '이 토큰만 남기기 — 나머지는 주머니로'],
-      ]);
+      ui.drawnPick = ui.drawnPick === Number(data.id) ? -1 : Number(data.id);
+      show();
     },
-    drawnDo: (data) => change((next) => rules().dropDrawn(next, ui.focus.index, data.id === 'only')),
+    drawnDo: (data) => {
+      const index = ui.drawnPick;
+      ui.drawnPick = -1;
+      change((next) => rules().dropDrawn(next, index, data.id === 'only'));
+    },
     tokenReturn: () => change((next) => rules().returnTokens(next)),
     bagMenu: () => openDialog('bag', { table: table() }),
     bagChange: (data) => {

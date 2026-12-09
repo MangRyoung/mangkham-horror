@@ -2632,3 +2632,18 @@ img.gi {
   font-size: 0.85em;
   color: var(--sub);
 }
+.drawnpick.on {
+  outline: 3px solid var(--gold);
+  box-shadow: 0 0 10px rgba(217, 184, 106, 0.8);
+}
+.drawnchoice {
+  display: inline-flex;
+  gap: 6px;
+}
+/* 주요사건 · 주요목적의 단추 넷은 두 줄 두 칸으로. */
+.tpanel.agenda .tinfo > .bar,
+.tpanel.act .tinfo > .bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}

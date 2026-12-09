@@ -58,8 +58,18 @@ MKH.tableview = (function () {
   }
 
   /* 방금 뽑은 토큰(몇 번째로 뽑았는지가 움직임 열쇠 — 새로 뽑은 것만 돈다). */
-  function drawnChip(token, index) {
-    return `<button class="drawnpick" data-do="drawnToken" data-id="${index}" title="이 토큰을 무르거나 이것만 남기기">${tokenChip(token, 'token:' + index + ':' + token)}</button>`;
+  /* 판정 띠의 뽑은 토큰: 누르면 고른 표시가 되고 바로 옆에 「취소」 · 「이 토큰만 선택」 단추가 뜬다(창을 띄우지 않는다 —
+     12-09 09:52 망령 「이 토큰만 남기기가 아니라 이 토큰만 선택하기고 … 굳이 창 새로 띄워야 돼? … 판정 내에서 고르는 버튼 나오게」). picked = 고른 토큰의 차례(없으면 −1). */
+  function drawnChip(token, index, picked = -1) {
+    const chip = tokenChip(token, 'token:' + index + ':' + token);
+    return `<button class="drawnpick${index === picked ? ' on' : ''}" data-do="drawnToken" data-id="${index}" title="눌러서 고르기">${chip}</button>`;
+  }
+
+  function drawnChoiceHtml(picked) {
+    return picked < 0
+      ? ''
+      : '<span class="drawnchoice"><button class="ghost mini" data-do="drawnDo" data-id="drop">이 토큰 취소</button>' +
+          '<button class="ghost mini" data-do="drawnDo" data-id="only">이 토큰만 선택</button></span>';
   }
 
   /* 카드 한 장(그림). 눌리면 data-do 동작. tilt = 소진해서 눕힌 카드, lift = 판정에 올린 카드. */
@@ -218,7 +228,7 @@ MKH.tableview = (function () {
 
   function bagHtml(table) {
     const drawn = table.drawn.length
-      ? `<div class="drawnline"><small>뽑은 토큰</small>${table.drawn.map(drawnChip).join('')}<button class="ghost mini" data-do="tokenReturn">돌려놓기</button></div>`
+      ? `<div class="drawnline"><small>뽑은 토큰</small>${table.drawn.map((token) => tokenChip(token)).join('')}<button class="ghost mini" data-do="tokenReturn">돌려놓기</button></div>`
       : '';
     return (
       `<div class="bpanel bag"><div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b>` +
@@ -461,7 +471,7 @@ MKH.tableview = (function () {
     return `<div class="testkinds"><small>판정 종류</small>${chips.join('')}<span class="hint">전투 · 회피는 적 카드를 눌러 시작해요.</span></div>`;
   }
 
-  function testHtml(table) {
+  function testHtml(table, picked = -1) {
     const test = table.test;
     if (!test) {
       return '';
@@ -486,7 +496,7 @@ MKH.tableview = (function () {
       counter('testDifficulty', test.difficulty, '난이도') +
       verdict +
       '</div>' +
-      `<div class="bar"><button data-do="tokenDraw">토큰 뽑기</button>${result.drawn ? '' : `<span class="odds" title="주머니의 토큰 하나하나로 해 본 어림">성공 확률 <b>${rules().testOdds(table)}%</b></span>`}<div class="drawn">${table.drawn.map(drawnChip).join('')}</div>` +
+      `<div class="bar"><button data-do="tokenDraw">토큰 뽑기</button>${result.drawn ? '' : `<span class="odds" title="주머니의 토큰 하나하나로 해 본 어림">성공 확률 <b>${rules().testOdds(table)}%</b></span>`}<div class="drawn">${table.drawn.map((token, index) => drawnChip(token, index, picked)).join('')}</div>${drawnChoiceHtml(picked)}` +
       redrawButtons(table) +
       outcomeButtons(table, result) +
       '</div>' +
