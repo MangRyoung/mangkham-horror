@@ -2554,3 +2554,15 @@ img.gi {
   padding-bottom: 140px;
   padding-right: 140px;
 }
+/* 장소의 적은 한 줄(옆 줄로 안 넘긴다) — 드러나는 높이(--step)는 수에 맞춰 view 가 정한다. 마우스를 올린 적은 맨 위로. */
+.foes {
+  flex-wrap: nowrap;
+  max-height: none;
+  z-index: 3;
+}
+.foes .tcard + .tcard {
+  margin-top: calc(var(--step, 65px) - var(--cw) * 1.4);
+}
+.foes .tcard:hover {
+  z-index: 4;
+}

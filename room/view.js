@@ -338,6 +338,17 @@ MKH.tableview = (function () {
   /* 범람 단계의 글(place.flood 1 · 2). */
   const FLOOD_WORDS = ['', '부분 범람', '완전 범람'];
 
+  /* 12-09 09:49 망령 「안 보이는 두 개랑도 연결돼 있는데 … 3개 넘어가서 다음 줄이 되면 다른 지역 뒤에 겹쳐서 안 보이게 되나 본데」:
+     장소의 적은 옆 줄로 넘기지 않는다(옆 장소 카드 밑으로 들어가 버렸다) — 한 줄로 세우고, 수가 늘수록 더 겹쳐서 장소 카드 높이(FOE_ROOM) 안에 모두 들어오게 한다.
+     돌려주는 값 = 카드 한 장이 다음 카드 위로 드러나는 높이(px). */
+  const FOE_ROOM = 196;
+  const FOE_HEIGHT = 87;
+  const FOE_STEP_MAX = 65;
+
+  function foeStep(count) {
+    return count > 1 ? Math.min(FOE_STEP_MAX, Math.floor((FOE_ROOM - FOE_HEIGHT) / (count - 1))) : FOE_STEP_MAX;
+  }
+
   function placeInner(table, place) {
     const here = rules()
       .seatList(table)
@@ -352,7 +363,7 @@ MKH.tableview = (function () {
     return (
       `<div class="toks">${tokens}</div>` +
       `<div class="standees${here.length > 2 ? ' crowd' : ''}">${here.map((seat) => standeeHtml(table, seat)).join('')}</div>` +
-      `<div class="foes" data-drag="enemy">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>` +
+      `<div class="foes" data-drag="enemy" style="--step:${foeStep(foes.length)}px">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>` +
       `<div class="attached">${(place.attach || []).map((code) => cardHtml(code)).join('')}</div>`
     );
   }
