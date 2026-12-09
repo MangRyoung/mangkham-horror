@@ -2248,13 +2248,14 @@ input.title {
 }
 .cepanel .cesec {
   display: grid;
-  grid-template-columns: 64px 1fr;
+  grid-template-columns: 84px 1fr;
   align-items: start;
   gap: 4px 10px;
   margin-bottom: 10px;
 }
 .cepanel .cesec h4 {
   margin: 5px 0 0;
+  white-space: nowrap;
 }
 .cepanel .cesec h4 .hint {
   display: block;

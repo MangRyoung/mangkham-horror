@@ -102,7 +102,7 @@ MKH.richtext = (function () {
       styles.join('') +
       '<span class="richsep"></span>' +
       symbols.join('') +
-      '</div><div class="rich" contenteditable="true" role="textbox" aria-multiline="true" aria-label="' +
+      '</div><div class="rich" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="' +
       escape(label) +
       '" ' +
       attributes +
