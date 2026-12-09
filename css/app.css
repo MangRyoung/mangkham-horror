@@ -2661,8 +2661,9 @@ input.title {
   width: 220px;
   transform: translate(-50%, -50%) rotate(-90deg);
 }
-.opface .pcname,
-.optile .pcname {
+/* 그림이 없는 카드(빈 글 카드)는 이름을 남긴다. */
+.opface .pcard:not(.blank) .pcname,
+.optile .pcard:not(.blank) .pcname {
   display: none;
 }
 .opside .deckstats {
