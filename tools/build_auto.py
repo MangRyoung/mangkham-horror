@@ -611,6 +611,35 @@ def target_lines(card, text):
     return out, loose
 
 
+# 12-10 00:35 망령 「응 계속 해」: 전투 · 회피 · 조사를 하는 사건 — 「<b>Fight.</b> …」. 판정을 여는 데 필요한 문장(능력 · 보정 · 추가 피해)만 읽고,
+# 판정 뒤의 일(「If you succeed, …」 · 「Then, …」)은 읽지 않고 참고 줄을 단다. 그 밖에 모르는 문장이 있으면 만들지 않는다.
+EVENT_TEST = re.compile(r'^<b>(Fight|Investigate|Evade)\.</b> ?(.*)$')
+EVENT_ADD = re.compile(r'^Add your \[(\w+)\](?: value)? to your skill value for this (?:attack|evasion attempt|investigation)\.$')
+EVENT_LATER = re.compile(r'^(If |Then, |After |This action does not provoke)')
+EVENT_PLAIN = re.compile(r'^(Fast\.|Play only during your turn\.|Myriad\.)$')
+EVENT_NOTE = '참고: 판정을 연 뒤의 효과(성공하면 … · 그런 다음 …)는 카드를 보고 손으로 해 주세요'
+
+
+def event_test_lines(card, text):
+    if card.get('type_code') != 'event' or card.get('subtype_code'):
+        return []
+    lines = [line for line in text.split('\n') if line]
+    tests = [EVENT_TEST.match(line) for line in lines]
+    if sum(1 for found in tests if found) != 1 or any(not found and not EVENT_PLAIN.match(line) for line, found in zip(lines, tests)):
+        return []
+    found = next(item for item in tests if item)
+    every = sentences(PARENS.sub('', found.group(2)))
+    adds = [EVENT_ADD.match(part) for part in every]
+    firm = [part for part, add in zip(every, adds) if not add and not EVENT_LATER.match(part)]
+    parts = read_sentences(firm, ACT_SENTENCES)
+    if parts is None:
+        return []
+    test = TEST_WORDS[found.group(1)]
+    added = ['능력 더하기 ' + SKILL_WORDS[add.group(1)] for add in adds if add]
+    loose = len(firm) + len(added) < len(every) or '(' in found.group(2)
+    return ['행동 ' + test + ': ' + '; '.join([test] + added + parts)] + ([EVENT_NOTE] if loose else [])
+
+
 def lines_from_text(card):
     text = english_text(card)
     out, conditional = [], False
@@ -624,6 +653,7 @@ def lines_from_text(card):
             conditional = conditional or made[1]
     out += keyword_lines(card, text)
     out += talent_lines(card, text)
+    out += event_test_lines(card, text)
     targeted, loose = target_lines(card, text)
     out += targeted
     conditional = conditional or loose
@@ -641,7 +671,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('올리면: ',), ('내면: ',), ('단추 ',))
+TEXT_KINDS = (('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 def merge_text_lines(out):

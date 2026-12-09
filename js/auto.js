@@ -92,6 +92,7 @@ MKH.auto = (function () {
     [/^(조사|전투|회피)$/, (found) => ({ kind: ACT_KINDS[found[1]] })],
     [/^능력 (의지|지식|힘|민첩)$/, (found) => ({ skill: SKILL_KEYS[found[1]] })],
     [/^보정 ([+-]\d+)$/, (found) => ({ mod: Number(found[1]) })],
+    [/^능력 더하기 (의지|지식|힘|민첩)$/, (found) => ({ addSkill: SKILL_KEYS[found[1]] })],
     [/^추가 (?:피해|단서) \+(\d+)$/, (found) => ({ extra: Number(found[1]) })],
     [/^기호면 (피해|공포) \+(\d+)$/, (found) => ({ onSymbol: { take: TAKE_KEYS[found[1]], count: Number(found[2]) } })],
   ];
@@ -123,7 +124,7 @@ MKH.auto = (function () {
   }
 
   function parseAct(label, text) {
-    const act = { label, kind: '', skill: '', mod: 0, extra: 0, onSymbol: null, effects: [] };
+    const act = { label, kind: '', skill: '', addSkill: '', mod: 0, extra: 0, onSymbol: null, effects: [] };
     text.split('; ').forEach((part) => {
       const known = actPart(part);
       if (known) {

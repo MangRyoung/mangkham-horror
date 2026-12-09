@@ -1413,16 +1413,32 @@ MKH.tablestate = (function () {
       item,
       act.effects.filter((effect) => !NEEDS[effect.op]),
     );
+    openActTest(table, seat, item.code, act, targetUid);
+  }
+
+  /* 행동 능력의 꾸밈대로 판정을 연다(startTest 가 행동 1 을 쓴다). 「능력 더하기 민첩」은 그 능력치만큼 보정에 더한다. */
+  function openActTest(table, seat, code, act, targetUid) {
     startTest(table, seat, act.kind, targetUid);
     const test = table.test;
     Object.assign(test, {
       skill: act.skill || test.skill,
-      mod: test.mod + act.mod,
+      mod: test.mod + act.mod + (act.addSkill ? seatStat(seat, act.addSkill) : 0),
       amount: 1 + act.extra,
       onSymbol: act.onSymbol,
-      source: item.code,
+      source: code,
     });
-    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — ' + act.label + '.');
+    log(table, seat.name + ': 「' + nameOf(code) + '」 — ' + act.label + '.');
+  }
+
+  /* 12-10 00:35 망령 「응 계속 해」: 전투 · 회피 · 조사를 하는 사건(뒤통수치기 · 눈부신 빛)을 손에서 내며 그 판정을 연다.
+     카드를 내는 것이 곧 그 행동이라 판정은 행동을 더 쓰지 않는다(「신속」 사건이면 행동이 들지 않는다 — playCard 가 정한 대로). */
+  function playAct(table, seat, handIndex, pay, targetUid) {
+    const code = seat.hand[handIndex];
+    const [act] = MKH.auto.acts(code);
+    playCard(table, seat, handIndex, pay);
+    const actions = seat.actions;
+    openActTest(table, seat, code, act, targetUid);
+    seat.actions = actions;
   }
 
   /* 판정 중에 기호 토큰이 나오면 받는 것(구문 「기호면 공포 +1」 — 쭈그러뜨리기). */
@@ -2539,6 +2555,7 @@ MKH.tablestate = (function () {
     testAmount,
     actTargets,
     pressAct,
+    playAct,
     turnActions,
     attachToPlace,
     takeAttached,
