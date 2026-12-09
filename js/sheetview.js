@@ -132,6 +132,16 @@ MKH.sheetview = (function () {
     );
   }
 
+  /* 누른 카드를 글로. 좁은 화면은 글 칸이 덱 위쪽에 있어 그리로 데려간다. */
+  const NARROW = '(max-width: 860px)';
+
+  function showPeek(peek, code) {
+    peek.innerHTML = MKH.cardview.render(MKH.data.card(code));
+    if (window.matchMedia(NARROW).matches) {
+      peek.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
   /* 한 장 보기 안의 눌림. 닫아야 하면 'close', 처리했으면 true, 상관없는 눌림이면 false. */
   function handle(event) {
     const sheetBox = event.target.closest('.opsheet');
@@ -141,7 +151,7 @@ MKH.sheetview = (function () {
     }
     const tile = event.target.closest('[data-opcode]');
     if (tile && sheetBox) {
-      sheetBox.querySelector('.oppeek').innerHTML = MKH.cardview.render(MKH.data.card(tile.dataset.opcode));
+      showPeek(sheetBox.querySelector('.oppeek'), tile.dataset.opcode);
       return true;
     }
     return Boolean(sheetBox);
