@@ -309,11 +309,14 @@ MKH.auto = (function () {
     return { lines: examples(SYNTAX), effects: examples(EFFECTS) };
   }
 
-  /* 줄 하나가 카드 구문으로 읽히는지: { ok, note(무엇으로 읽혔는지 · 왜 안 되는지) }. */
-  function check(line) {
+  /* 줄 하나가 카드 구문으로 읽히는지: { ok, note(무엇으로 읽혔는지 · 왜 안 되는지) }. forScenario = 시나리오 참조 카드(시나리오 구문도 읽는다). */
+  function check(line, forScenario) {
     const parsed = parse(line);
     if (parsed.kind === 'unknown') {
       return { ok: false, note: '모르는 구문이에요.' };
+    }
+    if (forScenario) {
+      return { ok: true, note: KIND_WORDS[parsed.kind] || '시나리오 구문' };
     }
     if (!CARD_KINDS.includes(parsed.kind)) {
       return { ok: false, note: '시나리오 구문이라 카드에서는 읽지 않아요.' };

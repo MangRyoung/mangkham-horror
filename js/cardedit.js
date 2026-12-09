@@ -296,7 +296,7 @@ MKH.cardedit = (function () {
     }
     return lines
       .map((line) => {
-        const result = MKH.auto.check(line);
+        const result = MKH.auto.check(line, card.type_code === 'scenario');
         return `<div class="autoline ${result.ok ? 'ok' : 'bad'}"><i>${result.ok ? '✓' : '✕'}</i><code>${escape(line)}</code><span>${escape(result.note)}</span></div>`;
       })
       .join('');
