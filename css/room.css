@@ -2468,3 +2468,17 @@ img.gi {
 .phasebtns button {
   white-space: nowrap;
 }
+/* 12-09 09:28: 위협 영역은 따로 띄우지 않고 슬롯 칸들과 같은 줄에 흐르는 한 칸(붉은 테) — 카드가 놓이는 만큼만 넓어진다. */
+.threatarea {
+  float: none;
+  display: inline-flex;
+  vertical-align: top;
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  margin: 0 8px 8px 0;
+  min-width: calc(var(--cw) + 60px);
+}
+.threatarea .cards {
+  min-height: calc(var(--cw) * 0.9);
+}

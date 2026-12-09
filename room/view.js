@@ -647,7 +647,8 @@ MKH.tableview = (function () {
   }
 
   /* 플레이 영역을 슬롯별 칸으로. 카드는 첫 슬롯의 칸에 놓이고, 차지한 수는 걸친 슬롯마다 센다(넘치면 붉게). */
-  function playAreaHtml(seat, canAct) {
+  /* lead = 슬롯 칸들 앞에 같이 흐르는 칸(위협 영역 — 09:28 망령 「이건 또 왜 이래」: 오른쪽 위에 따로 띄웠더니 그 왼쪽이 통째로 비었다. 슬롯 칸과 같은 줄에 놓는다). */
+  function playAreaHtml(seat, canAct, lead = '') {
     const boxes = new Map(SLOTS.map(([name]) => [name, []]).concat([[NO_SLOT, []]]));
     const used = new Map();
     seat.play.forEach((item) => {
@@ -660,7 +661,7 @@ MKH.tableview = (function () {
     const shown = SLOTS.filter(([name, , always]) => always || boxes.get(name).length || rules().slotBonus(seat, name) > 0).map(([name, base]) =>
       slotBoxHtml(name, limitOf(name, base), boxes.get(name), used.get(name) || 0, canAct),
     );
-    return `<div class="playarea">${shown.join('')}${slotBoxHtml(NO_SLOT, 0, boxes.get(NO_SLOT), 0, canAct)}</div>`;
+    return `<div class="playarea">${lead}${shown.join('')}${slotBoxHtml(NO_SLOT, 0, boxes.get(NO_SLOT), 0, canAct)}</div>`;
   }
 
   function threatHtml(seat, canAct) {
@@ -835,7 +836,7 @@ MKH.tableview = (function () {
       'rmat f-' + escape(cardOf(seat.code).faction_code || 'neutral') + (seat.done ? ' done' : '') + (seat.id === table.active ? ' turn' : '');
     return (
       `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(seat, canAct)}${canAct ? matActionsHtml(seat, seat.id === table.active && !seat.done) + moodBarHtml(seat) : ''}` +
-      `<div class="matbody">${threatHtml(seat, canAct)}${playAreaHtml(seat, canAct)}</div>` +
+      `<div class="matbody">${playAreaHtml(seat, canAct, threatHtml(seat, canAct))}</div>` +
       commitDropHtml(table, seat, canAct) +
       `<div class="handrow" data-drop="hand"><div class="pilebox"${canAct ? ' data-drag="deck"' : ''} title="누르면 덱 메뉴 · 손으로 끌어 놓으면 1장 뽑기">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox discardbox" data-drop="discard" title="버린 더미 — 누르면 살펴보기 · 카드를 끌어 놓으면 버리기">` +
       (top
