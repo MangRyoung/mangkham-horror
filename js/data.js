@@ -84,10 +84,15 @@ MKH.data = (function () {
   /* 12-09 21:12 망령 「이름도 옮겨두면 되는게?」: 그림이 영어인 묶음은 이름 · 부제 · 뒷면 이름 · 특성도 영어뿐이다 — tools/name_manual.json 에 옮겨 적은 것을
      (kotext.json 에 같이 든다) 그 칸이 영어일 때만 덮는다. 영어는 <칸>_en 에 남긴다(name_en · traits_en 은 이미 있다). */
   const KONAME_KEYS = ['name', 'subname', 'back_name', 'traits'];
-  const HANGUL = /[가-힣]/;
+  const LATIN = /[A-Za-z]/;
+
+  /* 칸에 영어 글자가 남아 있을 때만(「괴물. Ooze. 정예.」처럼 반만 옮겨진 특성도) 덮는다. 기호 표기([survivor])는 영어로 치지 않는다. */
+  function hasEnglish(value) {
+    return LATIN.test(String(value || '').replace(/\[[a-z_]+\]/g, ''));
+  }
 
   function applyKoreanNames(card, entry) {
-    KONAME_KEYS.filter((key) => entry && entry[key] && !HANGUL.test(card[key] || '')).forEach((key) => {
+    KONAME_KEYS.filter((key) => entry && entry[key] && hasEnglish(card[key])).forEach((key) => {
       card[key + '_en'] = card[key + '_en'] || card[key];
       card[key] = entry[key];
     });
