@@ -13,7 +13,6 @@ MKH.custom = (function () {
     ['skill_combat', '힘'],
     ['skill_agility', '민첩'],
   ];
-  const SYMBOLS = ['reaction', 'action', 'fast', 'willpower', 'intellect', 'combat', 'agility', 'wild', 'elder_sign'];
   const CARD_TYPES = ['asset', 'event', 'skill', 'treachery', 'enemy'];
   /* 12-09 망령 「커스텀 조사자도 카드풀 지정 가능하게」: 직업 × 레벨 표로 안 되는 조건(특성 · 종류로 더 넣기 / 빼기)을 한 줄씩 보탠다.
      줄 하나 = deck_options 조건 하나. adder 는 아직 넣지 않은, 짜는 중인 줄. */
@@ -326,7 +325,6 @@ MKH.custom = (function () {
 
   function formHtml(doc) {
     const skillSum = SKILL_FIELDS.reduce((sum, [field]) => sum + doc[field], 0);
-    const symbols = SYMBOLS.map((code) => '<button class="ghost mini" data-symbol="' + code + '">' + MKH.text.ICONS[code] + '</button>').join('');
     return (
       '<div class="row"><label>이름<input data-f="name" value="' +
       escape(doc.name) +
@@ -347,11 +345,8 @@ MKH.custom = (function () {
       MKH.ui.stepper('health', doc.health, '체력') +
       MKH.ui.stepper('sanity', doc.sanity, '정신력') +
       '</div>' +
-      '<h3>능력 <span class="symbols">' +
-      symbols +
-      '</span></h3><textarea data-f="ability" rows="3" placeholder="[reaction] 당신이 … 한 후: …">' +
-      escape(doc.ability) +
-      '</textarea>' +
+      '<h3>능력</h3>' +
+      MKH.richtext.html('data-f="ability"', doc.ability, '조사자 능력') +
       '<label class="note"><span>고대 표식 효과</span><input data-f="elder" value="' +
       escape(doc.elder) +
       '" placeholder="+1. …"></label>' +
@@ -544,7 +539,12 @@ MKH.custom = (function () {
       onCardClick(event, button.dataset);
       return;
     }
-    if (!button || MKH.cardedit.onClick(event) || (current() && MKH.ui.handleImageEvent(event, current(), imageChanged))) {
+    if (
+      !button ||
+      MKH.cardedit.onClick(event) ||
+      MKH.richtext.onClick(event) ||
+      (current() && MKH.ui.handleImageEvent(event, current(), imageChanged))
+    ) {
       return;
     }
     const data = button.dataset;
@@ -573,8 +573,6 @@ MKH.custom = (function () {
       addExtra(doc);
     } else if (data.extradrop) {
       doc.extra.splice(Number(data.extradrop), 1);
-    } else if (data.symbol) {
-      doc.ability += '[' + data.symbol + '] ';
     } else if (data.signew) {
       addSignature(doc);
     } else if (data.sigdrop) {
@@ -612,7 +610,7 @@ MKH.custom = (function () {
     if (doc && MKH.cardedit.onInput(event)) {
       /* 전용 카드가 바뀌면 조사자 뒷면의 카드 이름도 따라가야 한다. */
     } else if (doc && field) {
-      doc[field] = event.target.value;
+      doc[field] = MKH.richtext.read(event.target);
     } else {
       return;
     }
@@ -647,6 +645,7 @@ MKH.custom = (function () {
     element.addEventListener('input', onInput);
     element.addEventListener('change', onChange);
     MKH.cardview.bindArt(element);
+    MKH.richtext.bind(element);
     draw();
   }
 

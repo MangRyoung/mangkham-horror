@@ -408,6 +408,7 @@ MKH.scenario = (function () {
     element.addEventListener('input', onInput);
     element.addEventListener('change', onChange);
     MKH.cardview.bindArt(element);
+    MKH.richtext.bind(element);
     window.addEventListener(
       'resize',
       MKH.ui.debounce(() => MKH.locmap.fit(root()), 150),

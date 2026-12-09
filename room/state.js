@@ -1083,9 +1083,20 @@ MKH.tablestate = (function () {
     return /^\d+$/.test(word) ? Number(word) : table.bag.filter((token) => token === word).length;
   }
 
+  /* 조건의 한쪽 값: 「토큰」 = 그 카드에 놓인 토큰(탄약 · 충전) 수, 그 밖은 주머니의 토큰 수(숫자는 숫자 그대로).
+     12-09 감우 조사자 시험: 본보기 「필요 토큰 > 0」 이 주머니만 세어 늘 「조건이 안 맞아요」 였다. */
+  const CARD_TOKENS = '토큰';
+
+  function needCount(table, card, word) {
+    return word === CARD_TOKENS ? card.tokens || 0 : bagCount(table, word);
+  }
+
   const NEEDS = {
-    need: (table, card, effect) =>
-      effect.more ? bagCount(table, effect.left) > bagCount(table, effect.right) : bagCount(table, effect.left) >= bagCount(table, effect.right),
+    need: (table, card, effect) => {
+      const left = needCount(table, card, effect.left);
+      const right = needCount(table, card, effect.right);
+      return effect.more ? left > right : left >= right;
+    },
     needReady: (table, card) => !card.exhausted,
   };
 

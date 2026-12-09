@@ -20,6 +20,7 @@ MKH.notes = (function () {
     'notes/host.js',
     'js/cardview.js',
     'js/deckrules.js',
+    'js/richtext.js',
     'js/cardart.js',
     'js/cardedit.js',
     'js/logsheet.js',

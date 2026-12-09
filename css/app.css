@@ -2158,3 +2158,56 @@ input.title {
   color: var(--sub);
   margin-bottom: 6px;
 }
+
+/* 12-09 15:21 망령 「<b> 나 [action] … 더 이쁘게 … 편하게 넣게도」: 카드 글 칸(js/richtext.js) — 기호는 딱지로, 굵은 글은 굵게 보인다. */
+.richbox {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raise);
+  overflow: hidden;
+}
+.richbox:focus-within {
+  border-color: var(--acc);
+}
+.richbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+.richbar button {
+  padding: 2px 6px;
+  min-height: 28px;
+}
+.richbar .rstyle-bold {
+  font-weight: 700;
+}
+.richbar .rstyle-trait {
+  font-weight: 700;
+  font-style: italic;
+}
+.richsep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--line);
+  margin: 0 4px;
+}
+.rich {
+  min-height: 6.5em;
+  padding: 8px 10px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.rich .trait {
+  font-style: italic;
+}
+.rich .rchip {
+  margin: 0 1px;
+  user-select: all;
+  cursor: default;
+}

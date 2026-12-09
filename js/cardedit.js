@@ -46,22 +46,6 @@ MKH.cardedit = (function () {
   /* 뒷면 글을 쓰는 종류와 그 칸의 이름. */
   const BACK = { scenario: '어려움 / 전문가', location: '뒷면(공개 전)', act: '뒷면(진행 결과)', agenda: '뒷면(진행 결과)' };
   const TEXT_LABEL = { scenario: '쉬움 / 보통' };
-  const SYMBOLS = [
-    'action',
-    'reaction',
-    'fast',
-    'willpower',
-    'intellect',
-    'combat',
-    'agility',
-    'wild',
-    'skull',
-    'cultist',
-    'tablet',
-    'elder_thing',
-    'elder_sign',
-    'per_investigator',
-  ];
   /* 종류별로 있는 칸: 비용 · 기술 아이콘 · 슬롯. */
   const COST_TYPES = ['asset', 'event'];
   const SKILL_TYPES = ['asset', 'event', 'skill'];
@@ -231,16 +215,15 @@ MKH.cardedit = (function () {
   }
 
   function textHtml(card) {
-    const symbols = SYMBOLS.map((symbol) => `<button class="ghost mini" data-cardsym="${symbol}">${MKH.text.ICONS[symbol]}</button>`).join('');
     const back = BACK[card.type_code]
-      ? `<label class="note"><span>${BACK[card.type_code]}</span><textarea data-cf="back_text" rows="3">${escape(card.back_text || '')}</textarea></label>`
+      ? `<div class="note"><span>${BACK[card.type_code]}</span>${MKH.richtext.html('data-cf="back_text"', card.back_text, BACK[card.type_code])}</div>`
       : '';
     const flavor = isPlayerCard(card)
       ? `<label class="note"><span>읽을거리 <span class="hint">분위기 글 — 카드 아래쪽에 기울여 적혀요</span></span><textarea data-cf="flavor" rows="2">${escape(card.flavor || '')}</textarea></label>`
       : '';
     return (
-      `<div class="note"><span>${TEXT_LABEL[card.type_code] || '카드 글'} <span class="hint">굵게 &lt;b&gt;…&lt;/b&gt; · 특성 [[마법]]</span></span>` +
-      `<div class="symbols">${symbols}</div><textarea data-cf="text" rows="5" aria-label="카드 글">${escape(card.text || '')}</textarea></div>` +
+      `<div class="note"><span>${TEXT_LABEL[card.type_code] || '카드 글'} <span class="hint">단추로 기호 · 굵은 글 · 특성을 넣어요</span></span>` +
+      `${MKH.richtext.html('data-cf="text"', card.text, '카드 글')}</div>` +
       flavor +
       back
     );
@@ -459,7 +442,7 @@ MKH.cardedit = (function () {
       return true;
     }
     if (data.cf) {
-      setField(card, data.cf, event.target.value);
+      setField(card, data.cf, MKH.richtext.read(event.target));
     } else if (data.cauto) {
       setAuto(card, event.target.value);
       box.querySelector('.autocheck').innerHTML = autoCheckHtml(card);
@@ -505,13 +488,6 @@ MKH.cardedit = (function () {
     link.click();
   }
 
-  function addSymbol(box, symbol) {
-    const area = box.querySelector('[data-cf="text"]');
-    area.setRangeText('[' + symbol + '] ', area.selectionStart, area.selectionEnd, 'end');
-    area.dispatchEvent(new Event('input', { bubbles: true }));
-    area.focus();
-  }
-
   function addAutoLine(box, line) {
     const area = box.querySelector('[data-cauto]');
     area.value = (area.value.trim() ? area.value.replace(/\s*$/, '\n') : '') + line;
@@ -526,12 +502,11 @@ MKH.cardedit = (function () {
     if (!box) {
       return false;
     }
-    const data = button.dataset;
-    const card = MKH.store.get('cards', box.dataset.card);
-    if (data.cardsym) {
-      addSymbol(box, data.cardsym);
+    if (MKH.richtext.onClick(event)) {
       return true;
     }
+    const data = button.dataset;
+    const card = MKH.store.get('cards', box.dataset.card);
     if (data.cautoadd) {
       addAutoLine(box, data.cautoadd);
       return true;
