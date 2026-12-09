@@ -32,6 +32,7 @@ MKH.notes = (function () {
     'js/custom.js',
     'js/deckstats.js',
     'js/sheetver.js',
+    'js/sheetview.js',
     'js/sheet.js',
     'js/team.js',
   ];

@@ -5,6 +5,7 @@ MKH.team = (function () {
   const DECK_TYPES = ['asset', 'event', 'skill', 'treachery', 'enemy'];
   let sheets = null;
   let opened = '';
+  let onePage = false;
 
   async function load() {
     const all = await MKH.store.teamSheets();
@@ -67,11 +68,14 @@ MKH.team = (function () {
       MKH.cardview.render(MKH.sheet.shownInvestigator(sheet, investigator), { noArt: investigator.custom }) +
       '<p class="hint">' +
       trauma +
+      ' ' +
+      MKH.sheetview.openButton('data-teamonepage') +
       '</p>' +
       (standing ? '<img class="standing" src="' + escape(standing) + '" alt="스탠딩">' : '') +
       '</div><div><div id="teamPeek" class="peek"></div>' +
       deckHtml(sheet) +
-      '</div></div>'
+      '</div></div>' +
+      (onePage ? MKH.sheetview.html(sheet, investigator) : '')
     );
   }
 
@@ -101,12 +105,24 @@ MKH.team = (function () {
   }
 
   function onClick(event) {
+    const told = onePage ? MKH.sheetview.handle(event) : false;
+    if (told) {
+      onePage = told !== 'close';
+      if (!onePage) {
+        draw();
+      }
+      return;
+    }
     const target = event.target.closest('button, .crow');
     const data = target ? target.dataset : {};
     if (data.teamreload) {
       reload();
+    } else if (data.teamonepage) {
+      onePage = true;
+      draw();
     } else if (data.teamsheet) {
       opened = opened === data.teamsheet ? '' : data.teamsheet;
+      onePage = false;
       draw();
     } else if (data.code) {
       MKH.dom.byId('teamPeek').innerHTML = MKH.cardview.render(MKH.data.card(data.code));

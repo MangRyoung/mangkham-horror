@@ -16,6 +16,7 @@ MKH.sheet = (function () {
     shown: 0,
     peek: '',
     pane: 'deck',
+    onepage: false,
   };
   const DECK_TYPES = ['asset', 'event', 'skill', 'treachery', 'enemy'];
   /* 12-09 망령 「메이킹 시트 쪽도 기능 개선과 ui 전체 개선」: 카드 넣기 목록을 거르고 줄 세우는 표.
@@ -412,7 +413,9 @@ MKH.sheet = (function () {
       investigator.health +
       ' · 정신력 ' +
       investigator.sanity +
-      '</span></span></div></div>'
+      '</span></span></div>' +
+      MKH.sheetview.openButton('data-onepage') +
+      '</div>'
     );
   }
 
@@ -482,6 +485,9 @@ MKH.sheet = (function () {
     if (sheet) {
       /* 조사자를 고르는 중이어도 남긴 판이 있으면 판 접이를 위에 보인다(판을 불러와 조사자째 되돌릴 수 있게). */
       body = investigator ? builderHtml(sheet, investigator) : ((sheet.versions || []).length ? MKH.sheetver.html(sheet) : '') + pickerHtml();
+    }
+    if (sheet && investigator && view.onepage) {
+      body += MKH.sheetview.html(sheet, investigator);
     }
     root().innerHTML = '<section class="card">' + topBarHtml() + body + '</section>';
   }
@@ -562,7 +568,20 @@ MKH.sheet = (function () {
     return true;
   }
 
+  /* 한 장 보기가 열려 있으면 그 안의 눌림은 한 장 보기가 받는다. 받았으면 true. */
+  function onePageClick(event) {
+    const told = view.onepage ? MKH.sheetview.handle(event) : false;
+    if (told === 'close') {
+      view.onepage = false;
+      draw();
+    }
+    return Boolean(told);
+  }
+
   function onClick(event) {
+    if (onePageClick(event)) {
+      return;
+    }
     if (current() && MKH.ui.handleImageEvent(event, current(), imageChanged)) {
       return;
     }
@@ -579,7 +598,9 @@ MKH.sheet = (function () {
       draw();
       return;
     }
-    if (data.importdeck) {
+    if (data.onepage) {
+      view.onepage = true;
+    } else if (data.importdeck) {
       importDeck();
       return;
     } else if (data.copydeck) {
