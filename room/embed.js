@@ -182,5 +182,11 @@ MKH.room = (function () {
     return covers ? Math.max(0, Math.round(box.right - chat.left)) : 0;
   }
 
-  return { mount, redraw, toggleChatDock, chatDockLabel: () => dock()[1], sayBox };
+  /* 대사창이 내려올 수 있는 아래 끝(화면 좌표): 화면 아래에 붙여 둔 손 줄의 위쪽. 손 줄이 붙어 있지 않으면(휴대폰 · 접음 포함 제자리) 한계 없음. */
+  function sayFloor() {
+    const hand = shadow.querySelector('.rhand');
+    return hand && getComputedStyle(hand).position === 'sticky' ? hand.getBoundingClientRect().top : Infinity;
+  }
+
+  return { mount, redraw, toggleChatDock, chatDockLabel: () => dock()[1], sayBox, sayFloor };
 })();

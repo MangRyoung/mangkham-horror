@@ -2659,3 +2659,9 @@ img.gi {
 .handwho .sp {
   flex: 1;
 }
+.moodbar .mood.sayoff {
+  background: #6a2330;
+  border-color: #e8a3ac;
+  color: #fff;
+  font-weight: 700;
+}

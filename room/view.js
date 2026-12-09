@@ -837,7 +837,12 @@ MKH.tableview = (function () {
       .filter(Boolean);
     const emoteButtons = emotes.map(([key, name]) => `<button class="mood emo" data-do="emote" data-id="${escape(key)}">${escape(name)}</button>`);
     const standRow = stands.length > 1 ? `<div class="moodrow"><small>표정</small>${stands.join('')}</div>` : '';
-    return `<div class="moodbar">${standRow}<div class="moodrow emotes"><small>감정</small>${emoteButtons.join('')}</div></div>`;
+    /* 대사창(스탠딩 · 말풍선)은 브라우저마다 켜고 끄는 것이라, 꺼져 있으면 대사를 쳐도 감정을 눌러도 아무것도 안 뜬다 — 꺼져 있을 때는 여기서 바로 알리고 켜게 한다
+       (12-09 09:59 망령 「스탠딩은 여전히 안 뜨는데」 — 제 창에서는 같은 줄로 떴다. 꺼져 있었는지는 확인 못 함). */
+    const offNote = MKH.host.sayOn()
+      ? ''
+      : '<div class="moodrow"><button class="mood sayoff" data-do="sayToggle">스탠딩 · 말풍선 대사창이 이 브라우저에서 꺼져 있어요 — 눌러서 켜기</button></div>';
+    return `<div class="moodbar">${offNote}${standRow}<div class="moodrow emotes"><small>감정</small>${emoteButtons.join('')}</div></div>`;
   }
 
   /* 판정 띠는 판 위쪽이라 손에서 멀다(끌어 가려면 화면을 굴려야 한다) — 판정 중에는 손 바로 위에 「판정에 올리기」 놓는 자리를 둔다. 올린 카드 수와 합도 같이. */

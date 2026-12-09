@@ -659,7 +659,10 @@ MKH.table = (function () {
       MKH.app.status('움직임: ' + MKH.tablefx.cycleMotion());
       show();
     },
-    sayToggle: () => MKH.host.sayToggle(),
+    sayToggle: () => {
+      MKH.host.sayToggle();
+      show();
+    },
     standPick: (data) => MKH.host.standSet(shownSeat(table()).id, Number(data.id)),
     emote: (data) => MKH.host.emote(shownSeat(table()).id, data.id),
     soundToggle: () => MKH.app.status(MKH.tablesound.toggle() ? '효과음을 켰어요.' : '효과음을 껐어요.'),
