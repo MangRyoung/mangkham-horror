@@ -802,7 +802,7 @@ MKH.tableview = (function () {
       `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(seat, canAct)}${canAct ? matActionsHtml(seat) + moodBarHtml(seat) : ''}` +
       `<div class="matbody">${playAreaHtml(seat, canAct)}${threatHtml(seat, canAct)}</div>` +
       commitDropHtml(table, seat, canAct) +
-      `<div class="handrow"><div class="pilebox">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox">` +
+      `<div class="handrow" data-drop="hand"><div class="pilebox"${canAct ? ' data-drag="deck"' : ''} title="누르면 덱 메뉴 · 손으로 끌어 놓으면 1장 뽑기">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox">` +
       (top
         ? cardHtml(top, { action: 'discardMenu', badge: `<span class="foehp">${seat.discard.length}</span>` })
         : '<div class="tcard ghostcard"><small>버린 더미</small></div>') +

@@ -567,6 +567,9 @@ MKH.table = (function () {
     look: (name) => openPile('더미 「' + name + '」 (맨 위부터)', table().piles.find((pile) => pile.name === name).codes),
   };
 
+  /* 12-09 09:09 망령 「살펴보기는 덱 맨 위에서 X 장을 보고 ~ 같은 식이 많으니」: 덱 살펴보기에서 고르는 장수(카드 효과에 흔한 수). 덱보다 많은 수는 빼고 「덱 전체」를 덧붙인다. */
+  const LOOK_COUNTS = [1, 2, 3, 5, 6, 9, 12];
+
   /* 동작 표: data-do → (data = 눌린 것의 dataset). 표에 없는 동작은 무시한다. */
   const ACTIONS = {
     zoom: (data) => openDialog('zoom', { code: data.id }),
@@ -814,7 +817,13 @@ MKH.table = (function () {
     deckDo: (data) => {
       const seat = shownSeat(table());
       if (data.id === 'look' && canSeeHand(seat)) {
-        openPile(seat.name + '의 덱', seat.deck, [['deckTake', '손으로']], '위에서부터 차례예요. 다 보고 나면 덱을 섞어 주세요.');
+        choose(
+          '덱 맨 위에서 몇 장을 볼까요?',
+          'deckLook',
+          LOOK_COUNTS.filter((count) => count < seat.deck.length)
+            .map((count) => [String(count), '맨 위 ' + count + '장'])
+            .concat([[String(seat.deck.length), '덱 전체 (' + seat.deck.length + '장)']]),
+        );
       } else if (data.id === 'look') {
         MKH.app.status('남의 덱은 살펴볼 수 없어요.');
       } else if (data.id === 'draw') {
@@ -822,6 +831,18 @@ MKH.table = (function () {
       } else {
         changeSeat((mine, next) => rules().shuffleDeck(next, mine));
       }
+    },
+    deckLook: (data) => {
+      const seat = shownSeat(table());
+      const count = Number(data.id);
+      const whole = count >= seat.deck.length;
+      openPile(
+        seat.name + '의 덱 — ' + (whole ? '전체' : '맨 위 ' + count + '장'),
+        seat.deck.slice(0, count),
+        [['deckTake', '손으로']],
+        '위에서부터 차례예요.' +
+          (whole ? ' 다 보고 나면 덱을 섞어 주세요.' : ' 고르고 남은 카드는 그 자리에 그대로 있어요 — 섞으라는 효과면 덱 메뉴의 「덱 섞기」.'),
+      );
     },
     deckTake: (data) => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'deck', Number(data.id))),
     discardMenu: () => {
@@ -915,7 +936,8 @@ MKH.table = (function () {
   }
 
   /* 끌어서 놓기의 표(room/drag.js): [끈 것, 놓은 자리] → 하는 일.
-     손 카드 → 플레이 영역 = 내기(비용만큼 자원), 손 카드 → 판정 띠 = 판정에 올리기, 스탠디 → 장소 = 이동(행동 1 — 처음 서는 것이면 행동 없이). */
+     손 카드 → 플레이 영역 = 내기(비용만큼 자원), 손 카드 → 판정 띠 = 판정에 올리기, 스탠디 → 장소 = 이동(행동 1 — 처음 서는 것이면 행동 없이),
+     덱 → 손 = 1장 뽑기(행동 없이 — 행동으로 뽑는 것은 「카드 뽑기」 단추. 12-09 09:09 망령 「덱은 드래그 해서 패로 가져오면 드로우」). */
   const DROPS = {
     'hand>play': (index) => {
       ui.focus = { index };
@@ -927,6 +949,7 @@ MKH.table = (function () {
         change((next) => rules().toggleCommit(next, index));
       }
     },
+    'deck>hand': () => changeSeat((seat, next) => rules().drawCard(next, seat)),
     'seat>place': (seatId, placeUid) => {
       if (table().seats[seatId].at !== placeUid) {
         change((next) => rules().moveSeat(next, next.seats[seatId], placeUid, true));
