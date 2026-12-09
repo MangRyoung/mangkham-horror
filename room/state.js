@@ -1860,16 +1860,36 @@ MKH.tablestate = (function () {
       return { uid: nextUid(table), code, damage: 0, exhausted: false, at: seat ? seat.at : '', engaged: seat ? seat.id : '' };
     }
     const spawn = MKH.auto.spawnPlace(code);
+    const trait = MKH.auto.spawnTrait(code);
     const found = spawn ? placesNamed(table, spawn) : [];
-    const place = found.length === 1 ? found[0] : null;
+    const place = found.length === 1 ? found[0] : trait && seat ? nearestWithTrait(table, placeOf(table, seat.at), trait) : null;
     const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place ? place.uid : seat ? seat.at : '', engaged: '' };
     if (place) {
       autoLog(table, '「' + nameOf(code) + '」 — 「' + nameOf(place.code) + '」에 출현했어요.');
-    } else if (spawn) {
-      log(table, '알림 — 「' + nameOf(code) + '」의 출현 장소 「' + spawn + '」을(를) 판에서 정하지 못했어요. 카드대로 옮겨 주세요.');
+    } else if (spawn || trait) {
+      log(table, '알림 — 「' + nameOf(code) + '」의 출현 장소(' + (spawn || '가장 가까운 ' + trait) + ')를 판에서 하나로 정하지 못했어요. 카드대로 옮겨 주세요.');
     }
     engageIfAlone(table, enemy, seat);
     return enemy;
+  }
+
+  /* 그 특성(영어 이름)이 있는 장소 가운데 from 에서 가장 가까운 곳 — 같은 거리에 둘 이상이거나 길이 없으면 null(손으로). from 이 그 특성이면 from. */
+  function nearestWithTrait(table, from, trait) {
+    if (!from) {
+      return null;
+    }
+    const fits = (place) => String((MKH.data.card(place.code) || {}).traits_en || '').split(/\.\s*/).includes(trait);
+    const seen = new Set([from.uid]);
+    let layer = [from];
+    while (layer.length) {
+      const hits = layer.filter(fits);
+      if (hits.length) {
+        return hits.length === 1 ? hits[0] : null;
+      }
+      layer = Array.from(new Set(layer.flatMap((place) => neighbors(table, place)))).filter((place) => !seen.has(place.uid));
+      layer.forEach((place) => seen.add(place.uid));
+    }
+    return null;
   }
 
   /* 장소에서 한 걸음에 갈 수 있는 장소들(지금 보이는 면의 연결 기호로). 연결 자료가 없으면 빈 배열. */

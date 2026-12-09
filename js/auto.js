@@ -223,6 +223,8 @@ MKH.auto = (function () {
     ],
     /* 12-09 23:45 망령 「더 공통 자동화 할만한 것들이 있는지 검토하고 넣어봐」: 적 · 재앙의 키워드, 적의 출현 장소, 판정에 올린 기술 카드, 손에서 낸 사건. */
     [/^키워드: (급증|냉담|사냥꾼|거대)$/, 'keyword', (found) => ({ word: found[1] }), ['키워드(급증 · 냉담 · 사냥꾼 · 거대)', '키워드: 사냥꾼']],
+    /* 12-10 엑셀시어 2인 시험: 「출현 — 가장 가까운 [[복도]] 장소」가 뽑은 조사자 자리에 나왔다 — 특성으로 정하는 출현(영어 특성 이름). 가장 가까운 곳이 하나일 때만 놓는다(state.js nearestWithTrait). */
+    [/^출현 특성: (.+)$/, 'spawnTrait', (found) => ({ trait: found[1] }), ['출현 — 가장 가까운 그 특성의 장소', '출현 특성: Hall']],
     [/^출현: (.+)$/, 'spawn', (found) => ({ place: found[1] }), ['출현 장소(장소 이름)', '출현: 다락방']],
     [/^올리면: (.+)$/, 'commit', (found) => ({ commit: parseCommit(found[1]) }), ['판정에 올렸을 때', '올리면: 성공하면 카드 뽑기 1']],
     [/^내면: (.+)$/, 'onPlay', (found) => ({ effects: parseEffects(found[1]) }), ['손에서 냈을 때', '내면: 자원 +3']],
@@ -476,6 +478,7 @@ MKH.auto = (function () {
     'reveal',
     'keyword',
     'spawn',
+    'spawnTrait',
     'commit',
     'onPlay',
     'permanent',
@@ -636,6 +639,12 @@ MKH.auto = (function () {
     return line ? line.place : '';
   }
 
+  /* 출현 장소의 특성(구문 「출현 특성: …」, 영어 특성 이름). 없으면 ''. */
+  function spawnTrait(code) {
+    const [line] = effects('cards', code, 'spawnTrait');
+    return line ? line.trait : '';
+  }
+
   /* 판정에 올린 카드가 하는 일들: [{ extra: { fight, investigate }, success: [일] }] */
   function commits(code) {
     return effects('cards', code, 'commit').map((line) => line.commit);
@@ -748,6 +757,7 @@ MKH.auto = (function () {
     reveal,
     hasKeyword,
     spawnPlace,
+    spawnTrait,
     commits,
     onPlay,
     redraw,

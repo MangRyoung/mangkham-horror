@@ -516,7 +516,6 @@ def english_text(card):
 
 # 12-09 23:45 망령 「더 공통 자동화 할만한 것들이 있는지 검토하고 넣어봐」: 글에서 세어 보니 많이 걸리는 꼴 — 적 · 재앙의 키워드(사냥꾼 304 · 냉담 111 · 급증 34),
 # 적의 출현 장소(이름이 적힌 것), 기술 카드의 「성공하면 …」, 한 줄짜리 사건(자원 · 카드 · 단서), 덱에서 뽑는 약점의 폭로(폭로 줄은 위에서 이미 만든다).
-KEYWORD_LINE = re.compile(r'^(?:[A-Z][a-z]+(?: \d)?\. ?)+$')
 KEYWORDS = {'Hunter': '사냥꾼', 'Aloof': '냉담', 'Surge': '급증', 'Massive': '거대'}
 SPAWN_LINE = re.compile(r'^<b>Spawn</b> - ([A-Z][^.\[]*)\.$')
 SPAWN_SKIP = re.compile(r'^(Any|Engaged|Nearest|Location|The |Farthest|Your location|Connecting|Same)')
@@ -538,16 +537,31 @@ PLAY_SENTENCES = (
 )
 
 
+# 12-10 엑셀시어 2인 시험: 「Aloof. Patrol (nearest [[Crime Scene]] location).」처럼 괄호 붙은 키워드와 한 줄에 있으면 냉담을 못 읽었다 —
+# 줄의 문장이 모두 키워드 꼴(낱말 · 낱말 숫자 · 「Patrol (…)」)이면 그 가운데 아는 키워드를 읽는다. 특성으로 정하는 출현은 「출현 특성: <영어 특성>」.
+KEYWORD_SENTENCE = re.compile(r'^(?:[A-Z][a-z]+(?: \d)?|Patrol \([^)]*\))$')
+SPAWN_TRAIT_LINE = re.compile(r'^<b>Spawn</b> - Nearest \[\[([A-Za-z\' -]+)\]\] location\.$')
+
+
+def keyword_words(line):
+    parts = [part.rstrip('.') for part in re.split(r'(?<=\.)\s+', line.strip()) if part]
+    if not parts or not all(KEYWORD_SENTENCE.match(part) for part in parts):
+        return []
+    return ['키워드: ' + KEYWORDS[part] for part in parts if part in KEYWORDS]
+
+
 def keyword_lines(card, text):
     if card.get('type_code') not in ('enemy', 'treachery'):
         return []
     out = []
     for line in text.split('\n'):
-        if KEYWORD_LINE.match(line):
-            out += ['키워드: ' + word for name, word in KEYWORDS.items() if name + '.' in line.split(' ') or name + '.' == line]
+        out += keyword_words(line)
         found = SPAWN_LINE.match(line)
         if found and card.get('type_code') == 'enemy' and not SPAWN_SKIP.match(found.group(1)):
             out.append('출현: ' + found.group(1))
+        trait = SPAWN_TRAIT_LINE.match(line)
+        if trait and card.get('type_code') == 'enemy':
+            out.append('출현 특성: ' + trait.group(1))
     return out
 
 
@@ -753,7 +767,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 REACTION_HEAD = '단추 반응 — '
