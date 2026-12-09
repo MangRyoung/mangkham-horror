@@ -2825,3 +2825,10 @@ img.gi {
 .settlerow > b {
   min-width: 6em;
 }
+
+/* 12-09 23:00 판정 능력치 안의 카드 몫(늘 붙는 수치) */
+.rtest .part .cardbonus {
+  font-size: 0.7em;
+  font-style: normal;
+  opacity: 0.75;
+}

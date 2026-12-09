@@ -1976,6 +1976,7 @@ MKH.tablestate = (function () {
     const fail = tokens.some((item) => item.fail);
     return {
       base,
+      fromCards: cardStatBonus(seat, test.skill, test.kind),
       icons,
       tokenSum,
       total,

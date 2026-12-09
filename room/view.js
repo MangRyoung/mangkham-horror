@@ -542,6 +542,14 @@ MKH.tableview = (function () {
     return `<div class="testkinds swap"><small>쓰는 능력</small>${chips.join('')}<span class="hint">${note}</span></div>`;
   }
 
+  /* 늘 붙는 수치(구문 「능력치: …」 — 돋보기 · 순찰 경찰)가 판정 능력치에 들어 있으면 그 몫을 작게 적는다. */
+  function cardBonusNote(result) {
+    if (!result.fromCards) {
+      return '';
+    }
+    return `<i class="cardbonus">카드 ${result.fromCards > 0 ? '+' : ''}${result.fromCards}</i>`;
+  }
+
   function testHtml(table, picked = -1) {
     const test = table.test;
     if (!test) {
@@ -561,7 +569,7 @@ MKH.tableview = (function () {
       '<span class="sp"></span><button class="ghost mini" data-do="testEnd">판정 끝내기</button></div>' +
       testKindsHtml(table, seat) +
       skillSwapHtml(table) +
-      `<div class="sum"><span class="part"><small>${skillIcon(test.skill)} ${MKH.text.ICONS[test.skill]}</small><b>${result.base}</b></span>` +
+      `<div class="sum"><span class="part"><small>${skillIcon(test.skill)} ${MKH.text.ICONS[test.skill]}</small><b>${result.base}</b>${cardBonusNote(result)}</span>` +
       `<span class="part"><small>올린 카드</small><b>+${result.icons}</b></span>` +
       counter('testMod', test.mod, '보정') +
       `<span class="part"><small>토큰</small><b>${result.drawn ? result.tokenSum : '?'}</b></span>` +

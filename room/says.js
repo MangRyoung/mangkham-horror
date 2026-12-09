@@ -15,7 +15,9 @@ MKH.tablesays = (function () {
   function test(table) {
     const result = rules().testResult(table);
     const seat = table.seats[table.test.seat];
-    const [label, skill] = rules().TEST_KINDS[table.test.kind];
+    const [label] = rules().TEST_KINDS[table.test.kind];
+    /* 쓰는 능력을 바꾼 판정(쭈그러뜨리기 — 힘 대신 의지)은 바꾼 능력 이름으로 적는다. */
+    const skill = table.test.skill;
     const verdict = result.fail ? 'auto' : result.success ? 'ok' : 'bad';
     const words = { ok: '성공', bad: '실패', auto: '자동 실패' };
     const tokens = table.drawn.map(tokenLabel).join(' · ');
