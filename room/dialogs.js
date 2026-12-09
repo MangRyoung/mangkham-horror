@@ -119,7 +119,7 @@ MKH.roomdialogs = (function () {
 
   /* 더미 살펴보기. take = 카드마다 붙는 단추 [동작, 글] (없으면 보기만). */
   /* takes = 카드마다 다는 단추들: [[동작, 글], …] */
-  function pileHtml({ title, codes, takes = [], note = '', foot = '' }) {
+  function pileHtml({ title, codes, takes = [], note = '', foot = '', big = false }) {
     const cards = codes.map((code, index) => {
       const pick = takes.map(([action, label]) => `<button class="ghost mini" data-do="${action}" data-id="${index}">${label}</button>`).join('');
       return `<div class="pilecard">${view().cardHtml(code)}${pick}</div>`;
@@ -127,7 +127,7 @@ MKH.roomdialogs = (function () {
     return frame(
       title,
       (note ? `<p class="hint">${escape(note)}</p>` : '') +
-        `<div class="pilegrid">${cards.join('') || '<p class="hint">비어 있어요.</p>'}</div>` +
+        `<div class="pilegrid${big ? ' big' : ''}">${cards.join('') || '<p class="hint">비어 있어요.</p>'}</div>` +
         (foot ? `<div class="bar"><span class="sp"></span>${foot}</div>` : ''),
     );
   }

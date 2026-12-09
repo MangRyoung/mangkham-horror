@@ -3030,13 +3030,22 @@ img.gi {
 }
 .soakrow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   width: 100%;
 }
 .soakrow .tmeter {
+  flex: none;
+  width: 100%;
+}
+.soakrow .targetdoes {
   flex: 1;
-  min-width: 0;
+}
+.pilegrid.big {
+  --cw: 170px;
+  justify-content: center;
+  gap: 14px;
 }
 .roomdialog .targettile.soak {
   width: 210px;

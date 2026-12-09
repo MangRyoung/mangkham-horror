@@ -479,6 +479,9 @@ MKH.table = (function () {
 
   /* 12-10 00:58 망령 「덱 검색 창」: 카드의 「덱 위 N장에서 찾아 뽑기」 단추(구문 「덱 검색 3」 · 「덱 검색 모두」)를 누르면 그 장수를 그림으로 펴고,
      하나를 고르면 손으로 가져오고 덱을 섞는다. 못 찾았으면 「덱만 섞기」. 무엇을 찾는지(주문 · 책 …)는 카드 글대로 사람이 고른다. */
+  /* 찾는 장수가 이만큼까지면 카드를 크게 편다(글이 읽히게). */
+  const BIG_SEARCH = 9;
+
   function openSearch(code, count) {
     const seat = shownSeat(table());
     const shown = count ? Math.min(count, seat.deck.length) : seat.deck.length;
@@ -488,6 +491,7 @@ MKH.table = (function () {
       takes: [['searchTake', '뽑고 덱 섞기']],
       note: '카드 글의 조건에 맞는 카드를 골라 주세요. 고르면 손으로 오고 덱을 섞어요.',
       foot: '<button class="ghost" data-do="searchNone">못 찾았어요 — 덱만 섞기</button>',
+      big: shown <= BIG_SEARCH,
     });
   }
 
