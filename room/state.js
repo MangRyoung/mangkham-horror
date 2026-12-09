@@ -1439,6 +1439,7 @@ MKH.tablestate = (function () {
   /* 조사자를 옮긴다. 교전 중인 적이 따라오고, 공개 전 장소면 공개한다. asAction 이면 행동 1(처음 자리 잡기는 행동이 아니다). */
   function moveSeat(table, seat, placeUid, asAction) {
     const place = placeOf(table, placeUid);
+    const from = seat.at;
     spendAction(seat, asAction && Boolean(seat.at));
     seat.at = placeUid;
     table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.at = placeUid));
@@ -1446,6 +1447,26 @@ MKH.tablestate = (function () {
       toggleReveal(table, place);
     }
     log(table, seat.name + ': 「' + nameOf(place.code) + '」(으)로 이동했어요.');
+    if (from && from !== placeUid) {
+      enterEffects(table, seat, place);
+    }
+  }
+
+  /* 기록에는 구문 줄의 일 부분을 그대로 적는다(「들어오면: 공포 +1」 → 「공포 +1」). */
+  const ENTER_PREFIX = '들어오면: ';
+
+  /* 장소의 「들어오면: …」 줄(다락방의 공포 1 같은 강제 효과)을 들어온 조사자에게 건다. */
+  function enterEffects(table, seat, place) {
+    const effects = MKH.auto.onEnter(place.code);
+    if (!effects.length) {
+      return;
+    }
+    runEffects(table, seat, place, effects);
+    const words = MKH.auto
+      .linesOf('cards', place.code)
+      .filter((line) => line.startsWith(ENTER_PREFIX))
+      .map((line) => line.slice(ENTER_PREFIX.length));
+    log(table, seat.name + ': 「' + nameOf(place.code) + '」에 들어온 뒤 — ' + words.join(' · ') + '.');
   }
 
   function enemyHealth(table, card) {

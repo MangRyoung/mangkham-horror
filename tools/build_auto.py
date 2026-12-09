@@ -1,6 +1,7 @@
 """TTS 모드 SCED 의 자동화 자료를 뽑아 data/auto.json(자동화 구문 DB)을 만든다.
 
 쓰는 법: python -I tools/build_auto.py <SCED 폴더> <SCED-downloads 폴더>
+        python -I tools/build_auto.py --manual   (손으로 적은 줄만 지금 자료 위에 다시 얹기)
 12-09 망령 「카드 중에 자동화 스크립트들 있는 거 … 구문 DB 에 넣어둬. 마찬가지로 시나리오 자동화도 기본 DB 에서 작업해」.
 SCED 코드를 옮기지 않는다 — 카드 · 시나리오에 달린 **자료**(사용 횟수 · 고대 표식 보정 · 난이도별 혼돈 주머니 · 기호 토큰 보정)를 구문 줄로 바꿔 적고,
 스크립트가 달린 카드 · 시나리오 도우미는 무엇이 있는지만 「스크립트」 줄로 적어 둔다(아직 손으로 하는 것의 목록).
@@ -382,8 +383,10 @@ def replace_script(bucket, name, lines):
             kept[kept.index(marker) : kept.index(marker) + 1] = [line for line in lines if line not in kept]
 
 
-def merge_manual(out):
-    """손으로 보탠 구문 줄(tools/auto_manual.json)을 얹는다 — SCED 의 도우미 스크립트를 구문으로 옮겨 적은 것들."""
+def merge_manual(out, again=False):
+    """손으로 보탠 구문 줄(tools/auto_manual.json)을 얹는다 — SCED 의 도우미 스크립트를 구문으로 옮겨 적은 것들.
+    again: 이미 한 번 얹은 자료 위에 다시 얹는다(--manual) — 줄이 다 들어 있는 카드 · 시나리오는 건드리지 않는다
+    (더미 줄을 떼었다 붙이면 준비 차례가 바뀐다 — 12-09 처음 돌렸을 때 시나리오 158개의 줄 순서가 섞였다)."""
     manual = load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'auto_manual.json'))
     for bucket in ('cards', 'scen'):
         for code, lines in manual.get(bucket, {}).items():
@@ -391,17 +394,28 @@ def merge_manual(out):
                 replace_script(out[bucket], code[len(SCRIPT_KEY):], lines)
                 continue
             kept = out[bucket].setdefault(code, [])
+            if again and all(line in kept for line in lines if line != NO_PILES):
+                continue
             kept[:] = [line for line in kept if not line.startswith(SCRIPT_PREFIX)]
             if any(line == NO_PILES or MAKES_PILE.match(line.split('] ')[-1]) for line in lines):
                 kept[:] = [line for line in kept if not line.startswith(PILE_PREFIX)]
             kept += [line for line in lines if line not in kept and line != NO_PILES]
 
 
+# 12-09 SCED 폴더 없이 손으로 적은 줄(auto_manual.json)만 다시 얹을 때: python -I tools/build_auto.py --manual
+# 줄이 다 들어 있는 카드 · 시나리오는 건드리지 않으므로(merge_manual 의 again) 새로 적은 줄만 들어간다.
+MANUAL_ONLY = '--manual'
+
+
 def main():
-    sced, downloads = sys.argv[1], sys.argv[2]
-    out = {'assets': build_assets(sced), 'cards': build_cards(sced), 'scen': build_scenarios(downloads)}
-    merge_manual(out)
     target = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'auto.json')
+    again = sys.argv[1] == MANUAL_ONLY
+    if again:
+        out = load(target)
+    else:
+        sced, downloads = sys.argv[1], sys.argv[2]
+        out = {'assets': build_assets(sced), 'cards': build_cards(sced), 'scen': build_scenarios(downloads)}
+    merge_manual(out, again)
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(out, handle, ensure_ascii=False, separators=(',', ':'))
     print('cards', len(out['cards']), 'scen', len(out['scen']), 'assets', len(out['assets']), 'chaos', len(out['assets']['chaos']))

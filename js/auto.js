@@ -98,6 +98,8 @@ MKH.auto = (function () {
       ['단추', '단추 쓰기: 필요 토큰 > 0; 토큰 -1; 자원 +1'],
     ],
     [/^참고: (.+)$/, 'note', (found) => ({ text: found[1] }), ['참고 글', '참고: 손으로 처리해요']],
+    /* 12-09 「회합」 2인 시험: 다락방(들어온 뒤 공포 1) · 지하실(피해 1)의 강제 효과를 손으로 해야 했다 — 장소에 들어온 조사자에게 거는 일. */
+    [/^들어오면: (.+)$/, 'onEnter', (found) => ({ effects: parseEffects(found[1]) }), ['장소에 들어온 뒤', '들어오면: 공포 +1']],
     [/^영구$/, 'permanent', () => ({}), ['영구', '영구']],
     [/^시작: 플레이 영역$/, 'startsInPlay', () => ({}), ['플레이 영역에서 시작', '시작: 플레이 영역']],
     [/^시작: 손$/, 'startsInHand', () => ({}), ['손에서 시작', '시작: 손']],
@@ -306,6 +308,7 @@ MKH.auto = (function () {
     'redraw',
     'button',
     'note',
+    'onEnter',
     'permanent',
     'startsInPlay',
     'startsInHand',
@@ -321,6 +324,7 @@ MKH.auto = (function () {
     redraw: '다시 뽑기',
     button: '단추',
     note: '참고 글',
+    onEnter: '들어온 뒤',
     permanent: '영구',
     startsInPlay: '시작 자리',
     startsInHand: '시작 자리',
@@ -404,6 +408,11 @@ MKH.auto = (function () {
   /* 그 카드의 단추들: [{ label, effects }] */
   function buttons(code) {
     return effects('cards', code, 'button');
+  }
+
+  /* 장소에 들어온 조사자에게 거는 일들(구문 「들어오면: …」). 없으면 빈 배열. */
+  function onEnter(code) {
+    return effects('cards', code, 'onEnter').flatMap((line) => line.effects);
   }
 
   /* 뽑은 혼돈 토큰을 무르고 다시 뽑게 하는 카드: { tokens(null 이면 아무거나), except }. 아니면 null. */
@@ -500,6 +509,7 @@ MKH.auto = (function () {
     sealsDrawn,
     sealUse,
     buttons,
+    onEnter,
     redraw,
     has,
     elderSign,
