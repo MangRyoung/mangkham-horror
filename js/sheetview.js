@@ -66,21 +66,6 @@ MKH.sheetview = (function () {
     return '<div class="opface">' + MKH.locmap.sprite(code, { back }) + '</div>';
   }
 
-  function statsHtml(investigator) {
-    const skills = MKH.text.SKILLS.slice(0, 4)
-      .map((skill) => '<i class="ic ic-' + skill + '">' + (investigator['skill_' + skill] || 0) + '</i>')
-      .join('');
-    return (
-      '<span class="mini-skills">' +
-      skills +
-      '</span><span class="hp-san">체력 ' +
-      investigator.health +
-      ' · 정신력 ' +
-      investigator.sanity +
-      '</span>'
-    );
-  }
-
   function chipsHtml(sheet, investigator) {
     const result = MKH.deckrules.check(investigator, sheet.deck || {});
     const version = MKH.sheetver.matching(sheet);
@@ -92,6 +77,7 @@ MKH.sheetview = (function () {
     return chips.map(([label, value]) => '<span class="opchip"><small>' + label + '</small><b>' + escape(value) + '</b></span>').join('');
   }
 
+  /* 12-10 03:16 망령 「한장요약에서 이름 아래에 능력치 HP 정신력 굳이 적을 필요 있어? 카드에 동봉되있는데 줄만 늘어나게」: 머리에는 이름 · 조사자 · 직업만 — 수치는 바로 아래 조사자 카드에서 본다. */
   function headHtml(sheet, investigator) {
     const picture = sheet.portrait || investigator.portrait;
     const face = picture ? '<img class="opport" src="' + escape(picture) + '" alt="">' : '';
@@ -105,9 +91,7 @@ MKH.sheetview = (function () {
       (investigator.subname ? ' · ' + escape(investigator.subname) : '') +
       ' · ' +
       escape(MKH.data.nameOf('factions', investigator.faction_code)) +
-      '</small><span class="opstats">' +
-      statsHtml(investigator) +
-      '</span></div><div class="opchips">' +
+      '</small></div><div class="opchips">' +
       chipsHtml(sheet, investigator) +
       '</div><button class="ghost mini opclose" data-opclose="1" aria-label="닫기">닫기</button></header>'
     );

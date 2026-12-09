@@ -2602,13 +2602,6 @@ input.title {
 .opname small {
   color: var(--sub);
 }
-.opstats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin-top: 4px;
-}
 .opchips {
   display: flex;
   flex-wrap: wrap;
