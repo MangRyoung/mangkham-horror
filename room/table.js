@@ -10,7 +10,18 @@ MKH.table = (function () {
   const root = () => MKH.dom.byId('roomTable');
   const cardOf = (code) => MKH.data.card(code) || { name: code, code };
   /* 이 브라우저에서만 쓰는 화면 상태: 매트를 보고 있는 자리 · 빈 칸을 고르는 중인 일 · 창이 다루는 대상. */
-  const ui = { shown: '', pick: null, focus: null, opened: false, bagOpen: false, handFolded: false, drawnPick: -1, pay: {}, placePick: null };
+  const ui = {
+    shown: '',
+    pick: null,
+    focus: null,
+    opened: false,
+    bagOpen: false,
+    handFolded: false,
+    drawnPick: -1,
+    pay: {},
+    placePick: null,
+    pressedOutside: false,
+  };
 
   function table() {
     return host().table();
@@ -987,7 +998,26 @@ MKH.table = (function () {
   /* 탁자가 없을 때도 되는 동작(펴기 창). */
   const SETUP_ACTIONS = ['setupOpen', 'setupRef', 'setupAnswer', 'setupSheet', 'setupGo', 'dialogClose'];
 
+  /* 12-09 10:06 망령 「창 굳이 닫기 아니더라도 그냥 다른 빈 곳 클릭하면 닫히게」: 창 바깥(어두운 곳)을 누르면 닫는다.
+     창 안에서 누른 채 바깥으로 끌고 나와 뗀 것(글 고르기)은 닫지 않게, 누르기 시작한 곳도 바깥이었는지 본다. */
+  function outsideDialog(event) {
+    const dialog = MKH.dom.byId('roomDialog');
+    if (event.target !== dialog) {
+      return false;
+    }
+    const rect = dialog.getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+  }
+
+  function onPress(event) {
+    ui.pressedOutside = outsideDialog(event);
+  }
+
   function onClick(event) {
+    if (ui.pressedOutside && outsideDialog(event)) {
+      run('dialogClose', {});
+      return;
+    }
     if (onSheetInput(event)) {
       return;
     }
@@ -1120,6 +1150,7 @@ MKH.table = (function () {
 
   function init() {
     const frame = root().parentNode;
+    frame.addEventListener('pointerdown', onPress);
     frame.addEventListener('click', onClick);
     frame.addEventListener('input', onInput);
     frame.addEventListener('change', onChange);

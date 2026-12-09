@@ -66,10 +66,27 @@ MKH.data = (function () {
     });
   }
 
+  /* 12-09 10:06 망령 「이미 한글 번역 되있는 이미지들 많잖아. 그거 효과에 넣어둬」: 공식 자료에는 조우 카드의 한국어 본문이 거의 없다.
+     한국어판 카드 그림의 본문을 옮겨 적은 것(data/kotext.json — tools/text_manual.json 에 적고 tools/build_text.py 로 만든다)을 본문이 영어인 카드에 덮는다. */
+  const KOTEXT_KEYS = ['text', 'back_text'];
+
+  function applyKoreanText(card, entry) {
+    if (!entry || card.ko_text) {
+      return;
+    }
+    KOTEXT_KEYS.filter((key) => entry[key]).forEach((key) => {
+      card[key + '_en'] = card[key];
+      card[key] = entry[key];
+    });
+    card.ko_text = true;
+  }
+
   /* 조우 카드는 크기가 커서(4.8MB) 카드 DB 조우 칸 · 시나리오 DB 를 처음 열 때만 읽는다. */
   async function loadEncounter() {
     if (!state.encounter) {
-      state.encounter = await fetchJson('encounter');
+      const [encounter, kotext] = await Promise.all([fetchJson('encounter'), fetchJson('kotext').catch(() => ({}))]);
+      state.encounter = encounter;
+      state.encounter.forEach((card) => applyKoreanText(card, kotext[card.code]));
       state.encounter.forEach(tidyNames);
       index(state.encounter);
     }
