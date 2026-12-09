@@ -577,6 +577,16 @@ button.more {
 .acard .trait {
   font-style: italic;
 }
+/* 카드 글의 분기 가로줄 · 영어 원문의 이야기 글(js/text.js markup) */
+.ctext-hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 6px 0;
+}
+.acard blockquote {
+  margin: 4px 0 4px 10px;
+  color: var(--sub);
+}
 .stats,
 .skills {
   display: grid;
