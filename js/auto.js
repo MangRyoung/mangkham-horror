@@ -32,6 +32,13 @@ MKH.auto = (function () {
       (found) => ({ kinds: found[1].split('|').map((word) => TAKE_KEYS[word]), count: Number(found[2]), target: 'heal' }),
       ['같은 장소의 조사자 하나를 치유', '치유 피해|공포 1'],
     ],
+    /* 12-10 01:40 망령 「692 노트 읽고 계속」(반응 단추를 더 맞는 자리에만): 반응이 언제 터지는지. 판정 띠에 그 단추를 띄울 때만 쓰고, 누르는 것은 막지 않는다. */
+    [
+      /^때 (조사 성공|회피 성공|판정 성공|판정 실패|적 쓰러뜨림|카드 1장 올림)(?: 차이 (\d+)(\+|(?:\|\d+)*))?$/,
+      'when',
+      (found) => ({ when: found[1], margin: whenMargin(found) }),
+      ['판정 띠에 띄울 때(조사 성공 뒤 …)', '때 조사 성공'],
+    ],
     [/^덱 검색 (\d+|모두)$/, 'searchDeck', (found) => ({ count: Number(found[1]) || 0 }), ['덱 위 N장(모두)에서 찾아 뽑기', '덱 검색 3']],
     [/^판정 보정 ([+-]\d+)$/, 'testMod', (found) => ({ by: Number(found[1]) }), ['지금 판정의 보정', '판정 보정 +1']],
     [/^주머니 \+(\S+)$/, 'bagAdd', (found) => ({ token: found[1] }), ['주머니에 토큰 넣기', '주머니 +bless']],
@@ -81,6 +88,15 @@ MKH.auto = (function () {
     [/^이 카드 버리기$/, 'discardSelf', () => ({}), ['이 카드 버리기', '이 카드 버리기']],
     [/^단서 발견 (\d+)$/, 'discover', (found) => ({ count: Number(found[1]) }), ['내 장소에서 단서 발견', '단서 발견 1']],
   ];
+
+  /* 「때 … 차이 2+」 = 2 이상, 「차이 1|3」 = 꼭 그 수. 차이가 없으면 null. */
+  function whenMargin(found) {
+    if (!found[2]) {
+      return null;
+    }
+    const first = Number(found[2]);
+    return found[3] === '+' ? { min: first } : { exact: [first].concat(found[3].split('|').filter(Boolean).map(Number)) };
+  }
 
   /* 12-09 23:00 망령 「무기/주문 공격」 · 「능력치 상시 상승」: 구문 줄의 한국어 이름 → 탁자의 이름. */
   const SKILL_KEYS = { 의지: 'willpower', 지식: 'intellect', 힘: 'combat', 민첩: 'agility' };

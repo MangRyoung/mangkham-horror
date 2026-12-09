@@ -650,6 +650,27 @@ SEARCH_LINE = re.compile(
 )
 
 
+# 12-10 01:40 망령 「692 노트 읽고 계속」(반응 단추를 더 맞는 자리에만): 반응이 언제 터지는지를 확실히 읽을 수 있는 것만 「때 …」로 적는다.
+# 탁자는 그 줄을 보고 판정 띠에 단추를 띄울지 정한다(조사 성공 뒤 · 적 쓰러뜨린 뒤 …). 못 읽는 것은 「때」 없이 카드 위 단추로만 둔다.
+REACTION_WHEN = (
+    (re.compile(r'^After you successfully investigate$'), '조사 성공'),
+    (re.compile(r'^After you successfully investigate by exactly 1 or 3$'), '조사 성공 차이 1|3'),
+    (re.compile(r'^After you (?:successfully )?evade an enemy$'), '회피 성공'),
+    (re.compile(r'^After you fail a skill test$'), '판정 실패'),
+    (re.compile(r'^After you succeed at a skill test by (\d) or more$'), '판정 성공 차이 {0}+'),
+    (re.compile(r'^After you defeat an enemy$'), '적 쓰러뜨림'),
+    (re.compile(r'^After you commit exactly 1 card to a skill test$'), '카드 1장 올림'),
+)
+
+
+def reaction_when(trigger):
+    for pattern, tag in REACTION_WHEN:
+        found = pattern.match(trigger)
+        if found:
+            return ['때 ' + tag.format(*found.groups())]
+    return []
+
+
 def reaction_lines(card, text):
     if card.get('type_code') != 'asset':
         return []
@@ -664,7 +685,9 @@ def reaction_lines(card, text):
             continue
         gain = '자원 +' + found.group(3) if found.group(3) else '카드 뽑기 ' + found.group(4)
         name = '자원 ' + found.group(3) if found.group(3) else '카드 ' + found.group(4) + '장'
-        out.append('단추 반응 — ' + name + (' (소진)' if exhaust else '') + ': ' + '; '.join((['필요 준비됨', '소진'] if exhaust else []) + [gain]))
+        when = reaction_when(REACTION_EXHAUST.sub('', trigger))
+        cost = ['필요 준비됨', '소진'] if exhaust else []
+        out.append('단추 반응 — ' + name + (' (소진)' if exhaust else '') + ': ' + '; '.join(when + cost + [gain]))
     return out
 
 
@@ -732,6 +755,21 @@ def lines_from_text(card):
 TEXT_KINDS = (('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
+REACTION_HEAD = '단추 반응 — '
+
+
+def refresh_reactions(kept, made):
+    """글에서 만든 반응 단추는 전에 글에서 만든 같은 이름의 줄을 새 줄로 바꾼다(--manual 로 다시 돌려도 「때 …」가 들어가게). 바꾼 수."""
+    fresh = {line.split(': ', 1)[0]: line for line in made if line.startswith(REACTION_HEAD)}
+    changed = 0
+    for index, line in enumerate(kept):
+        head = line.split(': ', 1)[0]
+        if head in fresh and line != fresh[head]:
+            kept[index] = fresh[head]
+            changed += 1
+    return changed
+
+
 def merge_text_lines(out):
     """카드 글에서 만든 줄을 얹는다(같은 종류의 줄이 이미 있는 카드는 그 종류를 건너뛴다)."""
     data = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
@@ -742,6 +780,7 @@ def merge_text_lines(out):
         if not made:
             continue
         kept = out['cards'].setdefault(card['code'], [])
+        added += refresh_reactions(kept, made)
         for heads in TEXT_KINDS:
             mine = [line for line in made if line.startswith(heads)]
             if mine and not any(line.startswith(heads) for line in kept):

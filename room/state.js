@@ -1267,6 +1267,8 @@ MKH.tablestate = (function () {
   }
 
   const CARD_EFFECTS = {
+    /* 「때 …」는 판정 띠에 단추를 띄울 자리만 정한다(WHEN_TESTS). 누를 때 하는 일은 없다. */
+    when: () => {},
     /* 덱 검색은 화면이 한다(table.js openSearch — 그림으로 펴서 고른다). 여기서는 기록만. */
     searchDeck: (table, seat, item, effect) =>
       log(table, seat.name + ': 덱 ' + (effect.count ? '맨 위 ' + effect.count + '장' : '전체') + '을(를) 살펴봐요.'),
@@ -1514,12 +1516,41 @@ MKH.tablestate = (function () {
 
   /* 12-10 00:22 망령 「플레이어 카드 중에선 자동화 할 거 있는지 봐봐」: 지금 판정에 쓸 수 있는 카드 단추들(조건에 「필요 판정 …」이 있는 단추 — 재능 카드).
      판정하는 조사자의 플레이 영역에서 찾아 [{ id('play:uid'), index, name, label, ready(지금 누를 수 있나) }]. 판정 띠가 바로 누르게 보여 준다. */
-  /* 판정 띠에 띄울 단추인가: 그 능력으로 판정 중일 때 쓰는 단추(재능), 또는 토큰을 뽑은 뒤의 반응 단추(「반응 — …」 — 12-10 01:20 망령 「계속 해」, 성공 · 실패 뒤에 터지는 것이 많다). */
-  const REACTION_HEAD = '반응 — ';
-
+  /* 판정 띠에 띄울 단추인가: 그 능력으로 판정 중일 때 쓰는 단추(재능), 또는 「때 …」가 지금 판정과 맞는 반응 단추.
+     12-10 01:20 망령 「계속 해」로 뽑은 뒤 반응 단추를 모두 띄웠다가, 01:40 「692 노트 읽고 계속」으로 맞는 자리에만 —
+     언제 터지는지 못 읽은 반응(「때」 없음)은 판정 띠에 띄우지 않고 카드 위 단추로만 둔다. */
   function forThisTest(table, item, button, seat) {
     const talent = button.effects.some((effect) => effect.op === 'needTest' && NEEDS.needTest(table, item, effect, seat));
-    return talent || (table.drawn.length > 0 && button.label.startsWith(REACTION_HEAD));
+    const whens = button.effects.filter((effect) => effect.op === 'when');
+    return talent || (whens.length > 0 && whens.every((effect) => whenNow(table, effect)));
+  }
+
+  /* 「때 …」 → [토큰을 뽑아야 아는가, 지금 판정이 그런가(table, 결과)]. 성공 · 실패는 뽑은 뒤에만 안다. */
+  const WHEN_TESTS = {
+    '조사 성공': [true, (table, result) => table.test.kind === 'investigate' && result.success],
+    '회피 성공': [true, (table, result) => table.test.kind === 'evade' && result.success],
+    '판정 성공': [true, (table, result) => result.success],
+    '판정 실패': [true, (table, result) => !result.success],
+    '적 쓰러뜨림': [true, (table) => table.test.kind === 'fight' && Boolean(table.test.defeated)],
+    '카드 1장 올림': [false, (table) => table.test.committed.length === 1],
+  };
+
+  function whenNow(table, effect) {
+    const [afterDraw, check] = WHEN_TESTS[effect.when];
+    if (afterDraw && !table.drawn.length) {
+      return false;
+    }
+    const result = testResult(table);
+    return check(table, result) && marginFits(table, result, effect.margin);
+  }
+
+  /* 「차이 …」: 성공한 만큼(합 − 난이도)이 그 조건에 맞나. 조건이 없으면 늘 맞다. */
+  function marginFits(table, result, margin) {
+    if (!margin) {
+      return true;
+    }
+    const by = result.total - table.test.difficulty;
+    return margin.min !== undefined ? by >= margin.min : margin.exact.includes(by);
   }
 
   function testButtons(table) {
@@ -2424,6 +2455,7 @@ MKH.tablestate = (function () {
       enemy.damage += amount;
       log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + amount + '.');
       defeatIfDead(table, enemy);
+      test.defeated = !table.enemies.includes(enemy);
     } else if (outcome === 'evade' && enemy) {
       enemy.exhausted = true;
       enemy.engaged = '';
