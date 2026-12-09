@@ -144,9 +144,10 @@ MKH.tablestate = (function () {
      카드를 옮기는 동작(손 · 덱 · 버린 더미 · 영역 · 장소 부착 · 조우 카드 보내기)은 탁자 기록과 함께 이 목록에 남기고, table.js change() 가 채팅 줄로 보낸다(takeMoves). */
   const moves = [];
 
-  function moveLog(table, text) {
+  /* code = 옮긴 카드(채팅 줄에 작은 그림으로 — 카드 번호만 적으므로 용량은 그대로). 뽑은 카드처럼 남에게 안 보이는 것은 비운다. */
+  function moveLog(table, text, code = '') {
     log(table, text);
-    moves.push(text);
+    moves.push({ text, code });
   }
 
   function takeMoves() {
@@ -1140,7 +1141,7 @@ MKH.tablestate = (function () {
   function discardFromHand(table, seat, handIndex) {
     const [code] = seat.hand.splice(handIndex, 1);
     seat.discard.push(code);
-    moveLog(table, seat.name + ': 손에서 「' + nameOf(code) + '」을(를) 버렸어요.');
+    moveLog(table, seat.name + ': 손에서 「' + nameOf(code) + '」을(를) 버렸어요.', code);
   }
 
   function zoneItem(seat, zone, uid) {
@@ -1153,7 +1154,7 @@ MKH.tablestate = (function () {
     const [item] = seat[zone].splice(index, 1);
     table.bag.push(...(item.sealed || []));
     seat[toHand ? 'hand' : 'discard'].push(item.code);
-    moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) ' + (toHand ? '손으로 되돌렸어요.' : '버렸어요.'));
+    moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) ' + (toHand ? '손으로 되돌렸어요.' : '버렸어요.'), item.code);
   }
 
   /* ── 봉인(구문 「봉인: …」): 주머니의 토큰을 카드 위에 올려 둔다. 카드가 플레이 영역을 떠나면 주머니로 돌아간다. ── */
@@ -1720,7 +1721,7 @@ MKH.tablestate = (function () {
   function takeFromPile(table, seat, pile, index) {
     const [code] = seat[pile].splice(index, 1);
     seat.hand.push(code);
-    moveLog(table, seat.name + ': ' + (pile === 'deck' ? '덱' : '버린 더미') + '에서 「' + nameOf(code) + '」을(를) 손으로 가져왔어요.');
+    moveLog(table, seat.name + ': ' + (pile === 'deck' ? '덱' : '버린 더미') + '에서 「' + nameOf(code) + '」을(를) 손으로 가져왔어요.', code);
   }
 
   /* 12-09 09:29 망령 「패 / 버린 더미에서 덱으로 드래그 … 덱 가장 아래로도 있긴 해야 돼」: 손 · 버린 더미의 카드 한 장을 덱 맨 위(bottom 이면 맨 아래)에 놓는다. */
@@ -1737,6 +1738,7 @@ MKH.tablestate = (function () {
         '」을(를) 덱 맨 ' +
         (bottom ? '아래' : '위') +
         '에 놓았어요.',
+      code,
     );
   }
 
@@ -2059,7 +2061,7 @@ MKH.tablestate = (function () {
       }
     }
     table.enc.deck.unshift(item.code);
-    moveLog(table, '「' + nameOf(item.code) + '」을(를) 조우 덱 맨 위로 되돌렸어요.');
+    moveLog(table, '「' + nameOf(item.code) + '」을(를) 조우 덱 맨 위로 되돌렸어요.', item.code);
     table.enc.shown = shownList(table).filter((other, at) => at !== index);
   }
 
@@ -2071,13 +2073,13 @@ MKH.tablestate = (function () {
       if (where === 'place') {
         const place = placeOf(table, id);
         place.attach = (place.attach || []).concat(item.code);
-        moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.');
+        moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', item.code);
       } else if (where === 'hand') {
         table.seats[id].hand.push(item.code);
-        moveLog(table, table.seats[id].name + ': 「' + nameOf(item.code) + '」을(를) 손에 받았어요.');
+        moveLog(table, table.seats[id].name + ': 「' + nameOf(item.code) + '」을(를) 손에 받았어요.', item.code);
       } else {
         table.seats[id].threat.push({ uid: nextUid(table), code: item.code, exhausted: false, tokens: 0 });
-        moveLog(table, table.seats[id].name + ': 「' + nameOf(item.code) + '」을(를) 위협 영역에 놓았어요.');
+        moveLog(table, table.seats[id].name + ': 「' + nameOf(item.code) + '」을(를) 위협 영역에 놓았어요.', item.code);
       }
     }
     dismissShown(table, index);
@@ -2095,7 +2097,7 @@ MKH.tablestate = (function () {
             1,
           )[0].code;
     place.attach = (place.attach || []).concat({ code, owner: seat.id });
-    moveLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.');
+    moveLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', code);
   }
 
   /* 장소에 부착한 카드 한 장을 조사자의 플레이 영역(zone 'play') · 위협 영역('threat')으로 가져온다(리타 챈들러 · 먼로 경사처럼 장소에 놓였다가 조사자가 맡는 이야기 자산). */
@@ -2106,7 +2108,7 @@ MKH.tablestate = (function () {
     }
     const code = item.code || item;
     seat[zone].push(zone === 'play' ? playItem(table, code) : { uid: nextUid(table), code, exhausted: false, tokens: 0 });
-    moveLog(table, seat.name + ': 「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) ' + ZONE_WORDS[zone] + '으로 가져왔어요.');
+    moveLog(table, seat.name + ': 「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) ' + ZONE_WORDS[zone] + '으로 가져왔어요.', code);
   }
 
   const ZONE_WORDS = { play: '플레이 영역', threat: '위협 영역' };
@@ -2123,13 +2125,13 @@ MKH.tablestate = (function () {
     const other = placeOf(table, where);
     if (where === 'victory') {
       table.victory.push(code);
-      moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 승점 더미에 놓았어요.');
+      moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 승점 더미에 놓았어요.', code);
     } else if (other) {
       other.attach = (other.attach || []).concat(item);
-      moveLog(table, '「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에서 「' + nameOf(other.code) + '」(으)로 옮겼어요.');
+      moveLog(table, '「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에서 「' + nameOf(other.code) + '」(으)로 옮겼어요.', code);
     } else {
       (owner ? owner.discard : table.enc.discard).push(code);
-      moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 버렸어요.');
+      moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 버렸어요.', code);
     }
   }
 
@@ -2138,7 +2140,7 @@ MKH.tablestate = (function () {
     (place.attach || []).forEach((item) => {
       const owner = table.seats[item.owner];
       (owner ? owner.discard : table.enc.discard).push(item.code || item);
-      moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(item.code || item) + '」을(를) 버렸어요.');
+      moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(item.code || item) + '」을(를) 버렸어요.', item.code || item);
     });
     place.attach = [];
   }
@@ -2149,7 +2151,7 @@ MKH.tablestate = (function () {
     const seat = table.seats[item.seat];
     if (seat && takeShown(table, item)) {
       seat.threat.push({ uid: nextUid(table), code: item.code, exhausted: false, tokens: 0 });
-      moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 위협 영역에 놓았어요.');
+      moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 위협 영역에 놓았어요.', item.code);
     }
   }
 

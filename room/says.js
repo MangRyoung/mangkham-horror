@@ -77,9 +77,10 @@ MKH.tablesays = (function () {
     return { text: `【${head}】 ${text}`, mkh: { kind: 'line', head, text } };
   }
 
-  /* 같은 머리의 줄 여럿(카드 이동 여러 장) — 채팅 카드는 한 줄씩. */
-  function lines(head, texts) {
-    return { text: `【${head}】 ${texts.join(' / ')}`, mkh: { kind: 'line', head, text: texts.join(' / '), lines: texts } };
+  /* 12-10 08:56 망령 「이러지 말고 이미지가 뜨게 하면 용량 문제가 생길까?」: 카드 이동은 줄마다 그 카드의 작은 그림과 함께 —
+     채팅에는 카드 번호만 적고 그림은 보는 쪽이 탁자와 같은 그림 보관(cardimg)에서 그린다(용량이 늘지 않는다). moves = [{ text, code }] */
+  function moves(items) {
+    return { text: '【카드 이동】 ' + items.map((item) => item.text).join(' / '), mkh: { kind: 'moves', items } };
   }
 
   /* 탁자가 대신 한 일(자동 처리)들을 한 장으로. */
@@ -92,5 +93,5 @@ MKH.tablesays = (function () {
     return line(head, table.log[0].replace(/^.*? · /, ''));
   }
 
-  return { test, cards, card, shown, phase, token, line, lines, auto, lastLog };
+  return { test, cards, card, shown, phase, token, line, moves, auto, lastLog };
 })();

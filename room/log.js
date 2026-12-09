@@ -121,8 +121,13 @@ MKH.roomlog = (function () {
 
   function lineCard(log) {
     const tone = LINE_TONES[log.head] || 'plain';
-    const body = log.lines ? `<ul>${log.lines.map((text) => `<li>${escape(text)}</li>`).join('')}</ul>` : `<p>${escape(log.text)}</p>`;
-    return `<div class="mkl mkl-line t-${tone}"><span class="mkl-tag">${escape(log.head)}</span>${body}</div>`;
+    return `<div class="mkl mkl-line t-${tone}"><span class="mkl-tag">${escape(log.head)}</span><p>${escape(log.text)}</p></div>`;
+  }
+
+  /* 카드 이동(says.moves): 줄마다 옮긴 카드의 작은 그림 + 글. 그림이 없는 줄(뽑은 카드처럼 가려진 것)은 글만. */
+  function movesCard(log) {
+    const rows = log.items.map((item) => `<div class="mkl-move">${item.code ? thumb(item.code) : ''}<p>${escape(item.text)}</p></div>`);
+    return `<div class="mkl mkl-line mkl-moves t-move"><span class="mkl-tag">카드 이동</span><div class="mkl-movelist">${rows.join('')}</div></div>`;
   }
 
   /* 12-10 00:04 망령 「자동 처리된 건 로그로 출력시키고(ui 디자인도 꾸며놔)」: 탁자가 대신 한 일을 톱니 딱지가 달린 푸른 카드로. */
@@ -132,7 +137,7 @@ MKH.roomlog = (function () {
   }
 
   /* 줄의 종류 → 그리는 함수 */
-  const KINDS = { test: testCard, cards: cardsCard, phase: phaseCard, token: tokenCard, line: lineCard, auto: autoCard };
+  const KINDS = { test: testCard, cards: cardsCard, phase: phaseCard, token: tokenCard, line: lineCard, moves: movesCard, auto: autoCard };
 
   /* 웹툴 채팅이 부른다. 모르는 종류면 null 을 돌려 웹툴의 보통 글 줄로 나가게 한다. */
   function card(data) {
