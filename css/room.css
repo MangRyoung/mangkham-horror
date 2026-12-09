@@ -2201,3 +2201,41 @@ img.gi {
   margin: 0;
   text-align: center;
 }
+/* 표정 · 감정 줄: 윗줄 표정, 아랫줄 감정(작은 단추로 한 줄 — 좁으면 옆으로 민다). */
+.moodbar {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.moodrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.moodrow.emotes {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.moodrow.emotes .mood {
+  flex: 1 0 auto;
+  padding: 2px 7px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+/* 주요사건 · 주요목적 창: 큰 가로 그림 + 오른쪽 수치와 글. */
+.actart.wideart {
+  --cw: min(330px, 60vw);
+  flex: none;
+}
+.widesheet .actside {
+  flex: 1;
+  min-width: 240px;
+}
+@media (max-width: 760px) {
+  .widesheet {
+    flex-direction: column;
+    align-items: center;
+  }
+}

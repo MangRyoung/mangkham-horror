@@ -88,7 +88,18 @@ MKH.roomdialogs = (function () {
   /* 카드 한 장과 그 카드로 할 수 있는 동작들 — 장소 · 적 · 손 · 플레이 영역 카드가 같이 쓰는 창.
      12-09 망령 「적 클릭했을 때 디자인도 좀 개선하고」: 왼쪽에 큰 카드, 오른쪽에 수치 칸(stats) · 상태(body) · 큰 단추(primary) · 작은 단추(secondary) · 카드 글.
      stats: [[글, 값]], body: 수치 단추 · 딱지 HTML, primary / secondary: [[동작, 글, {id, primary, by, tone}]] */
-  function sheetHtml({ title, code, stats = [], body = '', primary = [], secondary = [], note = '', textSide = '', artBack = false }) {
+  function sheetHtml({
+    title,
+    code,
+    stats = [],
+    body = '',
+    primary = [],
+    secondary = [],
+    note = '',
+    textSide = '',
+    artBack = false,
+    sideways = false,
+  }) {
     const statBoxes = stats.map(([label, value]) => `<span class="statbox"><small>${escape(label)}</small><b>${escape(value)}</b></span>`).join('');
     const text = cardText(code, textSide);
     const side =
@@ -101,7 +112,8 @@ MKH.roomdialogs = (function () {
       autoHtml(code);
     return frame(
       title,
-      `<div class="actsheet"><div class="actart">${view().cardHtml(code, { back: artBack })}</div><div class="actside">${side}</div></div>`,
+      `<div class="actsheet${sideways ? ' widesheet' : ''}"><div class="actart${sideways ? ' wideart' : ''}">` +
+        `${sideways ? view().sidewaysHtml(code, 'zoom', code, true) : view().cardHtml(code, { back: artBack })}</div><div class="actside">${side}</div></div>`,
     );
   }
 
@@ -337,7 +349,7 @@ MKH.roomdialogs = (function () {
 
   function open(kind, args = {}) {
     current = { kind, args };
-    box().classList.toggle('wide', kind === 'logsheet');
+    box().classList.toggle('wide', kind === 'logsheet' || Boolean(args.sideways));
     draw();
     if (!box().open) {
       box().showModal();

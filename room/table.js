@@ -120,6 +120,37 @@ MKH.table = (function () {
   }
 
   /* ── 창을 여는 동작들 ── */
+  /* 12-09 09:06 망령 「주요 사건, 목적은 크게 보기가 크게 보기 답지가 않은데. 이미지 더 키우고 옆에 텍스트도 적어줘야 … 현재 파멸/단서 갯수 같은 것도 보여주고」:
+     주요사건 · 주요목적의 창 — 왼쪽에 큰 가로 그림(앞면만 — 뒷면은 「뒷면 보기」), 오른쪽에 지금 파멸 / 단서 수치와 − + , 단추, 카드 글. */
+  function openThread(deckName) {
+    const current = table();
+    const deck = current[deckName];
+    const code = deck.codes[deck.at];
+    const agenda = deckName === 'agenda';
+    const held = rules()
+      .seatList(current)
+      .reduce((sum, seat) => sum + seat.clues, 0);
+    const of = (value, limit) => value + (limit ? ' / ' + limit : '');
+    ui.focus = { reopen: () => openThread(deckName) };
+    openDialog('sheet', {
+      title: (agenda ? '주요사건 ' : '주요목적 ') + (deck.at + 1) + ' / ' + deck.codes.length + ' — ' + cardOf(code).name,
+      code,
+      sideways: true,
+      stats: agenda
+        ? [['파멸', of(rules().totalDoom(current), rules().doomLimit(current))]]
+        : [
+            ['낸 단서', of(deck.clues || 0, rules().actNeed(current))],
+            ['조사자들이 가진 단서', held],
+          ],
+      body: agenda
+        ? view().counter('agendaDoom', rules().totalDoom(current), '파멸', rules().doomLimit(current), '', 'doom')
+        : view().counter('actClues', deck.clues || 0, '낸 단서', rules().actNeed(current), '', 'clue'),
+      note: '카드 글이 한국어 자료에 없으면 그림에서 읽어 주세요(그림을 누르면 더 크게). 팀 번역을 적어 두면 여기에 떠요.',
+      primary: (agenda ? [] : [['payOpen', '단서 지불', { primary: true }]]).concat([['advance', '다음 장으로', { id: deckName, primary: agenda }]]),
+      secondary: [['zoomBack', '뒷면 보기 — 스포일러 주의', { id: code }]],
+    });
+  }
+
   function openPay() {
     openDialog('pay', { table: table(), pay: ui.pay });
   }
@@ -614,6 +645,7 @@ MKH.table = (function () {
       dialogs().close();
       show();
     },
+    threadOpen: (data) => openThread(data.id),
     advance: (data) => change((next) => rules().advance(next, data.id)),
     actClues: (data) => change((next) => (next.act.clues = step(next.act.clues || 0, data.by))),
     payOpen: () => {
@@ -800,6 +832,8 @@ MKH.table = (function () {
   };
   /* 창을 닫지 않고 같은 대상의 창을 다시 여는 동작(수치를 연달아 누르는 것). */
   const REOPEN = [
+    'agendaDoom',
+    'actClues',
     'placeClue',
     'placeDoom',
     'placeFlood',

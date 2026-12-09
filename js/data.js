@@ -78,9 +78,28 @@ MKH.data = (function () {
 
   /* 카드 그림: 한국어 언어 팩이 있으면 그것, 없으면 영어판. back 은 뒷면(양면 카드의 다른 면).
      돌려주는 값은 스프라이트 시트의 주소와 칸: { url, columns, rows, index } 또는 null. */
+  function spotOf(code) {
+    const sced = state.sced;
+    return (sced && (sced.imgKo[code] || sced.img[code])) || null;
+  }
+
+  /* 12-09 09:07 망령 「이미지 없는 카드들은 뭐임」: 다시 찍은 판(개정 기본판 016xx 등)의 카드 166장은 TTS 그림 자료에 제 번호가 없다 —
+     같은 카드의 원래 번호(duplicate_of), 없으면 이름 · 부제 · 경험치가 같은 다른 판 카드의 그림 자리를 쓴다(찾은 것은 적어 둔다). */
+  const twins = new Map();
+
+  function twinOf(code) {
+    if (!twins.has(code)) {
+      const mine = state.byCode.get(code);
+      const same = (other) => other.name === mine.name && other.subname === mine.subname && other.xp === mine.xp && spotOf(other.code);
+      const found = mine ? (spotOf(mine.duplicate_of) ? mine.duplicate_of : ((state.player || []).find(same) || {}).code) : '';
+      twins.set(code, found || '');
+    }
+    return twins.get(code);
+  }
+
   function imageOf(code, back) {
     const sced = state.sced;
-    const spot = sced && (sced.imgKo[code] || sced.img[code]);
+    const spot = spotOf(code) || spotOf(twinOf(code));
     if (!spot) {
       return null;
     }

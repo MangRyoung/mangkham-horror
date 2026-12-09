@@ -75,8 +75,8 @@ MKH.tableview = (function () {
   }
 
   /* 가로 카드(주요사건 · 주요목적)는 시트에 누워 있어 돌려 세운다. */
-  function sidewaysHtml(code, action) {
-    return `<button class="tcard sideways" data-do="${action}" data-id="${escape(code)}" data-code="${escape(code)}" data-wide="1">${MKH.locmap.sprite(code)}</button>`;
+  function sidewaysHtml(code, action, id = code, big = false) {
+    return `<button class="tcard sideways" data-do="${action}" data-id="${escape(id)}" data-code="${escape(code)}" data-wide="1">${MKH.locmap.sprite(code, { big })}</button>`;
   }
 
   /* 값을 바로 적어 넣는 칸. 12-09 망령 「단서랑 자원은 하나하나 클릭하지 말고 값을 입력해서 변경할 수도 있게」:
@@ -123,9 +123,9 @@ MKH.tableview = (function () {
           `<button class="mini" data-do="payOpen" title="조사자들이 가진 단서를 주요목적에 내요">단서 지불</button><span class="hint">가진 단서 ${held}</span>`;
     const last = deck.at >= deck.codes.length - 1;
     return (
-      `<div class="tpanel ${deckName}">${sidewaysHtml(code, 'zoom')}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}</small>` +
+      `<div class="tpanel ${deckName}">${sidewaysHtml(code, 'threadOpen', deckName)}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}</small>` +
       `<b class="tname">${escape(card.name)}</b><div class="tmeter"${deckName === 'agenda' ? ` data-fx="doom:${rules().totalDoom(table)}"` : ''}>${meter}</div>` +
-      `<div class="bar"><button class="ghost mini" data-do="zoom" data-id="${escape(code)}">크게 보기</button>` +
+      `<div class="bar"><button class="ghost mini" data-do="threadOpen" data-id="${deckName}">크게 보기</button>` +
       `<button class="ghost mini" data-do="advance" data-id="${deckName}"${last ? ' disabled' : ''}>다음 장으로</button></div></div></div>`
     );
   }
@@ -747,15 +747,20 @@ MKH.tableview = (function () {
 
   /* 표정 · 감정 줄: 이 조사자의 표정(스탠딩)을 바꾸고, 대사 없이 감정 연출을 낸다 — 판 양옆 대사창에 뜬다.
      12-09 망령 「표정 감정표현 기능도 쓰기 쉽게」: 채팅에 「@표정」 · 「!감정」을 치지 않아도 단추로. 목록은 웹툴이 준다(room/host.js moods). */
+  /* 12-09 09:06 망령 「표정은 등록된 것만 나오게 하고. 감정 아랫줄로 내려서 한 줄 안에 다 들어오게 해」: 윗줄 = 표정(그림이 등록된 것만 — 웹툴이 없는 칸을 null 로 준다),
+     아랫줄 = 감정(작은 단추로 한 줄 — 좁으면 옆으로 민다). */
   function moodBarHtml(seat) {
     const { labels, active, emotes } = MKH.host.moods(seat.id);
-    const stands = labels.map(
-      (label, index) =>
-        `<button class="mood${index === active ? ' on' : ''}" data-do="standPick" data-id="${index}">${escape(label || '표정')}</button>`,
-    );
+    const stands = labels
+      .map((label, index) =>
+        label === null
+          ? ''
+          : `<button class="mood${index === active ? ' on' : ''}" data-do="standPick" data-id="${index}">${escape(label || '표정')}</button>`,
+      )
+      .filter(Boolean);
     const emoteButtons = emotes.map(([key, name]) => `<button class="mood emo" data-do="emote" data-id="${escape(key)}">${escape(name)}</button>`);
-    const standPart = stands.length > 1 ? `<small>표정</small>${stands.join('')}<i class="moodsep"></i>` : '';
-    return `<div class="moodbar">${standPart}<small>감정</small>${emoteButtons.join('')}</div>`;
+    const standRow = stands.length > 1 ? `<div class="moodrow"><small>표정</small>${stands.join('')}</div>` : '';
+    return `<div class="moodbar">${standRow}<div class="moodrow emotes"><small>감정</small>${emoteButtons.join('')}</div></div>`;
   }
 
   /* 판정 띠는 판 위쪽이라 손에서 멀다(끌어 가려면 화면을 굴려야 한다) — 판정 중에는 손 바로 위에 「판정에 올리기」 놓는 자리를 둔다. 올린 카드 수와 합도 같이. */
@@ -811,6 +816,7 @@ MKH.tableview = (function () {
   return {
     tokenLabel,
     numberInput,
+    sidewaysHtml,
     tokenChip,
     cardHtml,
     counter,
