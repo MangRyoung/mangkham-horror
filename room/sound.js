@@ -20,7 +20,7 @@ MKH.tablesound = (function () {
     enemy: ['ba/SE_HeavyFootStep_01.mp3', 0.55],
     token: ['ba/SE_Dice_01.mp3', 0.5],
     phase: ['ba/SE_Bell_01.mp3', 0.4],
-    ok: ['ba/SE_RetroSuccess_01.mp3', 0.4],
+    ok: ['ba/SE_Granted_01.mp3', 0.4],
     bad: ['ba/SE_RetroMiss_01.mp3', 0.4],
     doom: ['ba/SE_Heartbeat_01.mp3', 0.55],
     mend: ['ba/SE_Magic_01.mp3', 0.4],
