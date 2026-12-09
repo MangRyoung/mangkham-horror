@@ -12,7 +12,7 @@ MKH.tablefx = (function () {
     doom: ['fx-pulse', 'doom', 3],
     phase: ['fx-pulse', 'phase', 3],
     place: ['fx-rise', 'place', 4],
-    stand: ['fx-drop', 'place', 4],
+    stand: ['fx-drop', 'step', 4],
     flip: ['fx-flip', 'flip', 5],
     enemy: ['fx-drop', 'enemy', 6],
     token: ['fx-spin', 'token', 7],

@@ -89,6 +89,10 @@ MKH.table = (function () {
     }
   }
 
+  function counterOf(seat, id) {
+    return (seat.counters || []).find((item) => item.id === id);
+  }
+
   function step(value, by, floor = 0) {
     return Math.max(floor, value + Number(by));
   }
@@ -790,6 +794,7 @@ MKH.table = (function () {
       change((next) => rules().dropDrawn(next, index, data.id === 'only'));
     },
     tokenReturn: () => change((next) => rules().returnTokens(next)),
+    tokenBack: (data) => change((next) => rules().dropDrawn(next, Number(data.id), false)),
     bagMenu: () => openDialog('bag', { table: table() }),
     bagFold: () => {
       ui.bagOpen = !ui.bagOpen;
@@ -863,6 +868,13 @@ MKH.table = (function () {
     seatResources: (data) => changeSeat((seat) => (seat.resources = step(seat.resources, data.by))),
     seatClues: (data) => changeSeat((seat) => (seat.clues = step(seat.clues, data.by))),
     seatActions: (data) => changeSeat((seat) => (seat.actions = step(seat.actions, data.by))),
+    seatOnce: () => changeSeat((seat) => (seat.once = !seat.once)),
+    seatCounterAdd: () =>
+      changeSeat((seat) => (seat.counters = (seat.counters || []).concat({ id: 'c' + Date.now().toString(36), label: '카운터', value: 0 }))),
+    seatCounter: (data) =>
+      changeSeat((seat) => counterOf(seat, data.id) && (counterOf(seat, data.id).value = step(counterOf(seat, data.id).value, data.by, -99))),
+    seatCounterName: (data) => changeSeat((seat) => counterOf(seat, data.id) && (counterOf(seat, data.id).label = data.text.trim() || '카운터')),
+    seatCounterDrop: (data) => changeSeat((seat) => (seat.counters = (seat.counters || []).filter((item) => item.id !== data.id))),
     seatMod: (data) => changeSeat((seat) => rules().changeSeatMod(seat, data.id, Number(data.by))),
     seatSlot: (data) => changeSeat((seat) => rules().changeSlot(seat, data.id, Number(data.by))),
     seatDraw: () => changeSeat((seat, next) => rules().drawCard(next, seat, true)),
@@ -1047,6 +1059,11 @@ MKH.table = (function () {
   /* 값을 적는 칸(view 의 numberInput): 적은 값과 전 값의 차이를 그 칸의 − + 동작에 넘긴다. 숫자가 아니면 전 값으로 되돌린다. */
   function onChange(event) {
     const field = event.target;
+    /* 글을 적는 칸(카운터 이름): data-text 의 동작에 적은 글을 넘긴다. */
+    if (field.dataset && field.dataset.text) {
+      run(field.dataset.text, { id: field.dataset.id, text: field.value });
+      return;
+    }
     if (!field.dataset || !field.dataset.set) {
       return;
     }
@@ -1112,6 +1129,7 @@ MKH.table = (function () {
     'shown>threat': (index) => changeSeat((seat, next) => rules().shownTo(next, index, 'threat', seat.id)),
     'hand>threat': (index) => DROPS['hand>play'](index),
     'shown>encdiscard': (index) => change((next) => rules().dismissShown(next, index)),
+    'shown>encdeck': (index) => change((next) => rules().shownToDeck(next, index)),
     /* 12-09 09:29 ~ 09:30 망령 「버린 더미도 드래그로 손으로 … 패 / 버린 더미에서 덱으로 … 버린 더미 맨 위 카드 드래그로」: 버린 더미에서 끄는 것은 맨 위 카드. 덱에 놓으면 맨 위로(맨 아래는 창의 단추). */
     'discard>hand': () => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'discard', seat.discard.length - 1)),
     'discard>deck': () => changeSeat((seat, next) => rules().toDeck(next, seat, 'discard', seat.discard.length - 1, false)),
@@ -1155,7 +1173,6 @@ MKH.table = (function () {
     frame.addEventListener('input', onInput);
     frame.addEventListener('change', onChange);
     MKH.tabledrag.init(frame, onDrop);
-    frame.addEventListener('pointerdown', MKH.tablesound.wake, { once: true });
     MKH.tablepeek.init(frame);
     MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));
     window.addEventListener('resize', () => table() && MKH.locmap.fit(root()));

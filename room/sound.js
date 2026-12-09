@@ -1,72 +1,36 @@
-/* 탁자의 효과음. 소리 파일 없이 브라우저의 소리 합성(Web Audio)으로 그때그때 만든다 — 받을 파일이 없고 저작권 걱정도 없다.
+/* 탁자의 효과음. 웹툴(오레마스)에 이미 있는 효과음 파일(sfx/ · 블루 아카이브 · 포켓몬)을 같은 사이트에서 불러 쓴다.
    12-09 망령 「효과음이나 모션 작업도 해두고」: 카드 · 토큰 · 장소 · 적 · 단계 · 판정 결과 같은 탁자의 일마다 짧은 소리 하나.
-   어떤 일에 어떤 소리를 낼지는 room/fx.js 의 표 KINDS 가 정한다. 켜고 끄기는 이 브라우저에 기억한다(탁자 메뉴 「효과음」). */
+   12-09 14:25 망령 「효과음 전체적으로 좀 이상하긴 한데. 포켓몬쪽 효과음들 있잖아. 왜 창작했어」: 브라우저 합성음을 걷고 웹툴의 효과음 파일로 바꿨다
+   (시노비가미 방 sg_room 의 SOUNDS 와 같은 방식). 크기는 웹툴의 효과음 크기 설정(om_vol_se)을 따르고, 웹툴에서 효과음을 꺼 두었으면 울리지 않는다.
+   어떤 일에 어떤 소리를 낼지는 room/fx.js 의 표 KINDS 가 정한다. 탁자 메뉴 「효과음」으로 탁자만 따로 끌 수도 있다(이 브라우저에 기억). */
 MKH.tablesound = (function () {
   const MUTE_KEY = 'mkh.room.mute';
-  const MASTER_GAIN = 0.5;
-  const NOISE_SECONDS = 1;
-  /* 소리 표: 이름 → 음 조각들 [파형('noise' 는 바람 소리), 시작 Hz, 끝 Hz, 길이(초), 세기, 늦춤(초)].
-     새 소리는 여기에 줄을 더한다 — 다른 곳에서 음을 따로 만들지 않는다. */
+  const VOLUME_KEY = 'om_vol_se';
+  const DEFAULT_VOLUME = 0.7;
+  const BASE = 'https://mangryoung.github.io/oremas/sfx/';
+  /* 12-09 14:28 망령 「효과음 중첩해서 들리는 것 같고」: 소리는 한 번에 하나 — 앞 소리가 난 지 이 시간(ms)이 안 됐으면 새 소리는 버린다
+     (내가 고친 것이 방을 돌아 다시 그려질 때 · 한 번에 여러 가지가 바뀔 때 겹쳐 나지 않게). */
+  const SOUND_GAP = 450;
+  /* 소리 표: 이름 → [파일(sfx/ 아래), 크기 배율]. 새 소리는 여기에 줄을 더한다 — 소리를 바꾸려면 이 표만. */
   const SOUNDS = {
-    card: [['noise', 2200, 700, 0.09, 0.28, 0]],
-    place: [
-      ['noise', 1000, 300, 0.16, 0.3, 0],
-      ['sine', 170, 110, 0.14, 0.22, 0.02],
-    ],
-    flip: [
-      ['noise', 2600, 900, 0.07, 0.22, 0],
-      ['noise', 1300, 500, 0.1, 0.22, 0.09],
-    ],
-    enemy: [
-      ['sawtooth', 104, 62, 0.42, 0.2, 0],
-      ['sine', 52, 40, 0.5, 0.3, 0],
-    ],
-    token: [
-      ['triangle', 900, 640, 0.08, 0.26, 0],
-      ['triangle', 1350, 980, 0.11, 0.2, 0.07],
-    ],
-    phase: [
-      ['sine', 392, 392, 0.55, 0.2, 0],
-      ['sine', 587, 587, 0.8, 0.14, 0.05],
-    ],
-    ok: [
-      ['sine', 523, 523, 0.13, 0.22, 0],
-      ['sine', 659, 659, 0.13, 0.22, 0.1],
-      ['sine', 784, 784, 0.3, 0.22, 0.2],
-    ],
-    bad: [
-      ['sine', 330, 247, 0.3, 0.22, 0],
-      ['sine', 233, 165, 0.45, 0.2, 0.18],
-    ],
-    doom: [['sine', 73, 52, 0.9, 0.38, 0]],
-    mend: [
-      ['sine', 440, 660, 0.22, 0.16, 0],
-      ['sine', 660, 880, 0.3, 0.12, 0.1],
-    ],
-    hurt: [
-      ['noise', 900, 180, 0.12, 0.5, 0],
-      ['sine', 150, 55, 0.22, 0.45, 0],
-    ],
-    fear: [
-      ['sawtooth', 620, 240, 0.35, 0.12, 0],
-      ['sine', 466, 233, 0.5, 0.2, 0.03],
-    ],
-    hit: [
-      ['noise', 3200, 500, 0.08, 0.45, 0],
-      ['square', 220, 70, 0.14, 0.22, 0.01],
-    ],
-    fall: [
-      ['sine', 120, 38, 0.5, 0.4, 0],
-      ['noise', 500, 120, 0.3, 0.25, 0.05],
-    ],
-    scene: [
-      ['sine', 294, 294, 0.6, 0.16, 0],
-      ['sine', 440, 440, 0.8, 0.12, 0.12],
-      ['sine', 587, 587, 1, 0.1, 0.24],
-    ],
+    card: ['ba/SE_CardDraw_01.mp3', 0.5],
+    place: ['ba/SE_Book_01.mp3', 0.55],
+    step: ['ba/SE_FootStep_04a.mp3', 0.55],
+    flip: ['ba/SE_CardShuffle_01.mp3', 0.45],
+    enemy: ['ba/SE_HeavyFootStep_01.mp3', 0.55],
+    token: ['ba/SE_Coin_01.mp3', 0.45],
+    phase: ['ba/SE_Bell_01.mp3', 0.4],
+    ok: ['ba/SE_RetroSuccess_01.mp3', 0.4],
+    bad: ['ba/SE_RetroMiss_01.mp3', 0.4],
+    doom: ['ba/SE_Heartbeat_01.mp3', 0.55],
+    mend: ['ba/SE_Magic_01.mp3', 0.4],
+    hurt: ['ba/SE_Hit_02.mp3', 0.5],
+    fear: ['ba/SE_Fear_02.mp3', 0.45],
+    hit: ['ba/SE_Hit_07.mp3', 0.5],
+    fall: ['pk/Dead.mp3', 0.45],
+    scene: ['ba/SE_Spotlight_01.mp3', 0.4],
   };
-  let context = null;
-  let noise = null;
+  let lastAt = 0;
 
   /* 이 브라우저에 기억한 값. 보관소를 못 쓰는 곳(사생활 보호 창 등)에서는 켜진 것으로 친다. */
   function muted() {
@@ -86,68 +50,43 @@ MKH.tablesound = (function () {
     return !muted();
   }
 
-  /* 소리 장치는 처음 소리를 낼 때 만든다. 브라우저는 사람이 한 번 누르기 전에는 소리를 막으므로, 막혀 있으면 깨워 본다. */
-  function audio() {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (!context && AudioContext) {
-      context = new AudioContext();
+  /* 웹툴의 효과음 설정: 꺼 두었는지, 크기. */
+  function webtoolMuted() {
+    return Boolean(window.OM_PREFS && window.OM_PREFS.get().seMute);
+  }
+
+  function webtoolVolume() {
+    try {
+      const stored = localStorage.getItem(VOLUME_KEY);
+      return stored === null ? DEFAULT_VOLUME : Number(stored);
+    } catch (error) {
+      return DEFAULT_VOLUME;
     }
-    if (context && context.state === 'suspended') {
-      context.resume();
+  }
+
+  function tooSoon() {
+    const now = Date.now();
+    if (now - lastAt < SOUND_GAP) {
+      return true;
     }
-    return context;
+    lastAt = now;
+    return false;
   }
 
-  function noiseBuffer(device) {
-    if (!noise) {
-      noise = device.createBuffer(1, device.sampleRate * NOISE_SECONDS, device.sampleRate);
-      const samples = noise.getChannelData(0);
-      for (let index = 0; index < samples.length; index += 1) {
-        samples[index] = Math.random() * 2 - 1;
-      }
-    }
-    return noise;
-  }
-
-  /* 바람 소리 한 조각: 잡음을 좁은 띠만 통과시키며 높이를 내린다(카드가 스치는 소리). */
-  function noiseSource(device, from, to, start, length) {
-    const source = device.createBufferSource();
-    const filter = device.createBiquadFilter();
-    source.buffer = noiseBuffer(device);
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(from, start);
-    filter.frequency.exponentialRampToValueAtTime(to, start + length);
-    source.connect(filter);
-    return [source, filter];
-  }
-
-  function toneSource(device, wave, from, to, start, length) {
-    const source = device.createOscillator();
-    source.type = wave;
-    source.frequency.setValueAtTime(from, start);
-    source.frequency.exponentialRampToValueAtTime(to, start + length);
-    return [source, source];
-  }
-
-  function playPart(device, [wave, from, to, length, level, delay]) {
-    const start = device.currentTime + delay;
-    const [source, output] = wave === 'noise' ? noiseSource(device, from, to, start, length) : toneSource(device, wave, from, to, start, length);
-    const gain = device.createGain();
-    gain.gain.setValueAtTime(level * MASTER_GAIN, start);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
-    output.connect(gain);
-    gain.connect(device.destination);
-    source.start(start);
-    source.stop(start + length + 0.05);
-  }
-
-  /* 이름으로 소리 하나. 꺼 두었거나, 소리 장치가 없거나, 아직 깨어나지 않았으면 조용히 넘어간다. */
+  /* 이름으로 소리 하나. 꺼 두었거나 방금 다른 소리를 냈으면 조용히 넘어간다. 브라우저가 아직 소리를 막아 두었으면(사람이 한 번도 안 눌렀으면) 그대로 버린다. */
   function play(name) {
-    const device = muted() || !SOUNDS[name] ? null : audio();
-    if (device && device.state === 'running') {
-      SOUNDS[name].forEach((part) => playPart(device, part));
+    if (!SOUNDS[name] || muted() || webtoolMuted() || tooSoon()) {
+      return;
+    }
+    const [file, scale] = SOUNDS[name];
+    try {
+      const sound = new Audio(BASE + file);
+      sound.volume = Math.min(1, Math.max(0, webtoolVolume() * scale));
+      sound.play().catch(() => {});
+    } catch (error) {
+      /* 소리를 못 내는 브라우저 — 소리 없이 넘어간다. */
     }
   }
 
-  return { play, toggle, muted, wake: audio };
+  return { play, toggle, muted };
 })();

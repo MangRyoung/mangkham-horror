@@ -1173,6 +1173,7 @@ MKH.tablestate = (function () {
   function upkeep(table) {
     seatList(table).forEach((seat) => {
       seat.actions = ACTIONS_PER_TURN;
+      seat.once = false;
       seat.done = false;
       seat.play.forEach((item) => (item.exhausted = false));
       seat.pressed = [];
@@ -1194,7 +1195,7 @@ MKH.tablestate = (function () {
       table.round += 1;
     }
     table.phase = (table.phase + 1) % PHASES.length;
-    table.enc.shown = [];
+    clearShown(table);
     if (table.phase === 0) {
       table.agenda.doom += 1;
       log(table, '신화 단계: 주요사건에 파멸 1 을 놓았어요. 조사자마다 조우 카드를 뽑아 주세요.');
@@ -1218,7 +1219,8 @@ MKH.tablestate = (function () {
     return (MKH.data.card(table.agenda.codes[table.agenda.at]) || {}).doom || 0;
   }
 
-  /* 조우 카드 한 장. 적이면 뽑은 조사자와 교전한 채 그 장소에 놓고, 그 밖은 보여 준 뒤 버린 더미로 간다. */
+  /* 조우 카드 한 장. 적이면 뽑은 조사자와 교전한 채 그 장소에 놓고, 장소는 따로 둔 카드로. 그 밖은 공개한 줄에 「놓인 채로」(held) 남는다 —
+     12-09 14:27 망령 「치우기 하기전엔 버린 더미로 가면 안되지」: 버린 더미로는 치우기 · 버린 더미에 끌어 놓기 · 다음 공개(줄이 바뀔 때)에서 간다. */
   function drawEncounter(table, seat, keepShown) {
     if (!table.enc.deck.length) {
       table.enc.deck = shuffle(table.enc.discard.splice(0));
@@ -1229,13 +1231,15 @@ MKH.tablestate = (function () {
       return;
     }
     const card = MKH.data.card(code) || { name: code };
-    table.enc.shown = (keepShown ? shownList(table) : []).concat({ code, seat: seat ? seat.id : '' });
+    if (!keepShown) {
+      clearShown(table);
+    }
+    const held = card.type_code !== 'enemy' && card.type_code !== 'location';
+    table.enc.shown = shownList(table).concat({ code, seat: seat ? seat.id : '', held });
     if (card.type_code === 'enemy') {
       table.enemies.push({ uid: nextUid(table), code, damage: 0, exhausted: false, at: seat ? seat.at : '', engaged: seat ? seat.id : '' });
     } else if (card.type_code === 'location') {
       table.aside.push(code);
-    } else {
-      table.enc.discard.push(code);
     }
     log(
       table,
@@ -1255,22 +1259,62 @@ MKH.tablestate = (function () {
 
   /* 신화 단계: 조사자 모두가 차례로 조우 카드를 한 장씩 뽑는다(뽑은 카드를 나란히 보여 준다). */
   function drawEncounterForAll(table) {
-    table.enc.shown = [];
+    clearShown(table);
     seatList(table).forEach((seat) => drawEncounter(table, seat, true));
   }
 
-  /* 공개한 줄에서 카드를 치운다(카드는 뽑을 때 이미 버린 더미 · 판 · 따로 둔 카드로 가 있다 — 줄은 보여 주는 자리일 뿐). index 가 −1 이면 모두. */
+  /* 공개한 줄에서 카드를 치운다: 줄에 놓인 채인 카드(held)는 조우 버린 더미로 간다(적 · 장소는 이미 판 · 따로 둔 카드에 있다). index 가 −1 이면 모두. */
   function dismissShown(table, index) {
+    shownList(table)
+      .filter((item, at) => item.held && (index < 0 || at === index))
+      .forEach((item) => table.enc.discard.push(item.code));
     table.enc.shown = index < 0 ? [] : shownList(table).filter((item, at) => at !== index);
+  }
+
+  function clearShown(table) {
+    dismissShown(table, -1);
+  }
+
+  /* 공개한 카드를 꺼낸다: 줄에 놓인 채면 줄에서, 옛 탁자(뽑을 때 버린 더미로 보냈던 판)면 버린 더미에서. 꺼냈으면 true. */
+  function takeShown(table, item) {
+    if (item.held) {
+      item.held = false;
+      return true;
+    }
+    const inDiscard = table.enc.discard.lastIndexOf(item.code);
+    if (inDiscard >= 0) {
+      table.enc.discard.splice(inDiscard, 1);
+    }
+    return inDiscard >= 0;
+  }
+
+  /* 12-09 14:27 망령 「뽑은거 조우덱에 넣으면 다시 되돌아가야지」: 공개한 카드를 조우 덱 맨 위로 되돌린다(적 · 장소는 판 · 따로 둔 카드에서 걷어 온다). */
+  function shownToDeck(table, index) {
+    const item = shownList(table)[index];
+    if (!item) {
+      return;
+    }
+    if (!takeShown(table, item)) {
+      const enemyAt = table.enemies.map((enemy) => enemy.code).lastIndexOf(item.code);
+      const asideAt = table.aside.lastIndexOf(item.code);
+      if (enemyAt >= 0) {
+        table.enemies.splice(enemyAt, 1);
+      } else if (asideAt >= 0) {
+        table.aside.splice(asideAt, 1);
+      } else {
+        return;
+      }
+    }
+    table.enc.deck.unshift(item.code);
+    log(table, '「' + nameOf(item.code) + '」을(를) 조우 덱 맨 위로 되돌렸어요.');
+    table.enc.shown = shownList(table).filter((other, at) => at !== index);
   }
 
   /* 공개한 조우 카드를 옮긴다: where = 'place'(그 장소에 부착) · 'hand'(그 조사자의 손) · 'threat'(그 조사자의 위협 영역). 카드는 조우 버린 더미에서 꺼내 온다.
      적 · 장소는 뽑을 때 이미 판 · 따로 둔 카드로 갔으므로 줄에서 치우기만 한다. */
   function shownTo(table, index, where, id) {
     const item = shownList(table)[index];
-    const inDiscard = table.enc.discard.lastIndexOf(item.code);
-    if (inDiscard >= 0) {
-      table.enc.discard.splice(inDiscard, 1);
+    if (takeShown(table, item)) {
       if (where === 'place') {
         const place = placeOf(table, id);
         place.attach = (place.attach || []).concat(item.code);
@@ -1314,9 +1358,7 @@ MKH.tablestate = (function () {
   function shownToThreat(table, index) {
     const item = shownList(table)[index];
     const seat = table.seats[item.seat];
-    const inDiscard = table.enc.discard.lastIndexOf(item.code);
-    if (seat && inDiscard >= 0) {
-      table.enc.discard.splice(inDiscard, 1);
+    if (seat && takeShown(table, item)) {
       seat.threat.push({ uid: nextUid(table), code: item.code, exhausted: false, tokens: 0 });
       log(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 위협 영역에 놓았어요.');
     }
@@ -1827,6 +1869,7 @@ MKH.tablestate = (function () {
     drawEncounterForAll,
     shownList,
     shownToThreat,
+    shownToDeck,
     dismissShown,
     gainResource,
     shuffleEncounter,

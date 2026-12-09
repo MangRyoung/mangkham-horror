@@ -1025,6 +1025,59 @@ img.gi {
   align-items: center;
   gap: 5px;
 }
+/* 12-09 14:24 망령 「행동력 옆에 1라운드 1회 … 마커 · 독자적인 카운터」 (view.js marksHtml) */
+.marks {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.oncemark {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px dashed rgba(255, 255, 255, 0.45);
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--ink);
+  font-size: 13px;
+}
+.oncemark.used {
+  border: 1px solid #d9a441;
+  background: rgba(217, 164, 65, 0.28);
+  color: #f3d58c;
+  text-decoration: line-through;
+}
+.ctr {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px 3px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.ctrname {
+  width: 6.5em;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+}
+.ctrname:focus {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.35);
+}
+.ctr .ctrx {
+  min-width: 22px;
+  height: 22px;
+  opacity: 0.7;
+}
+.ctradd {
+  height: 30px;
+  border-style: dashed;
+}
 .apip {
   width: 34px;
   height: 34px;
@@ -2521,14 +2574,18 @@ img.gi {
   stroke: #1a0d0f;
   stroke-width: 2;
 }
-/* 장소에 부착한 카드: 장소 카드 아래쪽에 작게. */
+/* 장소에 부착한 카드: 장소 카드 오른쪽 아래에 작게. 12-09 14:26 망령 「부착하면 스탠디랑 겹쳐서 가린다」: 스탠디가 서는 왼쪽 아래를 비우고 오른쪽 아래로 옮겼다
+   (왼쪽 위 = 토큰 · 오른쪽 위부터 = 적 · 왼쪽 아래 = 스탠디). 여러 장이면 오른쪽에서 왼쪽으로 겹쳐 늘어선다. */
 .attached {
   position: absolute;
-  left: 6px;
+  right: 6px;
   bottom: 22px;
   display: flex;
-  gap: 3px;
+  flex-direction: row-reverse;
   --cw: 40px;
+}
+.attached .tcard + .tcard {
+  margin-right: -14px;
 }
 .attached .pcname {
   display: none;

@@ -57,6 +57,11 @@ MKH.tableview = (function () {
     return `<span class="chaos t-${escape(token.replace(/[^a-z_]/g, '') || 'num')}"${mark}>${escape(tokenLabel(token))}</span>`;
   }
 
+  /* 12-09 14:28 망령 「돌려놓기를 전부 말고 선택해서 돌려놓을 수도」: 주머니 칸의 뽑은 토큰은 하나씩 눌러 주머니로 돌려놓는다. */
+  function drawnBackChip(token, index) {
+    return `<button class="drawnpick" data-do="tokenBack" data-id="${index}" title="눌러서 이 토큰만 주머니로 돌려놓기">${tokenChip(token)}</button>`;
+  }
+
   /* 방금 뽑은 토큰(몇 번째로 뽑았는지가 움직임 열쇠 — 새로 뽑은 것만 돈다). */
   /* 판정 띠의 뽑은 토큰: 누르면 고른 표시가 되고 바로 옆에 「취소」 · 「이 토큰만 선택」 단추가 뜬다(창을 띄우지 않는다 —
      12-09 09:52 망령 「이 토큰만 남기기가 아니라 이 토큰만 선택하기고 … 굳이 창 새로 띄워야 돼? … 판정 내에서 고르는 버튼 나오게」). picked = 고른 토큰의 차례(없으면 −1). */
@@ -173,11 +178,11 @@ MKH.tableview = (function () {
       ? cardHtml(top, { action: 'encounterDo', id: 'discard', badge: `<span class="foehp">${table.enc.discard.length}</span>` })
       : '<div class="tcard ghostcard"><small>버린 더미</small></div>';
     const clear = cards.length
-      ? '<button class="ghost mini" data-do="shownClear" title="공개한 줄을 비워요(카드는 이미 버린 더미 · 판에 있어요)">치우기</button>'
+      ? '<button class="ghost mini" data-do="shownClear" title="공개한 줄을 비워요 — 줄에 놓인 카드는 버린 더미로(적 · 장소는 이미 판 · 따로 둔 카드에 있어요)">치우기</button>'
       : '';
     return (
       `<div class="bpanel enc"><div class="bhead"><b>조우 덱</b><span class="bar">${clear}<button class="ghost mini" data-do="encounterMenu">섞기 · 더 보기</button></span></div><div class="piles">` +
-      backHtml('조우 덱', table.enc.deck.length, 'encounterDraw') +
+      `<div class="encdeckbox" data-drop="encdeck" title="누르면 1장 공개 · 공개한 카드를 끌어 놓으면 조우 덱 맨 위로">${backHtml('조우 덱', table.enc.deck.length, 'encounterDraw')}</div>` +
       `<div class="shownrow" data-drag="shown">${cards.join('') || '<span class="hint">공개한 카드가 없어요.</span>'}</div>` +
       `<div class="encdiscard" data-drop="encdiscard" title="조우 버린 더미 — 공개한 카드를 끌어 놓으면 줄에서 치워요">${discard}</div>` +
       '</div></div>'
@@ -237,7 +242,7 @@ MKH.tableview = (function () {
   /* 09:57 망령 「이 표 접어놓자. 누르면 필 수 있게」: 확률 표는 접어 두고(토큰과 개수만 보임) 「확률표」를 누르면 편다(open — 이 브라우저의 화면 상태). */
   function bagHtml(table, open = false) {
     const drawn = table.drawn.length
-      ? `<div class="drawnline"><small>뽑은 토큰</small>${table.drawn.map((token) => tokenChip(token)).join('')}<button class="ghost mini" data-do="tokenReturn">돌려놓기</button></div>`
+      ? `<div class="drawnline"><small>뽑은 토큰</small>${table.drawn.map(drawnBackChip).join('')}<button class="ghost mini" data-do="tokenReturn">모두 돌려놓기</button></div>`
       : '';
     return (
       `<div class="bpanel bag"><div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b>` +
@@ -785,6 +790,29 @@ MKH.tableview = (function () {
     );
   }
 
+  /* 12-09 14:24 망령 「본인 보드 ui 에 행동력 옆에 1라운드 1회 특수능력 발동 여부 마커라던가 아님 독자적인 카운터 추가 가능할 수 있도록」:
+     「라운드 1회」 표시(누르면 썼음 — 정비 단계에서 저절로 풀림)와 이름을 직접 적는 카운터(− 값 + · 지우기). 카운터는 「+ 카운터」로 더한다. */
+  function counterChip(item) {
+    const id = escape(item.id);
+    return (
+      `<span class="ctr"><input class="ctrname" value="${escape(item.label)}" data-text="seatCounterName" data-id="${id}" aria-label="카운터 이름">` +
+      `<button class="ctl" data-do="seatCounter" data-id="${id}" data-by="-1">−</button><b>${numberInput('seatCounter', item.value, item.id)}</b>` +
+      `<button class="ctl" data-do="seatCounter" data-id="${id}" data-by="1">+</button>` +
+      `<button class="ctl ctrx" data-do="seatCounterDrop" data-id="${id}" aria-label="카운터 지우기">✕</button></span>`
+    );
+  }
+
+  function marksHtml(seat) {
+    const once = seat.once ? ' used' : '';
+    return (
+      '<div class="marks">' +
+      `<button class="oncemark${once}" data-do="seatOnce" title="라운드 1회 능력 — 썼으면 눌러 두세요. 정비 단계에서 풀려요" aria-pressed="${Boolean(seat.once)}">` +
+      `${seat.once ? '✓ ' : ''}라운드 1회</button>` +
+      (seat.counters || []).map(counterChip).join('') +
+      '<button class="ctl ctradd" data-do="seatCounterAdd" title="이름을 붙여 쓰는 카운터를 더해요">+ 카운터</button></div>'
+    );
+  }
+
   function matHead(seat, canAct) {
     const card = cardOf(seat.code);
     return (
@@ -793,7 +821,7 @@ MKH.tableview = (function () {
       `<div class="skills">${skillsHtml(seat, canAct)}</div>` +
       vitalsHtml(seat, canAct) +
       `<div class="pools">${poolHtml('res', 'resource', 'seatResources', '자원', seat.resources)}${poolHtml('clu', 'clue', 'seatClues', '단서', seat.clues)}</div>` +
-      `${actionPipsHtml(seat)}</header>`
+      `${actionPipsHtml(seat)}${marksHtml(seat)}</header>`
     );
   }
 
