@@ -107,11 +107,13 @@ MKH.auto = (function () {
       /^시작 적: (\S+) (\S+) @ (\S+)(?: 파멸 (\d+))?$/,
       'step',
       (found) => ({ op: 'startEnemies', code: found[1], count: found[2], places: found[3].split('|'), doom: Number(found[4] || 0) }),
+      ['시작할 때 놓는 적', '시작 적: <카드> 1 @ <카드>'],
     ],
     [
       /^세팅: 장소 놓기 (\S+) @ (-?\d+),(-?\d+)( 나머지 빼기)?$/,
       'step',
       (found) => ({ op: 'place', codes: found[1].split('|'), row: Number(found[2]), col: Number(found[3]), dropRest: Boolean(found[4]) }),
+      ['장소 놓기 (줄,칸)', '세팅: 장소 놓기 <카드> @ 0,0'],
     ],
     [
       /^세팅: 더미 (\S+): (\S+)( 차례대로)?$/,
@@ -149,7 +151,12 @@ MKH.auto = (function () {
     [/^세팅: 주요목적 남기기 (\S+)$/, 'step', (found) => ({ op: 'keepThread', thread: 'act', codes: found[1].split('|') })],
     [/^세팅: 주요사건 남기기 (\S+)$/, 'step', (found) => ({ op: 'keepThread', thread: 'agenda', codes: found[1].split('|') })],
     [/^세팅: 주요목적 따로 두기$/, 'step', () => ({ op: 'threadAside', thread: 'act' })],
-    [/^세팅: 수치 (\S+) (-?\d+)$/, 'step', (found) => ({ op: 'counter', name: found[1], value: Number(found[2]) })],
+    [
+      /^세팅: 수치 (\S+) (-?\d+)$/,
+      'step',
+      (found) => ({ op: 'counter', name: found[1], value: Number(found[2]) }),
+      ['세는 수치', '세팅: 수치 경보 0'],
+    ],
     [
       /^세팅: 수치 (\S+) (올리기|내리기) (\d+)$/,
       'step',
@@ -160,12 +167,17 @@ MKH.auto = (function () {
     [/^세팅: 장소 없애기 (\S+)$/, 'step', (found) => ({ op: 'removePlaces', codes: found[1].split('|') })],
     [/^세팅: 장소 공개 (\S+)$/, 'step', (found) => ({ op: 'revealPlaces', codes: found[1].split('|') })],
     [/^세팅: 장소 파멸 (\S+) ([+-]\d+)$/, 'step', (found) => ({ op: 'placeDoom', codes: found[1].split('|'), by: Number(found[2]) })],
-    [/^세팅: 따로 두기 (\S+)$/, 'step', (found) => ({ op: 'setAside', codes: found[1].split('|') })],
+    [/^세팅: 따로 두기 (\S+)$/, 'step', (found) => ({ op: 'setAside', codes: found[1].split('|') }), ['따로 두기', '세팅: 따로 두기 <카드>']],
     [/^세팅: 조우 덱 버린 더미와 섞기$/, 'step', () => ({ op: 'reshuffle' })],
     [/^세팅: 따로 둔 카드에 더하기 (\S+)$/, 'step', (found) => ({ op: 'addAside', codes: found[1].split('|') })],
     [/^세팅: 주요사건 빼기 (\S+)$/, 'step', (found) => ({ op: 'dropThread', thread: 'agenda', codes: found[1].split('|') })],
     [/^세팅: 주요목적 빼기 (\S+)$/, 'step', (found) => ({ op: 'dropThread', thread: 'act', codes: found[1].split('|') })],
-    [/^세팅: 주요사건 파멸 \+인원$/, 'step', () => ({ op: 'agendaDoom', perInvestigator: true })],
+    [
+      /^세팅: 주요사건 파멸 \+인원$/,
+      'step',
+      () => ({ op: 'agendaDoom', perInvestigator: true }),
+      ['주요사건 파멸 +인원', '세팅: 주요사건 파멸 +인원'],
+    ],
     [/^세팅: 주요사건 파멸 ([+-]\d+)$/, 'step', (found) => ({ op: 'agendaDoom', by: Number(found[1]) })],
     [/^세팅: 더미 (\S+)에서 꺼내기 (\S+)$/, 'step', (found) => ({ op: 'pileTake', name: found[1], codes: found[2].split('|') })],
     [
@@ -227,7 +239,12 @@ MKH.auto = (function () {
     [/^세팅: 조우 덱에 섞기 (\S+)$/, 'step', (found) => ({ op: 'intoDeck', codes: found[1].split('|') })],
     [/^세팅: 조사자 단서 (\d+)$/, 'step', (found) => ({ op: 'seatClues', count: Number(found[1]) })],
     [/^세팅: 승점 더미 (\S+)$/, 'step', (found) => ({ op: 'toVictory', codes: found[1].split('|') })],
-    [/^질문 (\S+): (.+) = (.+)$/, 'ask', (found) => ({ key: found[1], text: found[2], answers: found[3].split('|') })],
+    [
+      /^질문 (\S+): (.+) = (.+)$/,
+      'ask',
+      (found) => ({ key: found[1], text: found[2], answers: found[3].split('|') }),
+      ['펴기 전에 묻기', '질문 길: 어느 길로 왔나요? = 숲|강'],
+    ],
     [/^세팅: 장소 빼기 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropPlaces', count: Number(found[1]), codes: found[2].split('|') })],
     [
       /^세팅: 장소 밑에 조우 덱 (\d+)(?: \+ (\S+))? @ (\S+)$/,
@@ -241,8 +258,13 @@ MKH.auto = (function () {
     ],
     [/^세팅: 주요사건 무작위 (\S+)$/, 'step', (found) => ({ op: 'agenda', codes: found[1].split('|') })],
     [/^세팅: 빼기 무작위 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropAside', count: Number(found[1]), codes: found[2].split('|') })],
-    [/^알림: (.+)$/, 'step', (found) => ({ op: 'notice', text: found[1] })],
-    [/^진행 단추 (.+?)( \(한 번\))?: (.+)$/, 'sceneButton', (found) => ({ label: found[1], once: Boolean(found[2]), does: found[3] })],
+    [/^알림: (.+)$/, 'step', (found) => ({ op: 'notice', text: found[1] }), ['알림 글', '알림: 조사자는 모두 서재에서 시작해요']],
+    [
+      /^진행 단추 (.+?)( \(한 번\))?: (.+)$/,
+      'sceneButton',
+      (found) => ({ label: found[1], once: Boolean(found[2]), does: found[3] }),
+      ['진행 중에 누르는 단추', '진행 단추 문 열기 (한 번): 장소 공개 <카드>'],
+    ],
     [/^스크립트: (.+)$/, 'script', (found) => ({ name: found[1] })],
   ];
 
@@ -306,11 +328,22 @@ MKH.auto = (function () {
 
   function cardGuide() {
     const examples = (table) => table.filter((row) => row[3]).map((row) => row[3]);
-    return { lines: examples(SYNTAX), effects: examples(EFFECTS) };
+    return { lines: examples(SYNTAX.filter((row) => CARD_KINDS.includes(row[1]))), effects: examples(EFFECTS) };
+  }
+
+  /* 12-09 15:37 망령 「자작 시나리오 제작도 저거랑 연동해서」: 시나리오 참조 카드에 적는 줄의 본보기(준비 · 질문 · 진행 단추).
+     본보기 안의 PLACEHOLDER 는 카드 번호가 들어갈 자리 — 편집 칸에서 그 시나리오의 카드를 누르면 채워진다. */
+  const PLACEHOLDER = '<카드>';
+
+  function sceneGuide() {
+    return { lines: SYNTAX.filter((row) => row[3] && !CARD_KINDS.includes(row[1])).map((row) => row[3]), effects: [] };
   }
 
   /* 줄 하나가 카드 구문으로 읽히는지: { ok, note(무엇으로 읽혔는지 · 왜 안 되는지) }. forScenario = 시나리오 참조 카드(시나리오 구문도 읽는다). */
   function check(line, forScenario) {
+    if (line.includes(PLACEHOLDER)) {
+      return { ok: false, note: PLACEHOLDER + ' 자리에 카드를 넣어 주세요(아래 카드 딱지를 눌러요).' };
+    }
     const parsed = parse(line);
     if (parsed.kind === 'unknown') {
       return { ok: false, note: '모르는 구문이에요.' };
@@ -457,6 +490,8 @@ MKH.auto = (function () {
     parse,
     check,
     cardGuide,
+    sceneGuide,
+    PLACEHOLDER,
     linesOf,
     startingUses,
     usesLabel,

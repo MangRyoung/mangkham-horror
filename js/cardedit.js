@@ -278,22 +278,63 @@ MKH.cardedit = (function () {
   }
 
   /* 자동화 구문: 한 줄에 한 가지. 쓸 수 있는 꼴은 구문 표(js/auto.js)의 본보기에서 뽑아 단추로 — 누르면 그 본보기 줄이 붙는다. */
-  function autoHtml(card) {
-    const guide = MKH.auto.cardGuide();
+  const AUTO_PLACEHOLDER = {
+    card: '사용: 탄약 4&#10;단추 쏘기: 필요 토큰 > 0; 토큰 -1',
+    scenario: '세팅: 장소 놓기 … @ 0,0&#10;알림: 조사자는 모두 서재에서 시작해요',
+  };
+
+  /* 시나리오 참조 카드의 구문 칸에만: 그 시나리오의 카드 딱지 — 누르면 본보기의 「<카드>」 자리(없으면 커서 자리)에 카드 번호가 들어간다.
+     12-09 15:37 망령 「자작 시나리오 제작도 저거랑 연동해서」: 커스텀 카드 번호는 외울 수 없는 글자라 이름으로 고르게 한다. */
+  function autoCodesHtml(codes) {
+    if (!codes || !codes.length) {
+      return '';
+    }
+    const chips = codes.map(
+      ([code, name, type]) =>
+        `<button class="codechip" data-cautocode="${escape(code)}" title="${escape(code)}"><small>${escape(type)}</small>${escape(name)}</button>`,
+    );
+    return `<div class="autocodes"><span class="hint">카드 넣기</span>${chips.join('')}</div>`;
+  }
+
+  function autoGuideHtml(card, guide) {
+    if (card.type_code === 'scenario') {
+      return (
+        '<details class="autoguide"><summary>적는 법</summary><p class="hint">한 줄에 한 가지, 적힌 차례대로 준비해요. 장소 자리는 「줄,칸」(0,0 이 한가운데, 음수도 돼요). ' +
+        '여러 장은 「|」로 이어요. 질문의 답에 따라 갈리는 줄은 앞에 「[길=숲] 」처럼 붙여요. ' +
+        '「진행 단추」의 일은 세팅 줄에서 「세팅: 」을 뗀 것이고 「; 」로 이어요.</p></details>'
+      );
+    }
+    const effects = guide.effects.map(([label, example]) => `<code title="${escape(label)}">${escape(example)}</code>`);
+    return (
+      `<details class="autoguide"><summary>단추가 할 수 있는 일</summary><p class="hint">「단추 이름: 일; 일」처럼 「; 」로 잇고, 같은 일을 여러 번은 「일 ×3」. 이름 뒤에 「 (라운드 1회)」를 붙이면 라운드에 한 번만 눌려요.</p>` +
+      `<div class="autofx">${effects.join('')}</div></details>`
+    );
+  }
+
+  /* options.codes = [[카드 번호, 이름, 종류 이름]] (시나리오 참조 카드일 때), options.open = 처음부터 펴 둔다. */
+  function autoHtml(card, options = {}) {
+    const forScenario = card.type_code === 'scenario';
+    const guide = forScenario ? MKH.auto.sceneGuide() : MKH.auto.cardGuide();
     const adders = guide.lines.map(
       ([label, example]) => `<button class="ghost mini" data-cautoadd="${escape(example)}" title="${escape(example)}">${escape(label)}</button>`,
     );
-    const effects = guide.effects.map(([label, example]) => `<code title="${escape(label)}">${escape(example)}</code>`);
     return (
       '<details class="ceauto"' +
-      ((card.auto || []).length ? ' open' : '') +
+      ((card.auto || []).length || options.open ? ' open' : '') +
       `><summary>자동화 구문 <span class="hint">탁자가 읽어 움직이는 줄 — 한 줄에 한 가지</span></summary>` +
       `<div class="symbols">${adders.join('')}</div>` +
-      `<textarea data-cauto="1" rows="4" spellcheck="false" placeholder="사용: 탄약 4&#10;단추 쏘기: 필요 토큰 > 0; 토큰 -1" aria-label="자동화 구문">${escape((card.auto || []).join('\n'))}</textarea>` +
+      `<textarea data-cauto="1" rows="${forScenario ? 8 : 4}" spellcheck="false" placeholder="${AUTO_PLACEHOLDER[forScenario ? 'scenario' : 'card']}" aria-label="자동화 구문">${escape((card.auto || []).join('\n'))}</textarea>` +
+      autoCodesHtml(options.codes) +
       `<div class="autocheck">${autoCheckHtml(card)}</div>` +
-      `<details class="autoguide"><summary>단추가 할 수 있는 일</summary><p class="hint">「단추 이름: 일; 일」처럼 「; 」로 잇고, 같은 일을 여러 번은 「일 ×3」. 이름 뒤에 「 (라운드 1회)」를 붙이면 라운드에 한 번만 눌려요.</p>` +
-      `<div class="autofx">${effects.join('')}</div></details></details>`
+      autoGuideHtml(card, guide) +
+      '</details>'
     );
+  }
+
+  /* 구문 칸만 따로(시나리오 탭의 「탁자 자동화」 갈래). */
+  function autoPane(code, options) {
+    const card = MKH.store.get('cards', code);
+    return card ? `<div class="cardedit autoonly" data-card="${escape(code)}">${autoHtml(card, Object.assign({ open: true }, options))}</div>` : '';
   }
 
   function autoCheckHtml(card) {
@@ -321,7 +362,7 @@ MKH.cardedit = (function () {
       : textCard;
   }
 
-  function html(code) {
+  function html(code, options = {}) {
     const card = MKH.store.get('cards', code);
     if (!card) {
       return '';
@@ -342,7 +383,7 @@ MKH.cardedit = (function () {
       ) +
       panelHtml('카드 글', textHtml(card), '위 단추로 기호 · 굵은 글 · 특성을 넣어요') +
       panelHtml('그림', artHtml(card)) +
-      autoHtml(card) +
+      autoHtml(card, options) +
       `</div><div class="cardpreview">${previewHtml(card)}</div></div></div>`
     );
   }
@@ -501,6 +542,19 @@ MKH.cardedit = (function () {
     link.click();
   }
 
+  /* 카드 번호를 구문 칸에: 「<카드>」 자리가 남아 있으면 첫 자리를 채우고, 없으면 커서 자리에 넣는다. */
+  function addAutoCode(box, code) {
+    const area = box.querySelector('[data-cauto]');
+    const at = area.value.indexOf(MKH.auto.PLACEHOLDER);
+    if (at >= 0) {
+      area.setRangeText(code, at, at + MKH.auto.PLACEHOLDER.length, 'end');
+    } else {
+      area.setRangeText(code, area.selectionStart, area.selectionEnd, 'end');
+    }
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    area.focus();
+  }
+
   function addAutoLine(box, line) {
     const area = box.querySelector('[data-cauto]');
     area.value = (area.value.trim() ? area.value.replace(/\s*$/, '\n') : '') + line;
@@ -522,6 +576,10 @@ MKH.cardedit = (function () {
     const card = MKH.store.get('cards', box.dataset.card);
     if (data.cautoadd) {
       addAutoLine(box, data.cautoadd);
+      return true;
+    }
+    if (data.cautocode) {
+      addAutoCode(box, data.cautocode);
       return true;
     }
     if (data.cpng) {
@@ -547,5 +605,5 @@ MKH.cardedit = (function () {
     return true;
   }
 
-  return { blank, blankPlayer, html, onInput, onClick, PLAYER_TYPES };
+  return { blank, blankPlayer, html, autoPane, onInput, onClick, PLAYER_TYPES };
 })();

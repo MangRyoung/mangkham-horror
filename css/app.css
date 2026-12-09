@@ -2396,3 +2396,124 @@ input.title {
     display: inline;
   }
 }
+
+/* 12-09 15:37 망령 「자작 시나리오 제작도 저거랑 연동해서, 또 ui를 참고해서 개선해둬」: 오리지널 시나리오 — 한눈에 보기 · 종류별 묶음 · 구문 칸의 카드 딱지. */
+.scsum {
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 8px 0 12px;
+}
+.scstats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.scstat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--sub);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.scstat b {
+  font-size: 15px;
+  color: var(--ink);
+}
+.scstat.none b {
+  color: var(--sub);
+}
+.sctodo {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.sctodo li {
+  margin: 2px 0;
+}
+.scready {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--acc);
+}
+.sect.mine {
+  --tc: var(--neutral);
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--tc);
+  border-radius: 10px;
+  padding: 8px 12px 10px;
+  margin-bottom: 10px;
+}
+.sect.mine.t-agenda {
+  --tc: var(--survivor);
+}
+.sect.mine.t-act {
+  --tc: var(--seeker);
+}
+.sect.mine.t-location {
+  --tc: var(--rogue);
+}
+.sect.mine.t-enemy {
+  --tc: var(--mystic);
+}
+.sect.mine.t-treachery {
+  --tc: var(--guardian);
+}
+.sect.mine > h3 {
+  margin: 0 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sect.mine > h3::after {
+  display: none;
+}
+.sect.mine > h3 .addcard {
+  margin-left: auto;
+}
+.sect.mine .crow {
+  background: var(--card);
+}
+.sectempty {
+  margin: 0;
+}
+.split.making .pair {
+  gap: 10px;
+}
+.cardedit.autoonly {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.autocodes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+.codechip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--ink);
+}
+.codechip small {
+  color: var(--sub);
+  font-size: 11px;
+}
+.codechip:hover {
+  border-color: var(--acc);
+}
