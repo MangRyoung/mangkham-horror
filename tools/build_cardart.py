@@ -157,7 +157,7 @@ PSD_TYPES = {
         "texts": {"이름": "name", "특성": "traits", "승점 표기": "victory", "일러스트": "illustrator"},
         "numbers": {"적 전투값": "enemy_fight", "적 체력": "health", "적 회피값": "enemy_evade"},
         "pips": {"피해값": "damage", "공포값": "horror"},
-        "body": [110, 318, 890, 640],
+        "body": [110, 318, 890, 578],
     },
     "treachery": {
         "file": "조우/음모.psd",
