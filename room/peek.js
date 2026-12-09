@@ -17,25 +17,50 @@ MKH.tablepeek = (function () {
     }
   }
 
-  /* 카드 오른쪽에 자리가 있으면 오른쪽, 없으면 왼쪽. 위아래는 화면 안에 들어오게 민다.
-     붙은 곳(웹툴)의 위쪽 묶음에 필터 · 변형이 걸려 있어 「화면에 고정」 자리가 화면 기준이 아니다 — 묶음(frame) 안의 자리로 바꿔 놓는다. */
+  const MAX_WIDTH = 300;
+  const TALL = 1.4;
+
+  /* 카드 오른쪽에 자리가 있으면 오른쪽, 없으면 왼쪽. 위아래는 보이는 칸 안에 들어오게 민다.
+     붙은 곳(웹툴)의 위쪽 묶음에 필터 · 변형이 걸려 있어 「화면에 고정」 자리가 화면 기준이 아니다 — 묶음(frame) 안의 자리로 바꿔 놓는다.
+     12-10 08:39 망령 「위협영역에 커서 올리면 짤려서 반도 안보여」 · 「좌우 끝에 있는 지역이나 적들도 마찬가지」: 화면이 아니라
+     잘라 내는 칸(웹툴의 굴러가는 칸 등)의 안쪽을 기준으로 하고, 그 높이에 안 들어가면 크게 보기를 그만큼 줄인다. */
   function place(card) {
     const rect = card.getBoundingClientRect();
     const frame = box.parentNode.getBoundingClientRect();
-    const width = box.offsetWidth;
-    const height = box.offsetHeight;
-    const fitsRight = rect.right + GAP + width <= window.innerWidth - EDGE;
-    const left = fitsRight ? rect.right + GAP : Math.max(EDGE, rect.left - GAP - width);
-    const top = Math.min(Math.max(visibleTop() + EDGE, rect.top + rect.height / 2 - height / 2), window.innerHeight - height - EDGE);
+    const area = visibleArea();
+    const wide = box.classList.contains('wide');
+    const cw = Math.max(120, Math.min(MAX_WIDTH, (area.bottom - area.top - 2 * EDGE) / (wide ? 1 : TALL)));
+    const width = wide ? cw * TALL : cw;
+    const height = wide ? cw : cw * TALL;
+    box.style.setProperty('--cw', cw + 'px');
+    box.style.width = width + 'px';
+    box.style.height = height + 'px';
+    const fitsRight = rect.right + GAP + width <= area.right - EDGE;
+    const fitsLeft = rect.left - GAP - width >= area.left + EDGE;
+    const left = fitsRight ? rect.right + GAP : fitsLeft ? rect.left - GAP - width : Math.max(area.left + EDGE, area.right - EDGE - width);
+    const top = Math.min(Math.max(area.top + EDGE, rect.top + rect.height / 2 - height / 2), area.bottom - height - EDGE);
     box.style.left = left - frame.left + 'px';
     box.style.top = top - frame.top + 'px';
   }
 
-  /* 탁자가 보이는 칸의 위쪽 끝(웹툴의 위 띠 아래). 붙은 곳에 굴러가는 칸(.body)이 없으면 화면 맨 위. */
-  function visibleTop() {
-    const host = box.getRootNode().host;
-    const scroller = host && host.closest('.body');
-    return scroller ? Math.max(0, scroller.getBoundingClientRect().top) : 0;
+  /* 크게 보기가 실제로 보이는 칸: 화면과, 크게 보기 위쪽에서 넘친 것을 잘라 내는 칸들(shadow root 밖 웹툴 칸까지)의 겹친 자리. */
+  function visibleArea() {
+    const area = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+    let node = box.parentNode;
+    while (node) {
+      if (node.nodeType === 1) {
+        const style = getComputedStyle(node);
+        if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
+          const rect = node.getBoundingClientRect();
+          area.left = Math.max(area.left, rect.left);
+          area.top = Math.max(area.top, rect.top);
+          area.right = Math.min(area.right, rect.right);
+          area.bottom = Math.min(area.bottom, rect.bottom);
+        }
+      }
+      node = node.nodeType === 11 ? node.host : node.parentNode;
+    }
+    return area;
   }
 
   function show(card) {
