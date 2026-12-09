@@ -196,41 +196,56 @@ img.gi {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
-/* 맨 윗줄 셋째 칸: 자주 여는 탁자 메뉴(room/view.js quickHtml). */
-.tpanel.quick {
-  background: linear-gradient(120deg, #2b2a1e, #1b1a14 70%);
-  align-items: flex-start;
+/* 맨 윗줄 셋째 칸: 시나리오 참조(room/view.js referenceHtml) — 참조 카드 그림 + 기호 토큰 효과 줄 + 자주 여는 단추. */
+.tpanel.reference {
+  background: linear-gradient(120deg, #33290f, #1b1a14 70%);
+  align-items: stretch;
 }
-.quickgrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
+.refcard {
+  flex: none;
+  width: calc(var(--cw) * 0.78);
+  align-self: center;
 }
-.quickgrid button {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.refcard .pcname {
+  display: none;
 }
-.tpanel {
-  --cw: 150px;
+.reflines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.refline {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--gold-dim);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
 }
-.tpanel.agenda {
-  background: linear-gradient(120deg, #3a1d24, #20161a 70%);
+.refline .chaos.img {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
 }
-.tpanel.act {
-  background: linear-gradient(120deg, #1d3140, #161d24 70%);
+.refline b {
+  flex: none;
+  min-width: 22px;
+  color: var(--gold);
+  font-size: 14px;
 }
-.tpanel.none {
-  flex-direction: column;
-  justify-content: center;
-  min-height: 80px;
+.refline span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--ink);
+}
+.refline.absent {
+  opacity: 0.4;
+}
+.refbar {
+  margin-top: auto;
+  gap: 4px;
 }
 .tinfo {
   flex: 1;
@@ -272,11 +287,8 @@ img.gi {
   .threads {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .tpanel.quick {
+  .tpanel.reference {
     grid-column: 1 / -1;
-  }
-  .quickgrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 .tmeter {
@@ -2105,4 +2117,66 @@ img.gi {
 }
 .commitdrop span {
   color: var(--sub);
+}
+
+/* 혼돈 주머니: 확률 분포(능력 − 난이도별 성공 %)와 그 아래 두 더미(따로 둔 카드 · 승점 더미). */
+.bagodds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.oddhead {
+  color: var(--sub);
+  font-size: 11px;
+}
+.oddrow {
+  display: flex;
+  gap: 4px;
+}
+.oddcell {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 26px;
+}
+.oddcell small {
+  font-size: 11px;
+  color: var(--gold);
+}
+.oddcell i {
+  position: relative;
+  width: 100%;
+  height: 34px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+.oddcell i em {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, #e2c77a, #a8842f);
+}
+.oddcell b {
+  font-size: 12px;
+}
+.sidepiles {
+  display: flex;
+  gap: 10px;
+  --cw: 62px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+/* 체력 · 정신력 줄의 「최대 − +」: 보정 숫자 자리를 늘 잡아 두 줄의 막대 길이가 어긋나지 않게(12-09 09:04 망령 「길이 어긋나는 거 불편함」). */
+.maxadj {
+  flex: none;
+}
+.maxadj em {
+  display: inline-block;
+  width: 20px;
+  margin: 0;
+  text-align: center;
 }

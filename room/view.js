@@ -205,45 +205,84 @@ MKH.tableview = (function () {
       .join('');
   }
 
-  /* 12-09 망령 「혼돈 주머니는 아래 빈칸 저렇게 클 필요 없으니까 한 줄로 넣던 아님 접어놓고 필요할 때 펼치게」: 평소에는 머리 한 줄(장수 · 펼치기 · 고치기)만,
-     펼치면(open — 이 브라우저의 화면 상태) 든 토큰이 보인다. 뽑은 토큰은 접혀 있어도 보인다. 성공 확률은 판정 띠에. */
+  /* 12-09 망령 「혼돈 주머니는 아래 빈칸 저렇게 클 필요 없으니까 한 줄로 넣던 아님 접어놓고 필요할 때 펼치게 … 아니면 차라리 확률표를 보여주던가」 · 09:03 「혼돈 주머니는 확률 분포 뜨게 해」:
+     늘 보이는 것 = 확률 분포(능력 − 난이도가 얼마일 때 성공할 확률 — state.bagOdds). 든 토큰은 「펼치기」(open — 이 브라우저의 화면 상태), 뽑은 토큰은 늘. 그 아래에 따로 둔 카드 · 승점 더미. */
+  function oddsHtml(table) {
+    const cells = rules()
+      .bagOdds(table)
+      .map(
+        ({ margin, percent }) =>
+          `<span class="oddcell" title="능력이 난이도보다 ${margin}만큼 ${margin < 0 ? '낮을' : '높을'} 때"><small>${margin > 0 ? '+' : ''}${String(margin).replace('-', '−')}</small>` +
+          `<i><em style="height:${percent}%"></em></i><b>${percent}</b></span>`,
+      );
+    return `<div class="bagodds" title="능력 − 난이도(카드 · 보정 포함)별 성공 확률 %"><small class="oddhead">능력 − 난이도 → 성공 %</small><div class="oddrow">${cells.join('')}</div></div>`;
+  }
+
   function bagHtml(table, open) {
     const drawn = table.drawn.length
       ? `<div class="drawnline"><small>뽑은 토큰</small>${table.drawn.map(drawnChip).join('')}<button class="ghost mini" data-do="tokenReturn">돌려놓기</button></div>`
       : '';
     return (
       `<div class="bpanel bag${open ? ' open' : ''}"><div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b>` +
-      `<span class="bar"><button class="ghost mini" data-do="bagFold">${open ? '접기' : '펼치기'}</button>` +
+      `<span class="bar"><button class="ghost mini" data-do="bagFold">${open ? '토큰 접기' : '토큰 보기'}</button>` +
       '<button class="ghost mini" data-do="bagMenu">주머니 고치기</button></span></div>' +
-      `${open ? `<div class="bagsum">${bagSummary(table)}</div>` : ''}${drawn}</div>`
+      `${oddsHtml(table)}${open ? `<div class="bagsum">${bagSummary(table)}</div>` : ''}${drawn}${sidePilesHtml(table)}</div>`
     );
   }
 
-  /* 12-09 망령 「탁자 메뉴는 중요한 거 많은데 … 주요사건 · 주요목적 옆에 메뉴 칸 UI 를 만들어 세 개를 한 줄로」 · 「자주 봐야 하는 것들은 따로 빼 둬」:
-     자주 여는 것(참조 카드 · 따로 둔 카드 · 승점 더미 · 기록지 · 조사자 · 끝내기)을 맨 윗줄 셋째 칸에 단추로 꺼내 둔다.
-     방 설정에 가까운 것(채팅 자리 · 대사창 · 효과음 · 움직임 · 탁자 치우기 · 다른 시나리오)은 「탁자 메뉴」에 그대로. 표 하나로 정한다: [동작, 글]. */
-  function quickItems(table) {
-    return [
-      ['referenceOpen', '시나리오 참조'],
-      ['asideOpen', '따로 둔 카드 ' + table.aside.length],
-      ['victoryOpen', '승점 더미 ' + table.victory.length],
-      ['sheetOpen', '캠페인 기록지'],
-      ['seatAddOpen', '조사자 · 그림 다시 받기'],
-      ['finishOpen', '시나리오 끝내기'],
-    ];
+  /* 12-09 09:03 망령 「시나리오 참조 존나 중요해. 저거 저 칸에 항상 띄워둬라」 · 「이거 UI 좀 꾸며봐」 · 「따로 둔 카드랑 승점 더미는 혼돈 주머니 아래에」:
+     맨 윗줄 셋째 칸 = 시나리오 참조. 참조 카드 그림(난이도에 맞는 면 — 누르면 크게)과 기호 토큰 넷의 효과 줄을 늘 보여 주고, 아래에 자주 여는 것(기록지 · 조사자 · 끝내기 · 탁자 메뉴)을 단추로 둔다.
+     (08:28 「자주 봐야 하는 것들은 따로 빼 둬」로 만든 단추 묶음 칸을 이 칸으로 바꿨다. 따로 둔 카드 · 승점 더미는 혼돈 주머니 칸 아래로.) */
+  const REFERENCE_TOKENS = ['skull', 'cultist', 'tablet', 'elder_thing'];
+  const REFERENCE_BUTTONS = [
+    ['sheetOpen', '캠페인 기록지'],
+    ['seatAddOpen', '조사자 · 그림'],
+    ['finishOpen', '시나리오 끝내기'],
+    ['tableMenu', '탁자 메뉴'],
+  ];
+  const HANGUL = /[가-힣]/;
+
+  /* 참조 카드의 한 줄: 토큰 그림 + 효과 글(한국어 글이 없으면 보정값만). 주머니에 없는 토큰은 흐리게. */
+  function referenceLine(table, token) {
+    const line = rules().tokenEffect(table, token);
+    const value = rules().tokenValue(table, token);
+    if (!line && !table.bag.includes(token)) {
+      return '';
+    }
+    const number = value.unknown ? 'X' : (value.value > 0 ? '+' : '') + String(value.value).replace('-', '−');
+    const text = HANGUL.test(line) ? markup(line.replace('[' + token + ']', '').replace(/^[\s:：]+/, '')) : '';
+    return `<p class="refline${table.bag.includes(token) ? '' : ' absent'}">${tokenChip(token)}<b>${number}</b><span>${text}</span></p>`;
   }
 
-  function quickHtml(table) {
-    const buttons = quickItems(table).map(([action, label]) => `<button class="ghost mini" data-do="${action}">${escape(label)}</button>`);
+  function referenceHtml(table) {
+    const hardSide = ['hard', 'expert'].includes(table.difficulty) && Boolean(MKH.data.imageOf(table.ref, true));
+    const difficulty = (rules().DIFFICULTIES.find(([key]) => key === table.difficulty) || ['', ''])[1];
+    const card = table.ref
+      ? `<button class="tcard refcard" data-do="referenceOpen" data-code="${escape(table.ref)}"${hardSide ? ' data-back="1"' : ''} title="시나리오 참조 카드 크게 보기">` +
+        `${MKH.locmap.sprite(table.ref, { back: hardSide })}</button>`
+      : '';
+    const lines = REFERENCE_TOKENS.map((token) => referenceLine(table, token)).join('');
+    const buttons = REFERENCE_BUTTONS.map(([action, label]) => `<button class="ghost mini" data-do="${action}">${label}</button>`);
     return (
-      `<div class="tpanel quick"><div class="tinfo"><small>${escape(table.name)}</small><div class="quickgrid">${buttons.join('')}</div>` +
-      '<div class="bar"><button class="ghost mini" data-do="tableMenu">탁자 메뉴 — 설정 · 그 밖</button></div></div></div>'
+      `<div class="tpanel reference">${card}<div class="tinfo"><small>시나리오 참조${difficulty ? ' · ' + difficulty : ''}</small>` +
+      `<b class="tname">${escape(table.name)}</b><div class="reflines">${lines || '<span class="hint">참조 카드의 토큰 글이 없어요. 카드를 눌러 크게 보세요.</span>'}</div>` +
+      `<div class="bar refbar">${buttons.join('')}</div></div></div>`
+    );
+  }
+
+  /* 주머니 칸 아래의 두 더미: 따로 둔 카드 · 승점 더미. */
+  function sidePilesHtml(table) {
+    return (
+      '<div class="sidepiles">' +
+      backHtml('따로 둔 카드', table.aside.length, 'asideOpen') +
+      backHtml('승점 더미', table.victory.length, 'victoryOpen') +
+      '</div>'
     );
   }
 
   function topHtml(table, { bagOpen = false } = {}) {
     return (
-      `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}${quickHtml(table)}</div>` +
+      `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}${referenceHtml(table)}</div>` +
       `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${pilesHtml(table)}${countersHtml(table)}${helpersHtml(table)}${bagHtml(table, bagOpen)}</div></section>`
     );
   }
@@ -620,7 +659,7 @@ MKH.tableview = (function () {
   /* 체력 · 정신력의 최대치 − + (트라우마 · 장비). 보정이 있으면 그 수를 사이에 적는다. */
   function maxAdjustHtml(seat, key, label) {
     const mod = rules().seatMod(seat, key);
-    const note = mod ? `<em class="${mod > 0 ? 'up' : 'down'}">${mod > 0 ? '+' : '−'}${Math.abs(mod)}</em>` : '';
+    const note = `<em class="${mod > 0 ? 'up' : 'down'}">${mod ? (mod > 0 ? '+' : '−') + Math.abs(mod) : ''}</em>`;
     return (
       `<span class="maxadj" title="${label} 최대치 (일시 보정)"><small>최대</small><button class="ctl" data-do="seatMod" data-id="${key}" data-by="-1">−</button>${note}` +
       `<button class="ctl" data-do="seatMod" data-id="${key}" data-by="1">+</button></span>`

@@ -1551,6 +1551,17 @@ MKH.tablestate = (function () {
 
   /* 지금 판정을 주머니의 토큰 하나하나로 해 봤을 때 성공하는 비율(0 ~ 100). 12-09 망령 「아니면 차라리 확률표를 보여주던가」 — 주머니 칸 대신 판정 띠에 보인다.
      글에서 숫자를 못 읽는 토큰은 0 으로, 다시 뽑는 토큰(축복 · 저주 · 서리)은 그 값만 센 어림이다. */
+  /* 주머니의 확률 분포: 능력 − 난이도(margin)가 −2 … +5 일 때 토큰 하나를 뽑아 성공할 비율(%). 자동 실패는 늘 실패, 숫자를 모르는 토큰은 0 으로 센다. */
+  const ODDS_MARGINS = [-2, -1, 0, 1, 2, 3, 4, 5];
+
+  function bagOdds(table) {
+    const values = table.bag.map((token) => tokenValue(table, token));
+    return ODDS_MARGINS.map((margin) => {
+      const wins = values.filter((item) => !item.fail && margin + item.value >= 0).length;
+      return { margin, percent: values.length ? Math.round((wins / values.length) * 100) : 0 };
+    });
+  }
+
   function testOdds(table) {
     if (!table.bag.length) {
       return 0;
@@ -1655,6 +1666,8 @@ MKH.tablestate = (function () {
     payClues,
     payDefault,
     testOdds,
+    bagOdds,
+    tokenValue,
     seatStat,
     changeSeatMod,
     slotBonus,
