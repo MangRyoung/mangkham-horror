@@ -56,7 +56,8 @@ MKH.cardart = (function () {
   };
   /* 틀마다 다른 그리기: flavorFirst(읽을거리가 효과 글 위) · side(「주요사건 1a」의 끝 글자) · vertical(이름을 세로로 — 주요사건/목적 뒷면) ·
      tokens(참조 카드: 토큰 그림 옆에 그 줄) · artOver(일러스트를 틀 위에, 잘리지 않게 — 조사자 앞면) ·
-     late(윗줄 덮개보다 나중에 그릴 묶음 — 조사자 앞면의 체력 · 정신력: 덮개가 책장 아래쪽까지 덮는다) · noFlavor(읽을거리를 이 면에 안 그린다 — 조사자의 배경 이야기는 뒷면). */
+     late(윗줄 덮개보다 나중에 그릴 묶음 — 조사자 앞면의 체력 · 정신력: 덮개가 책장 아래쪽까지 덮는다) · noFlavor(읽을거리를 이 면에 안 그린다 — 조사자의 배경 이야기는 뒷면) ·
+     light(이름 · 부제를 흰 글자로 — 평행 조사자의 이름 띠는 어둡다). */
   const STYLE = {
     agenda: { flavorFirst: true, side: 'a' },
     act: { flavorFirst: true, side: 'a' },
@@ -65,7 +66,8 @@ MKH.cardart = (function () {
     story: { flavorFirst: true },
     scenario: { tokens: true },
     investigator: { artOver: true, noFlavor: true, late: ['health', 'sanity'] },
-    investigator_parallel: { artOver: true, noFlavor: true, late: ['health', 'sanity'] },
+    investigator_parallel: { artOver: true, noFlavor: true, late: ['health', 'sanity'], light: true },
+    investigator_parallel_back: { light: true },
   };
   const LEVEL_WORDS = ['쉬움 / 보통', '어려움 / 전문가'];
   const TOKEN_LINE = /^\[(skull|cultist|tablet|elder_thing)\]\s*:?\s*(.*)$/;
@@ -578,13 +580,14 @@ MKH.cardart = (function () {
   function drawScenarioTexts(context, card, template, name) {
     const texts = template.texts;
     const style = STYLE[name] || {};
-    context.fillStyle = '#000';
+    context.fillStyle = style.light ? '#fff' : '#000';
     if (style.vertical) {
       drawVerticalName(context, card, texts.name);
     } else {
       drawLine(context, MKH.text.plainName(card.name), centered(texts.name), FONTS.name, false, false, 560);
     }
     drawLine(context, card.subname, centered(texts.subname), FONTS.body, true, false, 520);
+    context.fillStyle = '#000';
     drawLine(context, card.traits, centered(texts.traits), FONTS.body, true, true, 700);
     drawLine(context, texts.level ? LEVEL_WORDS[card.back ? 1 : 0] : '', centered(texts.level), FONTS.body, true, false, 400);
     drawKind(context, card, texts, style);
