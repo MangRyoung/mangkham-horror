@@ -372,6 +372,7 @@ MKH.cardedit = (function () {
       : textCard;
   }
 
+  /* options: codes(구문 칸의 카드 딱지) · noAuto(구문 칸을 빼고 — 시나리오 탭은 참조 카드의 구문을 「탁자 자동화」 갈래에서 따로 적는다). */
   function html(code, options = {}) {
     const card = MKH.store.get('cards', code);
     if (!card) {
@@ -393,7 +394,7 @@ MKH.cardedit = (function () {
       ) +
       panelHtml('카드 글', textHtml(card), '위 단추로 기호 · 굵은 글 · 특성을 넣어요') +
       panelHtml('그림', artHtml(card)) +
-      autoHtml(card, options) +
+      (options.noAuto ? '' : autoHtml(card, options)) +
       `</div><div class="cardpreview">${previewHtml(card)}</div></div></div>`
     );
   }
