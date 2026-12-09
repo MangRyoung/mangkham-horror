@@ -1848,12 +1848,28 @@ MKH.tablestate = (function () {
       enemy.exhausted = true;
       enemy.engaged = '';
       log(table, seat.name + ': 「' + nameOf(enemy.code) + '」을(를) 회피했어요(소진 · 교전 해제).');
+    } else if (outcome === 'strikeBack' && enemy) {
+      log(table, '「' + nameOf(enemy.code) + '」의 ' + strikeBack(table) + '!');
+      enemyHits(table, enemy, seat);
     } else if (SHORTFALL_TAKES[outcome]) {
       const [field, word] = SHORTFALL_TAKES[outcome];
       const short = shortfall(table);
       seat[field] += short;
       log(table, seat.name + ': 판정에 ' + short + ' 모자라 ' + word + ' ' + short + '을(를) 받았어요.');
     }
+  }
+
+  /* 12-09 「회합」 2인 시험: 구울 사제(보복)에게 공격이 빗나가면 그 적이 공격해 오는데 손으로 해야 했다 —
+     판정 종류 → 실패하면 적이 되받아치는 키워드(전투 = 보복, 회피 = 경계). */
+  const STRIKE_BACK = { fight: '보복', evade: '경계' };
+
+  /* 지금 판정이 실패했을 때 적이 되받아치면 그 키워드 이름, 아니면 빈 글. */
+  function strikeBack(table) {
+    const test = table.test;
+    const word = STRIKE_BACK[test.kind];
+    const enemy = table.enemies.find((item) => item.uid === test.target);
+    const text = enemy ? String((MKH.data.card(enemy.code) || {}).text || '') : '';
+    return word && text.includes(word) ? word : '';
   }
 
   /* 실패했을 때 모자란 만큼 받는 것: 마무리 이름 → [자리 칸, 이름]. */
@@ -2017,6 +2033,7 @@ MKH.tablestate = (function () {
     toggleCommit,
     testResult,
     shortfall,
+    strikeBack,
     applyOutcome,
     endTest,
     enemyAttacks,

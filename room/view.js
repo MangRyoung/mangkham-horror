@@ -458,7 +458,9 @@ MKH.tableview = (function () {
     if (!result.drawn || result.success || !short) {
       return '';
     }
+    const striker = rules().strikeBack(table);
     return (
+      (striker ? `<button data-do="outcome" data-id="strikeBack">${escape(striker)} — 적의 공격 받기</button>` : '') +
       `<span class="hint">모자란 만큼: ${short}</span>` +
       `<button class="ghost" data-do="outcome" data-id="failDamage">피해 ${short} 받기</button>` +
       `<button class="ghost" data-do="outcome" data-id="failHorror">공포 ${short} 받기</button>`
