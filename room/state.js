@@ -192,6 +192,26 @@ MKH.tablestate = (function () {
     });
   }
 
+  /* 12-10 미스캐토닉 박물관 2인 시험: 첫 손에 약점(심기증 · 학기말 채점)이 그대로 들어와 있었다 —
+     규칙대로 첫 손에서 나온 약점은 옆에 두고 한 장 더 뽑은 뒤, 다 뽑고 나서 덱에 도로 섞는다(덱을 고친다). */
+  function isWeakness(code) {
+    return Boolean((MKH.data.card(code) || {}).subtype_code);
+  }
+
+  function openingHand(deck, count) {
+    const hand = [];
+    const setAside = [];
+    while (hand.length < count && deck.length) {
+      const code = deck.shift();
+      (isWeakness(code) ? setAside : hand).push(code);
+    }
+    if (setAside.length) {
+      deck.push(...setAside);
+      shuffle(deck);
+    }
+    return hand;
+  }
+
   function newSeat(table, sheet) {
     const investigator = MKH.data.card(sheet.investigator);
     const deck = shuffle(withWeaknesses(table, sheet, expand(sheet.deck)));
@@ -203,7 +223,7 @@ MKH.tablestate = (function () {
       name: sheet.name || investigator.name,
       portrait: sheet.portrait || investigator.portrait || '',
       deck,
-      hand: inHand.concat(deck.splice(0, Math.max(0, OPENING_HAND - inHand.length))),
+      hand: inHand.concat(openingHand(deck, OPENING_HAND - inHand.length)),
       discard: [],
       play: inPlay,
       threat: [],
