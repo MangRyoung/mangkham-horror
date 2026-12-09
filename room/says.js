@@ -77,10 +77,15 @@ MKH.tablesays = (function () {
     return { text: `【${head}】 ${text}`, mkh: { kind: 'line', head, text } };
   }
 
+  /* 탁자가 대신 한 일(자동 처리)들을 한 장으로. */
+  function auto(lines) {
+    return { text: '【자동 처리】 ' + lines.join(' / '), mkh: { kind: 'auto', lines } };
+  }
+
   /* 탁자 기록의 맨 윗줄(방금 규칙 동작이 적은 것)을 그대로 채팅 줄로. */
   function lastLog(head, table) {
     return line(head, table.log[0].replace(/^.*? · /, ''));
   }
 
-  return { test, cards, card, shown, phase, token, line, lastLog };
+  return { test, cards, card, shown, phase, token, line, auto, lastLog };
 })();

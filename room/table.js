@@ -60,11 +60,22 @@ MKH.table = (function () {
     const after = structuredClone(before);
     const line = edit(after);
     rules().checkDefeats(after);
+    rules().trackUndo(before, after);
     host().write(before, after);
     if (line && line.text) {
       host().say(line.text, line.mkh);
     }
+    sayAuto(before, after);
     show();
+  }
+
+  /* 이번 조작에 탁자가 대신 한 일(자동 처리)이 있으면 채팅에도 한 장으로 남긴다. 되돌리기는 탁자 위 「자동 처리」 띠에서. */
+  function sayAuto(before, after) {
+    const fresh = after.undo && after.undo.id !== (before.undo || {}).id;
+    if (fresh) {
+      const card = says().auto(after.undo.lines);
+      host().say(card.text, card.mkh);
+    }
   }
 
   /* 매트에 보이는 자리를 고친다. */
@@ -144,6 +155,7 @@ MKH.table = (function () {
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
     root().innerHTML =
       view().topHtml(current, { bagOpen: ui.bagOpen }) +
+      view().autoHtml(current) +
       view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick)) +
       view().testHtml(current, ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1) +
       view().seatsHtml(current, seat ? seat.id : '') +
@@ -1038,6 +1050,12 @@ MKH.table = (function () {
     cardSealUse: (data) => changeSeat((seat, next) => rules().useSealed(next, seat, focusItem(next), Number(data.id))),
     cardButton: (data) => changeSeat((seat, next) => rules().pressButton(next, seat, focusItem(next), Number(data.id))),
     cardAct: (data) => pressAct(Number(data.id)),
+    undoAuto: () => change((next) => says().line('되돌림', '자동 처리 — ' + rules().undoAuto(next).join(' / '))),
+    undoDismiss: () => change((next) => rules().dismissUndo(next)),
+    autoToggle: () => {
+      change((next) => rules().setAuto(next, Boolean(next.autoOff)));
+      dialogs().close();
+    },
     cardActTarget: (data) => runAct(ui.pendingAct, data.id),
     seatButton: (data) => changeSeat((seat, next) => rules().pressButton(next, seat, null, Number(data.id))),
     tokenRedraw: (data) => change((next) => rules().redrawToken(next, data.id)),

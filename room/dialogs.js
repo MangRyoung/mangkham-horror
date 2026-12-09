@@ -199,6 +199,7 @@ MKH.roomdialogs = (function () {
       ) +
       button('soundToggle', MKH.tablesound.muted() ? '효과음 켜기' : '효과음 끄기') +
       button('motionCycle', '움직임: ' + MKH.tablefx.motionLabel() + ' — 눌러서 바꾸기') +
+      button('autoToggle', table.autoOff ? '자동 처리 켜기' : '자동 처리 끄기 — 폭로 · 교전 · 사냥꾼을 손으로') +
       button('tableClear', '탁자 치우기') +
       '</div>';
     return frame('탁자', body);

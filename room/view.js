@@ -999,8 +999,35 @@ MKH.tableview = (function () {
     );
   }
 
+  /* 탁자 기록의 한 줄: 자동 처리 줄(「자동 — 」)은 딱지를 달아 눈에 띄게. */
+  function logLineHtml(line) {
+    const [head, auto] = line.split(' · ' + rules().AUTO_MARK);
+    return auto === undefined ? `<p>${escape(line)}</p>` : `<p class="autoline">${escape(head)} · <i class="autotag">자동</i>${escape(auto)}</p>`;
+  }
+
   function logHtml(table) {
-    return `<details class="rlog"><summary>탁자 기록 <span class="hint">${escape(table.log[0] || '')}</span></summary>${table.log.map((line) => `<p>${escape(line)}</p>`).join('')}</details>`;
+    return `<details class="rlog"><summary>탁자 기록 <span class="hint">${escape(table.log[0] || '')}</span></summary>${table.log.map(logLineHtml).join('')}</details>`;
+  }
+
+  /* 12-10 00:04 망령 「에러 되돌리기 쉽게 자동 처리된 건 로그로 출력시키고(ui 디자인도 꾸며놔) 되돌리기 버튼 첨부하자구」:
+     가장 최근에 탁자가 대신 한 일들을 판 위 띠로 보여 주고, 「되돌리기」(그 조작 전으로 — 그 뒤 조작도 함께)와 「확인」(띠 닫기)을 단다. */
+  const AUTO_OFF_HTML =
+    '<section class="rauto off"><div class="rautohead"><b class="autotag">자동 처리 꺼짐</b>' +
+    '<span class="hint">폭로 · 교전 · 사냥꾼 이동 같은 것을 탁자가 대신 하지 않아요. 손으로 처리한 뒤 다시 켜 주세요.</span>' +
+    '<span class="sp"></span><button data-do="autoToggle">자동 처리 다시 켜기</button></div></section>';
+
+  function autoHtml(table) {
+    const undo = table.undo;
+    if (!undo) {
+      return table.autoOff ? AUTO_OFF_HTML : '';
+    }
+    const rows = undo.lines.map((line) => `<li>${escape(line)}</li>`).join('');
+    const later = undo.steps ? `<span class="hint">되돌리면 그 뒤에 한 조작 ${undo.steps}번도 함께 되돌아가요.</span>` : '';
+    return (
+      '<section class="rauto"><div class="rautohead"><b class="autotag">자동 처리</b><span class="hint">탁자가 규칙대로 대신 한 일이에요. 틀렸으면 되돌려 주세요.</span>' +
+      '<span class="sp"></span><button data-do="undoAuto">되돌리기</button><button class="ghost mini" data-do="undoDismiss">확인</button></div>' +
+      `<ul>${rows}</ul>${later}</section>`
+    );
   }
 
   /* 탁자가 아직 없을 때. */
@@ -1030,6 +1057,7 @@ MKH.tableview = (function () {
     faceHtml,
     topHtml,
     boardHtml,
+    autoHtml,
     slotsHtml,
     testHtml,
     seatsHtml,

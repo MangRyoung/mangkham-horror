@@ -53,6 +53,91 @@ MKH.tablestate = (function () {
   function log(table, line) {
     table.log.unshift('R' + table.round + ' ' + PHASES[table.phase] + ' · ' + MKH.text.josa(line));
     table.log.length = Math.min(table.log.length, LOG_KEEP);
+    table.logN = (table.logN || 0) + 1;
+  }
+
+  /* 12-10 00:04 망령 「에러 되돌리기 쉽게 자동 처리된 건 로그로 출력시키고 … 되돌리기 버튼 첨부하자구」:
+     누른 것 말고 탁자가 규칙대로 대신 한 일(폭로 · 급증 · 출현 · 교전 · 사냥꾼 이동 · 들어온 뒤 효과 · 약점 폭로 · 올린 카드 · 낸 카드 · 기호 토큰 · 쓰러짐)은
+     autoLog 로 적는다 — 줄 앞에 「자동 — 」이 붙고, 그 조작 직전의 모습을 table.undo 에 남겨 「되돌리기」로 되돌린다(trackUndo · undoAuto). 새 자동화도 이 줄로 적는다. */
+  const AUTO_MARK = '자동 — ';
+
+  function autoLog(table, line) {
+    log(table, AUTO_MARK + line);
+  }
+
+  /* 자동 처리가 켜져 있나. 되돌리면 꺼지고(같은 조작을 다시 해도 탁자가 또 대신 하지 않게 — 손으로 처리한 뒤 다시 켠다), 탁자 메뉴에서도 켜고 끈다.
+     끄면 탁자가 대신 하는 일(autoLog 로 적는 것들)을 하지 않는다. 능력치 · 추가 피해처럼 보여 주기만 하는 셈은 그대로다. */
+  function autoOn(table) {
+    return !table.autoOff;
+  }
+
+  function setAuto(table, on) {
+    table.autoOff = !on;
+    log(table, on ? '자동 처리를 켰어요.' : '자동 처리를 껐어요. 폭로 · 교전 · 사냥꾼 이동 같은 것을 손으로 해 주세요.');
+  }
+
+  function isAutoLine(line) {
+    return line.includes(' · ' + AUTO_MARK);
+  }
+
+  /* 되돌릴 때 건드리지 않는 칸: 되돌리기 자료 자신과 기록(기록은 남기고 「되돌림」 줄을 더한다). */
+  const UNDO_SKIP = ['undo', 'log', 'logN'];
+  /* 자동 처리 뒤에 이만큼 더 조작하면 되돌리기를 거둔다(너무 옛 모습으로 돌아가지 않게). */
+  const UNDO_STEPS = 12;
+
+  function changedKeys(before, after) {
+    const keys = Array.from(new Set(Object.keys(before).concat(Object.keys(after))));
+    return keys.filter((key) => !UNDO_SKIP.includes(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+  }
+
+  /* 되돌리기 자료에 이번 조작이 바꾼 칸의 「조작 전」 값을 더한다(이미 든 칸은 그대로 — 처음 값이 자동 처리 직전 값이다). */
+  function keepBefore(undo, before, keys) {
+    keys
+      .filter((key) => !(key in undo.keys) && !undo.absent.includes(key))
+      .forEach((key) => {
+        if (before[key] === undefined) {
+          undo.absent.push(key);
+        } else {
+          undo.keys[key] = structuredClone(before[key]);
+        }
+      });
+  }
+
+  /* 조작 하나(before → after)를 보고 되돌리기 자료를 맞춘다: 새 자동 줄이 있으면 새로 만들고, 없으면 있던 자료에 이번에 바뀐 칸을 보탠다. 탁자를 바꿀 때마다(table.js change). */
+  function trackUndo(before, after) {
+    if (before.undo && !after.undo) {
+      return;
+    }
+    const fresh = after.log.slice(0, Math.max(0, (after.logN || 0) - (before.logN || 0))).filter(isAutoLine);
+    const keys = changedKeys(before, after);
+    if (fresh.length) {
+      after.undo = { id: after.logN, lines: fresh.map((line) => line.split(' · ' + AUTO_MARK)[1]).reverse(), keys: {}, absent: [], steps: 0 };
+      keepBefore(after.undo, before, keys);
+    } else if (before.undo && before.undo.steps < UNDO_STEPS) {
+      after.undo = structuredClone(before.undo);
+      after.undo.steps += 1;
+      keepBefore(after.undo, before, keys);
+    } else {
+      after.undo = null;
+    }
+  }
+
+  /* 가장 최근 자동 처리를 그 조작 전으로 되돌린다(그 뒤에 한 조작도 함께). 기록은 지우지 않고 「되돌림」 줄을 남긴다. 되돌린 줄들을 돌려준다. */
+  function undoAuto(table) {
+    const undo = table.undo;
+    if (!undo) {
+      return [];
+    }
+    Object.entries(undo.keys).forEach(([key, value]) => (table[key] = value));
+    undo.absent.forEach((key) => delete table[key]);
+    table.undo = null;
+    table.autoOff = true;
+    log(table, '되돌림 — 자동 처리(' + undo.lines.join(' / ') + ')를 그 조작 전으로 되돌리고 자동 처리를 껐어요. 손으로 처리한 뒤 다시 켜 주세요.');
+    return undo.lines;
+  }
+
+  function dismissUndo(table) {
+    table.undo = null;
   }
 
   function nameOf(code) {
@@ -894,14 +979,14 @@ MKH.tablestate = (function () {
   function revealWeakness(table, seat, code) {
     const card = MKH.data.card(code) || {};
     const effects = card.type_code === 'treachery' && card.subtype_code ? MKH.auto.reveal(code) : [];
-    if (!effects.length) {
+    if (!effects.length || !autoOn(table)) {
       return;
     }
     if (table.test && effects.some((effect) => effect.op === 'test')) {
       log(table, '알림 — ' + seat.name + ': 약점 「' + card.name + '」을(를) 뽑았어요. 지금 판정을 끝낸 뒤 카드대로 처리해 주세요.');
       return;
     }
-    log(table, seat.name + ': 약점 「' + card.name + '」 폭로.');
+    autoLog(table, seat.name + ': 약점 「' + card.name + '」 폭로.');
     runEffects(table, seat, { code, fromHand: true }, effects);
     if (seat.hand.includes(code)) {
       seat.hand.splice(seat.hand.lastIndexOf(code), 1);
@@ -929,7 +1014,11 @@ MKH.tablestate = (function () {
       seat.discard.push(code);
     }
     log(table, seat.name + ': 「' + card.name + '」을(를) 냈어요' + (pay ? '(자원 ' + pay + ').' : '.'));
-    runEffects(table, seat, { code }, MKH.auto.onPlay(code));
+    const effects = MKH.auto.onPlay(code);
+    if (effects.length && autoOn(table)) {
+      autoLog(table, seat.name + ': 「' + card.name + '」 — 낸 효과를 받았어요.');
+      runEffects(table, seat, { code }, effects);
+    }
   }
 
   function discardFromHand(table, seat, handIndex) {
@@ -1240,7 +1329,7 @@ MKH.tablestate = (function () {
       return false;
     }
     item.revealed = true;
-    log(table, seat.name + ': 「' + nameOf(item.code) + '」 폭로.');
+    autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」 폭로.');
     runEffects(table, seat, { code: item.code, shown: index }, effects);
     return true;
   }
@@ -1287,12 +1376,12 @@ MKH.tablestate = (function () {
   /* 판정 중에 기호 토큰이 나오면 받는 것(구문 「기호면 공포 +1」 — 쭈그러뜨리기). */
   function symbolHit(table, token) {
     const test = table.test;
-    if (!test || !test.onSymbol || !SYMBOL_TOKENS.includes(token)) {
+    if (!autoOn(table) || !test || !test.onSymbol || !SYMBOL_TOKENS.includes(token)) {
       return;
     }
     const seat = table.seats[test.seat];
     seat[test.onSymbol.take] += test.onSymbol.count;
-    log(
+    autoLog(
       table,
       seat.name + ': 기호 토큰이 나와 「' + nameOf(test.source) + '」의 ' + TAKE_WORDS[test.onSymbol.take] + ' ' + test.onSymbol.count + '.',
     );
@@ -1468,11 +1557,11 @@ MKH.tablestate = (function () {
         '」' +
         (card.type_code === 'location' ? ' — 장소예요. 따로 둔 카드에서 판에 놓아 주세요.' : ''),
     );
-    if (card.type_code === 'treachery') {
+    if (card.type_code === 'treachery' && autoOn(table)) {
       revealShown(table, shownList(table).length - 1);
     }
-    if (MKH.auto.hasKeyword(code, KEYWORD_SURGE)) {
-      log(table, '「' + card.name + '」 — 급증: 한 장 더 뽑아요.');
+    if (autoOn(table) && MKH.auto.hasKeyword(code, KEYWORD_SURGE)) {
+      autoLog(table, '「' + card.name + '」 — 급증: 한 장 더 뽑아요.');
       drawEncounter(table, seat, true);
     }
   }
@@ -1496,14 +1585,14 @@ MKH.tablestate = (function () {
      아니면 먹잇감을 따져야 하므로 알리기만 한다(12-09 23:52 망령 「좀 확실한 것만」). */
   function engageIfAlone(table, enemy, prefer) {
     const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => MKH.auto.hasKeyword(enemy.code, word));
-    if (skip || enemy.exhausted || table.seats[enemy.engaged] || !enemy.at) {
+    if (!autoOn(table) || skip || enemy.exhausted || table.seats[enemy.engaged] || !enemy.at) {
       return;
     }
     const here = standingSeats(table).filter((seat) => seat.at === enemy.at);
     const target = here.length === 1 ? here[0] : here.find((seat) => seat === prefer);
     if (target) {
       enemy.engaged = target.id;
-      log(table, '「' + nameOf(enemy.code) + '」이(가) ' + target.name + '과(와) 교전해요.');
+      autoLog(table, '「' + nameOf(enemy.code) + '」이(가) ' + target.name + '과(와) 교전해요.');
     } else if (here.length) {
       log(table, '알림 — 「' + nameOf(enemy.code) + '」이(가) 조사자 여럿과 같은 장소에 있어요. 먹잇감을 보고 교전할 조사자를 정해 주세요.');
     }
@@ -1514,12 +1603,15 @@ MKH.tablestate = (function () {
   }
 
   function drawnEnemy(table, code, seat) {
+    if (!autoOn(table)) {
+      return { uid: nextUid(table), code, damage: 0, exhausted: false, at: seat ? seat.at : '', engaged: seat ? seat.id : '' };
+    }
     const spawn = MKH.auto.spawnPlace(code);
     const found = spawn ? placesNamed(table, spawn) : [];
     const place = found.length === 1 ? found[0] : null;
     const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place ? place.uid : seat ? seat.at : '', engaged: '' };
     if (place) {
-      log(table, '「' + nameOf(code) + '」 — 「' + nameOf(place.code) + '」에 출현했어요.');
+      autoLog(table, '「' + nameOf(code) + '」 — 「' + nameOf(place.code) + '」에 출현했어요.');
     } else if (spawn) {
       log(table, '알림 — 「' + nameOf(code) + '」의 출현 장소 「' + spawn + '」을(를) 판에서 정하지 못했어요. 카드대로 옮겨 주세요.');
     }
@@ -1574,10 +1666,13 @@ MKH.tablestate = (function () {
       return;
     }
     enemy.at = steps[0].uid;
-    log(table, '사냥꾼 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(steps[0].code) + '」(으)로 이동했어요.');
+    autoLog(table, '사냥꾼 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(steps[0].code) + '」(으)로 이동했어요.');
   }
 
   function huntersMove(table) {
+    if (!autoOn(table)) {
+      return;
+    }
     const goals = standingSeats(table)
       .map((seat) => seat.at)
       .filter(Boolean);
@@ -1794,7 +1889,7 @@ MKH.tablestate = (function () {
   /* 장소의 「들어오면: …」 줄(다락방의 공포 1 같은 강제 효과)을 들어온 조사자에게 건다. */
   function enterEffects(table, seat, place) {
     const effects = MKH.auto.onEnter(place.code);
-    if (!effects.length) {
+    if (!effects.length || !autoOn(table)) {
       return;
     }
     runEffects(table, seat, place, effects);
@@ -1802,7 +1897,7 @@ MKH.tablestate = (function () {
       .linesOf('cards', place.code)
       .filter((line) => line.startsWith(ENTER_PREFIX))
       .map((line) => line.slice(ENTER_PREFIX.length));
-    log(table, seat.name + ': 「' + nameOf(place.code) + '」에 들어온 뒤 — ' + words.join(' · ') + '.');
+    autoLog(table, seat.name + ': 「' + nameOf(place.code) + '」에 들어온 뒤 — ' + words.join(' · ') + '.');
   }
 
   function enemyHealth(table, card) {
@@ -2012,7 +2107,7 @@ MKH.tablestate = (function () {
     codes.forEach((code) => {
       const effects = MKH.auto.commits(code).flatMap((commit) => commit.success);
       if (effects.length) {
-        log(table, seat.name + ': 「' + nameOf(code) + '」 — 판정에 성공했어요.');
+        autoLog(table, seat.name + ': 「' + nameOf(code) + '」 — 판정에 성공해 카드의 효과를 받았어요.');
         runEffects(table, seat, { code }, effects);
       }
     });
@@ -2238,7 +2333,7 @@ MKH.tablestate = (function () {
       .slice()
       .sort((left, right) => right - left)
       .forEach((handIndex) => seat.discard.push(...seat.hand.splice(handIndex, 1)));
-    if (result.drawn && result.success) {
+    if (result.drawn && result.success && autoOn(table)) {
       commitSuccessEffects(table, codes);
     }
     returnTokens(table);
@@ -2259,6 +2354,9 @@ MKH.tablestate = (function () {
   /* 12-09 「회합」 2인 시험: 브라니티가 피해 8/8 · 공포 7/6 이 됐는데 아무 표시가 없었다 — 체력이나 정신력이 다하면 쓰러짐으로 적고 알린다.
      규칙대로 교전 중인 적은 그 장소에 남아 교전이 풀리고, 가진 단서는 그 장소에 놓인다. 외상(시트) · 카드 정리는 손으로(알림에 적는다). 탁자를 바꿀 때마다(table.js change) 본다. */
   function checkDefeats(table) {
+    if (!autoOn(table)) {
+      return;
+    }
     seatList(table)
       .filter((seat) => !seat.defeated)
       .forEach((seat) => {
@@ -2279,10 +2377,9 @@ MKH.tablestate = (function () {
     }
     seat.clues = 0;
     const trauma = [body ? '육체 외상 1' : '', mind ? '정신 외상 1' : ''].filter(Boolean).join(' · ');
-    log(
+    autoLog(
       table,
-      '알림 — ' +
-        seat.name +
+      seat.name +
         ': 쓰러졌어요. 이번 시나리오에서 빠지고 ' +
         trauma +
         '을(를) 받아요(세션 노트 시트에 적어 주세요). 교전하던 적은 그 자리에 남고, 가진 단서는 장소에 놓였어요.',
@@ -2358,6 +2455,11 @@ MKH.tablestate = (function () {
     PHASES,
     seatMod,
     revealShown,
+    trackUndo,
+    undoAuto,
+    dismissUndo,
+    setAuto,
+    AUTO_MARK,
     testAmount,
     actTargets,
     pressAct,

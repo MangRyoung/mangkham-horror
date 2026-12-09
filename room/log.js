@@ -104,8 +104,14 @@ MKH.roomlog = (function () {
     return `<div class="mkl mkl-line">${head(log.head)}<p>${escape(log.text)}</p></div>`;
   }
 
+  /* 12-10 00:04 망령 「자동 처리된 건 로그로 출력시키고(ui 디자인도 꾸며놔)」: 탁자가 대신 한 일을 톱니 딱지가 달린 푸른 카드로. */
+  function autoCard(log) {
+    const rows = log.lines.map((line) => `<li>${escape(line)}</li>`).join('');
+    return `<div class="mkl mkl-auto">${head('자동 처리', '<span class="mkl-sub">탁자가 규칙대로 대신 했어요</span>')}<ul>${rows}</ul><small>틀렸으면 탁자 위 「자동 처리」 띠의 「되돌리기」를 눌러요.</small></div>`;
+  }
+
   /* 줄의 종류 → 그리는 함수 */
-  const KINDS = { test: testCard, cards: cardsCard, phase: phaseCard, token: tokenCard, line: lineCard };
+  const KINDS = { test: testCard, cards: cardsCard, phase: phaseCard, token: tokenCard, line: lineCard, auto: autoCard };
 
   /* 웹툴 채팅이 부른다. 모르는 종류면 null 을 돌려 웹툴의 보통 글 줄로 나가게 한다. */
   function card(data) {

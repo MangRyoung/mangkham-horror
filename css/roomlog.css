@@ -295,3 +295,23 @@ html[data-lt] .mkl :is(img, [style*='url(']) {
   gap: 3px;
   margin-left: 4px;
 }
+
+/* 12-10 00:04 자동 처리 카드: 탁자가 대신 한 일 — 푸른 테두리로 다른 카드와 구별 */
+.mkl-auto {
+  background: linear-gradient(180deg, #1c2733, #151c25);
+  border-color: #5d8fc2;
+  border-left-width: 4px;
+}
+.mkl-auto .mkl-head {
+  border-bottom-color: rgba(93, 143, 194, 0.4);
+}
+.mkl-auto .mkl-head b {
+  color: #b9d6f2;
+}
+.mkl-auto ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.mkl-auto li::marker {
+  color: #8fb8e0;
+}

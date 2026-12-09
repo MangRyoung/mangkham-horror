@@ -2832,3 +2832,57 @@ img.gi {
   font-style: normal;
   opacity: 0.75;
 }
+
+/* 12-10 00:04 자동 처리 띠 · 기록의 자동 줄: 판정 띠(금색)와 구별되는 푸른 띠 */
+.rauto {
+  margin: 8px 0;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, #1c2733, #151c25);
+  border: 1px solid #5d8fc2;
+  border-left: 5px solid #5d8fc2;
+  border-radius: 12px;
+  box-shadow: 0 0 14px rgba(93, 143, 194, 0.18);
+}
+.rautohead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.rauto ul {
+  margin: 8px 0 2px;
+  padding-left: 1.2em;
+  line-height: 1.6;
+}
+.rauto li::marker {
+  color: #8fb8e0;
+}
+.autotag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(93, 143, 194, 0.22);
+  border: 1px solid #5d8fc2;
+  color: #b9d6f2;
+  font-size: 0.8em;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.rlog .autoline {
+  border-left: 3px solid #5d8fc2;
+  padding-left: 6px;
+}
+.rlog .autoline .autotag {
+  margin-right: 6px;
+}
+.rauto.off {
+  border-color: #8a8f98;
+  border-left-color: #8a8f98;
+  box-shadow: none;
+}
+.rauto.off .autotag {
+  background: rgba(138, 143, 152, 0.2);
+  border-color: #8a8f98;
+  color: #cfd3da;
+}
