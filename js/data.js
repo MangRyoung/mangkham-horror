@@ -106,7 +106,32 @@ MKH.data = (function () {
      납치당하다!(07252)는 이야기 면이 TTS 뒷면, 구금실(07252b)이 TTS 앞면에 있다.
      심연(10670)은 장소 면이 TTS 뒷면, 이야기 면(10670b)이 TTS 앞면에 있다(12-09 15시 조우 카드 본문 옮기다 찾음). */
   const KO_SPOT_SWAP = { '08579': '08581', '08581': '08579' };
-  const FACE_FIX = { '07252': ['07252', true], '07252b': ['07252', false], 10670: ['10670', true], '10670b': ['10670', false] };
+  /* 12-09 16시 조우 카드 본문을 다 옮기고 검토하며 더함: 꿈의 경계(83022a) 장소 면 = TTS 83022b 앞면 · 몽환의 땅으로(83022b) = 그 뒷면,
+     저 정도면 잘 맞겠군…(88024) 은 소포 배달 면이 TTS 앞면, 헴록 골짜기 교차로 · 오래된 제분소(10690a/b · 10691a/b)는 TTS 에 번호 하나로 있다. */
+  const FACE_FIX = {
+    '07252': ['07252', true],
+    '07252b': ['07252', false],
+    10670: ['10670', true],
+    '10670b': ['10670', false],
+    '83022a': ['83022b', false],
+    '83022b': ['83022b', true],
+    88024: ['88024', true],
+    '10690a': ['10690', false],
+    '10690b': ['10690', true],
+    '10691a': ['10691', false],
+    '10691b': ['10691', true],
+  };
+  /* 한국어 팩에서 뒷면 그림만 틀린 것: 번호 → 뒷면을 가져올 한국어 번호(null 이면 영어판 뒷면).
+     교차로 · 오래된 제분소 저녁 면이 서로 바뀌었고, 돌아온 대의를 위하여(54042) 뒷면에는 돌아온 합일과 환멸(54046) 뒷면이 들어 있다. */
+  const KO_BACK_FIX = { 10690: '10691', 10691: '10690', 54042: null };
+
+  function backSpotOf(code) {
+    const sced = state.sced;
+    if (sced && code in KO_BACK_FIX) {
+      return KO_BACK_FIX[code] ? sced.imgKo[KO_BACK_FIX[code]] : sced.img[code];
+    }
+    return spotOf(code);
+  }
 
   /* 12-09 09:07 망령 「이미지 없는 카드들은 뭐임」: 다시 찍은 판(개정 기본판 016xx 등)의 카드 166장은 TTS 그림 자료에 제 번호가 없다 —
      같은 카드의 원래 번호(duplicate_of), 없으면 이름 · 부제 · 경험치가 같은 다른 판 카드의 그림 자리를 쓴다(찾은 것은 적어 둔다). */
@@ -127,7 +152,7 @@ MKH.data = (function () {
     const code = fix ? fix[0] : cardCode;
     const back = fix ? Boolean(wantBack) !== fix[1] : wantBack;
     const sced = state.sced;
-    const spot = spotOf(code) || spotOf(twinOf(code));
+    const spot = (back ? backSpotOf(code) : spotOf(code)) || spotOf(twinOf(code));
     if (!spot) {
       return null;
     }
