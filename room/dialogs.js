@@ -333,7 +333,18 @@ MKH.roomdialogs = (function () {
     box().querySelector('.sheetlist').innerHTML = sheetChoicesHtml();
   }
 
+  /* 12-09 22:07 망령 「응 그럼 좋겠네」: 조사자 현황판 · 매트 머리에서 그 자리 시트의 한 장 보기(세션 노트 시트 탭과 같은 js/sheetview.js). */
+  function onePageHtml({ id }) {
+    const sheet = MKH.store.get('sheets', id);
+    const investigator = sheet && MKH.data.card(sheet.investigator);
+    if (!investigator) {
+      return frame('한 장 보기', '<p class="hint">이 자리의 시트를 세션 노트에서 찾지 못했어요.</p>');
+    }
+    return MKH.sheetview.paperHtml(sheet, investigator);
+  }
+
   const KINDS = {
+    onepage: onePageHtml,
     logsheet: logsheetHtml,
     zoom: zoomHtml,
     sheet: sheetHtml,
@@ -353,6 +364,7 @@ MKH.roomdialogs = (function () {
   function open(kind, args = {}) {
     current = { kind, args };
     box().classList.toggle('wide', kind === 'logsheet' || Boolean(args.sideways));
+    box().classList.toggle('paper', kind === 'onepage');
     draw();
     if (!box().open) {
       box().showModal();

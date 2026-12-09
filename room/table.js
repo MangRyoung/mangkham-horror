@@ -679,6 +679,7 @@ MKH.table = (function () {
   /* 동작 표: data-do → (data = 눌린 것의 dataset). 표에 없는 동작은 무시한다. */
   const ACTIONS = {
     zoom: (data) => openDialog('zoom', { code: data.id }),
+    seatOnePage: (data) => openDialog('onepage', { id: data.id }),
     zoomBack: (data) => openDialog('zoom', { code: data.id, back: true }),
     dialogClose: () => dialogs().close(),
     setupOpen: () => openDialog('setup'),
@@ -1060,7 +1061,7 @@ MKH.table = (function () {
       run('dialogClose', {});
       return;
     }
-    if (onSheetInput(event)) {
+    if (onSheetInput(event) || onOnePage(event)) {
       return;
     }
     const target = event.target.closest(
@@ -1070,6 +1071,17 @@ MKH.table = (function () {
       return;
     }
     run(target.dataset.do, target.dataset);
+  }
+
+  /* 한 장 보기 종이 안의 눌림(카드 글 보기 · 닫기)은 js/sheetview.js 가 받는다. 받았으면 true. */
+  function onOnePage(event) {
+    if (!event.target.closest('.opsheet')) {
+      return false;
+    }
+    if (MKH.sheetview.handle(event) === 'close') {
+      run('dialogClose', {});
+    }
+    return true;
   }
 
   /* 동작 하나를 실행하고, 창을 다시 열지 닫을지 정한다. data = 눌린 것의 dataset 꼴({ id, by … }). */

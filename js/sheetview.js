@@ -113,11 +113,11 @@ MKH.sheetview = (function () {
     );
   }
 
-  /* 한 장 보기 전체(덮개 + 종이). 덮개를 누르거나 「닫기」를 누르면 닫는다(handle 이 'close' 를 돌려준다). */
-  function html(sheet, investigator) {
+  /* 종이 한 장(덮개 없이) — 웹툴 탁자는 자기 창(#roomDialog) 안에 이것만 띄운다. */
+  function paperHtml(sheet, investigator) {
     const back = MKH.locmap.hasBack(investigator.code) ? investigatorFace(investigator.code, true) : '';
     return (
-      '<div class="onepage" data-opclose="1"><div class="opsheet f-' +
+      '<div class="opsheet f-' +
       escape(investigator.faction_code || 'neutral') +
       '">' +
       headHtml(sheet, investigator) +
@@ -128,8 +128,13 @@ MKH.sheetview = (function () {
       MKH.deckstats.html(sheet.deck || {}) +
       '<div class="oppeek"><p class="hint">카드를 누르면 여기에서 글로 읽어요.</p></div></aside><section class="opdeck">' +
       (deckHtml(sheet.deck || {}) || '<p class="hint">덱이 비어 있어요.</p>') +
-      '</section></div></div></div>'
+      '</section></div></div>'
     );
+  }
+
+  /* 한 장 보기 전체(덮개 + 종이). 덮개를 누르거나 「닫기」를 누르면 닫는다(handle 이 'close' 를 돌려준다). */
+  function html(sheet, investigator) {
+    return '<div class="onepage" data-opclose="1">' + paperHtml(sheet, investigator) + '</div>';
   }
 
   /* 누른 카드를 글로. 좁은 화면은 글 칸이 덱 위쪽에 있어 그리로 데려간다. */
@@ -157,5 +162,5 @@ MKH.sheetview = (function () {
     return Boolean(sheetBox);
   }
 
-  return { html, handle, openButton };
+  return { html, paperHtml, handle, openButton };
 })();

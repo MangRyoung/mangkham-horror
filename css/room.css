@@ -2754,3 +2754,31 @@ img.gi {
 .pilebox .cardback {
   background-image: linear-gradient(rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.45)), url(../img/cardart/back_player.webp);
 }
+
+/* 12-09 22:07 망령 「응 그럼 좋겠네」: 조사자 한 장 보기(js/sheetview.js)를 탁자 창에 — 현황판 카드의 「한 장」 · 매트 머리의 「한 장 보기」. */
+.scone {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 11px;
+  color: var(--sub);
+  cursor: pointer;
+}
+.scone:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.mathead .onepagebtn {
+  align-self: center;
+  flex: none;
+}
+.roomdialog.paper {
+  width: min(1180px, 96vw);
+  background: var(--card);
+}
+.roomdialog.paper .opsheet {
+  width: 100%;
+  border-radius: 0;
+  box-shadow: none;
+}
