@@ -2810,3 +2810,18 @@ img.gi {
   border-color: #c0392b;
   color: #fde3df;
 }
+
+/* 12-09 23:00 시나리오 끝내기의 정산 줄: 조사자마다 경험치 · 외상 */
+.settlerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--line, rgba(127, 127, 127, 0.3));
+  border-radius: 8px;
+  margin: 4px 0;
+}
+.settlerow > b {
+  min-width: 6em;
+}

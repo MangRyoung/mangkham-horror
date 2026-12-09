@@ -16,7 +16,7 @@ MKH.roomdialogs = (function () {
     ['return', '돌아온 판'],
   ];
   /* 시나리오 끝내기 창에서 적는 중인 값. */
-  const finishPick = { run: '', xp: 0, resolution: '', notes: '' };
+  const finishPick = { run: '', xp: 0, resolution: '', notes: '', seats: {}, done: false };
   /* 캠페인 기록지 창에서 보고 있는 것: 진행과 기록지 찾기 글. */
   const sheetPick = { run: '', query: '' };
 
@@ -267,10 +267,40 @@ MKH.roomdialogs = (function () {
   const NO_RUN_HINT =
     '세션 노트의 「시나리오 · 진행」 탭에서 캠페인 진행을 먼저 만들어 주세요. 만든 뒤 「탁자 → 조사자 불러오기 · 다시 받기」를 한 번 누르면 여기에 보여요.';
 
+  /* 12-09 23:00 망령 「끝나면 경험치 정산하고 다음 시나리오 매끄럽게 넘어갈 수 있는지」: 자리마다 얻은 경험치 · 받은 외상을 적어 진행 기록에 남긴다(settle).
+     시트에 넣는 것은 세션 노트의 조사자 시트에서(「정산 넣기」) — 탁자는 시트를 고치지 않는다(12-09 「만들고 고치는 곳은 세션 노트」). */
+  function settleRowHtml(table, id) {
+    const row = finishPick.seats[id];
+    return (
+      `<div class="settlerow"><b>${escape(table.seats[id].name)}</b>` +
+      view().counter('finishSeatXp', row.xp, '경험치', 0, id) +
+      view().counter('finishSeatBody', row.physical, '육체 외상', 0, id) +
+      view().counter('finishSeatMind', row.mental, '정신 외상', 0, id) +
+      '</div>'
+    );
+  }
+
+  function finishDoneHtml(table) {
+    const run = MKH.store.get('campaigns', finishPick.run) || { name: '' };
+    const next = MKH.roomscene.nextOf(table.scen);
+    const nextButton = next
+      ? `<button data-do="finishNext" data-id="${escape(next.id)}">다음 시나리오 「${escape(next.name)}」 펴기</button>`
+      : '<span class="hint">이 묶음의 마지막 시나리오예요.</span>';
+    return frame(
+      '시나리오 끝내기',
+      `<p>「${escape(table.name)}」을(를) 진행 「${escape(run.name)}」에 적었어요.</p>` +
+        '<p class="hint">세션 노트의 조사자 시트마다 「정산 넣기」가 떠요 — 누르면 경험치 · 외상이 시트에 들어가요. 그다음 덱을 고치고 여기서 다음 시나리오를 펴면, 펼 때 시트를 다시 받아 고친 덱 · 외상으로 앉아요.</p>' +
+        `<div class="bar"><button class="ghost" data-do="setupOpen">다른 시나리오 고르기</button><span class="sp"></span>${nextButton}</div>`,
+    );
+  }
+
   function finishHtml({ table }) {
     const runs = MKH.store.list('campaigns');
     if (!runs.length) {
       return frame('시나리오 끝내기', `<p class="hint">${NO_RUN_HINT}</p>`);
+    }
+    if (finishPick.done) {
+      return finishDoneHtml(table);
     }
     finishPick.run = runs.some((run) => run.id === finishPick.run) ? finishPick.run : runs[0].id;
     const runChips = MKH.ui.chips(
@@ -279,9 +309,14 @@ MKH.roomdialogs = (function () {
       finishPick.run,
     );
     const body =
-      `<p class="hint">「${escape(table.name)}」의 결과를 캠페인 진행에 적어요. 외상 · 덱 바꾸기는 세션 노트의 조사자 시트에서 해 주세요.</p>` +
+      `<p class="hint">「${escape(table.name)}」의 결과를 캠페인 진행에 적어요. 덱 바꾸기는 세션 노트의 조사자 시트에서 해 주세요.</p>` +
       `<small>적을 진행</small>${runChips}` +
-      `<div class="bar">${view().counter('finishXp', finishPick.xp, '얻은 경험치')}<span class="hint">승점으로 센 값이에요. 고쳐도 돼요.</span></div>` +
+      `<div class="bar">${view().counter('finishXp', finishPick.xp, '얻은 경험치')}<span class="hint">승점으로 센 값이에요. 고치면 모두의 경험치가 같이 바뀌어요.</span></div>` +
+      '<small>정산 — 조사자마다 (쓰러지면 외상 1 이 들어가 있어요)</small>' +
+      Object.keys(finishPick.seats)
+        .filter((id) => table.seats[id])
+        .map((id) => settleRowHtml(table, id))
+        .join('') +
       `<input id="finishResolution" placeholder="결말 (예: 결말 1)" value="${escape(finishPick.resolution)}" aria-label="결말">` +
       `<textarea id="finishNotes" rows="5" placeholder="진행 기록: 기록지에 적을 것, 죽거나 미친 조사자, 얻은 이야기 자산 …" aria-label="진행 기록">${escape(finishPick.notes)}</textarea>` +
       '<div class="bar"><span class="sp"></span><button data-do="finishGo">진행에 적기</button></div>';

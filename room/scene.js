@@ -67,6 +67,14 @@ MKH.roomscene = (function () {
     return custom.concat(official);
   }
 
+  /* 12-09 23:00 망령 「다음 시나리오 매끄럽게 넘어갈 수 있는지」: 목록에서 같은 묶음(캠페인)의 바로 다음 시나리오. 없으면 null. */
+  function nextOf(id) {
+    const all = choices();
+    const at = all.findIndex((choice) => choice.id === id);
+    const next = at >= 0 ? all[at + 1] : null;
+    return next && next.group === all[at].group ? next : null;
+  }
+
   function customPick(doc) {
     const own = doc.cards.map((code) => MKH.store.get('cards', code)).filter(Boolean);
     const reference = own.find((card) => card.type_code === 'scenario') || { code: doc.id };
@@ -175,5 +183,5 @@ MKH.roomscene = (function () {
     return edition === 'return' && hasReturn(id) ? returnPick(MKH.data.card(id), answers) : officialPick(MKH.data.card(id), answers);
   }
 
-  return { choices, pick, hasReturn, questions };
+  return { choices, pick, hasReturn, questions, nextOf };
 })();

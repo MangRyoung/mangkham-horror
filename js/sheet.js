@@ -199,6 +199,54 @@ MKH.sheet = (function () {
     root().querySelector('.imgbox').open = true;
   }
 
+  /* 12-09 23:00 망령 「끝나면 경험치 정산하고 다음 시나리오 매끄럽게」: 탁자의 「시나리오 끝내기」가 진행 기록에 남긴 정산(log[시나리오].settle[시트])
+     가운데 이 시트에 아직 안 넣은 것. 넣은 것은 시트의 settled 에 「진행:시나리오」로 적어 두어 두 번 들어가지 않는다. */
+  function pendingSettles(sheet) {
+    const done = sheet.settled || [];
+    return MKH.store.list('campaigns').flatMap((run) =>
+      Object.entries(run.log || {})
+        .filter(([scen, entry]) => entry.settle && entry.settle[sheet.id] && !done.includes(run.id + ':' + scen))
+        .map(([scen, entry]) => ({
+          key: run.id + ':' + scen,
+          name: (MKH.data.card(scen) || MKH.store.get('scenarios', scen) || {}).name || scen,
+          row: entry.settle[sheet.id],
+        })),
+    );
+  }
+
+  function settleWords(row) {
+    return ['경험치 +' + row.xp, row.physical ? '육체 외상 +' + row.physical : '', row.mental ? '정신 외상 +' + row.mental : '']
+      .filter(Boolean)
+      .join(' · ');
+  }
+
+  function settleHtml(sheet) {
+    return pendingSettles(sheet)
+      .map(
+        (item) =>
+          '<div class="weakbar settlebar"><span>「' +
+          escape(item.name) +
+          '」 정산: ' +
+          escape(settleWords(item.row)) +
+          '</span><button data-settle="' +
+          escape(item.key) +
+          '">정산 넣기</button></div>',
+      )
+      .join('');
+  }
+
+  function applySettle(sheet, key) {
+    const item = pendingSettles(sheet).find((pending) => pending.key === key);
+    if (!item) {
+      return '';
+    }
+    sheet.xp += item.row.xp;
+    sheet.physical += item.row.physical;
+    sheet.mental += item.row.mental;
+    sheet.settled = (sheet.settled || []).concat(key);
+    return '「' + item.name + '」 정산을 넣었어요: ' + settleWords(item.row);
+  }
+
   function summaryHtml(sheet, investigator) {
     const result = MKH.deckrules.check(investigator, sheet.deck);
     const warnings = [];
@@ -246,6 +294,7 @@ MKH.sheet = (function () {
       MKH.ui.stepper('mental', sheet.mental, '정신 외상') +
       '</div>' +
       tabooCheck +
+      settleHtml(sheet) +
       weakness +
       (warnings.length ? '<ul class="warns">' + warnings.map((line) => '<li>' + escape(line) + '</li>').join('') + '</ul>' : '')
     );
@@ -609,6 +658,9 @@ MKH.sheet = (function () {
     } else if (data.drawweak) {
       drawWeaknessAndTell(sheet);
       return;
+    } else if (data.settle) {
+      MKH.app.status(applySettle(sheet, data.settle));
+      MKH.store.put('sheets', sheet);
     } else if (data.copysheet) {
       duplicate(sheet);
     } else if (pickPoolFilter(data)) {

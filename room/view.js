@@ -460,11 +460,23 @@ MKH.tableview = (function () {
     }
     const striker = rules().strikeBack(table);
     return (
+      failEffectsButton(table, short) +
       (striker ? `<button data-do="outcome" data-id="strikeBack">${escape(striker)} — 적의 공격 받기</button>` : '') +
       `<span class="hint">모자란 만큼: ${short}</span>` +
       `<button class="ghost" data-do="outcome" data-id="failDamage">피해 ${short} 받기</button>` +
       `<button class="ghost" data-do="outcome" data-id="failHorror">공포 ${short} 받기</button>`
     );
+  }
+
+  /* 12-09 23:00 망령 「폭로 … 작업해보고」: 폭로가 연 판정(「실패하면 …」)은 카드가 말한 것을 한 단추로 받는다. 받으면 흐려진다. */
+  function failEffectsButton(table, short) {
+    const test = table.test;
+    if (!test.onFail || !test.onFail.length) {
+      return '';
+    }
+    const words = test.onFail.map((rule) => (rule.take === 'damage' ? '피해 ' : '공포 ') + (rule.short ? short : rule.count)).join(' · ');
+    const label = escape(cardOf(test.source).name) + ' — ' + words + (test.failTaken ? ' 받음' : ' 받기');
+    return `<button data-do="outcome" data-id="failEffects"${test.failTaken ? ' disabled' : ''}>${label}</button>`;
   }
 
   function outcomeButtons(table, result) {
@@ -539,11 +551,12 @@ MKH.tableview = (function () {
     const result = rules().testResult(table);
     const [label] = rules().TEST_KINDS[test.kind];
     const target = targetName(table, test);
+    const source = test.source ? `<span class="hint">「${escape(cardOf(test.source).name)}」</span>` : '';
     const verdict = !result.drawn
       ? ''
       : `<b class="verdict ${result.success ? 'ok' : 'bad'}" data-fx="${result.success ? 'ok' : 'bad'}:${table.drawn.join(',')}">${result.fail ? '자동 실패' : result.success ? '성공' : '실패'}</b>`;
     return (
-      `<section class="rtest" data-drop="test"><div class="testhead">${faceHtml(seat)}<b>${escape(seat.name)} · ${label}</b>` +
+      `<section class="rtest" data-drop="test"><div class="testhead">${faceHtml(seat)}<b>${escape(seat.name)} · ${label}</b>${source}` +
       (target ? `<span class="hint">대상: ${escape(target)}</span>` : '') +
       '<span class="sp"></span><button class="ghost mini" data-do="testEnd">판정 끝내기</button></div>' +
       testKindsHtml(table, seat) +

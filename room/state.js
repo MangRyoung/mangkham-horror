@@ -1056,7 +1056,54 @@ MKH.tablestate = (function () {
     seat.deck.push(item.code);
   }
 
+  /* 12-09 23:00 망령 「폭로 … 작업해보고」: 폭로 · 단추가 쓰는 일들 — 주요사건 파멸, 판정 열기, 실패했을 때 받을 것, 이 카드를 위협 영역 · 장소로. */
+  function effectDoom(table, seat, item, effect) {
+    table.agenda.doom = Math.max(0, table.agenda.doom + effect.by);
+    log(table, '주요사건에 파멸 ' + effect.by + '.');
+    tellDoomFull(table);
+  }
+
+  function effectTest(table, seat, item, effect) {
+    startTest(table, seat, effect.skill, '');
+    table.test.difficulty = effect.difficulty === null ? PLAIN_DIFFICULTY : effect.difficulty;
+    table.test.source = item.code;
+    if (effect.difficulty === null) {
+      log(table, '판정 난이도가 X 예요 — 카드를 보고 판정 띠의 난이도를 고쳐 주세요.');
+    }
+  }
+
+  function effectOnFail(table, seat, item, effect) {
+    if (table.test) {
+      table.test.onFail = (table.test.onFail || []).concat({ take: effect.take, count: effect.count || 0, short: effect.op === 'failShort' });
+    }
+  }
+
+  /* 공개한 줄의 카드(item.shown — 폭로)면 줄에서 옮기고, 플레이 · 위협 영역의 카드면 그 자리에서 옮긴다. */
+  function effectToThreat(table, seat, item) {
+    if (item.shown !== undefined) {
+      shownTo(table, item.shown, 'threat', seat.id);
+    }
+  }
+
+  function effectAttachHere(table, seat, item) {
+    if (item.shown !== undefined && placeOf(table, seat.at)) {
+      shownTo(table, item.shown, 'place', seat.at);
+    }
+  }
+
+  function effectDiscardSelf(table, seat, item) {
+    removeFromZones(seat, item);
+    seat.discard.push(item.code);
+  }
+
   const CARD_EFFECTS = {
+    doom: effectDoom,
+    test: effectTest,
+    failShort: effectOnFail,
+    failTake: effectOnFail,
+    toThreat: effectToThreat,
+    attachHere: effectAttachHere,
+    discardSelf: effectDiscardSelf,
     bagAdd: effectBagAdd,
     sealOne: (table, seat, item, effect) => sealIfPossible(table, item, effect.token),
     sealPriority: effectSealPriority,
@@ -1136,6 +1183,91 @@ MKH.tablestate = (function () {
     );
   }
 
+  /* ── 폭로(구문 「폭로: …」): 재앙을 뽑자마자 그 조사자에게 하는 일 ──
+     판정을 여는 폭로는 다른 판정이 열려 있으면 미뤄 둔다(신화 단계에 여럿이 뽑을 때) — 앞 판정을 끝내고 공개한 카드의 「폭로 처리」로. */
+  function revealShown(table, index) {
+    const item = shownList(table)[index];
+    const seat = item && table.seats[item.seat];
+    const effects = item ? MKH.auto.reveal(item.code) : [];
+    if (!seat || !effects.length) {
+      return false;
+    }
+    if (table.test && effects.some((effect) => effect.op === 'test')) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」의 폭로 판정은 지금 판정을 끝낸 뒤, 공개한 카드를 눌러 「폭로 처리」로 해 주세요.');
+      return false;
+    }
+    item.revealed = true;
+    log(table, seat.name + ': 「' + nameOf(item.code) + '」 폭로.');
+    runEffects(table, seat, { code: item.code, shown: index }, effects);
+    return true;
+  }
+
+  /* ── 행동 능력(구문 「행동 <이름>: …」): 비용을 치르고 꾸민 대로 조사 · 전투 · 회피를 연다 ── */
+  const SYMBOL_TOKENS = ['skull', 'cultist', 'tablet', 'elder_thing', 'auto_fail'];
+  const TAKE_WORDS = { damage: '피해', horror: '공포' };
+
+  /* 그 능력의 대상 후보: 조사는 지금 장소, 전투 · 회피는 교전 중인 적(없으면 같은 장소의 적). */
+  function actTargets(table, seat, act) {
+    if (act.kind === 'investigate') {
+      return seat.at ? [seat.at] : [];
+    }
+    const engaged = table.enemies.filter((enemy) => enemy.engaged === seat.id);
+    const here = engaged.length ? engaged : table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at);
+    return here.map((enemy) => enemy.uid);
+  }
+
+  function pressAct(table, seat, item, index, targetUid) {
+    const act = MKH.auto.acts(item.code)[index];
+    const unmet = act.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, item, effect));
+    if (unmet.length) {
+      log(table, seat.name + ': 「' + nameOf(item.code) + '」 — ' + act.label + '은(는) 지금 쓸 수 없어요(조건이 안 맞아요).');
+      return;
+    }
+    runEffects(
+      table,
+      seat,
+      item,
+      act.effects.filter((effect) => !NEEDS[effect.op]),
+    );
+    startTest(table, seat, act.kind, targetUid);
+    const test = table.test;
+    Object.assign(test, {
+      skill: act.skill || test.skill,
+      mod: test.mod + act.mod,
+      amount: 1 + act.extra,
+      onSymbol: act.onSymbol,
+      source: item.code,
+    });
+    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — ' + act.label + '.');
+  }
+
+  /* 판정 중에 기호 토큰이 나오면 받는 것(구문 「기호면 공포 +1」 — 쭈그러뜨리기). */
+  function symbolHit(table, token) {
+    const test = table.test;
+    if (!test || !test.onSymbol || !SYMBOL_TOKENS.includes(token)) {
+      return;
+    }
+    const seat = table.seats[test.seat];
+    seat[test.onSymbol.take] += test.onSymbol.count;
+    log(
+      table,
+      seat.name + ': 기호 토큰이 나와 「' + nameOf(test.source) + '」의 ' + TAKE_WORDS[test.onSymbol.take] + ' ' + test.onSymbol.count + '.',
+    );
+  }
+
+  /* 판정에 실패했을 때 카드가 주는 것(구문 「실패하면 …」)을 받는다 — 한 번만. */
+  function takeFailEffects(table) {
+    const test = table.test;
+    const seat = table.seats[test.seat];
+    const short = shortfall(table);
+    (test.onFail || []).forEach((rule) => {
+      const count = rule.short ? short : rule.count;
+      seat[rule.take] += count;
+      log(table, seat.name + ': 「' + nameOf(test.source) + '」 — 판정에 실패해 ' + TAKE_WORDS[rule.take] + ' ' + count + '.');
+    });
+    test.failTaken = true;
+  }
+
   /* ── 다시 뽑기(구문 「다시 뽑기: …」): 판정에서 뽑은 토큰을 무르고 새로 뽑는다 ── */
   function redrawable(rule, token) {
     return rule.tokens ? rule.tokens.includes(token) : !rule.except.includes(token);
@@ -1194,7 +1326,7 @@ MKH.tablestate = (function () {
   /* 정비 단계: 행동 채우기 → 소진한 카드 준비 → 카드 1장 · 자원 1개. */
   function upkeep(table) {
     standingSeats(table).forEach((seat) => {
-      seat.actions = ACTIONS_PER_TURN;
+      seat.actions = turnActions(seat);
       seat.once = false;
       seat.done = false;
       seat.play.forEach((item) => (item.exhausted = false));
@@ -1293,6 +1425,9 @@ MKH.tablestate = (function () {
         '」' +
         (card.type_code === 'location' ? ' — 장소예요. 따로 둔 카드에서 판에 놓아 주세요.' : ''),
     );
+    if (card.type_code === 'treachery') {
+      revealShown(table, shownList(table).length - 1);
+    }
   }
 
   /* 방금 공개한 조우 카드들: [{ code, seat(뽑은 자리) }]. 첫 판 탁자는 카드 하나를 글로 적어 두었으므로 그것도 읽는다. */
@@ -1600,6 +1735,7 @@ MKH.tablestate = (function () {
     const [token] = table.bag.splice(Math.floor(Math.random() * table.bag.length), 1);
     table.drawn.push(token);
     log(table, '혼돈 토큰: ' + (MKH.text.ICONS[token] || token));
+    symbolHit(table, token);
     return token;
   }
 
@@ -1755,10 +1891,28 @@ MKH.tablestate = (function () {
     return (seat.mods || {})[key] || 0;
   }
 
-  /* 보정을 더한 지금 수치(0 아래로는 안 내려간다). */
-  function seatStat(seat, key) {
+  /* 12-09 23:00 망령 「능력치 상시 상승하는 계통의 카드들은 구문 넣어서 자동화」: 조사자 카드 · 플레이 영역 · 위협 영역의 카드가 늘 붙여 주는 수치(구문 「능력치: …」).
+     testKind 를 주면 「조사 중」 같은 그 판정에서만 붙는 줄도 센다. */
+  function seatCodes(seat) {
+    return [seat.code].concat(
+      seat.play.map((item) => item.code),
+      (seat.threat || []).map((item) => item.code),
+    );
+  }
+
+  function cardStatBonus(seat, key, testKind) {
+    return seatCodes(seat).reduce((sum, code) => sum + MKH.auto.statBonus(code, key, testKind), 0);
+  }
+
+  /* 보정 · 카드를 더한 지금 수치(0 아래로는 안 내려간다). */
+  function seatStat(seat, key, testKind = '') {
     const base = (MKH.data.card(seat.code) || {})[SEAT_STATS[key]] || 0;
-    return Math.max(0, base + seatMod(seat, key));
+    return Math.max(0, base + seatMod(seat, key) + cardStatBonus(seat, key, testKind));
+  }
+
+  /* 차례마다 얻는 행동 수: 3 + 카드의 「행동: +1」(레오 데 루카). */
+  function turnActions(seat) {
+    return ACTIONS_PER_TURN + seatCodes(seat).reduce((sum, code) => sum + MKH.auto.extraActions(code), 0);
   }
 
   function changeSeatMod(seat, key, by) {
@@ -1811,7 +1965,7 @@ MKH.tablestate = (function () {
   function testResult(table) {
     const test = table.test;
     const seat = table.seats[test.seat];
-    const base = seatStat(seat, test.skill);
+    const base = seatStat(seat, test.skill, test.kind);
     const icons = test.committed.reduce((sum, handIndex) => {
       const card = MKH.data.card(seat.hand[handIndex]) || {};
       return sum + (card['skill_' + test.skill] || 0) + (card.skill_wild || 0);
@@ -1856,6 +2010,8 @@ MKH.tablestate = (function () {
     } else if (outcome === 'strikeBack' && enemy) {
       log(table, '「' + nameOf(enemy.code) + '」의 ' + strikeBack(table) + '!');
       enemyHits(table, enemy, seat);
+    } else if (outcome === 'failEffects' && !test.failTaken) {
+      takeFailEffects(table);
     } else if (SHORTFALL_TAKES[outcome]) {
       const [field, word] = SHORTFALL_TAKES[outcome];
       const short = shortfall(table);
@@ -2011,6 +2167,10 @@ MKH.tablestate = (function () {
   return {
     PHASES,
     seatMod,
+    revealShown,
+    actTargets,
+    pressAct,
+    turnActions,
     attachToPlace,
     takeAttached,
     retreat,
