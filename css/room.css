@@ -2446,3 +2446,27 @@ img.gi {
   cursor: pointer;
   animation: fx-pulse 1.2s ease-in-out infinite;
 }
+/* 라운드 · 단계 칸 아래: 두 더미 + 자주 여는 단추. */
+.phasemore {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.phasemore .sidepiles {
+  padding-top: 0;
+  border-top: 0;
+}
+.phasebtns {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.phasebtns button {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

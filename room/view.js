@@ -138,7 +138,8 @@ MKH.tableview = (function () {
     return (
       `<div class="bpanel phase"><div class="bhead"><b>${escape(table.name)}</b></div>` +
       `<div class="phaseline"><span class="round"><small>라운드</small><b>${table.round}</b></span><div class="steps">${steps.join('')}</div></div>` +
-      `<div class="bar">${helpers.join('')}<button data-do="nextPhase">다음 단계</button></div></div>`
+      `<div class="bar">${helpers.join('')}<button data-do="nextPhase">다음 단계</button></div>` +
+      `<div class="phasemore">${sidePilesHtml(table)}<div class="phasebtns">${menuButtonsHtml()}</div></div></div>`
     );
   }
 
@@ -229,7 +230,7 @@ MKH.tableview = (function () {
       `<div class="bpanel bag${open ? ' open' : ''}"><div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b>` +
       `<span class="bar"><button class="ghost mini" data-do="bagFold">${open ? '토큰 접기' : '토큰 보기'}</button>` +
       '<button class="ghost mini" data-do="bagMenu">주머니 고치기</button></span></div>' +
-      `${oddsHtml(table)}${open ? `<div class="bagsum">${bagSummary(table)}</div>` : ''}${drawn}${sidePilesHtml(table)}</div>`
+      `${oddsHtml(table)}${open ? `<div class="bagsum">${bagSummary(table)}</div>` : ''}${drawn}</div>`
     );
   }
 
@@ -265,15 +266,20 @@ MKH.tableview = (function () {
         `${MKH.locmap.sprite(table.ref, { back: hardSide })}</button>`
       : '';
     const lines = REFERENCE_TOKENS.map((token) => referenceLine(table, token)).join('');
-    const buttons = REFERENCE_BUTTONS.map(([action, label]) => `<button class="ghost mini" data-do="${action}">${label}</button>`);
     return (
       `<div class="tpanel reference">${card}<div class="tinfo"><small>시나리오 참조${difficulty ? ' · ' + difficulty : ''}</small>` +
       `<b class="tname">${escape(table.name)}</b><div class="reflines">${lines || '<span class="hint">참조 카드의 토큰 글이 없어요. 카드를 눌러 크게 보세요.</span>'}</div>` +
-      `<div class="bar refbar">${buttons.join('')}</div></div></div>`
+      '</div></div>'
     );
   }
 
-  /* 주머니 칸 아래의 두 더미: 따로 둔 카드 · 승점 더미. */
+  /* 12-09 09:23 망령 (라운드 칸) 「여기 아래 빈칸 많은데 따로 둔 카드랑 기록지 이런 건 저기로 보내버리고」 · 09:24 「승점 더미는 … 따로 둔 더미 옆에다 … 라운드 쪽에」:
+     라운드 · 단계 칸의 아래쪽에 두 더미(따로 둔 카드 · 승점 더미)와 자주 여는 단추(기록지 · 조사자 · 끝내기 · 탁자 메뉴)를 둔다. */
+  function menuButtonsHtml() {
+    return REFERENCE_BUTTONS.map(([action, label]) => `<button class="ghost mini" data-do="${action}">${label}</button>`).join('');
+  }
+
+  /* 라운드 칸 아래의 두 더미: 따로 둔 카드 · 승점 더미. */
   function sidePilesHtml(table) {
     return (
       '<div class="sidepiles">' +
