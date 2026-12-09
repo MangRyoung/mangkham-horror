@@ -415,8 +415,14 @@ MKH.tableview = (function () {
     if (!result.drawn || !result.success) {
       return '';
     }
-    const offers = { investigate: ['clue', '단서 1 발견'], fight: ['hit', '피해 1'], evade: ['evade', '회피 처리'] };
-    return offers[kind] ? `<button data-do="outcome" data-id="${offers[kind][0]}">${offers[kind][1]}</button>` : '';
+    const amount = table.test.amount || 1;
+    const offers = { investigate: ['clue', '단서 ' + amount + ' 발견'], fight: ['hit', '피해 ' + amount], evade: ['evade', '회피 처리'] };
+    if (!offers[kind]) {
+      return '';
+    }
+    /* 추가 피해 · 추가 단서: 넣을 양을 − + (값 적기)로 고친 뒤 단추를 누른다. 회피는 양이 없다. */
+    const adjust = kind === 'evade' ? '' : counter('testAmount', amount, kind === 'fight' ? '피해량' : '단서 수');
+    return `${adjust}<button data-do="outcome" data-id="${offers[kind][0]}">${offers[kind][1]}</button>`;
   }
 
   function tokenNotes(table) {

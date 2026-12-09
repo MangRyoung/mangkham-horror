@@ -1638,13 +1638,16 @@ MKH.tablestate = (function () {
     const seat = table.seats[test.seat];
     const place = placeOf(table, test.target);
     const enemy = table.enemies.find((item) => item.uid === test.target);
+    /* 12-09 09:26 망령 「피해량 조절은 어떻게 해? 추가 피해가 있을 수도 있잖아」: 성공했을 때 넣을 양(test.amount — 기본 1)을 판정 띠에서 − + 로 정한다. 단서도 같은 칸을 쓴다. */
+    const amount = test.amount || 1;
     if (outcome === 'clue' && place && place.clues > 0) {
-      place.clues -= 1;
-      seat.clues += 1;
-      log(table, seat.name + ': 단서 1개를 발견했어요.');
+      const found = Math.min(amount, place.clues);
+      place.clues -= found;
+      seat.clues += found;
+      log(table, seat.name + ': 단서 ' + found + '개를 발견했어요.');
     } else if (outcome === 'hit' && enemy) {
-      enemy.damage += 1;
-      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 1.');
+      enemy.damage += amount;
+      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + amount + '.');
       defeatIfDead(table, enemy);
     } else if (outcome === 'evade' && enemy) {
       enemy.exhausted = true;

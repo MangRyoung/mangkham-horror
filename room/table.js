@@ -820,6 +820,7 @@ MKH.table = (function () {
     testStart: (data) => startTest(data.id, data.id === 'investigate' ? actor(table()).at : ''),
     testKind: (data) => change((next) => rules().setTestKind(next, data.id)),
     testMod: (data) => change((next) => (next.test.mod = step(next.test.mod, data.by, -99))),
+    testAmount: (data) => change((next) => (next.test.amount = step(next.test.amount || 1, data.by, 1))),
     testDifficulty: (data) => change((next) => (next.test.difficulty = step(next.test.difficulty, data.by))),
     /* 12-09 「회합」 진행에서 「단서 발견」 · 「피해 1」을 누른 뒤에도 판정 띠가 남아 「판정 끝내기」를 또 눌러야 했다 — 마무리 동작을 누르면 판정도 같이 끝낸다.
        무기의 추가 피해처럼 더 넣을 것은 적 창에서 손으로. */
