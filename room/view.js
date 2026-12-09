@@ -497,6 +497,24 @@ MKH.tableview = (function () {
     return `<div class="testkinds"><small>판정 종류</small>${chips.join('')}<span class="hint">전투 · 회피는 적 카드를 눌러 시작해요.</span></div>`;
   }
 
+  /* 12-09 「회합」 2인 시험: 질풍각(힘 대신 민첩) · 쭈그러뜨리기(힘 대신 의지) · 설화 결계(민첩 대신 의지)처럼 카드가 쓰는 능력을 바꾸는 조사 · 전투 · 회피 —
+     종류(성공하면 단서 · 피해 · 회피)는 그대로 두고 쓰는 능력만 바꾸는 딱지 줄. 기본 능력이 아니면 딱지에 불이 들어온다. */
+  const SKILL_SWAP = ['willpower', 'intellect', 'combat', 'agility'];
+
+  function skillSwapHtml(table) {
+    const test = table.test;
+    const [, usual, usesAction] = rules().TEST_KINDS[test.kind];
+    if (!usesAction) {
+      return '';
+    }
+    const chips = SKILL_SWAP.map(
+      (skill) =>
+        `<button class="testkind mini${skill === test.skill ? ' on' : ''}" data-do="testSkill" data-id="${skill}">${skillIcon(skill)}${MKH.text.ICONS[skill]}</button>`,
+    );
+    const note = test.skill === usual ? '카드가 「… 대신 …을 사용」하라고 하면 바꿔요.' : '기본 능력이 아니라 카드가 말한 능력으로 판정해요.';
+    return `<div class="testkinds swap"><small>쓰는 능력</small>${chips.join('')}<span class="hint">${note}</span></div>`;
+  }
+
   function testHtml(table, picked = -1) {
     const test = table.test;
     if (!test) {
@@ -504,7 +522,7 @@ MKH.tableview = (function () {
     }
     const seat = table.seats[test.seat];
     const result = rules().testResult(table);
-    const [label, skill] = rules().TEST_KINDS[test.kind];
+    const [label] = rules().TEST_KINDS[test.kind];
     const target = targetName(table, test);
     const verdict = !result.drawn
       ? ''
@@ -514,7 +532,8 @@ MKH.tableview = (function () {
       (target ? `<span class="hint">대상: ${escape(target)}</span>` : '') +
       '<span class="sp"></span><button class="ghost mini" data-do="testEnd">판정 끝내기</button></div>' +
       testKindsHtml(table, seat) +
-      `<div class="sum"><span class="part"><small>${skillIcon(skill)} ${MKH.text.ICONS[skill]}</small><b>${result.base}</b></span>` +
+      skillSwapHtml(table) +
+      `<div class="sum"><span class="part"><small>${skillIcon(test.skill)} ${MKH.text.ICONS[test.skill]}</small><b>${result.base}</b></span>` +
       `<span class="part"><small>올린 카드</small><b>+${result.icons}</b></span>` +
       counter('testMod', test.mod, '보정') +
       `<span class="part"><small>토큰</small><b>${result.drawn ? result.tokenSum : '?'}</b></span>` +

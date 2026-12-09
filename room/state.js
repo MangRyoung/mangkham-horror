@@ -1643,6 +1643,11 @@ MKH.tablestate = (function () {
     Object.assign(test, { kind, skill: TEST_KINDS[kind][1], target, difficulty: testDifficulty(table, kind, target) });
   }
 
+  /* 판정의 종류는 그대로 두고 쓰는 능력만 바꾼다(카드의 「… 대신 …을 사용」). 올린 카드의 아이콘도 그 능력으로 센다. */
+  function setTestSkill(table, skill) {
+    table.test.skill = skill;
+  }
+
   /* 손의 카드를 판정에 올리거나 내린다. */
   function toggleCommit(table, handIndex) {
     const index = table.test.committed.indexOf(handIndex);
@@ -1886,6 +1891,7 @@ MKH.tablestate = (function () {
     giveAside,
     dropDrawn,
     setTestKind,
+    setTestSkill,
     startTurn,
     actNeed,
     payClues,

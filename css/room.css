@@ -2782,3 +2782,12 @@ img.gi {
   border-radius: 0;
   box-shadow: none;
 }
+
+/* 쓰는 능력 바꾸기 줄(room/view.js skillSwapHtml): 종류 딱지보다 작게. */
+.testkinds.swap {
+  margin-top: 4px;
+}
+.testkind.mini {
+  padding: 2px 9px;
+  font-size: 12px;
+}

@@ -918,6 +918,7 @@ MKH.table = (function () {
     testMenu: openTestMenu,
     testStart: (data) => startTest(data.id, data.id === 'investigate' ? actor(table()).at : ''),
     testKind: (data) => change((next) => rules().setTestKind(next, data.id)),
+    testSkill: (data) => change((next) => rules().setTestSkill(next, data.id)),
     testMod: (data) => change((next) => (next.test.mod = step(next.test.mod, data.by, -99))),
     testAmount: (data) => change((next) => (next.test.amount = step(next.test.amount || 1, data.by, 1))),
     testDifficulty: (data) => change((next) => (next.test.difficulty = step(next.test.difficulty, data.by))),
