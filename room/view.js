@@ -599,7 +599,7 @@ MKH.tableview = (function () {
 
   function turnLabel(table, seat) {
     if (seat.defeated) {
-      return '쓰러짐';
+      return seat.defeated === 'resign' ? '후퇴' : '쓰러짐';
     }
     return seat.done ? '턴 끝' : seat.id === table.active ? '지금 턴' : '대기';
   }

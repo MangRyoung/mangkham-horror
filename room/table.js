@@ -197,6 +197,14 @@ MKH.table = (function () {
     openDialog('pay', { table: table(), pay: ui.pay });
   }
 
+  /* 「후퇴」가 적힌 장소에 그 조사자가 서 있으면 후퇴 단추(행동 1 — 판에서 빠진다). */
+  function resignOffer(place) {
+    const seat = actor(table());
+    return seat && seat.at === place.uid && rules().canResignAt(table(), place.uid)
+      ? [['placeResign', '후퇴 (이번 시나리오에서 빠지기)', { tone: 'kill' }]]
+      : [];
+  }
+
   function openPlace(uid) {
     const place = rules().placeOf(table(), uid);
     const card = cardOf(place.code);
@@ -220,13 +228,12 @@ MKH.table = (function () {
       note: (place.revealed ? '' : '공개 전 — 이동해 들어오면 공개하고 단서를 놓아요. ') + (under ? '밑에 뒤집힌 카드 ' + under + '장.' : ''),
       /* 12-09 망령 「시작 장소 … 해봐」: 시작 장소가 구문에 없는 시나리오(158 중 141)는 조사자가 「장소 없음」으로 앉는다 —
          아직 설 곳이 없는 조사자가 있으면 한 번에 모두 세우는 단추를 먼저 보여 준다(시작 장소 줄은 캠페인 안내를 읽어 차례로 채운다). */
-      primary: (unplaced(table()).length
-        ? [['placeStartAll', '모두 여기서 시작 (' + unplaced(table()).length + '명)', { primary: true }]]
-        : []
-      ).concat([
-        ['placeMove', '여기로 이동', { primary: true }],
-        ['placeInvestigate', '조사 판정', { primary: true }],
-      ]),
+      primary: (unplaced(table()).length ? [['placeStartAll', '모두 여기서 시작 (' + unplaced(table()).length + '명)', { primary: true }]] : [])
+        .concat([
+          ['placeMove', '여기로 이동', { primary: true }],
+          ['placeInvestigate', '조사 판정', { primary: true }],
+        ])
+        .concat(resignOffer(place)),
       /* 12-09 「회합」 2인 시험: 질풍각의 [자유] 이동 · 도피 · 지름길처럼 카드로 옮길 때 행동이 빠졌다 — 행동 없이 옮기는 단추(들어온 뒤 효과는 그대로 걸린다). */
       secondary: (place.attach || [])
         .map((item, index) => ['placeTake', '「' + cardOf(item.code || item).name + '」 가져오기', { id: String(index) }])
@@ -860,6 +867,7 @@ MKH.table = (function () {
     },
     placeRemove: () => change((next) => rules().removePlace(next, focusPlace(next))),
     placeDetach: () => change((next) => rules().detachPlace(next, focusPlace(next))),
+    placeResign: () => changeActor((seat, next) => rules().resignSeat(next, seat)),
     placeTake: (data) => changeActor((seat, next) => rules().takeAttached(next, seat, focusPlace(next), Number(data.id))),
     placeUnder: () => change((next) => rules().revealUnder(next, focusPlace(next))),
     slot: (data) => {

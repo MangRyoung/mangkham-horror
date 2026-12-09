@@ -1944,6 +1944,27 @@ MKH.tablestate = (function () {
     );
   }
 
+  /* 12-09 「회합」 2인 시험: 거실의 「[행동]: 후퇴.」로 빠질 길이 없었다 — 후퇴한 조사자는 쓰러짐과 같이 판에서 빠지되 외상은 없다. 남은 조사자가 없으면 끝내기를 알린다. */
+  const RESIGN_MARK = '<b>후퇴.</b>';
+
+  function canResignAt(table, placeUid) {
+    const place = placeOf(table, placeUid);
+    return Boolean(place && place.revealed && String((MKH.data.card(place.code) || {}).text || '').includes(RESIGN_MARK));
+  }
+
+  function resignSeat(table, seat) {
+    spendAction(seat, true);
+    seat.defeated = 'resign';
+    table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
+    log(table, seat.name + ': 후퇴했어요. 이번 시나리오에서 빠져요.');
+    if (!standingSeats(table).length) {
+      log(
+        table,
+        '알림 — 남은 조사자가 없어요. 「시나리오 끝내기」로 결과를 적어 주세요(모두 후퇴 · 쓰러짐 — 시나리오 안내의 「결말 없음」을 보세요).',
+      );
+    }
+  }
+
   /* 적 단계: 준비된 교전 중인 적이 교전 상대에게 피해 · 공포를 주고 소진한다. 추적 이동 · 특수 공격은 손으로. */
   function enemyAttacks(table) {
     const attackers = table.enemies.filter((enemy) => !enemy.exhausted && table.seats[enemy.engaged]);
@@ -2072,6 +2093,8 @@ MKH.tablestate = (function () {
     testResult,
     shortfall,
     checkDefeats,
+    canResignAt,
+    resignSeat,
     strikeBack,
     applyOutcome,
     endTest,
