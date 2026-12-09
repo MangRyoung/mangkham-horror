@@ -70,6 +70,25 @@ MKH.table = (function () {
       setTimeout(() => host().say(autoCard.text, autoCard.mkh), AUTO_SAY_WAIT);
     }
     show();
+    offerSoak(before, after);
+  }
+
+  /* 12-10 01:20 망령 「계속 해」(적이 공격하면 피해 나누기 창을 바로): 이번 조작으로 피해 · 공포를 받은 조사자에게 대신 받을 자산이 있으면 피해 나누기 창을 연다.
+     창만 여는 것이라 탁자는 바뀌지 않는다(나누지 않고 닫아도 된다). 다른 창이 막 열린 조작(ui.opened)이면 그 창을 두고 열지 않는다. */
+  function offerSoak(before, after) {
+    if (ui.opened) {
+      return;
+    }
+    const hurt = rules()
+      .seatList(after)
+      .find((seat) => {
+        const was = before.seats[seat.id];
+        const took = was && (seat.damage > was.damage || seat.horror > was.horror);
+        return took && rules().soakItems(seat).length > 0;
+      });
+    if (hurt) {
+      openSoak(hurt.id);
+    }
   }
 
   /* 자동 처리 카드는 그 조작의 채팅 줄(조우 카드 · 판정) 바로 뒤에 오게 조금 늦춰 보낸다. */
@@ -496,8 +515,14 @@ MKH.table = (function () {
   }
 
   /* 피해 나누기 창(지금 매트에 보이는 조사자의 것). 옮길 때마다 새 모습으로 다시 연다. */
-  function openSoak() {
-    openDialog('soak', { table: table(), seatId: shownSeat(table()).id });
+  function openSoak(seatId = ui.soakSeat || shownSeat(table()).id) {
+    ui.soakSeat = seatId;
+    openDialog('soak', { table: table(), seatId });
+  }
+
+  /* 피해 나누기 창이 보여 주는 조사자를 고친다(매트에 보이는 조사자와 다를 수 있다 — 적의 공격을 받은 조사자). */
+  function changeSoakSeat(edit) {
+    change((next) => edit(next.seats[ui.soakSeat], next));
   }
 
   function finishSearch(index) {
@@ -596,15 +621,11 @@ MKH.table = (function () {
   async function openSeatAdd() {
     await MKH.store.load();
     refreshSeatArt();
-    const items = MKH.store
-      .list('sheets')
-      .map((sheet) => [sheet.id, (sheet.name || cardOf(sheet.investigator).name) + (table().seats[sheet.id] ? ' (다시 펴기)' : '')]);
-    choose(
-      '조사자 불러오기',
-      'seatAdd',
-      items,
-      '세션 노트의 시트를 지금 다시 받았어요(앉아 있는 조사자의 그림도 새로 맞췄어요). 이미 앉은 조사자를 고르면 덱과 손을 새로 펴요.',
-    );
+    const items = MKH.store.list('sheets').map((sheet) => ({ id: sheet.id, sheet }));
+    openTargets('seatAdd', '', items, {
+      title: '조사자 불러오기',
+      hint: '세션 노트의 시트를 지금 다시 받았어요(앉아 있는 조사자의 그림도 새로 맞췄어요). 이미 앉은 조사자를 고르면 덱과 손을 새로 펴요.',
+    });
   }
 
   /* ── 시나리오 펴기 ── */
@@ -1174,14 +1195,14 @@ MKH.table = (function () {
     cardButtonTarget: (data) => runCardButton(ui.pendingButton, data.id),
     searchTake: (data) => finishSearch(Number(data.id)),
     searchNone: () => finishSearch(-1),
-    soakOpen: () => openSoak(),
+    soakOpen: () => openSoak(shownSeat(table()).id),
     soakMove: (data) => {
       const [uid, kind] = data.id.split(':');
-      changeSeat((seat, next) => rules().moveSoak(next, seat, uid, kind, Number(data.by)));
+      changeSoakSeat((seat, next) => rules().moveSoak(next, seat, uid, kind, Number(data.by)));
       openSoak();
     },
     soakDiscard: (data) => {
-      changeSeat((seat, next) => rules().leaveZone(next, seat, 'play', data.id, false));
+      changeSoakSeat((seat, next) => rules().leaveZone(next, seat, 'play', data.id, false));
       openSoak();
     },
     cardAct: (data) => pressAct(Number(data.id)),

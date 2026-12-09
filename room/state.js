@@ -1514,6 +1514,14 @@ MKH.tablestate = (function () {
 
   /* 12-10 00:22 망령 「플레이어 카드 중에선 자동화 할 거 있는지 봐봐」: 지금 판정에 쓸 수 있는 카드 단추들(조건에 「필요 판정 …」이 있는 단추 — 재능 카드).
      판정하는 조사자의 플레이 영역에서 찾아 [{ id('play:uid'), index, name, label, ready(지금 누를 수 있나) }]. 판정 띠가 바로 누르게 보여 준다. */
+  /* 판정 띠에 띄울 단추인가: 그 능력으로 판정 중일 때 쓰는 단추(재능), 또는 토큰을 뽑은 뒤의 반응 단추(「반응 — …」 — 12-10 01:20 망령 「계속 해」, 성공 · 실패 뒤에 터지는 것이 많다). */
+  const REACTION_HEAD = '반응 — ';
+
+  function forThisTest(table, item, button, seat) {
+    const talent = button.effects.some((effect) => effect.op === 'needTest' && NEEDS.needTest(table, item, effect, seat));
+    return talent || (table.drawn.length > 0 && button.label.startsWith(REACTION_HEAD));
+  }
+
   function testButtons(table) {
     const seat = table.test && table.seats[table.test.seat];
     if (!seat) {
@@ -1523,7 +1531,7 @@ MKH.tablestate = (function () {
       MKH.auto
         .buttons(item.code)
         .map((button, index) => ({ button, index }))
-        .filter(({ button }) => button.effects.some((effect) => effect.op === 'needTest' && NEEDS.needTest(table, item, effect, seat)))
+        .filter(({ button }) => forThisTest(table, item, button, seat))
         .map(({ button, index }) => ({
           id: 'play:' + item.uid,
           index,

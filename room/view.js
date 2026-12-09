@@ -649,8 +649,28 @@ MKH.tableview = (function () {
     return parts.length ? `<span class="soakbadge">${parts.join('')}</span>` : '';
   }
 
+  /* 조사자 불러오기의 시트 타일(12-10 01:20): 초상 · 시트 이름 · 조사자 카드 이름 · 경험치 · 외상 · 앉아 있는지. */
+  function sheetTileHtml(table, action, item) {
+    const sheet = item.sheet;
+    const investigator = cardOf(sheet.investigator);
+    const art = sheet.portrait || investigator.portrait || '';
+    const style = art ? ` style="background-image:url('${escape(encodeURI(art))}')"` : '';
+    const faction = escape(investigator.faction_code || 'neutral');
+    const notes = ['경험치 ' + (sheet.xp || 0), sheet.physical ? '육체 외상 ' + sheet.physical : '', sheet.mental ? '정신 외상 ' + sheet.mental : '']
+      .filter(Boolean)
+      .join(' · ');
+    const seated = table.seats[sheet.id] ? '<small class="targetdoes seated">앉아 있음 — 누르면 다시 펴기</small>' : '';
+    return (
+      `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}"><span class="face big f-${faction}"${style}>${art ? '' : escape((sheet.name || investigator.name).slice(0, 1))}</span>` +
+      `<b>${escape(sheet.name || investigator.name)}</b><small>${escape(investigator.name)}</small><small>${escape(notes)}</small>${seated}</button>`
+    );
+  }
+
   /* 타일 종류 → 그리는 함수. 후보의 칸 이름(enemy · who · place)으로 고른다. 조사자 치유(seat)는 한 사람에 하나로 묶고, 글만 있는 후보(plain — 「교전 해제」 · 「판 밖」)는 아래 줄의 단추로. */
-  const TARGET_TILES = { enemy: enemyTileHtml, who: whoTileHtml, place: placeTileHtml };
+  const TARGET_TILES = { enemy: enemyTileHtml, who: whoTileHtml, place: placeTileHtml, sheet: sheetTileHtml };
+
+  /* 후보가 이보다 많으면 타일을 작게(장소 9곳 같은 것 — 창이 너무 길어지지 않게). */
+  const COMPACT_TILES = 6;
 
   function targetTilesHtml(table, action, items) {
     const tiles = items.flatMap((item) =>
@@ -670,9 +690,9 @@ MKH.tableview = (function () {
     const plain = items
       .filter((item) => item.plain)
       .map((item) => `<button class="ghost" data-do="${action}" data-id="${escape(item.id)}">${escape(item.plain)}</button>`);
-    return (
-      `<div class="targetgrid">${tiles.concat(seats).join('')}</div>` + (plain.length ? `<div class="bar targetplain">${plain.join('')}</div>` : '')
-    );
+    const all = tiles.concat(seats);
+    const compact = all.length > COMPACT_TILES ? ' compact' : '';
+    return `<div class="targetgrid${compact}">${all.join('')}</div>` + (plain.length ? `<div class="bar targetplain">${plain.join('')}</div>` : '');
   }
 
   /* 지금 판정에 쓸 수 있는 카드 단추(재능 카드의 「자원 1: +1」)를 판정 띠에서 바로 누르게. 조건(자원)이 모자라면 흐리게. */

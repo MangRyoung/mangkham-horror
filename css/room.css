@@ -3092,3 +3092,30 @@ img.gi {
 .soakbadge i.horror {
   background: #4f74c9;
 }
+
+/* 12-10 01:20 후보가 많을 때 작은 타일 · 시트 타일의 「앉아 있음」 */
+.targetgrid.compact {
+  gap: 8px;
+}
+.roomdialog .targetgrid.compact .targettile {
+  --cw: 104px;
+  width: 124px;
+  padding: 6px;
+  gap: 4px;
+}
+.targetgrid.compact .targetart {
+  width: 104px;
+}
+.targetgrid.compact .targettile .face.big {
+  width: 72px;
+  height: 72px;
+  font-size: 28px;
+}
+.targetgrid.compact .targettile b {
+  font-size: 12px;
+}
+.roomdialog .targettile .targetdoes.seated {
+  background: rgba(217, 184, 106, 0.25) !important;
+  border-color: var(--gold);
+  font-size: 11px;
+}
