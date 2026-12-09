@@ -554,15 +554,30 @@ MKH.tableview = (function () {
   }
 
   /* 카드 한 장 + 그 아래 바로 누르는 단추(소진 · 준비, 토큰 − +). zone = 'play' | 'threat' */
+  /* 12-09 09:08 망령 「카운트는 무슨 카운트인지 종류도 명시해야 되고 숫자를 카드 중간에도 띄워둬야 가시성이 좋지」:
+     카드에 얹힌 토큰은 종류 이름(탄약 · 충전 · 비밀 … — 구문 「사용:」, 없으면 「토큰」)과 함께 카드 한가운데에 큰 숫자로 띄우고, 아래 − + 줄에도 종류를 적는다.
+     종류가 없는 카드는 토큰이 0 이면 숫자를 띄우지 않는다. */
+  function tokenBadge(item) {
+    const label = MKH.auto.usesLabel(item.code);
+    const count = item.tokens || 0;
+    if (!label && !count) {
+      return '';
+    }
+    return `<span class="usebadge${count ? '' : ' empty'}"><b>${count}</b><small>${escape(label || '토큰')}</small></span>`;
+  }
+
   function boardCardHtml(zone, item, canAct) {
     const id = zone + ':' + item.uid;
+    const label = MKH.auto.usesLabel(item.code) || '토큰';
     const controls = canAct
       ? `<div class="cardctl"><button class="ctl exh" data-do="cardExhaust" data-id="${id}" title="${item.exhausted ? '준비시키기' : '소진시키기(사용)'}">${item.exhausted ? '준비' : '소진'}</button>` +
-        `<button class="ctl" data-do="cardToken" data-id="${id}" data-by="-1" title="토큰 −1">−</button><b title="토큰(탄약 · 충전 · 피해)">${item.tokens || 0}</b>` +
-        `<button class="ctl" data-do="cardToken" data-id="${id}" data-by="1" title="토큰 +1">+</button></div>`
+        `<small class="uselabel">${escape(label)}</small>` +
+        `<button class="ctl" data-do="cardToken" data-id="${id}" data-by="-1" title="${escape(label)} −1">−</button><b title="${escape(label)}">${numberInput('cardToken', item.tokens || 0, id)}</b>` +
+        `<button class="ctl" data-do="cardToken" data-id="${id}" data-by="1" title="${escape(label)} +1">+</button></div>`
       : '';
     const sealed = (item.sealed || []).length ? `<div class="sealed" title="봉인한 토큰">${item.sealed.map(tokenChip).join('')}</div>` : '';
-    return `<div class="bcard${item.exhausted ? ' exhausted' : ''}">${cardHtml(item.code, { action: 'zoneCard', id, tilt: item.exhausted, fx: 'play:' + item.uid })}${sealed}${controls}</div>`;
+    const card = cardHtml(item.code, { action: 'zoneCard', id, tilt: item.exhausted, fx: 'play:' + item.uid, badge: tokenBadge(item) });
+    return `<div class="bcard${item.exhausted ? ' exhausted' : ''}">${card}${sealed}${controls}</div>`;
   }
 
   /* 슬롯 기호(직접 그린 단색 그림 — TTS 의 슬롯 기호는 유니티 묶음 글꼴이라 가져올 수 없다). 12-09 망령 「여기에 자산별 아이콘들은 어디 갔어?」. 슬롯 이름 → SVG path */

@@ -270,6 +270,14 @@ MKH.auto = (function () {
     return effects('cards', code, 'uses').reduce((sum, use) => sum + (use.count || use.perInvestigator * investigators), 0);
   }
 
+  /* 이 카드에 얹는 토큰의 종류 이름(구문 「사용: 탄약 4」의 「탄약」). 구문이 없으면 빈 글. TTS 자료에 영어로 적힌 종류는 표 USE_WORDS 로 옮긴다. */
+  const USE_WORDS = { Universal: '토큰' };
+
+  function usesLabel(code) {
+    const [use] = effects('cards', code, 'uses');
+    return use ? USE_WORDS[use.type] || use.type : '';
+  }
+
   /* 이 카드가 플레이 영역에 있는 동안 늘려 주는 슬롯 칸 수(구문 「칸: 조력자 +1」). */
   function slotBonus(code, slot) {
     return effects('cards', code, 'slot')
@@ -371,6 +379,7 @@ MKH.auto = (function () {
     parse,
     linesOf,
     startingUses,
+    usesLabel,
     slotBonus,
     seal,
     sealsDrawn,

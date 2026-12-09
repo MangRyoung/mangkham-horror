@@ -2239,3 +2239,49 @@ img.gi {
     align-items: center;
   }
 }
+/* 카드에 얹힌 토큰: 카드 한가운데의 큰 숫자 + 종류 이름. */
+.usebadge {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 40px;
+  padding: 3px 8px 4px;
+  border-radius: 12px;
+  background: rgba(12, 12, 10, 0.82);
+  border: 2px solid var(--gold);
+  color: #fff;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.usebadge b {
+  font-size: 24px;
+}
+.usebadge small {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.usebadge.empty {
+  border-color: #c2434b;
+  opacity: 0.85;
+}
+.usebadge.empty b {
+  color: #f0957c;
+}
+.uselabel {
+  font-size: 10px;
+  color: var(--gold);
+  white-space: nowrap;
+  max-width: 3.2em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cardctl .numin {
+  width: 2em;
+}
