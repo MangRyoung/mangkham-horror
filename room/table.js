@@ -1141,7 +1141,7 @@ MKH.table = (function () {
         title: '어느 장소로?',
         hint: '이 적을 옮길 장소를 눌러 주세요.',
       }),
-    enemyMove: (data) => change((next) => (focusEnemy(next).at = data.id)),
+    enemyMove: (data) => change((next) => rules().moveEnemyTo(next, focusEnemy(next), data.id)),
     enemyDefeat: () => change(defeatEnemy),
     enemyDiscard: () =>
       change((next) => {
@@ -1441,11 +1441,13 @@ MKH.table = (function () {
         Object.assign(other, spot);
       }),
     'enemy>place': (uid, placeUid) =>
-      change((next) => {
-        const enemy = next.enemies.find((item) => item.uid === uid);
-        enemy.at = placeUid;
-        enemy.engaged = next.seats[enemy.engaged] && next.seats[enemy.engaged].at === placeUid ? enemy.engaged : '';
-      }),
+      change((next) =>
+        rules().moveEnemyTo(
+          next,
+          next.enemies.find((item) => item.uid === uid),
+          placeUid,
+        ),
+      ),
     /* 09:32 망령 「조우는 드래그해서 필드 장소에 부착하거나 플레이어 핸드, 혹은 위협 영역으로」: 공개한 조우 카드 → 장소 = 그 장소에 부착, → 손 줄 = 보고 있는 조사자의 손, → 위협 영역 = 그 조사자의 위협 영역.
        적은 뽑을 때 이미 판에 나와 있으므로 줄에서 치우기만 한다. */
     'hand>place': (index, placeUid) => changeSeat((seat, next) => rules().attachToPlace(next, seat, 'hand', index, placeUid)),

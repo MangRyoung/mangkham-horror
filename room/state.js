@@ -938,6 +938,19 @@ MKH.tablestate = (function () {
   }
 
   /* 적을 연결된 장소 중 하나로 무작위 이동(「요그 소토스의 자손」 같은 것). 연결을 모르면 판의 다른 장소 중에서. */
+  /* 12-10 엑셀시어 2인 시험: 적을 「다른 장소로」 옮겨도 다른 장소의 조사자와 교전한 채 남았다 — 교전 상대가 그 장소에 없으면 교전을 풀고,
+     옮긴 장소에 조사자가 하나뿐이면 교전한다(engageIfAlone — 냉담 · 거대 · 자동 처리 꺼짐이면 하지 않음). */
+  function moveEnemyTo(table, enemy, placeUid) {
+    enemy.at = placeUid;
+    const engaged = table.seats[enemy.engaged];
+    if (engaged && engaged.at !== placeUid) {
+      enemy.engaged = '';
+    }
+    const place = placeOf(table, placeUid);
+    log(table, '「' + nameOf(enemy.code) + '」을(를) ' + (place ? '「' + nameOf(place.code) + '」(으)로' : '판 밖으로') + ' 옮겼어요.');
+    engageIfAlone(table, enemy, null);
+  }
+
   function moveEnemyRandom(table, enemy) {
     const here = placeOf(table, enemy.at);
     const links = (here && MKH.data.locationLinks(here.code)) || [];
@@ -2875,6 +2888,7 @@ MKH.tablestate = (function () {
     shufflePile,
     revealUnder,
     moveEnemyRandom,
+    moveEnemyTo,
     moveSeat,
     enemyHealth,
     defeatEnemy,
