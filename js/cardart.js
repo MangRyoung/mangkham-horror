@@ -654,7 +654,7 @@ MKH.cardart = (function () {
     const placed = placements(shown, template, { skip: style.late });
     const late = style.late ? placements(shown, template, { only: style.late }) : [];
     const above = [overlayOf(shown, template)].concat(symbolPlacements(shown, template), late).filter(Boolean);
-    const source = artOf(card);
+    const source = artOf(card, back);
     const load = (spots) => Promise.all(spots.map(([file]) => picture(MKH.config.base + 'img/cardart/' + file, false)));
     const [frames, covers, art] = await Promise.all([
       load(placed),
@@ -686,9 +686,17 @@ MKH.cardart = (function () {
     return true;
   }
 
-  /* 일러스트 주소: 카드의 일러스트, 조사자는 스탠딩(없으면 초상). */
-  function artOf(card) {
-    return card.art || (card.type_code === 'investigator' ? card.standing || card.portrait : '') || '';
+  /* 12-09 21:28 망령 「조사자 카드엔 누끼 딴 거 넣어야지」: 앞면은 배경을 지운 스탠딩이 틀 위로 올라선다(artOver).
+     뒷면의 네모 창은 꽉 채워 까는 자리라 배경이 있는 초상을 먼저 쓴다.
+     일러스트 주소: 카드의 일러스트, 조사자 앞면은 스탠딩(없으면 초상) · 뒷면은 초상(없으면 스탠딩). */
+  function artOf(card, back = false) {
+    if (card.art) {
+      return card.art;
+    }
+    if (card.type_code !== 'investigator') {
+      return '';
+    }
+    return (back ? card.portrait || card.standing : card.standing || card.portrait) || '';
   }
 
   /* 가로 틀(주요사건 · 주요목적)인가. */
