@@ -97,8 +97,15 @@ MKH.data = (function () {
      돌려주는 값은 스프라이트 시트의 주소와 칸: { url, columns, rows, index } 또는 null. */
   function spotOf(code) {
     const sced = state.sced;
-    return (sced && (sced.imgKo[code] || sced.img[code])) || null;
+    return (sced && (sced.imgKo[KO_SPOT_SWAP[code] || code] || sced.img[code])) || null;
   }
+
+  /* 12-09 14:10 망령 「정상화 해두고」: TTS 자료에서 그림 자리가 틀린 카드를 바로잡는 표.
+     KO_SPOT_SWAP — 한국어 팩에서 두 카드의 그림이 서로 바뀐 것(후회스러운 탐사의 기억 ↔ 끔찍한 발견을 한 기억).
+     FACE_FIX — ArkhamDB 의 면과 TTS 의 앞뒤가 엇갈린 것: 번호 → [TTS 번호, 앞면을 볼 때 TTS 뒷면을 쓰는지].
+     납치당하다!(07252)는 이야기 면이 TTS 뒷면, 구금실(07252b)이 TTS 앞면에 있다. */
+  const KO_SPOT_SWAP = { '08579': '08581', '08581': '08579' };
+  const FACE_FIX = { '07252': ['07252', true], '07252b': ['07252', false] };
 
   /* 12-09 09:07 망령 「이미지 없는 카드들은 뭐임」: 다시 찍은 판(개정 기본판 016xx 등)의 카드 166장은 TTS 그림 자료에 제 번호가 없다 —
      같은 카드의 원래 번호(duplicate_of), 없으면 이름 · 부제 · 경험치가 같은 다른 판 카드의 그림 자리를 쓴다(찾은 것은 적어 둔다). */
@@ -114,7 +121,10 @@ MKH.data = (function () {
     return twins.get(code);
   }
 
-  function imageOf(code, back) {
+  function imageOf(cardCode, wantBack) {
+    const fix = FACE_FIX[cardCode];
+    const code = fix ? fix[0] : cardCode;
+    const back = fix ? wantBack !== fix[1] : wantBack;
     const sced = state.sced;
     const spot = spotOf(code) || spotOf(twinOf(code));
     if (!spot) {
