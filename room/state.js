@@ -1504,7 +1504,7 @@ MKH.tablestate = (function () {
       seat.name +
         ': ' +
         word +
-        ' 1 을(를) ' +
+        ' 1을(를) ' +
         (by > 0 ? '「' + nameOf(item.code) + '」이(가) 대신 받았어요.' : '「' + nameOf(item.code) + '」에서 되돌렸어요.'),
     );
     if (by > 0 && soakFull(item)) {
