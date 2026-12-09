@@ -46,11 +46,27 @@ MKH.roomlog = (function () {
   }
 
   /* 카드가 나오는 줄(조우 · 카드 내기 · 카드 사용 · 격파): items = [{ code, name, who, note }] */
+  /* 12-09 09:11 망령 「로그 꼬라지 왜 이래 효과는 왜 안 내보내고」: 카드 줄에 그 카드의 특성, 적이면 수치, 그리고 효과 글(한국어 글이나 팀 번역이 있을 때)을 같이 적는다.
+     한국어 글이 없는 조우 카드는 그림을 크게 두어 그림에서 읽게 한다(누르면 더 크게). */
+  function enemyLine(card) {
+    const show = (value) => (value == null ? '—' : value);
+    return card.type_code === 'enemy'
+      ? `<span class="mkl-stats">전투 ${show(card.enemy_fight)} · 체력 ${show(card.health)} · 회피 ${show(card.enemy_evade)} · 피해 ${card.enemy_damage || 0} · 공포 ${card.enemy_horror || 0}</span>`
+      : '';
+  }
+
+  function effectHtml(code) {
+    const card = MKH.data.card(code) || {};
+    const text = MKH.roomdialogs ? MKH.roomdialogs.cardText(code) : '';
+    const traits = card.traits ? `<span class="mkl-traits">${escape(card.traits)}</span>` : '';
+    return traits + enemyLine(card) + (text ? `<div class="mkl-effect">${MKH.text.markup(text)}</div>` : '');
+  }
+
   function cardsCard(log) {
     const rows = log.items.map(
       (item) =>
         `<div class="mkl-row">${thumb(item.code)}<div class="mkl-rowtext"><b>${escape(item.name)}</b>` +
-        `<small>${escape([item.who, item.note].filter(Boolean).join(' · '))}</small></div></div>`,
+        `<small>${escape([item.who, item.note].filter(Boolean).join(' · '))}</small>${effectHtml(item.code)}</div></div>`,
     );
     return `<div class="mkl mkl-cards k-${escape(log.tone || 'plain')}">${head(log.head)}${rows.join('')}</div>`;
   }

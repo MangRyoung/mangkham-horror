@@ -158,11 +158,14 @@ MKH.tableview = (function () {
     const discard = top
       ? cardHtml(top, { action: 'encounterDo', id: 'discard', badge: `<span class="foehp">${table.enc.discard.length}</span>` })
       : '<div class="tcard ghostcard"><small>버린 더미</small></div>';
+    const clear = cards.length
+      ? '<button class="ghost mini" data-do="shownClear" title="공개한 줄을 비워요(카드는 이미 버린 더미 · 판에 있어요)">치우기</button>'
+      : '';
     return (
-      '<div class="bpanel enc"><div class="bhead"><b>조우 덱</b><button class="ghost mini" data-do="encounterMenu">섞기 · 더 보기</button></div><div class="piles">' +
+      `<div class="bpanel enc"><div class="bhead"><b>조우 덱</b><span class="bar">${clear}<button class="ghost mini" data-do="encounterMenu">섞기 · 더 보기</button></span></div><div class="piles">` +
       backHtml('조우 덱', table.enc.deck.length, 'encounterDraw') +
-      `<div class="shownrow">${cards.join('') || '<span class="hint">공개한 카드가 없어요.</span>'}</div>` +
-      discard +
+      `<div class="shownrow" data-drag="shown">${cards.join('') || '<span class="hint">공개한 카드가 없어요.</span>'}</div>` +
+      `<div class="encdiscard" data-drop="encdiscard" title="조우 버린 더미 — 공개한 카드를 끌어 놓으면 줄에서 치워요">${discard}</div>` +
       '</div></div>'
     );
   }
@@ -577,7 +580,7 @@ MKH.tableview = (function () {
       : '';
     const sealed = (item.sealed || []).length ? `<div class="sealed" title="봉인한 토큰">${item.sealed.map(tokenChip).join('')}</div>` : '';
     const card = cardHtml(item.code, { action: 'zoneCard', id, tilt: item.exhausted, fx: 'play:' + item.uid, badge: tokenBadge(item) });
-    return `<div class="bcard${item.exhausted ? ' exhausted' : ''}">${card}${sealed}${controls}</div>`;
+    return `<div class="bcard${item.exhausted ? ' exhausted' : ''}"${canAct ? ' data-drag="zone"' : ''}>${card}${sealed}${controls}</div>`;
   }
 
   /* 슬롯 기호(직접 그린 단색 그림 — TTS 의 슬롯 기호는 유니티 묶음 글꼴이라 가져올 수 없다). 12-09 망령 「여기에 자산별 아이콘들은 어디 갔어?」. 슬롯 이름 → SVG path */
@@ -802,7 +805,7 @@ MKH.tableview = (function () {
       `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(seat, canAct)}${canAct ? matActionsHtml(seat) + moodBarHtml(seat) : ''}` +
       `<div class="matbody">${playAreaHtml(seat, canAct)}${threatHtml(seat, canAct)}</div>` +
       commitDropHtml(table, seat, canAct) +
-      `<div class="handrow" data-drop="hand"><div class="pilebox"${canAct ? ' data-drag="deck"' : ''} title="누르면 덱 메뉴 · 손으로 끌어 놓으면 1장 뽑기">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox">` +
+      `<div class="handrow" data-drop="hand"><div class="pilebox"${canAct ? ' data-drag="deck"' : ''} title="누르면 덱 메뉴 · 손으로 끌어 놓으면 1장 뽑기">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox discardbox" data-drop="discard" title="버린 더미 — 누르면 살펴보기 · 카드를 끌어 놓으면 버리기">` +
       (top
         ? cardHtml(top, { action: 'discardMenu', badge: `<span class="foehp">${seat.discard.length}</span>` })
         : '<div class="tcard ghostcard"><small>버린 더미</small></div>') +

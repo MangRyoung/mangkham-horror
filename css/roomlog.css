@@ -209,3 +209,39 @@ html[data-lt] .mkl {
   background: none;
   object-fit: contain;
 }
+/* 카드 줄: 그림을 크게, 오른쪽에 특성 · 적 수치 · 효과 글(12-09 09:11). 카드는 말풍선 폭을 채운다. */
+.mkl {
+  width: 100%;
+  box-sizing: border-box;
+}
+.mkl-row {
+  align-items: flex-start;
+  gap: 10px;
+}
+.mkl-thumb {
+  width: 96px;
+}
+.mkl-rowtext {
+  flex: 1;
+  gap: 2px;
+}
+.mkl-rowtext > b {
+  font-size: 15px;
+}
+.mkl-traits {
+  font-size: 11px;
+  font-style: italic;
+  color: #cbbd97;
+}
+.mkl-stats {
+  font-size: 12px;
+  color: #f0b3a4;
+}
+.mkl-effect {
+  margin-top: 3px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(217, 184, 106, 0.25);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-line;
+}

@@ -2285,3 +2285,28 @@ img.gi {
 .cardctl .numin {
   width: 2em;
 }
+/* 매트: 위협 영역은 플레이 영역 아래에 낮게(12-09 09:10 망령 「위협 영역 저렇게 길쭉할 필요 없는데 아래쪽에다」). */
+.matbody {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+.playarea,
+.threatarea {
+  flex: none;
+}
+.threatarea .cards {
+  min-height: calc(var(--cw) * 0.45);
+}
+.discardbox {
+  border-radius: 10px;
+}
+.bcard[data-drag] .tcard {
+  cursor: grab;
+}
+.shownrow {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}

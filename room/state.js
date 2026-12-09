@@ -1177,6 +1177,7 @@ MKH.tablestate = (function () {
       table.round += 1;
     }
     table.phase = (table.phase + 1) % PHASES.length;
+    table.enc.shown = [];
     if (table.phase === 0) {
       table.agenda.doom += 1;
       log(table, '신화 단계: 주요사건에 파멸 1 을 놓았어요. 조사자마다 조우 카드를 뽑아 주세요.');
@@ -1239,6 +1240,11 @@ MKH.tablestate = (function () {
   function drawEncounterForAll(table) {
     table.enc.shown = [];
     seatList(table).forEach((seat) => drawEncounter(table, seat, true));
+  }
+
+  /* 공개한 줄에서 카드를 치운다(카드는 뽑을 때 이미 버린 더미 · 판 · 따로 둔 카드로 가 있다 — 줄은 보여 주는 자리일 뿐). index 가 −1 이면 모두. */
+  function dismissShown(table, index) {
+    table.enc.shown = index < 0 ? [] : shownList(table).filter((item, at) => at !== index);
   }
 
   /* 공개한 재앙을 뽑은 조사자의 위협 영역에 놓는다(버린 더미에서 꺼내 온다). */
@@ -1694,6 +1700,7 @@ MKH.tablestate = (function () {
     drawEncounterForAll,
     shownList,
     shownToThreat,
+    dismissShown,
     gainResource,
     shuffleEncounter,
     placeAside,

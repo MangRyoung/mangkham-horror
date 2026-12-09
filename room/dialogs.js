@@ -381,5 +381,5 @@ MKH.roomdialogs = (function () {
     return Boolean(current);
   }
 
-  return { open, close, refresh, isOpen, filterScenarios, filterSheets, setupPick, finishPick, sheetPick };
+  return { cardText, open, close, refresh, isOpen, filterScenarios, filterSheets, setupPick, finishPick, sheetPick };
 })();

@@ -457,10 +457,14 @@ MKH.table = (function () {
     return next.test ? says().test(next) : says().token(token);
   }
 
+  /* 12-09 09:12 망령 「조우덱은 여러 장 뽑아서 늘어놓을 수 있어야 되고 드래그로 버린 더미로 보낼 수 있으면」: 한 장씩 뽑아도 공개한 줄에 쌓인다(전에는 새로 뽑으면 앞의 것이 사라졌다).
+     줄에서 치우는 것은 버린 더미로 끌거나 「치우기」, 그리고 단계가 넘어갈 때. 채팅에는 방금 뽑은 한 장만 알린다. */
   function drawEncounter(next) {
     const seat = actor(next);
-    rules().drawEncounter(next, seat);
-    return says().shown(next);
+    const before = rules().shownList(next).length;
+    rules().drawEncounter(next, seat, true);
+    const drawn = rules().shownList(next)[before];
+    return drawn ? says().card('조우', next.seats[drawn.seat], drawn.code, '', 'enemy') : '';
   }
 
   /* 공개한 조우 카드를 눌렀을 때: 크게 보기와, 재앙이면 뽑은 조사자의 위협 영역에 놓기. */
@@ -674,6 +678,7 @@ MKH.table = (function () {
     encounterDraw: () => change(drawEncounter),
     encounterAll: () => change((next) => rules().drawEncounterForAll(next) || says().shown(next)),
     shownCard: (data) => openShownCard(Number(data.id)),
+    shownClear: () => change((next) => rules().dismissShown(next, -1)),
     shownThreat: () => change((next) => rules().shownToThreat(next, ui.focus.index)),
     sceneButton: (data) => change((next) => pressSceneButton(next, Number(data.id))),
     tableCounter: (data) => change((next) => (next.counters[Number(data.id)].value += Number(data.by))),
@@ -937,6 +942,7 @@ MKH.table = (function () {
 
   /* 끌어서 놓기의 표(room/drag.js): [끈 것, 놓은 자리] → 하는 일.
      손 카드 → 플레이 영역 = 내기(비용만큼 자원), 손 카드 → 판정 띠 = 판정에 올리기, 스탠디 → 장소 = 이동(행동 1 — 처음 서는 것이면 행동 없이),
+     플레이 · 위협 영역의 카드 → 손 = 손으로 되돌리기 · → 버린 더미 = 버리기, 손 카드 → 버린 더미 = 버리기(12-09 09:10 망령 「올려둔 거 드래그로 손이나 버리기 영역으로」),
      덱 → 손 = 1장 뽑기(행동 없이 — 행동으로 뽑는 것은 「카드 뽑기」 단추. 12-09 09:09 망령 「덱은 드래그 해서 패로 가져오면 드로우」). */
   const DROPS = {
     'hand>play': (index) => {
@@ -949,6 +955,10 @@ MKH.table = (function () {
         change((next) => rules().toggleCommit(next, index));
       }
     },
+    'zone>hand': (id) => changeSeat((seat, next) => rules().leaveZone(next, seat, ...id.split(':'), true)),
+    'zone>discard': (id) => changeSeat((seat, next) => rules().leaveZone(next, seat, ...id.split(':'), false)),
+    'hand>discard': (index) => changeSeat((seat, next) => rules().discardFromHand(next, seat, index)),
+    'shown>encdiscard': (index) => change((next) => rules().dismissShown(next, index)),
     'deck>hand': () => changeSeat((seat, next) => rules().drawCard(next, seat)),
     'seat>place': (seatId, placeUid) => {
       if (table().seats[seatId].at !== placeUid) {
@@ -957,10 +967,13 @@ MKH.table = (function () {
     },
   };
 
+  /* 끈 것의 id 가 차례 번호인 종류(손 · 공개한 조우 카드). */
+  const NUMBERED_DRAGS = ['hand', 'shown'];
+
   function onDrop(piece, spot) {
     const drop = DROPS[piece.kind + '>' + spot.drop];
     if (drop && host().canAct()) {
-      drop(piece.kind === 'hand' ? Number(piece.id) : piece.id, spot.id);
+      drop(NUMBERED_DRAGS.includes(piece.kind) ? Number(piece.id) : piece.id, spot.id);
     }
   }
 
