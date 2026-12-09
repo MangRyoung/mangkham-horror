@@ -153,6 +153,7 @@ def read_template(folder, images):
 # 틀 이름 → { file(PSD 폴더들의 부모에서), frame(「틀」 묶음에서 쓸 그림: 열쇠 → 레이어 이름 — frame_group 으로 묶음 이름을 바꾼다),
 #            texts(글 레이어 이름 → 열쇠), numbers(수치 묶음 이름 → 카드 칸), pips(점 묶음 → 열쇠), sets(그림 묶음 이름 → [열쇠, 이름 바꿈 표]),
 #            body(효과 글이 흐르는 네모 [x0, y0, x1, y1]), symbols(장소 연결 기호를 옮길지),
+#            digits(숫자 그림 묶음 이름 → 열쇠 — 조사자의 체력 · 정신력은 숫자 그림에 하트 · 뇌 그림이 같이 있어 그림째 옮긴다),
 #            overlay([묶음 이름, 열쇠 → 레이어 이름] — 일러스트 위에 덮는 틀: 조사자 앞면의 윗줄), tokens(참조 카드의 혼돈 토큰 그림) }
 CAMPAIGN = "캠페인 제작 관련/"
 MAKER = "조사자 제작 관련/"
@@ -238,9 +239,8 @@ PSD_TYPES = {
             "지식": "skill_intellect",
             "힘": "skill_combat",
             "민첩": "skill_agility",
-            "체력": "health",
-            "정신력": "sanity",
         },
+        "digits": {"체력": "health", "정신력": "sanity"},
     },
     "investigator_back": {
         "file": MAKER + "조사자 카드/조사자_뒷면.psd",
@@ -363,6 +363,9 @@ def read_psd(spec, folder, images):
         group, names = spec["overlay"]
         for key, name in names.items():
             groups.setdefault("overlay", {})[key] = images.put_layer(next(layer for layer in top(psd, group) if layer.name == name))
+    for name, key in spec.get("digits", {}).items():
+        for digit in top(psd, name):
+            groups.setdefault(key, {})[digit.name.strip()] = images.put_layer(digit)
     for name, key in spec.get("pips", {}).items():
         for pip in top(psd, name):
             groups.setdefault(key, {})[pip.name.strip()] = images.put_layer(pip)
