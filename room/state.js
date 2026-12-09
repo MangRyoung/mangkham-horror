@@ -1789,23 +1789,41 @@ MKH.tablestate = (function () {
     delete table.test;
   }
 
+  /* 적 하나가 조사자 하나를 공격한다: 그 적의 피해 · 공포를 준다. 소진은 부르는 쪽이 정한다(적 단계의 공격만 소진). */
+  function enemyHits(table, enemy, seat) {
+    const card = MKH.data.card(enemy.code) || { name: enemy.code };
+    seat.damage += card.enemy_damage || 0;
+    seat.horror += card.enemy_horror || 0;
+    log(
+      table,
+      '「' + card.name + '」이(가) ' + seat.name + '을(를) 공격: 피해 ' + (card.enemy_damage || 0) + ' · 공포 ' + (card.enemy_horror || 0) + '.',
+    );
+  }
+
   /* 적 단계: 준비된 교전 중인 적이 교전 상대에게 피해 · 공포를 주고 소진한다. 추적 이동 · 특수 공격은 손으로. */
   function enemyAttacks(table) {
     const attackers = table.enemies.filter((enemy) => !enemy.exhausted && table.seats[enemy.engaged]);
     attackers.forEach((enemy) => {
-      const card = MKH.data.card(enemy.code) || { name: enemy.code };
-      const seat = table.seats[enemy.engaged];
-      seat.damage += card.enemy_damage || 0;
-      seat.horror += card.enemy_horror || 0;
+      enemyHits(table, enemy, table.seats[enemy.engaged]);
       enemy.exhausted = true;
-      log(
-        table,
-        '「' + card.name + '」이(가) ' + seat.name + '을(를) 공격: 피해 ' + (card.enemy_damage || 0) + ' · 공포 ' + (card.enemy_horror || 0) + '.',
-      );
     });
     if (!attackers.length) {
       log(table, '공격할 적이 없어요.');
     }
+  }
+
+  /* 12-09 14:31 망령 「몬스터가 기회 공격 하거나 추가 공격할 때도 있을테니 공격하는 버튼 따로 만들어야지」: 적 창의 「공격」 —
+     그 적이 고른 조사자(들)를 한 번 공격한다. 기회 공격 · 추가 공격이라 적을 소진시키지 않는다(적 단계의 공격과 같은 enemyHits). */
+  function enemyAttackNow(table, enemy, seatIds) {
+    const seats = seatIds.map((seatId) => table.seats[seatId]).filter(Boolean);
+    seats.forEach((seat) => enemyHits(table, enemy, seat));
+    return seats.length;
+  }
+
+  /* 「공격」이 고를 수 있는 조사자: 그 적과 같은 장소에 있는 조사자(거대한 적은 교전 없이 그 장소의 모두를 친다), 아무도 없으면 모든 조사자. */
+  function enemyTargets(table, enemy) {
+    const here = seatList(table).filter((seat) => seat.at === enemy.at);
+    return here.length ? here : seatList(table);
   }
 
   /* 12-09 망령 「턴 잡은 플레이어가 누군지, 턴 종료 했는지」: 턴을 끝내면 표시하고 아직 안 끝낸 다음 조사자에게 넘긴다. */
@@ -1908,6 +1926,8 @@ MKH.tablestate = (function () {
     applyOutcome,
     endTest,
     enemyAttacks,
+    enemyAttackNow,
+    enemyTargets,
     endTurn,
   };
 })();

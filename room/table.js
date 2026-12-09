@@ -274,6 +274,7 @@ MKH.table = (function () {
         ['enemyDefeat', dead ? '쓰러뜨림 — 체력이 다 됐어요' : '쓰러뜨림', { primary: dead, tone: 'kill' }],
       ],
       secondary: [
+        ['enemyAttackOpen', '공격 — 피해 ' + (card.enemy_damage || 0) + ' · 공포 ' + (card.enemy_horror || 0)],
         ['enemyExhaust', enemy.exhausted ? '준비시키기' : '소진시키기'],
         ['enemyEngageOpen', '교전 상대 바꾸기'],
         ['enemyMoveOpen', '다른 장소로'],
@@ -281,6 +282,33 @@ MKH.table = (function () {
         ['enemyDiscard', '조우 버린 더미로'],
       ],
     });
+  }
+
+  /* 12-09 14:31 망령 「공격하는 버튼 따로」: 교전 상대가 있으면 바로 그 조사자를, 없으면(거대한 적 · 교전 전) 같은 장소의 조사자 가운데 고른다. */
+  const ALL_HERE = '*';
+  function openEnemyAttack() {
+    const current = table();
+    const enemy = focusEnemy(current);
+    if (current.seats[enemy.engaged]) {
+      return ACTIONS.enemyAttack({ id: enemy.engaged });
+    }
+    const targets = rules().enemyTargets(current, enemy);
+    const items = targets.map((seat) => [seat.id, seat.name]);
+    const everyone = targets.length > 1 ? [[ALL_HERE, '여기 있는 모두 (' + targets.length + '명)']] : [];
+    choose('누구를 공격하나요?', 'enemyAttack', items.concat(everyone), '기회 공격 · 추가 공격 — 적은 소진되지 않아요.');
+  }
+
+  function enemyAttackSays(next, seatId) {
+    const enemy = focusEnemy(next);
+    const seatIds =
+      seatId === ALL_HERE
+        ? rules()
+            .enemyTargets(next, enemy)
+            .map((seat) => seat.id)
+        : [seatId];
+    const count = rules().enemyAttackNow(next, enemy, seatIds);
+    const lines = next.log.slice(0, count).map((entry) => entry.replace(/^.*? · /, ''));
+    return lines.length ? says().line('적의 공격', lines.reverse().join(' ')) : '';
   }
 
   function openHandCard(index) {
@@ -843,6 +871,8 @@ MKH.table = (function () {
     enemyClue: (data) => change((next) => (focusEnemy(next).clues = step(focusEnemy(next).clues || 0, data.by))),
     enemyDoom: (data) => change((next) => (focusEnemy(next).doom = step(focusEnemy(next).doom || 0, data.by))),
     enemyRandomMove: () => change((next) => rules().moveEnemyRandom(next, focusEnemy(next))),
+    enemyAttackOpen: () => openEnemyAttack(),
+    enemyAttack: (data) => change((next) => enemyAttackSays(next, data.id)),
     enemyExhaust: () => change((next) => (focusEnemy(next).exhausted = !focusEnemy(next).exhausted)),
     enemyEngageOpen: () => choose('교전 상대', 'enemyEngage', seatItems(table()).concat([['', '교전 해제']])),
     enemyEngage: (data) =>

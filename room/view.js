@@ -165,14 +165,10 @@ MKH.tableview = (function () {
   function encounterHtml(table) {
     const cards = rules()
       .shownList(table)
-      .map((item, index) =>
-        cardHtml(item.code, {
-          action: 'shownCard',
-          id: String(index),
-          badge: table.seats[item.seat] ? faceHtml(table.seats[item.seat], 'tiny') : '',
-          fx: 'shown:' + index + ':' + item.code,
-        }),
-      );
+      .map((item, index) => {
+        const card = cardHtml(item.code, { action: 'shownCard', id: String(index), fx: 'shown:' + index + ':' + item.code });
+        return `<span class="showncol">${card}${drawerHtml(table.seats[item.seat])}</span>`;
+      });
     const top = table.enc.discard[table.enc.discard.length - 1];
     const discard = top
       ? cardHtml(top, { action: 'encounterDo', id: 'discard', badge: `<span class="foehp">${table.enc.discard.length}</span>` })
@@ -327,13 +323,28 @@ MKH.tableview = (function () {
   function standeeHtml(table, seat) {
     const faction = cardOf(seat.code).faction_code || 'neutral';
     const classes = 'standee f-' + escape(faction) + (seat.id === table.active ? ' turn' : '') + (seat.done ? ' done' : '');
+    return (
+      `<span class="${classes}" data-do="seatShow" data-drag="seat" data-id="${escape(seat.id)}" data-fx="stand:${escape(seat.id)}:${escape(seat.at)}" title="${escape(seat.name)}">` +
+      `${standeeFigure(seat)}</span>`
+    );
+  }
+
+  /* 스탠디의 그림과 이름표(판 위의 말 · 공개한 조우 카드 밑의 뽑은 사람이 같이 쓴다). */
+  function standeeFigure(seat) {
     const picture = seat.portrait
       ? `<i style="background-image:url('${escape(encodeURI(seat.portrait))}')"></i>`
       : `<i>${escape(seat.name.slice(0, 1))}</i>`;
-    return (
-      `<span class="${classes}" data-do="seatShow" data-drag="seat" data-id="${escape(seat.id)}" data-fx="stand:${escape(seat.id)}:${escape(seat.at)}" title="${escape(seat.name)}">` +
-      `${picture}<b>${escape(seat.name.slice(0, 4))}</b></span>`
-    );
+    return `${picture}<b>${escape(seat.name.slice(0, 4))}</b>`;
+  }
+
+  /* 12-09 14:32 망령 「누가 뽑았는지 가시성 좀 구린데 어차피 아래 칸 남는거 아래쪽에 뽑은 사람 스탠디를 배치하면 되잖아」:
+     공개한 조우 카드 바로 밑에 뽑은 조사자의 스탠디를 세운다(판 위 스탠디와 같은 모양 · 누르면 그 조사자의 매트). 뽑은 사람이 없는 카드는 빈 자리. */
+  function drawerHtml(seat) {
+    if (!seat) {
+      return '<span class="drawer none"></span>';
+    }
+    const faction = cardOf(seat.code).faction_code || 'neutral';
+    return `<span class="standee drawer f-${escape(faction)}" data-do="seatShow" data-id="${escape(seat.id)}" title="${escape(seat.name)}이(가) 뽑았어요">${standeeFigure(seat)}</span>`;
   }
 
   function enemyHtml(table, enemy) {

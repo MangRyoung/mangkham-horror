@@ -2374,14 +2374,29 @@ img.gi {
 }
 /* 12-09 09:18 망령 「이름에 가려서 누가 뽑았는지 아이콘이 안 보이거나 몹이 여럿 겹쳐 있으면 이미지도 소진 붙은 것도 거의 안 보인다」:
    공개한 조우 카드의 뽑은 사람 딱지는 이름 띠를 피해 왼쪽 위에 크게. 장소의 적은 덜 겹치게(넷부터는 옆 줄로 넘어간다), 소진한 적은 눕히지 않고 흐리게 + 「소진」 띠. */
-.shownrow .face.tiny {
-  top: 3px;
-  bottom: auto;
-  left: 3px;
-  width: 28px;
-  height: 28px;
+/* 12-09 14:32 망령 「아래쪽에 뽑은 사람 스탠디를 배치하면 되잖아」: 얼굴 딱지 대신 카드 밑에 뽑은 사람의 스탠디(room/view.js drawerHtml).
+   스탠디는 카드 아랫변에 살짝 걸쳐 세운다 — 칸이 길어지지 않게 판 위 스탠디보다 조금 작다. */
+.showncol {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.standee.drawer {
+  width: 44px;
+  margin-top: -10px;
+  position: relative;
   z-index: 1;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+.standee.drawer i {
+  width: 40px;
+  height: 46px;
+  border-radius: 20px 20px 4px 4px;
+  border-width: 2px;
+  font-size: 18px;
+}
+.standee.drawer b {
+  font-size: 9.5px;
 }
 .foes {
   --cw: 62px;
