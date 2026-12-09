@@ -350,6 +350,12 @@ MKH.custom = (function () {
       '<label class="note"><span>고대 표식 효과</span><input data-f="elder" value="' +
       escape(doc.elder) +
       '" placeholder="+1. …"></label>' +
+      '<label class="note"><span>배경 이야기 <span class="hint">카드 뒷면 왼쪽 아래에 들어가요</span></span><textarea data-f="flavor" rows="3">' +
+      escape(doc.flavor || '') +
+      '</textarea></label>' +
+      '<div class="bar"><button class="pick' +
+      (doc.parallel ? ' on' : '') +
+      '" data-parallel="1">평행 조사자 틀</button><span class="hint">카드 그림의 틀만 바뀌어요(중립은 평행 틀이 없어요)</span></div>' +
       '<h3>덱 규칙</h3><div class="bar">' +
       MKH.ui.stepper('deckSize', doc.deckSize, '덱 크기') +
       '</div>' +
@@ -557,6 +563,8 @@ MKH.custom = (function () {
       editing = data.edit;
     } else if (!doc) {
       return;
+    } else if (data.parallel) {
+      doc.parallel = !doc.parallel;
     } else if (data.faction) {
       doc.faction_code = data.faction;
     } else if (data.step) {

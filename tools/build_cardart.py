@@ -152,7 +152,7 @@ def read_template(folder, images):
 # 약점 적, 시나리오 자산, 조사자 앞뒤, 장소 연결 기호.
 # 틀 이름 → { file(PSD 폴더들의 부모에서), frame(「틀」 묶음에서 쓸 그림: 열쇠 → 레이어 이름 — frame_group 으로 묶음 이름을 바꾼다),
 #            texts(글 레이어 이름 → 열쇠), numbers(수치 묶음 이름 → 카드 칸), pips(점 묶음 → 열쇠), sets(그림 묶음 이름 → [열쇠, 이름 바꿈 표]),
-#            body(효과 글이 흐르는 네모 [x0, y0, x1, y1]), symbols(장소 연결 기호를 옮길지),
+#            body(효과 글이 흐르는 네모 [x0, y0, x1, y1]), flavor(읽을거리를 따로 두는 네모 — 조사자 뒷면의 배경 이야기), symbols(장소 연결 기호를 옮길지),
 #            digits(숫자 그림 묶음 이름 → 열쇠 — 조사자의 체력 · 정신력은 숫자 그림에 하트 · 뇌 그림이 같이 있어 그림째 옮긴다),
 #            overlay([묶음 이름, 열쇠 → 레이어 이름] — 일러스트 위에 덮는 틀: 조사자 앞면의 윗줄), tokens(참조 카드의 혼돈 토큰 그림) }
 CAMPAIGN = "캠페인 제작 관련/"
@@ -166,6 +166,21 @@ ENEMY_PARTS = {
 }
 THREAD_BACK = {"frame": {"plain": "아이콘 없음"}, "body": [300, 105, 1296, 900]}
 TOKENS = {"해골": "skull", "추종자": "cultist", "석판": "tablet", "옛것": "elder_thing"}
+PARALLEL_FRAMES = {key: name + "(평행)" for key, name in FACTION_FRAMES.items() if key != "neutral"}
+INVESTIGATOR_FRONT = {
+    "texts": {"조사자 이름": "name", "조사자 보조이름": "subname", "특성": "traits", "효과": "text", "고대표식 효과": "elder"},
+    "numbers": {"의지": "skill_willpower", "지식": "skill_intellect", "힘": "skill_combat", "민첩": "skill_agility"},
+    "digits": {"체력": "health", "정신력": "sanity"},
+    "body": [805, 272, 1342, 800],
+}
+INVESTIGATOR_BACK = {
+    "texts": {"조사자 이름": "name", "조사자 보조이름": "subname", "덱 크기": "text", "읽을거리": "flavor"},
+    "body": [535, 200, 1338, 940],
+    "flavor": [70, 640, 485, 950],
+}
+# 카드 더미의 뒷면 그림: 「뒷면 이미지」 폴더의 파일 → img/cardart/ 의 이름(화면 css 가 이 이름을 쓴다).
+BACK_IMAGES = {"조우 뒷면.png": "back_encounter.webp", "조사자 뒷면.png": "back_player.webp"}
+BACK_WIDTH = 360
 PSD_TYPES = {
     "enemy": {"file": CAMPAIGN + "조우/적.psd", "frame": {"plain": "아이콘 없음"}, **ENEMY_PARTS},
     "weak_enemy": {"file": MAKER + "약점 카드/약점적.psd", "frame": {"weak": "약점 틀", "basic": "기본약점 틀"}, **ENEMY_PARTS},
@@ -232,23 +247,16 @@ PSD_TYPES = {
         "file": MAKER + "조사자 카드/조사자_앞면.psd",
         "frame": FACTION_FRAMES,
         "overlay": ["확장틀", {key: name + " 틀" for key, name in FACTION_FRAMES.items()}],
-        "body": [805, 272, 1342, 800],
-        "texts": {"조사자 이름": "name", "조사자 보조이름": "subname", "특성": "traits", "효과": "text", "고대표식 효과": "elder"},
-        "numbers": {
-            "의지": "skill_willpower",
-            "지식": "skill_intellect",
-            "힘": "skill_combat",
-            "민첩": "skill_agility",
-        },
-        "digits": {"체력": "health", "정신력": "sanity"},
+        **INVESTIGATOR_FRONT,
     },
-    "investigator_back": {
-        "file": MAKER + "조사자 카드/조사자_뒷면.psd",
-        "frame_group": "역할군",
-        "frame": FACTION_FRAMES,
-        "body": [535, 200, 1338, 940],
-        "texts": {"조사자 이름": "name", "조사자 보조이름": "subname", "덱 크기": "text", "읽을거리": "flavor"},
+    "investigator_back": {"file": MAKER + "조사자 카드/조사자_뒷면.psd", "frame_group": "역할군", "frame": FACTION_FRAMES, **INVESTIGATOR_BACK},
+    "investigator_parallel": {
+        "file": MAKER + "조사자 카드/조사자_평행_앞면.psd",
+        "frame": PARALLEL_FRAMES,
+        "overlay": ["확장틀", PARALLEL_FRAMES],
+        **INVESTIGATOR_FRONT,
     },
+    "investigator_parallel_back": {"file": MAKER + "조사자 카드/조사자_평행_뒷면.psd", "frame": PARALLEL_FRAMES, **INVESTIGATOR_BACK},
 }
 ALIGNS = {0: "left", 1: "right", 2: "center"}
 BODY_SIZE = 33
@@ -379,6 +387,8 @@ def read_psd(spec, folder, images):
     template = {"canvas": list(psd.size), "groups": groups, "texts": texts, "numbers": numbers}
     if spec.get("body"):
         template["body"] = {"box": spec["body"], "size": BODY_SIZE}
+    if spec.get("flavor"):
+        template["body"]["flavor"] = spec["flavor"]
     if spec.get("symbols"):
         template["symbols"] = read_symbols(psd, images)
     return template
@@ -420,6 +430,14 @@ def read_psd_types(folder, images):
         return types
 
 
+def write_backs(folder):
+    """카드 더미의 뒷면 그림(조우 · 조사자)을 작게 줄여 정해진 이름으로."""
+    for source, name in BACK_IMAGES.items():
+        with Image.open(folder / "뒷면 이미지" / source) as image:
+            height = round(image.height * BACK_WIDTH / image.width)
+            image.convert("RGB").resize((BACK_WIDTH, height), Image.LANCZOS).save(OUT_IMAGES / name, "WEBP", quality=QUALITY)
+
+
 def main():
     if len(sys.argv) < 3:
         sys.exit("쓰기: python -I tools/build_cardart.py <templates 폴더> <PSD 폴더들의 부모> — 둘 다 있어야 틀이 빠지지 않는다.")
@@ -430,6 +448,7 @@ def main():
     images = Images()
     types = {name: read_template(templates / folder, images) for folder, name in TYPES.items()}
     types.update(read_psd_types(Path(sys.argv[2]), images))
+    write_backs(Path(sys.argv[2]))
     OUT_JSON.write_text(json.dumps({"scale": SCALE, "types": types}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     total = sum(path.stat().st_size for path in OUT_IMAGES.glob("*.webp"))
     print(f"{len(types)} 틀 · 그림 {len(list(OUT_IMAGES.glob('*.webp')))}장 {total // 1024} KB · {OUT_JSON.stat().st_size // 1024} KB")

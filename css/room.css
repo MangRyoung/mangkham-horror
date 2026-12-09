@@ -2741,3 +2741,16 @@ img.gi {
   color: #fff;
   font-weight: 700;
 }
+
+/* 12-09 16:05 망령 「전부다」: 카드 더미의 뒷면 그림(조우 덱 · 조사자 덱) — tools/build_cardart.py 가 받은 뒷면 그림을 줄여 둔 것. */
+.encdeckbox .cardback,
+.pilebox .cardback {
+  background-size: cover;
+  background-position: center;
+}
+.encdeckbox .cardback {
+  background-image: linear-gradient(rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.45)), url(../img/cardart/back_encounter.webp);
+}
+.pilebox .cardback {
+  background-image: linear-gradient(rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.45)), url(../img/cardart/back_player.webp);
+}

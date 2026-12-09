@@ -27,6 +27,8 @@ MKH.cardart = (function () {
   /* 뒷면 틀(카드 종류 → 틀 이름). 장소의 뒷면 = 공개 전 면, 참조 카드의 뒷면 = 어려움 / 전문가. 뒷면의 글은 back_text. */
   const BACKS = { location: 'location_back', agenda: 'agenda_back', act: 'act_back', scenario: 'scenario', investigator: 'investigator_back' };
   const STORY_ASSET = 'story_asset';
+  /* 평행 조사자 틀(카드의 parallel 이 켜져 있을 때 — 중립은 평행 틀이 없어 보통 틀). */
+  const PARALLEL = 'investigator_parallel';
   const WIDE_TYPES = ['agenda', 'act', 'investigator'];
   const WEAK_OWNERS = { basicweakness: 'basic', weakness: 'weak' };
   /* 일러스트가 들어갈 자리(틀의 뚫린 창을 넉넉히 덮는 네모): [x0, y0, x1, y1]. 틀 그림 밑에 깔린다. */
@@ -49,6 +51,8 @@ MKH.cardart = (function () {
     key: [50, 50, 950, 800],
     investigator: [10, 150, 760, 1000],
     investigator_back: [0, 0, 500, 575],
+    investigator_parallel: [10, 150, 760, 1000],
+    investigator_parallel_back: [0, 0, 500, 575],
   };
   /* 틀마다 다른 그리기: flavorFirst(읽을거리가 효과 글 위) · side(「주요사건 1a」의 끝 글자) · vertical(이름을 세로로 — 주요사건/목적 뒷면) ·
      tokens(참조 카드: 토큰 그림 옆에 그 줄) · artOver(일러스트를 틀 위에, 잘리지 않게 — 조사자 앞면) · level(난이도 글). */
@@ -60,6 +64,7 @@ MKH.cardart = (function () {
     story: { flavorFirst: true },
     scenario: { tokens: true },
     investigator: { artOver: true },
+    investigator_parallel: { artOver: true },
   };
   const LEVEL_WORDS = ['쉬움 / 보통', '어려움 / 전문가'];
   const TOKEN_LINE = /^\[(skull|cultist|tablet|elder_thing)\]\s*:?\s*(.*)$/;
@@ -118,12 +123,16 @@ MKH.cardart = (function () {
   const MAX_LEVEL = 5;
   const MAX_PIPS = 5;
   const NUMBER_MAX = 74;
+  const STORY_SIZE = 26;
   let db = null;
   let fontsAsked = null;
   const pictures = new Map();
 
   /* 이 카드(의 그 면)를 틀에 그릴 수 있나: 틀 이름, 없으면 ''. 시나리오의 자산(gmOnly)은 시나리오 자산 틀로. */
   function templateOf(card, back) {
+    if (card.type_code === 'investigator' && card.parallel && card.faction_code !== 'neutral') {
+      return back ? PARALLEL + '_back' : PARALLEL;
+    }
     if (back) {
       return BACKS[card.type_code] || '';
     }
@@ -136,7 +145,7 @@ MKH.cardart = (function () {
 
   /* 뒷면을 그릴 때 보는 카드: 글은 back_text, 수치 · 승점 · 읽을거리는 없다. */
   function sideOf(card, back) {
-    return back ? Object.assign({}, card, { text: card.back_text || '', flavor: '', victory: 0, back: true }) : card;
+    return back ? Object.assign({}, card, { text: card.back_text || '', flavor: '', story: card.flavor || '', victory: 0, back: true }) : card;
   }
 
   function ownerOf(card) {
@@ -470,7 +479,22 @@ MKH.cardart = (function () {
     }
   }
 
-  /* 수치 하나: 네모 가운데에 흰 글자 + 검은 테. */
+  /* 뒷면의 배경 이야기(조사자): 틀 자료 body.flavor 네모에 기울임 글로, 넘치면 줄인다. */
+  function drawStory(context, card, body) {
+    if (!body.flavor || !card.story) {
+      return;
+    }
+    const [left, top, right, bottom] = body.flavor;
+    const markup = '<i>' + card.story.replace(/\n/g, '</i>\n<i>') + '</i>';
+    let size = STORY_SIZE;
+    let laid = layout(context, markup, size, right - left);
+    while (size > MIN_TEXT - 6 && laid.height > bottom - top) {
+      size -= 1;
+      laid = layout(context, markup, size, right - left);
+    }
+    drawLayout(context, laid, left, top, right - left, false);
+  }
+
   function outlined(context, text, x, y) {
     context.lineJoin = 'round';
     context.lineWidth = 9;
@@ -567,6 +591,7 @@ MKH.cardart = (function () {
     } else {
       drawBox(context, card, template.body, style.flavorFirst);
     }
+    drawStory(context, card, template.body);
     drawLine(context, card.victory ? '승점 ' + card.victory + '점.' : '', centered(texts.victory), FONTS.body, true, false, 300);
     Object.entries(template.numbers).forEach(([field, box]) =>
       drawNumber(context, card[field], box, PER_INVESTIGATOR[field] && PER_INVESTIGATOR[field](card)),
