@@ -512,6 +512,51 @@ def english_text(card):
     return '' if HANGUL.search(text) else text
 
 
+# 12-09 23:45 망령 「더 공통 자동화 할만한 것들이 있는지 검토하고 넣어봐」: 글에서 세어 보니 많이 걸리는 꼴 — 적 · 재앙의 키워드(사냥꾼 304 · 냉담 111 · 급증 34),
+# 적의 출현 장소(이름이 적힌 것), 기술 카드의 「성공하면 …」, 한 줄짜리 사건(자원 · 카드 · 단서), 덱에서 뽑는 약점의 폭로(폭로 줄은 위에서 이미 만든다).
+KEYWORD_LINE = re.compile(r'^(?:[A-Z][a-z]+(?: \d)?\. ?)+$')
+KEYWORDS = {'Hunter': '사냥꾼', 'Aloof': '냉담', 'Surge': '급증'}
+SPAWN_LINE = re.compile(r'^<b>Spawn</b> - ([A-Z][^.\[]*)\.$')
+SPAWN_SKIP = re.compile(r'^(Any|Engaged|Nearest|Location|The |Farthest|Your location|Connecting|Same)')
+COMMIT_SENTENCES = (
+    (re.compile(r'^If this (?:skill )?test is successful, (?:the performing investigator draws|draw) (\d) cards?\.$'),
+     lambda found: ['성공하면 카드 뽑기 ' + found.group(1)]),
+    (re.compile(r'^If this skill test is successful during an attack, that attack deals \+(\d) damage\.$'), lambda found: ['추가 피해 +' + found.group(1)]),
+    (re.compile(r'^If this skill test is successful while investigating a location, discover (\d) additional clues? at that location\.$'),
+     lambda found: ['추가 단서 +' + found.group(1)]),
+    (re.compile(r'^If this skill test is successful, heal (\d) (damage|horror)\.$'),
+     lambda found: ['성공하면 ' + TAKE_WORDS[found.group(2)] + ' -' + found.group(1)]),
+    (re.compile(r'^(?:Max \d committed per skill test|Commit only to a skill test you are performing)\.$'), lambda found: []),
+)
+PLAY_SENTENCES = (
+    (re.compile(r'^Gain (\d+) resources?\.$'), lambda found: ['자원 +' + found.group(1)]),
+    (re.compile(r'^Draw (\d) cards?\.$'), lambda found: ['카드 뽑기 ' + found.group(1)]),
+    (re.compile(r'^Discover (\d) clues? (?:at|in) your location\.$'), lambda found: ['단서 발견 ' + found.group(1)]),
+    (re.compile(r'^Fast\.(?: Play only during your turn\.)?$'), lambda found: []),
+)
+
+
+def keyword_lines(card, text):
+    if card.get('type_code') not in ('enemy', 'treachery'):
+        return []
+    out = []
+    for line in text.split('\n'):
+        if KEYWORD_LINE.match(line):
+            out += ['키워드: ' + word for name, word in KEYWORDS.items() if name + '.' in line.split(' ') or name + '.' == line]
+        found = SPAWN_LINE.match(line)
+        if found and card.get('type_code') == 'enemy' and not SPAWN_SKIP.match(found.group(1)):
+            out.append('출현: ' + found.group(1))
+    return out
+
+
+def whole_text_line(card, text, kind, head, table):
+    """카드 글 전체가 표의 문장으로만 되어 있을 때 한 줄로."""
+    if card.get('type_code') != kind or card.get('subtype_code'):
+        return []
+    parts = read_sentences([part for line in text.split('\n') for part in sentences(line)], table)
+    return [head + '; '.join(parts)] if parts else []
+
+
 def lines_from_text(card):
     text = english_text(card)
     out, conditional = [], False
@@ -523,6 +568,9 @@ def lines_from_text(card):
         if made:
             out.append(made[0])
             conditional = conditional or made[1]
+    out += keyword_lines(card, text)
+    out += whole_text_line(card, text, 'skill', '올리면: ', COMMIT_SENTENCES)
+    out += whole_text_line(card, text, 'event', '내면: ', PLAY_SENTENCES)
     if card.get('type_code') == 'treachery':
         reveal = reveal_line(text)
         if reveal:
@@ -533,7 +581,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',))
+TEXT_KINDS = (('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('올리면: ',), ('내면: ',))
 
 
 def merge_text_lines(out):

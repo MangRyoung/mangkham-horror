@@ -61,6 +61,7 @@ MKH.auto = (function () {
     [/^위협 영역에$/, 'toThreat', () => ({}), ['이 카드를 위협 영역에', '위협 영역에']],
     [/^장소에 붙이기$/, 'attachHere', () => ({}), ['이 카드를 내 장소에 부착', '장소에 붙이기']],
     [/^이 카드 버리기$/, 'discardSelf', () => ({}), ['이 카드 버리기', '이 카드 버리기']],
+    [/^단서 발견 (\d+)$/, 'discover', (found) => ({ count: Number(found[1]) }), ['내 장소에서 단서 발견', '단서 발견 1']],
   ];
 
   /* 12-09 23:00 망령 「무기/주문 공격」 · 「능력치 상시 상승」: 구문 줄의 한국어 이름 → 탁자의 이름. */
@@ -77,6 +78,22 @@ MKH.auto = (function () {
     [/^추가 (?:피해|단서) \+(\d+)$/, (found) => ({ extra: Number(found[1]) })],
     [/^기호면 (피해|공포) \+(\d+)$/, (found) => ({ onSymbol: { take: TAKE_KEYS[found[1]], count: Number(found[2]) } })],
   ];
+
+  /* 「올리면: …」의 조각: 그 판정 종류에서 성공했을 때 더 넣는 양(추가 피해 = 전투 · 추가 단서 = 조사)과 「성공하면 <일>」. */
+  const COMMIT_EXTRA = { 피해: 'fight', 단서: 'investigate' };
+
+  function parseCommit(text) {
+    const commit = { extra: {}, success: [] };
+    text.split('; ').forEach((part) => {
+      const extra = part.match(/^추가 (피해|단서) \+(\d+)$/);
+      if (extra) {
+        commit.extra[COMMIT_EXTRA[extra[1]]] = Number(extra[2]);
+      } else {
+        commit.success.push(parseEffect(part.replace(/^성공하면 /, '')));
+      }
+    });
+    return commit;
+  }
 
   function actPart(text) {
     for (const [pattern, build] of ACT_PARTS) {
@@ -167,6 +184,11 @@ MKH.auto = (function () {
       (found) => ({ act: parseAct(found[1], found[2]) }),
       ['조사 · 전투 · 회피 능력', '행동 전투 (충전): 전투; 필요 토큰 > 0; 토큰 -1; 능력 의지; 추가 피해 +1; 기호면 공포 +1'],
     ],
+    /* 12-09 23:45 망령 「더 공통 자동화 할만한 것들이 있는지 검토하고 넣어봐」: 적 · 재앙의 키워드, 적의 출현 장소, 판정에 올린 기술 카드, 손에서 낸 사건. */
+    [/^키워드: (급증|냉담|사냥꾼)$/, 'keyword', (found) => ({ word: found[1] }), ['키워드(급증 · 냉담 · 사냥꾼)', '키워드: 사냥꾼']],
+    [/^출현: (.+)$/, 'spawn', (found) => ({ place: found[1] }), ['출현 장소(장소 이름)', '출현: 다락방']],
+    [/^올리면: (.+)$/, 'commit', (found) => ({ commit: parseCommit(found[1]) }), ['판정에 올렸을 때', '올리면: 성공하면 카드 뽑기 1']],
+    [/^내면: (.+)$/, 'onPlay', (found) => ({ effects: parseEffects(found[1]) }), ['손에서 냈을 때', '내면: 자원 +3']],
     [
       /^폭로: (.+)$/,
       'reveal',
@@ -395,6 +417,10 @@ MKH.auto = (function () {
     'extraActions',
     'act',
     'reveal',
+    'keyword',
+    'spawn',
+    'commit',
+    'onPlay',
     'permanent',
     'startsInPlay',
     'startsInHand',
@@ -415,6 +441,10 @@ MKH.auto = (function () {
     extraActions: '행동 수',
     act: '행동 능력',
     reveal: '폭로',
+    keyword: '키워드',
+    spawn: '출현 장소',
+    commit: '올렸을 때',
+    onPlay: '냈을 때',
     permanent: '영구',
     startsInPlay: '시작 자리',
     startsInHand: '시작 자리',
@@ -448,7 +478,7 @@ MKH.auto = (function () {
     if (!CARD_KINDS.includes(parsed.kind)) {
       return { ok: false, note: '시나리오 구문이라 카드에서는 읽지 않아요.' };
     }
-    const effects = parsed.act ? parsed.act.effects : parsed.effects || [];
+    const effects = parsed.act ? parsed.act.effects : parsed.commit ? parsed.commit.success : parsed.effects || [];
     const unknown = effects.filter((effect) => effect.op === 'unknown').map((effect) => effect.text);
     if (unknown.length) {
       return { ok: false, note: '모르는 일: ' + unknown.join(' / ') };
@@ -532,6 +562,26 @@ MKH.auto = (function () {
   /* 재앙을 뽑자마자 하는 일들(구문 「폭로: …」). 없으면 빈 배열. */
   function reveal(code) {
     return effects('cards', code, 'reveal').flatMap((line) => line.effects);
+  }
+
+  function hasKeyword(code, word) {
+    return effects('cards', code, 'keyword').some((line) => line.word === word);
+  }
+
+  /* 적이 출현하는 장소의 이름(구문 「출현: …」 — 공식 카드는 영어 이름). 없으면 빈 글. */
+  function spawnPlace(code) {
+    const [line] = effects('cards', code, 'spawn');
+    return line ? line.place : '';
+  }
+
+  /* 판정에 올린 카드가 하는 일들: [{ extra: { fight, investigate }, success: [일] }] */
+  function commits(code) {
+    return effects('cards', code, 'commit').map((line) => line.commit);
+  }
+
+  /* 손에서 냈을 때 하는 일들(구문 「내면: …」). */
+  function onPlay(code) {
+    return effects('cards', code, 'onPlay').flatMap((line) => line.effects);
   }
 
   /* 뽑은 혼돈 토큰을 무르고 다시 뽑게 하는 카드: { tokens(null 이면 아무거나), except }. 아니면 null. */
@@ -633,6 +683,10 @@ MKH.auto = (function () {
     extraActions,
     acts,
     reveal,
+    hasKeyword,
+    spawnPlace,
+    commits,
+    onPlay,
     redraw,
     has,
     elderSign,

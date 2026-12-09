@@ -885,6 +885,27 @@ MKH.tablestate = (function () {
     if (code) {
       seat.hand.push(code);
       log(table, seat.name + ': 카드를 뽑았어요.');
+      revealWeakness(table, seat, code);
+    }
+  }
+
+  /* 12-09 23:45 망령 「더 공통 자동화」: 덱에서 뽑은 약점 재앙의 폭로(구문 「폭로: …」)를 바로 한다 — 위협 영역에 놓는 것은 놓고, 그 밖은 하고 나서 버린다.
+     판정이 열려 있을 때 판정을 여는 폭로는 손에 둔 채 알린다(손으로). */
+  function revealWeakness(table, seat, code) {
+    const card = MKH.data.card(code) || {};
+    const effects = card.type_code === 'treachery' && card.subtype_code ? MKH.auto.reveal(code) : [];
+    if (!effects.length) {
+      return;
+    }
+    if (table.test && effects.some((effect) => effect.op === 'test')) {
+      log(table, '알림 — ' + seat.name + ': 약점 「' + card.name + '」을(를) 뽑았어요. 지금 판정을 끝낸 뒤 카드대로 처리해 주세요.');
+      return;
+    }
+    log(table, seat.name + ': 약점 「' + card.name + '」 폭로.');
+    runEffects(table, seat, { code, fromHand: true }, effects);
+    if (seat.hand.includes(code)) {
+      seat.hand.splice(seat.hand.lastIndexOf(code), 1);
+      seat.discard.push(code);
     }
   }
 
@@ -908,6 +929,7 @@ MKH.tablestate = (function () {
       seat.discard.push(code);
     }
     log(table, seat.name + ': 「' + card.name + '」을(를) 냈어요' + (pay ? '(자원 ' + pay + ').' : '.'));
+    runEffects(table, seat, { code }, MKH.auto.onPlay(code));
   }
 
   function discardFromHand(table, seat, handIndex) {
@@ -1082,6 +1104,10 @@ MKH.tablestate = (function () {
   function effectToThreat(table, seat, item) {
     if (item.shown !== undefined) {
       shownTo(table, item.shown, 'threat', seat.id);
+    } else if (item.fromHand && seat.hand.includes(item.code)) {
+      seat.hand.splice(seat.hand.lastIndexOf(item.code), 1);
+      seat.threat.push({ uid: nextUid(table), code: item.code, exhausted: false, tokens: 0 });
+      log(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 위협 영역에 놓았어요.');
     }
   }
 
@@ -1096,7 +1122,18 @@ MKH.tablestate = (function () {
     seat.discard.push(item.code);
   }
 
+  function effectDiscover(table, seat, item, effect) {
+    const place = placeOf(table, seat.at);
+    const found = Math.min(effect.count, place ? place.clues : 0);
+    if (found) {
+      place.clues -= found;
+      seat.clues += found;
+    }
+    log(table, seat.name + ': 단서 ' + found + '개를 발견했어요.');
+  }
+
   const CARD_EFFECTS = {
+    discover: effectDiscover,
     doom: effectDoom,
     test: effectTest,
     failShort: effectOnFail,
@@ -1413,7 +1450,7 @@ MKH.tablestate = (function () {
     const held = card.type_code !== 'enemy' && card.type_code !== 'location';
     table.enc.shown = shownList(table).concat({ code, seat: seat ? seat.id : '', held });
     if (card.type_code === 'enemy') {
-      table.enemies.push({ uid: nextUid(table), code, damage: 0, exhausted: false, at: seat ? seat.at : '', engaged: seat ? seat.id : '' });
+      table.enemies.push(drawnEnemy(table, code, seat));
     } else if (card.type_code === 'location') {
       table.aside.push(code);
     }
@@ -1428,6 +1465,98 @@ MKH.tablestate = (function () {
     if (card.type_code === 'treachery') {
       revealShown(table, shownList(table).length - 1);
     }
+    if (MKH.auto.hasKeyword(code, KEYWORD_SURGE)) {
+      log(table, '「' + card.name + '」 — 급증: 한 장 더 뽑아요.');
+      drawEncounter(table, seat, true);
+    }
+  }
+
+  /* 12-09 23:45 망령 「더 공통 자동화」: 적 · 재앙의 키워드(구문 「키워드: …」)와 적의 출현 장소(「출현: …」).
+     출현 장소가 판에 있으면 거기에 놓고 그 장소의 조사자와만 교전한다. 냉담은 교전하지 않고 놓인다. */
+  const KEYWORD_SURGE = '급증';
+  const KEYWORD_ALOOF = '냉담';
+  const KEYWORD_HUNTER = '사냥꾼';
+
+  function placeNamed(table, name) {
+    return table.places.find((place) => {
+      const card = MKH.data.card(place.code) || {};
+      return [card.name, card.name_en].includes(name);
+    });
+  }
+
+  function drawnEnemy(table, code, seat) {
+    const spawn = MKH.auto.spawnPlace(code);
+    const place = spawn ? placeNamed(table, spawn) : null;
+    const at = place ? place.uid : seat ? seat.at : '';
+    const aloof = MKH.auto.hasKeyword(code, KEYWORD_ALOOF);
+    const here = seat && seat.at === at;
+    if (place) {
+      log(table, '「' + nameOf(code) + '」 — 「' + nameOf(place.code) + '」에 출현했어요.');
+    } else if (spawn) {
+      log(table, '알림 — 「' + nameOf(code) + '」의 출현 장소 「' + spawn + '」이(가) 판에 없어요. 카드대로 옮겨 주세요.');
+    }
+    return { uid: nextUid(table), code, damage: 0, exhausted: false, at, engaged: seat && here && !aloof ? seat.id : '' };
+  }
+
+  /* 장소에서 한 걸음에 갈 수 있는 장소들(지금 보이는 면의 연결 기호로). 연결 자료가 없으면 빈 배열. */
+  function neighbors(table, place) {
+    const side = (links) => links && links[place.revealed ? 1 : 0];
+    const mine = side(MKH.data.locationLinks(place.code));
+    if (!mine) {
+      return [];
+    }
+    return table.places.filter((other) => {
+      const links = MKH.data.locationLinks(other.code);
+      const theirs = links && links[other.revealed ? 1 : 0];
+      return other !== place && theirs && mine.connections.includes(theirs.icon);
+    });
+  }
+
+  /* 조사자가 있는 가장 가까운 장소로 가는 첫 걸음(너비 우선). 갈 길이 없으면 null. */
+  function stepToward(table, from, goals) {
+    const seen = new Set([from.uid]);
+    let frontier = neighbors(table, from).map((place) => [place, place]);
+    while (frontier.length) {
+      frontier.forEach(([place]) => seen.add(place.uid));
+      const hit = frontier.find(([place]) => goals.includes(place.uid));
+      if (hit) {
+        return hit[1];
+      }
+      frontier = frontier.flatMap(([place, first]) =>
+        neighbors(table, place)
+          .filter((next) => !seen.has(next.uid))
+          .map((next) => [next, first]),
+      );
+    }
+    return null;
+  }
+
+  /* 적 단계의 사냥꾼 이동: 준비됐고 교전하지 않은 사냥꾼이 가장 가까운 조사자 쪽으로 한 걸음. 조사자가 있는 장소에 닿으면 교전(여럿이면 첫 조사자 — 먹잇감은 손으로 바꾼다). */
+  function huntersMove(table) {
+    const goals = standingSeats(table)
+      .map((seat) => seat.at)
+      .filter(Boolean);
+    table.enemies
+      .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && MKH.auto.hasKeyword(enemy.code, KEYWORD_HUNTER))
+      .forEach((enemy) => {
+        const here = placeOf(table, enemy.at);
+        const step = goals.includes(enemy.at) ? here : here && stepToward(table, here, goals);
+        if (!step) {
+          return;
+        }
+        if (step !== here) {
+          enemy.at = step.uid;
+          log(table, '사냥꾼 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(step.code) + '」(으)로 이동했어요.');
+        }
+        const prey = standingSeats(table).filter((seat) => seat.at === enemy.at);
+        if (prey.length && !MKH.auto.hasKeyword(enemy.code, KEYWORD_ALOOF)) {
+          enemy.engaged = prey[0].id;
+          log(
+            table,
+            '「' + nameOf(enemy.code) + '」이(가) ' + prey[0].name + '와(과) 교전해요' + (prey.length > 1 ? '(먹잇감이 다르면 바꿔 주세요).' : '.'),
+          );
+        }
+      });
   }
 
   /* 방금 공개한 조우 카드들: [{ code, seat(뽑은 자리) }]. 첫 판 탁자는 카드 하나를 글로 적어 두었으므로 그것도 읽는다. */
@@ -1833,6 +1962,25 @@ MKH.tablestate = (function () {
     } else {
       table.test.committed.push(handIndex);
     }
+    const seat = table.seats[table.test.seat];
+    const extra = commitExtra(seat.hand[handIndex], table.test.kind);
+    table.test.amount = Math.max(1, (table.test.amount || 1) + (index >= 0 ? -extra : extra));
+  }
+
+  /* 12-09 23:45 망령 「더 공통 자동화」: 판정에 올린 카드의 구문 「올리면: …」 — 추가 피해 · 추가 단서는 올릴 때 넣을 양에 더하고, 「성공하면 …」은 판정을 끝낼 때 한다. */
+  function commitExtra(code, kind) {
+    return MKH.auto.commits(code).reduce((sum, commit) => sum + (commit.extra[kind] || 0), 0);
+  }
+
+  function commitSuccessEffects(table, codes) {
+    const seat = table.seats[table.test.seat];
+    codes.forEach((code) => {
+      const effects = MKH.auto.commits(code).flatMap((commit) => commit.success);
+      if (effects.length) {
+        log(table, seat.name + ': 「' + nameOf(code) + '」 — 판정에 성공했어요.');
+        runEffects(table, seat, { code }, effects);
+      }
+    });
   }
 
   function tokenLine(table, token) {
@@ -2049,10 +2197,15 @@ MKH.tablestate = (function () {
   /* 판정을 끝낸다: 올린 카드는 버린 더미로, 토큰은 주머니로. */
   function endTest(table) {
     const seat = table.seats[table.test.seat];
+    const result = testResult(table);
+    const codes = table.test.committed.map((handIndex) => seat.hand[handIndex]);
     table.test.committed
       .slice()
       .sort((left, right) => right - left)
       .forEach((handIndex) => seat.discard.push(...seat.hand.splice(handIndex, 1)));
+    if (result.drawn && result.success) {
+      commitSuccessEffects(table, codes);
+    }
     returnTokens(table);
     delete table.test;
   }
@@ -2122,8 +2275,9 @@ MKH.tablestate = (function () {
     }
   }
 
-  /* 적 단계: 준비된 교전 중인 적이 교전 상대에게 피해 · 공포를 주고 소진한다. 추적 이동 · 특수 공격은 손으로. */
+  /* 적 단계: 준비된 교전 중인 적이 교전 상대에게 피해 · 공포를 주고 소진한다. 사냥꾼(구문 「키워드: 사냥꾼」)은 먼저 한 걸음 움직인다. 특수 공격은 손으로. */
   function enemyAttacks(table) {
+    huntersMove(table);
     const attackers = table.enemies.filter((enemy) => !enemy.exhausted && table.seats[enemy.engaged]);
     attackers.forEach((enemy) => {
       enemyHits(table, enemy, table.seats[enemy.engaged]);
