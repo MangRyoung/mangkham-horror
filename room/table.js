@@ -62,6 +62,7 @@ MKH.table = (function () {
     rules().checkDefeats(after);
     rules().trackUndo(before, after);
     const autoCard = autoCardOf(before, after);
+    const soakSeat = hurtSeatWithSoak(before, after);
     host().write(before, after);
     if (line && line.text) {
       host().say(line.text, line.mkh);
@@ -70,15 +71,15 @@ MKH.table = (function () {
       setTimeout(() => host().say(autoCard.text, autoCard.mkh), AUTO_SAY_WAIT);
     }
     show();
-    offerSoak(before, after);
+    if (soakSeat && !ui.opened) {
+      openSoak(soakSeat);
+    }
   }
 
   /* 12-10 01:20 망령 「계속 해」(적이 공격하면 피해 나누기 창을 바로): 이번 조작으로 피해 · 공포를 받은 조사자에게 대신 받을 자산이 있으면 피해 나누기 창을 연다.
-     창만 여는 것이라 탁자는 바뀌지 않는다(나누지 않고 닫아도 된다). 다른 창이 막 열린 조작(ui.opened)이면 그 창을 두고 열지 않는다. */
-  function offerSoak(before, after) {
-    if (ui.opened) {
-      return;
-    }
+     창만 여는 것이라 탁자는 바뀌지 않는다(나누지 않고 닫아도 된다). 다른 창이 막 열린 조작(ui.opened)이면 그 창을 두고 열지 않는다.
+     방에 쓰기 전에 본다 — 쓰고 나면 before 가 after 와 같아진다(autoCardOf 와 같은 까닭). 그런 조사자의 id, 없으면 빈 글. */
+  function hurtSeatWithSoak(before, after) {
     const hurt = rules()
       .seatList(after)
       .find((seat) => {
@@ -86,9 +87,7 @@ MKH.table = (function () {
         const took = was && (seat.damage > was.damage || seat.horror > was.horror);
         return took && rules().soakItems(seat).length > 0;
       });
-    if (hurt) {
-      openSoak(hurt.id);
-    }
+    return hurt ? hurt.id : '';
   }
 
   /* 자동 처리 카드는 그 조작의 채팅 줄(조우 카드 · 판정) 바로 뒤에 오게 조금 늦춰 보낸다. */
