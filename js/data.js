@@ -71,7 +71,7 @@ MKH.data = (function () {
   const KOTEXT_KEYS = ['text', 'back_text'];
 
   function applyKoreanText(card, entry) {
-    if (!entry || card.ko_text) {
+    if (!entry || card.ko_text || !KOTEXT_KEYS.some((key) => entry[key])) {
       return;
     }
     KOTEXT_KEYS.filter((key) => entry[key]).forEach((key) => {
@@ -81,12 +81,25 @@ MKH.data = (function () {
     card.ko_text = true;
   }
 
+  /* 12-09 21:12 망령 「이름도 옮겨두면 되는게?」: 그림이 영어인 묶음은 이름 · 부제 · 뒷면 이름 · 특성도 영어뿐이다 — tools/name_manual.json 에 옮겨 적은 것을
+     (kotext.json 에 같이 든다) 그 칸이 영어일 때만 덮는다. 영어는 <칸>_en 에 남긴다(name_en · traits_en 은 이미 있다). */
+  const KONAME_KEYS = ['name', 'subname', 'back_name', 'traits'];
+  const HANGUL = /[가-힣]/;
+
+  function applyKoreanNames(card, entry) {
+    KONAME_KEYS.filter((key) => entry && entry[key] && !HANGUL.test(card[key] || '')).forEach((key) => {
+      card[key + '_en'] = card[key + '_en'] || card[key];
+      card[key] = entry[key];
+    });
+  }
+
   /* 조우 카드는 크기가 커서(4.8MB) 카드 DB 조우 칸 · 시나리오 DB 를 처음 열 때만 읽는다. */
   async function loadEncounter() {
     if (!state.encounter) {
       const [encounter, kotext] = await Promise.all([fetchJson('encounter'), fetchJson('kotext').catch(() => ({}))]);
       state.encounter = encounter;
       state.encounter.forEach((card) => applyKoreanText(card, kotext[card.code]));
+      state.encounter.forEach((card) => applyKoreanNames(card, kotext[card.code]));
       state.englishText = state.encounter.filter((card) => card.ko_text === false).length;
       state.encounter.forEach(tidyNames);
       index(state.encounter);
