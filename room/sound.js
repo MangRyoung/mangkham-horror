@@ -24,9 +24,9 @@ MKH.tablesound = (function () {
     bad: ['ba/SE_RetroMiss_01.mp3', 0.4],
     doom: ['ba/SE_Heartbeat_01.mp3', 0.55],
     mend: ['ba/SE_Magic_01.mp3', 0.4],
-    hurt: ['ba/SE_Hit_01.mp3', 0.5],
+    hurt: ['pk/Punch_Heavy.mp3', 0.5],
     fear: ['ba/SE_Fear_02.mp3', 0.45],
-    hit: ['ba/SE_Hit_07.mp3', 0.5],
+    hit: ['pk/Punch_Heavy.mp3', 0.5],
     fall: ['pk/Dead.mp3', 0.45],
     scene: ['ba/SE_Spotlight_01.mp3', 0.4],
   };
