@@ -2310,3 +2310,46 @@ img.gi {
   gap: 8px;
   min-width: 0;
 }
+/* 12-09 09:13 망령 「너무 아래로 길어져. 위협 영역 한두 줄 정도로만 제한해 놓고 그 아래부턴 플레이 영역으로만 써」: 위협 영역은 오른쪽 위에 두 줄 높이까지만(넘치면 그 안에서 굴린다),
+   플레이 영역의 슬롯 칸들은 그 왼쪽과 아래를 돌아 흐른다. 좁은 화면에서는 위협 영역이 맨 위 한 줄. */
+.matbody {
+  display: block;
+}
+.matbody::after {
+  content: '';
+  display: block;
+  clear: both;
+}
+.threatarea {
+  float: right;
+  width: min(34%, 320px);
+  max-height: calc(var(--cw) * 2.8 + 120px);
+  overflow-y: auto;
+  margin: 0 0 8px 10px;
+  box-sizing: border-box;
+}
+.playarea {
+  display: block;
+}
+.slotbox,
+.slotbox.free {
+  display: inline-flex;
+  vertical-align: top;
+  margin: 0 8px 8px 0;
+  box-sizing: border-box;
+}
+.slotbox.free {
+  min-width: min(100%, calc((var(--cw) + 8px) * var(--n, 1) + 10px));
+}
+@media (max-width: 760px) {
+  .threatarea {
+    float: none;
+    width: auto;
+    margin: 0 0 8px;
+  }
+}
+.startturn {
+  background: #2f5d46;
+  border-color: #7fd0a2;
+  color: #eafff2;
+}

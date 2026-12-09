@@ -749,7 +749,9 @@ MKH.tableview = (function () {
     ['seatGain', '자원 +1', true],
   ];
 
-  function matActionsHtml(seat) {
+  /* 12-09 09:14 망령 「턴은 순서대로가 아니니까 턴 끝내기 옆에 턴 시작하기 버튼도 있어야지」: 지금 턴이 아닌 조사자의 매트에는 「턴 시작하기」가 뜬다. */
+  function matActionsHtml(seat, isActive) {
+    const startButton = isActive ? '' : '<button class="startturn" data-do="startTurn">턴 시작하기</button>';
     const buttons = MAT_ACTIONS.map(
       ([action, label, costs]) =>
         `<button class="act${costs ? ' costs' : ''}" data-do="${action}"${costs ? ' title="행동 1"' : ''}>${label}${costs ? glyph('action') : ''}</button>`,
@@ -760,7 +762,7 @@ MKH.tableview = (function () {
         (button, index) =>
           `<button class="act card" data-do="seatButton" data-id="${index}" title="조사자 카드의 단추">${escape(button.label)}</button>`,
       );
-    return `<div class="matacts">${buttons.concat(own).join('')}<span class="sp"></span><button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
+    return `<div class="matacts">${buttons.concat(own).join('')}<span class="sp"></span>${startButton}<button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
   }
 
   /* 표정 · 감정 줄: 이 조사자의 표정(스탠딩)을 바꾸고, 대사 없이 감정 연출을 낸다 — 판 양옆 대사창에 뜬다.
@@ -802,8 +804,8 @@ MKH.tableview = (function () {
     const classes =
       'rmat f-' + escape(cardOf(seat.code).faction_code || 'neutral') + (seat.done ? ' done' : '') + (seat.id === table.active ? ' turn' : '');
     return (
-      `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(seat, canAct)}${canAct ? matActionsHtml(seat) + moodBarHtml(seat) : ''}` +
-      `<div class="matbody">${playAreaHtml(seat, canAct)}${threatHtml(seat, canAct)}</div>` +
+      `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(seat, canAct)}${canAct ? matActionsHtml(seat, seat.id === table.active && !seat.done) + moodBarHtml(seat) : ''}` +
+      `<div class="matbody">${threatHtml(seat, canAct)}${playAreaHtml(seat, canAct)}</div>` +
       commitDropHtml(table, seat, canAct) +
       `<div class="handrow" data-drop="hand"><div class="pilebox"${canAct ? ' data-drag="deck"' : ''} title="누르면 덱 메뉴 · 손으로 끌어 놓으면 1장 뽑기">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox discardbox" data-drop="discard" title="버린 더미 — 누르면 살펴보기 · 카드를 끌어 놓으면 버리기">` +
       (top

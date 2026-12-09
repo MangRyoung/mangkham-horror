@@ -777,6 +777,7 @@ MKH.table = (function () {
     seatSlot: (data) => changeSeat((seat) => rules().changeSlot(seat, data.id, Number(data.by))),
     seatDraw: () => changeSeat((seat, next) => rules().drawCard(next, seat, true)),
     seatGain: () => changeSeat((seat, next) => rules().gainResource(next, seat)),
+    startTurn: () => changeSeat((seat, next) => rules().startTurn(next, seat)),
     endTurn: () => changeSeat((seat, next) => rules().endTurn(next, seat)),
     testMenu: openTestMenu,
     testStart: (data) => startTest(data.id, data.id === 'investigate' ? actor(table()).at : ''),

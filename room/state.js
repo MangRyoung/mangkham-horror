@@ -1656,6 +1656,13 @@ MKH.tablestate = (function () {
   }
 
   /* 12-09 망령 「턴 잡은 플레이어가 누군지, 턴 종료 했는지」: 턴을 끝내면 표시하고 아직 안 끝낸 다음 조사자에게 넘긴다. */
+  /* 턴은 정해진 차례가 없다 — 누구든 「턴 시작하기」로 자기 턴을 잡는다(끝낸 턴을 다시 잡으면 끝냄이 풀린다). */
+  function startTurn(table, seat) {
+    table.active = seat.id;
+    seat.done = false;
+    log(table, seat.name + ': 턴을 시작했어요.');
+  }
+
   function endTurn(table, seat) {
     seat.done = !seat.done;
     if (seat.done) {
@@ -1668,6 +1675,7 @@ MKH.tablestate = (function () {
   return {
     PHASES,
     seatMod,
+    startTurn,
     actNeed,
     payClues,
     payDefault,
