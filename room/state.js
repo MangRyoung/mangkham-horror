@@ -1438,6 +1438,15 @@ MKH.tablestate = (function () {
     return pay;
   }
 
+  /* 잘못 넘긴 장을 되돌린다(앞 장으로). 파멸 · 낸 단서는 0 에서 다시 — 손으로 맞춘다. */
+  function retreat(table, deckName) {
+    const deck = table[deckName];
+    if (deck.at > 0) {
+      deck.at -= 1;
+      log(table, (deckName === 'agenda' ? '주요사건' : '주요목적') + '을 앞 장 「' + nameOf(deck.codes[deck.at]) + '」(으)로 되돌렸어요.');
+    }
+  }
+
   function advance(table, deckName) {
     const deck = table[deckName];
     if (deck.at < deck.codes.length - 1) {
@@ -1630,15 +1639,23 @@ MKH.tablestate = (function () {
 
   /* 지금 판정을 주머니의 토큰 하나하나로 해 봤을 때 성공하는 비율(0 ~ 100). 12-09 망령 「아니면 차라리 확률표를 보여주던가」 — 주머니 칸 대신 판정 띠에 보인다.
      글에서 숫자를 못 읽는 토큰은 0 으로, 다시 뽑는 토큰(축복 · 저주 · 서리)은 그 값만 센 어림이다. */
-  /* 주머니의 확률 분포: 능력 − 난이도(margin)가 −2 … +5 일 때 토큰 하나를 뽑아 성공할 비율(%). 자동 실패는 늘 실패, 숫자를 모르는 토큰은 0 으로 센다. */
-  const ODDS_MARGINS = [-2, -1, 0, 1, 2, 3, 4, 5];
-
-  function bagOdds(table) {
-    const values = table.bag.map((token) => tokenValue(table, token));
-    return ODDS_MARGINS.map((margin) => {
-      const wins = values.filter((item) => !item.fail && margin + item.value >= 0).length;
-      return { margin, percent: values.length ? Math.round((wins / values.length) * 100) : 0 };
+  /* 주머니를 토큰 종류별로: [{ token, count, draw(이 토큰이 나올 %), atLeast(이 토큰이거나 보정이 더 좋은 토큰이 나올 % — 이 보정을 버티면 성공할 확률) }], 좋은 것부터.
+     자동 실패는 맨 끝(늘 실패), 숫자를 모르는 토큰(X)은 0 으로 센다. */
+  function bagRows(table) {
+    const total = table.bag.length;
+    const kinds = Array.from(new Set(table.bag)).map((token) => {
+      const value = tokenValue(table, token);
+      return { token, count: table.bag.filter((item) => item === token).length, value: value.fail ? -Infinity : value.value };
     });
+    kinds.sort((left, right) => right.value - left.value);
+    const percent = (count) => Math.round((count / total) * 100);
+    return kinds.map((kind) => ({
+      token: kind.token,
+      count: kind.count,
+      draw: percent(kind.count),
+      atLeast:
+        kind.value === -Infinity ? 100 : percent(kinds.filter((other) => other.value >= kind.value).reduce((sum, other) => sum + other.count, 0)),
+    }));
   }
 
   function testOdds(table) {
@@ -1751,6 +1768,7 @@ MKH.tablestate = (function () {
   return {
     PHASES,
     seatMod,
+    retreat,
     shownTo,
     detachPlace,
     toDeck,
@@ -1762,7 +1780,7 @@ MKH.tablestate = (function () {
     payClues,
     payDefault,
     testOdds,
-    bagOdds,
+    bagRows,
     tokenValue,
     seatStat,
     changeSeatMod,

@@ -125,7 +125,10 @@ MKH.tableview = (function () {
     return (
       `<div class="tpanel ${deckName}">${sidewaysHtml(code, 'threadOpen', deckName)}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}</small>` +
       `<b class="tname">${escape(card.name)}</b><div class="tmeter"${deckName === 'agenda' ? ` data-fx="doom:${rules().totalDoom(table)}"` : ''}>${meter}</div>` +
+      /* 09:51 망령 「다음 장으로 옆에 뒷면 공개도 있어야 하고 … 잘못 넘기면 이전 장으로 돌아갈 방법이 없고」 */
       `<div class="bar"><button class="ghost mini" data-do="threadOpen" data-id="${deckName}">크게 보기</button>` +
+      `<button class="ghost mini" data-do="zoomBack" data-id="${escape(code)}" title="스포일러 주의">뒷면 공개</button>` +
+      `<button class="ghost mini" data-do="retreat" data-id="${deckName}"${deck.at ? '' : ' disabled'}>이전 장</button>` +
       `<button class="ghost mini" data-do="advance" data-id="${deckName}"${last ? ' disabled' : ''}>다음 장으로</button></div></div></div>`
     );
   }
@@ -200,26 +203,17 @@ MKH.tableview = (function () {
       : '';
   }
 
-  /* 주머니에 든 토큰을 종류별로 세어 보여 준다. */
-  function bagSummary(table) {
-    const counts = new Map();
-    table.bag.forEach((token) => counts.set(token, (counts.get(token) || 0) + 1));
-    return Array.from(counts.entries())
-      .map(([token, count]) => `<span class="bagtok">${tokenChip(token)}${count > 1 ? `<i>×${count}</i>` : ''}</span>`)
-      .join('');
-  }
-
-  /* 12-09 망령 「혼돈 주머니는 아래 빈칸 저렇게 클 필요 없으니까 한 줄로 넣던 아님 접어놓고 필요할 때 펼치게 … 아니면 차라리 확률표를 보여주던가」 · 09:03 「혼돈 주머니는 확률 분포 뜨게 해」:
-     늘 보이는 것 = 확률 분포(능력 − 난이도가 얼마일 때 성공할 확률 — state.bagOdds). 든 토큰은 「펼치기」(open — 이 브라우저의 화면 상태), 뽑은 토큰은 늘. 그 아래에 따로 둔 카드 · 승점 더미. */
-  /* 09:33 망령 「혼돈 주머니는 어차피 아래 칸 남네. 그냥 토큰 아이콘 보기 상시로 펴둬서 세로로 확률표 전개해」: 든 토큰은 늘 보이고(접기 없음), 확률표는 한 줄에 하나씩 세로로. */
+  /* 09:49 망령 「-2 -1 0 이 아니라 토큰을 저기에 배치해서 갯수랑 같이 확률 보여주면 줄도 줄일 수 있을 거 아냐」: 토큰 종류마다 한 줄 —
+     토큰 그림 · 개수 · 「이 토큰 이상」이 나올 확률(막대 — 그 토큰의 보정을 버티면 성공하는 확률) · 그 토큰이 나올 확률. 좋은 토큰부터(state.bagRows). */
   function oddsHtml(table) {
     const rows = rules()
-      .bagOdds(table)
+      .bagRows(table)
       .map(
-        ({ margin, percent }) =>
-          `<div class="oddline"><small>${margin > 0 ? '+' : ''}${String(margin).replace('-', '−')}</small><i><em style="width:${percent}%"></em></i><b>${percent}%</b></div>`,
+        ({ token, count, draw, atLeast }) =>
+          `<div class="oddline">${tokenChip(token)}<small>×${count}</small><i><em style="width:${atLeast}%"></em></i>` +
+          `<b title="이 토큰이거나 더 좋은 토큰이 나올 확률">${atLeast}%</b><span title="이 토큰이 나올 확률">${draw}%</span></div>`,
       );
-    return `<div class="bagodds" title="능력 − 난이도(카드 · 보정 포함)별 성공 확률"><small class="oddhead">능력 − 난이도 → 성공 확률</small>${rows.join('')}</div>`;
+    return `<div class="bagodds"><small class="oddhead">토큰 · 개수 · 이 이상 나올 확률 · 이 토큰 확률</small>${rows.join('')}</div>`;
   }
 
   function bagHtml(table) {
@@ -229,7 +223,7 @@ MKH.tableview = (function () {
     return (
       `<div class="bpanel bag"><div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b>` +
       '<button class="ghost mini" data-do="bagMenu">주머니 고치기</button></div>' +
-      `<div class="bagsum">${bagSummary(table)}</div>${oddsHtml(table)}${drawn}</div>`
+      `${oddsHtml(table)}${drawn}</div>`
     );
   }
 
@@ -849,6 +843,20 @@ MKH.tableview = (function () {
     return (
       `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(seat, canAct)}${canAct ? matActionsHtml(seat, seat.id === table.active && !seat.done) + moodBarHtml(seat) : ''}` +
       `<div class="matbody">${playAreaHtml(seat, canAct, threatHtml(seat, canAct))}</div>` +
+      '</section>'
+    );
+  }
+
+  /* 12-09 09:50 망령 「내 핸드는 항상 화면 가장 아래쪽에 나와 있도록 해야겠다」: 손 줄(덱 · 손 · 버린 더미)과 판정에 올리는 자리는 매트 밖 — 탁자 맨 끝에 두고 화면 아래에 붙여 둔다(css .rhand — sticky).
+     판을 보고 있든 매트를 보고 있든 손이 늘 보인다. 보이는 손은 매트에 보이는 조사자의 것. */
+  function handBarHtml(table, seat, { canAct, canSeeHand }) {
+    if (!seat) {
+      return '';
+    }
+    const top = seat.discard[seat.discard.length - 1];
+    return (
+      `<section class="rhand f-${escape(cardOf(seat.code).faction_code || 'neutral')}" data-seat="${escape(seat.id)}">` +
+      `<div class="handwho">${faceHtml(seat)}<b>${escape(seat.name)}</b><small>손 ${seat.hand.length}</small></div>` +
       commitDropHtml(table, seat, canAct) +
       `<div class="handrow" data-drop="hand"><div class="pilebox"${canAct ? ' data-drag="deck"' : ''} data-drop="deck" title="누르면 덱 메뉴 · 손으로 끌어 놓으면 1장 뽑기 · 손이나 버린 더미의 카드를 여기 놓으면 덱 맨 위로">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox discardbox" data-drop="discard"${canAct ? ' data-drag="discard"' : ''} title="버린 더미 — 누르면 살펴보기 · 카드를 끌어 놓으면 버리기 · 맨 위 카드를 손이나 덱으로 끌어 가기">` +
       (top
@@ -893,6 +901,7 @@ MKH.tableview = (function () {
     testHtml,
     seatsHtml,
     matHtml,
+    handBarHtml,
     logHtml,
     emptyHtml,
   };

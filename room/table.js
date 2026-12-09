@@ -132,7 +132,8 @@ MKH.table = (function () {
       view().testHtml(current) +
       view().seatsHtml(current, seat ? seat.id : '') +
       view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
-      view().logHtml(current);
+      view().logHtml(current) +
+      view().handBarHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) });
     if (ui.pick) {
       drawSlots(current);
     }
@@ -711,6 +712,7 @@ MKH.table = (function () {
     },
     threadOpen: (data) => openThread(data.id),
     advance: (data) => change((next) => rules().advance(next, data.id)),
+    retreat: (data) => change((next) => rules().retreat(next, data.id)),
     actClues: (data) => change((next) => (next.act.clues = step(next.act.clues || 0, data.by))),
     payOpen: () => {
       ui.pay = rules().payDefault(table());
