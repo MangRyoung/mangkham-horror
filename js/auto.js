@@ -32,6 +32,7 @@ MKH.auto = (function () {
       (found) => ({ kinds: found[1].split('|').map((word) => TAKE_KEYS[word]), count: Number(found[2]), target: 'heal' }),
       ['같은 장소의 조사자 하나를 치유', '치유 피해|공포 1'],
     ],
+    [/^덱 검색 (\d+|모두)$/, 'searchDeck', (found) => ({ count: Number(found[1]) || 0 }), ['덱 위 N장(모두)에서 찾아 뽑기', '덱 검색 3']],
     [/^판정 보정 ([+-]\d+)$/, 'testMod', (found) => ({ by: Number(found[1]) }), ['지금 판정의 보정', '판정 보정 +1']],
     [/^주머니 \+(\S+)$/, 'bagAdd', (found) => ({ token: found[1] }), ['주머니에 토큰 넣기', '주머니 +bless']],
     [/^주머니 -(\S+)$/, 'bagRemove', (found) => ({ token: found[1] }), ['주머니에서 토큰 빼기', '주머니 -curse']],

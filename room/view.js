@@ -576,8 +576,88 @@ MKH.tableview = (function () {
     );
   }
 
+  /* 12-10 00:58 망령 「장소 · 조사자 고르기 같은 다른 고르기 창도 그림 타일로」: 조사자를 고르는 타일(초상 · 피해 · 공포 · 있는 장소)과 장소를 고르는 타일(장소 그림 · 단서 · 거기 있는 조사자). */
+  function whoTileHtml(table, action, item) {
+    const seat = table.seats[item.who];
+    const place = rules().placeOf(table, seat.at);
+    return (
+      `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}">${faceHtml(seat, 'big')}<b>${escape(seat.name)}</b>` +
+      meterHtml('피해', seat.damage, rules().seatStat(seat, 'health'), 'damage') +
+      meterHtml('공포', seat.horror, rules().seatStat(seat, 'sanity'), 'horror') +
+      `<small>${escape(place ? cardOf(place.code).name : '장소 없음')}</small></button>`
+    );
+  }
+
+  function placeTileHtml(table, action, item) {
+    const place = rules().placeOf(table, item.place);
+    const here = rules()
+      .seatList(table)
+      .filter((seat) => seat.at === place.uid)
+      .map((seat) => seat.name);
+    const notes = ['단서 ' + (place.clues || 0)].concat(here.length ? ['조사자: ' + here.join(', ')] : []).join(' · ');
+    const back = Boolean(place.revealed && MKH.locmap.hasBack(place.code));
+    return (
+      `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}"><span class="targetart" data-code="${escape(place.code)}">${MKH.locmap.sprite(place.code, { back })}</span>` +
+      `<b>${escape(cardOf(place.code).name)}</b><small>${escape(notes)}</small></button>`
+    );
+  }
+
+  /* 12-10 00:58 망령 「자산이 대신 받는 피해 나누기」: 피해 나누기 창 — 왼쪽에 조사자(지금 피해 · 공포), 오른쪽에 체력 · 정신력이 있는 자산 타일.
+     자산마다 「피해 1 받기」 · 「공포 1 받기」(받을 수 없으면 흐림)와 되돌리는 − 단추. 다 찬 자산은 「쓰러짐」 딱지와 「버리기」. */
+  function soakPickHtml(seat, item, kind) {
+    const limit = rules().soakLimit(item, kind);
+    if (!limit) {
+      return '';
+    }
+    const held = item[kind] || 0;
+    const id = escape(item.uid + ':' + kind);
+    const canTake = seat[kind] > 0 && held < limit;
+    return (
+      `<div class="soakrow">${meterHtml(TAKE_LABELS[kind], held, limit, kind)}` +
+      `<button class="ghost mini" data-do="soakMove" data-id="${id}" data-by="-1"${held ? '' : ' disabled'} title="되돌리기">−</button>` +
+      `<button class="targetdoes ${kind}" data-do="soakMove" data-id="${id}" data-by="1"${canTake ? '' : ' disabled'}>${TAKE_LABELS[kind]} 1 받기</button></div>`
+    );
+  }
+
+  function soakTileHtml(seat, item) {
+    const full = rules().soakFull(item);
+    return (
+      `<div class="targettile seat soak${full ? ' full' : ''}"><span class="targetart" data-code="${escape(item.code)}">${MKH.locmap.sprite(item.code)}</span>` +
+      `<b>${escape(cardOf(item.code).name)}</b>${soakPickHtml(seat, item, 'damage')}${soakPickHtml(seat, item, 'horror')}` +
+      (full ? `<button class="soakdrop" data-do="soakDiscard" data-id="${escape(item.uid)}">쓰러짐 — 버리기</button>` : '') +
+      '</div>'
+    );
+  }
+
+  function soakHtml(table, seat) {
+    const who =
+      `<div class="targettile seat">${faceHtml(seat, 'big')}<b>${escape(seat.name)}</b>` +
+      meterHtml('피해', seat.damage, rules().seatStat(seat, 'health'), 'damage') +
+      meterHtml('공포', seat.horror, rules().seatStat(seat, 'sanity'), 'horror') +
+      '<small>여기 쌓인 것을 자산이 대신 받아요</small></div>';
+    const tiles = rules()
+      .soakItems(seat)
+      .map((item) => soakTileHtml(seat, item));
+    return `<div class="targetgrid">${who}${tiles.join('')}</div>`;
+  }
+
+  /* 플레이 영역 카드 위의 딱지: 그 자산이 대신 받은 피해 · 공포. */
+  function soakBadge(item) {
+    const parts = Object.keys(TAKE_LABELS)
+      .filter((kind) => item[kind])
+      .map((kind) => `<i class="${kind}">${item[kind]}</i>`);
+    return parts.length ? `<span class="soakbadge">${parts.join('')}</span>` : '';
+  }
+
+  /* 타일 종류 → 그리는 함수. 후보의 칸 이름(enemy · who · place)으로 고른다. 조사자 치유(seat)는 한 사람에 하나로 묶고, 글만 있는 후보(plain — 「교전 해제」 · 「판 밖」)는 아래 줄의 단추로. */
+  const TARGET_TILES = { enemy: enemyTileHtml, who: whoTileHtml, place: placeTileHtml };
+
   function targetTilesHtml(table, action, items) {
-    const enemies = items.filter((item) => item.enemy).map((item) => enemyTileHtml(table, action, item));
+    const tiles = items.flatMap((item) =>
+      Object.keys(TARGET_TILES)
+        .filter((kind) => item[kind])
+        .map((kind) => TARGET_TILES[kind](table, action, item)),
+    );
     const seatIds = Array.from(new Set(items.filter((item) => item.seat).map((item) => item.seat)));
     const seats = seatIds.map((seatId) =>
       seatTileHtml(
@@ -587,7 +667,12 @@ MKH.tableview = (function () {
         items.filter((item) => item.seat === seatId),
       ),
     );
-    return enemies.concat(seats).join('');
+    const plain = items
+      .filter((item) => item.plain)
+      .map((item) => `<button class="ghost" data-do="${action}" data-id="${escape(item.id)}">${escape(item.plain)}</button>`);
+    return (
+      `<div class="targetgrid">${tiles.concat(seats).join('')}</div>` + (plain.length ? `<div class="bar targetplain">${plain.join('')}</div>` : '')
+    );
   }
 
   /* 지금 판정에 쓸 수 있는 카드 단추(재능 카드의 「자원 1: +1」)를 판정 띠에서 바로 누르게. 조건(자원)이 모자라면 흐리게. */
@@ -771,7 +856,13 @@ MKH.tableview = (function () {
         `<button class="ctl" data-do="cardToken" data-id="${id}" data-by="1" title="${escape(label)} +1">+</button></div>`
       : '';
     const sealed = (item.sealed || []).length ? `<div class="sealed" title="봉인한 토큰">${item.sealed.map(tokenChip).join('')}</div>` : '';
-    const card = cardHtml(item.code, { action: 'zoneCard', id, tilt: item.exhausted, fx: 'play:' + item.uid, badge: tokenBadge(item) });
+    const card = cardHtml(item.code, {
+      action: 'zoneCard',
+      id,
+      tilt: item.exhausted,
+      fx: 'play:' + item.uid,
+      badge: tokenBadge(item) + soakBadge(item),
+    });
     return `<div class="bcard${item.exhausted ? ' exhausted' : ''}"${canAct ? ' data-drag="zone"' : ''}>${card}${sealed}${controls}</div>`;
   }
 
@@ -950,6 +1041,9 @@ MKH.tableview = (function () {
       `<header class="mathead"><button class="whois" data-do="zoom" data-id="${escape(seat.code)}" title="조사자 카드 보기">${faceHtml(seat, 'big')}` +
       `<span class="matname"><b>${escape(seat.name)}</b><small>${escape(card.name)}${card.subname ? ' · ' + escape(card.subname) : ''}</small></span></button>` +
       `<button class="ghost mini onepagebtn" data-do="seatOnePage" data-id="${escape(seat.id)}" title="조사자 카드 · 덱을 한눈에">한 장 보기</button>` +
+      (rules().soakItems(seat).length
+        ? '<button class="ghost mini onepagebtn" data-do="soakOpen" title="조력자 · 방호구가 피해 · 공포를 대신 받아요">피해 나누기</button>'
+        : '') +
       `<div class="skills">${skillsHtml(seat, canAct)}</div>` +
       vitalsHtml(seat, canAct) +
       `<div class="pools">${poolHtml('res', 'resource', 'seatResources', '자원', seat.resources)}${poolHtml('clu', 'clue', 'seatClues', '단서', seat.clues)}</div>` +
@@ -1118,6 +1212,7 @@ MKH.tableview = (function () {
     topHtml,
     boardHtml,
     targetTilesHtml,
+    soakHtml,
     autoHtml,
     slotsHtml,
     testHtml,

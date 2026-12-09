@@ -1267,6 +1267,9 @@ MKH.tablestate = (function () {
   }
 
   const CARD_EFFECTS = {
+    /* 덱 검색은 화면이 한다(table.js openSearch — 그림으로 펴서 고른다). 여기서는 기록만. */
+    searchDeck: (table, seat, item, effect) =>
+      log(table, seat.name + ': 덱 ' + (effect.count ? '맨 위 ' + effect.count + '장' : '전체') + '을(를) 살펴봐요.'),
     hitEnemy: effectHitEnemy,
     heal: effectHeal,
     testMod: (table, seat, item, effect) => (table.test.mod += effect.by),
@@ -1363,6 +1366,7 @@ MKH.tablestate = (function () {
       button.effects.filter((effect) => !NEEDS[effect.op]),
     );
     delete table.target;
+    return true;
   }
 
   /* ── 폭로(구문 「폭로: …」): 재앙을 뽑자마자 그 조사자에게 하는 일 ──
@@ -1464,6 +1468,48 @@ MKH.tablestate = (function () {
       log(table, seat.name + ': 「' + nameOf(test.source) + '」 — 판정에 실패해 ' + TAKE_WORDS[rule.take] + ' ' + count + '.');
     });
     test.failTaken = true;
+  }
+
+  /* 12-10 00:58 망령 「자산이 대신 받는 피해 나누기」: 체력 · 정신력이 있는 자산(조력자 · 방호구)이 조사자의 피해 · 공포를 대신 받는다.
+     누가 얼마나 받을지는 고르는 일이라 저절로 하지 않고, 「피해 나누기」 창에서 1씩 옮긴다(되돌리기도 1씩). 자산에 쌓인 것은 item.damage · item.horror.
+     받을 수 있는 한도는 그 카드의 체력 · 정신력 — 다 차면 쓰러진 것이니 버리라고 알린다(버리기는 창의 단추로). */
+  const SOAK_LIMITS = { damage: 'health', horror: 'sanity' };
+
+  function soakLimit(item, kind) {
+    return (MKH.data.card(item.code) || {})[SOAK_LIMITS[kind]] || 0;
+  }
+
+  function soakItems(seat) {
+    return seat.play.filter((item) => soakLimit(item, 'damage') > 0 || soakLimit(item, 'horror') > 0);
+  }
+
+  /* 그 자산이 쓰러졌나(체력이나 정신력이 다 찼다). */
+  function soakFull(item) {
+    return Object.keys(SOAK_LIMITS).some((kind) => soakLimit(item, kind) > 0 && (item[kind] || 0) >= soakLimit(item, kind));
+  }
+
+  /* 조사자의 피해 · 공포 1 을 자산으로(by 1), 또는 자산의 것을 조사자에게 되돌린다(by -1). 옮길 것이 없거나 한도를 넘으면 그대로 둔다. */
+  function moveSoak(table, seat, uid, kind, by) {
+    const item = zoneItem(seat, 'play', uid);
+    const held = item[kind] || 0;
+    const fits = by > 0 ? seat[kind] > 0 && held < soakLimit(item, kind) : held > 0;
+    if (!fits) {
+      return;
+    }
+    seat[kind] -= by;
+    item[kind] = held + by;
+    const word = TAKE_WORDS[kind];
+    log(
+      table,
+      seat.name +
+        ': ' +
+        word +
+        ' 1 을(를) ' +
+        (by > 0 ? '「' + nameOf(item.code) + '」이(가) 대신 받았어요.' : '「' + nameOf(item.code) + '」에서 되돌렸어요.'),
+    );
+    if (by > 0 && soakFull(item)) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」의 ' + word + '이(가) 한도에 닿았어요. 쓰러졌으니 버려 주세요.');
+    }
   }
 
   /* 12-10 00:22 망령 「플레이어 카드 중에선 자동화 할 거 있는지 봐봐」: 지금 판정에 쓸 수 있는 카드 단추들(조건에 「필요 판정 …」이 있는 단추 — 재능 카드).
@@ -2543,6 +2589,10 @@ MKH.tablestate = (function () {
     PHASES,
     seatMod,
     revealShown,
+    soakItems,
+    soakLimit,
+    soakFull,
+    moveSoak,
     buttonTargets,
     testButtons,
     trackUndo,

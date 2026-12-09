@@ -119,14 +119,16 @@ MKH.roomdialogs = (function () {
 
   /* 더미 살펴보기. take = 카드마다 붙는 단추 [동작, 글] (없으면 보기만). */
   /* takes = 카드마다 다는 단추들: [[동작, 글], …] */
-  function pileHtml({ title, codes, takes = [], note = '' }) {
+  function pileHtml({ title, codes, takes = [], note = '', foot = '' }) {
     const cards = codes.map((code, index) => {
       const pick = takes.map(([action, label]) => `<button class="ghost mini" data-do="${action}" data-id="${index}">${label}</button>`).join('');
       return `<div class="pilecard">${view().cardHtml(code)}${pick}</div>`;
     });
     return frame(
       title,
-      (note ? `<p class="hint">${escape(note)}</p>` : '') + `<div class="pilegrid">${cards.join('') || '<p class="hint">비어 있어요.</p>'}</div>`,
+      (note ? `<p class="hint">${escape(note)}</p>` : '') +
+        `<div class="pilegrid">${cards.join('') || '<p class="hint">비어 있어요.</p>'}</div>` +
+        (foot ? `<div class="bar"><span class="sp"></span>${foot}</div>` : ''),
     );
   }
 
@@ -140,12 +142,22 @@ MKH.roomdialogs = (function () {
   }
 
   /* 대상 고르기 창(12-10 00:44 망령 「대상창은 이미지도 띄워주고」): 위에 쓰는 카드, 아래에 후보 타일(view.targetTileHtml). */
-  function targetHtml({ table, action, source, items }) {
-    const card = cardOf(source);
-    const head =
-      `<div class="targethead"><span class="targetsrc" data-code="${escape(source)}">${MKH.locmap.sprite(source)}</span>` +
-      `<div><b>${escape(card.name)}</b><p class="hint">누구에게 쓸지 눌러 주세요.</p></div></div>`;
-    return frame('대상 고르기', head + `<div class="targetgrid">${view().targetTilesHtml(table, action, items)}</div>`);
+  function targetHtml({ table, action, source, items, title = '대상 고르기', hint = '누구에게 쓸지 눌러 주세요.' }) {
+    const head = source
+      ? `<div class="targethead"><span class="targetsrc" data-code="${escape(source)}">${MKH.locmap.sprite(source)}</span>` +
+        `<div><b>${escape(cardOf(source).name)}</b><p class="hint">${escape(hint)}</p></div></div>`
+      : `<p class="hint">${escape(hint)}</p>`;
+    return frame(title, head + view().targetTilesHtml(table, action, items));
+  }
+
+  /* 피해 나누기 창(12-10 00:58 망령 「자산이 대신 받는 피해 나누기」). */
+  function soakDialogHtml({ table, seatId }) {
+    const seat = table.seats[seatId];
+    return frame(
+      '피해 나누기',
+      '<p class="hint">조력자 · 방호구처럼 체력 · 정신력이 있는 자산이 피해 · 공포를 대신 받아요. 1씩 옮기고, 잘못 옮겼으면 − 로 되돌려요.</p>' +
+        view().soakHtml(table, seat),
+    );
   }
 
   /* 단서 지불 창: 조사자마다 가진 단서와 낼 수(− + · 적기), 아래에 합계 / 필요. 12-09 망령 「단서 지불 버튼 만들어서 ui 띄워야지」. */
@@ -396,6 +408,7 @@ MKH.roomdialogs = (function () {
     pile: pileHtml,
     choose: chooseHtml,
     target: targetHtml,
+    soak: soakDialogHtml,
     pay: payHtml,
     bag: bagHtml,
     menu: menuHtml,

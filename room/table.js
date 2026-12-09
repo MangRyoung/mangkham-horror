@@ -321,9 +321,11 @@ MKH.table = (function () {
       return ACTIONS.enemyAttack({ id: enemy.engaged });
     }
     const targets = rules().enemyTargets(current, enemy);
-    const items = targets.map((seat) => [seat.id, seat.name]);
     const everyone = targets.length > 1 ? [[ALL_HERE, '여기 있는 모두 (' + targets.length + '명)']] : [];
-    choose('누구를 공격하나요?', 'enemyAttack', items.concat(everyone), '기회 공격 · 추가 공격 — 적은 소진되지 않아요.');
+    openTargets('enemyAttack', enemy.code, whoTargets(targets, everyone), {
+      title: '누구를 공격하나요?',
+      hint: '기회 공격 · 추가 공격 — 적은 소진되지 않아요.',
+    });
   }
 
   function enemyAttackSays(next, seatId) {
@@ -432,8 +434,17 @@ MKH.table = (function () {
   /* 12-10 00:35 망령 「응 계속 해」(대상 고르기): 카드 단추가 대상을 골라야 하면(「적 피해 1」 · 「치유 …」) 후보를 묻는다 — 하나뿐이어도 누구에게인지 보여 주고 고르게 한다. */
   /* 12-10 00:44 망령 「대상창은 이미지도 띄워주고 하는 식으로 ui 개선 해야지 ㅋㅋ 기초야 이런건」: 대상 고르기는 글 목록이 아니라 그림 타일 창으로(dialogs.js targetHtml) —
      쓰는 카드를 위에, 후보(적 카드 그림 · 조사자 초상과 지금 피해 · 공포)를 타일로. 대상을 고르는 곳은 모두 이 창을 쓴다. */
-  function openTargets(action, sourceCode, items) {
-    openDialog('target', { table: table(), action, source: sourceCode, items });
+  function openTargets(action, sourceCode, items, words = {}) {
+    openDialog('target', Object.assign({ table: table(), action, source: sourceCode, items }, words));
+  }
+
+  /* 조사자 · 장소를 고르는 후보(그림 타일). extras: 글만 있는 후보 [[값, 글]](「교전 해제」 · 「판 밖」). */
+  function whoTargets(seats, extras = []) {
+    return seats.map((seat) => ({ id: seat.id, who: seat.id })).concat(extras.map(([id, plain]) => ({ id, plain })));
+  }
+
+  function placeTargets(current, extras = []) {
+    return current.places.map((place) => ({ id: place.uid, place: place.uid })).concat(extras.map(([id, plain]) => ({ id, plain })));
   }
 
   function enemyTargets(uids) {
@@ -453,10 +464,46 @@ MKH.table = (function () {
   }
 
   function runCardButton(index, target) {
-    changeSeat((seat, next) => rules().pressButton(next, seat, focusItem(next), index, target));
-    if (target) {
+    const code = focusItem(table()).code;
+    let ran = false;
+    changeSeat((seat, next) => {
+      ran = rules().pressButton(next, seat, focusItem(next), index, target);
+    });
+    const search = MKH.auto.buttons(code)[index].effects.find((effect) => effect.op === 'searchDeck');
+    if (ran && search) {
+      openSearch(code, search.count);
+    } else if (target) {
       dialogs().close();
     }
+  }
+
+  /* 12-10 00:58 망령 「덱 검색 창」: 카드의 「덱 위 N장에서 찾아 뽑기」 단추(구문 「덱 검색 3」 · 「덱 검색 모두」)를 누르면 그 장수를 그림으로 펴고,
+     하나를 고르면 손으로 가져오고 덱을 섞는다. 못 찾았으면 「덱만 섞기」. 무엇을 찾는지(주문 · 책 …)는 카드 글대로 사람이 고른다. */
+  function openSearch(code, count) {
+    const seat = shownSeat(table());
+    const shown = count ? Math.min(count, seat.deck.length) : seat.deck.length;
+    openDialog('pile', {
+      title: '「' + cardOf(code).name + '」 — 덱 ' + (count ? '맨 위 ' + shown + '장' : '전체') + '에서 찾기',
+      codes: seat.deck.slice(0, shown),
+      takes: [['searchTake', '뽑고 덱 섞기']],
+      note: '카드 글의 조건에 맞는 카드를 골라 주세요. 고르면 손으로 오고 덱을 섞어요.',
+      foot: '<button class="ghost" data-do="searchNone">못 찾았어요 — 덱만 섞기</button>',
+    });
+  }
+
+  /* 피해 나누기 창(지금 매트에 보이는 조사자의 것). 옮길 때마다 새 모습으로 다시 연다. */
+  function openSoak() {
+    openDialog('soak', { table: table(), seatId: shownSeat(table()).id });
+  }
+
+  function finishSearch(index) {
+    changeSeat((seat, next) => {
+      if (index >= 0) {
+        rules().takeFromPile(next, seat, 'deck', index);
+      }
+      rules().shuffleDeck(next, seat);
+    });
+    dialogs().close();
   }
 
   /* 12-09 23:00 망령 「무기/주문 공격」: 카드의 행동 능력(구문 「행동 …」) — 대상이 여럿이면 고르고, 하나면 바로 판정을 연다. */
@@ -484,16 +531,6 @@ MKH.table = (function () {
 
   function choose(title, action, items, note) {
     openDialog('choose', { title, action, items, note });
-  }
-
-  function placeItems(current) {
-    return current.places.map((place) => [place.uid, cardOf(place.code).name]);
-  }
-
-  function seatItems(current) {
-    return rules()
-      .seatList(current)
-      .map((seat) => [seat.id, seat.name]);
   }
 
   function openPile(title, codes, takes, note) {
@@ -801,11 +838,10 @@ MKH.table = (function () {
       );
     } else {
       ui.focus = { index };
-      choose(
-        MKH.text.josa('「' + cardOf(code).name + '」을(를) 누구에게 줄까요? (자산은 플레이 영역에, 그 밖의 카드는 손에)'),
-        'asideGive',
-        seatItems(table()),
-      );
+      openTargets('asideGive', code, whoTargets(rules().seatList(table())), {
+        title: '누구에게 줄까요?',
+        hint: '자산은 플레이 영역에, 그 밖의 카드는 손에 가요.',
+      });
     }
   }
 
@@ -916,7 +952,8 @@ MKH.table = (function () {
       change((next) => rules().addSeat(next, sheet));
       host().putSpeakers([sheet]);
     },
-    seatRemoveOpen: () => choose('조사자 내리기', 'seatRemove', seatItems(table())),
+    seatRemoveOpen: () =>
+      openTargets('seatRemove', '', whoTargets(rules().seatList(table())), { title: '조사자 내리기', hint: '탁자에서 내릴 조사자를 눌러 주세요.' }),
     seatRemove: (data) => change((next) => rules().removeSeat(next, data.id)),
     tableClear: () => choose('탁자를 치울까요?', 'tableClearYes', [['yes', '치우기 — 판 · 덱 · 손이 모두 사라져요']]),
     tableClearYes: () => {
@@ -1049,14 +1086,22 @@ MKH.table = (function () {
     enemyAttackOpen: () => openEnemyAttack(),
     enemyAttack: (data) => change((next) => enemyAttackSays(next, data.id)),
     enemyExhaust: () => change((next) => (focusEnemy(next).exhausted = !focusEnemy(next).exhausted)),
-    enemyEngageOpen: () => choose('교전 상대', 'enemyEngage', seatItems(table()).concat([['', '교전 해제']])),
+    enemyEngageOpen: () =>
+      openTargets('enemyEngage', focusEnemy(table()).code, whoTargets(rules().seatList(table()), [['', '교전 해제']]), {
+        title: '교전 상대',
+        hint: '이 적과 교전할 조사자를 눌러 주세요.',
+      }),
     enemyEngage: (data) =>
       change((next) => {
         const enemy = focusEnemy(next);
         enemy.engaged = data.id;
         enemy.at = data.id ? next.seats[data.id].at : enemy.at;
       }),
-    enemyMoveOpen: () => choose('어느 장소로?', 'enemyMove', placeItems(table()).concat([['', '판 밖']])),
+    enemyMoveOpen: () =>
+      openTargets('enemyMove', focusEnemy(table()).code, placeTargets(table(), [['', '판 밖']]), {
+        title: '어느 장소로?',
+        hint: '이 적을 옮길 장소를 눌러 주세요.',
+      }),
     enemyMove: (data) => change((next) => (focusEnemy(next).at = data.id)),
     enemyDefeat: () => change(defeatEnemy),
     enemyDiscard: () =>
@@ -1123,6 +1168,18 @@ MKH.table = (function () {
     cardSealUse: (data) => changeSeat((seat, next) => rules().useSealed(next, seat, focusItem(next), Number(data.id))),
     cardButton: (data) => pressCardButton(Number(data.id)),
     cardButtonTarget: (data) => runCardButton(ui.pendingButton, data.id),
+    searchTake: (data) => finishSearch(Number(data.id)),
+    searchNone: () => finishSearch(-1),
+    soakOpen: () => openSoak(),
+    soakMove: (data) => {
+      const [uid, kind] = data.id.split(':');
+      changeSeat((seat, next) => rules().moveSoak(next, seat, uid, kind, Number(data.by)));
+      openSoak();
+    },
+    soakDiscard: (data) => {
+      changeSeat((seat, next) => rules().leaveZone(next, seat, 'play', data.id, false));
+      openSoak();
+    },
     cardAct: (data) => pressAct(Number(data.id)),
     bandButton: (data) =>
       change((next) => rules().pressButton(next, next.seats[next.test.seat], itemOfSeat(next.seats[next.test.seat], data.id), Number(data.by))),

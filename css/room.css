@@ -3022,3 +3022,64 @@ img.gi {
     height: 84px;
   }
 }
+
+/* 12-10 00:58 고르기 창의 글 후보 줄 · 피해 나누기 창 · 자산 위의 대신 받은 피해 · 공포 딱지 */
+.targetplain {
+  justify-content: center;
+  margin-top: 10px;
+}
+.soakrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.soakrow .tmeter {
+  flex: 1;
+  min-width: 0;
+}
+.roomdialog .targettile.soak {
+  width: 210px;
+}
+.roomdialog .targettile.soak.full {
+  border-color: #d98587;
+}
+.roomdialog .targetdoes[disabled] {
+  opacity: 0.35;
+  cursor: default;
+}
+.roomdialog .soakdrop {
+  width: 100%;
+  background: #6d2224 !important;
+  color: #fff !important;
+  border: 1px solid #d98587;
+  border-radius: 8px;
+  padding: 6px;
+  font-weight: 600;
+}
+.soakbadge {
+  position: absolute;
+  left: 4px;
+  bottom: 22px;
+  display: flex;
+  gap: 3px;
+  z-index: 2;
+}
+.soakbadge i {
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+.soakbadge i.damage {
+  background: #b5484a;
+}
+.soakbadge i.horror {
+  background: #4f74c9;
+}

@@ -640,6 +640,62 @@ def event_test_lines(card, text):
     return ['행동 ' + test + ': ' + '; '.join([test] + added + parts)] + ([EVENT_NOTE] if loose else [])
 
 
+# 12-10 00:58 망령 「반응 능력을 단추로 만들기 · 덱 검색 창」: 자산의 반응 능력 가운데 하는 일이 「자원 N」 · 「카드 N장」뿐인 것과, 덱에서 찾아 뽑는 능력.
+# 언제 터지는지는 탁자가 모르므로 저절로 하지 않고 단추로만 낸다(조건은 카드 글을 보고 사람이 누른다). 비용이 더 붙은 것(「…, add 1 curse token」)은 읽지 않는다.
+REACTION_LINE = re.compile(r'^\[reaction\] (.+?): (Gain (\d) resources?\.|Draw (\d) cards?\.)$')
+REACTION_EXHAUST = re.compile(r', exhaust (?:this )?[^,]+$')
+REACTION_COST = re.compile(r', (?:add|spend|discard|reveal|take|place|remove) ')
+SEARCH_LINE = re.compile(
+    r'^\[(fast|action|reaction)\] ?(.*?): Search (?:the top (\d+) cards of )?your deck for .+? and (?:draw it|add it to your hand)\. Shuffle your deck\.$'
+)
+
+
+def reaction_lines(card, text):
+    if card.get('type_code') != 'asset':
+        return []
+    out = []
+    for line in text.split('\n'):
+        found = REACTION_LINE.match(line)
+        if not found:
+            continue
+        trigger = found.group(1)
+        exhaust = bool(REACTION_EXHAUST.search(trigger))
+        if REACTION_COST.search(REACTION_EXHAUST.sub('', trigger)):
+            continue
+        gain = '자원 +' + found.group(3) if found.group(3) else '카드 뽑기 ' + found.group(4)
+        name = '자원 ' + found.group(3) if found.group(3) else '카드 ' + found.group(4) + '장'
+        out.append('단추 반응 — ' + name + (' (소진)' if exhaust else '') + ': ' + '; '.join((['필요 준비됨', '소진'] if exhaust else []) + [gain]))
+    return out
+
+
+def search_lines(card, text):
+    if card.get('type_code') != 'asset':
+        return []
+    out = []
+    for line in text.split('\n'):
+        found = SEARCH_LINE.match(line)
+        if not found:
+            continue
+        kind, cost, count = found.group(1), found.group(2), found.group(3) or '모두'
+        effects, note = [], ''
+        if kind == 'reaction':
+            exhaust = bool(REACTION_EXHAUST.search(cost))
+            if REACTION_COST.search(REACTION_EXHAUST.sub('', cost)):
+                continue
+            effects, note = (['필요 준비됨', '소진'], '소진') if exhaust else ([], '')
+        elif cost:
+            for pattern, build, name in COST_LINES:
+                matched = pattern.match(cost)
+                if matched:
+                    effects, note = build(matched), name(matched)
+            if not effects:
+                continue
+        action = ['행동 -1'] if kind == 'action' else []
+        label = '덱 ' + ('전체' if count == '모두' else '위 ' + count + '장') + '에서 찾기' + (' (' + COST_NAMES.get(note, note) + ')' if note else '')
+        out.append('단추 ' + label + ': ' + '; '.join(effects + action + ['덱 검색 ' + count]))
+    return out
+
+
 def lines_from_text(card):
     text = english_text(card)
     out, conditional = [], False
@@ -653,6 +709,8 @@ def lines_from_text(card):
             conditional = conditional or made[1]
     out += keyword_lines(card, text)
     out += talent_lines(card, text)
+    out += reaction_lines(card, text)
+    out += search_lines(card, text)
     out += event_test_lines(card, text)
     targeted, loose = target_lines(card, text)
     out += targeted
