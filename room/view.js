@@ -545,7 +545,7 @@ MKH.tableview = (function () {
   /* 대상 고르기 창의 타일 하나(12-10 00:44 망령 「대상창은 이미지도 띄워주고」). 적: 카드 그림 · 피해 / 체력 · 교전 상대. 조사자: 초상 · 지금 피해 · 공포와 고르면 되는 일. */
   function meterHtml(label, value, limit, tone) {
     const width = limit ? Math.min(100, Math.round((value / limit) * 100)) : 0;
-    return `<span class="tmeter ${tone}"><i style="width:${width}%"></i><em>${escape(label)} ${value}${limit ? ' / ' + limit : ''}</em></span>`;
+    return `<span class="hpmeter ${tone}"><i style="width:${width}%"></i><em>${escape(label)} ${value}${limit ? ' / ' + limit : ''}</em></span>`;
   }
 
   function enemyTileHtml(table, action, item) {

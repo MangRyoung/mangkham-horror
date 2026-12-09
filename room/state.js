@@ -2178,13 +2178,23 @@ MKH.tablestate = (function () {
     place.revealDone = true;
     steps.forEach((step) => SETUP_STEPS[step.op](table, step));
     settleBoard(table);
-    autoLog(table, '「' + nameOf(place.code) + '」 공개 — ' + steps.map(stepWords).join(' · ') + '.');
+    autoSteps(table, '「' + nameOf(place.code) + '」 공개', steps);
+  }
+
+  /* 12-10 08:39 망령 「이런건 좀 줄마다 나눠야 가시성이 좋지」: 카드 하나가 한 세팅 일들은 한 줄에 몰지 않고 일마다 한 줄로 적는다.
+     알림 줄은 따로 남으므로 빼고, 인원 때문에 0이 된 일(「3인이상」)도 뺀다. */
+  function autoSteps(table, title, steps) {
+    steps
+      .filter((step) => step.op !== 'notice' && !(step.op === 'startEnemies' && MKH.auto.count(step.count, table.order.length) < 1))
+      .forEach((step) => autoLog(table, title + ' — ' + stepWords(step)));
   }
 
   /* 기록에 남길 세팅 줄: 카드 번호는 이름으로, 더미 이름의 「_」는 띄어 쓴다(「더미 로비_출입구에서 2장 03050 옆에 놓기」 → 「더미 로비 출입구에서 2장 「로비」 옆에 놓기」). */
   function stepWords(step) {
     return step.line
       .replace(/^세팅: /, '')
+      .replace(/^시작 적: (\S+) (?:1|\d+인이상) @/, '적 놓기 $1 @')
+      .replace(/ @ /g, ' → ')
       .replace(/\b\d{5}[a-z]?\b/g, (code) => '「' + nameOf(code) + '」')
       .replace(/_/g, ' ');
   }
@@ -2255,7 +2265,7 @@ MKH.tablestate = (function () {
       .linesOf('cards', place.code)
       .filter((line) => line.startsWith(ENTER_PREFIX))
       .map((line) => line.slice(ENTER_PREFIX.length));
-    autoLog(table, seat.name + ': 「' + nameOf(place.code) + '」에 들어온 뒤 — ' + words.join(' · ') + '.');
+    words.forEach((word) => autoLog(table, seat.name + ': 「' + nameOf(place.code) + '」에 들어온 뒤 — ' + word));
   }
 
   function enemyHealth(table, card) {
@@ -2356,7 +2366,7 @@ MKH.tablestate = (function () {
     table.flipped.push(code);
     steps.forEach((step) => SETUP_STEPS[step.op](table, step));
     settleBoard(table);
-    autoLog(table, '「' + nameOf(code) + '」 뒷면 — ' + steps.map(stepWords).join(' · ') + '.');
+    autoSteps(table, '「' + nameOf(code) + '」 뒷면', steps);
   }
 
   /* 혼돈 토큰 뽑기. 뽑은 토큰은 「돌려놓기」 전까지 주머니 밖에 있다. */
@@ -2755,13 +2765,9 @@ MKH.tablestate = (function () {
     }
     seat.clues = 0;
     const trauma = [body ? '육체 외상 1' : '', mind ? '정신 외상 1' : ''].filter(Boolean).join(' · ');
-    autoLog(
-      table,
-      seat.name +
-        ': 쓰러졌어요. 이번 시나리오에서 빠지고 ' +
-        trauma +
-        '을(를) 받아요(세션 노트 시트에 적어 주세요). 교전하던 적은 그 자리에 남고, 가진 단서는 장소에 놓였어요.',
-    );
+    autoLog(table, seat.name + ': 쓰러져 이번 시나리오에서 빠져요.');
+    autoLog(table, seat.name + ': ' + trauma + '을(를) 받아요 — 세션 노트 시트에 적어 주세요.');
+    autoLog(table, seat.name + ': 교전하던 적은 그 자리에 남고, 가진 단서는 장소에 놓였어요.');
   }
 
   /* 12-09 「회합」 2인 시험: 거실의 「[행동]: 후퇴.」로 빠질 길이 없었다 — 후퇴한 조사자는 쓰러짐과 같이 판에서 빠지되 외상은 없다. 남은 조사자가 없으면 끝내기를 알린다. */

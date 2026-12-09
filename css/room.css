@@ -2951,7 +2951,8 @@ img.gi {
   color: #b5a98c;
   font-size: 12px;
 }
-.tmeter {
+/* 12-10 망령 「이거 뭔가 짤린거 같은데」: 이 막대가 주요사건 파멸 칸과 같은 이름(tmeter)이라 그 칸을 18px 로 잘랐다 — 이름을 따로. */
+.hpmeter {
   position: relative;
   display: block;
   width: 100%;
@@ -2960,18 +2961,18 @@ img.gi {
   background: rgba(0, 0, 0, 0.45);
   overflow: hidden;
 }
-.tmeter i {
+.hpmeter i {
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: 9px;
 }
-.tmeter.damage i {
+.hpmeter.damage i {
   background: #b5484a;
 }
-.tmeter.horror i {
+.hpmeter.horror i {
   background: #4f74c9;
 }
-.tmeter em {
+.hpmeter em {
   position: relative;
   display: block;
   font-style: normal;
