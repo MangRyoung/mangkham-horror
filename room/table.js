@@ -310,15 +310,18 @@ MKH.table = (function () {
     openDialog('pile', { title, codes, takes, note });
   }
 
+  /* 12-09 09:19 망령 「판정은 이러지 말고 그냥 저 판정 ui 에서 한 번에 보고 설정해서 굴릴 수 있게」: 고르는 창을 따로 띄우지 않는다 —
+     「판정」을 누르면 판정 띠가 바로 뜨고(처음 종류 = FIRST_TEST), 종류는 띠 안의 딱지로 바꾼다. 이미 판정 중이면 띠로 데려가기만 한다. */
+  const FIRST_TEST = 'willpower';
+
   function openTestMenu() {
-    const seat = actor(table());
-    if (!seat) {
+    if (!actor(table())) {
       return;
     }
-    const items = Object.entries(rules().TEST_KINDS)
-      .filter(([kind]) => !['fight', 'evade'].includes(kind) && (kind !== 'investigate' || seat.at))
-      .map(([kind, [label]]) => [kind, kind === 'investigate' ? '지금 장소 조사' : label]);
-    choose(seat.name + '의 판정', 'testStart', items, '전투 · 회피 판정은 적 카드를 눌러 시작해요.');
+    if (!table().test) {
+      startTest(FIRST_TEST, '');
+    }
+    root().querySelector('.rtest').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   /* 빈 칸 고르기를 시작한다. done(next, row, col) 이 고른 칸으로 탁자를 고친다. */
@@ -780,7 +783,7 @@ MKH.table = (function () {
     startTurn: () => changeSeat((seat, next) => rules().startTurn(next, seat)),
     endTurn: () => changeSeat((seat, next) => rules().endTurn(next, seat)),
     testMenu: openTestMenu,
-    testStart: (data) => startTest(data.id, data.id === 'investigate' ? actor(table()).at : ''),
+    testKind: (data) => change((next) => rules().setTestKind(next, data.id)),
     testMod: (data) => change((next) => (next.test.mod = step(next.test.mod, data.by, -99))),
     testDifficulty: (data) => change((next) => (next.test.difficulty = step(next.test.difficulty, data.by))),
     /* 12-09 「회합」 진행에서 「단서 발견」 · 「피해 1」을 누른 뒤에도 판정 띠가 남아 「판정 끝내기」를 또 눌러야 했다 — 마무리 동작을 누르면 판정도 같이 끝낸다.

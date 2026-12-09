@@ -2396,3 +2396,30 @@ img.gi {
   text-align: center;
   letter-spacing: 0.1em;
 }
+/* 판정 띠의 종류 딱지 줄. */
+.testkinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.testkind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 13px;
+}
+.testkind.on {
+  background: var(--gold);
+  color: #241a08;
+  border-color: var(--gold);
+  font-weight: 700;
+}
+.testkind.on .aicon {
+  color: inherit;
+}

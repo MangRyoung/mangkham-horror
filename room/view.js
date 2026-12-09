@@ -426,6 +426,20 @@ MKH.tableview = (function () {
       .join('');
   }
 
+  /* 판정 띠 안에서 종류를 바꾸는 딱지 줄: 조사(장소에 있을 때) · 의지 · 지식 · 힘 · 민첩. 전투 · 회피는 적 카드에서 시작한 것이라 그 딱지만 덧붙는다. */
+  const TEST_CHOICES = ['investigate', 'willpower', 'intellect', 'combat', 'agility'];
+
+  function testKindsHtml(table, seat) {
+    const kinds = TEST_CHOICES.filter((kind) => kind !== 'investigate' || seat.at).concat(
+      TEST_CHOICES.includes(table.test.kind) ? [] : [table.test.kind],
+    );
+    const chips = kinds.map((kind) => {
+      const [label, skill] = rules().TEST_KINDS[kind];
+      return `<button class="testkind${kind === table.test.kind ? ' on' : ''}" data-do="testKind" data-id="${kind}">${skillIcon(skill)}${label.replace(/ 판정$/, '')}</button>`;
+    });
+    return `<div class="testkinds"><small>판정 종류</small>${chips.join('')}<span class="hint">전투 · 회피는 적 카드를 눌러 시작해요.</span></div>`;
+  }
+
   function testHtml(table) {
     const test = table.test;
     if (!test) {
@@ -442,6 +456,7 @@ MKH.tableview = (function () {
       `<section class="rtest" data-drop="test"><div class="testhead">${faceHtml(seat)}<b>${escape(seat.name)} · ${label}</b>` +
       (target ? `<span class="hint">대상: ${escape(target)}</span>` : '') +
       '<span class="sp"></span><button class="ghost mini" data-do="testEnd">판정 끝내기</button></div>' +
+      testKindsHtml(table, seat) +
       `<div class="sum"><span class="part"><small>${skillIcon(skill)} ${MKH.text.ICONS[skill]}</small><b>${result.base}</b></span>` +
       `<span class="part"><small>올린 카드</small><b>+${result.icons}</b></span>` +
       counter('testMod', test.mod, '보정') +

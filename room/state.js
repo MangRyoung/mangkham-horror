@@ -1469,6 +1469,14 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': ' + label + '을(를) 시작했어요' + (usesAction ? '(행동 1)' : '') + '.');
   }
 
+  /* 하던 판정의 종류만 바꾼다(올린 카드 · 보정은 그대로, 난이도는 새 종류에 맞게). 조사는 지금 있는 장소가 대상. 행동은 더 쓰지 않는다. */
+  function setTestKind(table, kind) {
+    const test = table.test;
+    const seat = table.seats[test.seat];
+    const target = kind === 'investigate' ? seat.at : ['fight', 'evade'].includes(kind) ? test.target : '';
+    Object.assign(test, { kind, skill: TEST_KINDS[kind][1], target, difficulty: testDifficulty(table, kind, target) });
+  }
+
   /* 손의 카드를 판정에 올리거나 내린다. */
   function toggleCommit(table, handIndex) {
     const index = table.test.committed.indexOf(handIndex);
@@ -1675,6 +1683,7 @@ MKH.tablestate = (function () {
   return {
     PHASES,
     seatMod,
+    setTestKind,
     startTurn,
     actNeed,
     payClues,
