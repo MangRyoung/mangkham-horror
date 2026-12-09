@@ -61,24 +61,25 @@ MKH.table = (function () {
     const line = edit(after);
     rules().checkDefeats(after);
     rules().trackUndo(before, after);
+    const autoCard = autoCardOf(before, after);
     host().write(before, after);
     if (line && line.text) {
       host().say(line.text, line.mkh);
     }
-    sayAuto(before, after);
+    if (autoCard) {
+      setTimeout(() => host().say(autoCard.text, autoCard.mkh), AUTO_SAY_WAIT);
+    }
     show();
   }
 
-  /* 같은 순간에 채팅 줄 둘을 보내면 웹툴이 뒤의 것을 흘린다(12-10 라이브에서 확인) — 자동 처리 카드는 조금 뒤에 보낸다. */
+  /* 자동 처리 카드는 그 조작의 채팅 줄(조우 카드 · 판정) 바로 뒤에 오게 조금 늦춰 보낸다. */
   const AUTO_SAY_WAIT = 700;
 
   /* 이번 조작에 탁자가 대신 한 일(자동 처리)이 있으면 채팅에도 한 장으로 남긴다. 되돌리기는 탁자 위 「자동 처리」 띠에서. */
-  function sayAuto(before, after) {
+  /* 쓰기 전에 본다 — 쓰고 나면 before(방 상태)가 after 와 같아진다. 새 자동 처리가 없으면 null. */
+  function autoCardOf(before, after) {
     const fresh = after.undo && after.undo.id !== (before.undo || {}).id;
-    if (fresh) {
-      const card = says().auto(after.undo.lines);
-      setTimeout(() => host().say(card.text, card.mkh), AUTO_SAY_WAIT);
-    }
+    return fresh ? says().auto(after.undo.lines) : null;
   }
 
   /* 매트에 보이는 자리를 고친다. */
