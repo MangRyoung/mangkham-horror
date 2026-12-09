@@ -2353,3 +2353,46 @@ img.gi {
   border-color: #7fd0a2;
   color: #eafff2;
 }
+/* 12-09 09:18 망령 「이름에 가려서 누가 뽑았는지 아이콘이 안 보이거나 몹이 여럿 겹쳐 있으면 이미지도 소진 붙은 것도 거의 안 보인다」:
+   공개한 조우 카드의 뽑은 사람 딱지는 이름 띠를 피해 왼쪽 위에 크게. 장소의 적은 덜 겹치게(넷부터는 옆 줄로 넘어간다), 소진한 적은 눕히지 않고 흐리게 + 「소진」 띠. */
+.shownrow .face.tiny {
+  top: 3px;
+  bottom: auto;
+  left: 3px;
+  width: 28px;
+  height: 28px;
+  z-index: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+.foes {
+  --cw: 62px;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  max-height: calc(var(--cw) * 1.4 * 3);
+  gap: 4px 6px;
+  left: calc(100% - 22px);
+  right: auto;
+}
+.foes .tcard + .tcard {
+  margin-top: -22px;
+}
+.foes .tcard.tilt {
+  transform: none;
+}
+.foes .tcard.tilt .pcard {
+  filter: grayscale(0.85) brightness(0.62);
+}
+.foes .tcard.tilt::after {
+  content: '소진';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 42%;
+  padding: 1px 0;
+  background: rgba(0, 0, 0, 0.8);
+  color: #f1e6c8;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 0.1em;
+}
