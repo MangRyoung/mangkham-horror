@@ -75,7 +75,7 @@ MKH.deckstats = (function () {
     const weakness = `<span class="dschip weak"><small>약점</small><b>${stats.weakness}</b></span>`;
     const slots = Object.entries(stats.slots)
       .sort((left, right) => right[1] - left[1])
-      .map(([slot, amount]) => `<span class="dschip slot"><small>${escape(slot)}</small><b>${amount}</b></span>`);
+      .map(([slot, amount]) => `<span class="dschip dsslot"><small>${escape(slot)}</small><b>${amount}</b></span>`);
     return `<div class="dsbox wide"><h4>구성</h4><div class="dschips">${types.join('')}${weakness}${slots.join('')}</div></div>`;
   }
 

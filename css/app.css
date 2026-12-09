@@ -1826,7 +1826,7 @@ input.title {
   background: var(--warn-soft);
   color: var(--warn);
 }
-.dschip.slot {
+.dschip.dsslot {
   background: transparent;
   border: 1px solid var(--line);
 }
