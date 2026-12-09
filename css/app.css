@@ -2211,3 +2211,181 @@ input.title {
   user-select: all;
   cursor: default;
 }
+
+/* 12-09 15:27 망령 「기능 잘 가져왔으면 ui나 디자인 좀 잘 개선해봐」: 커스텀 카드 편집 칸 — 번호 붙은 묶음 · 직업 색 딱지 · 기술 아이콘 줄 · 가벼운 글 단추. */
+.ceform {
+  counter-reset: cepanel;
+}
+.cepanel {
+  counter-increment: cepanel;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px 6px;
+  margin-bottom: 12px;
+}
+.cepanel > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.cepanel > h3::before {
+  content: counter(cepanel);
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--acc);
+  color: var(--raise);
+  font-size: 12px;
+  font-weight: 700;
+}
+.cepanel > h3 .hint {
+  font-weight: 400;
+}
+.cepanel .cesec {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: start;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+}
+.cepanel .cesec h4 {
+  margin: 5px 0 0;
+}
+.cepanel .cesec h4 .hint {
+  display: block;
+}
+.cepanel .cesec > :not(h4) {
+  grid-column: 2;
+  min-width: 0;
+}
+.cepanel .pick {
+  background: var(--card);
+}
+.cepanel .pick.on {
+  background: var(--acc-soft);
+}
+.cepanel input,
+.cepanel select,
+.cepanel textarea {
+  background: var(--card);
+}
+.cardedit [data-cfaction] {
+  --fc: var(--neutral);
+}
+.cardedit [data-cfaction='guardian'] {
+  --fc: var(--guardian);
+}
+.cardedit [data-cfaction='seeker'] {
+  --fc: var(--seeker);
+}
+.cardedit [data-cfaction='rogue'] {
+  --fc: var(--rogue);
+}
+.cardedit [data-cfaction='mystic'] {
+  --fc: var(--mystic);
+}
+.cardedit [data-cfaction='survivor'] {
+  --fc: var(--survivor);
+}
+.cardedit [data-cfaction]::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fc);
+  margin-right: 6px;
+}
+.cardedit [data-cfaction].on {
+  background: var(--fc);
+  border-color: var(--fc);
+  color: #fff;
+}
+.cardedit [data-cfaction].on::before {
+  background: #fff;
+}
+.skline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+.skpip {
+  background: none;
+  border: 0;
+  padding: 2px;
+  line-height: 1;
+}
+.skpip:hover .ic {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.skadds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.skadd {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 8px 2px 6px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.skadd:disabled {
+  opacity: 0.4;
+}
+.richbar {
+  gap: 2px;
+  padding: 4px 6px;
+}
+.richbar button {
+  border-color: transparent;
+  background: none;
+  padding: 2px 4px;
+  min-height: 26px;
+}
+.richbar button:hover {
+  background: var(--acc-soft);
+}
+.cardedit .ceauto {
+  margin-top: 0;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.cardedit .cardpreview {
+  text-align: center;
+}
+.cardedit .cardpreview > .bar {
+  flex-direction: column;
+  gap: 4px;
+}
+@container (max-width: 699px) {
+  .cardedit .cardcanvas {
+    max-width: 240px;
+  }
+  .cepanel .cesec {
+    grid-template-columns: 1fr;
+  }
+  .cepanel .cesec > :not(h4) {
+    grid-column: 1;
+  }
+  .cepanel .cesec h4 {
+    margin: 0;
+  }
+  .cepanel .cesec h4 .hint {
+    display: inline;
+  }
+}

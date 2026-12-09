@@ -144,6 +144,11 @@ MKH.cardedit = (function () {
     return `<div class="chips">${chips.join('')}</div>`;
   }
 
+  /* 편집 칸의 큰 묶음(차례대로 번호가 붙는다): 어떤 카드 → 이름과 수치 → 카드 글 → 그림 → 자동화. */
+  function panelHtml(title, body, hint = '') {
+    return body ? `<section class="cepanel"><h3>${title}${hint ? ` <span class="hint">${hint}</span>` : ''}</h3>${body}</section>` : '';
+  }
+
   function sectionHtml(title, body, hint = '') {
     return `<div class="cesec"><h4>${title}${hint ? ` <span class="hint">${hint}</span>` : ''}</h4>${body}</div>`;
   }
@@ -185,19 +190,24 @@ MKH.cardedit = (function () {
     return MKH.text.SKILLS.reduce((sum, skill) => sum + (card['skill_' + skill] || 0), 0);
   }
 
-  /* 기술 아이콘: 기호마다 − 수 + (모두 합쳐 6개까지 — 카드 왼쪽 줄에 그 차례로 선다). */
+  /* 기술 아이콘: 카드에 놓인 차례 그대로 한 줄(누르면 빠진다) + 기호마다 더하기 단추. 모두 합쳐 6개까지.
+     12-09 15:27 망령 「ui나 디자인 좀 잘 개선해봐」: − 수 + 다섯 벌이던 것을 카드 왼쪽 줄처럼 보이게. */
   function skillHtml(card) {
     if (!SKILL_TYPES.includes(card.type_code)) {
       return '';
     }
-    const steppers = MKH.text.SKILLS.map((skill) => {
-      const count = card['skill_' + skill] || 0;
-      return (
-        `<span class="stepper"><small>${MKH.text.ICONS[skill]}</small><button class="ghost mini" data-cstep="skill_${skill}" data-by="-1">−</button>` +
-        `<b>${count}</b><button class="ghost mini" data-cstep="skill_${skill}" data-by="1">+</button></span>`
-      );
-    });
-    return sectionHtml('기술 아이콘', `<div class="steppers">${steppers.join('')}</div>`, `${skillTotal(card)} / ${MAX_ICONS}`);
+    const placed = MKH.text.SKILLS.flatMap((skill) => Array.from({ length: card['skill_' + skill] || 0 }, () => skill)).map(
+      (skill) => `<button class="skpip" data-cstep="skill_${skill}" data-by="-1" title="누르면 빠져요">${MKH.text.icon(skill)}</button>`,
+    );
+    const full = skillTotal(card) >= MAX_ICONS;
+    const adders = MKH.text.SKILLS.map(
+      (skill) => `<button class="skadd" data-cstep="skill_${skill}" data-by="1"${full ? ' disabled' : ''}>＋ ${MKH.text.icon(skill)}</button>`,
+    );
+    return sectionHtml(
+      '기술 아이콘',
+      `<div class="skline">${placed.join('') || '<span class="hint">아직 없어요 — 아래에서 더해요</span>'}</div><div class="skadds">${adders.join('')}</div>`,
+      `${skillTotal(card)} / ${MAX_ICONS}`,
+    );
   }
 
   function slotHtml(card) {
@@ -222,7 +232,7 @@ MKH.cardedit = (function () {
       ? `<label class="note"><span>읽을거리 <span class="hint">분위기 글 — 카드 아래쪽에 기울여 적혀요</span></span><textarea data-cf="flavor" rows="2">${escape(card.flavor || '')}</textarea></label>`
       : '';
     return (
-      `<div class="note"><span>${TEXT_LABEL[card.type_code] || '카드 글'} <span class="hint">단추로 기호 · 굵은 글 · 특성을 넣어요</span></span>` +
+      `<div class="note"><span>${TEXT_LABEL[card.type_code] || '효과'}</span>` +
       `${MKH.richtext.html('data-cf="text"', card.text, '카드 글')}</div>` +
       flavor +
       back
@@ -322,13 +332,16 @@ MKH.cardedit = (function () {
     paintSoon();
     return (
       `<div class="cardedit" data-card="${escape(code)}"><div class="cewrap"><div class="ceform">` +
-      identityHtml(card) +
-      `<div class="row words">${words.join('')}</div>` +
-      `<div class="row">${numbers.join('')}${inputHtml(['quantity', '장수', NUMBER], card)}${slotHtml(card)}</div>` +
-      costHtml(card) +
-      skillHtml(card) +
-      textHtml(card) +
-      artHtml(card) +
+      panelHtml('어떤 카드', identityHtml(card)) +
+      panelHtml(
+        '이름과 수치',
+        `<div class="row words">${words.join('')}</div>` +
+          `<div class="row">${numbers.join('')}${inputHtml(['quantity', '장수', NUMBER], card)}${slotHtml(card)}</div>` +
+          costHtml(card) +
+          skillHtml(card),
+      ) +
+      panelHtml('카드 글', textHtml(card), '위 단추로 기호 · 굵은 글 · 특성을 넣어요') +
+      panelHtml('그림', artHtml(card)) +
       autoHtml(card) +
       `</div><div class="cardpreview">${previewHtml(card)}</div></div></div>`
     );
