@@ -1264,6 +1264,34 @@ MKH.tablestate = (function () {
     table.enc.shown = index < 0 ? [] : shownList(table).filter((item, at) => at !== index);
   }
 
+  /* 공개한 조우 카드를 옮긴다: where = 'place'(그 장소에 부착) · 'hand'(그 조사자의 손) · 'threat'(그 조사자의 위협 영역). 카드는 조우 버린 더미에서 꺼내 온다.
+     적 · 장소는 뽑을 때 이미 판 · 따로 둔 카드로 갔으므로 줄에서 치우기만 한다. */
+  function shownTo(table, index, where, id) {
+    const item = shownList(table)[index];
+    const inDiscard = table.enc.discard.lastIndexOf(item.code);
+    if (inDiscard >= 0) {
+      table.enc.discard.splice(inDiscard, 1);
+      if (where === 'place') {
+        const place = placeOf(table, id);
+        place.attach = (place.attach || []).concat(item.code);
+        log(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.');
+      } else if (where === 'hand') {
+        table.seats[id].hand.push(item.code);
+        log(table, table.seats[id].name + ': 「' + nameOf(item.code) + '」을(를) 손에 받았어요.');
+      } else {
+        table.seats[id].threat.push({ uid: nextUid(table), code: item.code, exhausted: false, tokens: 0 });
+        log(table, table.seats[id].name + ': 「' + nameOf(item.code) + '」을(를) 위협 영역에 놓았어요.');
+      }
+    }
+    dismissShown(table, index);
+  }
+
+  /* 장소에 부착한 카드를 모두 조우 버린 더미로. */
+  function detachPlace(table, place) {
+    table.enc.discard.push(...(place.attach || []));
+    place.attach = [];
+  }
+
   /* 공개한 재앙을 뽑은 조사자의 위협 영역에 놓는다(버린 더미에서 꺼내 온다). */
   function shownToThreat(table, index) {
     const item = shownList(table)[index];
@@ -1723,6 +1751,8 @@ MKH.tablestate = (function () {
   return {
     PHASES,
     seatMod,
+    shownTo,
+    detachPlace,
     toDeck,
     giveAside,
     dropDrawn,

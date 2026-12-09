@@ -211,26 +211,25 @@ MKH.tableview = (function () {
 
   /* 12-09 망령 「혼돈 주머니는 아래 빈칸 저렇게 클 필요 없으니까 한 줄로 넣던 아님 접어놓고 필요할 때 펼치게 … 아니면 차라리 확률표를 보여주던가」 · 09:03 「혼돈 주머니는 확률 분포 뜨게 해」:
      늘 보이는 것 = 확률 분포(능력 − 난이도가 얼마일 때 성공할 확률 — state.bagOdds). 든 토큰은 「펼치기」(open — 이 브라우저의 화면 상태), 뽑은 토큰은 늘. 그 아래에 따로 둔 카드 · 승점 더미. */
+  /* 09:33 망령 「혼돈 주머니는 어차피 아래 칸 남네. 그냥 토큰 아이콘 보기 상시로 펴둬서 세로로 확률표 전개해」: 든 토큰은 늘 보이고(접기 없음), 확률표는 한 줄에 하나씩 세로로. */
   function oddsHtml(table) {
-    const cells = rules()
+    const rows = rules()
       .bagOdds(table)
       .map(
         ({ margin, percent }) =>
-          `<span class="oddcell" title="능력이 난이도보다 ${margin}만큼 ${margin < 0 ? '낮을' : '높을'} 때"><small>${margin > 0 ? '+' : ''}${String(margin).replace('-', '−')}</small>` +
-          `<i><em style="height:${percent}%"></em></i><b>${percent}</b></span>`,
+          `<div class="oddline"><small>${margin > 0 ? '+' : ''}${String(margin).replace('-', '−')}</small><i><em style="width:${percent}%"></em></i><b>${percent}%</b></div>`,
       );
-    return `<div class="bagodds" title="능력 − 난이도(카드 · 보정 포함)별 성공 확률 %"><small class="oddhead">능력 − 난이도 → 성공 %</small><div class="oddrow">${cells.join('')}</div></div>`;
+    return `<div class="bagodds" title="능력 − 난이도(카드 · 보정 포함)별 성공 확률"><small class="oddhead">능력 − 난이도 → 성공 확률</small>${rows.join('')}</div>`;
   }
 
-  function bagHtml(table, open) {
+  function bagHtml(table) {
     const drawn = table.drawn.length
       ? `<div class="drawnline"><small>뽑은 토큰</small>${table.drawn.map(drawnChip).join('')}<button class="ghost mini" data-do="tokenReturn">돌려놓기</button></div>`
       : '';
     return (
-      `<div class="bpanel bag${open ? ' open' : ''}"><div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b>` +
-      `<span class="bar"><button class="ghost mini" data-do="bagFold">${open ? '토큰 접기' : '토큰 보기'}</button>` +
-      '<button class="ghost mini" data-do="bagMenu">주머니 고치기</button></span></div>' +
-      `${oddsHtml(table)}${open ? `<div class="bagsum">${bagSummary(table)}</div>` : ''}${drawn}</div>`
+      `<div class="bpanel bag"><div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b>` +
+      '<button class="ghost mini" data-do="bagMenu">주머니 고치기</button></div>' +
+      `<div class="bagsum">${bagSummary(table)}</div>${oddsHtml(table)}${drawn}</div>`
     );
   }
 
@@ -289,10 +288,10 @@ MKH.tableview = (function () {
     );
   }
 
-  function topHtml(table, { bagOpen = false } = {}) {
+  function topHtml(table) {
     return (
       `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}${referenceHtml(table)}</div>` +
-      `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${pilesHtml(table)}${countersHtml(table)}${helpersHtml(table)}${bagHtml(table, bagOpen)}</div></section>`
+      `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${pilesHtml(table)}${countersHtml(table)}${helpersHtml(table)}${bagHtml(table)}</div></section>`
     );
   }
 
@@ -325,7 +324,8 @@ MKH.tableview = (function () {
     const tokens =
       (enemy.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${enemy.clues}</span>` : '') +
       (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '');
-    const badge = `<span class="foehp">${enemy.damage}/${health || '?'}</span>` + tokens + (engaged ? faceHtml(engaged, 'tiny') : '');
+    /* 09:31 망령 「교전은 … 작게 토큰 띄울 게 아니라 서로 교전 선으로 묶어줘」: 판 위의 적은 교전 상대와 선으로 잇는다(room/table.js drawEngagements). 판 밖의 적만 얼굴 딱지. */
+    const badge = `<span class="foehp">${enemy.damage}/${health || '?'}</span>` + tokens + (engaged && !enemy.at ? faceHtml(engaged, 'tiny') : '');
     return cardHtml(enemy.code, {
       action: 'enemy',
       id: enemy.uid,
@@ -352,7 +352,8 @@ MKH.tableview = (function () {
     return (
       `<div class="toks">${tokens}</div>` +
       `<div class="standees${here.length > 2 ? ' crowd' : ''}">${here.map((seat) => standeeHtml(table, seat)).join('')}</div>` +
-      `<div class="foes" data-drag="enemy">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>`
+      `<div class="foes" data-drag="enemy">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>` +
+      `<div class="attached">${(place.attach || []).map((code) => cardHtml(code)).join('')}</div>`
     );
   }
 
@@ -666,7 +667,7 @@ MKH.tableview = (function () {
 
   function threatHtml(seat, canAct) {
     const cards = seat.threat.map((item) => boardCardHtml('threat', item, canAct)).join('');
-    return `<div class="threatarea" data-drop="play"><div class="slothead"><small>위협 영역</small></div><div class="cards">${cards || '<span class="hint">비어 있어요.</span>'}</div></div>`;
+    return `<div class="threatarea" data-drop="threat"><div class="slothead"><small>위협 영역</small></div><div class="cards">${cards || '<span class="hint">비어 있어요.</span>'}</div></div>`;
   }
 
   /* 손 카드의 움직임 열쇠: 같은 카드가 여러 장이면 몇 번째인지까지(앞의 카드를 내도 뒤의 카드가 새 카드로 보이지 않게). */

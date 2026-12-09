@@ -2150,40 +2150,6 @@ img.gi {
   color: var(--sub);
   font-size: 11px;
 }
-.oddrow {
-  display: flex;
-  gap: 4px;
-}
-.oddcell {
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 26px;
-}
-.oddcell small {
-  font-size: 11px;
-  color: var(--gold);
-}
-.oddcell i {
-  position: relative;
-  width: 100%;
-  height: 34px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.4);
-  overflow: hidden;
-}
-.oddcell i em {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(180deg, #e2c77a, #a8842f);
-}
-.oddcell b {
-  font-size: 12px;
-}
 .sidepiles {
   display: flex;
   gap: 10px;
@@ -2501,4 +2467,90 @@ img.gi {
 }
 .playarea > .slotbox.free {
   flex: 1 1 100%;
+}
+
+/* 혼돈 주머니: 든 토큰은 늘 보이고 확률표는 세로로 한 줄씩(09:33). */
+.oddline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.oddline small {
+  width: 22px;
+  text-align: right;
+  color: var(--gold);
+}
+.oddline i {
+  position: relative;
+  flex: 1;
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+.oddline i em {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, #a8842f, #e2c77a);
+}
+.oddline b {
+  width: 38px;
+  text-align: right;
+}
+/* 교전 선: 적과 교전 상대의 말을 잇는다. */
+.engagelines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: visible;
+}
+.engagelines line {
+  stroke: #ff5a66;
+  stroke-width: 4;
+  stroke-dasharray: 9 6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.9));
+}
+.engagelines circle {
+  fill: #ff5a66;
+  stroke: #1a0d0f;
+  stroke-width: 2;
+}
+/* 장소에 부착한 카드: 장소 카드 아래쪽에 작게. */
+.attached {
+  position: absolute;
+  left: 6px;
+  bottom: 22px;
+  display: flex;
+  gap: 3px;
+  --cw: 40px;
+}
+.attached .pcname {
+  display: none;
+}
+.attached .pcard {
+  outline: 2px solid #c79be8;
+}
+
+/* 주요사건 · 주요목적 칸의 단추 줄은 칸 아래에 맞춘다(두 칸의 줄이 어긋나지 않게 — 09:33 망령 「두 개 라인 맞춰. 오른쪽 걸 내려」). */
+.tpanel.agenda,
+.tpanel.act {
+  align-items: stretch;
+}
+.tpanel .tcard.sideways {
+  align-self: center;
+}
+.tpanel.agenda .tinfo > .bar,
+.tpanel.act .tinfo > .bar {
+  margin-top: auto;
+}
+/* 장소를 끄는 동안은 판 아래 · 오른쪽에 놓을 자리를 벌려 둔다(새 줄을 만들 수 있게). */
+.dragmode .felt {
+  padding-bottom: 140px;
+  padding-right: 140px;
 }

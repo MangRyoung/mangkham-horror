@@ -10,7 +10,7 @@ MKH.table = (function () {
   const root = () => MKH.dom.byId('roomTable');
   const cardOf = (code) => MKH.data.card(code) || { name: code, code };
   /* 이 브라우저에서만 쓰는 화면 상태: 매트를 보고 있는 자리 · 빈 칸을 고르는 중인 일 · 창이 다루는 대상. */
-  const ui = { shown: '', pick: null, focus: null, opened: false, bagOpen: false, pay: {}, placePick: null };
+  const ui = { shown: '', pick: null, focus: null, opened: false, pay: {}, placePick: null };
 
   function table() {
     return host().table();
@@ -93,6 +93,30 @@ MKH.table = (function () {
     map.insertAdjacentHTML('beforeend', view().slotsHtml(current));
   }
 
+  /* 09:31 망령 「교전은 … 서로 교전 선으로 묶어줘」: 판 위에서 교전 중인 적과 그 조사자의 말을 붉은 선으로 잇는다.
+     카드 · 말의 자리는 그린 뒤에야 알 수 있어, 판을 그리고 나서 자리를 재어 선 그림(svg)을 판(mapbox)에 얹는다. 판은 화면에 맞춰 줄어 있을 수 있어 제 크기로 되돌려 잰다. */
+  function drawEngagements(current) {
+    const map = root().querySelector('.mapbox');
+    const base = map.getBoundingClientRect();
+    const scale = base.width / map.offsetWidth || 1;
+    const center = (element) => {
+      const rect = element.getBoundingClientRect();
+      return [(rect.left + rect.width / 2 - base.left) / scale, (rect.top + rect.height / 2 - base.top) / scale];
+    };
+    const lines = current.enemies
+      .filter((enemy) => enemy.at && enemy.engaged)
+      .map((enemy) => [map.querySelector(`.foes .tcard[data-id="${enemy.uid}"]`), map.querySelector(`.standee[data-id="${enemy.engaged}"]`)])
+      .filter(([foe, standee]) => foe && standee)
+      .map(([foe, standee]) => {
+        const [x1, y1] = center(foe);
+        const [x2, y2] = center(standee);
+        return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><circle cx="${x1}" cy="${y1}" r="5"/><circle cx="${x2}" cy="${y2}" r="5"/>`;
+      });
+    if (lines.length) {
+      map.insertAdjacentHTML('beforeend', `<svg class="engagelines" width="${map.offsetWidth}" height="${map.offsetHeight}">${lines.join('')}</svg>`);
+    }
+  }
+
   function show() {
     const current = table();
     if (!current) {
@@ -103,7 +127,7 @@ MKH.table = (function () {
     const scroll = root().querySelector('.felt');
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
     root().innerHTML =
-      view().topHtml(current, { bagOpen: ui.bagOpen }) +
+      view().topHtml(current) +
       view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick)) +
       view().testHtml(current) +
       view().seatsHtml(current, seat ? seat.id : '') +
@@ -114,6 +138,7 @@ MKH.table = (function () {
     }
     MKH.locmap.fit(root());
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
+    drawEngagements(current);
     MKH.tablepeek.hide();
     MKH.tablefx.play(root(), seat ? seat.id : '');
     dialogs().refresh(current);
@@ -185,11 +210,13 @@ MKH.table = (function () {
         ['placeMove', '여기로 이동', { primary: true }],
         ['placeInvestigate', '조사 판정', { primary: true }],
       ]),
-      secondary: [
-        ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
-        ['placeShift', '다른 칸으로 옮기기'],
-        ['placeRemove', '판에서 치우기'],
-      ].concat(under ? [['placeUnder', '밑의 카드 꺼내기']] : []),
+      secondary: ((place.attach || []).length ? [['placeDetach', '부착한 카드 ' + place.attach.length + '장 버리기']] : [])
+        .concat([
+          ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
+          ['placeShift', '다른 칸으로 옮기기'],
+          ['placeRemove', '판에서 치우기'],
+        ])
+        .concat(under ? [['placeUnder', '밑의 카드 꺼내기']] : []),
     });
   }
 
@@ -747,10 +774,6 @@ MKH.table = (function () {
     drawnDo: (data) => change((next) => rules().dropDrawn(next, ui.focus.index, data.id === 'only')),
     tokenReturn: () => change((next) => rules().returnTokens(next)),
     bagMenu: () => openDialog('bag', { table: table() }),
-    bagFold: () => {
-      ui.bagOpen = !ui.bagOpen;
-      show();
-    },
     bagChange: (data) => {
       ui.opened = true;
       change((next) => rules().changeBag(next, data.id, Number(data.by)));
@@ -771,6 +794,7 @@ MKH.table = (function () {
       pickSlot('옮길 칸을 골라 주세요.', (next, row, col) => Object.assign(rules().placeOf(next, uid), { row, col }) && undefined);
     },
     placeRemove: () => change((next) => rules().removePlace(next, focusPlace(next))),
+    placeDetach: () => change((next) => rules().detachPlace(next, focusPlace(next))),
     placeUnder: () => change((next) => rules().revealUnder(next, focusPlace(next))),
     slot: (data) => {
       const done = ui.pick.done;
@@ -1011,7 +1035,16 @@ MKH.table = (function () {
     'hand>discard': (index) => changeSeat((seat, next) => rules().discardFromHand(next, seat, index)),
     /* 12-09 09:21 망령 「장소는 드래그로 위치를 좀 움직일 수 있어야 편하겠네」 · 「배치된 적들은 왜 드래그로 못 움직입니까」:
        장소 → 판의 빈 자리 = 그 칸으로, 장소 → 다른 장소 = 자리 맞바꾸기, 적 → 장소 = 그 장소로(교전 상대가 거기 없으면 교전이 풀린다). */
-    'place>cell': (uid, unused, cell) => change((next) => Object.assign(rules().placeOf(next, uid), cell) && undefined),
+    'place>cell': (uid, unused, cell) =>
+      change((next) => {
+        const rows = Math.max(...next.places.map((place) => place.row)) + 1;
+        const columns = Math.max(...next.places.map((place) => place.col)) + 1;
+        const row = Math.min(Math.max(cell.row, 0), rows);
+        const col = Math.min(Math.max(cell.col, 0), columns);
+        if (!next.places.some((place) => place.row === row && place.col === col)) {
+          Object.assign(rules().placeOf(next, uid), { row, col });
+        }
+      }),
     'place>place': (uid, otherUid) =>
       change((next) => {
         const mine = rules().placeOf(next, uid);
@@ -1026,6 +1059,12 @@ MKH.table = (function () {
         enemy.at = placeUid;
         enemy.engaged = next.seats[enemy.engaged] && next.seats[enemy.engaged].at === placeUid ? enemy.engaged : '';
       }),
+    /* 09:32 망령 「조우는 드래그해서 필드 장소에 부착하거나 플레이어 핸드, 혹은 위협 영역으로」: 공개한 조우 카드 → 장소 = 그 장소에 부착, → 손 줄 = 보고 있는 조사자의 손, → 위협 영역 = 그 조사자의 위협 영역.
+       적은 뽑을 때 이미 판에 나와 있으므로 줄에서 치우기만 한다. */
+    'shown>place': (index, placeUid) => change((next) => rules().shownTo(next, index, 'place', placeUid)),
+    'shown>hand': (index) => changeSeat((seat, next) => rules().shownTo(next, index, 'hand', seat.id)),
+    'shown>threat': (index) => changeSeat((seat, next) => rules().shownTo(next, index, 'threat', seat.id)),
+    'hand>threat': (index) => DROPS['hand>play'](index),
     'shown>encdiscard': (index) => change((next) => rules().dismissShown(next, index)),
     /* 12-09 09:29 ~ 09:30 망령 「버린 더미도 드래그로 손으로 … 패 / 버린 더미에서 덱으로 … 버린 더미 맨 위 카드 드래그로」: 버린 더미에서 끄는 것은 맨 위 카드. 덱에 놓으면 맨 위로(맨 아래는 창의 단추). */
     'discard>hand': () => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'discard', seat.discard.length - 1)),

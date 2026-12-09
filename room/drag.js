@@ -40,7 +40,7 @@ MKH.tabledrag = (function () {
   /* 놓을 수 있는 자리: data-drop 이 달린 칸 또는 판의 장소. */
   function spotAt(event) {
     const under = frame.getRootNode().elementFromPoint(event.clientX, event.clientY);
-    return under && under.closest ? under.closest('[data-drop], .place[data-id], .mapbox') : null;
+    return under && under.closest ? under.closest('[data-drop], .place[data-id], .mapbox, .felt') : null;
   }
 
   function mark(spot) {
@@ -79,7 +79,8 @@ MKH.tabledrag = (function () {
 
   /* 판의 빈 자리에 놓았을 때 그 칸(행 · 열). 판은 화면에 맞춰 줄어 있을 수 있어 보이는 크기와 제 크기의 비로 되돌린다. 판이 아니면 null. */
   function cellAt(spot, event) {
-    const map = spot.classList.contains('mapbox') ? spot : spot.closest('.mapbox');
+    /* 판 바깥의 펠트에 놓아도 칸을 센다 — 맨 아랫줄 · 오른쪽 줄 너머에 놓아 새 줄을 만들 수 있게(12-09 09:33 망령 「위치 카드 드래그로 아랫줄 추가할 방법이 없음」). */
+    const map = spot.matches('.mapbox') ? spot : spot.closest('.mapbox') || spot.querySelector('.mapbox');
     if (!map) {
       return null;
     }
@@ -116,7 +117,7 @@ MKH.tabledrag = (function () {
     if (spot) {
       onDrop(
         { kind: done.kind, id: done.id },
-        { drop: spot.dataset.drop || (spot.classList.contains('mapbox') ? 'cell' : 'place'), id: spot.dataset.id || '', cell: cellAt(spot, event) },
+        { drop: spot.dataset.drop || (spot.matches('.mapbox, .felt') ? 'cell' : 'place'), id: spot.dataset.id || '', cell: cellAt(spot, event) },
       );
     }
   }
