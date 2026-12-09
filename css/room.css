@@ -2791,3 +2791,15 @@ img.gi {
   padding: 2px 9px;
   font-size: 12px;
 }
+
+/* 파멸이 한도에 닿은 주요사건 칸(room/state.js doomFull): 테두리가 붉게 숨 쉰다 — 넘기라는 뜻. */
+.tpanel.agenda.doomfull {
+  border-color: #c0392b;
+  box-shadow: 0 0 0 2px rgba(192, 57, 43, 0.55);
+  animation: doomfull 1.6s ease-in-out infinite;
+}
+@keyframes doomfull {
+  50% {
+    box-shadow: 0 0 14px 3px rgba(192, 57, 43, 0.7);
+  }
+}

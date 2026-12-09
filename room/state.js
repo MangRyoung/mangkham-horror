@@ -1210,6 +1210,7 @@ MKH.tablestate = (function () {
     if (table.phase === 0) {
       table.agenda.doom += 1;
       log(table, '신화 단계: 주요사건에 파멸 1 을 놓았어요. 조사자마다 조우 카드를 뽑아 주세요.');
+      tellDoomFull(table);
     } else {
       log(table, PHASES[table.phase] + ' 단계가 됐어요.');
     }
@@ -1228,6 +1229,27 @@ MKH.tablestate = (function () {
 
   function doomLimit(table) {
     return (MKH.data.card(table.agenda.codes[table.agenda.at]) || {}).doom || 0;
+  }
+
+  /* 파멸이 주요사건의 한도에 닿았나(한도가 적히지 않은 주요사건은 아니다). */
+  function doomFull(table) {
+    const limit = doomLimit(table);
+    return limit > 0 && totalDoom(table) >= limit;
+  }
+
+  /* 12-09 「회합」 2인 시험: 신화 단계에 파멸이 한도(3)에 닿았는데 아무 말이 없어 그대로 조우 카드를 뽑을 뻔했다 —
+     규칙대로 조우 카드보다 먼저 주요사건을 넘기라고 알린다(뒷면 처리는 카드마다 달라 손으로 · 탁자의 주요사건 칸도 빛난다). */
+  function tellDoomFull(table) {
+    if (doomFull(table)) {
+      log(
+        table,
+        '알림 — 파멸이 주요사건 「' +
+          nameOf(table.agenda.codes[table.agenda.at]) +
+          '」의 한도(' +
+          doomLimit(table) +
+          ')에 닿았어요. 조우 카드를 뽑기 전에 주요사건을 넘기고 뒷면을 처리해 주세요.',
+      );
+    }
   }
 
   /* 조우 카드 한 장. 적이면 뽑은 조사자와 교전한 채 그 장소에 놓고, 장소는 따로 둔 카드로. 그 밖은 공개한 줄에 「놓인 채로」(held) 남는다 —
@@ -1921,6 +1943,7 @@ MKH.tablestate = (function () {
     victoryPoints,
     totalDoom,
     doomLimit,
+    doomFull,
     drawEncounter,
     drawEncounterForAll,
     shownList,

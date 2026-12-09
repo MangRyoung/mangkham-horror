@@ -138,7 +138,7 @@ MKH.tableview = (function () {
           `<button class="mini" data-do="payOpen" title="조사자들이 가진 단서를 주요목적에 내요">단서 지불</button><span class="hint">가진 단서 ${held}</span>`;
     const last = deck.at >= deck.codes.length - 1;
     return (
-      `<div class="tpanel ${deckName}">${sidewaysHtml(code, 'threadOpen', deckName)}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}</small>` +
+      `<div class="tpanel ${deckName}${deckName === 'agenda' && rules().doomFull(table) ? ' doomfull' : ''}">${sidewaysHtml(code, 'threadOpen', deckName)}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}</small>` +
       `<b class="tname">${escape(card.name)}</b><div class="tmeter"${deckName === 'agenda' ? ` data-fx="doom:${rules().totalDoom(table)}"` : ''}>${meter}</div>` +
       /* 09:51 망령 「다음 장으로 옆에 뒷면 공개도 있어야 하고 … 잘못 넘기면 이전 장으로 돌아갈 방법이 없고」 */
       `<div class="bar"><button class="ghost mini" data-do="threadOpen" data-id="${deckName}">크게 보기</button>` +
