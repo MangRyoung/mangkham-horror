@@ -251,6 +251,9 @@ MKH.auto = (function () {
       (found) => ({ does: found[1] }),
       ['장소를 공개할 때(세팅 일)', '공개하면: 더미 <이름>에서 2장 <카드> 옆에 놓기'],
     ],
+    /* 12-10 엑셀시어 2인 시험: 주요사건 「살인 사건」을 넘기자 뒷면(먼로 경사 · 아컴 경찰관 · 약점)을 손으로 해야 했다 —
+       주요사건 · 주요목적을 넘길 때 그 카드 뒷면이 하는 세팅 일(공개하면과 같은 꼴). 실행은 room/state.js flipEffects. */
+    [/^넘기면: (.+)$/, 'onFlip', (found) => ({ does: found[1] }), ['주요사건 · 목적을 넘길 때(세팅 일)', '넘기면: 시작 적: <카드> 1 @ <카드>']],
     [/^영구$/, 'permanent', () => ({}), ['영구', '영구']],
     [/^시작: 플레이 영역$/, 'startsInPlay', () => ({}), ['플레이 영역에서 시작', '시작: 플레이 영역']],
     [/^시작: 손$/, 'startsInHand', () => ({}), ['손에서 시작', '시작: 손']],
@@ -420,6 +423,12 @@ MKH.auto = (function () {
       'step',
       (found) => ({ op: 'spread', cards: found[1].split('|'), codes: found[2].split('|'), clues: found[3] || '0' }),
     ],
+    [
+      /^세팅: 대표 조사자 위협 영역에 (\S+)$/,
+      'step',
+      (found) => ({ op: 'leadThreat', code: found[1] }),
+      ['대표 조사자 위협 영역에', '세팅: 대표 조사자 위협 영역에 <카드>'],
+    ],
     [/^세팅: 주요사건 무작위 (\S+)$/, 'step', (found) => ({ op: 'agenda', codes: found[1].split('|') })],
     [/^세팅: 빼기 무작위 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropAside', count: Number(found[1]), codes: found[2].split('|') })],
     [/^알림: (.+)$/, 'step', (found) => ({ op: 'notice', text: found[1] }), ['알림 글', '알림: 조사자는 모두 서재에서 시작해요']],
@@ -472,6 +481,7 @@ MKH.auto = (function () {
     'note',
     'onEnter',
     'onReveal',
+    'onFlip',
     'stat',
     'extraActions',
     'act',
@@ -607,6 +617,11 @@ MKH.auto = (function () {
     return effects('cards', code, 'onReveal').flatMap((line) => sceneSteps(line.does));
   }
 
+  /* 주요사건 · 목적을 넘길 때 그 카드 뒷면이 하는 세팅 일들(구문 「넘기면: …」). */
+  function onFlip(code) {
+    return effects('cards', code, 'onFlip').flatMap((line) => sceneSteps(line.does));
+  }
+
   /* 이 카드가 늘 붙여 주는 수치(구문 「능력치: …」). testKind 가 그 줄의 「… 중」과 같을 때만 「중」 줄도 센다. */
   function statBonus(code, stat, testKind = '') {
     return effects('cards', code, 'stat')
@@ -729,8 +744,13 @@ MKH.auto = (function () {
   }
 
   /* 수를 적는 꼴: 숫자, 「인원」, 「인원+1」, 「인원-1」. */
+  /* 「인원」 · 「인원-1」 · 「3인이상」(조사자가 3명 이상이면 1 — 「3~4명이면 하나 더」). */
   function count(text, investigators) {
     const found = String(text).match(/^인원([+-]\d+)?$/);
+    const atLeast = String(text).match(/^(\d+)인이상$/);
+    if (atLeast) {
+      return investigators >= Number(atLeast[1]) ? 1 : 0;
+    }
     return found ? investigators + Number(found[1] || 0) : Number(text) || 0;
   }
 
@@ -751,6 +771,7 @@ MKH.auto = (function () {
     buttons,
     onEnter,
     onReveal,
+    onFlip,
     statBonus,
     extraActions,
     acts,

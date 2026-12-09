@@ -404,6 +404,15 @@ MKH.tablestate = (function () {
     });
   }
 
+  /* 대표 조사자(차례의 첫 자리)의 위협 영역에 따로 둔 카드를 놓는다. */
+  function stepLeadThreat(table, step) {
+    const seat = table.seats[table.order[0]];
+    if (seat && takeAside(table, step.code)) {
+      seat.threat.push({ uid: nextUid(table), code: step.code, exhausted: false, tokens: 0 });
+      log(table, '「' + nameOf(step.code) + '」을(를) ' + seat.name + '의 위협 영역에 놓았어요.');
+    }
+  }
+
   /* 주요사건 무작위: 적힌 주요사건 중 하나만, 그것들이 있던 첫 자리에 남기고 나머지는 뺀다. */
   function stepAgenda(table, step) {
     const keep = shuffle(step.codes.slice())[0];
@@ -429,7 +438,8 @@ MKH.tablestate = (function () {
       }
       /* 12-09: 따로 둔 카드에 있는 적(「회합」의 구울 사제)도 꺼내 놓는다. 그 장소에 조사자가 있으면 첫 조사자와 교전(사냥감 규칙은 적 창에서 바꾼다). */
       if (index >= 0 || takeAside(table, step.code)) {
-        const here = seatList(table).find((seat) => seat.at === place.uid);
+        const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => MKH.auto.hasKeyword(step.code, word));
+        const here = skip ? null : seatList(table).find((seat) => seat.at === place.uid);
         table.enemies.push({
           uid: nextUid(table),
           code: step.code,
@@ -910,6 +920,7 @@ MKH.tablestate = (function () {
     agenda: stepAgenda,
     dropAside: stepDropAside,
     startEnemies: stepStartEnemies,
+    leadThreat: stepLeadThreat,
     notice: stepNotice,
     pileEither: stepPileEither,
     pileMove: stepPileMove,
@@ -2326,7 +2337,26 @@ MKH.tablestate = (function () {
       }
       deck.clues = 0;
       log(table, (deckName === 'agenda' ? '주요사건' : '주요목적') + '이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요.');
+      flipEffects(table, deck.codes[deck.at - 1]);
     }
+  }
+
+  /* 넘긴 주요사건 · 목적 카드 뒷면의 세팅 일(구문 「넘기면: …」)을 한다. 한 카드는 한 번만(되돌렸다 다시 넘겨도) — 모르는 줄이 있으면 손에 맡긴다. */
+  function flipEffects(table, code) {
+    const steps = MKH.auto.onFlip(code);
+    table.flipped = table.flipped || [];
+    if (!steps.length || table.flipped.includes(code) || !autoOn(table)) {
+      return;
+    }
+    const unknown = steps.filter((step) => step.kind !== 'step');
+    if (unknown.length) {
+      log(table, '알림 — 「' + nameOf(code) + '」 뒷면 효과에 모르는 구문이 있어 손으로 해 주세요: ' + unknown[0].line);
+      return;
+    }
+    table.flipped.push(code);
+    steps.forEach((step) => SETUP_STEPS[step.op](table, step));
+    settleBoard(table);
+    autoLog(table, '「' + nameOf(code) + '」 뒷면 — ' + steps.map(stepWords).join(' · ') + '.');
   }
 
   /* 혼돈 토큰 뽑기. 뽑은 토큰은 「돌려놓기」 전까지 주머니 밖에 있다. */
