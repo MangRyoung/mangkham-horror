@@ -84,12 +84,15 @@ MKH.data = (function () {
      한국어판 카드 그림의 본문을 옮겨 적은 것(data/kotext.json — tools/text_manual.json 에 적고 tools/build_text.py 로 만든다)을 본문이 영어인 카드에 덮는다. */
   const KOTEXT_KEYS = ['text', 'back_text'];
 
+  /* 12-09 「회합」 2인 시험: 공식 자료에 한국어 앞면만 있고 뒷면이 영어인 카드(주요사건 「무슨 일이야?!」의 뒷면 등)는
+     ko_text 표시 때문에 통째로 건너뛰어 뒷면이 영어로 떴다 — 칸마다 그 칸이 영어일 때 덮는다. */
   function applyKoreanText(card, entry) {
-    if (!entry || card.ko_text || !KOTEXT_KEYS.some((key) => entry[key])) {
+    const keys = entry ? KOTEXT_KEYS.filter((key) => entry[key] && (!card.ko_text || hasEnglish(card[key]))) : [];
+    if (!keys.length) {
       return;
     }
-    KOTEXT_KEYS.filter((key) => entry[key]).forEach((key) => {
-      card[key + '_en'] = card[key];
+    keys.forEach((key) => {
+      card[key + '_en'] = card[key + '_en'] || card[key];
       card[key] = entry[key];
     });
     card.ko_text = true;
