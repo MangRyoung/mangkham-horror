@@ -2913,7 +2913,7 @@ img.gi {
   justify-content: center;
   gap: 12px;
 }
-.targettile {
+.roomdialog .targettile {
   --cw: 150px;
   display: flex;
   flex-direction: column;
@@ -2931,8 +2931,8 @@ img.gi {
     border-color 0.12s,
     box-shadow 0.12s;
 }
-.targettile:hover,
-.targettile:focus-visible {
+.roomdialog button.targettile:hover,
+.roomdialog button.targettile:focus-visible {
   transform: translateY(-3px);
   border-color: var(--gold);
   box-shadow: 0 0 14px rgba(217, 184, 106, 0.35);
@@ -2980,20 +2980,36 @@ img.gi {
   color: #fff;
   text-shadow: 0 1px 2px #000;
 }
-.targettile .targetdoes {
-  padding: 2px 10px;
-  border-radius: 999px;
+.roomdialog .targettile.seat {
+  cursor: default;
+}
+.targetpicks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.roomdialog .targettile .targetdoes {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
   font-weight: 600;
   color: #fff;
+  cursor: pointer;
 }
-.targetdoes.damage {
-  background: rgba(181, 72, 74, 0.55);
+.roomdialog .targetdoes.damage {
+  background: #8f3a3c;
+  border-color: #d98587;
 }
-.targetdoes.horror {
-  background: rgba(79, 116, 201, 0.55);
+.roomdialog .targetdoes.horror {
+  background: #3d5aa0;
+  border-color: #9db4ea;
+}
+.roomdialog .targetdoes:hover {
+  filter: brightness(1.2);
 }
 @media (max-width: 480px) {
-  .targettile {
+  .roomdialog .targettile {
     --cw: 120px;
     width: 140px;
   }

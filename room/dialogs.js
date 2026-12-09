@@ -145,8 +145,7 @@ MKH.roomdialogs = (function () {
     const head =
       `<div class="targethead"><span class="targetsrc" data-code="${escape(source)}">${MKH.locmap.sprite(source)}</span>` +
       `<div><b>${escape(card.name)}</b><p class="hint">누구에게 쓸지 눌러 주세요.</p></div></div>`;
-    const tiles = items.map((item) => view().targetTileHtml(table, action, item)).join('');
-    return frame('대상 고르기', head + `<div class="targetgrid">${tiles}</div>`);
+    return frame('대상 고르기', head + `<div class="targetgrid">${view().targetTilesHtml(table, action, items)}</div>`);
   }
 
   /* 단서 지불 창: 조사자마다 가진 단서와 낼 수(− + · 적기), 아래에 합계 / 필요. 12-09 망령 「단서 지불 버튼 만들어서 ui 띄워야지」. */

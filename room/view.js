@@ -561,19 +561,33 @@ MKH.tableview = (function () {
 
   const TAKE_LABELS = { damage: '피해', horror: '공포' };
 
-  function seatTileHtml(table, action, item) {
-    const seat = table.seats[item.seat];
-    const does = `${TAKE_LABELS[item.take]} ${seat[item.take]} → ${seat[item.take] - item.count}`;
+  /* 조사자 타일은 한 사람에 하나 — 고를 수 있는 일(피해 치유 · 공포 치유)이 그 안의 단추로 들어간다. */
+  function seatTileHtml(table, action, seatId, items) {
+    const seat = table.seats[seatId];
+    const picks = items.map(
+      (item) =>
+        `<button class="targetdoes ${item.take}" data-do="${action}" data-id="${escape(item.id)}">${TAKE_LABELS[item.take]} ${seat[item.take]} → ${seat[item.take] - item.count}</button>`,
+    );
     return (
-      `<button class="targettile seat" data-do="${action}" data-id="${escape(item.id)}">${faceHtml(seat, 'big')}<b>${escape(seat.name)}</b>` +
+      `<div class="targettile seat">${faceHtml(seat, 'big')}<b>${escape(seat.name)}</b>` +
       meterHtml('피해', seat.damage, rules().seatStat(seat, 'health'), 'damage') +
       meterHtml('공포', seat.horror, rules().seatStat(seat, 'sanity'), 'horror') +
-      `<small class="targetdoes ${item.take}">${escape(does)}</small></button>`
+      `<div class="targetpicks">${picks.join('')}</div></div>`
     );
   }
 
-  function targetTileHtml(table, action, item) {
-    return item.enemy ? enemyTileHtml(table, action, item) : seatTileHtml(table, action, item);
+  function targetTilesHtml(table, action, items) {
+    const enemies = items.filter((item) => item.enemy).map((item) => enemyTileHtml(table, action, item));
+    const seatIds = Array.from(new Set(items.filter((item) => item.seat).map((item) => item.seat)));
+    const seats = seatIds.map((seatId) =>
+      seatTileHtml(
+        table,
+        action,
+        seatId,
+        items.filter((item) => item.seat === seatId),
+      ),
+    );
+    return enemies.concat(seats).join('');
   }
 
   /* 지금 판정에 쓸 수 있는 카드 단추(재능 카드의 「자원 1: +1」)를 판정 띠에서 바로 누르게. 조건(자원)이 모자라면 흐리게. */
@@ -1103,7 +1117,7 @@ MKH.tableview = (function () {
     faceHtml,
     topHtml,
     boardHtml,
-    targetTileHtml,
+    targetTilesHtml,
     autoHtml,
     slotsHtml,
     testHtml,
