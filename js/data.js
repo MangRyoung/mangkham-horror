@@ -124,7 +124,7 @@ MKH.data = (function () {
   function imageOf(cardCode, wantBack) {
     const fix = FACE_FIX[cardCode];
     const code = fix ? fix[0] : cardCode;
-    const back = fix ? wantBack !== fix[1] : wantBack;
+    const back = fix ? Boolean(wantBack) !== fix[1] : wantBack;
     const sced = state.sced;
     const spot = spotOf(code) || spotOf(twinOf(code));
     if (!spot) {
