@@ -239,6 +239,14 @@ MKH.auto = (function () {
     [/^참고: (.+)$/, 'note', (found) => ({ text: found[1] }), ['참고 글', '참고: 손으로 처리해요']],
     /* 12-09 「회합」 2인 시험: 다락방(들어온 뒤 공포 1) · 지하실(피해 1)의 강제 효과를 손으로 해야 했다 — 장소에 들어온 조사자에게 거는 일. */
     [/^들어오면: (.+)$/, 'onEnter', (found) => ({ effects: parseEffects(found[1]) }), ['장소에 들어온 뒤', '들어오면: 공포 +1']],
+    /* 12-10 커튼콜 2인 시험: 로비 · 무대 뒤편을 공개할 때 「치워 둔 출입구 장소 중 무작위 2장을 놓는다」를 손으로 해야 했다 —
+       장소를 공개할 때 하는 세팅 일(진행 단추와 같은 꼴 — 「세팅: 」을 뗀 것). 실행은 room/state.js revealEffects. */
+    [
+      /^공개하면: (.+)$/,
+      'onReveal',
+      (found) => ({ does: found[1] }),
+      ['장소를 공개할 때(세팅 일)', '공개하면: 더미 <이름>에서 2장 <카드> 옆에 놓기'],
+    ],
     [/^영구$/, 'permanent', () => ({}), ['영구', '영구']],
     [/^시작: 플레이 영역$/, 'startsInPlay', () => ({}), ['플레이 영역에서 시작', '시작: 플레이 영역']],
     [/^시작: 손$/, 'startsInHand', () => ({}), ['손에서 시작', '시작: 손']],
@@ -370,6 +378,11 @@ MKH.auto = (function () {
     [/^세팅: 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purge', codes: found[1].split('|') })],
     [/^세팅: 조사자 단서 비우기$/, 'step', () => ({ op: 'seatCluesClear' })],
     [/^세팅: 조사자 이동 (\S+)$/, 'step', (found) => ({ op: 'seatsTo', code: found[1] })],
+    [
+      /^세팅: 더미 (\S+)에서 (\d+)장 (\S+) 옆에 놓기$/,
+      'step',
+      (found) => ({ op: 'pileNear', name: found[1], count: Number(found[2]), code: found[3] }),
+    ],
     [/^세팅: 단서 쓰기 (\d+)(인원)?$/, 'step', (found) => ({ op: 'spendClues', count: Number(found[1]), perInvestigator: Boolean(found[2]) })],
     /* 12-10 미스캐토닉 박물관 2인 시험: 박물관 로비의 「거기 있는 조사자들이 단서 1[인원]을 모아 쓰면 전시장 한 장」 — 그 장소의 조사자만 내고, 모자라면 아무것도 쓰지 않고 그 단추를 멈춘다. */
     [
@@ -454,6 +467,7 @@ MKH.auto = (function () {
     'button',
     'note',
     'onEnter',
+    'onReveal',
     'stat',
     'extraActions',
     'act',
@@ -581,6 +595,11 @@ MKH.auto = (function () {
   /* 장소에 들어온 조사자에게 거는 일들(구문 「들어오면: …」). 없으면 빈 배열. */
   function onEnter(code) {
     return effects('cards', code, 'onEnter').flatMap((line) => line.effects);
+  }
+
+  /* 장소를 공개할 때 하는 세팅 일들(구문 「공개하면: …」). */
+  function onReveal(code) {
+    return effects('cards', code, 'onReveal').flatMap((line) => sceneSteps(line.does));
   }
 
   /* 이 카드가 늘 붙여 주는 수치(구문 「능력치: …」). testKind 가 그 줄의 「… 중」과 같을 때만 「중」 줄도 센다. */
@@ -720,6 +739,7 @@ MKH.auto = (function () {
     sealUse,
     buttons,
     onEnter,
+    onReveal,
     statBonus,
     extraActions,
     acts,

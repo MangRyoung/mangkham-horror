@@ -886,6 +886,7 @@ MKH.tablestate = (function () {
     seatsTo: stepSeatsTo,
     spendClues: stepSpendClues,
     spendCluesAt: stepSpendCluesAt,
+    pileNear: stepPileNear,
     asideIntoDeck: stepAsideIntoDeck,
     bagAtLeast: stepBagAtLeast,
     pileSpread: stepPileSpread,
@@ -2104,7 +2105,50 @@ MKH.tablestate = (function () {
     if (place.revealed) {
       place.clues = clueCount(table, MKH.data.card(place.code) || {});
       log(table, '장소 「' + nameOf(place.code) + '」을(를) 공개했어요. 단서 ' + place.clues + '.');
+      revealEffects(table, place);
     }
+  }
+
+  /* 장소의 「공개하면: …」 줄(커튼콜 로비 · 무대 뒤편의 출입구 놓기)을 한다. 모르는 꼴이 하나라도 있으면 하지 않고 알린다. 처음 공개할 때 한 번만. */
+  function revealEffects(table, place) {
+    const steps = MKH.auto.onReveal(place.code);
+    if (!steps.length || place.revealDone || !autoOn(table)) {
+      return;
+    }
+    const unknown = steps.filter((step) => step.kind !== 'step');
+    if (unknown.length) {
+      log(table, '알림 — 「' + nameOf(place.code) + '」 공개 효과에 모르는 구문이 있어 손으로 해 주세요: ' + unknown[0].line);
+      return;
+    }
+    place.revealDone = true;
+    steps.forEach((step) => SETUP_STEPS[step.op](table, step));
+    settleBoard(table);
+    autoLog(table, '「' + nameOf(place.code) + '」 공개 — ' + steps.map((step) => step.line.replace(/^세팅: /, '')).join(' · ') + '.');
+  }
+
+  /* 더미에서 n장을 그 장소 옆 빈 칸(위 · 아래 · 바깥쪽 옆 · 안쪽 옆 차례)에 공개 전 면으로 놓는다. 빈 칸이 모자라면 남은 카드는 더미에 둔다. */
+  function stepPileNear(table, step) {
+    const place = table.places.find((item) => item.code === step.code) || table.places.find((item) => sameLocation(item.code, step.code));
+    if (!place) {
+      return;
+    }
+    const pile = pileOf(table, step.name);
+    const taken = new Set(table.places.map((item) => item.row + ',' + item.col));
+    const middle = table.places.reduce((sum, item) => sum + item.col, 0) / table.places.length;
+    const outward = place.col < middle ? -1 : 1;
+    const cells = [
+      [place.row - 1, place.col],
+      [place.row + 1, place.col],
+      [place.row, place.col + outward],
+      [place.row, place.col - outward],
+    ].filter(([row, col]) => !taken.has(row + ',' + col));
+    cells.slice(0, step.count).forEach(([row, col]) => {
+      const code = pile.shift();
+      if (code) {
+        table.places.push(newPlace(table, code, row, col));
+        log(table, '장소 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」 옆에 놓았어요.');
+      }
+    });
   }
 
   function removePlace(table, place) {
