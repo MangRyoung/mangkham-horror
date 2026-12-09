@@ -228,9 +228,10 @@ MKH.cardedit = (function () {
     const back = BACK[card.type_code]
       ? `<div class="note"><span>${BACK[card.type_code]}</span>${MKH.richtext.html('data-cf="back_text"', card.back_text, BACK[card.type_code])}</div>`
       : '';
-    const flavor = isPlayerCard(card)
-      ? `<label class="note"><span>읽을거리 <span class="hint">분위기 글 — 카드 아래쪽에 기울여 적혀요</span></span><textarea data-cf="flavor" rows="2">${escape(card.flavor || '')}</textarea></label>`
-      : '';
+    const flavor =
+      isPlayerCard(card) || MKH.cardart.templateOf(card)
+        ? `<label class="note"><span>읽을거리 <span class="hint">분위기 글 — 카드 아래쪽에 기울여 적혀요</span></span><textarea data-cf="flavor" rows="2">${escape(card.flavor || '')}</textarea></label>`
+        : '';
     return (
       `<div class="note"><span>${TEXT_LABEL[card.type_code] || '효과'}</span>` +
       `${MKH.richtext.html('data-cf="text"', card.text, '카드 글')}</div>` +

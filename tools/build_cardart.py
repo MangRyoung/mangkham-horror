@@ -1,6 +1,6 @@
 """커스텀 카드 제작기의 카드 틀 자료를 만든다: data/cardart.json + img/cardart/*.webp
 
-쓰기: python -I tools/build_cardart.py <ArkhamCardEditor 의 templates 폴더>
+쓰기: python -I tools/build_cardart.py <ArkhamCardEditor 의 templates 폴더> <「캠페인 제작 관련」 PSD 폴더>
 
 12-09 14:22 망령 「이거 참고해서 잘~ 다듬어가지고 커스텀 카드 제작기 기능도 추가해둬」: 망령 님이 준 카드 편집기(ArkhamCardEditor)의
 종류별 template.json(PSD 레이어 나무)과 틀 그림(_assets)을 읽어, 화면(js/cardart.js)이 쓰는 꼴로 옮긴다.
@@ -8,6 +8,10 @@
  - 레이어 이름(한국어)은 표 NAMES 로 카드 자료의 열쇠(faction_code · skill · 슬롯 글)로 바꾼다.
  - 글 레이어는 자리(bbox) · 크기 · 맞춤만 옮긴다. 글꼴 파일은 옮기지 않는다(상용 글꼴 — 화면은 공개 글꼴로 그린다).
 조사자 틀 · 약점 적 틀은 아직 옮기지 않는다(TYPES 에 줄을 더하면 된다).
+
+12-09 15:53 망령 「자」(조우 카드 틀 PSD — 적 · 음모 · 장소 · 주요사건 · 주요목적): 시나리오 카드의 틀은 PSD 를 바로 읽는다(표 PSD_TYPES, psd-tools 가 있어야 한다).
+ - 틀 그림은 「틀」 묶음의 세트 아이콘 없는 것 하나, 피해 · 공포 점은 그림으로, 수치(전투 · 체력 · 장막 …)는 자리만 옮겨 화면이 글자로 그린다.
+ - 글 자리는 PSD 의 글 레이어에서(크기 · 맞춤), 효과 글이 흐르는 네모(body)와 일러스트 창(화면의 ART_BOX)은 틀 그림을 보고 손으로 적었다.
 """
 
 import hashlib
@@ -143,13 +147,124 @@ def read_template(folder, images):
     return {"canvas": [canvas["width"], canvas["height"]], "groups": groups, "texts": texts}
 
 
+# ── 시나리오 카드 틀(PSD) ──
+# 틀 이름 → { file, frame(「틀」 묶음에서 쓸 그림들: 열쇠 → 레이어 이름), texts(글 레이어 이름 → 열쇠), numbers(수치 묶음 이름 → 열쇠),
+#            pips(점 묶음 이름 → 열쇠), body(효과 글이 흐르는 네모 [x0, y0, x1, y1]) }
+PSD_TYPES = {
+    "enemy": {
+        "file": "조우/적.psd",
+        "frame": {"plain": "아이콘 없음"},
+        "texts": {"이름": "name", "특성": "traits", "승점 표기": "victory", "일러스트": "illustrator"},
+        "numbers": {"적 전투값": "enemy_fight", "적 체력": "health", "적 회피값": "enemy_evade"},
+        "pips": {"피해값": "damage", "공포값": "horror"},
+        "body": [110, 318, 890, 640],
+    },
+    "treachery": {
+        "file": "조우/음모.psd",
+        "frame": {"plain": "아이콘 없음"},
+        "texts": {"이름": "name", "특성": "traits", "일러스트": "illustrator"},
+        "body": [103, 965, 898, 1290],
+    },
+    "location": {
+        "file": "장소/공개 장소.psd",
+        "frame": {"plain": "아이콘 없음", "plain_sub": "아이콘 없음 부제목"},
+        "texts": {"이름": "name", "보조이름": "subname", "특성": "traits", "승점 표기": "victory", "일러스트": "illustrator"},
+        "numbers": {"장소 장막값": "shroud", "장소 단서값": "clues"},
+        "body": [60, 852, 945, 1165],
+    },
+    "agenda": {
+        "file": "주요사건, 목적/주요사건_앞면.psd",
+        "frame": {"plain": "아이콘 없음"},
+        "texts": {"이름": "name", "주요사건": "kind", "주요사건 번호": "stage", "일러스트": "illustrator"},
+        "numbers": {"파멸 한계값": "doom"},
+        "body": [668, 262, 1372, 800],
+    },
+    "act": {
+        "file": "주요사건, 목적/주요목적_앞면.psd",
+        "frame": {"plain": "아이콘 없음"},
+        "texts": {"이름": "name", "주요목적": "kind", "주요목적 번호": "stage", "일러스트": "illustrator"},
+        "numbers": {"단서 요구수량": "clues"},
+        "body": [22, 262, 728, 800],
+    },
+}
+ALIGNS = {0: "left", 1: "right", 2: "center"}
+BODY_SIZE = 33
+
+
+def psd_layers(node):
+    """PSD 의 모든 레이어를 이름으로 찾기 쉽게 차례로(묶음 포함)."""
+    for layer in node:
+        yield layer
+        if layer.is_group():
+            yield from psd_layers(layer)
+
+
+def psd_text_spot(layer):
+    """글 레이어의 자리 · 크기 · 맞춤(틀 자료의 글 자리와 같은 꼴)."""
+    run = layer.engine_dict["StyleRun"]["RunArray"][0]["StyleSheet"]["StyleSheetData"]
+    paragraph = layer.engine_dict["ParagraphRun"]["RunArray"][0]["ParagraphSheet"]["Properties"]
+    scale = abs(layer.transform[3]) or 1
+    return {
+        "box": list(layer.bbox),
+        "size": round(float(run.get("FontSize", 30)) * scale),
+        "align": ALIGNS.get(int(paragraph.get("Justification", 0)), "left"),
+    }
+
+
+class LayerImages(Images):
+    """PSD 레이어 그림을 임시 PNG 로 꺼내 Images 와 같은 길로 적는다."""
+
+    def __init__(self, shared, scratch):
+        self.shared = shared
+        self.scratch = scratch
+        self.count = 0
+
+    def put_layer(self, layer):
+        self.count += 1
+        path = self.scratch / f"layer{self.count}.png"
+        layer.topil().save(path)
+        return self.shared.put(path, layer.left, layer.top)
+
+
+def read_psd(spec, folder, images):
+    from psd_tools import PSDImage
+
+    psd = PSDImage.open(folder / spec["file"])
+    layers = list(psd_layers(psd))
+    groups = {}
+    frame = next(layer for layer in psd if layer.name == "틀")
+    for key, name in spec["frame"].items():
+        groups.setdefault("frame", {})[key] = images.put_layer(next(layer for layer in frame if layer.name == name))
+    for name, key in spec.get("pips", {}).items():
+        group = next(layer for layer in psd if layer.name == name)
+        for pip in group:
+            groups.setdefault(key, {})[pip.name.strip()] = images.put_layer(pip)
+    texts = {}
+    for layer in layers:
+        if layer.kind == "type" and layer.name in spec["texts"] and spec["texts"][layer.name] not in texts:
+            texts[spec["texts"][layer.name]] = psd_text_spot(layer)
+    numbers = {key: list(next(layer for layer in psd if layer.name == name).bbox) for name, key in spec.get("numbers", {}).items()}
+    return {"canvas": list(psd.size), "groups": groups, "texts": texts, "numbers": numbers, "body": {"box": spec["body"], "size": BODY_SIZE}}
+
+
+def read_psd_types(folder, images):
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as scratch:
+        layer_images = LayerImages(images, Path(scratch))
+        return {name: read_psd(spec, folder, layer_images) for name, spec in PSD_TYPES.items()}
+
+
 def main():
+    if len(sys.argv) < 3:
+        sys.exit("쓰기: python -I tools/build_cardart.py <templates 폴더> <「캠페인 제작 관련」 PSD 폴더> — 둘 다 있어야 틀이 빠지지 않는다.")
     templates = Path(sys.argv[1])
     OUT_IMAGES.mkdir(parents=True, exist_ok=True)
     for old in OUT_IMAGES.glob("*.webp"):
         old.unlink()
     images = Images()
     types = {name: read_template(templates / folder, images) for folder, name in TYPES.items()}
+    types.update(read_psd_types(Path(sys.argv[2]), images))
     OUT_JSON.write_text(json.dumps({"scale": SCALE, "types": types}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     total = sum(path.stat().st_size for path in OUT_IMAGES.glob("*.webp"))
     print(f"{len(types)} 틀 · 그림 {len(list(OUT_IMAGES.glob('*.webp')))}장 {total // 1024} KB · {OUT_JSON.stat().st_size // 1024} KB")

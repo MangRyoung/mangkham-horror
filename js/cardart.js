@@ -1,7 +1,9 @@
 /* 커스텀 카드를 카드 틀 그림 위에 그린다(canvas). 편집 칸은 js/cardedit.js, 이 조각은 그리기만 한다.
    12-09 14:22 망령 「이거 참고해서 잘~ 다듬어가지고 커스텀 카드 제작기 기능도 추가해둬」: 망령 님이 준 카드 편집기(ArkhamCardEditor)의 틀을
    tools/build_cardart.py 가 data/cardart.json(자리) + img/cardart/(틀 그림)으로 옮겨 두었다. 좌표는 모두 원본(폭 1000) 기준이고 그릴 때 줄인다.
-   틀이 있는 종류: 자산 · 이벤트 · 능력 + 약점 자산 · 이벤트 · 능력 · 음모(표 TEMPLATES). 그 밖의 종류(적 · 장소 · 조사자 …)는 글 카드로만 보인다.
+   틀이 있는 종류: 자산 · 이벤트 · 능력 + 약점 자산 · 이벤트 · 능력 · 음모(표 TEMPLATES). 그 밖의 종류(조사자 · 이야기 · 열쇠 …)는 글 카드로만 보인다.
+   12-09 15:53 망령 「자」(조우 카드 틀 PSD): 시나리오 카드 — 적 · 음모 · 장소 · 주요사건 · 주요목적 — 도 틀에 그린다. 이 틀들은 직업 색이 없고(틀 그림 `plain`),
+   수치는 그림이 아니라 글자로 그리며(틀 자료의 numbers), 효과 글은 틀 자료의 body 네모에 흘린다. 주요사건 · 주요목적은 가로 카드(1400 × 1000)다.
    글꼴: 원본 편집기의 한양 · 산돌 글꼴은 상용이라 싣지 않는다 — 공개 글꼴(표 FONTS, 구글 글꼴)로 그리고 기호는 저장소의 ArkhamIcons 글꼴로 그린다. */
 MKH.cardart = (function () {
   const UNIT = 1000;
@@ -10,7 +12,11 @@ MKH.cardart = (function () {
     asset: ['asset', 'weak_asset'],
     event: ['event', 'weak_event'],
     skill: ['skill', 'weak_skill'],
-    treachery: [null, 'weak_treachery'],
+    treachery: ['treachery', 'weak_treachery'],
+    enemy: ['enemy', 'enemy'],
+    location: ['location', 'location'],
+    agenda: ['agenda', 'agenda'],
+    act: ['act', 'act'],
   };
   const WEAK_OWNERS = { basicweakness: 'basic', weakness: 'weak' };
   /* 일러스트가 들어갈 자리(틀의 뚫린 창을 넉넉히 덮는 네모): [x0, y0, x1, y1]. 틀 그림 밑에 깔린다. */
@@ -22,7 +28,18 @@ MKH.cardart = (function () {
     skill: [120, 40, 1000, 940],
     weak_skill: [120, 40, 1000, 990],
     weak_treachery: [0, 0, 1000, 800],
+    treachery: [0, 0, 1000, 830],
+    enemy: [0, 700, 1000, 1400],
+    location: [0, 90, 1000, 800],
+    agenda: [0, 0, 660, 1000],
+    act: [760, 0, 1400, 1000],
   };
+  /* 효과 글 네모(body)에서 읽을거리가 효과 글보다 먼저 오는 틀(주요사건 · 주요목적 앞면). */
+  const FLAVOR_FIRST = ['agenda', 'act'];
+  /* 틀의 종류 이름표 글: 주요사건 · 주요목적은 「주요사건 1a」처럼 단계와 같이 적는다. */
+  const KIND_WORDS = { agenda: '주요사건', act: '주요목적' };
+  /* 글자로 그리는 수치: 틀 자료의 numbers 열쇠 = 카드의 칸 이름. 없으면 「–」, −2 는 「X」. */
+  const NUMBER_X = -2;
   const FONT_SHEET = 'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Song+Myung&display=swap';
   const FONTS = { name: '"Song Myung", "Noto Serif KR", serif', body: '"Noto Serif KR", "Song Myung", serif', icon: 'ArkhamIcons' };
   const FONT_WAIT = 2500;
@@ -34,6 +51,7 @@ MKH.cardart = (function () {
   const MAX_STAT = 15;
   const MAX_COST = 19;
   const MAX_LEVEL = 5;
+  const MAX_PIPS = 5;
   let db = null;
   let fontsAsked = null;
   const pictures = new Map();
@@ -57,8 +75,13 @@ MKH.cardart = (function () {
 
   /* 틀(부제 띠가 있는 틀)이 없는 종류는 부제 없는 틀로. */
   function frameKeys(card, group) {
-    const owner = ownerOf(card);
+    const owner = group[ownerOf(card)] ? ownerOf(card) : 'plain';
     return [card.subname && group[owner + '_sub'] ? owner + '_sub' : owner];
+  }
+
+  /* 적의 피해 · 공포 점: 값만큼(1 ~ 5). */
+  function pipKeys(field) {
+    return (card) => Array.from({ length: Math.min(MAX_PIPS, card[field] || 0) }, (unused, at) => String(at + 1));
   }
 
   /* 0레벨은 레벨 점 자리를 덮는 딱지 하나(직업별 딱지가 있으면 그것), 1 ~ 5레벨은 점을 그만큼. */
@@ -102,6 +125,8 @@ MKH.cardart = (function () {
     ['slot2', slotKey(1)],
     ['health', statKeys('health')],
     ['sanity', statKeys('sanity')],
+    ['damage', pipKeys('enemy_damage')],
+    ['horror', pipKeys('enemy_horror')],
   ];
 
   function placements(card, template) {
@@ -298,16 +323,86 @@ MKH.cardart = (function () {
     drawLayout(context, flavor, left + width * 0.07, bottom - flavor.height, width * 0.86, true);
   }
 
+  function drawIllustrator(context, card, texts) {
+    if (card.illustrator && texts.illustrator) {
+      context.fillStyle = '#fff';
+      drawLine(context, 'Illus. ' + card.illustrator, texts.illustrator, FONTS.body, false, false, 420);
+    }
+  }
+
   function drawTexts(context, card, texts) {
     context.fillStyle = '#000';
     drawLine(context, MKH.text.plainName(card.name), texts.name, FONTS.name, false, false, nameWidth(texts.name));
     drawLine(context, card.subname, texts.subname, FONTS.body, true, false, 520);
     drawLine(context, card.traits, texts.traits, FONTS.body, true, true, 700);
     drawBody(context, card, texts);
-    if (card.illustrator && texts.illustrator) {
-      context.fillStyle = '#fff';
-      drawLine(context, 'Illus. ' + card.illustrator, texts.illustrator, FONTS.body, false, false, 420);
+    drawIllustrator(context, card, texts);
+  }
+
+  /* ── 시나리오 카드(틀 자료에 body 가 있는 틀) ── */
+  const centered = (spot) => spot && Object.assign({}, spot, { align: 'center' });
+  const flavorMarkup = (card) => (card.flavor ? '<i>' + card.flavor.replace(/\n/g, '</i>\n<i>') + '</i>' : '');
+
+  /* 효과 글과 읽을거리를 body 네모에: 보통은 효과 글 위 · 읽을거리 맨 아래, FLAVOR_FIRST 틀은 읽을거리 위 · 효과 글 바로 아래. 넘치면 글자를 줄인다. */
+  function drawBox(context, card, body, flavorFirst) {
+    const [left, top, right, bottom] = body.box;
+    const width = right - left;
+    const fit = (size) => ({
+      text: layout(context, card.text, size, width),
+      flavor: layout(context, flavorMarkup(card), Math.round(size * 0.82), width * 0.9),
+      gap: size * 0.6,
+    });
+    let size = body.size;
+    let laid = fit(size);
+    while (size > MIN_TEXT && laid.text.height + (laid.flavor.height ? laid.flavor.height + laid.gap : 0) > bottom - top) {
+      size -= 1;
+      laid = fit(size);
     }
+    if (flavorFirst) {
+      drawLayout(context, laid.flavor, left + width * 0.05, top, width * 0.9, false);
+      drawLayout(context, laid.text, left, top + (laid.flavor.height ? laid.flavor.height + laid.gap : 0), width, false);
+    } else {
+      drawLayout(context, laid.text, left, top, width, false);
+      drawLayout(context, laid.flavor, left + width * 0.05, bottom - laid.flavor.height, width * 0.9, true);
+    }
+  }
+
+  /* 수치 하나: 네모 가운데에 흰 글자 + 검은 테. */
+  function drawNumber(context, value, box) {
+    const [left, top, right, bottom] = box;
+    const text = value == null ? '–' : value === NUMBER_X ? 'X' : String(value);
+    context.font = fontOf(Math.round((bottom - top) * 1.05), true, false, FONTS.name);
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.lineJoin = 'round';
+    context.lineWidth = 9;
+    context.strokeStyle = '#1b1b1b';
+    context.strokeText(text, (left + right) / 2, (top + bottom) / 2 + 2);
+    context.fillStyle = '#fff';
+    context.fillText(text, (left + right) / 2, (top + bottom) / 2 + 2);
+  }
+
+  /* 주요사건 · 주요목적의 「주요사건 1a」: 종류 글과 단계 글 자리를 합친 가운데에. */
+  function drawKind(context, card, texts) {
+    if (!texts.kind || !KIND_WORDS[card.type_code]) {
+      return;
+    }
+    const box = [texts.kind.box[0], texts.kind.box[1], texts.stage.box[2], texts.kind.box[3]];
+    const label = KIND_WORDS[card.type_code] + ' ' + (card.stage || 1) + 'a';
+    drawLine(context, label, { box, size: texts.kind.size, align: 'center' }, FONTS.body, true, false, 400);
+  }
+
+  function drawScenarioTexts(context, card, template, name) {
+    const texts = template.texts;
+    context.fillStyle = '#000';
+    drawLine(context, MKH.text.plainName(card.name), centered(texts.name), FONTS.name, false, false, 560);
+    drawLine(context, card.subname, centered(texts.subname), FONTS.body, true, false, 520);
+    drawLine(context, card.traits, centered(texts.traits), FONTS.body, true, true, 700);
+    drawKind(context, card, texts);
+    drawBox(context, card, template.body, FLAVOR_FIRST.includes(name));
+    drawLine(context, card.victory ? '승점 ' + card.victory + '점.' : '', centered(texts.victory), FONTS.body, true, false, 300);
+    Object.entries(template.numbers).forEach(([field, box]) => drawNumber(context, card[field], box));
+    drawIllustrator(context, card, texts);
   }
 
   /* 일러스트를 창에 꽉 차게 깔고(cover), 맞춘 값(card.artFit { x, y, zoom })만큼 키우고 민다. x · y 는 −1 ~ 1(남는 만큼의 비율). */
@@ -350,19 +445,40 @@ MKH.cardart = (function () {
       drawArt(context, art, ART_BOX[name], card.artFit);
     }
     placed.forEach(([, x, y, width, height], at) => frames[at] && context.drawImage(frames[at], x, y, width, height));
-    drawTexts(context, card, template.texts);
+    if (template.body) {
+      drawScenarioTexts(context, card, template, name);
+    } else {
+      drawTexts(context, card, template.texts);
+    }
     return true;
   }
 
+  /* 가로 틀(주요사건 · 주요목적)인가. */
+  function isWide(card) {
+    return ['agenda', 'act'].includes(card.type_code);
+  }
+
+  /* 가로 카드를 세로 칸에 눕힌 그림으로(시계 방향 90°) — 공식 카드 그림 시트와 같은 모양이라 화면이 같은 식으로 돌려 세운다. */
+  function laidDown(canvas) {
+    const turned = document.createElement('canvas');
+    turned.width = canvas.height;
+    turned.height = canvas.width;
+    const context = turned.getContext('2d');
+    context.translate(turned.width, 0);
+    context.rotate(Math.PI / 2);
+    context.drawImage(canvas, 0, 0);
+    return turned;
+  }
+
   /* 카드 그림을 주소 글로: width 폭, type 'image/png' · 'image/webp'. 못 그리면(틀 없음 · 올려 둔 일러스트를 꺼낼 수 없음) 빈 글. */
-  async function dataUrl(card, width, type) {
+  async function dataUrl(card, width, type, options = {}) {
     const canvas = document.createElement('canvas');
-    canvas.width = width;
+    canvas.width = options.laid && isWide(card) ? Math.round(width * 1.4) : width;
     if (!(await paint(canvas, card))) {
       return '';
     }
     try {
-      return canvas.toDataURL(type, 0.86);
+      return (options.laid && isWide(card) ? laidDown(canvas) : canvas).toDataURL(type, 0.86);
     } catch (error) {
       return '';
     }
@@ -406,7 +522,7 @@ MKH.cardart = (function () {
     }
     const entry = { stamp, url: '' };
     faces.set(card.code, entry);
-    dataUrl(card, FACE_WIDTH, 'image/webp')
+    dataUrl(card, FACE_WIDTH, 'image/webp', { laid: true })
       .then((url) => {
         entry.url = url;
         if (url && faces.get(card.code) === entry) {
@@ -417,5 +533,5 @@ MKH.cardart = (function () {
     return '';
   }
 
-  return { templateOf, paint, dataUrl, face, faceStyle };
+  return { templateOf, paint, dataUrl, face, faceStyle, isWide };
 })();
