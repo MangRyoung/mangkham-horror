@@ -550,11 +550,12 @@ def keyword_lines(card, text):
 
 
 def whole_text_line(card, text, kind, head, table):
-    """카드 글 전체가 표의 문장으로만 되어 있을 때 한 줄로."""
+    """카드 글 전체가 표의 문장으로만 되어 있을 때 한 줄로. 괄호 안의 조건(「(+2 damage instead if …)」)은 떼고 기본 값만 읽는다 — 뗐으면 둘째 값이 참."""
     if card.get('type_code') != kind or card.get('subtype_code'):
-        return []
-    parts = read_sentences([part for line in text.split('\n') for part in sentences(line)], table)
-    return [head + '; '.join(parts)] if parts else []
+        return [], False
+    plain = PARENS.sub('', text)
+    parts = read_sentences([part for line in plain.split('\n') for part in sentences(line)], table)
+    return ([head + '; '.join(parts)], plain != text) if parts else ([], False)
 
 
 def lines_from_text(card):
@@ -569,8 +570,10 @@ def lines_from_text(card):
             out.append(made[0])
             conditional = conditional or made[1]
     out += keyword_lines(card, text)
-    out += whole_text_line(card, text, 'skill', '올리면: ', COMMIT_SENTENCES)
-    out += whole_text_line(card, text, 'event', '내면: ', PLAY_SENTENCES)
+    for kind, head, table in (('skill', '올리면: ', COMMIT_SENTENCES), ('event', '내면: ', PLAY_SENTENCES)):
+        made, loose = whole_text_line(card, text, kind, head, table)
+        out += made
+        conditional = conditional or loose
     if card.get('type_code') == 'treachery':
         reveal = reveal_line(text)
         if reveal:
