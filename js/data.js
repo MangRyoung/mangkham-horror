@@ -2,8 +2,36 @@
 MKH.data = (function () {
   const state = { meta: null, player: [], encounter: null, sced: null, byCode: new Map(), tabooOn: false, traits: null };
 
+  /* 12-09 망령 「탁자는 매번 접속할 때마다 자료를 불러오는 중이 뜨는데 꼭 그래야 돼?」: 자료 파일(7MB 남짓)은 판 번호가 같으면 바뀌지 않는다 —
+     이 브라우저의 보관함(Cache Storage)에 판 번호가 붙은 주소로 넣어 두고, 있으면 서버에 묻지 않고 그것을 쓴다. 판이 바뀌면 옛 판 것은 지운다. */
+  const DATA_CACHE = 'mkh-data';
+
+  async function cachedResponse(url) {
+    const cache = await caches.open(DATA_CACHE);
+    const kept = await cache.match(url);
+    if (kept) {
+      return kept;
+    }
+    const response = await fetch(url);
+    if (response.ok) {
+      await cache.put(url, response.clone());
+      dropOldData(cache);
+    }
+    return response;
+  }
+
+  /* 지금 판 번호가 아닌 자료는 보관함에서 지운다. */
+  async function dropOldData(cache) {
+    const mark = 'v=' + MKH.config.version;
+    const requests = await cache.keys();
+    requests.filter((request) => !request.url.includes(mark)).forEach((request) => cache.delete(request));
+  }
+
+  /* 자료 파일 하나(data/<name>.json). 보관함을 못 쓰는 곳(사생활 보호 창 등)에서는 그냥 받는다. */
   async function fetchJson(name) {
-    const response = await fetch(MKH.config.dataUrl(name));
+    const url = MKH.config.dataUrl(name);
+    const useCache = Boolean(window.caches && MKH.config.version);
+    const response = await (useCache ? cachedResponse(url).catch(() => fetch(url)) : fetch(url));
     if (!response.ok) {
       throw new Error(name + ' 을(를) 불러오지 못했어요.');
     }
@@ -138,6 +166,7 @@ MKH.data = (function () {
 
   return {
     state,
+    fetchJson,
     loadBase,
     loadEncounter,
     loadSced,

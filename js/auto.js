@@ -234,10 +234,7 @@ MKH.auto = (function () {
   }
 
   async function load() {
-    const response = await fetch(MKH.config.dataUrl('auto'));
-    if (response.ok) {
-      db = await response.json();
-    }
+    db = await MKH.data.fetchJson('auto').catch(() => db);
   }
 
   function parsePlain(line) {

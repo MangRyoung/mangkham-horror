@@ -51,10 +51,12 @@ MKH.notes = (function () {
     return BASE + path + (VERSION ? '?v=' + VERSION : '');
   }
 
+  /* 스크립트는 한꺼번에 받고(async = false — 적힌 차례대로 실행된다) 다 될 때까지 기다린다. 하나씩 차례로 받으면 파일 수만큼 왕복이 쌓여 열 때마다 오래 걸렸다(12-09). */
   function loadScript(path) {
     return new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = versioned(path);
+      script.async = false;
       script.onload = resolve;
       script.onerror = () => reject(new Error(path + ' 을(를) 불러오지 못했어요.'));
       document.head.appendChild(script);
@@ -98,9 +100,7 @@ MKH.notes = (function () {
   }
 
   async function boot() {
-    for (const path of SCRIPTS) {
-      await loadScript(path);
-    }
+    await Promise.all(SCRIPTS.map(loadScript));
     MKH.dom.mount(shadow);
     await Promise.all([MKH.data.loadBase(), MKH.store.load(), MKH.auto.load(), MKH.logsheet.load()]);
     Object.values(VIEWS).forEach(([, moduleName]) => MKH[moduleName].init());

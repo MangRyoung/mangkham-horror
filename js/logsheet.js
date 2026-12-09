@@ -12,8 +12,7 @@ MKH.logsheet = (function () {
 
   async function load() {
     if (!logs) {
-      const response = await fetch(MKH.config.dataUrl('logs'));
-      logs = response.ok ? await response.json() : [];
+      logs = await MKH.data.fetchJson('logs').catch(() => []);
     }
     return logs;
   }
