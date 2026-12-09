@@ -841,7 +841,7 @@ MKH.tableview = (function () {
        (12-09 09:59 망령 「스탠딩은 여전히 안 뜨는데」 — 제 창에서는 같은 줄로 떴다. 꺼져 있었는지는 확인 못 함). */
     const offNote = MKH.host.sayOn()
       ? ''
-      : '<div class="moodrow"><button class="mood sayoff" data-do="sayToggle">스탠딩 · 말풍선 대사창이 이 브라우저에서 꺼져 있어요 — 눌러서 켜기</button></div>';
+      : '<div class="moodrow"><button class="mood sayoff" data-do="sayToggle">스탠딩 · 말풍선 대사창이 이 방에서 꺼져 있어요 — 눌러서 켜기</button></div>';
     return `<div class="moodbar">${offNote}${standRow}<div class="moodrow emotes"><small>감정</small>${emoteButtons.join('')}</div></div>`;
   }
 
