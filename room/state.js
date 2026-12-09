@@ -1112,9 +1112,15 @@ MKH.tablestate = (function () {
   }
 
   function effectAttachHere(table, seat, item) {
-    if (item.shown !== undefined && placeOf(table, seat.at)) {
-      shownTo(table, item.shown, 'place', seat.at);
+    const place = placeOf(table, seat.at);
+    if (item.shown === undefined || !place) {
+      return;
     }
+    if ((place.attach || []).some((other) => (other.code || other) === item.code)) {
+      log(table, '알림 — 「' + nameOf(place.code) + '」에 「' + nameOf(item.code) + '」이(가) 이미 붙어 있어요. 카드대로 처리해 주세요.');
+      return;
+    }
+    shownTo(table, item.shown, 'place', seat.at);
   }
 
   function effectDiscardSelf(table, seat, item) {
@@ -1477,25 +1483,48 @@ MKH.tablestate = (function () {
   const KEYWORD_ALOOF = '냉담';
   const KEYWORD_HUNTER = '사냥꾼';
 
-  function placeNamed(table, name) {
-    return table.places.find((place) => {
+  const KEYWORD_MASSIVE = '거대';
+
+  function placesNamed(table, name) {
+    return table.places.filter((place) => {
       const card = MKH.data.card(place.code) || {};
       return [card.name, card.name_en].includes(name);
     });
   }
 
+  /* 규칙: 준비됐고 교전하지 않은 적은 같은 장소의 조사자와 교전한다(냉담 · 거대는 아니다). 조사자가 하나면 그 조사자와, 여럿이면 prefer(뽑은 조사자)가 거기 있을 때만 —
+     아니면 먹잇감을 따져야 하므로 알리기만 한다(12-09 23:52 망령 「좀 확실한 것만」). */
+  function engageIfAlone(table, enemy, prefer) {
+    const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => MKH.auto.hasKeyword(enemy.code, word));
+    if (skip || enemy.exhausted || table.seats[enemy.engaged] || !enemy.at) {
+      return;
+    }
+    const here = standingSeats(table).filter((seat) => seat.at === enemy.at);
+    const target = here.length === 1 ? here[0] : here.find((seat) => seat === prefer);
+    if (target) {
+      enemy.engaged = target.id;
+      log(table, '「' + nameOf(enemy.code) + '」이(가) ' + target.name + '와(과) 교전해요.');
+    } else if (here.length) {
+      log(table, '알림 — 「' + nameOf(enemy.code) + '」이(가) 조사자 여럿과 같은 장소에 있어요. 먹잇감을 보고 교전할 조사자를 정해 주세요.');
+    }
+  }
+
+  function engageAt(table, placeUid) {
+    table.enemies.filter((enemy) => enemy.at === placeUid).forEach((enemy) => engageIfAlone(table, enemy, null));
+  }
+
   function drawnEnemy(table, code, seat) {
     const spawn = MKH.auto.spawnPlace(code);
-    const place = spawn ? placeNamed(table, spawn) : null;
-    const at = place ? place.uid : seat ? seat.at : '';
-    const aloof = MKH.auto.hasKeyword(code, KEYWORD_ALOOF);
-    const here = seat && seat.at === at;
+    const found = spawn ? placesNamed(table, spawn) : [];
+    const place = found.length === 1 ? found[0] : null;
+    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place ? place.uid : seat ? seat.at : '', engaged: '' };
     if (place) {
       log(table, '「' + nameOf(code) + '」 — 「' + nameOf(place.code) + '」에 출현했어요.');
     } else if (spawn) {
-      log(table, '알림 — 「' + nameOf(code) + '」의 출현 장소 「' + spawn + '」이(가) 판에 없어요. 카드대로 옮겨 주세요.');
+      log(table, '알림 — 「' + nameOf(code) + '」의 출현 장소 「' + spawn + '」을(를) 판에서 정하지 못했어요. 카드대로 옮겨 주세요.');
     }
-    return { uid: nextUid(table), code, damage: 0, exhausted: false, at, engaged: seat && here && !aloof ? seat.id : '' };
+    engageIfAlone(table, enemy, seat);
+    return enemy;
   }
 
   /* 장소에서 한 걸음에 갈 수 있는 장소들(지금 보이는 면의 연결 기호로). 연결 자료가 없으면 빈 배열. */
@@ -1512,15 +1541,15 @@ MKH.tablestate = (function () {
     });
   }
 
-  /* 조사자가 있는 가장 가까운 장소로 가는 첫 걸음(너비 우선). 갈 길이 없으면 null. */
-  function stepToward(table, from, goals) {
+  /* 조사자가 있는 가장 가까운 장소로 가는 첫 걸음들(너비 우선 — 같은 거리의 길이 여럿이면 여럿). 갈 길이 없으면 빈 배열. */
+  function stepsToward(table, from, goals) {
     const seen = new Set([from.uid]);
     let frontier = neighbors(table, from).map((place) => [place, place]);
     while (frontier.length) {
       frontier.forEach(([place]) => seen.add(place.uid));
-      const hit = frontier.find(([place]) => goals.includes(place.uid));
-      if (hit) {
-        return hit[1];
+      const hits = frontier.filter(([place]) => goals.includes(place.uid)).map(([, first]) => first);
+      if (hits.length) {
+        return Array.from(new Set(hits));
       }
       frontier = frontier.flatMap(([place, first]) =>
         neighbors(table, place)
@@ -1528,10 +1557,26 @@ MKH.tablestate = (function () {
           .map((next) => [next, first]),
       );
     }
-    return null;
+    return [];
   }
 
-  /* 적 단계의 사냥꾼 이동: 준비됐고 교전하지 않은 사냥꾼이 가장 가까운 조사자 쪽으로 한 걸음. 조사자가 있는 장소에 닿으면 교전(여럿이면 첫 조사자 — 먹잇감은 손으로 바꾼다). */
+  /* 적 단계의 사냥꾼 이동: 준비됐고 교전하지 않은 사냥꾼이 가장 가까운 조사자 쪽으로 한 걸음. 길이 하나로 정해질 때만 옮긴다 —
+     12-09 23:52 망령 「너무 자동화 하려다가 에러나는 것도 별로니까 좀 확실한 것만」: 같은 거리의 길이 여럿이거나 길을 모르면 알리기만 한다. 닿으면 교전(engageIfAlone). */
+  function hunterMoves(table, enemy, goals) {
+    const here = placeOf(table, enemy.at);
+    if (!here || goals.includes(enemy.at)) {
+      return;
+    }
+    const steps = stepsToward(table, here, goals);
+    if (steps.length !== 1) {
+      const why = steps.length ? '갈 수 있는 길이 여럿이에요' : '조사자에게 가는 길을 찾지 못했어요';
+      log(table, '알림 — 사냥꾼 「' + nameOf(enemy.code) + '」: ' + why + '. 손으로 옮겨 주세요.');
+      return;
+    }
+    enemy.at = steps[0].uid;
+    log(table, '사냥꾼 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(steps[0].code) + '」(으)로 이동했어요.');
+  }
+
   function huntersMove(table) {
     const goals = standingSeats(table)
       .map((seat) => seat.at)
@@ -1539,23 +1584,8 @@ MKH.tablestate = (function () {
     table.enemies
       .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && MKH.auto.hasKeyword(enemy.code, KEYWORD_HUNTER))
       .forEach((enemy) => {
-        const here = placeOf(table, enemy.at);
-        const step = goals.includes(enemy.at) ? here : here && stepToward(table, here, goals);
-        if (!step) {
-          return;
-        }
-        if (step !== here) {
-          enemy.at = step.uid;
-          log(table, '사냥꾼 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(step.code) + '」(으)로 이동했어요.');
-        }
-        const prey = standingSeats(table).filter((seat) => seat.at === enemy.at);
-        if (prey.length && !MKH.auto.hasKeyword(enemy.code, KEYWORD_ALOOF)) {
-          enemy.engaged = prey[0].id;
-          log(
-            table,
-            '「' + nameOf(enemy.code) + '」이(가) ' + prey[0].name + '와(과) 교전해요' + (prey.length > 1 ? '(먹잇감이 다르면 바꿔 주세요).' : '.'),
-          );
-        }
+        hunterMoves(table, enemy, goals);
+        engageIfAlone(table, enemy, null);
       });
   }
 
@@ -1755,6 +1785,7 @@ MKH.tablestate = (function () {
     if (from && from !== placeUid) {
       enterEffects(table, seat, place);
     }
+    engageAt(table, placeUid);
   }
 
   /* 기록에는 구문 줄의 일 부분을 그대로 적는다(「들어오면: 공포 +1」 → 「공포 +1」). */
@@ -1962,14 +1993,18 @@ MKH.tablestate = (function () {
     } else {
       table.test.committed.push(handIndex);
     }
-    const seat = table.seats[table.test.seat];
-    const extra = commitExtra(seat.hand[handIndex], table.test.kind);
-    table.test.amount = Math.max(1, (table.test.amount || 1) + (index >= 0 ? -extra : extra));
   }
 
-  /* 12-09 23:45 망령 「더 공통 자동화」: 판정에 올린 카드의 구문 「올리면: …」 — 추가 피해 · 추가 단서는 올릴 때 넣을 양에 더하고, 「성공하면 …」은 판정을 끝낼 때 한다. */
+  /* 12-09 23:45 망령 「더 공통 자동화」: 판정에 올린 카드의 구문 「올리면: …」 — 추가 피해 · 추가 단서는 넣을 양을 셀 때 더하고(testAmount), 「성공하면 …」은 판정을 끝낼 때 한다. */
   function commitExtra(code, kind) {
     return MKH.auto.commits(code).reduce((sum, commit) => sum + (commit.extra[kind] || 0), 0);
+  }
+
+  /* 성공했을 때 넣을 양(피해 · 단서): 손으로 정한 양(test.amount — 기본 1) + 지금 올려 둔 카드의 추가분(그 판정 종류에 맞는 것만). */
+  function testAmount(table) {
+    const test = table.test;
+    const seat = table.seats[test.seat];
+    return (test.amount || 1) + test.committed.reduce((sum, handIndex) => sum + commitExtra(seat.hand[handIndex], test.kind), 0);
   }
 
   function commitSuccessEffects(table, codes) {
@@ -2142,7 +2177,7 @@ MKH.tablestate = (function () {
     const place = placeOf(table, test.target);
     const enemy = table.enemies.find((item) => item.uid === test.target);
     /* 12-09 09:26 망령 「피해량 조절은 어떻게 해? 추가 피해가 있을 수도 있잖아」: 성공했을 때 넣을 양(test.amount — 기본 1)을 판정 띠에서 − + 로 정한다. 단서도 같은 칸을 쓴다. */
-    const amount = test.amount || 1;
+    const amount = testAmount(table);
     if (outcome === 'clue' && place && place.clues > 0) {
       const found = Math.min(amount, place.clues);
       place.clues -= found;
@@ -2323,6 +2358,7 @@ MKH.tablestate = (function () {
     PHASES,
     seatMod,
     revealShown,
+    testAmount,
     actTargets,
     pressAct,
     turnActions,

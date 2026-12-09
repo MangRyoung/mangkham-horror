@@ -484,7 +484,7 @@ MKH.tableview = (function () {
     if (!result.drawn || !result.success) {
       return shortfallButtons(table, result);
     }
-    const amount = table.test.amount || 1;
+    const amount = rules().testAmount(table);
     const offers = { investigate: ['clue', '단서 ' + amount + ' 발견'], fight: ['hit', '피해 ' + amount], evade: ['evade', '회피 처리'] };
     if (!offers[kind]) {
       return '';

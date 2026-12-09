@@ -432,7 +432,7 @@ REVEAL_SENTENCES = (
      lambda found: [TAKE_WORDS[found.group(2)] + ' +' + found.group(1)] + ([TAKE_WORDS[found.group(4)] + ' +' + found.group(3)] if found.group(3) else [])),
     (re.compile(r'^Place (\d) doom on the current agenda\.$'), lambda found: ['파멸 +' + found.group(1)]),
     (re.compile(r'^This effect can cause the current agenda to advance\.$'), lambda found: []),
-    (re.compile(r'^Put .+ into play in your threat area\.$'), lambda found: ['위협 영역에']),
+    (re.compile(r'^(?:Put .+ into play in|Add .+ to) your threat area\.$'), lambda found: ['위협 영역에']),
     (re.compile(r'^Attach to your location\.$'), lambda found: ['장소에 붙이기']),
     (re.compile(r'^(?:Limit 1 per (?:location|investigator)|Cannot be canceled)\.$'), lambda found: []),
 )
@@ -515,7 +515,7 @@ def english_text(card):
 # 12-09 23:45 망령 「더 공통 자동화 할만한 것들이 있는지 검토하고 넣어봐」: 글에서 세어 보니 많이 걸리는 꼴 — 적 · 재앙의 키워드(사냥꾼 304 · 냉담 111 · 급증 34),
 # 적의 출현 장소(이름이 적힌 것), 기술 카드의 「성공하면 …」, 한 줄짜리 사건(자원 · 카드 · 단서), 덱에서 뽑는 약점의 폭로(폭로 줄은 위에서 이미 만든다).
 KEYWORD_LINE = re.compile(r'^(?:[A-Z][a-z]+(?: \d)?\. ?)+$')
-KEYWORDS = {'Hunter': '사냥꾼', 'Aloof': '냉담', 'Surge': '급증'}
+KEYWORDS = {'Hunter': '사냥꾼', 'Aloof': '냉담', 'Surge': '급증', 'Massive': '거대'}
 SPAWN_LINE = re.compile(r'^<b>Spawn</b> - ([A-Z][^.\[]*)\.$')
 SPAWN_SKIP = re.compile(r'^(Any|Engaged|Nearest|Location|The |Farthest|Your location|Connecting|Same)')
 COMMIT_SENTENCES = (
