@@ -38,7 +38,68 @@ MKH.auto = (function () {
     [/^토큰 비우기$/, 'clearTokens', () => ({}), ['토큰 비우기', '토큰 비우기']],
     [/^조우 덱 위 (\d+)장에 섞기$/, 'intoEncounterTop', (found) => ({ count: Number(found[1]) })],
     [/^덱 밑으로$/, 'underDeck', () => ({}), ['이 카드를 덱 밑으로', '덱 밑으로']],
+    /* 12-09 23:00 망령 「폭로 … 작업해보고」: 재앙의 폭로(「폭로: …」)가 쓰는 일들. 단추에도 같이 쓴다. */
+    [/^파멸 ([+-]\d+)$/, 'doom', (found) => ({ by: Number(found[1]) }), ['주요사건 파멸', '파멸 +1']],
+    [
+      /^판정 (의지|지식|힘|민첩) (\d+|X)$/,
+      'test',
+      (found) => ({ skill: SKILL_KEYS[found[1]], difficulty: number(found[2]) }),
+      ['판정 시작(난이도)', '판정 의지 3'],
+    ],
+    [
+      /^실패하면 모자란 만큼 (피해|공포)$/,
+      'failShort',
+      (found) => ({ take: TAKE_KEYS[found[1]] }),
+      ['판정에 실패하면 모자란 만큼', '실패하면 모자란 만큼 공포'],
+    ],
+    [
+      /^실패하면 (피해|공포) \+(\d+)$/,
+      'failTake',
+      (found) => ({ take: TAKE_KEYS[found[1]], count: Number(found[2]) }),
+      ['판정에 실패하면 받기', '실패하면 피해 +1'],
+    ],
+    [/^위협 영역에$/, 'toThreat', () => ({}), ['이 카드를 위협 영역에', '위협 영역에']],
+    [/^장소에 붙이기$/, 'attachHere', () => ({}), ['이 카드를 내 장소에 부착', '장소에 붙이기']],
+    [/^이 카드 버리기$/, 'discardSelf', () => ({}), ['이 카드 버리기', '이 카드 버리기']],
   ];
+
+  /* 12-09 23:00 망령 「무기/주문 공격」 · 「능력치 상시 상승」: 구문 줄의 한국어 이름 → 탁자의 이름. */
+  const SKILL_KEYS = { 의지: 'willpower', 지식: 'intellect', 힘: 'combat', 민첩: 'agility' };
+  const STAT_KEYS = Object.assign({ 체력: 'health', 정신력: 'sanity' }, SKILL_KEYS);
+  const ACT_KINDS = { 조사: 'investigate', 전투: 'fight', 회피: 'evade' };
+  const TAKE_KEYS = { 피해: 'damage', 공포: 'horror' };
+
+  /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
+  const ACT_PARTS = [
+    [/^(조사|전투|회피)$/, (found) => ({ kind: ACT_KINDS[found[1]] })],
+    [/^능력 (의지|지식|힘|민첩)$/, (found) => ({ skill: SKILL_KEYS[found[1]] })],
+    [/^보정 ([+-]\d+)$/, (found) => ({ mod: Number(found[1]) })],
+    [/^추가 (?:피해|단서) \+(\d+)$/, (found) => ({ extra: Number(found[1]) })],
+    [/^기호면 (피해|공포) \+(\d+)$/, (found) => ({ onSymbol: { take: TAKE_KEYS[found[1]], count: Number(found[2]) } })],
+  ];
+
+  function actPart(text) {
+    for (const [pattern, build] of ACT_PARTS) {
+      const found = text.match(pattern);
+      if (found) {
+        return build(found);
+      }
+    }
+    return null;
+  }
+
+  function parseAct(label, text) {
+    const act = { label, kind: '', skill: '', mod: 0, extra: 0, onSymbol: null, effects: [] };
+    text.split('; ').forEach((part) => {
+      const known = actPart(part);
+      if (known) {
+        Object.assign(act, known);
+      } else {
+        act.effects.push(...repeated(part));
+      }
+    });
+    return act;
+  }
 
   function parseEffect(text) {
     for (const [pattern, op, build] of EFFECTS) {
@@ -90,6 +151,27 @@ MKH.auto = (function () {
       'redraw',
       (found) => ({ tokens: found[1] === '아무거나' ? null : found[1].split('|'), except: found[2] ? found[2].split('|') : [] }),
       ['뽑은 토큰 무르기', '다시 뽑기: 아무거나 제외 auto_fail'],
+    ],
+    /* 12-09 23:00 망령 「능력치 상시 상승하는 계통의 카드들은 구문 넣어서 자동화」: 플레이 영역 · 위협 영역에 있는 동안 늘 붙는 수치(「… 중」이면 그 판정에서만). */
+    [
+      /^능력치: (의지|지식|힘|민첩|체력|정신력) ([+-]\d+)(?: (조사|전투|회피) 중)?$/,
+      'stat',
+      (found) => ({ stat: STAT_KEYS[found[1]], by: Number(found[2]), during: found[3] ? ACT_KINDS[found[3]] : '' }),
+      ['늘 붙는 능력치', '능력치: 지식 +1 조사 중'],
+    ],
+    [/^행동: ([+-]\d+)$/, 'extraActions', (found) => ({ by: Number(found[1]) }), ['차례마다 행동 수', '행동: +1']],
+    /* 12-09 23:00 망령 「무기/주문 공격」: 카드의 [행동] 능력 — 누르면 비용을 치르고 그 꾸밈대로 조사 · 전투 · 회피 판정을 연다. */
+    [
+      /^행동 (.+?): (.+)$/,
+      'act',
+      (found) => ({ act: parseAct(found[1], found[2]) }),
+      ['조사 · 전투 · 회피 능력', '행동 전투 (충전): 전투; 필요 토큰 > 0; 토큰 -1; 능력 의지; 추가 피해 +1; 기호면 공포 +1'],
+    ],
+    [
+      /^폭로: (.+)$/,
+      'reveal',
+      (found) => ({ effects: parseEffects(found[1]) }),
+      ['폭로(뽑으면 바로)', '폭로: 판정 민첩 3; 실패하면 모자란 만큼 피해'],
     ],
     [
       /^단추 (.+?)( \(라운드 1회\))?: (.+)$/,
@@ -309,6 +391,10 @@ MKH.auto = (function () {
     'button',
     'note',
     'onEnter',
+    'stat',
+    'extraActions',
+    'act',
+    'reveal',
     'permanent',
     'startsInPlay',
     'startsInHand',
@@ -325,6 +411,10 @@ MKH.auto = (function () {
     button: '단추',
     note: '참고 글',
     onEnter: '들어온 뒤',
+    stat: '늘 붙는 능력치',
+    extraActions: '행동 수',
+    act: '행동 능력',
+    reveal: '폭로',
     permanent: '영구',
     startsInPlay: '시작 자리',
     startsInHand: '시작 자리',
@@ -358,14 +448,21 @@ MKH.auto = (function () {
     if (!CARD_KINDS.includes(parsed.kind)) {
       return { ok: false, note: '시나리오 구문이라 카드에서는 읽지 않아요.' };
     }
-    const unknown = (parsed.effects || []).filter((effect) => effect.op === 'unknown').map((effect) => effect.text);
+    const effects = parsed.act ? parsed.act.effects : parsed.effects || [];
+    const unknown = effects.filter((effect) => effect.op === 'unknown').map((effect) => effect.text);
     if (unknown.length) {
       return { ok: false, note: '모르는 일: ' + unknown.join(' / ') };
     }
-    return {
-      ok: true,
-      note: KIND_WORDS[parsed.kind] + (parsed.kind === 'button' ? ' 「' + parsed.label + '」 — 일 ' + parsed.effects.length + '가지' : ''),
-    };
+    if (parsed.act && !parsed.act.kind) {
+      return { ok: false, note: '조사 · 전투 · 회피 중 하나를 적어 주세요.' };
+    }
+    const named =
+      parsed.kind === 'button'
+        ? ' 「' + parsed.label + '」 — 일 ' + parsed.effects.length + '가지'
+        : parsed.act
+          ? ' 「' + parsed.act.label + '」'
+          : '';
+    return { ok: true, note: KIND_WORDS[parsed.kind] + named };
   }
 
   /* 카드(또는 시나리오 참조 카드)의 구문 줄: 기본 DB 의 것 + 커스텀 문서의 auto 칸. */
@@ -413,6 +510,28 @@ MKH.auto = (function () {
   /* 장소에 들어온 조사자에게 거는 일들(구문 「들어오면: …」). 없으면 빈 배열. */
   function onEnter(code) {
     return effects('cards', code, 'onEnter').flatMap((line) => line.effects);
+  }
+
+  /* 이 카드가 늘 붙여 주는 수치(구문 「능력치: …」). testKind 가 그 줄의 「… 중」과 같을 때만 「중」 줄도 센다. */
+  function statBonus(code, stat, testKind = '') {
+    return effects('cards', code, 'stat')
+      .filter((line) => line.stat === stat && (!line.during || line.during === testKind))
+      .reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* 차례마다 더 얻는 행동 수(구문 「행동: +1」). */
+  function extraActions(code) {
+    return effects('cards', code, 'extraActions').reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* 카드의 조사 · 전투 · 회피 능력들: [{ label, kind, skill, mod, extra, onSymbol, effects }] */
+  function acts(code) {
+    return effects('cards', code, 'act').map((line) => line.act);
+  }
+
+  /* 재앙을 뽑자마자 하는 일들(구문 「폭로: …」). 없으면 빈 배열. */
+  function reveal(code) {
+    return effects('cards', code, 'reveal').flatMap((line) => line.effects);
   }
 
   /* 뽑은 혼돈 토큰을 무르고 다시 뽑게 하는 카드: { tokens(null 이면 아무거나), except }. 아니면 null. */
@@ -510,6 +629,10 @@ MKH.auto = (function () {
     sealUse,
     buttons,
     onEnter,
+    statBonus,
+    extraActions,
+    acts,
+    reveal,
     redraw,
     has,
     elderSign,

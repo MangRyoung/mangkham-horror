@@ -383,6 +383,179 @@ def replace_script(bucket, name, lines):
             kept[kept.index(marker) : kept.index(marker) + 1] = [line for line in lines if line not in kept]
 
 
+# ── 카드 글(영어 원문 text_en)에서 구문 줄 만들기 ──
+# 12-09 23:00 망령 「폭로 무기/주문 공격은 작업해보고 · 능력치 상시 상승하는 계통의 카드들은 구문 넣어서 자동화 되는지」:
+# 카드마다 손으로 적지 않고, 꼴이 정해진 글(「You get +1 [willpower].」 · 「[action] Spend 1 ammo: Fight. …」 · 「Revelation - Test [agility] (3). …」)만
+# 아래 표로 읽어 줄을 만든다. 읽지 못하는 문장이 하나라도 있으면 그 능력은 만들지 않는다(틀린 자동화보다 손이 낫다).
+# 같은 종류의 줄이 이미 있는 카드(SCED · auto_manual.json)는 건드리지 않는다.
+SKILL_WORDS = {'willpower': '의지', 'intellect': '지식', 'combat': '힘', 'agility': '민첩'}
+POOL_WORDS = {'health': '체력', 'sanity': '정신력'}
+TEST_WORDS = {'Fight': '전투', 'Investigate': '조사', 'Evade': '회피'}
+DURING_WORDS = {'investigating': '조사', 'attacking': '전투', 'evading': '회피'}
+TAKE_WORDS = {'damage': '피해', 'horror': '공포'}
+SYMBOL_SENTENCE = re.compile(r'^If an? \[skull\].*symbol is revealed during this (?:attack|investigation|evasion attempt|evasion|skill test|test), take (\d) (damage|horror)\.$')
+STAT_PART = re.compile(r'^([+-]\d) (?:\[(willpower|intellect|combat|agility)\]|(health|sanity))$')
+STAT_LINE = re.compile(r'^You get (.+?)(?: while (investigating|attacking|evading))?\.$')
+EXTRA_ACTION = 'You may take an additional action during your turn.'
+ACT_LINE = re.compile(r'^\[action\](?: (Spend 1 \w+|Exhaust [^:]+|Discard [^:]+))?: <b>(Fight|Investigate|Evade)\.</b> ?(.*)$')
+COST_LINES = (
+    (re.compile(r'^Spend 1 (\w+)$'), lambda found: ['필요 토큰 > 0', '토큰 -1'], lambda found: found.group(1)),
+    (re.compile(r'^Exhaust '), lambda found: ['필요 준비됨', '소진'], lambda found: '소진'),
+    (re.compile(r'^Discard '), lambda found: ['이 카드 버리기'], lambda found: '버림'),
+)
+COST_NAMES = {'ammo': '탄약', 'charge': '충전', 'charges': '충전', 'supply': '보급품', 'supplies': '보급품', 'secret': '비밀', 'secrets': '비밀'}
+# 행동 능력의 문장 하나 → 그 행동 줄에 더할 것들. 끝의 「(if …, instead)」 같은 괄호 조건은 떼고 기본 값만 읽는다(참고 줄을 단다).
+ACT_SENTENCES = (
+    (re.compile(r'^You get \+(\d) \[(\w+)\] (?:for this (?:attack|investigation|evasion|evasion attempt|test)(?: and deal \+(\d) damage)?|and deal \+(\d) damage for this attack)\.$'),
+     lambda found: ['보정 +' + found.group(1)] + (['추가 피해 +' + (found.group(3) or found.group(4))] if found.group(3) or found.group(4) else [])),
+    (re.compile(r'^This attack uses \[(\w+)\] instead of \[combat\](?: and deals \+(\d) damage)?\.$'),
+     lambda found: ['능력 ' + SKILL_WORDS[found.group(1)]] + (['추가 피해 +' + found.group(2)] if found.group(2) else [])),
+    (re.compile(r'^(?:This investigation uses|You investigate using|Investigate using) \[(\w+)\] instead of \[intellect\]\.$'),
+     lambda found: ['능력 ' + SKILL_WORDS[found.group(1)]]),
+    (re.compile(r'^This evasion attempt uses \[(\w+)\] instead of \[agility\]\.$'), lambda found: ['능력 ' + SKILL_WORDS[found.group(1)]]),
+    (re.compile(r'^(?:This attack deals|You deal) \+(\d) damage(?: for this attack)?\.$'), lambda found: ['추가 피해 +' + found.group(1)]),
+    (re.compile(r'^Your location gets -(\d) shroud for this investigation\.$'), lambda found: ['보정 +' + found.group(1)]),
+    (re.compile(r'^If you succeed,? (?:you )?discover (\d) additional clues? at (?:your|that|this) location\.$'),
+     lambda found: ['추가 단서 +' + found.group(1)]),
+    (SYMBOL_SENTENCE, lambda found: ['기호면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+)
+# 조건이 붙은 덤(「If you succeed by 2 or more, this attack deals +1 damage.」 같은 것): 줄은 만들되 덤은 빼고 참고 줄을 단다.
+ACT_SOFT = re.compile(r'^If (?:you succeed by|the attacked enemy is|you have no resources).*deals? \+\d damage\.$')
+# 폭로의 문장 하나 → 폭로 줄의 일들. 「Test [x] (n).」 뒤의 실패 문장은 앞 판정에 붙는다.
+REVEAL_SENTENCES = (
+    (re.compile(r'^Test \[(\w+)\] \((\d+|X)\)\.$'), lambda found: ['판정 ' + SKILL_WORDS[found.group(1)] + ' ' + found.group(2)]),
+    (re.compile(r'^For each point you fail by, take 1 (damage|horror)\.$'), lambda found: ['실패하면 모자란 만큼 ' + TAKE_WORDS[found.group(1)]]),
+    (re.compile(r'^If you fail, take (\d) (damage|horror)(?: and (\d) (damage|horror))?\.$'),
+     lambda found: ['실패하면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]
+     + (['실패하면 ' + TAKE_WORDS[found.group(4)] + ' +' + found.group(3)] if found.group(3) else [])),
+    (re.compile(r'^Take (\d) (damage|horror)(?: and (\d) (damage|horror))?\.$'),
+     lambda found: [TAKE_WORDS[found.group(2)] + ' +' + found.group(1)] + ([TAKE_WORDS[found.group(4)] + ' +' + found.group(3)] if found.group(3) else [])),
+    (re.compile(r'^Place (\d) doom on the current agenda\.$'), lambda found: ['파멸 +' + found.group(1)]),
+    (re.compile(r'^This effect can cause the current agenda to advance\.$'), lambda found: []),
+    (re.compile(r'^Put .+ into play in your threat area\.$'), lambda found: ['위협 영역에']),
+    (re.compile(r'^Attach to your location\.$'), lambda found: ['장소에 붙이기']),
+    (re.compile(r'^(?:Limit 1 per (?:location|investigator)|Cannot be canceled)\.$'), lambda found: []),
+)
+SENTENCE_END = re.compile(r'(?<=\.)\s+(?=[A-Z])')
+PARENS = re.compile(r' \([^)]*\)')
+
+
+def sentences(text):
+    return [part.strip() for part in SENTENCE_END.split(text.strip()) if part.strip()]
+
+
+def read_sentences(parts, table):
+    """문장들을 표로 읽는다 — 하나라도 못 읽으면 None."""
+    out = []
+    for part in parts:
+        for pattern, build in table:
+            found = pattern.match(part)
+            if found:
+                out += build(found)
+                break
+        else:
+            return None
+    return out
+
+
+def stat_lines(line):
+    found = STAT_LINE.match(line)
+    if not found:
+        return []
+    during = ' ' + DURING_WORDS[found.group(2)] + ' 중' if found.group(2) else ''
+    out = []
+    for part in found.group(1).split(' and '):
+        stat = STAT_PART.match(part)
+        if not stat:
+            return []
+        word = SKILL_WORDS.get(stat.group(2)) or POOL_WORDS[stat.group(3)]
+        out.append('능력치: ' + word + ' ' + stat.group(1) + during)
+    return out
+
+
+def act_line(line):
+    found = ACT_LINE.match(line)
+    if not found:
+        return None
+    cost, test, rest = found.group(1) or '', TEST_WORDS[found.group(2)], found.group(3)
+    effects, note = [], ''
+    for pattern, build, name in COST_LINES:
+        matched = pattern.match(cost)
+        if matched:
+            effects, note = build(matched), name(matched)
+    if cost and not effects:
+        return None
+    plain = PARENS.sub('', rest)
+    every = sentences(plain)
+    firm = [part for part in every if not ACT_SOFT.match(part)]
+    parts = read_sentences(firm, ACT_SENTENCES)
+    if parts is None:
+        return None
+    label = test + (' (' + COST_NAMES.get(note, note) + ')' if note else '')
+    return '행동 ' + label + ': ' + '; '.join([test] + effects + parts), plain != rest or len(firm) < len(every)
+
+
+def reveal_line(text):
+    found = re.search(r'<b>Revelation</b> - ([^\n]+)', text)
+    if not found:
+        return None
+    parts = read_sentences(sentences(found.group(1)), REVEAL_SENTENCES)
+    return '폭로: ' + '; '.join(parts) if parts else None
+
+
+HANGUL = re.compile('[가-힣]')
+
+
+def english_text(card):
+    """영어 원문: 한국어 본문이 있는 카드는 text_en, 없는 카드(조우 카드 대부분)는 text 가 곧 원문."""
+    text = card.get('text_en') or card.get('text') or ''
+    return '' if HANGUL.search(text) else text
+
+
+def lines_from_text(card):
+    text = english_text(card)
+    out, conditional = [], False
+    for line in text.split('\n'):
+        out += stat_lines(line)
+        if line == EXTRA_ACTION:
+            out.append('행동: +1')
+        made = act_line(line)
+        if made:
+            out.append(made[0])
+            conditional = conditional or made[1]
+    if card.get('type_code') == 'treachery':
+        reveal = reveal_line(text)
+        if reveal:
+            out.append(reveal)
+    if conditional:
+        out.append('참고: 조건이 붙은 보정 · 덤 피해는 조건이 맞으면 판정 띠에서 고쳐 주세요')
+    return out
+
+
+# 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
+TEXT_KINDS = (('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',))
+
+
+def merge_text_lines(out):
+    """카드 글에서 만든 줄을 얹는다(같은 종류의 줄이 이미 있는 카드는 그 종류를 건너뛴다)."""
+    data = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
+    cards = load(os.path.join(data, 'player.json')) + load(os.path.join(data, 'encounter.json'))
+    added = 0
+    for card in cards:
+        made = lines_from_text(card)
+        if not made:
+            continue
+        kept = out['cards'].setdefault(card['code'], [])
+        for heads in TEXT_KINDS:
+            mine = [line for line in made if line.startswith(heads)]
+            if mine and not any(line.startswith(heads) for line in kept):
+                kept += mine
+                added += len(mine)
+        if not kept:
+            del out['cards'][card['code']]
+    print('글에서 만든 줄', added)
+
+
 def merge_manual(out, again=False):
     """손으로 보탠 구문 줄(tools/auto_manual.json)을 얹는다 — SCED 의 도우미 스크립트를 구문으로 옮겨 적은 것들.
     again: 이미 한 번 얹은 자료 위에 다시 얹는다(--manual) — 줄이 다 들어 있는 카드 · 시나리오는 건드리지 않는다
@@ -416,6 +589,7 @@ def main():
         sced, downloads = sys.argv[1], sys.argv[2]
         out = {'assets': build_assets(sced), 'cards': build_cards(sced), 'scen': build_scenarios(downloads)}
     merge_manual(out, again)
+    merge_text_lines(out)
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(out, handle, ensure_ascii=False, separators=(',', ':'))
     print('cards', len(out['cards']), 'scen', len(out['scen']), 'assets', len(out['assets']), 'chaos', len(out['assets']['chaos']))
