@@ -10,7 +10,7 @@ MKH.table = (function () {
   const root = () => MKH.dom.byId('roomTable');
   const cardOf = (code) => MKH.data.card(code) || { name: code, code };
   /* 이 브라우저에서만 쓰는 화면 상태: 매트를 보고 있는 자리 · 빈 칸을 고르는 중인 일 · 창이 다루는 대상. */
-  const ui = { shown: '', pick: null, focus: null, opened: false, drawnPick: -1, pay: {}, placePick: null };
+  const ui = { shown: '', pick: null, focus: null, opened: false, bagOpen: false, handFolded: false, drawnPick: -1, pay: {}, placePick: null };
 
   function table() {
     return host().table();
@@ -127,13 +127,13 @@ MKH.table = (function () {
     const scroll = root().querySelector('.felt');
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
     root().innerHTML =
-      view().topHtml(current) +
+      view().topHtml(current, { bagOpen: ui.bagOpen }) +
       view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick)) +
       view().testHtml(current, ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1) +
       view().seatsHtml(current, seat ? seat.id : '') +
       view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
       view().logHtml(current) +
-      view().handBarHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) });
+      view().handBarHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)), folded: ui.handFolded });
     if (ui.pick) {
       drawSlots(current);
     }
@@ -777,6 +777,14 @@ MKH.table = (function () {
     },
     tokenReturn: () => change((next) => rules().returnTokens(next)),
     bagMenu: () => openDialog('bag', { table: table() }),
+    bagFold: () => {
+      ui.bagOpen = !ui.bagOpen;
+      show();
+    },
+    handFold: () => {
+      ui.handFolded = !ui.handFolded;
+      show();
+    },
     bagChange: (data) => {
       ui.opened = true;
       change((next) => rules().changeBag(next, data.id, Number(data.by)));
@@ -1064,6 +1072,8 @@ MKH.table = (function () {
       }),
     /* 09:32 망령 「조우는 드래그해서 필드 장소에 부착하거나 플레이어 핸드, 혹은 위협 영역으로」: 공개한 조우 카드 → 장소 = 그 장소에 부착, → 손 줄 = 보고 있는 조사자의 손, → 위협 영역 = 그 조사자의 위협 영역.
        적은 뽑을 때 이미 판에 나와 있으므로 줄에서 치우기만 한다. */
+    'hand>place': (index, placeUid) => changeSeat((seat, next) => rules().attachToPlace(next, seat, 'hand', index, placeUid)),
+    'zone>place': (id, placeUid) => changeSeat((seat, next) => rules().attachToPlace(next, seat, ...id.split(':'), placeUid)),
     'shown>place': (index, placeUid) => change((next) => rules().shownTo(next, index, 'place', placeUid)),
     'shown>hand': (index) => changeSeat((seat, next) => rules().shownTo(next, index, 'hand', seat.id)),
     'shown>threat': (index) => changeSeat((seat, next) => rules().shownTo(next, index, 'threat', seat.id)),

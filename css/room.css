@@ -2647,3 +2647,15 @@ img.gi {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
 }
+/* 주요사건 · 주요목적 단추: 칸 밖으로 안 나가게. */
+.tpanel.agenda .tinfo > .bar button,
+.tpanel.act .tinfo > .bar button {
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+  overflow: hidden;
+  text-overflow: clip;
+}
+.handwho .sp {
+  flex: 1;
+}

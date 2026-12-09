@@ -1286,9 +1286,27 @@ MKH.tablestate = (function () {
     dismissShown(table, index);
   }
 
-  /* 장소에 부착한 카드를 모두 조우 버린 더미로. */
+  /* 12-09 09:59 망령 「자기 손패 카드도 드래그 해서 장소에 부착할 수 있게 … 손패던 플레이 영역이던」: 조사자의 카드(손 — from 'hand' · ref 차례, 플레이 · 위협 영역 — from 그 영역 · ref uid)를 장소에 부착한다.
+     부착한 카드는 { code, owner(자리 id) } 로 적어 두어, 뗄 때 그 조사자의 버린 더미로 돌아간다(조우 카드는 code 글 그대로 — 조우 버린 더미로). */
+  function attachToPlace(table, seat, from, ref, placeUid) {
+    const place = placeOf(table, placeUid);
+    const code =
+      from === 'hand'
+        ? seat.hand.splice(ref, 1)[0]
+        : seat[from].splice(
+            seat[from].findIndex((item) => item.uid === ref),
+            1,
+          )[0].code;
+    place.attach = (place.attach || []).concat({ code, owner: seat.id });
+    log(table, seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.');
+  }
+
+  /* 장소에 부착한 카드를 모두 뗀다: 조사자의 카드는 그 조사자의 버린 더미로, 조우 카드는 조우 버린 더미로. */
   function detachPlace(table, place) {
-    table.enc.discard.push(...(place.attach || []));
+    (place.attach || []).forEach((item) => {
+      const owner = table.seats[item.owner];
+      (owner ? owner.discard : table.enc.discard).push(item.code || item);
+    });
     place.attach = [];
   }
 
@@ -1768,6 +1786,7 @@ MKH.tablestate = (function () {
   return {
     PHASES,
     seatMod,
+    attachToPlace,
     retreat,
     shownTo,
     detachPlace,
