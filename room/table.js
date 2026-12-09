@@ -69,12 +69,15 @@ MKH.table = (function () {
     show();
   }
 
+  /* 같은 순간에 채팅 줄 둘을 보내면 웹툴이 뒤의 것을 흘린다(12-10 라이브에서 확인) — 자동 처리 카드는 조금 뒤에 보낸다. */
+  const AUTO_SAY_WAIT = 700;
+
   /* 이번 조작에 탁자가 대신 한 일(자동 처리)이 있으면 채팅에도 한 장으로 남긴다. 되돌리기는 탁자 위 「자동 처리」 띠에서. */
   function sayAuto(before, after) {
     const fresh = after.undo && after.undo.id !== (before.undo || {}).id;
     if (fresh) {
       const card = says().auto(after.undo.lines);
-      host().say(card.text, card.mkh);
+      setTimeout(() => host().say(card.text, card.mkh), AUTO_SAY_WAIT);
     }
   }
 
