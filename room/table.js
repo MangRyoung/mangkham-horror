@@ -604,7 +604,7 @@ MKH.table = (function () {
     Object.entries(pick.seats)
       .filter(([id]) => current.seats[id])
       .forEach(([id, row]) => (settle[id] = Object.assign({ name: current.seats[id].name }, row)));
-    const entry = { done: true, xp: pick.xp, resolution: pick.resolution, notes: pick.notes, settle };
+    const entry = { done: true, name: current.name, xp: pick.xp, resolution: pick.resolution, notes: pick.notes, settle };
     ui.opened = true;
     try {
       await MKH.store.load();

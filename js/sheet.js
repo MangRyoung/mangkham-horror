@@ -208,7 +208,7 @@ MKH.sheet = (function () {
         .filter(([scen, entry]) => entry.settle && entry.settle[sheet.id] && !done.includes(run.id + ':' + scen))
         .map(([scen, entry]) => ({
           key: run.id + ':' + scen,
-          name: (MKH.data.card(scen) || MKH.store.get('scenarios', scen) || {}).name || scen,
+          name: entry.name || (MKH.data.card(scen) || MKH.store.get('scenarios', scen) || {}).name || scen,
           row: entry.settle[sheet.id],
         })),
     );
