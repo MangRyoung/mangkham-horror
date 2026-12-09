@@ -1360,6 +1360,7 @@ MKH.tablestate = (function () {
     failShort: effectOnFail,
     failTake: effectOnFail,
     toThreat: effectToThreat,
+    toHand: (table, seat, item) => item.shown !== undefined && shownTo(table, item.shown, 'hand', seat.id),
     attachHere: effectAttachHere,
     discardSelf: effectDiscardSelf,
     bagAdd: effectBagAdd,
@@ -2123,7 +2124,15 @@ MKH.tablestate = (function () {
     place.revealDone = true;
     steps.forEach((step) => SETUP_STEPS[step.op](table, step));
     settleBoard(table);
-    autoLog(table, '「' + nameOf(place.code) + '」 공개 — ' + steps.map((step) => step.line.replace(/^세팅: /, '')).join(' · ') + '.');
+    autoLog(table, '「' + nameOf(place.code) + '」 공개 — ' + steps.map(stepWords).join(' · ') + '.');
+  }
+
+  /* 기록에 남길 세팅 줄: 카드 번호는 이름으로, 더미 이름의 「_」는 띄어 쓴다(「더미 로비_출입구에서 2장 03050 옆에 놓기」 → 「더미 로비 출입구에서 2장 「로비」 옆에 놓기」). */
+  function stepWords(step) {
+    return step.line
+      .replace(/^세팅: /, '')
+      .replace(/\b\d{5}[a-z]?\b/g, (code) => '「' + nameOf(code) + '」')
+      .replace(/_/g, ' ');
   }
 
   /* 더미에서 n장을 그 장소 옆 빈 칸(위 · 아래 · 바깥쪽 옆 · 안쪽 옆 차례)에 공개 전 면으로 놓는다. 빈 칸이 모자라면 남은 카드는 더미에 둔다. */

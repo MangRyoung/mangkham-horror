@@ -435,6 +435,7 @@ REVEAL_SENTENCES = (
     (re.compile(r'^This effect can cause the current agenda to advance\.$'), lambda found: []),
     (re.compile(r'^(?:Put .+ into play in|Add .+ to) your threat area\.$'), lambda found: ['위협 영역에']),
     (re.compile(r'^Attach to your location\.$'), lambda found: ['장소에 붙이기']),
+    (re.compile(r'^Secretly add .+ to your hand\.$'), lambda found: ['손에 넣기']),
     (re.compile(r'^(?:Limit 1 per (?:location|investigator)|Cannot be canceled)\.$'), lambda found: []),
 )
 SENTENCE_END = re.compile(r'(?<=\.)\s+(?=[A-Z])')
