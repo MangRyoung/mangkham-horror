@@ -218,8 +218,24 @@ MKH.data = (function () {
   /* TTS(SCED) 자료는 양면 카드를 번호 하나(10593)로 적고 ArkhamDB 는 면마다(10593a · 10593b) 적는다 — 번호가 없으면 앞면(a)을 찾는다. */
   const FRONT_SIDE = 'a';
 
+  /* 12-10 망령 「다른 시나리오도 테스트」: 시나리오 163개를 펴 보니 SCED 가 쓰는 번호 중 ArkhamDB 에 없는 것이 있었다 —
+     면 · 판을 가르는 꼬리(10512a · 88023b · 09557a · 05046-m)는 꼬리를 뗀 카드로, 둘째 장에 따로 번호를 붙인 카드는 표로 첫 장에 잇는다. */
+  const SIDE_TAIL = /^(\d{5})(?:[ab]|-m)$/;
+  const SCED_COPIES = { 11597: '11596' };
+
+  function baseCode(code) {
+    const found = String(code).match(SIDE_TAIL);
+    return SCED_COPIES[code] || (found && found[1]) || '';
+  }
+
   function card(code) {
-    return state.byCode.get(code) || state.byCode.get(code + FRONT_SIDE) || MKH.store.customCard(code) || null;
+    return (
+      state.byCode.get(code) ||
+      state.byCode.get(code + FRONT_SIDE) ||
+      MKH.store.customCard(code) ||
+      (baseCode(code) && state.byCode.get(baseCode(code))) ||
+      null
+    );
   }
 
   function nameOf(table, code) {

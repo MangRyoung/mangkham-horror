@@ -512,9 +512,18 @@ MKH.tablestate = (function () {
   }
 
   /* 주요목적 · 주요사건 남기기: 적힌 것만 그 줄에 남긴다(따로 둔 카드에 있으면 꺼내 온다). */
+  /* 12-10 망령 「다른 시나리오도 테스트」: 깨어난 악몽은 SCED 가 주요목적 세 장을 「시나리오」 더미에 넣어 둬서 주요목적 칸이 비었다 —
+     더미에 든 카드도 꺼내 오고, 그래서 빈 더미는 거둔다. */
   function stepKeepThread(table, step) {
-    step.codes.forEach((code) => takeAside(table, code));
+    const touched = step.codes.map((code) => (takeAside(table, code) ? '' : pileNameTaken(table, code))).filter(Boolean);
+    table.piles = (table.piles || []).filter((pile) => pile.codes.length || !touched.includes(pile.name));
     table[step.thread].codes = step.codes.slice();
+  }
+
+  /* 더미에서 그 카드를 꺼낸다: 꺼낸 더미의 이름(없으면 ''). */
+  function pileNameTaken(table, code) {
+    const pile = (table.piles || []).find((item) => item.codes.includes(code));
+    return pile && takeFromPiles(table, code) ? pile.name : '';
   }
 
   /* 주요목적 따로 두기: 주요목적 줄에 남은 카드를 모두 따로 둔 카드로 보낸다(주요목적을 더미로 따로 쓰는 시나리오). */
@@ -629,6 +638,17 @@ MKH.tablestate = (function () {
 
   /* 장소 없애기: 판에 놓인 그 장소를 게임에서 뺀다(조사자 · 적은 판 밖으로). */
   /* 조사자 이동: 모든 조사자를 그 장소로 옮긴다(행동을 쓰지 않는다 — 주요목적이 넘어가며 옮기는 것). 그 장소가 판에 없으면 그대로. */
+  /* 12-10 망령 「다른 시나리오도 테스트」: 163개를 펴 보니 시작 장소가 적히지 않은 시나리오가 많았다 —
+     판에 장소가 하나뿐이면 거기가 시작 장소다(규칙상 조사자는 판 위의 장소에서 시작한다). 아무도 서 있지 않을 때만. */
+  function startAtOnlyPlace(table) {
+    const seats = seatList(table);
+    if (table.places.length !== 1 || !seats.length || seats.some((seat) => seat.at)) {
+      return;
+    }
+    stepSeatsTo(table, { code: table.places[0].code });
+    log(table, '조사자는 판에 하나뿐인 「' + nameOf(table.places[0].code) + '」에서 시작해요.');
+  }
+
   /* 12-10 미스캐토닉 박물관 2인 시험: 박물관 입구에 세웠는데 공개 전이라 단서가 없었다(회합의 서재도 같았다) — 조사자가 선 장소는 공개한다(규칙). */
   function stepSeatsTo(table, step) {
     const place = table.places.find((item) => item.code === step.code);
@@ -948,6 +968,7 @@ MKH.tablestate = (function () {
     sheets.forEach((sheet) => addSeat(table, sheet));
     steps.forEach((step) => SETUP_STEPS[step.op](table, step));
     settleBoard(table);
+    startAtOnlyPlace(table);
     if (buttons && buttons.length) {
       table.helpers = buttons;
     }
