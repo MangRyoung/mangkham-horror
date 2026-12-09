@@ -251,7 +251,7 @@ MKH.tableview = (function () {
     }
     const number = value.unknown ? 'X' : (value.value > 0 ? '+' : '') + String(value.value).replace('-', '−');
     const text = HANGUL.test(line) ? markup(line.replace('[' + token + ']', '').replace(/^[\s:：]+/, '')) : '';
-    return `<p class="refline${table.bag.includes(token) ? '' : ' absent'}">${tokenChip(token)}<b>${number}</b><span>${text}</span></p>`;
+    return `<p class="refline${table.bag.includes(token) ? '' : ' absent'}">${tokenChip(token)}${text ? '' : `<b>${number}</b>`}<span>${text}</span></p>`;
   }
 
   function referenceHtml(table) {
