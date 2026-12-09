@@ -1408,6 +1408,13 @@ MKH.tablestate = (function () {
     table.drawn = [];
   }
 
+  /* 12-09 09:20 망령 「여기서 토큰을 골라 취소하거나 그것만 선택할 수 있는 기능도」: 뽑은 토큰 하나를 무르거나(주머니로), 그것만 남기고 나머지를 무른다. */
+  function dropDrawn(table, index, keepOnly) {
+    const back = table.drawn.filter((token, at) => (keepOnly ? at !== index : at === index));
+    table.drawn = table.drawn.filter((token, at) => (keepOnly ? at === index : at !== index));
+    table.bag.push(...back.filter((token) => !SINGLE_USE_TOKENS.includes(token)));
+  }
+
   function changeBag(table, token, by) {
     const index = table.bag.indexOf(token);
     if (by > 0) {
@@ -1683,6 +1690,7 @@ MKH.tablestate = (function () {
   return {
     PHASES,
     seatMod,
+    dropDrawn,
     setTestKind,
     startTurn,
     actNeed,

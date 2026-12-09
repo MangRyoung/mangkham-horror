@@ -14,7 +14,8 @@ MKH.tabledrag = (function () {
     if (!item) {
       return null;
     }
-    const piece = item.dataset.id ? item : target.closest('.tcard[data-id]');
+    /* 묶음 안의 카드(적 · 손 · 영역 카드)가 먼저, 없으면 data-drag 가 달린 것 자체(스탠디 · 장소). */
+    const piece = target.closest('.tcard[data-id]') || (item.dataset.id ? item : null);
     return piece ? { kind: item.dataset.drag, id: piece.dataset.id, piece } : null;
   }
 
@@ -39,7 +40,7 @@ MKH.tabledrag = (function () {
   /* 놓을 수 있는 자리: data-drop 이 달린 칸 또는 판의 장소. */
   function spotAt(event) {
     const under = frame.getRootNode().elementFromPoint(event.clientX, event.clientY);
-    return under && under.closest ? under.closest('[data-drop], .place[data-id]') : null;
+    return under && under.closest ? under.closest('[data-drop], .place[data-id], .mapbox') : null;
   }
 
   function mark(spot) {
@@ -76,6 +77,18 @@ MKH.tabledrag = (function () {
     mark(spotAt(event));
   }
 
+  /* 판의 빈 자리에 놓았을 때 그 칸(행 · 열). 판은 화면에 맞춰 줄어 있을 수 있어 보이는 크기와 제 크기의 비로 되돌린다. 판이 아니면 null. */
+  function cellAt(spot, event) {
+    const map = spot.classList.contains('mapbox') ? spot : spot.closest('.mapbox');
+    if (!map) {
+      return null;
+    }
+    const rect = map.getBoundingClientRect();
+    const scale = rect.width / map.offsetWidth || 1;
+    const { width, height } = MKH.locmap.CELL;
+    return { row: Math.floor((event.clientY - rect.top) / scale / height), col: Math.floor((event.clientX - rect.left) / scale / width) };
+  }
+
   /* 끌기를 마치면 바로 뒤따르는 「눌림」 한 번은 삼킨다(놓은 자리의 단추가 눌리지 않게). */
   function swallowClick() {
     const stop = (event) => {
@@ -101,7 +114,10 @@ MKH.tabledrag = (function () {
     }
     swallowClick();
     if (spot) {
-      onDrop({ kind: done.kind, id: done.id }, { drop: spot.dataset.drop || 'place', id: spot.dataset.id || '' });
+      onDrop(
+        { kind: done.kind, id: done.id },
+        { drop: spot.dataset.drop || (spot.classList.contains('mapbox') ? 'cell' : 'place'), id: spot.dataset.id || '', cell: cellAt(spot, event) },
+      );
     }
   }
 

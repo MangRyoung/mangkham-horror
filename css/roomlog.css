@@ -245,3 +245,8 @@ html[data-lt] .mkl {
   line-height: 1.5;
   white-space: pre-line;
 }
+/* 12-09 09:21 망령 「색반전 돼 있는 것 같음」: 밝은 테마는 화면을 통째로 뒤집고 그림(img · 배경 그림)만 한 번 더 뒤집어 되돌린다(웹툴 css/vtheme.css).
+   채팅 카드(.mkl)는 카드째로 이미 되돌려 놓았으므로 그 안의 그림까지 또 뒤집히면 색이 반대로 나온다 — 카드 안의 그림은 그대로 둔다. */
+html[data-lt] .mkl :is(img, [style*='url(']) {
+  filter: none !important;
+}

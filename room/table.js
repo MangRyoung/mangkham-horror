@@ -310,18 +310,21 @@ MKH.table = (function () {
     openDialog('pile', { title, codes, takes, note });
   }
 
-  /* 12-09 09:19 망령 「판정은 이러지 말고 그냥 저 판정 ui 에서 한 번에 보고 설정해서 굴릴 수 있게」: 고르는 창을 따로 띄우지 않는다 —
-     「판정」을 누르면 판정 띠가 바로 뜨고(처음 종류 = FIRST_TEST), 종류는 띠 안의 딱지로 바꾼다. 이미 판정 중이면 띠로 데려가기만 한다. */
-  const FIRST_TEST = 'willpower';
-
+  /* 12-09 09:19 망령 「판정은 … 저 판정 ui 에서 한 번에 보고 설정해서 굴릴 수 있게」 → 09:20 「아 아니네 판정 칸이 있긴 있어야겠다」 · 「판정 자체는 냅두되 저 판정 ui 만 개선하고」:
+     「판정」을 누르면 종류를 고르는 창은 그대로 뜨고, 판정 띠 안에서도 종류 딱지로 바로 바꿀 수 있다(view testKindsHtml). 이미 판정 중이면 띠로 데려간다. */
   function openTestMenu() {
-    if (!actor(table())) {
+    const seat = actor(table());
+    if (!seat) {
       return;
     }
-    if (!table().test) {
-      startTest(FIRST_TEST, '');
+    if (table().test) {
+      root().querySelector('.rtest').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
     }
-    root().querySelector('.rtest').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const items = Object.entries(rules().TEST_KINDS)
+      .filter(([kind]) => !['fight', 'evade'].includes(kind) && (kind !== 'investigate' || seat.at))
+      .map(([kind, [label]]) => [kind, kind === 'investigate' ? '지금 장소 조사' : label]);
+    choose(seat.name + '의 판정', 'testStart', items, '전투 · 회피 판정은 적 카드를 눌러 시작해요. 종류는 판정 띠에서도 바꿀 수 있어요.');
   }
 
   /* 빈 칸 고르기를 시작한다. done(next, row, col) 이 고른 칸으로 탁자를 고친다. */
@@ -710,6 +713,14 @@ MKH.table = (function () {
     },
     enemyAttacks: () => change((next) => rules().enemyAttacks(next) || says().lastLog('적 단계', next)),
     tokenDraw: () => change(drawToken),
+    drawnToken: (data) => {
+      ui.focus = { index: Number(data.id) };
+      choose('뽑은 토큰 — ' + view().tokenLabel(table().drawn[Number(data.id)]), 'drawnDo', [
+        ['drop', '이 토큰 취소 — 주머니로 돌려놓기'],
+        ['only', '이 토큰만 남기기 — 나머지는 주머니로'],
+      ]);
+    },
+    drawnDo: (data) => change((next) => rules().dropDrawn(next, ui.focus.index, data.id === 'only')),
     tokenReturn: () => change((next) => rules().returnTokens(next)),
     bagMenu: () => openDialog('bag', { table: table() }),
     bagFold: () => {
@@ -783,6 +794,7 @@ MKH.table = (function () {
     startTurn: () => changeSeat((seat, next) => rules().startTurn(next, seat)),
     endTurn: () => changeSeat((seat, next) => rules().endTurn(next, seat)),
     testMenu: openTestMenu,
+    testStart: (data) => startTest(data.id, data.id === 'investigate' ? actor(table()).at : ''),
     testKind: (data) => change((next) => rules().setTestKind(next, data.id)),
     testMod: (data) => change((next) => (next.test.mod = step(next.test.mod, data.by, -99))),
     testDifficulty: (data) => change((next) => (next.test.difficulty = step(next.test.difficulty, data.by))),
@@ -962,6 +974,23 @@ MKH.table = (function () {
     'zone>hand': (id) => changeSeat((seat, next) => rules().leaveZone(next, seat, ...id.split(':'), true)),
     'zone>discard': (id) => changeSeat((seat, next) => rules().leaveZone(next, seat, ...id.split(':'), false)),
     'hand>discard': (index) => changeSeat((seat, next) => rules().discardFromHand(next, seat, index)),
+    /* 12-09 09:21 망령 「장소는 드래그로 위치를 좀 움직일 수 있어야 편하겠네」 · 「배치된 적들은 왜 드래그로 못 움직입니까」:
+       장소 → 판의 빈 자리 = 그 칸으로, 장소 → 다른 장소 = 자리 맞바꾸기, 적 → 장소 = 그 장소로(교전 상대가 거기 없으면 교전이 풀린다). */
+    'place>cell': (uid, unused, cell) => change((next) => Object.assign(rules().placeOf(next, uid), cell) && undefined),
+    'place>place': (uid, otherUid) =>
+      change((next) => {
+        const mine = rules().placeOf(next, uid);
+        const other = rules().placeOf(next, otherUid);
+        const spot = { row: mine.row, col: mine.col };
+        Object.assign(mine, { row: other.row, col: other.col });
+        Object.assign(other, spot);
+      }),
+    'enemy>place': (uid, placeUid) =>
+      change((next) => {
+        const enemy = next.enemies.find((item) => item.uid === uid);
+        enemy.at = placeUid;
+        enemy.engaged = next.seats[enemy.engaged] && next.seats[enemy.engaged].at === placeUid ? enemy.engaged : '';
+      }),
     'shown>encdiscard': (index) => change((next) => rules().dismissShown(next, index)),
     'deck>hand': () => changeSeat((seat, next) => rules().drawCard(next, seat)),
     'seat>place': (seatId, placeUid) => {
@@ -977,7 +1006,7 @@ MKH.table = (function () {
   function onDrop(piece, spot) {
     const drop = DROPS[piece.kind + '>' + spot.drop];
     if (drop && host().canAct()) {
-      drop(NUMBERED_DRAGS.includes(piece.kind) ? Number(piece.id) : piece.id, spot.id);
+      drop(NUMBERED_DRAGS.includes(piece.kind) ? Number(piece.id) : piece.id, spot.id, spot.cell);
     }
   }
 

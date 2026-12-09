@@ -2423,3 +2423,19 @@ img.gi {
 .testkind.on .aicon {
   color: inherit;
 }
+/* 뽑은 토큰은 누르는 단추(무르기 · 이것만 남기기). */
+.drawnpick {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.drawnpick:hover {
+  outline: 2px solid var(--gold);
+}
+.place[data-drag],
+.foes[data-drag] .tcard,
+.strays[data-drag] .tcard {
+  cursor: grab;
+}

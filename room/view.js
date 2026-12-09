@@ -59,7 +59,7 @@ MKH.tableview = (function () {
 
   /* 방금 뽑은 토큰(몇 번째로 뽑았는지가 움직임 열쇠 — 새로 뽑은 것만 돈다). */
   function drawnChip(token, index) {
-    return tokenChip(token, 'token:' + index + ':' + token);
+    return `<button class="drawnpick" data-do="drawnToken" data-id="${index}" title="이 토큰을 무르거나 이것만 남기기">${tokenChip(token, 'token:' + index + ':' + token)}</button>`;
   }
 
   /* 카드 한 장(그림). 눌리면 data-do 동작. tilt = 소진해서 눕힌 카드, lift = 판정에 올린 카드. */
@@ -346,7 +346,7 @@ MKH.tableview = (function () {
     return (
       `<div class="toks">${tokens}</div>` +
       `<div class="standees${here.length > 2 ? ' crowd' : ''}">${here.map((seat) => standeeHtml(table, seat)).join('')}</div>` +
-      `<div class="foes">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>`
+      `<div class="foes" data-drag="enemy">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>`
     );
   }
 
@@ -380,7 +380,7 @@ MKH.tableview = (function () {
   function placeAttrs(place) {
     const flipped = place.revealed && MKH.data.imageOf(place.code, true);
     const fx = 'place:' + place.uid + (place.revealed ? ' flip:' + place.uid : '');
-    return `data-do="place" data-id="${place.uid}" data-fx="${fx}"` + (flipped ? ' data-back="1"' : '');
+    return `data-do="place" data-drag="place" data-id="${place.uid}" data-fx="${fx}"` + (flipped ? ' data-back="1"' : '');
   }
 
   /* 빈 칸 단추는 배치도(mapbox) 안에 같이 놓여야 하므로, 판을 한 칸 넓혀 그린 뒤 끼워 넣는다. */
@@ -388,7 +388,7 @@ MKH.tableview = (function () {
     const places = table.places.map((place) => Object.assign({}, place, { inner: placeInner(table, place), attrs: placeAttrs(place) }));
     const strays = table.enemies.filter((enemy) => !enemy.at);
     const stray = strays.length
-      ? `<div class="strays"><small>판 밖의 적</small>${strays.map((enemy) => enemyHtml(table, enemy)).join('')}</div>`
+      ? `<div class="strays" data-drag="enemy"><small>판 밖의 적</small>${strays.map((enemy) => enemyHtml(table, enemy)).join('')}</div>`
       : '';
     const hint = picking ? `<p class="pickhint">${escape(picking)} <button class="ghost mini" data-do="cancelPick">그만두기</button></p>` : '';
     return `<section class="rboard${picking ? ' picking' : ''}">${hint}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}</section>`;
