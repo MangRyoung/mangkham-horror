@@ -661,7 +661,7 @@ MKH.tableview = (function () {
     const shown = SLOTS.filter(([name, , always]) => always || boxes.get(name).length || rules().slotBonus(seat, name) > 0).map(([name, base]) =>
       slotBoxHtml(name, limitOf(name, base), boxes.get(name), used.get(name) || 0, canAct),
     );
-    return `<div class="playarea">${lead}${shown.join('')}${slotBoxHtml(NO_SLOT, 0, boxes.get(NO_SLOT), 0, canAct)}</div>`;
+    return `<div class="playarea">${shown.join('')}${lead}${slotBoxHtml(NO_SLOT, 0, boxes.get(NO_SLOT), 0, canAct)}</div>`;
   }
 
   function threatHtml(seat, canAct) {
@@ -838,7 +838,7 @@ MKH.tableview = (function () {
       `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(seat, canAct)}${canAct ? matActionsHtml(seat, seat.id === table.active && !seat.done) + moodBarHtml(seat) : ''}` +
       `<div class="matbody">${playAreaHtml(seat, canAct, threatHtml(seat, canAct))}</div>` +
       commitDropHtml(table, seat, canAct) +
-      `<div class="handrow" data-drop="hand"><div class="pilebox"${canAct ? ' data-drag="deck"' : ''} title="누르면 덱 메뉴 · 손으로 끌어 놓으면 1장 뽑기">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox discardbox" data-drop="discard" title="버린 더미 — 누르면 살펴보기 · 카드를 끌어 놓으면 버리기">` +
+      `<div class="handrow" data-drop="hand"><div class="pilebox"${canAct ? ' data-drag="deck"' : ''} data-drop="deck" title="누르면 덱 메뉴 · 손으로 끌어 놓으면 1장 뽑기 · 손이나 버린 더미의 카드를 여기 놓으면 덱 맨 위로">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox discardbox" data-drop="discard"${canAct ? ' data-drag="discard"' : ''} title="버린 더미 — 누르면 살펴보기 · 카드를 끌어 놓으면 버리기 · 맨 위 카드를 손이나 덱으로 끌어 가기">` +
       (top
         ? cardHtml(top, { action: 'discardMenu', badge: `<span class="foehp">${seat.discard.length}</span>` })
         : '<div class="tcard ghostcard"><small>버린 더미</small></div>') +

@@ -253,7 +253,11 @@ MKH.table = (function () {
       stats: card.cost == null ? [] : [['비용', card.cost]],
       note: cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : '',
       primary: [['handPlay', cost ? '내기 — 자원 ' + cost : '내기', { primary: true, by: String(cost) }]],
-      secondary: (cost ? free : []).concat([['handDiscard', '버리기']]),
+      secondary: (cost ? free : []).concat([
+        ['handDiscard', '버리기'],
+        ['handToDeck', '덱 위로', { id: 'top' }],
+        ['handToDeck', '덱 밑으로', { id: 'bottom' }],
+      ]),
     });
   }
 
@@ -892,8 +896,15 @@ MKH.table = (function () {
     deckTake: (data) => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'deck', Number(data.id))),
     discardMenu: () => {
       const seat = shownSeat(table());
-      openPile(seat.name + '의 버린 더미', seat.discard, [['discardTake', '손으로']]);
+      openPile(seat.name + '의 버린 더미', seat.discard, [
+        ['discardTake', '손으로'],
+        ['discardToDeck', '덱 위로'],
+        ['discardToBottom', '덱 밑으로'],
+      ]);
     },
+    discardToDeck: (data) => changeSeat((seat, next) => rules().toDeck(next, seat, 'discard', Number(data.id), false)),
+    discardToBottom: (data) => changeSeat((seat, next) => rules().toDeck(next, seat, 'discard', Number(data.id), true)),
+    handToDeck: (data) => changeSeat((seat, next) => rules().toDeck(next, seat, 'hand', ui.focus.index, data.id === 'bottom')),
     discardTake: (data) => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'discard', Number(data.id))),
   };
   /* 창을 닫지 않고 같은 대상의 창을 다시 여는 동작(수치를 연달아 누르는 것). */
@@ -1016,6 +1027,10 @@ MKH.table = (function () {
         enemy.engaged = next.seats[enemy.engaged] && next.seats[enemy.engaged].at === placeUid ? enemy.engaged : '';
       }),
     'shown>encdiscard': (index) => change((next) => rules().dismissShown(next, index)),
+    /* 12-09 09:29 ~ 09:30 망령 「버린 더미도 드래그로 손으로 … 패 / 버린 더미에서 덱으로 … 버린 더미 맨 위 카드 드래그로」: 버린 더미에서 끄는 것은 맨 위 카드. 덱에 놓으면 맨 위로(맨 아래는 창의 단추). */
+    'discard>hand': () => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'discard', seat.discard.length - 1)),
+    'discard>deck': () => changeSeat((seat, next) => rules().toDeck(next, seat, 'discard', seat.discard.length - 1, false)),
+    'hand>deck': (index) => changeSeat((seat, next) => rules().toDeck(next, seat, 'hand', index, false)),
     'deck>hand': () => changeSeat((seat, next) => rules().drawCard(next, seat)),
     'seat>place': (seatId, placeUid) => {
       if (table().seats[seatId].at !== placeUid) {

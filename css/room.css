@@ -2482,3 +2482,23 @@ img.gi {
 .threatarea .cards {
   min-height: calc(var(--cw) * 0.9);
 }
+/* 12-09 09:28 망령 「위협 영역이랑 줄 맞춤은 해줘야 할 거 아냐」: 플레이 영역은 줄을 꽉 채우는 칸들(끝이 맞는다) — 슬롯 칸은 줄의 남는 폭을 나눠 갖고,
+   위협 영역은 슬롯 칸들 뒤 같은 줄의 남은 자리를 채운다. 「그 밖」은 그 아랫줄 통째로. */
+.playarea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+}
+.playarea > .slotbox,
+.playarea > .threatarea {
+  display: flex;
+  margin: 0;
+  flex: 1 1 auto;
+}
+.playarea > .threatarea {
+  flex: 1 1 200px;
+}
+.playarea > .slotbox.free {
+  flex: 1 1 100%;
+}

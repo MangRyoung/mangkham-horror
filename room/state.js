@@ -1147,6 +1147,23 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': ' + (pile === 'deck' ? '덱' : '버린 더미') + '에서 「' + nameOf(code) + '」을(를) 손으로 가져왔어요.');
   }
 
+  /* 12-09 09:29 망령 「패 / 버린 더미에서 덱으로 드래그 … 덱 가장 아래로도 있긴 해야 돼」: 손 · 버린 더미의 카드 한 장을 덱 맨 위(bottom 이면 맨 아래)에 놓는다. */
+  function toDeck(table, seat, pile, index, bottom) {
+    const [code] = seat[pile].splice(index, 1);
+    seat.deck[bottom ? 'push' : 'unshift'](code);
+    log(
+      table,
+      seat.name +
+        ': ' +
+        (pile === 'hand' ? '손' : '버린 더미') +
+        '의 「' +
+        nameOf(code) +
+        '」을(를) 덱 맨 ' +
+        (bottom ? '아래' : '위') +
+        '에 놓았어요.',
+    );
+  }
+
   function shuffleDeck(table, seat) {
     shuffle(seat.deck);
     log(table, seat.name + ': 덱을 섞었어요.');
@@ -1706,6 +1723,7 @@ MKH.tablestate = (function () {
   return {
     PHASES,
     seatMod,
+    toDeck,
     giveAside,
     dropDrawn,
     setTestKind,
