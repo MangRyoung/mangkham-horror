@@ -452,3 +452,11 @@ html[data-lt] .mkl :is(img, [style*='url(']) {
   width: 40px;
   --cw: 40px;
 }
+/* 좁은 채팅에서 글 칸이 눌리지 않게 — 카드 이동은 딱지를 위 줄에 두고 그 아래로 줄마다. */
+.mkl-line.mkl-moves {
+  flex-direction: column;
+  gap: 6px;
+}
+.mkl-moves .mkl-tag {
+  align-self: flex-start;
+}
