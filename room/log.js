@@ -15,9 +15,9 @@ MKH.roomlog = (function () {
   }
 
   /* 카드의 작은 그림(자료가 아직 안 왔거나 그림이 없으면 이름만). 누르면 탁자의 크게 보기 창이 뜬다. */
-  function thumb(code) {
+  function thumb(code, back = false) {
     const ready = MKH.data.state.sced && MKH.data.imageOf(code);
-    return ready ? `<span class="mkl-thumb" data-mkh-zoom="${escape(code)}">${MKH.locmap.sprite(code)}</span>` : '';
+    return ready ? `<span class="mkl-thumb" data-mkh-zoom="${escape(code)}">${MKH.locmap.sprite(code, { back })}</span>` : '';
   }
 
   function face(image) {
@@ -126,7 +126,11 @@ MKH.roomlog = (function () {
 
   /* 카드 이동(says.moves): 줄마다 옮긴 카드의 작은 그림 + 글. 그림이 없는 줄(뽑은 카드처럼 가려진 것)은 글만. */
   function movesCard(log) {
-    const rows = log.items.map((item) => `<div class="mkl-move">${item.code ? thumb(item.code) : ''}<p>${escape(item.text)}</p></div>`);
+    const rows = log.items.map(
+      (item) =>
+        `<div class="mkl-move">${item.img ? `<span class="mkl-moveface" title="${escape(item.who || '')}">${face(item.img)}</span>` : ''}` +
+        `${item.code ? thumb(item.code) : ''}<p>${escape(item.text)}</p>${item.at ? `<span class="mkl-moveat">${thumb(item.at, item.atBack)}</span>` : ''}</div>`,
+    );
     return `<div class="mkl mkl-line mkl-moves t-move"><span class="mkl-tag">카드 이동</span><div class="mkl-movelist">${rows.join('')}</div></div>`;
   }
 

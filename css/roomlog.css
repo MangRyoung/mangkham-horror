@@ -433,3 +433,17 @@ html[data-lt] .mkl :is(img, [style*='url(']) {
 .mkl-move p {
   margin: 0;
 }
+
+/* 카드 이동 줄의 누가(초상) · 어느 장소(장소 그림 — 글 오른쪽). */
+.mkl-moveface .mkl-face {
+  width: 34px;
+  height: 34px;
+}
+.mkl-move p {
+  flex: 1;
+  min-width: 0;
+}
+.mkl-moveat .mkl-thumb {
+  width: 40px;
+  --cw: 40px;
+}
