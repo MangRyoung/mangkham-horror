@@ -1089,7 +1089,8 @@ MKH.tablestate = (function () {
     if (!seat.deck.length && seat.discard.length) {
       seat.deck = shuffle(seat.discard.splice(0));
       seat.horror += 1;
-      moveLog(table, seat.name + ': 덱이 비어 버린 더미를 섞었어요(공포 +1).', '', { seat });
+      /* 12-10 09:06 망령 「덱 다 뽑았을 때의 처리는 자동화 되있니」: 규칙대로 대신 한 일이라 자동 처리 띠(되돌리기)에도 뜨게. */
+      autoLog(table, seat.name + ': 덱이 비어 버린 더미를 섞어 새 덱으로 하고 공포 1을 받았어요.');
     }
     const code = seat.deck.shift();
     if (code) {
@@ -1835,7 +1836,7 @@ MKH.tablestate = (function () {
   function drawEncounter(table, seat, keepShown) {
     if (!table.enc.deck.length) {
       table.enc.deck = shuffle(table.enc.discard.splice(0));
-      log(table, '조우 덱이 비어 버린 더미를 섞었어요.');
+      autoLog(table, '조우 덱이 비어 조우 버린 더미를 섞어 새 조우 덱으로 했어요.');
     }
     const code = table.enc.deck.shift();
     if (!code) {
