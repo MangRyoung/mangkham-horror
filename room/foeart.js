@@ -1,5 +1,6 @@
 /* 판 위 적의 스탠딩 그림. 12-13 망령 「GM 으로 진행할 때 화자 변경 좀 편했으면 좋겠고 몬스터들도 스탠딩 느낌이 좀 있음 좋겠는데」:
-   적 카드의 그림 칸(아컴호러 적 카드는 그림이 카드 아래쪽에 있다)을 잘라, 판 위 적 스탠디의 그림과 웹툴 대사창(rp_ui battleSay)에 세울 그림을 이 브라우저에서 만든다.
+   적 카드의 그림 칸(아컴호러 적 카드는 그림이 카드 아래쪽에 있다)을 잘라, 웹툴 대사창(rp_ui battleSay)에 세울 그림을 이 브라우저에서 만든다.
+   판 위의 적은 카드 그대로 둔다(12-13 18:44 망령 「몬스터 보드 위에 올리는건 카드가 나을 것 같고」 — 잠깐 스탠디로 바꿨다가 되돌림).
    저장 · 업로드하지 않는다 — blob 주소라 그 화면의 기억에만 있고, 화면마다 같은 카드 그림에서 같은 그림을 만든다.
    웹툴에서 그 이름의 엑스트라 · 관계도 인물에 스탠딩을 올려 두면 대사창에는 그것이 먼저다(rp_ui charOf) — 이것은 올린 그림이 없을 때의 기본. */
 MKH.foeart = (function () {
@@ -10,12 +11,11 @@ MKH.foeart = (function () {
   const WINDOW_RATIO = 1.15;
   const FOCUS_WIDTH = 120;
   const FOCUS_CENTER_PULL = 0.25;
-  /* 만드는 그림의 크기: 판 위 스탠디(작은 카드 그림에서) · 대사창 스탠딩(큰 카드 그림에서). 둘 다 창 비율(1.15)과 같다. */
-  const BOARD_SIZE = { width: 138, height: 120 };
+  /* 만드는 그림의 크기(큰 카드 그림에서) — 창 비율(1.15)과 같다. */
   const STAND_SIZE = { width: 552, height: 480 };
-  /* 그림이 다 만들어지면 화면(판 · 화자 줄 · 대사창 · 채팅 초상)을 한 번 다시 그린다 — 여러 장이 한꺼번에 되면 한 번만. */
+  /* 그림이 다 만들어지면 화면(화자 줄 · 대사창 · 채팅 초상)을 한 번 다시 그린다 — 여러 장이 한꺼번에 되면 한 번만. */
   const REDRAW_DELAY = 300;
-  const made = { board: new Map(), stand: new Map() };
+  const made = new Map();
   const jobs = new Map();
   const focuses = new Map();
   let byName = null;
@@ -52,18 +52,17 @@ MKH.foeart = (function () {
     return here ? here.code : nameIndex().get(name) || '';
   }
 
-  /* 그림 주소(kind = board · stand). 아직 없으면 만들기를 맡기고 '' — 다 되면 화면을 다시 그린다. */
-  function urlOf(kind, code) {
-    if (made[kind].has(code)) {
-      return made[kind].get(code);
+  /* 스탠딩 그림 주소. 아직 없으면 만들기를 맡기고 '' — 다 되면 화면을 다시 그린다. */
+  function standOf(code) {
+    if (made.has(code)) {
+      return made.get(code);
     }
-    const key = kind + ':' + code;
-    if (!jobs.has(key)) {
+    if (!jobs.has(code)) {
       jobs.set(
-        key,
-        make(kind, code)
+        code,
+        make(code)
           .catch(() => '')
-          .then((url) => made[kind].set(code, url))
+          .then((url) => made.set(code, url))
           .then(redrawSoon),
       );
     }
@@ -89,21 +88,18 @@ MKH.foeart = (function () {
     return blob ? createImageBitmap(blob) : null;
   }
 
-  async function make(kind, code) {
+  async function make(code) {
     const center = await focusOf(code);
-    const bitmap = await bitmapOf(code, kind === 'stand');
+    const bitmap = await bitmapOf(code, true);
     if (!bitmap) {
       return '';
     }
     try {
-      const size = kind === 'stand' ? STAND_SIZE : BOARD_SIZE;
-      const canvas = new OffscreenCanvas(size.width, size.height);
+      const canvas = new OffscreenCanvas(STAND_SIZE.width, STAND_SIZE.height);
       const context = canvas.getContext('2d');
-      drawArt(context, bitmap, center, size);
-      if (kind === 'stand') {
-        fadeEdges(context, size);
-        addAura(context, size);
-      }
+      drawArt(context, bitmap, center, STAND_SIZE);
+      fadeEdges(context, STAND_SIZE);
+      addAura(context, STAND_SIZE);
       return URL.createObjectURL(await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 }));
     } finally {
       bitmap.close();
@@ -217,20 +213,15 @@ MKH.foeart = (function () {
     context.globalCompositeOperation = 'source-over';
   }
 
-  /* 판 위 스탠디의 그림 주소(아직 없으면 '' — view 가 카드 그림을 가운데로 잘라 먼저 보인다). */
-  function boardOf(code) {
-    return MKH.data.imageOf(code) ? urlOf('board', code) : '';
-  }
-
   /* 웹툴 화자로 쓸 모양: { img(채팅 초상), stands(대사창 스탠딩) }. 그 이름의 적 카드가 없으면 null. */
   function speakerOf(table, name) {
     const code = codeOf(table, name);
     if (!code) {
       return null;
     }
-    const url = urlOf('stand', code);
+    const url = standOf(code);
     return { code, img: url, stands: url ? [{ label: '', src: url, point: 0, kind: 'foe' }] : [] };
   }
 
-  return { onBoard, speakerOf, boardOf };
+  return { onBoard, speakerOf };
 })();

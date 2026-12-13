@@ -163,9 +163,8 @@ MKH.table = (function () {
       .map((enemy) => [map.querySelector(`.foes .tcard[data-id="${enemy.uid}"]`), map.querySelector(`.standee[data-id="${enemy.engaged}"]`)])
       .filter(([foe, standee]) => foe && standee)
       .map(([foe, standee]) => {
-        /* 12-13 적도 스탠디가 되면서 선이 두 그림 한가운데를 가렸다 — 받침(이름표)끼리 잇는다. */
-        const [x1, y1] = center(foe.querySelector('.foename') || foe);
-        const [x2, y2] = center(standee.querySelector('b') || standee);
+        const [x1, y1] = center(foe);
+        const [x2, y2] = center(standee);
         return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><circle cx="${x1}" cy="${y1}" r="5"/><circle cx="${x2}" cy="${y2}" r="5"/>`;
       });
     if (lines.length) {
