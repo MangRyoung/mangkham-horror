@@ -3164,3 +3164,30 @@ img.gi {
 .rboard .pickhint {
   padding-right: 230px;
 }
+
+/* ── 12-13 거대한 적(room/view.js enemyHtml — 키워드 「거대」): 판 위 카드를 크게, 금빛 테 + 「거대」 딱지 ── */
+.foes .tcard.massive,
+.strays .tcard.massive {
+  --cw: 92px;
+  z-index: 3;
+}
+.foes .tcard.massive .pcard,
+.strays .tcard.massive .pcard {
+  outline: 3px solid #d9a441;
+  box-shadow: 0 0 14px rgba(217, 164, 65, 0.55);
+}
+.massivetag {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  z-index: 2;
+  transform: translateX(-50%);
+  padding: 0 8px;
+  border-radius: 9px;
+  background: #8a5a12;
+  color: #fff3d6;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}

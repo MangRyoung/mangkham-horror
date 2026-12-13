@@ -79,8 +79,8 @@ MKH.tableview = (function () {
 
   /* 카드 한 장(그림). 눌리면 data-do 동작. tilt = 소진해서 눕힌 카드, lift = 판정에 올린 카드. */
   /* data-code 는 마우스를 올렸을 때 크게 보여 줄 카드(room/peek.js), fx 는 움직임 열쇠(room/fx.js — 「종류:무엇」). */
-  function cardHtml(code, { action = 'zoom', id = code, tilt = false, lift = false, badge = '', back = false, fx = '' } = {}) {
-    const classes = 'tcard' + (tilt ? ' tilt' : '') + (lift ? ' lift' : '');
+  function cardHtml(code, { action = 'zoom', id = code, tilt = false, lift = false, badge = '', back = false, fx = '', extra = '' } = {}) {
+    const classes = 'tcard' + (tilt ? ' tilt' : '') + (lift ? ' lift' : '') + (extra ? ' ' + extra : '');
     const marks = `data-code="${escape(code)}"` + (fx ? ` data-fx="${escape(fx)}"` : '');
     return `<button class="${classes}" data-do="${action}" data-id="${escape(id)}" ${marks}>${MKH.locmap.sprite(code, { back, extra: badge })}</button>`;
   }
@@ -357,13 +357,16 @@ MKH.tableview = (function () {
       (enemy.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${enemy.clues}</span>` : '') +
       (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '');
     /* 09:31 망령 「교전은 … 작게 토큰 띄울 게 아니라 서로 교전 선으로 묶어줘」: 판 위의 적은 교전 상대와 선으로 잇는다(room/table.js drawEngagements). 판 밖의 적만 얼굴 딱지. */
+    const massive = MKH.auto.hasKeyword(enemy.code, '거대');
     const badge = `<span class="foehp">${enemy.damage}/${health || '?'}</span>` + tokens + (engaged && !enemy.at ? faceHtml(engaged, 'tiny') : '');
+    /* 12-13 망령 「거대한 적은 카드도 크게 나와?」: 거대(Massive) 적은 판 위 카드를 크게(css .tcard.massive) — 모든 조사자와 교전하는 적이라 눈에 띄게. */
     return cardHtml(enemy.code, {
       action: 'enemy',
       id: enemy.uid,
       tilt: enemy.exhausted,
-      badge,
+      badge: badge + (massive ? '<span class="massivetag">거대</span>' : ''),
       fx: `enemy:${enemy.uid} foehit:${enemy.uid}=${enemy.damage}`,
+      extra: massive ? 'massive' : '',
     });
   }
 
