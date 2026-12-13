@@ -214,6 +214,8 @@ MKH.auto = (function () {
       ['늘 붙는 능력치', '능력치: 지식 +1 조사 중'],
     ],
     [/^행동: ([+-]\d+)$/, 'extraActions', (found) => ({ by: Number(found[1]) }), ['차례마다 행동 수', '행동: +1']],
+    /* 12-14 (테스트 플레이): 장소에 부착된 동안 그 장소의 장막값을 올리는 카드(자욱한 안개 · 유물을 찾아라). 조사 난이도에 더한다(room/state.js testDifficulty). */
+    [/^부착된 장소 장막값: \+(\d+)$/, 'attachShroud', (found) => ({ by: Number(found[1]) }), ['부착된 장소의 장막값', '부착된 장소 장막값: +2']],
     /* 12-09 23:00 망령 「무기/주문 공격」: 카드의 [행동] 능력 — 누르면 비용을 치르고 그 꾸밈대로 조사 · 전투 · 회피 판정을 연다. */
     [
       /^행동 (.+?): (.+)$/,
@@ -512,6 +514,7 @@ MKH.auto = (function () {
     'onFlip',
     'stat',
     'extraActions',
+    'attachShroud',
     'act',
     'reveal',
     'keyword',
@@ -537,6 +540,7 @@ MKH.auto = (function () {
     onEnter: '들어온 뒤',
     stat: '늘 붙는 능력치',
     extraActions: '행동 수',
+    attachShroud: '부착된 장소 장막값',
     act: '행동 능력',
     reveal: '폭로',
     keyword: '키워드',
@@ -660,6 +664,11 @@ MKH.auto = (function () {
   /* 차례마다 더 얻는 행동 수(구문 「행동: +1」). */
   function extraActions(code) {
     return effects('cards', code, 'extraActions').reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* 장소에 부착된 동안 그 장소에 더하는 장막값(구문 「부착된 장소 장막값: +N」). */
+  function attachShroud(code) {
+    return effects('cards', code, 'attachShroud').reduce((sum, line) => sum + line.by, 0);
   }
 
   /* 카드의 조사 · 전투 · 회피 능력들: [{ label, kind, skill, mod, extra, onSymbol, effects }] */
@@ -809,6 +818,7 @@ MKH.auto = (function () {
     onFlip,
     statBonus,
     extraActions,
+    attachShroud,
     acts,
     reveal,
     hasKeyword,

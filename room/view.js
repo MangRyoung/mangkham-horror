@@ -476,12 +476,17 @@ MKH.tableview = (function () {
       return '';
     }
     const striker = rules().strikeBack(table);
+    /* 12-14 (테스트 플레이): 조사 · 전투 · 회피 행동이 빗나갈 때마다 「피해 2 받기 · 공포 2 받기」가 떠서 눌러야 하는 줄 알기 쉬웠다 —
+       모자란 만큼 받는 것은 재앙이 시키는 능력치 판정(의지 · 지식 · 힘 · 민첩)에서만 내민다. */
+    const shortTakes = SUCCESS_OUTCOMES[table.test.kind]
+      ? ''
+      : `<span class="hint">모자란 만큼: ${short}</span>` +
+        `<button class="ghost" data-do="outcome" data-id="failDamage">피해 ${short} 받기</button>` +
+        `<button class="ghost" data-do="outcome" data-id="failHorror">공포 ${short} 받기</button>`;
     return (
       failEffectsButton(table, short) +
       (striker ? `<button data-do="outcome" data-id="strikeBack">${escape(striker)} — 적의 공격 받기</button>` : '') +
-      `<span class="hint">모자란 만큼: ${short}</span>` +
-      `<button class="ghost" data-do="outcome" data-id="failDamage">피해 ${short} 받기</button>` +
-      `<button class="ghost" data-do="outcome" data-id="failHorror">공포 ${short} 받기</button>`
+      shortTakes
     );
   }
 
@@ -496,19 +501,35 @@ MKH.tableview = (function () {
     return `<button data-do="outcome" data-id="failEffects"${test.failTaken ? ' disabled' : ''}>${label}</button>`;
   }
 
+  /* 12-14 망령 「테스트 플레이 진행하면서 … 불편한 점 없는지」: 조사에 성공하고 「단서 1 발견」 대신 머리의 「판정 끝내기」를 누르면 단서 없이 조용히 끝났다 —
+     성공해서 넣을 결과가 있을 때는 머리 단추를 「결과 없이 끝내기」로 바꿔 고를 것을 보이게 한다. */
+  /* 판정 종류 → 성공했을 때의 결과 단추 [결과 이름(state.js applyOutcome), 단추 글 — 양을 받는 함수]. */
+  const SUCCESS_OUTCOMES = {
+    investigate: ['clue', (amount) => '단서 ' + amount + ' 발견'],
+    fight: ['hit', (amount) => '피해 ' + amount],
+    evade: ['evade', () => '회피 처리'],
+  };
+
+  function testEndButton(table, result) {
+    const pending = result.drawn && result.success && SUCCESS_OUTCOMES[table.test.kind];
+    return pending
+      ? '<button class="ghost mini" data-do="testEnd" title="단서 · 피해 · 회피를 넣지 않고 판정을 끝내요 — 넣으려면 아래 결과 단추를 눌러요">결과 없이 끝내기</button>'
+      : '<button class="ghost mini" data-do="testEnd">판정 끝내기</button>';
+  }
+
   function outcomeButtons(table, result) {
     const kind = table.test.kind;
     if (!result.drawn || !result.success) {
       return shortfallButtons(table, result);
     }
     const amount = rules().testAmount(table);
-    const offers = { investigate: ['clue', '단서 ' + amount + ' 발견'], fight: ['hit', '피해 ' + amount], evade: ['evade', '회피 처리'] };
-    if (!offers[kind]) {
+    const offer = SUCCESS_OUTCOMES[kind];
+    if (!offer) {
       return '';
     }
     /* 추가 피해 · 추가 단서: 넣을 양을 − + (값 적기)로 고친 뒤 단추를 누른다. 회피는 양이 없다. */
     const adjust = kind === 'evade' ? '' : counter('testAmount', amount, kind === 'fight' ? '피해량' : '단서 수');
-    return `${adjust}<button data-do="outcome" data-id="${offers[kind][0]}">${offers[kind][1]}</button>`;
+    return `${adjust}<button data-do="outcome" data-id="${offer[0]}">${offer[1](amount)}</button>`;
   }
 
   function tokenNotes(table) {
@@ -756,7 +777,7 @@ MKH.tableview = (function () {
     return (
       `<section class="rtest" data-drop="test"><div class="testhead">${faceHtml(seat)}<b>${escape(seat.name)} · ${label}</b>${source}` +
       (target ? `<span class="hint">대상: ${escape(target)}</span>` : '') +
-      '<span class="sp"></span><button class="ghost mini" data-do="testEnd">판정 끝내기</button></div>' +
+      `<span class="sp"></span>${testEndButton(table, result)}</div>` +
       testKindsHtml(table, seat) +
       skillSwapHtml(table) +
       `<div class="sum"><span class="part"><small>${skillIcon(test.skill)} ${MKH.text.ICONS[test.skill]}</small><b>${result.base}</b>${cardBonusNote(result)}</span>` +

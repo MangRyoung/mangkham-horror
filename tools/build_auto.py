@@ -397,6 +397,11 @@ SYMBOL_SENTENCE = re.compile(r'^If an? \[skull\].*symbol is revealed during this
 STAT_PART = re.compile(r'^([+-]\d) (?:\[(willpower|intellect|combat|agility)\]|(health|sanity))$')
 STAT_LINE = re.compile(r'^You get (.+?)(?: while (investigating|attacking|evading))?\.$')
 EXTRA_ACTION = 'You may take an additional action during your turn.'
+# 12-14 (테스트 플레이 — 회합 「자욱한 안개」가 붙어도 조사 난이도가 그대로였다): 장소에 붙는 카드의 「붙은 장소 장막값 +N」. 조건 없는 이 두 꼴만 읽는다.
+ATTACH_SHROUD = (
+    re.compile(r'^Attached location gets \+(\d) shroud\.$'),
+    re.compile(r'^While .+ is attached to a location, that location gets \+(\d) shroud\.$'),
+)
 ACT_LINE = re.compile(r'^\[action\](?: (Spend 1 \w+|Exhaust [^:]+|Discard [^:]+))?: <b>(Fight|Investigate|Evade)\.</b> ?(.*)$')
 # 「Exhaust X and spend 1 ammo」처럼 비용이 둘인 것은 읽지 않는다(하나만 치르는 단추가 되면 틀린다 — 12-10 순찰 경찰 2레벨에서 찾음).
 COST_LINES = (
@@ -790,6 +795,9 @@ def lines_from_text(card):
         out += stat_lines(line)
         if line == EXTRA_ACTION:
             out.append('행동: +1')
+        shroud = next((found for found in (pattern.match(line) for pattern in ATTACH_SHROUD) if found), None)
+        if shroud:
+            out.append('부착된 장소 장막값: +' + shroud.group(1))
         made = act_line(line)
         if made:
             out.append(made[0])
@@ -817,7 +825,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('넘기면: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 REACTION_HEAD = '단추 반응 — '

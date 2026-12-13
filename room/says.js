@@ -55,11 +55,10 @@ MKH.tablesays = (function () {
   }
 
   /* 방금 공개한 조우 카드들(누가 무엇을 뽑았는지). 뽑은 것이 없으면 빈 글. */
-  function shown(table) {
-    const items = rules()
-      .shownList(table)
-      .map((item) => ({ code: item.code, who: (table.seats[item.seat] || {}).name || '' }));
-    return items.length ? cards('조우', items, 'enemy') : '';
+  /* 방금 뽑은 조우 카드들(state.js drawEncounter 가 돌려준 [{ code, seat }]). */
+  function drawn(table, items) {
+    const named = items.map((item) => ({ code: item.code, who: (table.seats[item.seat] || {}).name || '' }));
+    return named.length ? cards('조우', named, 'enemy') : '';
   }
 
   function phase(table) {
@@ -93,5 +92,5 @@ MKH.tablesays = (function () {
     return line(head, table.log[0].replace(/^.*? · /, ''));
   }
 
-  return { test, cards, card, shown, phase, token, line, moves, auto, lastLog };
+  return { test, cards, card, drawn, phase, token, line, moves, auto, lastLog };
 })();

@@ -884,13 +884,17 @@ MKH.table = (function () {
   }
 
   /* 12-09 09:12 망령 「조우덱은 여러 장 뽑아서 늘어놓을 수 있어야 되고 드래그로 버린 더미로 보낼 수 있으면」: 한 장씩 뽑아도 공개한 줄에 쌓인다(전에는 새로 뽑으면 앞의 것이 사라졌다).
-     줄에서 치우는 것은 버린 더미로 끌거나 「치우기」, 그리고 단계가 넘어갈 때. 채팅에는 방금 뽑은 한 장만 알린다. */
+     줄에서 치우는 것은 버린 더미로 끌거나 「치우기」, 그리고 단계가 넘어갈 때. 채팅에는 방금 뽑은 카드(급증으로 더 뽑은 것까지)만 알린다. */
   function drawEncounter(next) {
-    const seat = actor(next);
-    const before = rules().shownList(next).length;
-    rules().drawEncounter(next, seat, true);
-    const drawn = rules().shownList(next)[before];
-    return drawn ? says().card('조우', next.seats[drawn.seat], drawn.code, '', 'enemy') : '';
+    return says().drawn(next, rules().drawEncounter(next, actor(next), true));
+  }
+
+  /* 차례를 끝낸다. 차례 끝에 처리할 강제 효과가 있으면(state.js turnEndReminders) 그 알림을 채팅에도 남긴다 — 탁자 기록은 접혀 있어 지나치기 쉽다(12-14). */
+  function endTurnLine(next, seat) {
+    const before = next.logN || 0;
+    rules().endTurn(next, seat);
+    const notes = next.log.slice(0, (next.logN || 0) - before).filter((entry) => entry.includes('알림 —'));
+    return notes.length ? says().line('알림', notes.map((entry) => entry.replace(/^.*?알림 — /, '')).join(' / ')) : '';
   }
 
   /* 공개한 조우 카드를 눌렀을 때: 크게 보기와, 재앙이면 뽑은 조사자의 위협 영역에 놓기. */
@@ -1152,7 +1156,7 @@ MKH.table = (function () {
     agendaDoom: (data) => change((next) => (next.agenda.doom = step(next.agenda.doom, data.by))),
     nextPhase: () => change(nextPhase),
     encounterDraw: () => change(drawEncounter),
-    encounterAll: () => change((next) => rules().drawEncounterForAll(next) || says().shown(next)),
+    encounterAll: () => change((next) => says().drawn(next, rules().drawEncounterForAll(next))),
     shownCard: (data) => openShownCard(Number(data.id)),
     shownClear: () => change((next) => rules().dismissShown(next, -1)),
     shownThreat: () => change((next) => rules().shownToThreat(next, ui.focus.index)),
@@ -1312,7 +1316,7 @@ MKH.table = (function () {
     seatDraw: () => changeSeat((seat, next) => rules().drawCard(next, seat, true)),
     seatGain: () => changeSeat((seat, next) => rules().gainResource(next, seat)),
     startTurn: () => changeSeat((seat, next) => rules().startTurn(next, seat)),
-    endTurn: () => changeSeat((seat, next) => rules().endTurn(next, seat)),
+    endTurn: () => changeSeat((seat, next) => endTurnLine(next, seat)),
     testMenu: openTestMenu,
     testStart: (data) => startTest(data.id, data.id === 'investigate' ? actor(table()).at : ''),
     testKind: (data) => change((next) => rules().setTestKind(next, data.id)),

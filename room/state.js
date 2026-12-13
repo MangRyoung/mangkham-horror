@@ -1839,6 +1839,8 @@ MKH.tablestate = (function () {
 
   /* 조우 카드 한 장. 적이면 뽑은 조사자와 교전한 채 그 장소에 놓고, 장소는 따로 둔 카드로. 그 밖은 공개한 줄에 「놓인 채로」(held) 남는다 —
      12-09 14:27 망령 「치우기 하기전엔 버린 더미로 가면 안되지」: 버린 더미로는 치우기 · 버린 더미에 끌어 놓기 · 다음 공개(줄이 바뀔 때)에서 간다. */
+  /* 12-14 망령 「테스트 플레이 진행하면서 이상한 점 없는지」: 폭로로 곧장 위협 영역에 간 재앙은 공개한 줄에서 빠져 채팅에 「조우」 줄이 안 남았다 —
+     뽑은 카드들([{ code, seat }] — 급증으로 더 뽑은 것까지)을 돌려주어 채팅은 그것으로 적는다. */
   function drawEncounter(table, seat, keepShown) {
     if (!table.enc.deck.length) {
       table.enc.deck = shuffle(table.enc.discard.splice(0));
@@ -1846,7 +1848,7 @@ MKH.tablestate = (function () {
     }
     const code = table.enc.deck.shift();
     if (!code) {
-      return;
+      return [];
     }
     const card = MKH.data.card(code) || { name: code };
     if (!keepShown) {
@@ -1870,10 +1872,12 @@ MKH.tablestate = (function () {
     if (card.type_code === 'treachery' && autoOn(table)) {
       revealShown(table, shownList(table).length - 1);
     }
+    const drawn = [{ code, seat: seat ? seat.id : '' }];
     if (autoOn(table) && MKH.auto.hasKeyword(code, KEYWORD_SURGE)) {
       autoLog(table, '「' + card.name + '」 — 급증: 한 장 더 뽑아요.');
-      drawEncounter(table, seat, true);
+      return drawn.concat(drawEncounter(table, seat, true));
     }
+    return drawn;
   }
 
   /* 12-09 23:45 망령 「더 공통 자동화」: 적 · 재앙의 키워드(구문 「키워드: …」)와 적의 출현 장소(「출현: …」).
@@ -2033,7 +2037,7 @@ MKH.tablestate = (function () {
   /* 신화 단계: 조사자 모두가 차례로 조우 카드를 한 장씩 뽑는다(뽑은 카드를 나란히 보여 준다). */
   function drawEncounterForAll(table) {
     clearShown(table);
-    standingSeats(table).forEach((seat) => drawEncounter(table, seat, true));
+    return standingSeats(table).flatMap((seat) => drawEncounter(table, seat, true));
   }
 
   /* 공개한 줄에서 카드를 치운다: 줄에 놓인 채인 카드(held)는 조우 버린 더미로 간다(적 · 장소는 이미 판 · 따로 둔 카드에 있다). index 가 −1 이면 모두. */
@@ -2678,7 +2682,8 @@ MKH.tablestate = (function () {
   function testDifficulty(table, kind, targetUid) {
     if (kind === 'investigate') {
       const place = placeOf(table, targetUid);
-      return place ? (MKH.data.card(place.code) || {}).shroud || 0 : 0;
+      const attached = place ? (place.attach || []).reduce((sum, code) => sum + MKH.auto.attachShroud(code), 0) : 0;
+      return place ? ((MKH.data.card(place.code) || {}).shroud || 0) + attached : 0;
     }
     const enemy = table.enemies.find((item) => item.uid === targetUid);
     if (!enemy) {
@@ -3070,10 +3075,24 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': 턴을 시작했어요.');
   }
 
+  /* 12-14 망령 「테스트 플레이 … 이상한 점 없는지」: 「공포에 얼어붙다」의 「강제 - 당신의 차례 끝에: 의지 판정」을 탁자가 아무 말 없이 지나쳤다 —
+     판정 · 선택이 갈려 저절로 하지는 않고(12-09 「확실한 것만」), 차례를 끝낼 때 그런 카드를 알림으로 짚는다. 카드 글에서 찾는 말은 이 표에. */
+  const TURN_END_FORCED = [/강제\s*-\s*당신의 차례 끝에/, /Forced\s*-\s*At the end of your turn/i];
+
+  function turnEndReminders(table, seat) {
+    const items = (seat.play || []).concat(seat.threat || []);
+    items
+      .filter((item) => TURN_END_FORCED.some((mark) => mark.test(String((MKH.data.card(item.code) || {}).text || ''))))
+      .forEach((item) =>
+        log(table, '알림 — ' + seat.name + ': 「' + nameOf(item.code) + '」의 「강제 - 차례 끝에」를 처리해 주세요(카드를 눌러 글을 봐요).'),
+      );
+  }
+
   function endTurn(table, seat) {
     seat.done = !seat.done;
     if (seat.done) {
       log(table, seat.name + ': 턴을 끝냈어요.');
+      turnEndReminders(table, seat);
       const next = standingSeats(table).find((item) => !item.done);
       table.active = next ? next.id : table.active;
     }
