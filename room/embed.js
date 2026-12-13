@@ -40,6 +40,7 @@ MKH.room = (function () {
     'room/drag.js',
     'room/dialogs.js',
     'room/table.js',
+    'room/web.js',
   ];
   const STYLES = ['css/app.css', 'css/room.css'];
   const host = document.createElement('div');
@@ -217,5 +218,33 @@ MKH.room = (function () {
     return ready ? MKH.foeart.speakerOf(MKH.host.table(), name) : null;
   }
 
-  return { mount, warm, redraw, toggleChatDock, chatDockLabel: () => dock()[1], sayBox, sayFloor, foes, foeChar };
+  /* 12-14 망령 「아컴호러는 (포켓몬 기능 호환) 괜찮은지 살펴봐」: 웹툴 시트 탭(→ 조사자) · RP 아래 띠(내 캐릭터 · 굴림 · 대화)가 조사자를 쓰게(room/web.js).
+     조각이 아직 없으면 받아 두고(warm) 다 되면 웹툴 화면을 다시 그린다. */
+  function renderSheets(el) {
+    if (ready) {
+      MKH.roomweb.renderSheets(el);
+      return;
+    }
+    el.innerHTML = '<div class="lobby muted">아컴호러 조사자를 불러오는 중…</div>';
+    warm();
+  }
+
+  function meInfo(key) {
+    if (!ready) {
+      warm();
+      return null;
+    }
+    return MKH.roomweb.meInfo(key);
+  }
+
+  function rpAct(kind) {
+    if (!ready) {
+      warm();
+      booting.then(() => ready && MKH.roomweb.rpAct(kind));
+      return;
+    }
+    MKH.roomweb.rpAct(kind);
+  }
+
+  return { mount, warm, redraw, toggleChatDock, chatDockLabel: () => dock()[1], sayBox, sayFloor, foes, foeChar, renderSheets, meInfo, rpAct };
 })();

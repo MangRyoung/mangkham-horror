@@ -460,3 +460,113 @@ html[data-lt] .mkl :is(img, [style*='url(']) {
 .mkl-moves .mkl-tag {
   align-self: flex-start;
 }
+
+/* ── 12-14 웹툴 시트 탭 → 「조사자」(room/web.js renderSheets — 웹툴 문서에 그린다, 이름 mkw-) ──
+   망령 「아컴호러는 (포켓몬 기능 호환) 괜찮은지 살펴봐」: 포켓몬 트레이너 시트 대신 방의 조사자 카드. 직업 색은 탁자 행동 토큰(css/room.css .atok)과 같은 값. */
+.mkw-sheets {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+.mkw-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mkw-head b {
+  font-size: 17px;
+}
+.mkw-head small {
+  opacity: 0.7;
+}
+.mkw-sp {
+  flex: 1;
+}
+.mkw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+.mkw-card {
+  --fc: #8f7a48;
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #2a241c, #1b1814);
+  border: 1px solid rgba(143, 122, 72, 0.6);
+  border-left: 5px solid var(--fc);
+  color: #efe6d0;
+}
+html[data-lt] .mkw-card {
+  filter: invert(1) hue-rotate(180deg);
+}
+html[data-lt] .mkw-face {
+  filter: invert(1) hue-rotate(180deg);
+}
+.mkw-card.f-guardian {
+  --fc: #1354a5;
+}
+.mkw-card.f-seeker {
+  --fc: #d77323;
+}
+.mkw-card.f-rogue {
+  --fc: #1e7a5a;
+}
+.mkw-card.f-mystic {
+  --fc: #7a2a91;
+}
+.mkw-card.f-survivor {
+  --fc: #be1e2d;
+}
+.mkw-card.off {
+  opacity: 0.6;
+}
+.mkw-face {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 2px solid var(--fc);
+  background: #3a3329 center top / cover no-repeat;
+}
+.mkw-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.mkw-info b {
+  font-size: 15px;
+}
+.mkw-info small {
+  color: #b5a98c;
+}
+.mkw-stat {
+  font-size: 13px;
+}
+.mkw-turn,
+.mkw-off {
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-style: normal;
+  vertical-align: 2px;
+}
+.mkw-turn {
+  background: #d9b86a;
+  color: #2a1f0c;
+}
+.mkw-off {
+  background: #5a1d22;
+  color: #f4d6d6;
+}
+.mkw-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}

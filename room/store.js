@@ -80,5 +80,10 @@ MKH.store = (function () {
     }
   }
 
-  return { load, list, get, put, putRun, customCard, campName };
+  /* 이어 둔 세션 노트 캠페인의 id(웹툴 시트 탭의 「세션 노트 조사자 시트」 링크). 없으면 ''. */
+  function campId() {
+    return loaded.camp ? loaded.camp.id : '';
+  }
+
+  return { load, list, get, put, putRun, customCard, campName, campId };
 })();

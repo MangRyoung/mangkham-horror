@@ -113,6 +113,12 @@ MKH.table = (function () {
     }
   }
 
+  /* 판정 띠에 손 카드를 보일 자리(room/view.js testHandHtml): 판정하는 조사자가 매트에 보이는 자리이고, 내가 만질 수 있고 그 손을 볼 수 있을 때. */
+  function testHandSeat(current, seat) {
+    const test = current.test;
+    return test && seat && test.seat === seat.id && host().canAct() && canSeeHand(seat) ? seat : null;
+  }
+
   /* 동작의 주인(내 조사자)이 있어야 하는 고침. */
   /* 아직 장소에 서지 않은 조사자들. */
   function unplaced(current) {
@@ -150,21 +156,36 @@ MKH.table = (function () {
 
   /* 09:31 망령 「교전은 … 서로 교전 선으로 묶어줘」: 판 위에서 교전 중인 적과 그 조사자의 말을 붉은 선으로 잇는다.
      카드 · 말의 자리는 그린 뒤에야 알 수 있어, 판을 그리고 나서 자리를 재어 선 그림(svg)을 판(mapbox)에 얹는다. 판은 화면에 맞춰 줄어 있을 수 있어 제 크기로 되돌려 잰다. */
+  /* 12-14 망령 「4 다 하고」(교전 선 끝 동그라미가 적 카드 · 스탠디 이름을 가렸다): 선 끝을 가운데가 아니라 상대 쪽으로 난 테두리에 둔다.
+     box = { x, y(가운데), w, h(반 폭 · 반 높이) }. 두 칸이 겹쳐 테두리 밖으로 못 나가면 가운데 그대로. */
+  function edgePoint(box, toward) {
+    const dx = toward.x - box.x;
+    const dy = toward.y - box.y;
+    const reach = Math.min(dx ? box.w / Math.abs(dx) : Infinity, dy ? box.h / Math.abs(dy) : Infinity);
+    return reach < 1 ? [box.x + dx * reach, box.y + dy * reach] : [box.x, box.y];
+  }
+
   function drawEngagements(current) {
     const map = root().querySelector('.mapbox');
     const base = map.getBoundingClientRect();
     const scale = base.width / map.offsetWidth || 1;
-    const center = (element) => {
+    const boxOf = (element) => {
       const rect = element.getBoundingClientRect();
-      return [(rect.left + rect.width / 2 - base.left) / scale, (rect.top + rect.height / 2 - base.top) / scale];
+      return {
+        x: (rect.left + rect.width / 2 - base.left) / scale,
+        y: (rect.top + rect.height / 2 - base.top) / scale,
+        w: rect.width / scale / 2,
+        h: rect.height / scale / 2,
+      };
     };
     const lines = current.enemies
       .filter((enemy) => enemy.at && enemy.engaged)
       .map((enemy) => [map.querySelector(`.foes .tcard[data-id="${enemy.uid}"]`), map.querySelector(`.standee[data-id="${enemy.engaged}"]`)])
       .filter(([foe, standee]) => foe && standee)
       .map(([foe, standee]) => {
-        const [x1, y1] = center(foe);
-        const [x2, y2] = center(standee);
+        const [from, to] = [boxOf(foe), boxOf(standee)];
+        const [x1, y1] = edgePoint(from, to);
+        const [x2, y2] = edgePoint(to, from);
         return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><circle cx="${x1}" cy="${y1}" r="5"/><circle cx="${x2}" cy="${y2}" r="5"/>`;
       });
     if (lines.length) {
@@ -185,7 +206,7 @@ MKH.table = (function () {
       view().topHtml(current, { bagOpen: ui.bagOpen }) +
       view().autoHtml(current) +
       view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick)) +
-      view().testHtml(current, ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1) +
+      view().testHtml(current, ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1, testHandSeat(current, seat)) +
       view().seatsHtml(current, seat ? seat.id : '') +
       view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
       view().logHtml(current) +
@@ -1645,5 +1666,12 @@ MKH.table = (function () {
     window.addEventListener('resize', () => table() && !zoomSetting() && show());
   }
 
-  return { init, show };
+  /* 12-14: 탁자 밖(웹툴 시트 탭 · RP 아래 띠 — room/web.js)에서 동작 하나를 부른다. 탁자가 아직 없으면 아무것도 안 한다. */
+  function act(name, data = {}) {
+    if (table() && ACTIONS[name]) {
+      ACTIONS[name](data);
+    }
+  }
+
+  return { init, show, act };
 })();

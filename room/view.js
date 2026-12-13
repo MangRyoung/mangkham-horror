@@ -731,7 +731,16 @@ MKH.tableview = (function () {
     return `<i class="cardbonus">카드 ${result.fromCards > 0 ? '+' : ''}${result.fromCards}</i>`;
   }
 
-  function testHtml(table, picked = -1) {
+  /* 12-14 망령 「1 다 하고」(손 줄을 탁자 맨 끝으로 내리면서 판정 띠와 멀어졌다): 판정 중이고 매트에 보이는 조사자가 판정하는 사람이면
+     판정 띠 안에 그 손 카드를 한 줄 더 보인다 — 끌어 올리거나 눌러서 올린다(손 줄과 같은 동작 · 움직임은 손 줄 쪽만). handSeat 이 없으면 없다. */
+  function testHandHtml(table, handSeat) {
+    if (!handSeat) {
+      return '';
+    }
+    return `<div class="testhand"><small>손 카드 — 끌어서 이 띠에 놓거나 눌러서 올려요</small>${handHtml(table, handSeat, true, false)}</div>`;
+  }
+
+  function testHtml(table, picked = -1, handSeat = null) {
     const test = table.test;
     if (!test) {
       return '';
@@ -765,6 +774,7 @@ MKH.tableview = (function () {
       boostButtonsHtml(table) +
       (result.unknown ? '<p class="hint">글에서 숫자를 못 읽은 토큰이 있어요. 「보정」으로 맞춰 주세요.</p>' : '') +
       tokenNotes(table) +
+      testHandHtml(table, handSeat) +
       `<p class="hint">${table.drawn.length ? COMMIT_HINT_DRAWN : COMMIT_HINT}</p></section>`
     );
   }
@@ -965,13 +975,13 @@ MKH.tableview = (function () {
     return 'hand:' + hand[index] + ':' + nth;
   }
 
-  function handHtml(table, seat, canSee) {
+  function handHtml(table, seat, canSee, motion = true) {
     if (!canSee) {
       return `<div class="hand closed">${seat.hand.map(() => '<div class="tcard"><div class="pcard cardback"></div></div>').join('')}</div>`;
     }
     const committed = table.test && table.test.seat === seat.id ? table.test.committed : [];
     const cards = seat.hand.map((code, index) =>
-      cardHtml(code, { action: 'handCard', id: String(index), lift: committed.includes(index), fx: handKey(seat.hand, index) }),
+      cardHtml(code, { action: 'handCard', id: String(index), lift: committed.includes(index), fx: motion ? handKey(seat.hand, index) : '' }),
     );
     return `<div class="hand" data-drag="hand">${cards.join('') || '<span class="hint">손이 비었어요.</span>'}</div>`;
   }

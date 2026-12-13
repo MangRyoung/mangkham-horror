@@ -2255,9 +2255,31 @@ MKH.tablestate = (function () {
       .forEach((step) => autoLog(table, title + ' — ' + stepWords(step)));
   }
 
-  /* 기록에 남길 세팅 줄: 카드 번호는 이름으로, 더미 이름의 「_」는 띄어 쓴다(「더미 로비_출입구에서 2장 03050 옆에 놓기」 → 「더미 로비 출입구에서 2장 「로비」 옆에 놓기」). */
+  /* 12-14 망령 「2 다 하고」(자동 처리 기록 줄을 사람 말로): 12-13 에 새로 넣은 세팅 일은 구문이 그대로 보였다 — 일(op)마다 읽히는 말로. 표에 없는 일은 아래 stepLine 그대로.
+     토큰 이름은 글 기호 표(MKH.text.ICONS), 특성은 data.traitName. */
+  const STEP_WORDS = {
+    pickThread: (step) =>
+      `${step.thread === 'act' ? '주요목적' : '주요사건'} 「${nameOf(step.codes[0])}」 ${step.codes.length}판 가운데 하나를 무작위로 남겼어요`,
+    pilesRandomNear: (step) =>
+      `따로 둔 장소(${step.piles.map(([name]) => name.replace(/_/g, ' ')).join(' · ')}) 가운데 하나를 무작위로 놓고 「${nameOf(step.foe)}」을(를) 거기 놓았어요`,
+    foeTo: (step) =>
+      `「${nameOf(step.code)}」을(를) 「${nameOf(step.place)}」(으)로${step.markLeft ? ` — 떠난 자리에 표시 토큰 ${step.markLeft}` : ''}`,
+    bagAdd: (step) => `혼돈 주머니에 ${MKH.text.ICONS[step.token] || step.token} 토큰 ${step.count}개를 넣었어요`,
+    markTrait: (step) => `${MKH.data.traitName(step.trait) || step.trait} 특성 장소마다 표시 토큰 ${step.count}`,
+    pileLinked: (step) => `따로 둔 장소(${step.name.replace(/_/g, ' ')})를 연결 기호대로 이어 놓았어요`,
+  };
+
+  const IN_PLAY_HEAD = /^\[플레이 중 \S+\] /;
+
+  /* 기록에 남길 세팅 줄. 「[플레이 중 <카드>] 」 조건이 붙은 일은 「<카드>가 플레이 중이라 — 」로. */
   function stepWords(step) {
-    return step.line
+    const words = STEP_WORDS[step.op] ? STEP_WORDS[step.op](step) : stepLine(step.line.replace(IN_PLAY_HEAD, ''));
+    return step.inPlay ? `「${step.inPlay.map(nameOf).join('」 · 「')}」이(가) 플레이 중이라 — ${words}` : words;
+  }
+
+  /* 카드 번호는 이름으로, 더미 이름의 「_」는 띄어 쓴다(「더미 로비_출입구에서 2장 03050 옆에 놓기」 → 「더미 로비 출입구에서 2장 「로비」 옆에 놓기」). */
+  function stepLine(line) {
+    return line
       .replace(/^세팅: /, '')
       .replace(/^시작 적: (\S+) (?:1|\d+인이상) @/, '적 놓기 $1 @')
       .replace(/ @ /g, ' → ')

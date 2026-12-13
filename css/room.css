@@ -3163,11 +3163,15 @@ img.gi {
   padding-right: 230px;
 }
 
-/* ── 12-13 거대한 적(room/view.js enemyHtml — 키워드 「거대」): 판 위 카드를 크게, 금빛 테 + 「거대」 딱지 ── */
+/* ── 12-13 거대한 적(room/view.js enemyHtml — 키워드 「거대」): 판 위 카드를 크게(80px — 보통 62), 금빛 테 + 「거대」 딱지 ── */
+/* 12-14 망령 「3 다 하고」(옆 장소 그림을 덮었다): 92 → 80px, 마우스를 올리면 맨 위로. */
 .foes .tcard.massive,
 .strays .tcard.massive {
-  --cw: 92px;
+  --cw: 80px;
   z-index: 3;
+}
+.foes .tcard.massive:hover {
+  z-index: 8;
 }
 .foes .tcard.massive .pcard,
 .strays .tcard.massive .pcard {
@@ -3188,4 +3192,27 @@ img.gi {
   font-weight: 700;
   white-space: nowrap;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+/* ── 12-14 판정 띠 안의 손 카드 줄(room/view.js testHandHtml) — 손 줄이 탁자 맨 끝이라 판정하며 올릴 카드를 여기서 ── */
+.testhand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px dashed rgba(217, 184, 106, 0.45);
+}
+.testhand small {
+  color: #cdbf9c;
+  font-size: 12px;
+}
+.testhand .hand {
+  --cw: 72px;
+  padding-top: 14px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 4px;
 }
