@@ -27,9 +27,9 @@ MKH.results = (function () {
       .sort((left, right) => (left.entry.at || Infinity) - (right.entry.at || Infinity) || left.code.localeCompare(right.code));
   }
 
-  function settledInSheet(run, code, sheetId) {
+  function settledInSheet(run, code, entry, sheetId) {
     const sheet = MKH.store.get('sheets', sheetId);
-    return Boolean(sheet && (sheet.settled || []).includes(run.id + ':' + code));
+    return Boolean(sheet && (sheet.settled || []).includes(MKH.campaign.settleKey(run, code, entry)));
   }
 
   function settleWords(row) {
@@ -38,8 +38,8 @@ MKH.results = (function () {
       .join(' · ');
   }
 
-  function seatHtml(run, code, [sheetId, row]) {
-    const done = settledInSheet(run, code, sheetId);
+  function seatHtml(run, code, entry, [sheetId, row]) {
+    const done = settledInSheet(run, code, entry, sheetId);
     return (
       '<span class="resseat' +
       (done ? ' in' : '') +
@@ -65,7 +65,7 @@ MKH.results = (function () {
       '</span><span class="sp"></span><span class="resxp">경험치 +' +
       (entry.xp || 0) +
       '</span></div>' +
-      (seats.length ? '<div class="resseats">' + seats.map((seat) => seatHtml(run, code, seat)).join('') + '</div>' : '') +
+      (seats.length ? '<div class="resseats">' + seats.map((seat) => seatHtml(run, code, entry, seat)).join('') + '</div>' : '') +
       (entry.notes ? '<p class="resnote">' + escape(entry.notes) + '</p>' : '') +
       '</article>'
     );

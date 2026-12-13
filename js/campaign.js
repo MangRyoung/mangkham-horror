@@ -31,6 +31,12 @@ MKH.campaign = (function () {
     currentId = run.id;
   }
 
+  /* 정산을 시트에 넣었는지 적어 두는 열쇠(sheet.settled). 12-14 (테스트 플레이): 같은 진행에서 같은 시나리오를 다시 끝내면 열쇠가 같아
+     새 정산이 「이미 넣음」으로 보였다 — 끝낸 때(at)가 있는 기록은 열쇠에 붙인다(그 전 기록의 열쇠는 그대로). */
+  function settleKey(run, code, entry) {
+    return run.id + ':' + code + (entry.at ? ':' + entry.at : '');
+  }
+
   function isDone(code) {
     const run = current();
     return Boolean(run && run.log[code] && run.log[code].done);
@@ -289,5 +295,5 @@ MKH.campaign = (function () {
     }
   }
 
-  return { TOKENS, barHtml, logHtml, sheetHtml, bagHtml, isDone, onClick, onInput, onChange };
+  return { TOKENS, barHtml, logHtml, sheetHtml, bagHtml, isDone, settleKey, onClick, onInput, onChange };
 })();

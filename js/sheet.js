@@ -234,9 +234,9 @@ MKH.sheet = (function () {
     const done = sheet.settled || [];
     return MKH.store.list('campaigns').flatMap((run) =>
       Object.entries(run.log || {})
-        .filter(([scen, entry]) => entry.settle && entry.settle[sheet.id] && !done.includes(run.id + ':' + scen))
+        .filter(([scen, entry]) => entry.settle && entry.settle[sheet.id] && !done.includes(MKH.campaign.settleKey(run, scen, entry)))
         .map(([scen, entry]) => ({
-          key: run.id + ':' + scen,
+          key: MKH.campaign.settleKey(run, scen, entry),
           name: entry.name || (MKH.data.card(scen) || MKH.store.get('scenarios', scen) || {}).name || scen,
           row: entry.settle[sheet.id],
         })),
