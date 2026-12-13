@@ -1119,8 +1119,10 @@ MKH.tableview = (function () {
     );
   }
 
-  /* 행동 줄: 자기 차례에 누르는 것들. 행동이 드는 것에는 구슬 표시를 붙인다. */
+  /* 행동 줄: 자기 차례에 누르는 것들. 행동이 드는 것에는 구슬 표시를 붙인다. [동작, 글, 행동이 드는가, data-id]
+     12-14 망령 「UI 개선 할 수 있을법한 부분은 하구」: 가장 자주 하는 조사가 「판정 → 지금 장소 조사」 두 번 눌러야 했다 — 「조사」 단추로 바로. */
   const MAT_ACTIONS = [
+    ['testStart', '조사', true, 'investigate'],
     ['testMenu', '판정', false],
     ['tokenDraw', '혼돈 토큰 뽑기', false],
     ['encounterDraw', '조우 카드 뽑기', false],
@@ -1132,8 +1134,8 @@ MKH.tableview = (function () {
   function matActionsHtml(seat, isActive) {
     const startButton = isActive ? '' : '<button class="startturn" data-do="startTurn">턴 시작하기</button>';
     const buttons = MAT_ACTIONS.map(
-      ([action, label, costs]) =>
-        `<button class="act${costs ? ' costs' : ''}" data-do="${action}"${costs ? ' title="행동 1"' : ''}>${label}${costs ? glyph('action') : ''}</button>`,
+      ([action, label, costs, id]) =>
+        `<button class="act${costs ? ' costs' : ''}" data-do="${action}"${id ? ` data-id="${id}"` : ''}${costs ? ' title="행동 1"' : ''}>${label}${costs ? glyph('action') : ''}</button>`,
     );
     const own = MKH.auto
       .buttons(seat.code)
