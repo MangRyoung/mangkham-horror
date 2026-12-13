@@ -4,8 +4,14 @@
    저장 · 업로드하지 않는다 — blob 주소라 그 화면의 기억에만 있고, 화면마다 같은 카드 그림에서 같은 그림을 만든다.
    웹툴에서 그 이름의 엑스트라 · 관계도 인물에 스탠딩을 올려 두면 대사창에는 그것이 먼저다(rp_ui charOf) — 이것은 올린 그림이 없을 때의 기본. */
 MKH.foeart = (function () {
-  /* 적 카드 한 칸 안의 그림 자리(카드 폭 · 높이에 대한 비율). 코어 식인귀 · 던위치 잡아채는 공포의 존재 · 카르코사 왕실의 특사로 맞춤(12-13). */
-  const ART_BOX = { left: 0.03, top: 0.6, right: 0.97, bottom: 0.945 };
+  /* 적 카드 한 칸 안의 그림 자리(카드 폭 · 높이에 대한 비율). 코어 식인귀 · 던위치 잡아채는 공포의 존재 · 카르코사 왕실의 특사로 맞춤(12-13) —
+     묶음마다 하나씩 79묶음을 그려 보니 공식 · 돌아온 판 · 단독 시나리오가 모두 이 자리였다.
+     몇몇 팬 묶음(82 등)은 그림이 위에 있고 아래가 글 상자다 — 아래 자리가 양피지 색(밝고 채도 낮음)으로 PARCHMENT_LIMIT 넘게 차 있으면 위 자리를 쓴다. */
+  const ART_BOXES = {
+    bottom: { left: 0.03, top: 0.6, right: 0.97, bottom: 0.945 },
+    top: { left: 0.05, top: 0.07, right: 0.95, bottom: 0.47 },
+  };
+  const PARCHMENT_LIMIT = 0.45;
   /* 12-13 망령 「구울은 좌우가 짤려서 얼굴이 안나오게 됐는데?」: 그림 칸(가로 1.9 : 세로 1)에서 가운데를 잘라 내면 옆에 있는 얼굴이 잘렸다 —
      자를 창을 가로 1.15 : 세로 1 로 넓히고, 창 자리는 그림이 가장 복잡한 곳(윤곽 · 채도가 몰린 곳, 위쪽에 조금 더 무게 — 머리가 위에 있으니)으로 옮긴다. */
   const WINDOW_RATIO = 1.15;
@@ -89,7 +95,7 @@ MKH.foeart = (function () {
   }
 
   async function make(code) {
-    const center = await focusOf(code);
+    const { box, center } = await focusOf(code);
     const bitmap = await bitmapOf(code, true);
     if (!bitmap) {
       return '';
@@ -97,7 +103,7 @@ MKH.foeart = (function () {
     try {
       const canvas = new OffscreenCanvas(STAND_SIZE.width, STAND_SIZE.height);
       const context = canvas.getContext('2d');
-      drawArt(context, bitmap, center, STAND_SIZE);
+      drawArt(context, bitmap, box, center, STAND_SIZE);
       fadeEdges(context, STAND_SIZE);
       addAura(context, STAND_SIZE);
       return URL.createObjectURL(await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 }));
@@ -106,31 +112,53 @@ MKH.foeart = (function () {
     }
   }
 
-  /* 창 가운데(그림 칸 폭에 대한 비율, 0 ~ 1). 작은 카드 그림으로 한 번만 잰다. */
+  /* 그 카드의 그림 자리와 창 가운데(그림 칸 폭에 대한 비율, 0 ~ 1): { box, center }. 작은 카드 그림으로 한 번만 잰다. */
+  const PLAIN_FOCUS = { box: ART_BOXES.bottom, center: 0.5 };
+
   function focusOf(code) {
     if (!focuses.has(code)) {
       focuses.set(
         code,
         bitmapOf(code, false)
-          .then((bitmap) => (bitmap ? measureFocus(bitmap) : 0.5))
-          .catch(() => 0.5),
+          .then((bitmap) => (bitmap ? measureFocus(bitmap) : PLAIN_FOCUS))
+          .catch(() => PLAIN_FOCUS),
       );
     }
     return focuses.get(code);
   }
 
+  /* 그림 칸을 작게 줄여 그린 캔버스(픽셀을 읽으려고). */
+  function shrink(bitmap, box, width) {
+    const sourceWidth = bitmap.width * (box.right - box.left);
+    const sourceHeight = bitmap.height * (box.bottom - box.top);
+    const height = Math.round((width * sourceHeight) / sourceWidth);
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(bitmap, bitmap.width * box.left, bitmap.height * box.top, sourceWidth, sourceHeight, 0, 0, width, height);
+    return { pixels: context.getImageData(0, 0, width, height).data, width, height };
+  }
+
+  /* 아래 자리가 글 상자(양피지)면 위 자리. */
+  function artBoxOf(bitmap) {
+    const { pixels, width, height } = shrink(bitmap, ART_BOXES.bottom, 60);
+    let parchment = 0;
+    for (let index = 0; index < width * height; index += 1) {
+      const red = pixels[index * 4];
+      const green = pixels[index * 4 + 1];
+      const blue = pixels[index * 4 + 2];
+      const light = 0.3 * red + 0.59 * green + 0.11 * blue;
+      parchment += light > 165 && Math.max(red, green, blue) - Math.min(red, green, blue) < 60 ? 1 : 0;
+    }
+    return parchment / (width * height) > PARCHMENT_LIMIT ? ART_BOXES.top : ART_BOXES.bottom;
+  }
+
   /* 그림 칸을 작게 줄여 세로줄마다 무게를 모으고, 창 폭으로 훑어 가장 많이 모인 자리. */
   function measureFocus(bitmap) {
     try {
-      const sourceWidth = bitmap.width * (ART_BOX.right - ART_BOX.left);
-      const sourceHeight = bitmap.height * (ART_BOX.bottom - ART_BOX.top);
-      const width = FOCUS_WIDTH;
-      const height = Math.round((width * sourceHeight) / sourceWidth);
-      const canvas = new OffscreenCanvas(width, height);
-      const context = canvas.getContext('2d', { willReadFrequently: true });
-      context.drawImage(bitmap, bitmap.width * ART_BOX.left, bitmap.height * ART_BOX.top, sourceWidth, sourceHeight, 0, 0, width, height);
-      const columns = columnWeights(context.getImageData(0, 0, width, height).data, width, height);
-      return bestWindow(columns, Math.min(width, Math.round(height * WINDOW_RATIO)));
+      const box = artBoxOf(bitmap);
+      const { pixels, width, height } = shrink(bitmap, box, FOCUS_WIDTH);
+      const columns = columnWeights(pixels, width, height);
+      return { box, center: bestWindow(columns, Math.min(width, Math.round(height * WINDOW_RATIO))) };
     } finally {
       bitmap.close();
     }
@@ -175,14 +203,14 @@ MKH.foeart = (function () {
   }
 
   /* 그림 칸에서 창(가로 : 세로 = 그리는 크기의 비)을 center 자리로 잘라 꽉 채운다. */
-  function drawArt(context, bitmap, center, size) {
-    const artLeft = bitmap.width * ART_BOX.left;
-    const artWidth = bitmap.width * (ART_BOX.right - ART_BOX.left);
-    const artHeight = bitmap.height * (ART_BOX.bottom - ART_BOX.top);
+  function drawArt(context, bitmap, box, center, size) {
+    const artLeft = bitmap.width * box.left;
+    const artWidth = bitmap.width * (box.right - box.left);
+    const artHeight = bitmap.height * (box.bottom - box.top);
     const takeWidth = Math.min(artWidth, (artHeight * size.width) / size.height);
     const sourceLeft = Math.max(artLeft, Math.min(artLeft + artWidth - takeWidth, artLeft + artWidth * center - takeWidth / 2));
     context.imageSmoothingQuality = 'high';
-    context.drawImage(bitmap, sourceLeft, bitmap.height * ART_BOX.top, takeWidth, artHeight, 0, 0, size.width, size.height);
+    context.drawImage(bitmap, sourceLeft, bitmap.height * box.top, takeWidth, artHeight, 0, 0, size.width, size.height);
   }
 
   /* 네모난 그림이 아니라 어둠 속에서 떠오른 것처럼: 가장자리를 둥글게 흐리고 아래는 더 길게 흐린다. */

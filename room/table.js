@@ -1266,6 +1266,7 @@ MKH.table = (function () {
     },
     enemyDiscard: () =>
       change((next) => {
+        rules().rememberSpot(next, focusEnemy(next));
         next.enc.discard.push(focusEnemy(next).code);
         next.enemies = next.enemies.filter((item) => item.uid !== ui.focus.uid);
       }),

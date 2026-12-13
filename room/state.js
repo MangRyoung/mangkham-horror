@@ -964,6 +964,7 @@ MKH.tablestate = (function () {
     foeTo: stepFoeTo,
     bagAdd: stepBagAdd,
     markTrait: stepMarkTrait,
+    pileLinked: stepPileLinked,
   };
 
   /* 장소 밑에 둔 카드를 꺼낸다: 따로 둔 카드로 보내고 무엇인지 알린다. */
@@ -2277,6 +2278,49 @@ MKH.tablestate = (function () {
     ].filter(([row, col]) => !taken.has(row + ',' + col));
   }
 
+  /* 두 장소가 연결 기호로 이어져 있는가(어느 면이든, 어느 쪽에서든). */
+  function linkedPlaces(left, right) {
+    const sides = (code) => MKH.data.locationLinks(code) || [];
+    const reaches = (from, to) => sides(from).some((link) => sides(to).some((other) => link.connections.includes(other.icon)));
+    return reaches(left, right) || reaches(right, left);
+  }
+
+  /* 12-13 망령 「남은 일 해」(엑셀시어 84004 「따로 둔 장소를 모두 놓는다」 — 놓을 자리는 안내서에만 있다): 더미의 장소를 하나씩,
+     판에 있는 장소 가운데 연결 기호로 이어진 곳 옆 빈 칸(위 · 아래 · 옆, 없으면 대각선)에 놓는다. 이어진 곳이 아직 없으면 다른 것을 먼저 놓고 다시 본다.
+     끝까지 못 놓은 것은 더미에 남기고 알린다. */
+  function stepPileLinked(table, step) {
+    const pile = pileOf(table, step.name);
+    let placed = true;
+    while (pile.length && placed) {
+      placed = false;
+      for (const code of pile.slice()) {
+        const anchor = table.places.find((place) => linkedPlaces(code, place.code) && cellsAround(table, place).length);
+        if (anchor) {
+          const [row, col] = cellsAround(table, anchor)[0];
+          pile.splice(pile.indexOf(code), 1);
+          table.places.push(newPlace(table, code, row, col));
+          log(table, '장소 「' + nameOf(code) + '」을(를) 이어진 「' + nameOf(anchor.code) + '」 옆에 놓았어요.');
+          placed = true;
+        }
+      }
+    }
+    if (pile.length) {
+      log(table, '알림 — 이어진 장소를 찾지 못한 「' + pile.map(nameOf).join('」 · 「') + '」은(는) 더미에 남겼어요. 손으로 놓아 주세요.');
+    }
+  }
+
+  /* 그 장소 둘레의 빈 칸: 위 · 아래 · 옆(cellsNear) 다음에 대각선. */
+  function cellsAround(table, place) {
+    const taken = new Set(table.places.map((item) => item.row + ',' + item.col));
+    const corners = [
+      [place.row - 1, place.col - 1],
+      [place.row - 1, place.col + 1],
+      [place.row + 1, place.col - 1],
+      [place.row + 1, place.col + 1],
+    ].filter(([row, col]) => !taken.has(row + ',' + col));
+    return cellsNear(table, place).concat(corners);
+  }
+
   /* 12-13 커튼콜 「깨어나다」 뒷면: 적힌 더미들에 남은 장소 가운데 무작위 한 장을, 그 더미의 장소(더미 이름@장소) 옆 빈 칸에 놓고 거기에 적(step.foe)을 놓는다.
      빈 칸이 없으면 아무것도 하지 않고 알린다. */
   function stepPilesRandomNear(table, step) {
@@ -2321,11 +2365,25 @@ MKH.tablestate = (function () {
       return;
     }
     const enemy = table.enemies.find((item) => item.code === step.code);
+    const left = placeOf(table, enemy ? enemy.at : (table.leftAt || {})[step.code]);
     if (enemy) {
       moveEnemyTo(table, enemy, place.uid);
     } else {
       spawnFoeAt(table, step.code, place);
     }
+    if (step.markLeft) {
+      markLeftPlace(table, step, left);
+    }
+  }
+
+  /* 「떠난 자리 표시 n」: 그 적이 옮기기 전에(판에 없으면 쓰러질 때) 있던 장소에 표시 토큰 n. 모르면 알린다. */
+  function markLeftPlace(table, step, left) {
+    if (!left) {
+      log(table, '알림 — 「' + nameOf(step.code) + '」이(가) 있던 장소를 몰라요. 표시 토큰 ' + step.markLeft + ' 을(를) 손으로 올려 주세요.');
+      return;
+    }
+    left.marks = (left.marks || 0) + step.markLeft;
+    log(table, '「' + nameOf(left.code) + '」에 표시 토큰 ' + step.markLeft + ' — 「' + nameOf(step.code) + '」이(가) 떠난 자리.');
   }
 
   /* 12-13 커튼콜 「깨어나다」 뒷면: 주요목적(주요사건)의 여러 판 가운데 무작위 하나만 남긴다 — 지금 그 판들 중 하나를 보고 있으면 남긴 판을 본다. */
@@ -2435,9 +2493,17 @@ MKH.tablestate = (function () {
     }
   }
 
+  /* 12-13 커튼콜 「이방인」 b 「창백한 가면을 쓴 남자가 떠난 장소에 공포 1」: 판에서 내려간 적이 마지막으로 있던 장소를 카드 번호마다 기억한다(table.leftAt). */
+  function rememberSpot(table, enemy) {
+    if (enemy && enemy.at) {
+      table.leftAt = Object.assign({}, table.leftAt, { [enemy.code]: enemy.at });
+    }
+  }
+
   function defeatEnemy(table, uid) {
     const index = table.enemies.findIndex((enemy) => enemy.uid === uid);
     const [enemy] = table.enemies.splice(index, 1);
+    rememberSpot(table, enemy);
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
     (card.victory ? table.victory : table.enc.discard).push(enemy.code);
     log(table, '「' + card.name + '」을(를) 쓰러뜨렸어요.' + (card.victory ? ' 승점 ' + card.victory + '.' : ''));
@@ -3085,6 +3151,7 @@ MKH.tablestate = (function () {
     moveSeat,
     enemyHealth,
     defeatEnemy,
+    rememberSpot,
     advance,
     drawToken,
     returnTokens,

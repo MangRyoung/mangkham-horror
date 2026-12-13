@@ -444,7 +444,18 @@ MKH.auto = (function () {
       (found) => ({ op: 'pilesRandomNear', piles: found[1].split('|').map((part) => part.split('@')), foe: found[2] }),
     ],
     /* 12-13 커튼콜 「이방인」 뒷면 「창백한 가면을 쓴 남자를 버리는 대신 로비로 이동」 — 판에 없으면 버린 더미 · 승점 더미 · 따로 둔 카드에서 꺼내 놓는다 */
-    [/^세팅: 적 옮기기 (\S+) @ (\S+)$/, 'step', (found) => ({ op: 'foeTo', code: found[1], place: found[2] })],
+    [
+      /^세팅: 적 옮기기 (\S+) @ (\S+)(?: 떠난 자리 표시 (\d+))?$/,
+      'step',
+      (found) => ({ op: 'foeTo', code: found[1], place: found[2], markLeft: Number(found[3] || 0) }),
+      ['적을 그 장소로(판에 없으면 꺼내서)', '세팅: 적 옮기기 <카드> @ <카드> 떠난 자리 표시 1'],
+    ],
+    [
+      /^세팅: 더미 (\S+)에서 이어진 자리에 모두 놓기$/,
+      'step',
+      (found) => ({ op: 'pileLinked', name: found[1] }),
+      ['따로 둔 장소를 연결대로 놓기', '세팅: 더미 <이름>에서 이어진 자리에 모두 놓기'],
+    ],
     [/^세팅: 주머니에 넣기 (\S+) (\d+)$/, 'step', (found) => ({ op: 'bagAdd', token: found[1], count: Number(found[2]) })],
     [/^세팅: 특성 장소 표시 (\S+) (\d+)$/, 'step', (found) => ({ op: 'markTrait', trait: found[1], count: Number(found[2]) })],
     [/^세팅: 빼기 무작위 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropAside', count: Number(found[1]), codes: found[2].split('|') })],
