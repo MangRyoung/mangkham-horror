@@ -91,6 +91,8 @@ MKH.room = (function () {
     (window.OM_APP.relog || window.OM_APP.renderLog)();
     shadow.getElementById('mkhLoading').remove();
     ready = true;
+    /* 12-13: 탁자 위 화자 줄(웹툴 mkh_link speakerBar)이 판 위의 적을 알게 웹툴 화면을 한 번 더 그린다. */
+    window.OM_APP.renderScene();
   }
 
   function fail(error) {
