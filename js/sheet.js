@@ -15,8 +15,9 @@ MKH.sheet = (function () {
     onlyLegal: true,
     shown: 0,
     peek: '',
-    pane: 'deck',
     onepage: false,
+    weakOffer: [],
+    poolOpen: false,
   };
   const DECK_TYPES = ['asset', 'event', 'skill', 'treachery', 'enemy'];
   /* 12-09 망령 「메이킹 시트 쪽도 기능 개선과 ui 전체 개선」: 카드 넣기 목록을 거르고 줄 세우는 표.
@@ -80,15 +81,43 @@ MKH.sheet = (function () {
   }
 
   /* 기본 약점 한 장을 무작위로 덱에 넣는다. 카드마다 실물 장수만큼(이미 넣은 장수는 빼고) 주머니에 넣고 뽑는다. 뽑은 카드의 이름을 돌려준다. */
-  function drawWeakness(sheet) {
-    const bag = weaknessCards().flatMap((card) => Array(Math.max(0, (card.quantity || 1) - (sheet.deck[card.code] || 0))).fill(card));
-    if (!bag.length) {
-      return '';
-    }
-    const drawn = bag[Math.floor(Math.random() * bag.length)];
-    sheet.deck[drawn.code] = (sheet.deck[drawn.code] || 0) + 1;
+  function weaknessBag(sheet) {
+    return weaknessCards().flatMap((card) => Array(Math.max(0, (card.quantity || 1) - (sheet.deck[card.code] || 0))).fill(card));
+  }
+
+  function addWeakness(sheet, card) {
+    sheet.deck[card.code] = (sheet.deck[card.code] || 0) + 1;
     MKH.store.put('sheets', sheet);
-    return drawn.name;
+    return card.name;
+  }
+
+  function drawWeakness(sheet) {
+    const bag = weaknessBag(sheet);
+    return bag.length ? addWeakness(sheet, bag[Math.floor(Math.random() * bag.length)]) : '';
+  }
+
+  /* 12-14 망령 「음모는 랜덤으로 넣는 기능 … 아예 랜덤으로 뽑기, 아니면 3개를 뽑아 하나 고르기 식으로」: 서로 다른 기본 약점 세 장을 같은 주머니에서 뽑아 보인다. */
+  const WEAKNESS_OFFER = 3;
+  const WEAKNESS_BUTTONS = '<button data-drawweak="1">무작위로 뽑기</button><button class="ghost" data-weakoffer="1">3장 뽑아 하나 고르기</button>';
+
+  function offerWeaknesses(sheet) {
+    const bag = weaknessBag(sheet);
+    const offer = [];
+    while (bag.length && offer.length < WEAKNESS_OFFER) {
+      const card = bag[Math.floor(Math.random() * bag.length)];
+      offer.push(card.code);
+      bag.splice(0, bag.length, ...bag.filter((item) => item.code !== card.code));
+    }
+    return offer;
+  }
+
+  function weaknessOfferHtml() {
+    const tiles = view.weakOffer.map((code) => MKH.sheetview.tileHtml(MKH.data.card(code), 1).replace('data-opcode=', 'data-weakchoose='));
+    return (
+      '<div class="weakoffer"><span>셋 가운데 하나를 누르면 덱에 들어가요.</span><div class="opgrid">' +
+      tiles.join('') +
+      '</div><button class="ghost mini" data-weakcancel="1">그만두기</button></div>'
+    );
   }
 
   /* 조사자를 정하면 필수 카드(전용 카드 · 전용 약점)를 덱에 미리 넣는다. */
@@ -263,10 +292,9 @@ MKH.sheet = (function () {
     const weaknessLeft = weaknessNeed(investigator) - weaknessHave(sheet);
     const weakness =
       weaknessLeft > 0
-        ? '<div class="weakbar"><span>무작위 기본 약점 ' +
-          weaknessLeft +
-          '장을 아직 안 뽑았어요.</span><button data-drawweak="1">약점 뽑기</button></div>'
+        ? '<div class="weakbar"><span>무작위 기본 약점 ' + weaknessLeft + '장을 아직 안 뽑았어요.</span>' + WEAKNESS_BUTTONS + '</div>'
         : '';
+    const offer = view.weakOffer.length ? weaknessOfferHtml() : '';
     const sizeClass = result.size === result.need ? 'ok' : 'warn';
     const taboo = MKH.data.state.meta.taboo;
     const tabooCheck =
@@ -296,7 +324,40 @@ MKH.sheet = (function () {
       tabooCheck +
       settleHtml(sheet) +
       weakness +
+      offer +
       (warnings.length ? '<ul class="warns">' + warnings.map((line) => '<li>' + escape(line) + '</li>').join('') + '</ul>' : '')
+    );
+  }
+
+  /* 12-14 망령 「왼쪽에 항목별로 추가 눌러서 갈 수 있게」: 자산 · 사건 · 기술 묶음은 비어 있어도 보이고 머리의 「+ 추가」가 그 종류로 거른 카드 넣기 창을 연다.
+     약점(음모)은 아직 뽑을 기본 약점이 남았으면 머리에 뽑기 단추를 둔다. 그 밖의 종류(적 약점 등)는 덱에 있을 때만. */
+  const ADD_TYPES = ['asset', 'event', 'skill'];
+
+  function deckRow(sheet, card) {
+    const qty =
+      '<span class="qtybox"><button class="ghost mini" data-qty="' +
+      card.code +
+      '" data-by="-1">−</button><b>' +
+      sheet.deck[card.code] +
+      '</b><button class="ghost mini" data-qty="' +
+      card.code +
+      '" data-by="1">+</button></span>';
+    return MKH.cardview.row(card, qty, { thumb: true });
+  }
+
+  function groupHeadHtml(sheet, type, count) {
+    const investigator = investigatorOf(sheet);
+    const weaknessLeft = type === 'treachery' && weaknessNeed(investigator) - weaknessHave(sheet) > 0;
+    const add = ADD_TYPES.includes(type) ? '<button class="ghost mini" data-pooladd="' + type + '">+ 추가</button>' : '';
+    return (
+      '<h3 class="dgroup">' +
+      escape(MKH.data.nameOf('types', type)) +
+      ' <span class="hint">' +
+      count +
+      '장</span><span class="sp"></span>' +
+      add +
+      (weaknessLeft ? WEAKNESS_BUTTONS : '') +
+      '</h3>'
     );
   }
 
@@ -304,36 +365,17 @@ MKH.sheet = (function () {
     const cards = Object.keys(sheet.deck)
       .map((code) => MKH.data.card(code))
       .filter(Boolean);
-    const groups = DECK_TYPES.map((type) => {
+    return DECK_TYPES.map((type) => {
       const own = cards.filter((card) => card.type_code === type).sort(byName);
-      if (!own.length) {
+      if (!own.length && !ADD_TYPES.includes(type)) {
         return '';
       }
       const count = own.reduce((sum, card) => sum + sheet.deck[card.code], 0);
-      const rows = own.map((card) =>
-        MKH.cardview.row(
-          card,
-          '<span class="qtybox"><button class="ghost mini" data-qty="' +
-            card.code +
-            '" data-by="-1">−</button><b>' +
-            sheet.deck[card.code] +
-            '</b><button class="ghost mini" data-qty="' +
-            card.code +
-            '" data-by="1">+</button></span>',
-          { thumb: true },
-        ),
-      );
-      return (
-        '<h3>' +
-        escape(MKH.data.nameOf('types', type)) +
-        ' <span class="hint">' +
-        count +
-        '장</span></h3><div class="clist tight">' +
-        rows.join('') +
-        '</div>'
-      );
-    });
-    return groups.join('') || '<p class="hint">오른쪽에서 카드를 골라 넣어 주세요.</p>';
+      const rows = own.length
+        ? '<div class="clist tight">' + own.map((card) => deckRow(sheet, card)).join('') + '</div>'
+        : '<p class="hint dempty">아직 없어요 — 「+ 추가」로 넣어요.</p>';
+      return groupHeadHtml(sheet, type, count) + rows;
+    }).join('');
   }
 
   /* 12-09 14:22 망령 「커스텀 카드 제작기」: 커스텀 탭의 「카드」에서 만든 카드(player 표시)도 넣을 카드 목록에 뜬다(이름 옆 「커스텀」 딱지).
@@ -468,6 +510,8 @@ MKH.sheet = (function () {
     );
   }
 
+  /* 12-14 망령 「카드 넣기 부분은 UI 개선해서 아예 별도의 창으로 뜨게」: 시트는 왼쪽 = 머리 · 요약 · 덱(묶음마다 「+ 추가」), 오른쪽 = 덱 분석 · 누른 카드 글 · 메모.
+     카드 넣기는 「카드 넣기」나 묶음의 「+ 추가」로 여는 창(poolModalHtml)이다 — 휴대폰에서 「내 덱 / 카드 넣기」로 오가던 나눔도 없앴다. */
   function deckPaneHtml(sheet, investigator) {
     return (
       '<div>' +
@@ -482,42 +526,52 @@ MKH.sheet = (function () {
       '<details class="herocard"><summary>조사자 카드 보기 <span class="hint">능력 · 덱 구성 조건</span></summary>' +
       MKH.cardview.render(shownInvestigator(sheet, investigator), { noArt: investigator.custom }) +
       '</details>' +
-      '<div id="sheetStats">' +
-      MKH.deckstats.html(sheet.deck) +
-      '</div><div id="sheetDeck">' +
+      '<div class="bar deckbar"><h3>덱</h3><span class="sp"></span><button data-pooladd="">카드 넣기</button></div>' +
+      '<div id="sheetDeck">' +
       deckHtml(sheet) +
-      '</div>' +
-      '<label class="note"><span>메모</span><textarea id="sheetNotes" rows="3" placeholder="캠페인 기록, 약점, 이야기 자산 …">' +
+      '</div></div>'
+    );
+  }
+
+  function sidePaneHtml(sheet) {
+    const peek = MKH.data.card(view.peek);
+    return (
+      '<aside class="sheetside"><div id="sheetStats">' +
+      MKH.deckstats.html(sheet.deck) +
+      '</div><div id="deckPeek" class="peek">' +
+      (peek && !view.poolOpen ? MKH.cardview.render(peek) : '<p class="hint">덱의 카드를 누르면 여기에서 글로 읽어요.</p>') +
+      '</div><label class="note"><span>메모</span><textarea id="sheetNotes" rows="4" placeholder="캠페인 기록, 약점, 이야기 자산 …">' +
       escape(sheet.notes) +
-      '</textarea></label></div>'
+      '</textarea></label></aside>'
+    );
+  }
+
+  function poolSizeHtml(sheet, investigator) {
+    const result = MKH.deckrules.check(investigator, sheet.deck);
+    return '덱 ' + result.size + ' / ' + result.need;
+  }
+
+  /* 카드 넣기 창. 바깥(덮개)이나 「닫기」 · Esc 로 닫는다. */
+  function poolModalHtml(sheet, investigator) {
+    if (!view.poolOpen) {
+      return '';
+    }
+    const peek = MKH.data.card(view.peek);
+    return (
+      '<div class="poolmodal" data-poolclose="1"><section class="poolpanel"><div class="bar poolhead"><h3>카드 넣기</h3><span class="hint" id="poolSize">' +
+      poolSizeHtml(sheet, investigator) +
+      '</span><span class="sp"></span><button class="ghost mini" data-poolclose="1">닫기</button></div>' +
+      poolBarHtml() +
+      '<div class="poolbody"><div id="sheetPool">' +
+      poolHtml(sheet, investigator) +
+      '</div><div id="sheetPeek" class="peek">' +
+      (peek ? MKH.cardview.render(peek) : '<p class="hint">카드를 누르면 여기에서 글로 읽어요.</p>') +
+      '</div></div></section></div>'
     );
   }
 
   function builderHtml(sheet, investigator) {
-    const peek = MKH.data.card(view.peek);
-    const panes = MKH.ui.chips(
-      'sheetpane',
-      [
-        ['deck', '내 덱'],
-        ['pool', '카드 넣기'],
-      ],
-      view.pane,
-    );
-    return (
-      '<div class="panes">' +
-      panes +
-      '</div><div class="cols" id="sheetCols" data-pane="' +
-      view.pane +
-      '">' +
-      deckPaneHtml(sheet, investigator) +
-      '<div><h3 class="first">카드 넣기</h3>' +
-      poolBarHtml() +
-      '<div id="sheetPeek" class="peek">' +
-      (peek ? MKH.cardview.render(peek) : '') +
-      '</div><div id="sheetPool">' +
-      poolHtml(sheet, investigator) +
-      '</div></div></div>'
-    );
+    return '<div class="cols sheetcols">' + deckPaneHtml(sheet, investigator) + sidePaneHtml(sheet) + '</div>' + poolModalHtml(sheet, investigator);
   }
 
   function draw() {
@@ -548,7 +602,10 @@ MKH.sheet = (function () {
     MKH.dom.byId('sheetSummary').innerHTML = summaryHtml(sheet, investigator);
     MKH.dom.byId('sheetStats').innerHTML = MKH.deckstats.html(sheet.deck);
     MKH.dom.byId('sheetDeck').innerHTML = deckHtml(sheet);
-    MKH.dom.byId('sheetPool').innerHTML = poolHtml(sheet, investigator);
+    if (view.poolOpen) {
+      MKH.dom.byId('sheetPool').innerHTML = poolHtml(sheet, investigator);
+      MKH.dom.byId('poolSize').textContent = poolSizeHtml(sheet, investigator);
+    }
   }
 
   function changeQuantity(sheet, code, by) {
@@ -627,8 +684,18 @@ MKH.sheet = (function () {
     return Boolean(told);
   }
 
+  /* 카드 넣기 창 바깥(덮개)을 누르면 닫는다 — 창 안의 눌림은 덮개까지 올라와도 target 이 덮개가 아니다. */
+  function closePoolOnBackdrop(event) {
+    if (view.poolOpen && event.target.classList.contains('poolmodal')) {
+      Object.assign(view, { poolOpen: false, peek: '' });
+      draw();
+      return true;
+    }
+    return false;
+  }
+
   function onClick(event) {
-    if (onePageClick(event)) {
+    if (onePageClick(event) || closePoolOnBackdrop(event)) {
       return;
     }
     if (current() && MKH.ui.handleImageEvent(event, current(), imageChanged)) {
@@ -656,8 +723,17 @@ MKH.sheet = (function () {
       copyDeck(sheet);
       return;
     } else if (data.drawweak) {
+      view.weakOffer = [];
       drawWeaknessAndTell(sheet);
       return;
+    } else if (data.weakoffer) {
+      view.weakOffer = offerWeaknesses(sheet);
+    } else if (data.weakcancel) {
+      view.weakOffer = [];
+    } else if (data.weakchoose) {
+      const name = addWeakness(sheet, MKH.data.card(data.weakchoose));
+      view.weakOffer = [];
+      MKH.app.status(MKH.text.josa('기본 약점 「' + name + '」을(를) 골라 덱에 넣었어요.'));
     } else if (data.settle) {
       MKH.app.status(applySettle(sheet, data.settle));
       MKH.store.put('sheets', sheet);
@@ -688,18 +764,25 @@ MKH.sheet = (function () {
       MKH.store.put('sheets', sheet);
       MKH.dom.byId('sheetSummary').innerHTML = summaryHtml(sheet, investigatorOf(sheet));
       return;
-    } else if (data.sheetpane) {
-      view.pane = data.sheetpane;
+    } else if (data.pooladd !== undefined) {
+      Object.assign(view, { poolOpen: true, type: data.pooladd, shown: 0, peek: '' });
+    } else if (data.poolclose) {
+      Object.assign(view, { poolOpen: false, peek: '' });
     } else if (data.moresheet) {
       view.shown = (view.shown || MKH.config.listPage) + MKH.config.listPage;
     } else if (data.code) {
       view.peek = view.peek === data.code ? '' : data.code;
-      MKH.dom.byId('sheetPeek').innerHTML = view.peek ? MKH.cardview.render(MKH.data.card(view.peek)) : '';
+      const peek = MKH.dom.byId(view.poolOpen ? 'sheetPeek' : 'deckPeek');
+      peek.innerHTML = view.peek ? MKH.cardview.render(MKH.data.card(view.peek)) : '<p class="hint">카드를 누르면 여기에서 글로 읽어요.</p>';
       return;
     } else {
       return;
     }
     draw();
+    /* 묶음 머리의 「3장 뽑아 하나 고르기」는 요약 칸에 뜨므로 그리로 데려간다. */
+    if (data.weakoffer) {
+      root().querySelector('.weakoffer').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
   }
 
   /* 늦춰 부르므로 이벤트가 아니라 글 칸을 받는다 — 붙은 묶음(shadow root) 안에서는 처리가 끝난 이벤트의 target 이 비기 때문. */
@@ -743,6 +826,12 @@ MKH.sheet = (function () {
     const onInputLater = MKH.ui.debounce(onInput, 150);
     element.addEventListener('input', (event) => onInputLater(event.target));
     element.addEventListener('change', onChange);
+    element.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && view.poolOpen) {
+        Object.assign(view, { poolOpen: false, peek: '' });
+        draw();
+      }
+    });
     /* toggle 은 올라오지 않으므로 잡는 단계에서 듣는다 — 판 접이를 펼친 채로 다시 그리기 위해. */
     element.addEventListener('toggle', (event) => event.target.matches('.sheetvers') && MKH.sheetver.setOpen(event.target.open), true);
     MKH.cardview.bindArt(element);

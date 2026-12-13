@@ -2,7 +2,6 @@
 MKH.team = (function () {
   const { escape } = MKH.text;
   const root = () => MKH.dom.byId('tab-team');
-  const DECK_TYPES = ['asset', 'event', 'skill', 'treachery', 'enemy'];
   let sheets = null;
   let opened = '';
   let onePage = false;
@@ -44,15 +43,9 @@ MKH.team = (function () {
     );
   }
 
+  /* 12-14 망령 「파티 시트에서도 카드는 이미지 뜨면 좋을 것 같은데?」: 덱은 한 장 보기(js/sheetview.js)와 같은 카드 그림 칸으로 — 누르면 옆 칸에 글. */
   function deckHtml(sheet) {
-    const cards = Object.keys(sheet.deck || {})
-      .map((code) => MKH.data.card(code))
-      .filter(Boolean);
-    return DECK_TYPES.map((type) => {
-      const own = cards.filter((card) => card.type_code === type).sort((left, right) => left.name.localeCompare(right.name, 'ko'));
-      const rows = own.map((card) => MKH.cardview.row(card, '<span class="qty">×' + sheet.deck[card.code] + '</span>'));
-      return own.length ? '<h3>' + escape(MKH.data.nameOf('types', type)) + '</h3><div class="clist two">' + rows.join('') + '</div>' : '';
-    }).join('');
+    return '<div class="opdeck">' + (MKH.sheetview.deckHtml(sheet.deck || {}) || '<p class="hint">덱이 비어 있어요.</p>') + '</div>';
   }
 
   function viewHtml() {
@@ -124,8 +117,8 @@ MKH.team = (function () {
       opened = opened === data.teamsheet ? '' : data.teamsheet;
       onePage = false;
       draw();
-    } else if (data.code) {
-      MKH.dom.byId('teamPeek').innerHTML = MKH.cardview.render(MKH.data.card(data.code));
+    } else if (data.code || data.opcode) {
+      MKH.dom.byId('teamPeek').innerHTML = MKH.cardview.render(MKH.data.card(data.code || data.opcode));
     }
   }
 

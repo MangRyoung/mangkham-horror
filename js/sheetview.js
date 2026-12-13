@@ -146,5 +146,5 @@ MKH.sheetview = (function () {
     return Boolean(sheetBox);
   }
 
-  return { html, paperHtml, handle, openButton };
+  return { html, paperHtml, handle, openButton, deckHtml, tileHtml };
 })();

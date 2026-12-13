@@ -992,9 +992,6 @@ input.title {
 .note .symbols {
   margin-bottom: 5px;
 }
-.panes {
-  display: none;
-}
 .bag {
   display: flex;
   flex-wrap: wrap;
@@ -1065,18 +1062,6 @@ input.title {
   .pair {
     grid-template-columns: minmax(0, 1fr);
     gap: 5px;
-  }
-  .panes {
-    display: block;
-    position: sticky;
-    top: 86px;
-    z-index: 3;
-    background: var(--card);
-    padding: 6px 0 2px;
-  }
-  .cols[data-pane='deck'] > :last-child,
-  .cols[data-pane='pool'] > :first-child {
-    display: none;
   }
 }
 .taboo {
@@ -2807,4 +2792,100 @@ input.title {
 }
 .results .restotal tbody th {
   text-align: left;
+}
+
+/* 기본 약점 셋 가운데 고르기 (js/sheet.js weaknessOfferHtml, 12-14) */
+.weakoffer {
+  margin: 6px 0 12px;
+  padding: 8px 10px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+.weakoffer .opgrid {
+  max-width: 420px;
+  margin: 8px 0;
+}
+.weakbar button + button {
+  margin-left: 6px;
+}
+
+/* 조사자 시트: 왼쪽 덱 · 오른쪽 분석 · 글 · 메모, 카드 넣기는 창 (js/sheet.js builderHtml · poolModalHtml, 12-14) */
+.sheetcols {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+}
+.sheetside {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.deckbar {
+  margin-top: 14px;
+}
+.deckbar h3 {
+  margin: 0;
+}
+h3.dgroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+h3.dgroup .sp {
+  flex: 1;
+}
+.dempty {
+  margin: 0 0 8px;
+}
+.poolmodal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 24px 16px;
+  overflow-y: auto;
+  background: rgba(10, 14, 14, 0.62);
+}
+.poolpanel {
+  width: min(1180px, 100%);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 16px 16px;
+}
+.poolhead h3 {
+  margin: 0;
+}
+.poolbody {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+  gap: 16px;
+  align-items: start;
+}
+.poolbody .peek {
+  position: sticky;
+  top: 0;
+}
+@media (max-width: 860px) {
+  .sheetcols,
+  .poolbody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sheetside {
+    position: static;
+  }
+  .poolmodal {
+    padding: 0;
+  }
+  .poolpanel {
+    border-radius: 0;
+    min-height: 100%;
+  }
+  .poolbody .peek {
+    order: -1;
+    position: static;
+  }
 }
