@@ -5,6 +5,7 @@ MKH.results = (function () {
   const { escape } = MKH.text;
   const root = () => MKH.dom.byId('tab-results');
   let runId = '';
+  let naming = null;
 
   function currentRun() {
     const runs = MKH.store.list('campaigns');
@@ -124,8 +125,16 @@ MKH.results = (function () {
     return head + list + totalsHtml(entries);
   }
 
+  /* 이름을 적어 두지 않은 옛 기록(시나리오 · 진행 탭에서 체크만 한 것)은 조우 자료(4.8MB)에서 이름을 찾는다 — 그런 기록이 있을 때만 한 번 받는다. */
+  function needsNames(run) {
+    return !MKH.data.state.encounter && doneEntries(run).some(({ code, entry }) => !entry.name && !MKH.store.get('scenarios', code));
+  }
+
   function draw() {
     const run = currentRun();
+    if (run && !naming && needsNames(run)) {
+      naming = MKH.data.loadEncounter().then(draw, (error) => MKH.app.status(error.message));
+    }
     const body = run
       ? bodyHtml(run)
       : '<div class="bar"><h2>결과 기록지</h2></div><p class="hint empty">「시나리오 · 진행」 탭에서 캠페인 진행을 만들면 여기에 시나리오 결과가 쌓여요.</p>';

@@ -266,8 +266,9 @@ MKH.campaign = (function () {
     } else if (target.dataset.log) {
       const entry = entryOf(run, code);
       entry[target.dataset.log] = target.type === 'checkbox' ? target.checked : target.value;
-      /* 12-14: 결과 기록지(js/results.js)가 끝낸 차례로 늘어놓도록 처음 끝낸 때를 적는다 */
+      /* 12-14: 결과 기록지(js/results.js)가 끝낸 차례로 늘어놓도록 처음 끝낸 때를, 조우 자료 없이도 이름을 보이도록 시나리오 이름을 적는다 */
       entry.at = entry.done ? entry.at || Date.now() : entry.at;
+      entry.name = entry.name || (MKH.data.card(code) || MKH.store.get('scenarios', code) || {}).name;
     } else {
       return false;
     }
