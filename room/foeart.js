@@ -74,6 +74,8 @@ MKH.foeart = (function () {
     clearTimeout(redrawTimer);
     redrawTimer = setTimeout(() => {
       window.OM_APP.renderScene();
+      /* 채팅의 지난 줄 초상도 새 그림으로(그림이 되기 전에 그린 줄은 빈 초상이었다) */
+      (window.OM_APP.relog || window.OM_APP.renderLog)();
       const speakerButton = document.getElementById('chatAs');
       if (speakerButton && speakerButton._fill) {
         speakerButton._fill();
