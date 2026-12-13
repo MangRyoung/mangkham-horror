@@ -264,7 +264,10 @@ MKH.campaign = (function () {
     } else if (target.dataset.ls) {
       writeSheet(run, target);
     } else if (target.dataset.log) {
-      entryOf(run, code)[target.dataset.log] = target.type === 'checkbox' ? target.checked : target.value;
+      const entry = entryOf(run, code);
+      entry[target.dataset.log] = target.type === 'checkbox' ? target.checked : target.value;
+      /* 12-14: 결과 기록지(js/results.js)가 끝낸 차례로 늘어놓도록 처음 끝낸 때를 적는다 */
+      entry.at = entry.done ? entry.at || Date.now() : entry.at;
     } else {
       return false;
     }

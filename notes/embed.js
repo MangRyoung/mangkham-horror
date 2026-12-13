@@ -25,6 +25,7 @@ MKH.notes = (function () {
     'js/cardedit.js',
     'js/logsheet.js',
     'js/campaign.js',
+    'js/results.js',
     'js/deckimport.js',
     'js/cardimg.js',
     'js/locmap.js',
@@ -42,6 +43,7 @@ MKH.notes = (function () {
     mkteam: ['tab-team', 'team'],
     mkcustom: ['tab-custom', 'custom'],
     mkscen: ['tab-scen', 'scenario'],
+    mkrec: ['tab-results', 'results'],
   };
   const host = document.createElement('div');
   const shadow = host.attachShadow({ mode: 'open' });
