@@ -734,6 +734,55 @@ def search_lines(card, text):
     return out
 
 
+# 12-13 망령 「남은 일 해」(다른 시나리오의 「넘기면:」 줄): 주요사건 · 주요목적 뒷면 가운데 조건 · 선택 · 기록지가 없는 것만, 꼴이 정해진 문장을 세팅 일로 읽는다.
+# 앞에서부터 읽히는 문장까지만 일로 적고(못 읽은 문장 뒤의 일은 차례가 꼬이니 — 「구울이 나타날 때까지 버리고 → 버린 더미 섞기」), 못 읽은 문장이 남으면 「나머지는 손으로」 알림을 붙인다.
+FLIP_SKIP = re.compile(r'\bIf\b|Otherwise|choose|decide|→R|<hr>|Instead|unless|\bmay\b|Campaign Log|Resolve|Read |Check ', re.I)
+FLIP_SPAWN = re.compile(r'^Spawn the set-aside (.+?)(?: enemy)? (?:at|in) (?:the )?(.+?)\.$')
+FLIP_SENTENCES = (
+    (re.compile(r'^Shuffle the encounter discard pile into the encounter deck\.$'), '조우 덱 버린 더미와 섞기'),
+    (re.compile(r'^(?:Each investigator loses (?:all|each) of (?:their|his or her) clues|Discard all clues controlled by the investigators)\.$'), '조사자 단서 비우기'),
+)
+FLIP_LEFT = '알림: 「{}」 뒷면의 나머지 일은 카드 뒷면을 보고 손으로 해 주세요.'
+_pack_names = {}
+
+
+def pack_names(pack):
+    """그 묶음(pack)의 (종류, 영어 이름) → 번호. 같은 이름이 둘이면 쓰지 않는다(None)."""
+    if not _pack_names:
+        data = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
+        for card in load(os.path.join(data, 'encounter.json')):
+            key = (card.get('type_code'), (card.get('name_en') or card.get('name') or '').lower())
+            names = _pack_names.setdefault(card.get('pack_code'), {})
+            names[key] = None if key in names and names[key] != card['code'] else card['code']
+    return _pack_names.get(pack, {})
+
+
+def flip_spawn(card, found):
+    names = pack_names(card.get('pack_code'))
+    enemy = names.get(('enemy', found.group(1).lower()))
+    place = names.get(('location', found.group(2).lower())) or names.get(('location', 'the ' + found.group(2).lower()))
+    return '시작 적: {} 1 @ {}'.format(enemy, place) if enemy and place else None
+
+
+def flip_lines(card):
+    if card.get('type_code') not in ('agenda', 'act'):
+        return []
+    text = card.get('back_text_en') or card.get('back_text') or ''
+    if not text or HANGUL.search(text) or FLIP_SKIP.search(text):
+        return []
+    done, left = [], False
+    for part in sentences(text.replace('\n', ' ')):
+        spawn = FLIP_SPAWN.match(part)
+        made = next((does for pattern, does in FLIP_SENTENCES if pattern.match(part)), None) or (spawn and flip_spawn(card, spawn))
+        if not made:
+            left = True
+            break
+        done.append(made)
+    if not done:
+        return []
+    return ['넘기면: ' + line for line in done + ([FLIP_LEFT.format(card.get('name') or card['code'])] if left else [])]
+
+
 def lines_from_text(card):
     text = english_text(card)
     out, conditional = [], False
@@ -757,6 +806,7 @@ def lines_from_text(card):
         made, loose = whole_text_line(card, text, kind, head, table)
         out += made
         conditional = conditional or loose
+    out += flip_lines(card)
     if card.get('type_code') == 'treachery':
         reveal = reveal_line(text)
         if reveal:
@@ -767,7 +817,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('넘기면: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 REACTION_HEAD = '단추 반응 — '

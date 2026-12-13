@@ -194,12 +194,51 @@ MKH.table = (function () {
     if (ui.pick) {
       drawSlots(current);
     }
-    MKH.locmap.fit(root());
+    fitBoard();
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
     drawEngagements(current);
     MKH.tablepeek.hide();
     MKH.tablefx.play(root(), seat ? seat.id : '');
     dialogs().refresh(current);
+  }
+
+  /* 12-13 망령 「판 확대 · 축소 — 하자」: 판의 배율 — 이 브라우저에 기억(ZOOM_KEY). 안 정했으면 「맞춤」(칸 폭에 맞춰 FIT_GROW 배까지 키운다).
+     − + 는 ZOOM_STEPS 를 한 칸씩, 판 위에서 Ctrl + 휠도 같다. 끌어 놓기 · 교전 선 · 칸 계산은 그려진 크기와 원래 크기의 비로 이미 배율을 따른다. */
+  const ZOOM_KEY = 'mkh.room.zoom';
+  const ZOOM_STEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2];
+  const FIT_GROW = 1.5;
+
+  function zoomSetting() {
+    return Number(localStorage.getItem(ZOOM_KEY)) || 0;
+  }
+
+  function fitBoard() {
+    const applied = MKH.locmap.fit(root(), { scale: zoomSetting(), grow: FIT_GROW });
+    const label = root().querySelector('.zoombar b');
+    if (label) {
+      label.textContent = (zoomSetting() ? '' : '맞춤 ') + Math.round(applied * 100) + '%';
+    }
+    return applied;
+  }
+
+  function stepZoom(by) {
+    const now = zoomSetting() || Number(root().querySelector('.mapbox').style.zoom) || 1;
+    const index = ZOOM_STEPS.findIndex((step) => step >= now - 0.001);
+    const next = ZOOM_STEPS[Math.max(0, Math.min(ZOOM_STEPS.length - 1, (index < 0 ? ZOOM_STEPS.length - 1 : index) + by))];
+    localStorage.setItem(ZOOM_KEY, String(next));
+    show();
+  }
+
+  function zoomFit() {
+    localStorage.removeItem(ZOOM_KEY);
+    show();
+  }
+
+  function onWheel(event) {
+    if ((event.ctrlKey || event.metaKey) && event.target.closest && event.target.closest('.felt')) {
+      event.preventDefault();
+      stepZoom(event.deltaY < 0 ? 1 : -1);
+    }
   }
 
   /* ── 창을 여는 동작들 ── */
@@ -1198,6 +1237,8 @@ MKH.table = (function () {
     enemyClue: (data) => change((next) => (focusEnemy(next).clues = step(focusEnemy(next).clues || 0, data.by))),
     enemyDoom: (data) => change((next) => (focusEnemy(next).doom = step(focusEnemy(next).doom || 0, data.by))),
     enemyRandomMove: () => change((next) => rules().moveEnemyRandom(next, focusEnemy(next))),
+    boardZoom: (data) => stepZoom(Number(data.by)),
+    boardZoomFit: zoomFit,
     enemyAttackOpen: () => openEnemyAttack(),
     enemyAttack: (data) => change((next) => enemyAttackSays(next, data.id)),
     enemyExhaust: () => change((next) => (focusEnemy(next).exhausted = !focusEnemy(next).exhausted)),
@@ -1600,7 +1641,8 @@ MKH.table = (function () {
     MKH.tabledrag.init(frame, onDrop);
     MKH.tablepeek.init(frame);
     MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));
-    window.addEventListener('resize', () => table() && MKH.locmap.fit(root()));
+    frame.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('resize', () => table() && !zoomSetting() && show());
   }
 
   return { init, show };

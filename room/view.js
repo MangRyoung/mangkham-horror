@@ -366,8 +366,11 @@ MKH.tableview = (function () {
   /* 12-13 망령 「몬스터들도 스탠딩 느낌이 좀 있음 좋겠는데」: 판 위의 적도 조사자 말처럼 아치 모양 그림 + 받침(이름)으로 세운다.
      그림은 카드 그림의 그림 칸(적 카드는 아래쪽)만 창으로 보인다 — 카드 칸 그림(locmap.sprite)을 크게 깔고 css 가 그 자리로 민다. 카드 전체는 마우스를 올리면(peek) · 누르면.
      그림이 없는 카드는 이름 첫 글자. 정예(Elite)는 금테. */
+  /* 12-13 망령 「구울은 좌우가 짤려서 얼굴이 안나오게」: 그림은 room/foeart.js 가 그림이 몰린 자리로 잘라 만든 것(다 되기 전에는 카드 그림 가운데). */
   function foeFigure(code, card) {
-    const art = MKH.data.imageOf(code) || card.custom ? MKH.locmap.sprite(code) : `<em>${escape((card.name || '?').slice(0, 1))}</em>`;
+    const cut = MKH.foeart.boardOf(code);
+    const sprite = MKH.data.imageOf(code) || card.custom ? MKH.locmap.sprite(code) : `<em>${escape((card.name || '?').slice(0, 1))}</em>`;
+    const art = cut ? `<i style="background-image:url('${escape(cut)}')"></i>` : sprite;
     return `<span class="foeart">${art}</span><b class="foename">${escape(card.name || code)}</b>`;
   }
 
@@ -449,7 +452,19 @@ MKH.tableview = (function () {
     const hint = picking
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}">${hint}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}">${hint}${zoomBarHtml(places)}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}</section>`;
+  }
+
+  /* 12-13 망령 「판 확대 · 축소 — 하자」: 판 오른쪽 위의 − 배율 + 맞춤(배율 글은 room/table.js fitBoard 가 그린 뒤 채운다). 장소가 없으면 없다. */
+  function zoomBarHtml(places) {
+    if (!places.length) {
+      return '';
+    }
+    return (
+      '<div class="zoombar" title="판 크기 — Ctrl + 휠로도 바꿔요"><button class="ghost mini" data-do="boardZoom" data-by="-1" aria-label="판 줄이기">−</button>' +
+      '<b></b><button class="ghost mini" data-do="boardZoom" data-by="1" aria-label="판 키우기">+</button>' +
+      '<button class="ghost mini" data-do="boardZoomFit">맞춤</button></div>'
+    );
   }
 
   /* ── 판정 띠 ── */

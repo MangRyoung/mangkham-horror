@@ -430,6 +430,23 @@ MKH.auto = (function () {
       ['대표 조사자 위협 영역에', '세팅: 대표 조사자 위협 영역에 <카드>'],
     ],
     [/^세팅: 주요사건 무작위 (\S+)$/, 'step', (found) => ({ op: 'agenda', codes: found[1].split('|') })],
+    /* 12-13 커튼콜 「깨어나다」 뒷면 「3장의 주요목적 2a 중 무작위로 하나로 진행하고 나머지 2장은 게임에서 제외」 */
+    [
+      /^세팅: 주요목적 무작위 하나 남기기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'pickThread', thread: 'act', codes: found[1].split('|') }),
+      ['주요목적 여러 판 중 무작위 하나', '세팅: 주요목적 무작위 하나 남기기 <카드>|<카드>'],
+    ],
+    /* 12-13 커튼콜 「깨어나다」 뒷면 「따로 둔 장소 중 무작위 하나를 놓고 거기에 창백한 가면을 쓴 남자 출현」 — 더미 이름@옆에 둘 장소, 그 장소에 놓을 적 */
+    [
+      /^세팅: 더미 중 무작위 장소 놓기 (\S+) 적 (\S+)$/,
+      'step',
+      (found) => ({ op: 'pilesRandomNear', piles: found[1].split('|').map((part) => part.split('@')), foe: found[2] }),
+    ],
+    /* 12-13 커튼콜 「이방인」 뒷면 「창백한 가면을 쓴 남자를 버리는 대신 로비로 이동」 — 판에 없으면 버린 더미 · 승점 더미 · 따로 둔 카드에서 꺼내 놓는다 */
+    [/^세팅: 적 옮기기 (\S+) @ (\S+)$/, 'step', (found) => ({ op: 'foeTo', code: found[1], place: found[2] })],
+    [/^세팅: 주머니에 넣기 (\S+) (\d+)$/, 'step', (found) => ({ op: 'bagAdd', token: found[1], count: Number(found[2]) })],
+    [/^세팅: 특성 장소 표시 (\S+) (\d+)$/, 'step', (found) => ({ op: 'markTrait', trait: found[1], count: Number(found[2]) })],
     [/^세팅: 빼기 무작위 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropAside', count: Number(found[1]), codes: found[2].split('|') })],
     [/^알림: (.+)$/, 'step', (found) => ({ op: 'notice', text: found[1] }), ['알림 글', '알림: 조사자는 모두 서재에서 시작해요']],
     [
@@ -727,8 +744,15 @@ MKH.auto = (function () {
      주요목적이 넘어갈 때 놓는 장소 · 범람 단계 · 지역 이동처럼 TTS 도우미가 진행 중에 해 주던 일을 이 단추로 적는다. */
   const WHOLE_STEP_HEADS = ['알림: ', '시작 적: '];
 
+  /* 12-13 망령 「남은 일 해」(엑셀시어 주요목적 84004 뒷면 「단서 자산이 플레이 중이면 …」): 일 앞의 「[플레이 중 <카드>|<카드>] 」는 조건 —
+     조사자 누구든 그 카드를 플레이 영역에 두고 있을 때만 한다(실행은 room/state.js stepApplies). */
+  const IN_PLAY_GUARD = /^\[플레이 중 (\S+)\] (.+)$/;
+
   function sceneStep(text) {
-    return parsePlain(WHOLE_STEP_HEADS.some((head) => text.startsWith(head)) ? text : '세팅: ' + text);
+    const guarded = text.match(IN_PLAY_GUARD);
+    const body = guarded ? guarded[2] : text;
+    const step = parsePlain(WHOLE_STEP_HEADS.some((head) => body.startsWith(head)) ? body : '세팅: ' + body);
+    return guarded ? Object.assign(step, { line: text, inPlay: guarded[1].split('|') }) : step;
   }
 
   /* 단추가 하는 일의 글 → 세팅 동작들(모르는 꼴은 kind 가 'unknown'). */

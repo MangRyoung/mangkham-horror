@@ -172,16 +172,24 @@ MKH.locmap = (function () {
     );
   }
 
-  /* 그려 넣은 배치도를 놓인 칸의 폭에 맞춰 줄인다(MIN_FIT 보다 작아지면 거기서 멈추고 옆으로 민다). 다시 그린 뒤와 창 크기가 바뀔 때 부른다. */
+  /* 그려 넣은 배치도를 놓인 칸의 폭에 맞춰 줄인다(MIN_FIT 보다 작아지면 거기서 멈추고 옆으로 민다). 다시 그린 뒤와 창 크기가 바뀔 때 부른다.
+     12-13 망령 「판 확대 · 축소 — 하자」: grow 를 주면 그 배까지 키워서도 맞추고(웹툴 탁자 — 장소가 적으면 판이 작았다), scale 을 주면 맞추지 않고 그 배율로. 돌려주는 값 = 마지막 배율 */
   const MIN_FIT = 0.5;
 
-  function fit(container) {
+  function fit(container, { scale = 0, grow = 1 } = {}) {
+    let applied = 1;
     container.querySelectorAll('.felt').forEach((felt) => {
       const map = felt.querySelector('.mapbox');
+      const width = parseFloat(map.style.width);
+      if (!width) {
+        return;
+      }
       const style = getComputedStyle(felt);
       const room = felt.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      map.style.zoom = Math.max(MIN_FIT, Math.min(1, room / parseFloat(map.style.width)));
+      applied = scale || Math.max(MIN_FIT, Math.min(grow, room / width));
+      map.style.zoom = applied;
     });
+    return applied;
   }
 
   return { sprite, board, fit, connections, CELL, hasBack };

@@ -3141,10 +3141,10 @@ img.gi {
 }
 
 /* ── 12-13 적 스탠디(room/view.js enemyHtml · foeFigure) ──
-   망령 「몬스터들도 스탠딩 느낌이 좀 있음 좋겠는데」: 조사자 말처럼 아치 모양 그림 + 받침. 그림 창은 카드 그림의 그림 칸(적 카드는 아래쪽 —
+   망령 「몬스터들도 스탠딩 느낌이 좀 있음 좋겠는데」: 조사자 말처럼 아치 모양 그림 + 받침(조사자 말보다 조금 넓다 — 그림 창 가로 1.15 : 세로 1). 그림 창은 카드 그림의 그림 칸(적 카드는 아래쪽 —
    카드 높이의 58.5 ~ 94.5%)만 보이게 카드 칸 그림을 크게 깔아 민다. 받침은 핏빛, 정예는 금테, 소진은 흐리게. */
 .tcard.foe {
-  --fw: 56px;
+  --fw: 70px;
   --fh: 62px;
   display: flex;
   flex-direction: column;
@@ -3181,6 +3181,12 @@ img.gi {
 }
 .tcard.foe .foeart .pcname {
   display: none;
+}
+/* 다 만든 그림(room/foeart.js — 그림이 몰린 자리로 자른 가로 1.15 : 세로 1)은 창을 꽉 채운다. */
+.foeart i {
+  position: absolute;
+  inset: 0;
+  background: center / cover no-repeat;
 }
 .foeart em {
   color: #f3d9d9;
@@ -3260,6 +3266,31 @@ img.gi {
   margin-top: calc(var(--step, 80px) - 76px);
 }
 .strays .tcard.foe {
-  --fw: 60px;
+  --fw: 74px;
   --fh: 66px;
+}
+
+/* ── 12-13 판 확대 · 축소(room/view.js zoomBarHtml · room/table.js fitBoard) — 판 오른쪽 위에 작게 ── */
+.zoombar {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: rgba(10, 14, 13, 0.72);
+  border: 1px solid rgba(217, 184, 106, 0.35);
+}
+.zoombar b {
+  min-width: 70px;
+  color: #f1e6c8;
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+.rboard .pickhint {
+  padding-right: 230px;
 }

@@ -959,6 +959,11 @@ MKH.tablestate = (function () {
     intoDeck: stepIntoDeck,
     seatClues: stepSeatClues,
     toVictory: stepToVictory,
+    pickThread: stepPickThread,
+    pilesRandomNear: stepPilesRandomNear,
+    foeTo: stepFoeTo,
+    bagAdd: stepBagAdd,
+    markTrait: stepMarkTrait,
   };
 
   /* 장소 밑에 둔 카드를 꺼낸다: 따로 둔 카드로 보내고 무엇인지 알린다. */
@@ -1045,7 +1050,7 @@ MKH.tablestate = (function () {
     }
     log(table, '시나리오 단추 — ' + helper.label + '.');
     /* 단계가 false 를 돌려주면(단서가 모자라는 등) 거기서 멈추고 「한 번」 단추도 끄지 않는다. */
-    const finished = steps.every((step) => SETUP_STEPS[step.op](table, step) !== false);
+    const finished = steps.filter((step) => stepApplies(table, step)).every((step) => SETUP_STEPS[step.op](table, step) !== false);
     settleBoard(table);
     helper.done = helper.once && finished;
   }
@@ -2236,7 +2241,7 @@ MKH.tablestate = (function () {
       return;
     }
     place.revealDone = true;
-    steps.forEach((step) => SETUP_STEPS[step.op](table, step));
+    steps.filter((step) => stepApplies(table, step)).forEach((step) => SETUP_STEPS[step.op](table, step));
     settleBoard(table);
     autoSteps(table, '「' + nameOf(place.code) + '」 공개', steps);
   }
@@ -2259,6 +2264,102 @@ MKH.tablestate = (function () {
       .replace(/_/g, ' ');
   }
 
+  /* 그 장소 옆 빈 칸들 — 위 · 아래 · 바깥쪽 옆(판 가운데에서 먼 쪽) · 안쪽 옆 차례. [[줄, 칸]] */
+  function cellsNear(table, place) {
+    const taken = new Set(table.places.map((item) => item.row + ',' + item.col));
+    const middle = table.places.reduce((sum, item) => sum + item.col, 0) / table.places.length;
+    const outward = place.col < middle ? -1 : 1;
+    return [
+      [place.row - 1, place.col],
+      [place.row + 1, place.col],
+      [place.row, place.col + outward],
+      [place.row, place.col - outward],
+    ].filter(([row, col]) => !taken.has(row + ',' + col));
+  }
+
+  /* 12-13 커튼콜 「깨어나다」 뒷면: 적힌 더미들에 남은 장소 가운데 무작위 한 장을, 그 더미의 장소(더미 이름@장소) 옆 빈 칸에 놓고 거기에 적(step.foe)을 놓는다.
+     빈 칸이 없으면 아무것도 하지 않고 알린다. */
+  function stepPilesRandomNear(table, step) {
+    const choices = step.piles.flatMap(([name, anchor]) => pileOf(table, name).map((code) => ({ name, anchor, code })));
+    const pick = shuffle(choices)[0];
+    const anchor =
+      pick && (table.places.find((item) => item.code === pick.anchor) || table.places.find((item) => sameLocation(item.code, pick.anchor)));
+    const cell = anchor && cellsNear(table, anchor)[0];
+    if (!cell) {
+      log(table, '알림 — 따로 둔 장소를 놓을 빈 칸이 없어요. 손으로 놓아 주세요.');
+      return;
+    }
+    const pile = pileOf(table, pick.name);
+    pile.splice(pile.indexOf(pick.code), 1);
+    const place = newPlace(table, pick.code, cell[0], cell[1]);
+    table.places.push(place);
+    log(table, '장소 「' + nameOf(pick.code) + '」을(를) 무작위로 골라 「' + nameOf(anchor.code) + '」 옆에 놓았어요.');
+    spawnFoeAt(table, step.foe, place);
+  }
+
+  /* 적 하나를 판 밖(조우 덱 · 버린 더미 · 승점 더미 · 따로 둔 카드)에서 꺼내 그 장소에 놓는다. 장소에 조사자가 하나면 교전(engageIfAlone). 꺼낼 데가 없으면 false. */
+  function spawnFoeAt(table, code, place) {
+    const zones = [table.enc.deck, table.enc.discard, table.victory, table.aside];
+    const zone = zones.find((cards) => cards.includes(code));
+    if (!zone) {
+      log(table, '알림 — 「' + nameOf(code) + '」을(를) 찾지 못했어요. 손으로 놓아 주세요.');
+      return false;
+    }
+    zone.splice(zone.indexOf(code), 1);
+    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place.uid, engaged: '' };
+    table.enemies.push(enemy);
+    log(table, '「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 놓았어요.');
+    engageIfAlone(table, enemy, null);
+    return true;
+  }
+
+  /* 12-13 커튼콜 「이방인」 뒷면: 그 적을 그 장소로 — 판에 있으면 옮기고, 없으면(쓰러뜨려 버렸으면) 꺼내 놓는다. */
+  function stepFoeTo(table, step) {
+    const place = table.places.find((item) => item.code === step.place) || table.places.find((item) => sameLocation(item.code, step.place));
+    if (!place) {
+      log(table, '알림 — 「' + nameOf(step.place) + '」이(가) 판에 없어요. 「' + nameOf(step.code) + '」은(는) 손으로 옮겨 주세요.');
+      return;
+    }
+    const enemy = table.enemies.find((item) => item.code === step.code);
+    if (enemy) {
+      moveEnemyTo(table, enemy, place.uid);
+    } else {
+      spawnFoeAt(table, step.code, place);
+    }
+  }
+
+  /* 12-13 커튼콜 「깨어나다」 뒷면: 주요목적(주요사건)의 여러 판 가운데 무작위 하나만 남긴다 — 지금 그 판들 중 하나를 보고 있으면 남긴 판을 본다. */
+  function stepPickThread(table, step) {
+    const deck = table[step.thread];
+    const present = step.codes.filter((code) => deck.codes.includes(code));
+    if (present.length < 2) {
+      return;
+    }
+    const keep = shuffle(present)[0];
+    const current = deck.codes[deck.at];
+    const first = deck.codes.findIndex((code) => step.codes.includes(code));
+    deck.codes = deck.codes.filter((code) => !step.codes.includes(code));
+    deck.codes.splice(first, 0, keep);
+    deck.at = step.codes.includes(current) ? first : deck.codes.indexOf(current);
+    log(table, (step.thread === 'act' ? '주요목적' : '주요사건') + ' 「' + nameOf(keep) + '」 판 ' + keep.slice(-1) + ' 을(를) 무작위로 남겼어요.');
+  }
+
+  /* 혼돈 주머니에 토큰을 n개 더한다(「주머니 최소」와 달리 이미 있어도 더한다). */
+  function stepBagAdd(table, step) {
+    table.bag.push(...Array.from({ length: step.count }, () => step.token));
+  }
+
+  /* 그 특성(영어 — 카드의 traits_en)을 가진 판 위 장소마다 표시 토큰 n. */
+  function stepMarkTrait(table, step) {
+    const hasTrait = (code) => ((MKH.data.card(code) || {}).traits_en || '').split('.').some((trait) => trait.trim() === step.trait);
+    table.places.filter((place) => hasTrait(place.code)).forEach((place) => (place.marks = (place.marks || 0) + step.count));
+  }
+
+  /* 12-13 망령 「남은 일 해」(엑셀시어 84004 뒷면): 「[플레이 중 <카드>] 」가 붙은 일은 조사자 누군가의 플레이 영역에 그 카드가 있을 때만 한다. */
+  function stepApplies(table, step) {
+    return !step.inPlay || seatList(table).some((seat) => seat.play.some((item) => step.inPlay.includes(item.code)));
+  }
+
   /* 더미에서 n장을 그 장소 옆 빈 칸(위 · 아래 · 바깥쪽 옆 · 안쪽 옆 차례)에 공개 전 면으로 놓는다. 빈 칸이 모자라면 남은 카드는 더미에 둔다. */
   function stepPileNear(table, step) {
     const place = table.places.find((item) => item.code === step.code) || table.places.find((item) => sameLocation(item.code, step.code));
@@ -2266,22 +2367,15 @@ MKH.tablestate = (function () {
       return;
     }
     const pile = pileOf(table, step.name);
-    const taken = new Set(table.places.map((item) => item.row + ',' + item.col));
-    const middle = table.places.reduce((sum, item) => sum + item.col, 0) / table.places.length;
-    const outward = place.col < middle ? -1 : 1;
-    const cells = [
-      [place.row - 1, place.col],
-      [place.row + 1, place.col],
-      [place.row, place.col + outward],
-      [place.row, place.col - outward],
-    ].filter(([row, col]) => !taken.has(row + ',' + col));
-    cells.slice(0, step.count).forEach(([row, col]) => {
-      const code = pile.shift();
-      if (code) {
-        table.places.push(newPlace(table, code, row, col));
-        log(table, '장소 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」 옆에 놓았어요.');
-      }
-    });
+    cellsNear(table, place)
+      .slice(0, step.count)
+      .forEach(([row, col]) => {
+        const code = pile.shift();
+        if (code) {
+          table.places.push(newPlace(table, code, row, col));
+          log(table, '장소 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」 옆에 놓았어요.');
+        }
+      });
   }
 
   function removePlace(table, place) {
@@ -2424,9 +2518,10 @@ MKH.tablestate = (function () {
       return;
     }
     table.flipped.push(code);
-    steps.forEach((step) => SETUP_STEPS[step.op](table, step));
+    const applied = steps.filter((step) => stepApplies(table, step));
+    applied.forEach((step) => SETUP_STEPS[step.op](table, step));
     settleBoard(table);
-    autoSteps(table, '「' + nameOf(code) + '」 뒷면', steps);
+    autoSteps(table, '「' + nameOf(code) + '」 뒷면', applied);
   }
 
   /* 혼돈 토큰 뽑기. 뽑은 토큰은 「돌려놓기」 전까지 주머니 밖에 있다. */
