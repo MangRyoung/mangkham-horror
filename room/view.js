@@ -4,6 +4,7 @@
    12-09 망령 「턴 잡은 플레이어가 누군지, 턴 종료 했는지 … 초상화나 행동 카드 강조, 혹은 흑백 처리」 · 「자기 핸드, 덱, 버린 덱도 볼 수 있어야」. */
 MKH.tableview = (function () {
   const { escape, markup } = MKH.text;
+  const { SLOTS, NO_SLOT, slotsOf, slotIcon } = MKH.ui;
   const rules = () => MKH.tablestate;
   const cardOf = (code) => MKH.data.card(code) || { name: code, code };
   const SKILL_LABELS = [
@@ -877,30 +878,6 @@ MKH.tableview = (function () {
 
   /* ── 매트: 한 조사자의 머리칸 · 행동 줄 · 슬롯별 플레이 영역 · 위협 영역 · 손 · 덱 · 버린 더미 ──
      12-09 망령 「플레이어 ui 는 진짜 많이 다듬어야겠다. 특히 플레이 영역은 슬롯 별로 나눠두고 카드를 사용(소진) · 카운터 조작 같은 것도 할 수 있어야지」. */
-  /* 자산 슬롯: [카드 자료의 슬롯 이름, 칸 수, 늘 보이는가]. 표에 없는 슬롯 · 슬롯 없는 자산은 「그 밖」 칸으로 간다. */
-  const SLOTS = [
-    ['손', 2, true],
-    ['마법', 2, true],
-    ['액세서리', 1, true],
-    ['신체', 1, true],
-    ['조력자', 1, true],
-    ['타로', 1, false],
-    ['머리', 1, false],
-  ];
-  const NO_SLOT = '그 밖';
-
-  /* 카드가 차지하는 슬롯들: 「손 x2. 마법」 → [['손', 2], ['마법', 1]] */
-  function slotsOf(card) {
-    return String(card.slot || '')
-      .split('.')
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .map((part) => {
-        const [name, times] = part.split(/\s*x\s*/);
-        return [name, Number(times) || 1];
-      });
-  }
-
   /* 카드 한 장 + 그 아래 바로 누르는 단추(소진 · 준비, 토큰 − +). zone = 'play' | 'threat' */
   /* 12-09 09:08 망령 「카운트는 무슨 카운트인지 종류도 명시해야 되고 숫자를 카드 중간에도 띄워둬야 가시성이 좋지」:
      카드에 얹힌 토큰은 종류 이름(탄약 · 충전 · 비밀 … — 구문 「사용:」, 없으면 「토큰」)과 함께 카드 한가운데에 큰 숫자로 띄우고, 아래 − + 줄에도 종류를 적는다.
@@ -932,23 +909,6 @@ MKH.tableview = (function () {
       badge: tokenBadge(item) + soakBadge(item),
     });
     return `<div class="bcard${item.exhausted ? ' exhausted' : ''}"${canAct ? ' data-drag="zone"' : ''}>${card}${sealed}${controls}</div>`;
-  }
-
-  /* 슬롯 기호(직접 그린 단색 그림 — TTS 의 슬롯 기호는 유니티 묶음 글꼴이라 가져올 수 없다). 12-09 망령 「여기에 자산별 아이콘들은 어디 갔어?」. 슬롯 이름 → SVG path */
-  const SLOT_GLYPHS = {
-    손: 'M8 11V5.5a1.5 1.5 0 013 0V10h.5V4a1.5 1.5 0 013 0v6h.5V5.5a1.5 1.5 0 013 0V14c0 4-2.5 7-6.5 7-3 0-4.6-1.4-6-3.8L3.2 13a1.5 1.5 0 012.6-1.5L8 14.5V11z',
-    마법: 'M12 2l1.8 5.6L19 6l-2.6 4.8L22 12l-5.6 1.2L19 18l-5.2-1.6L12 22l-1.8-5.6L5 18l2.6-4.8L2 12l5.6-1.2L5 6l5.2 1.6L12 2zm0 7a3 3 0 100 6 3 3 0 000-6z',
-    액세서리:
-      'M12 2a4 4 0 014 4h-2a2 2 0 10-4 0H8a4 4 0 014-4zm-1.5 5h3l.5 2.2a6.5 6.5 0 11-4 0L10.5 7zm1.5 4.5a4 4 0 100 8 4 4 0 000-8zm0 1.7l.8 1.5 1.6.3-1.1 1.2.2 1.7-1.5-.7-1.5.7.2-1.7-1.1-1.2 1.6-.3.8-1.5z',
-    신체: 'M8 3l2 1.5h4L16 3l5 3-2 4-2-1v12H7V9l-2 1-2-4 5-3z',
-    조력자: 'M12 3a4 4 0 110 8 4 4 0 010-8zm0 10c4.4 0 8 2.2 8 5v3H4v-3c0-2.8 3.6-5 8-5z',
-    타로: 'M6 2h12a1 1 0 011 1v18a1 1 0 01-1 1H6a1 1 0 01-1-1V3a1 1 0 011-1zm1 2v16h10V4H7zm5 3l1.3 3.2 3.2.3-2.4 2.2.7 3.3-2.8-1.7L9.2 16l.7-3.3-2.4-2.2 3.2-.3L12 7z',
-    머리: 'M12 3c5 0 8 3.5 8 8v2h-3v-2a5 5 0 00-10 0v2H4v-2c0-4.500 3-8 8-8zm-6 12h12v2a4 4 0 01-4 4h-4a4 4 0 01-4-4v-2z',
-  };
-
-  function slotIcon(name) {
-    const path = SLOT_GLYPHS[name];
-    return path ? `<svg class="gi slotgi" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>` : '';
   }
 
   /* 슬롯 한 칸: 머리(기호 · 이름 · 쓴 수 / 칸 수 · 칸 − +) + 카드들. 칸 − + 는 구문에 없는 칸 늘리기(카드 효과)를 손으로 맞추는 것. */

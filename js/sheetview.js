@@ -51,12 +51,32 @@ MKH.sheetview = (function () {
     );
   }
 
+  function gridHtml(deck, own) {
+    return '<div class="opgrid">' + own.map((card) => tileHtml(card, deck[card.code])).join('') + '</div>';
+  }
+
+  /* 12-14 망령 「자산도 부위별 분류」: 자산 묶음은 슬롯마다 기호와 작은 머리로 나눈다(ui.bySlot). */
   function deckHtml(deck) {
+    const sum = (own) => own.reduce((total, card) => total + deck[card.code], 0);
     return groupsOf(deck)
       .map(([label, own]) => {
-        const count = own.reduce((sum, card) => sum + deck[card.code], 0);
-        const tiles = own.map((card) => tileHtml(card, deck[card.code])).join('');
-        return '<h4>' + label + ' <span class="hint">' + count + '장</span></h4><div class="opgrid">' + tiles + '</div>';
+        const body =
+          label === '자산'
+            ? MKH.ui
+                .bySlot(own)
+                .map(
+                  ([slot, cards]) =>
+                    '<h5 class="slotsub">' +
+                    MKH.ui.slotIcon(slot) +
+                    escape(slot) +
+                    ' <span class="hint">' +
+                    sum(cards) +
+                    '장</span></h5>' +
+                    gridHtml(deck, cards),
+                )
+                .join('')
+            : gridHtml(deck, own);
+        return '<h4>' + label + ' <span class="hint">' + sum(own) + '장</span></h4>' + body;
       })
       .join('');
   }
@@ -90,7 +110,7 @@ MKH.sheetview = (function () {
       escape(investigator.name) +
       (investigator.subname ? ' · ' + escape(investigator.subname) : '') +
       ' · ' +
-      escape(MKH.data.nameOf('factions', investigator.faction_code)) +
+      MKH.ui.factionLabel(investigator.faction_code) +
       '</small></div><div class="opchips">' +
       chipsHtml(sheet, investigator) +
       '</div><button class="ghost mini opclose" data-opclose="1" aria-label="닫기">닫기</button></header>'

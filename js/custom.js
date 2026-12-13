@@ -179,7 +179,7 @@ MKH.custom = (function () {
           '"><b>' +
           escape(doc.name) +
           '</b><small>' +
-          escape(MKH.data.nameOf('factions', doc.faction_code)) +
+          MKH.ui.factionLabel(doc.faction_code) +
           '</small></button>',
       );
     const sources = MKH.data
@@ -223,7 +223,7 @@ MKH.custom = (function () {
         '<div class="rulerow f-' +
         faction +
         '"><span class="dot"></span><span class="rname">' +
-        escape(MKH.data.nameOf('factions', faction)) +
+        MKH.ui.factionLabel(faction) +
         '</span>' +
         cells.join('') +
         '<button class="ghost mini" data-rule="' +

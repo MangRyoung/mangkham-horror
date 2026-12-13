@@ -361,6 +361,17 @@ MKH.sheet = (function () {
     );
   }
 
+  /* 12-14 망령 「자산도 부위별 분류라던가. 아이콘이라던가」: 자산은 슬롯(손 · 마법 · 액세서리 · 신체 · 조력자 …)마다 기호와 함께 나눈다. */
+  function slotGroupsHtml(sheet, cards, list) {
+    return MKH.ui
+      .bySlot(cards)
+      .map(([slot, own]) => {
+        const count = own.reduce((sum, card) => sum + sheet.deck[card.code], 0);
+        return '<h4 class="slotsub">' + MKH.ui.slotIcon(slot) + escape(slot) + ' <span class="hint">' + count + '장</span></h4>' + list(own);
+      })
+      .join('');
+  }
+
   function deckHtml(sheet) {
     const cards = Object.keys(sheet.deck)
       .map((code) => MKH.data.card(code))
@@ -371,9 +382,12 @@ MKH.sheet = (function () {
         return '';
       }
       const count = own.reduce((sum, card) => sum + sheet.deck[card.code], 0);
-      const rows = own.length
-        ? '<div class="clist tight">' + own.map((card) => deckRow(sheet, card)).join('') + '</div>'
-        : '<p class="hint dempty">아직 없어요 — 「+ 추가」로 넣어요.</p>';
+      const list = (cards) => '<div class="clist tight">' + cards.map((card) => deckRow(sheet, card)).join('') + '</div>';
+      const rows = !own.length
+        ? '<p class="hint dempty">아직 없어요 — 「+ 추가」로 넣어요.</p>'
+        : type === 'asset'
+          ? slotGroupsHtml(sheet, own, list)
+          : list(own);
       return groupHeadHtml(sheet, type, count) + rows;
     }).join('');
   }
@@ -497,7 +511,7 @@ MKH.sheet = (function () {
       escape(investigator.name) +
       (investigator.subname ? ' · ' + escape(investigator.subname) : '') +
       ' · ' +
-      escape(MKH.data.nameOf('factions', investigator.faction_code)) +
+      MKH.ui.factionLabel(investigator.faction_code) +
       '</span><span class="herostats"><span class="mini-skills">' +
       skillsHtml(investigator) +
       '</span><span class="hp-san">체력 ' +

@@ -2893,3 +2893,30 @@ h3.dgroup .sp {
   flex: 1;
   min-width: 220px;
 }
+
+/* 직업 기호(ui.factionIcon — 기호 글꼴) · 슬롯 기호(ui.slotIcon — 탁자 매트와 같은 그림), 12-14 */
+.aicon {
+  font-family: 'ArkhamIcons';
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1;
+}
+.ficon {
+  color: var(--fc);
+  margin-right: 4px;
+}
+.gi {
+  width: 1.15em;
+  height: 1.15em;
+  fill: currentColor;
+  vertical-align: -0.2em;
+  flex: none;
+}
+.slotsub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 10px 0 5px;
+  font-size: 13px;
+  color: var(--sub);
+}

@@ -31,7 +31,7 @@ MKH.team = (function () {
       '</b><small>' +
       escape(investigator.name) +
       ' · ' +
-      escape(MKH.data.nameOf('factions', investigator.faction_code)) +
+      MKH.ui.factionLabel(investigator.faction_code) +
       '</small>' +
       '<small>' +
       escape(sheet.owner ? sheet.owner + ' · ' : '') +
