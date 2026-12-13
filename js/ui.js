@@ -99,14 +99,16 @@ MKH.ui = (function () {
   }
 
   /* 자산들을 첫 슬롯으로 묶는다: [[슬롯 이름, 카드들]] — SLOTS 차례, 그다음 「그 밖」. 빈 묶음은 뺀다. */
+  /* 카드가 놓이는 슬롯 칸: 첫 슬롯이 표에 있으면 그것, 아니면 「그 밖」. */
+  function slotHome(card) {
+    const first = (slotsOf(card)[0] || [])[0];
+    return SLOTS.some(([name]) => name === first) ? first : NO_SLOT;
+  }
+
   function bySlot(cards) {
-    const homeOf = (card) => {
-      const first = (slotsOf(card)[0] || [])[0];
-      return SLOTS.some(([name]) => name === first) ? first : NO_SLOT;
-    };
     return SLOTS.map(([name]) => name)
       .concat(NO_SLOT)
-      .map((name) => [name, cards.filter((card) => homeOf(card) === name)])
+      .map((name) => [name, cards.filter((card) => slotHome(card) === name)])
       .filter(([, own]) => own.length);
   }
 
@@ -295,6 +297,7 @@ MKH.ui = (function () {
     NO_SLOT,
     slotsOf,
     slotIcon,
+    slotHome,
     bySlot,
     stepper,
     debounce,

@@ -8,7 +8,9 @@ MKH.sheet = (function () {
     pickQuery: '',
     query: '',
     type: '',
+    slot: '',
     faction: '',
+    trait: '',
     level: '',
     sort: 'name',
     grid: false,
@@ -405,26 +407,49 @@ MKH.sheet = (function () {
     return MKH.store.list('cards').filter((card) => card.player);
   }
 
-  function poolCards(investigator) {
+  /* 12-14 망령 「카드넣기도 분류가 자산 이벤트 능력이면 너무 포괄적이잖아. 저거 ui 좀 개선하라니까」: 카드 넣기 창 왼쪽에 거르는 칸을 세로로 —
+     종류 · (자산이면) 부위 · 직업 · 레벨 · 특성. 칸마다 지금 조건에서 남는 장수를 붙인다. 거르는 조건은 이 표 하나(열쇠 = view 의 칸). */
+  const traitsOf = (card) =>
+    String(card.traits || '')
+      .split('.')
+      .map((trait) => trait.trim())
+      .filter(Boolean);
+  const POOL_FILTERS = {
+    type: (card) => !view.type || card.type_code === view.type,
+    slot: (card) => !view.slot || (card.type_code === 'asset' && MKH.ui.slotHome(card) === view.slot),
+    faction: (card) => !view.faction || card.faction_code === view.faction,
+    level: (card) => LEVELS.find(([value]) => value === view.level)[2](card),
+    trait: (card) => !view.trait || traitsOf(card).includes(view.trait),
+  };
+  const TRAIT_SHOWN = 16;
+
+  /* 덱 규칙 · 찾는 글까지만 거른 카드(종류 · 부위 · 직업 · 레벨 · 특성은 아직). */
+  function poolBase(investigator) {
     const options = investigator.deck_options || [];
-    const levelFits = LEVELS.find(([value]) => value === view.level)[2];
-    const compare = SORTS.find(([value]) => value === view.sort)[2];
     return MKH.data
       .deckPool()
       .concat(customPool())
       .filter((card) => {
         const customWeakness = card.custom && Boolean(card.subtype_code);
-        if (!(MKH.deckrules.isChoosable(card) || customWeakness) || (view.type && card.type_code !== view.type)) {
-          return false;
-        }
-        if ((view.faction && card.faction_code !== view.faction) || !levelFits(card)) {
+        if (!(MKH.deckrules.isChoosable(card) || customWeakness)) {
           return false;
         }
         if (view.onlyLegal && !customWeakness && MKH.deckrules.optionIndex(card, options) < 0) {
           return false;
         }
         return MKH.ui.matchesQuery(card, view.query);
-      })
+      });
+  }
+
+  /* 거르는 조건을 모두(skip 은 빼고) 통과하는가. */
+  function passes(card, skip) {
+    return Object.entries(POOL_FILTERS).every(([key, fits]) => key === skip || fits(card));
+  }
+
+  function poolCards(investigator) {
+    const compare = SORTS.find(([value]) => value === view.sort)[2];
+    return poolBase(investigator)
+      .filter((card) => passes(card))
       .sort(compare);
   }
 
@@ -469,8 +494,8 @@ MKH.sheet = (function () {
     );
   }
 
+  /* 창 위: 찾기 · 덱 규칙 · 줄 세우기 · 목록/그림. */
   function poolBarHtml() {
-    const types = [['', '종류 전체']].concat(DECK_TYPES.slice(0, 3).map((type) => [type, MKH.data.nameOf('types', type)]));
     return (
       '<div class="bar"><input id="poolQuery" type="search" placeholder="넣을 카드 찾기 — 이름 · 특성 · 글" value="' +
       escape(view.query) +
@@ -478,14 +503,6 @@ MKH.sheet = (function () {
       '<label class="hint"><input type="checkbox" id="poolLegal"' +
       (view.onlyLegal ? ' checked' : '') +
       '> 덱 규칙에 맞는 카드만</label></div>' +
-      '<div class="filters">' +
-      MKH.ui.chips('ptype', types, view.type) +
-      MKH.ui.factionChips('pfaction', view.faction, true) +
-      MKH.ui.chips(
-        'plevel',
-        LEVELS.map(([value, label]) => [value, label]),
-        view.level,
-      ) +
       '<div class="bar tight">' +
       MKH.ui.chips(
         'psort',
@@ -501,7 +518,69 @@ MKH.sheet = (function () {
         ],
         view.grid ? '1' : '',
       ) +
-      '</div></div>'
+      '</div>'
+    );
+  }
+
+  /* 왼쪽 칸 한 덩이: [값, 글(HTML), 장수]. 0장인 칸은 흐리게(지금 고른 칸은 남긴다). */
+  function sideGroupHtml(title, name, items, current) {
+    const buttons = items.map(
+      ([value, label, count]) =>
+        '<button class="popt' +
+        (value === current ? ' on' : '') +
+        (count || value === current ? '' : ' none') +
+        '" data-' +
+        name +
+        '="' +
+        escape(value) +
+        '"><span>' +
+        label +
+        '</span><small>' +
+        count +
+        '</small></button>',
+    );
+    return '<section><h5>' + escape(title) + '</h5><div class="popts">' + buttons.join('') + '</div></section>';
+  }
+
+  function countBy(cards, keyOf) {
+    const counts = new Map();
+    cards.forEach((card) => [].concat(keyOf(card)).forEach((key) => counts.set(key, (counts.get(key) || 0) + 1)));
+    return counts;
+  }
+
+  function poolSideHtml(investigator) {
+    const base = poolBase(investigator);
+    const left = (skip) => base.filter((card) => passes(card, skip));
+    const types = countBy(left('type'), (card) => card.type_code);
+    const typeItems = [['', '모두', left('type').length]].concat(
+      DECK_TYPES.slice(0, 3).map((type) => [type, escape(MKH.data.nameOf('types', type)), types.get(type) || 0]),
+    );
+    const slots = countBy(
+      left('slot').filter((card) => card.type_code === 'asset'),
+      (card) => MKH.ui.slotHome(card),
+    );
+    const slotItems = [['', '모두', left('slot').length]].concat(
+      MKH.ui.SLOTS.map(([name]) => name)
+        .concat(MKH.ui.NO_SLOT)
+        .map((name) => [name, MKH.ui.slotIcon(name) + escape(name), slots.get(name) || 0]),
+    );
+    const factions = countBy(left('faction'), (card) => card.faction_code);
+    const factionItems = [['', '모두', left('faction').length]].concat(
+      ['guardian', 'seeker', 'rogue', 'mystic', 'survivor', 'neutral'].map((code) => [code, MKH.ui.factionLabel(code), factions.get(code) || 0]),
+    );
+    const levelBase = left('level');
+    const levelItems = LEVELS.map(([value, label, fits]) => [value, escape(label), levelBase.filter(fits).length]);
+    const traits = [...countBy(left('trait'), traitsOf).entries()].sort((one, two) => two[1] - one[1] || one[0].localeCompare(two[0], 'ko'));
+    const shownTraits = traits.slice(0, TRAIT_SHOWN).concat(traits.filter(([name], index) => index >= TRAIT_SHOWN && name === view.trait));
+    const traitItems = [['', '모두', left('trait').length]].concat(shownTraits.map(([name, count]) => [name, escape(name), count]));
+    return (
+      '<aside class="pside">' +
+      sideGroupHtml('종류', 'ptype', typeItems, view.type) +
+      (view.type === 'asset' ? sideGroupHtml('부위', 'pslot', slotItems, view.slot) : '') +
+      sideGroupHtml('직업', 'pfaction', factionItems, view.faction) +
+      sideGroupHtml('레벨', 'plevel', levelItems, view.level) +
+      sideGroupHtml('특성', 'ptrait', traitItems, view.trait) +
+      '</aside>'
     );
   }
 
@@ -583,7 +662,9 @@ MKH.sheet = (function () {
       poolSizeHtml(sheet, investigator) +
       '</span><span class="sp"></span><button class="ghost mini" data-poolclose="1">닫기</button></div>' +
       poolBarHtml() +
-      '<div class="poolbody"><div id="sheetPool">' +
+      '<div class="poolbody"><div id="poolSide">' +
+      poolSideHtml(investigator) +
+      '</div><div id="sheetPool">' +
       poolHtml(sheet, investigator) +
       '</div><div id="sheetPeek" class="peek">' +
       (peek ? MKH.cardview.render(peek) : '<p class="hint">카드를 누르면 여기에서 글로 읽어요.</p>') +
@@ -625,6 +706,7 @@ MKH.sheet = (function () {
     MKH.dom.byId('sheetDeck').innerHTML = deckHtml(sheet);
     if (view.poolOpen) {
       MKH.dom.byId('sheetPool').innerHTML = poolHtml(sheet, investigator);
+      MKH.dom.byId('poolSide').innerHTML = poolSideHtml(investigator);
       MKH.dom.byId('poolSize').textContent = poolSizeHtml(sheet, investigator);
     }
   }
@@ -680,12 +762,13 @@ MKH.sheet = (function () {
   }
 
   /* 카드 넣기 목록의 거르기 · 줄 세우기 딱지: data-<이름> → view 의 칸. 누르면 목록을 처음부터 다시 보인다. */
-  const POOL_PICKS = { ptype: 'type', pfaction: 'faction', plevel: 'level', psort: 'sort' };
+  const POOL_PICKS = { ptype: 'type', pslot: 'slot', pfaction: 'faction', plevel: 'level', ptrait: 'trait', psort: 'sort' };
 
   function pickPoolFilter(data) {
     const name = Object.keys(POOL_PICKS).find((key) => data[key] !== undefined);
     if (name) {
       view[POOL_PICKS[name]] = data[name];
+      Object.assign(view, name === 'ptype' ? { slot: '', trait: '' } : {});
     } else if (data.pgrid !== undefined) {
       view.grid = data.pgrid === '1';
     } else {
@@ -786,7 +869,7 @@ MKH.sheet = (function () {
       MKH.dom.byId('sheetSummary').innerHTML = summaryHtml(sheet, investigatorOf(sheet));
       return;
     } else if (data.pooladd !== undefined) {
-      Object.assign(view, { poolOpen: true, type: data.pooladd, shown: 0, peek: '' });
+      Object.assign(view, { poolOpen: true, type: data.pooladd, slot: '', trait: '', shown: 0, peek: '' });
     } else if (data.poolclose) {
       Object.assign(view, { poolOpen: false, peek: '' });
     } else if (data.moresheet) {
@@ -817,6 +900,7 @@ MKH.sheet = (function () {
       view.query = field.value.trim();
       view.shown = 0;
       MKH.dom.byId('sheetPool').innerHTML = poolHtml(sheet, investigatorOf(sheet));
+      MKH.dom.byId('poolSide').innerHTML = poolSideHtml(investigatorOf(sheet));
     } else if (field.dataset.vername) {
       MKH.sheetver.rename(sheet, field.dataset.vername, field.value);
       MKH.store.put('sheets', sheet);
