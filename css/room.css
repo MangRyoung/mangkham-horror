@@ -2654,11 +2654,9 @@ img.gi {
   border-top: 3px solid var(--fc, var(--gold));
   box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.55);
 }
+/* 12-14 망령 「손패는 안접어도 맨 아래로 내려가면 나오게 해」: 화면 아래에 붙여 두던 것(12-09 sticky)을 걷음 — 탁자 맨 끝 제자리에 둔다. */
 @media (min-width: 761px) {
   .rhand {
-    position: sticky;
-    bottom: 0;
-    z-index: 30;
     --cw: 96px;
   }
 }
