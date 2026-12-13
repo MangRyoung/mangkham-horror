@@ -2889,3 +2889,7 @@ h3.dgroup .sp {
     position: static;
   }
 }
+.poolpanel #poolQuery {
+  flex: 1;
+  min-width: 220px;
+}
