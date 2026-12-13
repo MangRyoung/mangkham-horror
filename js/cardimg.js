@@ -174,5 +174,20 @@ MKH.cardimg = (function () {
     return { style: small ? cutStyle(small) : '', mark: ' data-cut="' + MKH.text.escape(key) + '"', wait: !small };
   }
 
-  return { of };
+  /* 카드 한 칸의 그림(Blob). 판 위 적의 스탠딩(room/foeart.js)이 그림 칸을 다시 자르려고 쓴다. 받지 못하면 null. */
+  async function blob(image, big) {
+    try {
+      if (image.columns * image.rows === 1) {
+        return await (await fetch(image.url, { mode: 'cors' })).blob();
+      }
+      if (!window.OffscreenCanvas || !window.createImageBitmap) {
+        return null;
+      }
+      return await produce(keyOf(image, big), image, big);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  return { of, blob };
 })();

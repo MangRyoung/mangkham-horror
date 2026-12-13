@@ -30,6 +30,7 @@ MKH.room = (function () {
     'js/logsheet.js',
     'room/state.js',
     'room/scene.js',
+    'room/foeart.js',
     'room/says.js',
     'room/log.js',
     'room/view.js',
@@ -204,5 +205,15 @@ MKH.room = (function () {
     return hand && getComputedStyle(hand).position === 'sticky' ? hand.getBoundingClientRect().top : Infinity;
   }
 
-  return { mount, warm, redraw, toggleChatDock, chatDockLabel: () => dock()[1], sayBox, sayFloor };
+  /* 12-13 망령 「GM 으로 진행할 때 화자 변경 좀 편했으면」 · 「몬스터들도 스탠딩 느낌」: 웹툴 화자 줄(rp_ui bspkHtml)에 판 위의 적을 세우고,
+     그 적으로 말하면 적 카드 그림으로 만든 스탠딩(room/foeart.js)이 대사창에 선다. 연결 줄(js/mkh_link.js)이 받아 간다. 조각이 아직 없으면 빈 것. */
+  function foes() {
+    return ready ? MKH.foeart.onBoard(MKH.host.table()) : [];
+  }
+
+  function foeChar(name) {
+    return ready ? MKH.foeart.speakerOf(MKH.host.table(), name) : null;
+  }
+
+  return { mount, warm, redraw, toggleChatDock, chatDockLabel: () => dock()[1], sayBox, sayFloor, foes, foeChar };
 })();

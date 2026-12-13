@@ -366,7 +366,7 @@ MKH.table = (function () {
         ['enemyMoveOpen', '다른 장소로'],
         ['enemyRandomMove', '연결된 장소로 무작위 이동'],
         ['enemyDiscard', '조우 버린 더미로'],
-      ],
+      ].concat(host().canSpeakAs() ? [['enemySpeak', '이 적으로 말하기']] : []),
     });
   }
 
@@ -1218,6 +1218,11 @@ MKH.table = (function () {
       }),
     enemyMove: (data) => change((next) => rules().moveEnemyTo(next, focusEnemy(next), data.id)),
     enemyDefeat: () => change(defeatEnemy),
+    /* 12-13 망령 「GM 으로 진행할 때 화자 변경 좀 편했으면」: 적 창에서 바로 그 적을 채팅 화자로(웹툴 화자 줄에도 판 위의 적이 선다). */
+    enemySpeak: () => {
+      dialogs().close();
+      host().speakAs(cardOf(focusEnemy(table()).code).name);
+    },
     enemyDiscard: () =>
       change((next) => {
         next.enc.discard.push(focusEnemy(next).code);

@@ -358,13 +358,17 @@ MKH.tableview = (function () {
       (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '');
     /* 09:31 망령 「교전은 … 작게 토큰 띄울 게 아니라 서로 교전 선으로 묶어줘」: 판 위의 적은 교전 상대와 선으로 잇는다(room/table.js drawEngagements). 판 밖의 적만 얼굴 딱지. */
     const badge = `<span class="foehp">${enemy.damage}/${health || '?'}</span>` + tokens + (engaged && !enemy.at ? faceHtml(engaged, 'tiny') : '');
-    return cardHtml(enemy.code, {
-      action: 'enemy',
-      id: enemy.uid,
-      tilt: enemy.exhausted,
-      badge,
-      fx: `enemy:${enemy.uid} foehit:${enemy.uid}=${enemy.damage}`,
-    });
+    const classes = 'tcard foe' + (enemy.exhausted ? ' tilt' : '') + (/\bElite\b/.test(card.traits_en || '') ? ' elite' : '');
+    const marks = `data-do="enemy" data-id="${escape(enemy.uid)}" data-code="${escape(enemy.code)}" data-fx="${escape(`enemy:${enemy.uid} foehit:${enemy.uid}=${enemy.damage}`)}"`;
+    return `<button class="${classes}" ${marks} title="${escape(card.name || '')}">${foeFigure(enemy.code, card)}${badge}</button>`;
+  }
+
+  /* 12-13 망령 「몬스터들도 스탠딩 느낌이 좀 있음 좋겠는데」: 판 위의 적도 조사자 말처럼 아치 모양 그림 + 받침(이름)으로 세운다.
+     그림은 카드 그림의 그림 칸(적 카드는 아래쪽)만 창으로 보인다 — 카드 칸 그림(locmap.sprite)을 크게 깔고 css 가 그 자리로 민다. 카드 전체는 마우스를 올리면(peek) · 누르면.
+     그림이 없는 카드는 이름 첫 글자. 정예(Elite)는 금테. */
+  function foeFigure(code, card) {
+    const art = MKH.data.imageOf(code) || card.custom ? MKH.locmap.sprite(code) : `<em>${escape((card.name || '?').slice(0, 1))}</em>`;
+    return `<span class="foeart">${art}</span><b class="foename">${escape(card.name || code)}</b>`;
   }
 
   /* 범람 단계의 글(place.flood 1 · 2). */
@@ -374,8 +378,9 @@ MKH.tableview = (function () {
      장소의 적은 옆 줄로 넘기지 않는다(옆 장소 카드 밑으로 들어가 버렸다) — 한 줄로 세우고, 수가 늘수록 더 겹쳐서 장소 카드 높이(FOE_ROOM) 안에 모두 들어오게 한다.
      돌려주는 값 = 카드 한 장이 다음 카드 위로 드러나는 높이(px). */
   const FOE_ROOM = 196;
-  const FOE_HEIGHT = 87;
-  const FOE_STEP_MAX = 65;
+  /* 12-13 적 스탠디(받침까지 76px — css/room.css .tcard.foe). 둘까지는 겹치지 않고, 셋부터 겹친다. */
+  const FOE_HEIGHT = 76;
+  const FOE_STEP_MAX = 80;
 
   function foeStep(count) {
     return count > 1 ? Math.min(FOE_STEP_MAX, Math.floor((FOE_ROOM - FOE_HEIGHT) / (count - 1))) : FOE_STEP_MAX;

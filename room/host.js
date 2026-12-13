@@ -95,7 +95,16 @@ MKH.host = (function () {
     window.OM_RP_UI.emoteKey(seatKey, key);
   }
 
-  return { table, isGm, seatId, canAct, write, clear, putSpeakers, say, sayOn, sayToggle, moods, standSet, emote };
+  /* 12-13 망령 「GM 으로 진행할 때 화자 변경 좀 편했으면」: 판 위의 적(이름)을 웹툴 채팅 화자로. 아무 화자로나 말할 수 있는 것은 GM 뿐이라 GM 에게만. */
+  function canSpeakAs() {
+    return isGm() && Boolean(window.OM_RP_UI && window.OM_RP_UI.speakAs);
+  }
+
+  function speakAs(name) {
+    window.OM_RP_UI.speakAs('npc:' + name);
+  }
+
+  return { table, isGm, seatId, canAct, write, clear, putSpeakers, say, sayOn, sayToggle, moods, standSet, emote, canSpeakAs, speakAs };
 })();
 
 MKH.app = {
