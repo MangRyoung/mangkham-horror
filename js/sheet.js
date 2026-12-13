@@ -112,7 +112,14 @@ MKH.sheet = (function () {
   }
 
   function weaknessOfferHtml() {
-    const tiles = view.weakOffer.map((code) => MKH.sheetview.tileHtml(MKH.data.card(code), 1).replace('data-opcode=', 'data-weakchoose='));
+    const tiles = view.weakOffer.map(
+      (code) =>
+        '<div class="weakpick">' +
+        MKH.sheetview.tileHtml(MKH.data.card(code), 1).replace('data-opcode=', 'data-weakchoose=') +
+        '<small>' +
+        escape(MKH.data.card(code).name) +
+        '</small></div>',
+    );
     return (
       '<div class="weakoffer"><span>셋 가운데 하나를 누르면 덱에 들어가요.</span><div class="opgrid">' +
       tiles.join('') +

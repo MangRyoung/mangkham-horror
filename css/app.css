@@ -2920,3 +2920,21 @@ h3.dgroup .sp {
   font-size: 13px;
   color: var(--sub);
 }
+/* 묶음 머리: 이름 · 장수 — 줄 — 「+ 추가」(머리 줄 장식 뒤로 단추를 보낸다) */
+h3.dgroup::after {
+  order: 1;
+}
+h3.dgroup button {
+  order: 2;
+}
+h3.dgroup .sp {
+  display: none;
+}
+.weakpick {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  font-size: 12px;
+  text-align: center;
+}
