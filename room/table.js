@@ -825,12 +825,20 @@ MKH.table = (function () {
 
   /* 12-10 미스캐토닉 박물관 2인 시험: 「다른 시나리오 펴기」가 늘 시트 전부를 골라 둬서 다섯 명을 하나씩 빼야 했다 —
      처음 여는 창은 지금 탁자의 조사자 · 난이도로 고른 채 연다(창에서 고른 것은 그대로 남는다). */
+  /* 12-14 (테스트 플레이): 펴기 창의 혼돈 주머니가 늘 「기본 주머니」로 열려, 캠페인 진행 중인데 진행의 주머니(바뀐 토큰)를 놓치기 쉬웠다 —
+     아직 고르지 않았고 토큰이 든 진행이 하나뿐이면 그 진행을 미리 고른다(둘 이상이면 고르게 둔다). */
+  function defaultRun() {
+    const filled = MKH.store.list('campaigns').filter((run) => Object.values(run.bag || {}).some((count) => count > 0));
+    return filled.length === 1 ? filled[0].id : '';
+  }
+
   function openSetup() {
     const pick = dialogs().setupPick;
     const current = table();
     if (!pick.sheets && current && current.order.length) {
       Object.assign(pick, { sheets: current.order.slice(), difficulty: current.difficulty || pick.difficulty });
     }
+    pick.run = pick.run || defaultRun();
     openDialog('setup');
   }
 
