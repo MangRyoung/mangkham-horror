@@ -19,12 +19,12 @@ MKH.results = (function () {
     return entry.name || (MKH.data.card(code) || MKH.store.get('scenarios', code) || {}).name || code;
   }
 
-  /* 끝낸 시나리오: 끝낸 때(at — 12-14 부터 적는다) 차례, 그 전 기록은 뒤에 이름 차례로. */
+  /* 끝낸 시나리오: 끝낸 때(at — 12-14 부터 적는다) 차례, 그 전 기록은 뒤에 카드 번호 차례로(한 묶음 안에서는 번호가 곧 시나리오 차례). */
   function doneEntries(run) {
     return Object.entries(run.log || {})
       .filter(([, entry]) => entry.done)
       .map(([code, entry]) => ({ code, entry, name: scenarioName(code, entry) }))
-      .sort((left, right) => (left.entry.at || Infinity) - (right.entry.at || Infinity) || left.name.localeCompare(right.name, 'ko'));
+      .sort((left, right) => (left.entry.at || Infinity) - (right.entry.at || Infinity) || left.code.localeCompare(right.code));
   }
 
   function settledInSheet(run, code, sheetId) {
