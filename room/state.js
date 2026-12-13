@@ -733,6 +733,14 @@ MKH.tablestate = (function () {
     return true;
   }
 
+  function stepDiscardEnemiesAt(table, step) {
+    const spots = placesWith(table, step.codes).map((place) => place.uid);
+    const gone = table.enemies.filter((enemy) => spots.includes(enemy.at));
+    table.enemies = table.enemies.filter((enemy) => !gone.includes(enemy));
+    table.enc.discard.push(...gone.map((enemy) => enemy.code));
+    gone.forEach((enemy) => log(table, '「' + nameOf(enemy.code) + '」을(를) 조우 버린 더미에 놓았어요.'));
+  }
+
   function stepRemovePlaces(table, step) {
     placesWith(table, step.codes).forEach((place) => removePlace(table, place));
   }
@@ -930,6 +938,7 @@ MKH.tablestate = (function () {
     pileDraw: stepPileDraw,
     pileIntoDeck: stepPileIntoDeck,
     removePlaces: stepRemovePlaces,
+    discardEnemiesAt: stepDiscardEnemiesAt,
     revealPlaces: stepRevealPlaces,
     placeDoom: stepPlaceDoom,
     setAside: stepSetAside,

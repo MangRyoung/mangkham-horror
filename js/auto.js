@@ -323,6 +323,8 @@ MKH.auto = (function () {
     [/^세팅: 더미 (\S+) 뽑기 (\d+)$/, 'step', (found) => ({ op: 'pileDraw', name: found[1], count: Number(found[2]) })],
     [/^세팅: 더미 (\S+)에서 조우 덱에 섞기 (\d+)$/, 'step', (found) => ({ op: 'pileIntoDeck', name: found[1], count: Number(found[2]) })],
     [/^세팅: 장소 없애기 (\S+)$/, 'step', (found) => ({ op: 'removePlaces', codes: found[1].split('|') })],
+    /* 12-14 (테스트 플레이 — 회합 1막 뒷면 「서재의 적을 모두 버린다」): 그 장소에 있는 적(교전 중이어도)을 조우 버린 더미로. */
+    [/^세팅: 장소의 적 버리기 (\S+)$/, 'step', (found) => ({ op: 'discardEnemiesAt', codes: found[1].split('|') })],
     [/^세팅: 장소 공개 (\S+)$/, 'step', (found) => ({ op: 'revealPlaces', codes: found[1].split('|') })],
     [/^세팅: 장소 파멸 (\S+) ([+-]\d+)$/, 'step', (found) => ({ op: 'placeDoom', codes: found[1].split('|'), by: Number(found[2]) })],
     [/^세팅: 따로 두기 (\S+)$/, 'step', (found) => ({ op: 'setAside', codes: found[1].split('|') }), ['따로 두기', '세팅: 따로 두기 <카드>']],
