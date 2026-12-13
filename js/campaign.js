@@ -38,8 +38,9 @@ MKH.campaign = (function () {
 
   function partyHtml(run) {
     const sheets = MKH.store.list('sheets').filter((sheet) => sheet.investigator);
+    /* 12-14 망령 「아컴호러 세션 노트 쪽도 한번 검토해보고」: 세션 노트 안에서는 「조사자」 탭이 아니라 「조사자 시트」 — 어디에 붙어도 맞는 말로 */
     if (!sheets.length) {
-      return '<span class="hint">「조사자」 탭에서 시트를 만들면 여기에서 파티에 넣을 수 있어요.</span>';
+      return '<span class="hint">조사자 시트를 만들면 여기에서 파티에 넣을 수 있어요.</span>';
     }
     return sheets
       .map((sheet) => {
