@@ -118,7 +118,9 @@ MKH.team = (function () {
       onePage = false;
       draw();
     } else if (data.code || data.opcode) {
-      MKH.dom.byId('teamPeek').innerHTML = MKH.cardview.render(MKH.data.card(data.code || data.opcode));
+      const peek = MKH.dom.byId('teamPeek');
+      peek.innerHTML = MKH.cardview.render(MKH.data.card(data.code || data.opcode));
+      peek.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }
 
