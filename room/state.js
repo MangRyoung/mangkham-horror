@@ -2263,9 +2263,9 @@ MKH.tablestate = (function () {
     pilesRandomNear: (step) =>
       `따로 둔 장소(${step.piles.map(([name]) => name.replace(/_/g, ' ')).join(' · ')}) 가운데 하나를 무작위로 놓고 「${nameOf(step.foe)}」을(를) 거기 놓았어요`,
     foeTo: (step) =>
-      `「${nameOf(step.code)}」을(를) 「${nameOf(step.place)}」(으)로${step.markLeft ? ` — 떠난 자리에 표시 토큰 ${step.markLeft}` : ''}`,
+      `「${nameOf(step.code)}」을(를) 「${nameOf(step.place)}」(으)로 옮겼어요${step.markLeft ? ` — 떠난 자리에 표시 토큰 ${step.markLeft}개` : ''}`,
     bagAdd: (step) => `혼돈 주머니에 ${MKH.text.ICONS[step.token] || step.token} 토큰 ${step.count}개를 넣었어요`,
-    markTrait: (step) => `${MKH.data.traitName(step.trait) || step.trait} 특성 장소마다 표시 토큰 ${step.count}`,
+    markTrait: (step) => `${MKH.data.traitName(step.trait) || step.trait} 특성 장소마다 표시 토큰 ${step.count}개를 놓았어요`,
     pileLinked: (step) => `따로 둔 장소(${step.name.replace(/_/g, ' ')})를 연결 기호대로 이어 놓았어요`,
   };
 
@@ -2284,7 +2284,8 @@ MKH.tablestate = (function () {
       .replace(/^시작 적: (\S+) (?:1|\d+인이상) @/, '적 놓기 $1 @')
       .replace(/ @ /g, ' → ')
       .replace(/\b\d{5}[a-z]?\b/g, (code) => '「' + nameOf(code) + '」')
-      .replace(/_/g, ' ');
+      .replace(/_/g, ' ')
+      .replace(/\|/g, ' · ');
   }
 
   /* 그 장소 옆 빈 칸들 — 위 · 아래 · 바깥쪽 옆(판 가운데에서 먼 쪽) · 안쪽 옆 차례. [[줄, 칸]] */
