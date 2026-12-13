@@ -864,6 +864,11 @@ def merge_text_lines(out):
     print('글에서 만든 줄', added)
 
 
+# 시나리오 줄 가운데 SCED 에서는 나오지 않고 auto_manual.json 에만 적는 머리말 — --manual 로 다시 얹을 때 손으로 지운 줄도 자료에서 빠지게 한다
+# (12-14 회합의 「진행 단추 1막 끝」을 주요목적 카드의 「넘기면:」으로 옮겼더니 옛 단추가 자료에 남았다).
+MANUAL_ONLY_HEADS = ('진행 단추 ', '알림: ')
+
+
 def merge_manual(out, again=False):
     """손으로 보탠 구문 줄(tools/auto_manual.json)을 얹는다 — SCED 의 도우미 스크립트를 구문으로 옮겨 적은 것들.
     again: 이미 한 번 얹은 자료 위에 다시 얹는다(--manual) — 줄이 다 들어 있는 카드 · 시나리오는 건드리지 않는다
@@ -875,6 +880,8 @@ def merge_manual(out, again=False):
                 replace_script(out[bucket], code[len(SCRIPT_KEY):], lines)
                 continue
             kept = out[bucket].setdefault(code, [])
+            if again:
+                kept[:] = [line for line in kept if not line.startswith(MANUAL_ONLY_HEADS) or line in lines]
             if again and all(line in kept for line in lines if line != NO_PILES):
                 continue
             kept[:] = [line for line in kept if not line.startswith(SCRIPT_PREFIX)]
