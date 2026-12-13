@@ -1111,6 +1111,10 @@ MKH.table = (function () {
       Object.values(pick.seats).forEach((row) => (row.xp = pick.xp));
       openDialog('finish', { table: table() });
     },
+    finishResolutionPick: (data) => {
+      dialogs().finishPick.resolution = data.id;
+      openDialog('finish', { table: table() });
+    },
     finishSeatXp: (data) => stepSettle('xp', data),
     finishSeatBody: (data) => stepSettle('physical', data),
     finishSeatMind: (data) => stepSettle('mental', data),

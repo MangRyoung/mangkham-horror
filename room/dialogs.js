@@ -304,6 +304,17 @@ MKH.roomdialogs = (function () {
     );
   }
 
+  /* 12-14 망령 「시나리오 결과 기록지로 … 고른 결과라던가」 · 「UI 개선 할 수 있을법한 부분은 하구」: 결말은 보통 이 가운데 하나라 눌러서 고른다(글로 고쳐도 된다). */
+  const RESOLUTIONS = ['결말 없음', '결말 1', '결말 2', '결말 3', '결말 4'];
+
+  function resolutionChips() {
+    const chips = RESOLUTIONS.map(
+      (name) =>
+        `<button class="pick${finishPick.resolution === name ? ' on' : ''}" data-do="finishResolutionPick" data-id="${escape(name)}">${escape(name)}</button>`,
+    );
+    return '<div class="chips"><small>결말</small>' + chips.join('') + '</div>';
+  }
+
   function finishDoneHtml(table) {
     const run = MKH.store.get('campaigns', finishPick.run) || { name: '' };
     const next = MKH.roomscene.nextOf(table.scen);
@@ -341,7 +352,8 @@ MKH.roomdialogs = (function () {
         .filter((id) => table.seats[id])
         .map((id) => settleRowHtml(table, id))
         .join('') +
-      `<input id="finishResolution" placeholder="결말 (예: 결말 1)" value="${escape(finishPick.resolution)}" aria-label="결말">` +
+      resolutionChips() +
+      `<input id="finishResolution" placeholder="결말 — 위에서 고르거나 적어요 (예: 결말 1 — 라이타를 살림)" value="${escape(finishPick.resolution)}" aria-label="결말">` +
       `<textarea id="finishNotes" rows="5" placeholder="진행 기록: 기록지에 적을 것, 죽거나 미친 조사자, 얻은 이야기 자산 …" aria-label="진행 기록">${escape(finishPick.notes)}</textarea>` +
       '<div class="bar"><span class="sp"></span><button data-do="finishGo">진행에 적기</button></div>';
     return frame('시나리오 끝내기', body);

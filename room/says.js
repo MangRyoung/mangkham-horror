@@ -22,7 +22,7 @@ MKH.tablesays = (function () {
     const words = { ok: '성공', bad: '실패', auto: '자동 실패' };
     const tokens = table.drawn.map(tokenLabel).join(' · ');
     return {
-      text: `【판정】 ${seat.name} · ${label}: 토큰 ${tokens} → 합 ${result.total} 대 난이도 ${table.test.difficulty} — ${words[verdict]}`,
+      text: `【판정】 ${seat.name} · ${label}: 토큰 ${tokens} → 합 ${result.fail ? 0 : result.total} 대 난이도 ${table.test.difficulty} — ${words[verdict]}`,
       mkh: {
         kind: 'test',
         who: seat.name,

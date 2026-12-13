@@ -28,18 +28,19 @@ MKH.roomlog = (function () {
     return `<div class="mkl-head"><b>${escape(label)}</b>${extra}</div>`;
   }
 
+  /* 12-14 (테스트 플레이): 자동 실패인데 「토큰 0 · 합 2」로 적혀 헷갈렸다 — 자동 실패는 토큰 칸을 「—」, 합을 0 으로(규칙대로). 판정 띠(view.js testHtml)도 같이. */
   function testCard(log) {
     const parts = [
       [log.skill, log.base],
       ['올린 카드', '+' + log.icons],
       ['보정', (log.mod >= 0 ? '+' : '−') + Math.abs(log.mod)],
-      ['토큰', log.tokenSum],
+      ['토큰', log.verdict === 'auto' ? '—' : log.tokenSum],
     ].map(([label, value]) => `<span class="mkl-part"><small>${escape(label)}</small><b>${escape(value)}</b></span>`);
     return (
       `<div class="mkl mkl-test v-${escape(log.verdict)}">` +
       head(log.label, log.target ? `<span class="mkl-sub">${escape(log.target)}</span>` : '') +
       `<div class="mkl-who">${face(log.img)}<b>${escape(log.who)}</b><span class="mkl-tokens">${log.tokens.map(tokenChip).join('')}</span></div>` +
-      `<div class="mkl-sum">${parts.join('')}<span class="mkl-total"><small>합</small><b>${log.total}</b></span>` +
+      `<div class="mkl-sum">${parts.join('')}<span class="mkl-total"><small>합</small><b>${log.verdict === 'auto' ? 0 : log.total}</b></span>` +
       `<span class="mkl-vs">대</span><span class="mkl-part"><small>난이도</small><b>${log.difficulty}</b></span>` +
       `<span class="mkl-verdict">${VERDICTS[log.verdict]}</span></div></div>`
     );

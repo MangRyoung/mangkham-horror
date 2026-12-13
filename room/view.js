@@ -783,8 +783,8 @@ MKH.tableview = (function () {
       `<div class="sum"><span class="part"><small>${skillIcon(test.skill)} ${MKH.text.ICONS[test.skill]}</small><b>${result.base}</b>${cardBonusNote(result)}</span>` +
       `<span class="part"><small>올린 카드</small><b>+${result.icons}</b></span>` +
       counter('testMod', test.mod, '보정') +
-      `<span class="part"><small>토큰</small><b>${result.drawn ? result.tokenSum : '?'}</b></span>` +
-      `<span class="part total"><small>합</small><b>${result.total}</b></span><span class="versus">대</span>` +
+      `<span class="part"><small>토큰</small><b>${!result.drawn ? '?' : result.fail ? '—' : result.tokenSum}</b></span>` +
+      `<span class="part total"><small>합</small><b>${result.fail ? 0 : result.total}</b></span><span class="versus">대</span>` +
       counter('testDifficulty', test.difficulty, '난이도') +
       verdict +
       '</div>' +
