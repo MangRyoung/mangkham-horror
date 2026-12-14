@@ -71,6 +71,8 @@ MKH.tabledrag = (function () {
       held.ghost = makeGhost(held.piece);
       held.piece.classList.add('dragging');
       frame.classList.add('dragmode');
+      /* 12-14 (전부 검토): 판 아래 · 오른쪽을 벌리는 것은 장소를 끌 때만 — 손 카드를 끌 때도 벌어져 손 줄이 140px 밀려 내려갔다(css/room.css .dragplace). */
+      frame.classList.toggle('dragplace', held.kind === 'place');
       MKH.tablepeek.hide();
     }
     moveGhost(event);
@@ -109,7 +111,7 @@ MKH.tabledrag = (function () {
     const spot = spotAt(event);
     done.ghost.remove();
     done.piece.classList.remove('dragging');
-    frame.classList.remove('dragmode');
+    frame.classList.remove('dragmode', 'dragplace');
     if (done.over) {
       done.over.classList.remove('dropover');
     }

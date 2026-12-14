@@ -2626,7 +2626,7 @@ img.gi {
   margin-top: auto;
 }
 /* 장소를 끄는 동안은 판 아래 · 오른쪽에 놓을 자리를 벌려 둔다(새 줄을 만들 수 있게). */
-.dragmode .felt {
+.dragplace .felt {
   padding-bottom: 140px;
   padding-right: 140px;
 }
