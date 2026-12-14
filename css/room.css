@@ -3267,3 +3267,19 @@ img.gi {
     font-size: 14px;
   }
 }
+/* 12-14 뒷면 고르기: 주요사건 · 주요목적 칸의 「뒷면 고르기」 단추 — 골라야 할 것이 걸려 있을 때만. */
+.flipask {
+  margin-top: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #e2b866 !important;
+  color: #2a1a0a !important;
+  animation: flipask 1.6s ease-in-out infinite;
+}
+@keyframes flipask {
+  50% {
+    box-shadow: 0 0 0 4px rgba(226, 184, 102, 0.3);
+  }
+}

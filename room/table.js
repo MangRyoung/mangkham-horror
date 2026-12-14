@@ -308,7 +308,11 @@ MKH.table = (function () {
         : view().counter('actClues', deck.clues || 0, '낸 단서', rules().actNeed(current), '', 'clue'),
       note: '카드 글이 한국어 자료에 없으면 그림에서 읽어 주세요(그림을 누르면 더 크게). 팀 번역을 적어 두면 여기에 떠요.',
       primary: (agenda ? [] : [['payOpen', '단서 지불', { primary: true }]]).concat([['advance', '다음 장으로', { id: deckName, primary: agenda }]]),
-      secondary: [['zoomBack', '뒷면 보기 — 스포일러 주의', { id: code }]],
+      secondary: [['zoomBack', '뒷면 보기 — 스포일러 주의', { id: code }]].concat(
+        MKH.auto.flipChoices(code).length && !(current.flipChosen || []).includes(code)
+          ? [['flipOpen', '뒷면에서 고르기 — 스포일러 주의', { id: code }]]
+          : [],
+      ),
     });
   }
 
@@ -850,7 +854,9 @@ MKH.table = (function () {
         const [physical, mental] = DEFEAT_TRAUMA[seat.defeated] || [0, 0];
         seats[seat.id] = { xp, physical, mental };
       });
-    Object.assign(dialogs().finishPick, { xp, resolution: '', notes: '', seats, done: false });
+    /* 12-14 뒷면 고르기: 판에서 고른 결말 · 선택지를 미리 채워 둔다(고칠 수 있다). */
+    const chosen = (table().choices || []).join(' / ');
+    Object.assign(dialogs().finishPick, { xp, resolution: table().resolution || '', notes: chosen ? '고른 것: ' + chosen : '', seats, done: false });
     openDialog('finish', { table: table() });
   }
 
@@ -933,6 +939,39 @@ MKH.table = (function () {
      줄에서 치우는 것은 버린 더미로 끌거나 「치우기」, 그리고 단계가 넘어갈 때. 채팅에는 방금 뽑은 카드(급증으로 더 뽑은 것까지)만 알린다. */
   function drawEncounter(next) {
     return says().drawn(next, rules().drawEncounter(next, actor(next), true));
+  }
+
+  /* 12-14 뒷면 고르기: 고를 것이 걸려 있으면(table.flipChoice) 그 창을 연다 — 창만 열고 탁자는 안 바꾼다. 선택지 단추의 글은 카드 뒷면의 선택지 줄.
+     「나중에」는 걸린 것을 거둔다(주요사건 · 주요목적 창의 「뒷면에서 고르기」로 다시 연다). */
+  function offerFlip() {
+    const code = table().flipChoice;
+    if (!code) {
+      return;
+    }
+    const options = MKH.auto.flipChoices(code);
+    const labels = rules().flipLabels(code);
+    ui.focus = { reopen: offerFlip };
+    openDialog('sheet', {
+      title: cardOf(code).name + ' — 뒷면에서 하나 고르기',
+      code,
+      sideways: true,
+      textSide: 'back',
+      note: '다 같이 정한 뒤 눌러 주세요. 탁자는 고른 것을 기록하고, 결말로 가는 선택지는 결말을 적어 둬요. 그 밖의 일은 뒷면 글대로 손으로 해요.',
+      primary: options.map((option, at) => [
+        'flipChoose',
+        labels[at] + (option.resolution ? ' → 결말 ' + option.resolution : ''),
+        { id: String(at), primary: true },
+      ]),
+      secondary: [
+        ['zoomBack', '뒷면 크게 보기', { id: code }],
+        ['flipLater', '나중에'],
+      ],
+    });
+  }
+
+  function flipLine(next, optionIndex) {
+    const code = next.flipChoice;
+    return rules().chooseFlip(next, optionIndex) ? says().line('선택', (next.choices || []).slice(-1)[0] || cardOf(code).name) : '';
   }
 
   /* 방금 뽑은(줄의 마지막) 카드가 고르는 폭로이고 아직 안 골랐으면 그 카드 창을 연다 — 창만 열고 탁자는 안 바꾼다. */
@@ -1202,7 +1241,18 @@ MKH.table = (function () {
       show();
     },
     threadOpen: (data) => openThread(data.id),
-    advance: (data) => change((next) => rules().advance(next, data.id)),
+    advance: (data) => {
+      change((next) => rules().advance(next, data.id));
+      offerFlip();
+    },
+    flipOpen: (data) => {
+      if (data.id && !table().flipChoice) {
+        change((next) => rules().openFlip(next, data.id));
+      }
+      offerFlip();
+    },
+    flipChoose: (data) => change((next) => flipLine(next, Number(data.id))),
+    flipLater: () => change((next) => rules().dismissFlip(next)),
     retreat: (data) => change((next) => rules().retreat(next, data.id)),
     actClues: (data) => change((next) => (next.act.clues = step(next.act.clues || 0, data.by))),
     payOpen: () => {
@@ -1214,7 +1264,7 @@ MKH.table = (function () {
       ui.pay[data.id] = Math.min(limit, step(ui.pay[data.id] || 0, data.by));
       openPay();
     },
-    payGo: (data) =>
+    payGo: (data) => {
       change((next) => {
         rules().payClues(next, ui.pay);
         const line = says().lastLog('단서 지불', next);
@@ -1222,7 +1272,9 @@ MKH.table = (function () {
           rules().advance(next, 'act');
         }
         return line;
-      }),
+      });
+      offerFlip();
+    },
     agendaDoom: (data) => change((next) => (next.agenda.doom = step(next.agenda.doom, data.by))),
     nextPhase: () => change(nextPhase),
     encounterDraw: () => {

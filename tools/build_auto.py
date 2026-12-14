@@ -797,6 +797,62 @@ def flip_lines(card):
     return ['넘기면: ' + line for line in done + ([FLIP_LEFT.format(card.get('name') or card['code'])] if left else [])]
 
 
+# 12-14 망령 「시나리오마다 있는 선택지들은 자동화 다 되있어?」 → 「할거 계속 해」: 주요사건 · 주요목적 뒷면의 「… must decide (choose one):」 선택지.
+# 선택지마다 한 칸(` | `) — 결말로 가는 것(→R1)은 「결말 R1」, 모두가 피해 · 공포를 받는 것 · 대표 조사자가 받는 것은 그 일, 그 밖은 「손으로」.
+# 단추의 글(선택지 이름)은 적지 않는다 — 탁자가 카드 뒷면 글의 선택지 줄을 차례대로 쓴다. 고르는 것은 사람이고 탁자는 기록 · 읽힌 일만 한다.
+FLIP_DECIDE = re.compile(r'must decide(?: \(choose one\))?:(.*)$')
+FLIP_RESOLUTION = re.compile(r'\(→R(\d+)\)')
+FLIP_MORE = re.compile(r'→R|^By choosing')
+FLIP_OPTIONS = (
+    (re.compile(r'^Each (?:undefeated |surviving )?investigator takes (\d+) damage and (\d+) horror\.$'), lambda found: '모두: 피해 +{}; 공포 +{}'.format(found.group(1), found.group(2))),
+    (re.compile(r'^Each (?:undefeated |surviving )?investigator takes (\d+) (damage|horror)\.$'), lambda found: '모두: {} +{}'.format(TAKE_WORDS[found.group(2)], found.group(1))),
+    (re.compile(r'^the lead investigator takes (\d+) (damage|horror)\.?$', re.I), lambda found: '대표: {} +{}'.format(TAKE_WORDS[found.group(2)], found.group(1))),
+)
+FLIP_CHOICE_HEAD = '넘기면 고르기: '
+FLIP_TAGS = re.compile(r'<[^>]+>')
+
+
+def flip_option(text):
+    resolution = FLIP_RESOLUTION.search(text)
+    if resolution:
+        return '결말 R' + resolution.group(1)
+    clean = FLIP_TAGS.sub('', text).strip()
+    for pattern, make in FLIP_OPTIONS:
+        found = pattern.match(clean)
+        if found:
+            return make(found)
+    return '손으로'
+
+
+def flip_choice_options(lines, inline):
+    """고르기 줄 다음의 선택지들. 「- 」 줄마다 하나(결말 표시가 다음 줄에 오면 붙인다), 한 줄에 「Either A, or B.」로 적힌 것은 둘로."""
+    options = []
+    for line in lines:
+        if line.startswith('- '):
+            options.append(line[2:])
+        elif options and FLIP_MORE.search(line):
+            options[-1] += ' ' + line
+        else:
+            break
+    if not options and inline.strip().startswith('Either ') and ', or ' in inline:
+        options = inline.strip()[len('Either ') :].split(', or ')
+    return options
+
+
+def flip_choice_lines(card):
+    if card.get('type_code') not in ('agenda', 'act'):
+        return []
+    text = card.get('back_text_en') or card.get('back_text') or ''
+    if not text or HANGUL.search(text):
+        return []
+    lines = text.split('\n')
+    start = next((index for index, line in enumerate(lines) if FLIP_DECIDE.search(line)), -1)
+    if start < 0:
+        return []
+    options = flip_choice_options(lines[start + 1 :], FLIP_DECIDE.search(lines[start]).group(1))
+    return [FLIP_CHOICE_HEAD + ' | '.join(flip_option(option) for option in options)] if len(options) > 1 else []
+
+
 def lines_from_text(card):
     text = english_text(card)
     out, conditional = [], False
@@ -824,6 +880,7 @@ def lines_from_text(card):
         out += made
         conditional = conditional or loose
     out += flip_lines(card)
+    out += flip_choice_lines(card)
     if card.get('type_code') == 'treachery':
         reveal = reveal_line(own_name(card, text))
         if reveal:
@@ -837,7 +894,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·

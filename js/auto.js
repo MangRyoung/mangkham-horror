@@ -191,10 +191,17 @@ MKH.auto = (function () {
   const OPTION_MANUAL = '손으로';
   const OPTION_ALL = '모두: ';
 
+  /* 12-14 뒷면 고르기: 「대표: 」 = 대표 조사자가 받는다, 「결말 R1」 = 그 결말로 간다(일은 없다 — 탁자가 결말을 적어 둔다). */
+  const OPTION_LEAD = '대표: ';
+  const OPTION_RESOLUTION = /^결말 R(\d+)$/;
+
   function parseOption(text) {
     const all = text.startsWith(OPTION_ALL);
+    const lead = text.startsWith(OPTION_LEAD);
     const manual = text === OPTION_MANUAL;
-    return { text, manual, all, effects: manual ? [] : parseEffects(all ? text.slice(OPTION_ALL.length) : text) };
+    const resolution = OPTION_RESOLUTION.exec(text);
+    const does = text.slice(all ? OPTION_ALL.length : lead ? OPTION_LEAD.length : 0);
+    return { text, manual, all, lead, resolution: resolution ? Number(resolution[1]) : 0, effects: manual || resolution ? [] : parseEffects(does) };
   }
 
   function parseEffects(text) {
@@ -263,6 +270,14 @@ MKH.auto = (function () {
       'revealChoice',
       (found) => ({ options: found[1].split(' | ').map(parseOption) }),
       ['폭로 — 하나 고르기', '폭로 고르기: 단서 -1 | 피해 +2 | 손으로'],
+    ],
+    /* 12-14 망령 「시나리오마다 있는 선택지들은 자동화 다 되있어?」 → 「할거 계속 해」: 주요사건 · 주요목적 뒷면의 「하나를 고른다」 — 선택지를 ` | ` 로.
+       「결말 R1」 · 「모두: 피해 +1」 · 「대표: 공포 +2」 · 「손으로」. 단추의 글은 카드 뒷면 글의 선택지 줄(room/state.js flipLabels). 탁자가 대신 고르지 않는다. */
+    [
+      /^넘기면 고르기: (.+)$/,
+      'flipChoice',
+      (found) => ({ options: found[1].split(' | ').map(parseOption) }),
+      ['주요사건 · 목적 뒷면 — 하나 고르기', '넘기면 고르기: 결말 R1 | 모두: 공포 +1 | 손으로'],
     ],
     [
       /^폭로: (.+)$/,
@@ -577,6 +592,7 @@ MKH.auto = (function () {
     'act',
     'reveal',
     'revealChoice',
+    'flipChoice',
     'keyword',
     'spawn',
     'spawnTrait',
@@ -605,6 +621,7 @@ MKH.auto = (function () {
     act: '행동 능력',
     reveal: '폭로',
     revealChoice: '폭로 — 하나 고르기',
+    flipChoice: '뒷면 — 하나 고르기',
     keyword: '키워드',
     spawn: '출현 장소',
     spawnTrait: '출현 장소(특성)',
@@ -757,6 +774,12 @@ MKH.auto = (function () {
   /* 고르는 폭로의 선택지들(구문 「폭로 고르기: …」). 없으면 빈 배열. */
   function revealChoices(code) {
     const [line] = effects('cards', code, 'revealChoice');
+    return line ? line.options : [];
+  }
+
+  /* 주요사건 · 주요목적 뒷면의 선택지들(구문 「넘기면 고르기: …」). 없으면 빈 배열. */
+  function flipChoices(code) {
+    const [line] = effects('cards', code, 'flipChoice');
     return line ? line.options : [];
   }
 
@@ -913,6 +936,7 @@ MKH.auto = (function () {
     acts,
     reveal,
     revealChoices,
+    flipChoices,
     tokenFails,
     hasKeyword,
     spawnPlace,

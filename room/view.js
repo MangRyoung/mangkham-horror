@@ -120,6 +120,14 @@ MKH.tableview = (function () {
     return limit ? `<span class="doompips">${doomTokens(doom, limit)}</span>` : '';
   }
 
+  /* 12-14 뒷면 고르기: 넘긴 카드의 뒷면에서 아직 안 고른 것이 있으면 그 덱 칸에 단추(누구든 다시 열 수 있게). */
+  function flipAskHtml(table, deckName) {
+    const waiting = table.flipChoice && table[deckName].codes.includes(table.flipChoice);
+    return waiting
+      ? `<button class="flipask" data-do="flipOpen" title="「${escape(cardOf(table.flipChoice).name)}」 뒷면의 선택지">뒷면 고르기</button>`
+      : '';
+  }
+
   /* 주요사건 · 주요목적 한 칸: 눕힌 카드 그림(누르면 크게) + 이름 · 단계 · 수치. */
   function threadHtml(table, deckName, label) {
     const deck = table[deckName];
@@ -147,6 +155,7 @@ MKH.tableview = (function () {
       `<button class="ghost mini" data-do="retreat" data-id="${deckName}"${deck.at ? '' : ' disabled'}>이전 장</button>` +
       `<button class="ghost mini" data-do="advance" data-id="${deckName}"${last ? ' disabled' : ''}>다음 장</button></div>` +
       (deckName === 'agenda' ? agendaSideHtml(table) : '') +
+      flipAskHtml(table, deckName) +
       `</div></div>`
     );
   }

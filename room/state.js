@@ -2779,7 +2779,64 @@ MKH.tablestate = (function () {
       deck.clues = 0;
       log(table, (deckName === 'agenda' ? '주요사건' : '주요목적') + '이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요.');
       flipEffects(table, deck.codes[deck.at - 1]);
+      askFlip(table, deck.codes[deck.at - 1]);
     }
+  }
+
+  /* ── 뒷면에서 하나 고르기(구문 「넘기면 고르기: …」) ──
+     12-14 망령 「시나리오마다 있는 선택지들은 자동화 다 되있어?」 → 「할거 계속 해」: 주요사건 · 주요목적 뒷면의 선택지를 단추로 띄운다.
+     탁자는 고르지 않는다 — 누른 선택지를 기록하고(table.choices — 끝내기 창의 메모로), 결말로 가는 선택지는 결말을 적어 두고(table.resolution),
+     읽힌 일(모두 · 대표 조사자가 피해 · 공포)만 한다. 「손으로」 선택지는 기록만. 한 카드는 한 번만 고른다(table.flipChosen). */
+  function askFlip(table, code) {
+    if (MKH.auto.flipChoices(code).length && !(table.flipChosen || []).includes(code)) {
+      table.flipChoice = code;
+      log(table, '알림 — 「' + nameOf(code) + '」 뒷면에서 하나를 골라 주세요(주요사건 · 주요목적 칸의 「뒷면 고르기」).');
+    }
+  }
+
+  /* 선택지 단추의 글: 카드 뒷면 글의 「- 」 줄을 차례대로(한 줄에 「(또는)」으로 적힌 것은 나눠서). 줄 수가 안 맞으면 「선택지 n」. */
+  function flipLabels(code) {
+    const count = MKH.auto.flipChoices(code).length;
+    const text = String((MKH.data.card(code) || {}).back_text || '').replace(/<[^>]+>/g, '');
+    const listed = text
+      .split('\n')
+      .filter((line) => line.trim().startsWith('- '))
+      .map((line) => line.trim().slice(2));
+    const inline = (text.split('\n').find((line) => line.includes(' (또는) ')) || '').replace(/^.*?: /, '').split(' (또는) ');
+    const found = [listed, inline].find((labels) => labels.length === count);
+    return MKH.auto.flipChoices(code).map((option, index) => (found ? found[index] : '선택지 ' + (index + 1)));
+  }
+
+  function chooseFlip(table, optionIndex) {
+    const code = table.flipChoice;
+    const option = code ? MKH.auto.flipChoices(code)[optionIndex] : null;
+    if (!option || option.effects.some((effect) => effect.op === 'unknown')) {
+      return false;
+    }
+    const label = flipLabels(code)[optionIndex];
+    table.flipChosen = (table.flipChosen || []).concat(code);
+    table.choices = (table.choices || []).concat('「' + nameOf(code) + '」 — ' + label);
+    delete table.flipChoice;
+    log(table, '「' + nameOf(code) + '」 뒷면 — 고른 것: ' + label);
+    const lead = table.seats[table.order[0]];
+    const takers = option.all ? standingSeats(table) : option.lead && lead ? [lead] : [];
+    takers.forEach((taker) => runEffects(table, taker, { code }, option.effects));
+    if (option.resolution) {
+      table.resolution = '결말 ' + option.resolution;
+      log(table, '알림 — 결말 ' + option.resolution + '(으)로 가요. 안내서의 결말을 읽고 「시나리오 끝내기」로 정산해 주세요.');
+    } else if (!takers.length) {
+      log(table, '알림 — 고른 선택지의 일은 카드 뒷면 글대로 손으로 해 주세요.');
+    }
+    return true;
+  }
+
+  /* 넘기지 않고 뒷면을 읽는 카드(마지막 장)의 선택지를 연다 · 잘못 연 것을 거둔다. */
+  function openFlip(table, code) {
+    askFlip(table, code);
+  }
+
+  function dismissFlip(table) {
+    delete table.flipChoice;
   }
 
   /* 넘긴 주요사건 · 목적 카드 뒷면의 세팅 일(구문 「넘기면: …」)을 한다. 한 카드는 한 번만(되돌렸다 다시 넘겨도) — 모르는 줄이 있으면 손에 맡긴다. */
@@ -3341,6 +3398,10 @@ MKH.tablestate = (function () {
   }
 
   return {
+    flipLabels,
+    chooseFlip,
+    openFlip,
+    dismissFlip,
     PHASES,
     seatMod,
     revealShown,
