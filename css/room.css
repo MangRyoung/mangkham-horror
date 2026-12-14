@@ -3304,3 +3304,22 @@ img.gi {
   opacity: 0.7;
   font-size: 12px;
 }
+/* 12-14 끝내기 창: 결말의 물음(갈림 · 고르기)과 답 단추, 고른 답 아래의 줄. */
+.roomdialog .resolution .res-ask > span:first-child {
+  font-weight: 700;
+}
+.roomdialog .resolution .res-ask .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 3px 0;
+}
+.roomdialog .resolution .res-ask .pick {
+  white-space: normal;
+  text-align: left;
+}
+.roomdialog .resolution ul ul {
+  padding-left: 14px;
+  border-left: 2px solid rgba(226, 184, 102, 0.35);
+  list-style: none;
+}

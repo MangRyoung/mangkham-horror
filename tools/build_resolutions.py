@@ -10,6 +10,8 @@ Arkham Cards 앱의 캠페인 자료(zzorba/arkham-cards-data)에 결말마다�
 who 가 all · lead 이고 수가 정해진 xp · trauma 는 탁자의 끝내기 창이 정산 칸에 미리 넣는다(고칠 수 있다). 조건 · 선택이 낀 차례가 있으면 more(안내서를 마저 본다).
 한국어 번역이 없는 글은 싣지 않고 more 로만 알린다.
 
+갈림(기록지에 X 가 있으면 · 누가 쓰러졌으면) · 고르기는 물음 줄 ask 로 싣는다 — { kind: 'ask', id, text, options: [{ label, lines, more }] }, 답은 끝내기 창에서 사람이 누른다.
+
 만드는 것: { 참조 카드 번호: [ { id, name, lines: [...], more } ] }
 """
 import glob
@@ -83,13 +85,8 @@ def effect_lines(step, effect, words):
     return [], False
 
 
-def step_lines(step, words):
-    """차례 하나 → 줄들과 「마저 봐야 하나」. 갈림 · 고르기는 글만(있으면) 싣고 more."""
-    effects = (step.get('effects') or []) + ((step.get('input') or {}).get('effects') or [] if (step.get('input') or {}).get('type') == 'counter' else [])
-    if step.get('type') in ('story', 'border') or (step.get('input') or {}).get('type') in QUIET_INPUTS:
-        return [], False
-    if step.get('type') and not effects:
-        return [], True
+def effects_lines(step, effects, words):
+    """효과들 → 줄들과 「글을 못 실었나」."""
     lines, more = [], False
     for effect in effects:
         made, missed = effect_lines(step, effect, words)
@@ -101,38 +98,126 @@ def step_lines(step, words):
     return lines, more
 
 
-def resolution_name(resolution):
-    found = RESOLUTION_ID.match(resolution.get('id') or '')
-    return '결말 ' + found.group(1) if found else '결말 없음' if resolution.get('id') == 'no_resolution' else ''
+# 12-14 망령 「계 속 계 속 해」(갈리는 결말): 갈림(branch) · 고르기(choose_one)를 물음으로 싣는다 — 물음 글과 선택지 글이 한국어로 있을 때만.
+# 물음 = { kind: 'ask', id, text, options: [{ label, lines, more }] }. 탁자는 답을 고르지 않는다 — 끝내기 창에서 사람이 누른 답의 줄만 편다.
+YES, NO = '예', '아니요'
+# 앱이 속으로만 쓰는 기록지 묶음(글이 「더미」 같은 자리 표시) — 물음으로 쓰지 않는다.
+APP_SECTIONS = ('hidden',)
+LOG_QUESTION = '기록지에 「{}」(이)라고 적혀 있나요?'
+PICK_ONE = '하나를 골라 주세요.'
+MAX_DEPTH = 4
 
 
-def scenario_resolutions(scenario, words):
-    by_id = {step.get('id'): step for step in scenario['steps']}
-    by_resolution = {resolution.get('id'): resolution for resolution in scenario.get('resolutions') or []}
-    out = []
-    for resolution in scenario.get('resolutions') or []:
-        name = resolution_name(resolution)
-        if not name:
-            continue
+class Reader:
+    """시나리오 하나의 결말 차례를 줄로 읽는다."""
+
+    def __init__(self, scenario, words, entries):
+        self.by_id = {step.get('id'): step for step in scenario['steps']}
+        self.by_resolution = {resolution.get('id'): resolution for resolution in scenario.get('resolutions') or []}
+        self.words = words
+        self.entries = entries
+
+    def option(self, label, source, seen, depth):
+        """선택지 하나: 그 선택지의 효과와 차례들."""
+        lines, more = effects_lines({}, source.get('effects') or [], self.words)
+        inner, missed = self.walk(list(source.get('steps') or []), seen, depth + 1)
+        return {'label': label, 'lines': lines + inner, 'more': more or missed}
+
+    def branch_question(self, step):
+        """갈림의 물음 글: 차례의 글, 없으면 기록지 항목의 글로 지은 물음. 못 지으면 빈 글."""
+        condition = step.get('condition') or {}
+        own = korean(step.get('text'), self.words)
+        entry = self.entries.get((condition.get('section'), condition.get('id'))) if condition.get('type') == 'campaign_log' else ''
+        return own or (LOG_QUESTION.format(entry) if entry else '')
+
+    def ask_branch(self, step, seen, depth):
+        condition = step.get('condition') or {}
+        options = condition.get('options') or []
+        text = self.branch_question(step)
+        if not text or depth >= MAX_DEPTH or not options or any('boolCondition' not in option for option in options) or condition.get('default_option'):
+            return None
+        by_answer = {option['boolCondition']: option for option in options}
+        made = [self.option(label, by_answer.get(answer) or {}, seen, depth) for answer, label in ((True, YES), (False, NO))]
+        return {'kind': 'ask', 'id': step['id'], 'text': text, 'options': made}
+
+    def ask_choice(self, step, seen, depth):
+        choices = (step.get('input') or {}).get('choices') or []
+        labels = [korean(choice.get('text'), self.words) for choice in choices]
+        if depth >= MAX_DEPTH or not choices or not all(labels) or any(choice.get('condition') for choice in choices):
+            return None
+        if len(choices) == 1:
+            return {'kind': 'ask', 'id': step['id'], 'text': labels[0], 'options': [self.option(YES, choices[0], seen, depth), {'label': NO, 'lines': [], 'more': False}]}
+        text = korean(step.get('text'), self.words) or PICK_ONE
+        return {'kind': 'ask', 'id': step['id'], 'text': text, 'options': [self.option(label, choice, seen, depth) for label, choice in zip(labels, choices)]}
+
+    def step(self, step, seen, depth):
+        """차례 하나 → 줄들과 「마저 봐야 하나」."""
+        kind = step.get('type')
+        input_kind = (step.get('input') or {}).get('type')
+        if kind in ('story', 'border') or input_kind in QUIET_INPUTS:
+            return [], False
+        asked = self.ask_branch(step, seen, depth) if kind == 'branch' else self.ask_choice(step, seen, depth) if input_kind == 'choose_one' else None
+        if asked:
+            # 어느 답에도 줄이 없는 물음은 묻지 않는다(앱 안쪽 표시만 바꾸는 갈림) — 못 읽은 것이 있었으면 그것만 알린다.
+            return ([asked], False) if any(option['lines'] for option in asked['options']) else ([], any(option['more'] for option in asked['options']))
+        effects = (step.get('effects') or []) + ((step.get('input') or {}).get('effects') or [] if input_kind == 'counter' else [])
+        if kind and not effects:
+            return [], True
+        return effects_lines(step, effects, self.words)
+
+    def walk(self, waiting, seen, depth=0):
         lines, more = [], False
-        waiting = list(resolution.get('steps') or [])
-        seen = {resolution['id']}
         while waiting:
-            step = by_id.get(waiting.pop(0))
+            step = self.by_id.get(waiting.pop(0))
             if not step:
                 continue
             # 「결말 1 로 간다」 차례: 그 결말의 차례를 이어서 한다(같은 결말로 돌아오지 않게 한 번만).
             if step.get('type') == 'resolution':
                 if step.get('resolution') not in seen:
-                    seen.add(step.get('resolution'))
-                    waiting = list((by_resolution.get(step.get('resolution')) or {}).get('steps') or []) + waiting
+                    waiting = list((self.by_resolution.get(step.get('resolution')) or {}).get('steps') or []) + waiting
+                    seen = seen | {step.get('resolution')}
                 continue
-            made, missed = step_lines(step, words)
+            made, missed = self.step(step, seen, depth)
             lines += [line for line in made if line not in lines]
             more = more or missed
             # 종류 없는 차례가 품은 차례들은 이어서 한다(묶음).
             waiting = ([inner for inner in (step.get('steps') or []) if isinstance(inner, str)] if not step.get('type') else []) + waiting
-        out.append({'id': resolution['id'], 'name': name, 'lines': lines, 'more': more})
+        return lines, more
+
+
+def resolution_name(resolution):
+    found = RESOLUTION_ID.match(resolution.get('id') or '')
+    return '결말 ' + found.group(1) if found else '결말 없음' if resolution.get('id') == 'no_resolution' else ''
+
+
+def log_entries(scenarios, words):
+    """(기록지 묶음, 항목) → 한국어 글. 그 캠페인의 모든 시나리오에서 기록지에 적는 효과를 모은다."""
+    found = {}
+
+    def gather(node):
+        if isinstance(node, dict):
+            if node.get('type') == 'campaign_log' and node.get('text') and 'options' not in node and node.get('section') not in APP_SECTIONS:
+                made = korean(node['text'], words)
+                if made:
+                    found[(node.get('section'), node.get('id'))] = made
+            for value in node.values():
+                gather(value)
+        elif isinstance(node, list):
+            for value in node:
+                gather(value)
+
+    gather(scenarios)
+    return found
+
+
+def scenario_resolutions(scenario, words, entries):
+    reader = Reader(scenario, words, entries)
+    out = []
+    for resolution in scenario.get('resolutions') or []:
+        name = resolution_name(resolution)
+        if name:
+            lines, more = reader.walk(list(resolution.get('steps') or []), {resolution['id']})
+            out.append({'id': resolution['id'], 'name': name, 'lines': lines, 'more': more})
     return out
 
 
@@ -144,7 +229,7 @@ def main():
         if card.get('type_code') == 'scenario':
             references.setdefault(card.get('encounter_code'), []).append(card['code'])
             by_name[(card.get('name_en') or '').lower()] = card.get('encounter_code')
-    out = {}
+    out, campaign_entries = {}, {}
     for path in sorted(glob.glob(os.path.join(source, 'campaigns', '**', '*.json'), recursive=True)):
         scenario = load(path)
         if not isinstance(scenario, dict) or not scenario.get('resolutions') or 'steps' not in scenario:
@@ -158,15 +243,24 @@ def main():
         for shared in sorted(glob.glob(os.path.join(source, 'i18n', 'ko', folder, '*.po'))):
             words.update(load_po(shared))
         words.update(load_po(os.path.join(source, 'i18n', 'ko', os.path.relpath(path, source)[:-5] + '.po')))
-        made = scenario_resolutions(scenario, words)
+        if folder not in campaign_entries:
+            together = [load(other) for other in sorted(glob.glob(os.path.join(source, folder, '*.json')))]
+            campaign_entries[folder] = log_entries(together, words)
+        made = scenario_resolutions(scenario, words, campaign_entries[folder])
         if any(resolution['lines'] for resolution in made):
             for reference in references[key]:
                 out[reference] = made
     target = os.path.join(ROOT, 'data', 'resolutions.json')
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(out, handle, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
-    count = sum(len(made) for made in out.values())
-    print('시나리오', len(out), '결말', count, '줄', sum(len(r['lines']) for made in out.values() for r in made), '· 마저 봐야 하는 결말', sum(1 for made in out.values() for r in made if r['more']))
+    every = [resolution for made in out.values() for resolution in made]
+    print('시나리오', len(out), '결말', len(every), '줄', sum(count_lines(r['lines']) for r in every), '물음', sum(count_lines(r['lines'], 'ask') for r in every))
+    print('마저 봐야 하는 결말(맨 위 줄에서)', sum(1 for r in every if r['more']))
+
+
+def count_lines(lines, kind=''):
+    inner = sum(count_lines(option['lines'], kind) for line in lines if line['kind'] == 'ask' for option in line['options'])
+    return inner + sum(1 for line in lines if not kind or line['kind'] == kind)
 
 
 if __name__ == '__main__':

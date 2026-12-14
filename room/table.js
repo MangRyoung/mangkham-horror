@@ -881,16 +881,19 @@ MKH.table = (function () {
     const pick = dialogs().finishPick;
     const found = (pick.options || []).find((option) => option.name === name);
     const lead = table().order[0];
+    /* 결말을 바꾸면 물음의 답은 비운다(같은 결말에서 답만 고를 때는 그대로 — finishAnswer). */
+    pick.answers = pick.resolution === name ? pick.answers || {} : {};
     pick.resolution = name;
     pick.seats = settleBase(pick.xp);
-    (found ? found.lines : [])
+    const lines = found ? dialogs().answeredLines(found.lines) : [];
+    lines
       .filter((line) => SETTLE_LINES[line.kind])
       .forEach((line) =>
         Object.entries(pick.seats)
           .filter(([id]) => line.who === 'all' || id === lead)
           .forEach(([, row]) => SETTLE_LINES[line.kind](row, line)),
       );
-    const logged = (found ? found.lines : []).filter((line) => line.kind === 'log').map((line) => line.text);
+    const logged = lines.filter((line) => line.kind === 'log').map((line) => line.text);
     const made = [pick.chosen ? '고른 것: ' + pick.chosen : '', logged.length ? '기록지: ' + logged.join(' · ') : ''].filter(Boolean).join('\n');
     if (!pick.notes || pick.notes === pick.autoNotes) {
       pick.notes = made;
@@ -909,6 +912,8 @@ MKH.table = (function () {
       chosen: (table().choices || []).join(' / '),
       notes: '',
       autoNotes: '',
+      answers: {},
+      resolution: '',
       done: false,
     });
     pickResolution(table().resolution || '');
@@ -1275,6 +1280,14 @@ MKH.table = (function () {
     },
     finishResolutionPick: (data) => {
       pickResolution(data.id);
+      openDialog('finish', { table: table() });
+    },
+    /* 결말의 물음에 답한다(같은 답을 다시 누르면 거둔다) — 정산 칸 · 진행 기록을 그 답까지로 다시 센다. */
+    finishAnswer: (data) => {
+      const pick = dialogs().finishPick;
+      const same = (pick.answers || {})[data.id] === Number(data.option);
+      pick.answers = Object.assign({}, pick.answers, { [data.id]: same ? undefined : Number(data.option) });
+      pickResolution(pick.resolution);
       openDialog('finish', { table: table() });
     },
     finishSeatXp: (data) => stepSettle('xp', data),

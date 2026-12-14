@@ -16,7 +16,7 @@ MKH.roomdialogs = (function () {
     ['return', '돌아온 판'],
   ];
   /* 시나리오 끝내기 창에서 적는 중인 값. */
-  const finishPick = { run: '', xp: 0, resolution: '', notes: '', seats: {}, done: false, options: [], chosen: '', autoNotes: '' };
+  const finishPick = { run: '', xp: 0, resolution: '', notes: '', seats: {}, done: false, options: [], chosen: '', autoNotes: '', answers: {} };
   /* 캠페인 기록지 창에서 보고 있는 것: 진행과 기록지 찾기 글. */
   const sheetPick = { run: '', query: '' };
 
@@ -321,17 +321,43 @@ MKH.roomdialogs = (function () {
   };
   const MORE_HINT = '이 결말에는 조건 · 선택에 따라 갈리는 일이 더 있어요 — 안내서의 결말을 마저 봐 주세요.';
 
+  /* 12-14 망령 「계 속 계 속 해」(갈리는 결말): 물음 줄(ask)은 물음과 답 단추를 그리고, 고른 답의 줄을 그 아래에 편다. 답은 finishPick.answers[물음 id] = 선택지 차례. */
+  function askHtml(line) {
+    const chosen = (finishPick.answers || {})[line.id];
+    const buttons = line.options
+      .map(
+        (option, at) =>
+          `<button class="pick${chosen === at ? ' on' : ''}" data-do="finishAnswer" data-id="${escape(line.id)}" data-option="${at}">${MKH.text.markup(option.label)}</button>`,
+      )
+      .join('');
+    const picked = line.options[chosen];
+    const inner = picked ? linesHtml(picked.lines) + (picked.more ? `<p class="hint">${MORE_HINT}</p>` : '') : '';
+    return `<li class="res-ask"><span>${MKH.text.markup(line.text)}</span><span class="chips">${buttons}</span>${inner}</li>`;
+  }
+
+  function linesHtml(lines) {
+    const items = lines
+      .filter((line) => !line.said)
+      .map((line) => (line.kind === 'ask' ? askHtml(line) : `<li class="res-${line.kind}">${LINE_WORDS[line.kind](line)}</li>`))
+      .join('');
+    return items ? `<ul>${items}</ul>` : '';
+  }
+
+  /* 고른 결말에서 지금 답한 데까지의 줄들(물음은 빼고, 고른 답의 줄을 펴서) — 정산 칸 · 진행 기록이 이것을 쓴다(table.js pickResolution). */
+  function answeredLines(lines) {
+    return lines.flatMap((line) => {
+      const picked = line.kind === 'ask' ? line.options[(finishPick.answers || {})[line.id]] : null;
+      return line.kind === 'ask' ? (picked ? answeredLines(picked.lines) : []) : [line];
+    });
+  }
+
   function resolutionLinesHtml() {
     const found = (finishPick.options || []).find((option) => option.name === finishPick.resolution);
     if (!found) {
       return '';
     }
-    const lines = found.lines
-      .filter((line) => !line.said)
-      .map((line) => `<li class="res-${line.kind}">${LINE_WORDS[line.kind](line)}</li>`)
-      .join('');
     return (
-      `<div class="resolution"><small>${escape(found.name)}에서 할 일</small>${lines ? `<ul>${lines}</ul>` : ''}` +
+      `<div class="resolution"><small>${escape(found.name)}에서 할 일</small>${linesHtml(found.lines)}` +
       (found.more ? `<p class="hint">${MORE_HINT}</p>` : '') +
       '</div>'
     );
@@ -501,5 +527,5 @@ MKH.roomdialogs = (function () {
     return Boolean(current);
   }
 
-  return { cardText, open, close, refresh, isOpen, filterScenarios, filterSheets, setupPick, finishPick, sheetPick };
+  return { cardText, open, close, refresh, isOpen, filterScenarios, filterSheets, setupPick, finishPick, sheetPick, answeredLines };
 })();
