@@ -690,6 +690,14 @@ MKH.tablestate = (function () {
     log(table, '조사자는 판에 하나뿐인 「' + nameOf(table.places[0].code) + '」에서 시작해요.');
   }
 
+  /* 12-14 망령 「하나부터 전부 다 검토」(117개를 펴 보니 51개는 조사자가 아무 데도 안 놓였다): 시작 장소를 모르는 시나리오는 펴자마자 알린다 —
+     탁자가 짐작해 놓지 않는다. 안내서의 시작 장소를 누르면 「모두 여기서 시작」이 뜬다(table.js openPlace). */
+  function tellUnplaced(table) {
+    if (table.places.length && seatList(table).some((seat) => !seat.at)) {
+      log(table, '알림 — 시작 장소가 정해져 있지 않아요. 시나리오 안내의 시작 장소를 눌러 「모두 여기서 시작」을 눌러 주세요.');
+    }
+  }
+
   /* 12-10 미스캐토닉 박물관 2인 시험: 박물관 입구에 세웠는데 공개 전이라 단서가 없었다(회합의 서재도 같았다) — 조사자가 선 장소는 공개한다(규칙). */
   function stepSeatsTo(table, step) {
     const namesakes = table.places.filter((item) => sameLocation(item.code, step.code));
@@ -1041,6 +1049,7 @@ MKH.tablestate = (function () {
     steps.forEach((step) => SETUP_STEPS[step.op](table, step));
     settleBoard(table);
     startAtOnlyPlace(table);
+    tellUnplaced(table);
     if (buttons && buttons.length) {
       table.helpers = buttons;
     }
