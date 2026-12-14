@@ -83,11 +83,14 @@ MKH.text = (function () {
 
   function josa(text) {
     /* 12-14 (전부 검토): 「증거!」을(를) 처럼 이름이 문장 부호로 끝나면 조사가 안 골라졌다 — 부호(! ? . … ” ")는 건너뛰고 그 앞 글자를 본다. */
-    return String(text).replace(/([가-힣0-9])([!?.…~”"']*[」』)]?)(은\(는\)|이\(가\)|을\(를\)|과\(와\)|\(으\)로)/g, (whole, char, quote, particle) => {
-      const final = finalOf(char);
-      const withFinal = particle === '(으)로' ? final.any && !final.rieul : final.any;
-      return char + quote + JOSA[particle][withFinal ? 0 : 1];
-    });
+    return String(text).replace(
+      /([가-힣0-9])([!?.…~”"']*[」』)]?)(은\(는\)|이\(가\)|을\(를\)|과\(와\)|\(으\)로)/g,
+      (whole, char, quote, particle) => {
+        const final = finalOf(char);
+        const withFinal = particle === '(으)로' ? final.any && !final.rieul : final.any;
+        return char + quote + JOSA[particle][withFinal ? 0 : 1];
+      },
+    );
   }
 
   /* 12-09: 표에 없는 기호 중 상형문자(tdc_rune_x)는 「룬 X」로 — 본문에 영어 열쇠 글이 그대로 뜨지 않게. */
