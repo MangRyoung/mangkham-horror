@@ -51,6 +51,22 @@ MKH.table = (function () {
   }
 
   /* 탁자의 사본을 고쳐 방에 쓴다. 고친 내용이 채팅에 남길 만하면 edit 이 줄({ text, mkh } — room/says.js)을 돌려준다. */
+  /* 12-14 망령 「중요한건 찐빠 안내는거고」(전체 검토): 눌린 사이에 탁자가 바뀌어(남이 먼저 판정을 끝냄 · 카드가 이미 옮겨짐) 조작이 터지면
+     탁자는 그대로 두고(사본만 고쳤으므로 쓰지 않으면 된다) 화면을 새로 그린 뒤 알린다. 오류는 콘솔에 남긴다. */
+  const FAILED = Symbol('failed');
+
+  function tryEdit(edit, after) {
+    try {
+      return edit(after) || movesLine(rules().takeMoves());
+    } catch (error) {
+      console.error('[탁자] 조작 실패', error);
+      rules().takeMoves();
+      show();
+      MKH.app.status('탁자가 그새 바뀌어 그 조작은 하지 못했어요. 화면을 새로 그렸어요.');
+      return FAILED;
+    }
+  }
+
   function change(edit) {
     if (!host().canAct()) {
       MKH.app.status('자리에 앉아야 탁자를 만질 수 있어요.');
@@ -59,7 +75,10 @@ MKH.table = (function () {
     const before = table();
     const after = structuredClone(before);
     rules().takeMoves();
-    const line = edit(after) || movesLine(rules().takeMoves());
+    const line = tryEdit(edit, after);
+    if (line === FAILED) {
+      return;
+    }
     rules().checkDefeats(after);
     rules().trackUndo(before, after);
     const autoCard = autoCardOf(before, after);

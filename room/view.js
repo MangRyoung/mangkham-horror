@@ -158,7 +158,7 @@ MKH.tableview = (function () {
       return '';
     }
     const cards = items.map((item) => cardHtml(item.code, { action: 'sideOpen', id: item.uid }));
-    return `<div class="agendaside"><small>주요사건 옆</small>${cards.join('')}</div>`;
+    return `<div class="agendaside"><small title="주요사건 옆에 놓인 카드">옆</small>${cards.join('')}</div>`;
   }
 
   function phaseHtml(table) {
