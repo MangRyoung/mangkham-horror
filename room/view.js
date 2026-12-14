@@ -1175,11 +1175,10 @@ MKH.tableview = (function () {
     );
   }
 
-  function matHtml(table, seat, { canAct, canSeeHand }) {
+  function matHtml(table, seat, { canAct }) {
     if (!seat) {
       return '';
     }
-    const top = seat.discard[seat.discard.length - 1];
     const classes =
       'rmat f-' + escape(cardOf(seat.code).faction_code || 'neutral') + (seat.done ? ' done' : '') + (seat.id === table.active ? ' turn' : '');
     return (

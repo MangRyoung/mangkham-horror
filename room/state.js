@@ -1087,6 +1087,13 @@ MKH.tablestate = (function () {
   function removeSeat(table, seatId) {
     const seat = table.seats[seatId];
     table.enemies.filter((enemy) => enemy.engaged === seatId).forEach((enemy) => (enemy.engaged = ''));
+    /* 12-14 (전부 검토 — 눌러 보기): 판정 중인 조사자를 내리면 판정 띠가 없는 자리를 읽다 탁자가 멈췄다 — 그 판정을 거두고(토큰은 주머니로),
+       그 조사자의 카드에 봉인해 둔 토큰도 주머니로 돌린다. */
+    if (table.test && table.test.seat === seatId) {
+      returnTokens(table);
+      delete table.test;
+    }
+    seat.play.concat(seat.threat).forEach((item) => table.bag.push(...(item.sealed || [])));
     delete table.seats[seatId];
     table.order = table.order.filter((id) => id !== seatId);
     table.active = table.active === seatId ? table.order[0] || '' : table.active;

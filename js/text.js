@@ -91,19 +91,26 @@ MKH.text = (function () {
 
   /* 12-09: 표에 없는 기호 중 상형문자(tdc_rune_x)는 「룬 X」로 — 본문에 영어 열쇠 글이 그대로 뜨지 않게. */
   function icon(code) {
-    const rune = RUNE_MARK.exec(code);
-    const label = ICONS[code] || (rune ? '룬 ' + rune[1].toUpperCase() : code);
+    const label = ICONS[code] || letterMark(code) || code;
     return '<span class="ic ic-' + code + '">' + label + '</span>';
   }
 
   /* 카드 이름 끝의 표기를 화면 글로: 「고대 보관소 [tdc_rune_n]」 → 「고대 보관소 (룬 N)」, 「혼종 가재 [day]」 → 「혼종 가재 (낮)」.
      12-09: 가라앉은 도시 카드 이름에 표기가 글자 그대로 보였다. 같은 이름의 카드를 가리는 표시라 지우지 않고 읽히게 바꾼다(표 NAME_MARKS, 없으면 ICONS). */
   const NAME_MARKS = { day: '낮', night: '밤' };
-  const RUNE_MARK = /^tdc_rune_([a-z])$/;
+  /* 글자가 붙은 기호: [꼴, 이름] — 「tdc_rune_x」 → 「룬 X」, 「seal_a」 → 「인장 A」(12-14 전부 검토: 지구의 끝자락 인장이 seal_a 로 그대로 보였다). */
+  const LETTER_MARKS = [
+    [/^tdc_rune_([a-z])$/, '룬'],
+    [/^seal_([a-z])$/, '인장'],
+  ];
+
+  function letterMark(code) {
+    const found = LETTER_MARKS.map(([shape, word]) => [shape.exec(code), word]).find(([hit]) => hit);
+    return found ? found[1] + ' ' + found[0][1].toUpperCase() : '';
+  }
 
   function nameMark(code) {
-    const rune = RUNE_MARK.exec(code);
-    return rune ? '룬 ' + rune[1].toUpperCase() : NAME_MARKS[code] || ICONS[code] || code;
+    return letterMark(code) || NAME_MARKS[code] || ICONS[code] || code;
   }
 
   function plainName(name) {
