@@ -204,7 +204,7 @@ MKH.sheet = (function () {
       escape(card.name) +
       tag +
       '</b><small>' +
-      escape(card.subname || '') +
+      escape(MKH.text.plainSub(card.subname)) +
       '</small><span class="mini-skills">' +
       skillsHtml(card) +
       '</span><span class="hp-san">체력 ' +

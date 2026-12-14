@@ -121,10 +121,17 @@ MKH.text = (function () {
     return String(name || '').replace(/\[([a-z_]+)\]/g, (whole, code) => '(' + nameMark(code) + ')');
   }
 
+  /* 12-14 (전부 검토 — 카드 6,116장 그려 보기): 헴록 베일 장소의 부제 「낮 [day]」가 표기째 보였다 — 부제는 글이 이미 뜻을 말하므로 표기만 뗀다. */
+  function plainSub(subname) {
+    return String(subname || '')
+      .replace(/\s*\[[a-z_]+\]/g, '')
+      .trim();
+  }
+
   /* 12-09 16시 조우 카드 본문 검토: 분기 사이의 가로줄(<hr>)과 영어 원문의 이야기 글(<blockquote>)이 글자 그대로 보였다 — 줄 바꿈째 태그로 살린다. */
   function markup(raw) {
     return escape(raw)
-      .replace(/&lt;(\/?)(b|i|em|strong|u)&gt;/g, '<$1$2>')
+      .replace(/&lt;(\/?)(b|i|em|strong|u|cite)&gt;/g, '<$1$2>')
       .replace(/&lt;br\s*\/?&gt;/g, '<br>')
       .replace(/\n?&lt;hr\s*\/?&gt;\n?/g, '<hr class="ctext-hr">')
       .replace(/\n?&lt;(\/?)blockquote&gt;\n?/g, '<$1blockquote>')
@@ -133,5 +140,5 @@ MKH.text = (function () {
       .replace(/\n/g, '<br>');
   }
 
-  return { ICONS, GLYPHS, SKILLS, escape, josa, icon, markup, plainName };
+  return { ICONS, GLYPHS, SKILLS, escape, josa, icon, markup, plainName, plainSub };
 })();

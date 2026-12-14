@@ -255,7 +255,7 @@ MKH.cardview = (function () {
     const card = translated(source);
     const isInvestigator = card.type_code === 'investigator';
     const unique = card.is_unique ? '<span class="uniq" title="고유">✦</span> ' : '';
-    const subname = card.subname ? '<small>' + escape(card.subname) + '</small>' : '';
+    const subname = card.subname ? '<small>' + escape(MKH.text.plainSub(card.subname)) + '</small>' : '';
     return (
       '<article class="acard f-' +
       escape(card.faction_code || 'neutral') +
@@ -378,7 +378,7 @@ MKH.cardview = (function () {
         .filter(([, key]) => card[key] != null)
         .forEach(([label, key]) => parts.push(label + ' ' + (card[key] === -2 ? 'X' : card[key])));
     } else {
-      parts.push(card.subname || card.slot || '', card.type_code === 'investigator' ? '' : card.traits || '');
+      parts.push(MKH.text.plainSub(card.subname) || card.slot || '', card.type_code === 'investigator' ? '' : card.traits || '');
     }
     return parts.filter(Boolean).join(' · ');
   }
