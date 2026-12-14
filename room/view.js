@@ -506,15 +506,14 @@ MKH.tableview = (function () {
   /* 12-09 23:00 망령 「폭로 … 작업해보고」: 폭로가 연 판정(「실패하면 …」)은 카드가 말한 것을 한 단추로 받는다. 받으면 흐려진다. */
   function failEffectsButton(table, short) {
     const test = table.test;
-    const toThreat = test.onFailThreat ? ['위협 영역에'] : [];
-    if (!(test.onFail || []).length && !toThreat.length) {
+    const takes = (test.onFail || []).map((rule) => (rule.take === 'damage' ? '피해 ' : '공포 ') + (rule.short ? short : rule.count));
+    const parts = (takes.length ? [takes.join(' · ') + (test.failTaken ? ' 받음' : ' 받기')] : []).concat(
+      test.onFailThreat ? ['위협 영역에 ' + (test.failTaken ? '놓음' : '놓기')] : [],
+    );
+    if (!parts.length) {
       return '';
     }
-    const words = (test.onFail || [])
-      .map((rule) => (rule.take === 'damage' ? '피해 ' : '공포 ') + (rule.short ? short : rule.count))
-      .concat(toThreat)
-      .join(' · ');
-    const label = escape(cardOf(test.source).name) + ' — ' + words + (test.failTaken ? ' 받음' : ' 받기');
+    const label = escape(cardOf(test.source).name) + ' — ' + parts.join(' · ');
     return `<button data-do="outcome" data-id="failEffects"${test.failTaken ? ' disabled' : ''}>${label}</button>`;
   }
 
