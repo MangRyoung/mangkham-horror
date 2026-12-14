@@ -828,6 +828,8 @@ def lines_from_text(card):
         reveal = reveal_line(own_name(card, text))
         if reveal:
             out.append(reveal)
+        elif card.get('faction_code') == 'mythos':
+            out += choice_line(text)
         out += forced_lines(own_name(card, text))
     if conditional:
         out.append('참고: 조건이 붙은 보정 · 덤 피해는 조건이 맞으면 판정 띠에서 고쳐 주세요')
@@ -835,7 +837,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -868,6 +870,78 @@ def forced_lines(text):
         tested = parts and any(part.startswith('판정 ') for part in parts)
         if parts and (not tested or len(parts) > 1):
             out.append('강제 ' + when + ': ' + '; '.join(parts))
+    return out
+
+
+# 12-14 망령 「계속 할거 해」: 고르는 폭로(「You must either (choose one): …」 80장쯤). 폭로가 곧바로 고르기로 시작하는 카드만(판정 뒤 고르기 · 덧붙는 문장이 있는 카드는 안 읽는다).
+# 선택지마다 표로 읽고, 못 읽은 선택지는 「손으로」 — 읽힌 선택지가 하나도 없으면 줄을 만들지 않는다.
+CHOICE_HEAD = re.compile(r'^<b>Revelation</b> - (?:You must (?:either|decide|choose one)|Either|You must)(?: <i>)?(?: ?\(choose one\))?(?:</i>)?:? ?(.*)$')
+CHOICE_START = re.compile(r'^<b>Revelation</b> - (?:You must (?:either|decide)\b|Either \(choose one\)|You must \(choose one\))')
+AGENDA_NOTE = r'(?: ?\(this effect (?:can|may) cause the current agenda to advance\)|\. This effect can cause the(?: current)? agenda to advance)?'
+TAKE_PART = r'(\d) (?:direct )?(damage|horror)'
+OPTION_SENTENCES = (
+    (re.compile(r'^take ' + TAKE_PART + r'(?: and ' + TAKE_PART + r')?$'),
+     lambda found: [TAKE_WORDS[found.group(2)] + ' +' + found.group(1)] + ([TAKE_WORDS[found.group(4)] + ' +' + found.group(3)] if found.group(3) else [])),
+    (re.compile(r'^spend (\d) clues?$'), lambda found: ['단서 -' + found.group(1)]),
+    (re.compile(r'^lose (\d) actions?$'), lambda found: ['행동 -' + found.group(1)]),
+    (re.compile(r'^lose (\d) resources?$'), lambda found: ['자원 -' + found.group(1)]),
+    (re.compile(r'^place (\d) doom on the current agenda' + AGENDA_NOTE + r'$'), lambda found: ['파멸 +' + found.group(1)]),
+    (re.compile(r'^draw (\d) cards? and place (\d) doom on the current agenda' + AGENDA_NOTE + r'$'),
+     lambda found: ['카드 뽑기 ' + found.group(1), '파멸 +' + found.group(2)]),
+    (re.compile(r'^discard the top (\d+) cards? of your deck$'), lambda found: ['덱 버리기 ' + found.group(1)]),
+)
+EACH_OPTION = re.compile(r'^each investigator (takes|loses) (.+)$')
+
+
+def option_line(text):
+    """선택지 하나를 구문으로. 못 읽으면 「손으로」."""
+    plain = text.strip().rstrip('.').strip()
+    plain = plain[0].lower() + plain[1:] if plain else plain
+    each = EACH_OPTION.match(plain)
+    if each:
+        plain = ('take ' if each.group(1) == 'takes' else 'lose ') + each.group(2).replace('an action', '1 action')
+    for pattern, build in OPTION_SENTENCES:
+        found = pattern.match(plain)
+        if found:
+            return ('모두: ' if each else '') + '; '.join(build(found))
+    return '손으로'
+
+
+def choice_options(lines):
+    """폭로 줄과 그 아래 「- 」 줄에서 선택지 글들. 꼴이 안 맞으면 None."""
+    head = CHOICE_HEAD.match(lines[0])
+    bullets = [line[2:] for line in lines[1:] if line.startswith('- ')]
+    extra = [line for line in lines[1:] if not line.startswith('- ') and not line.startswith('<b>') and not re.match(r'^[♦♣♥♠]', line)]
+    if not head or extra:
+        return None
+    if bullets:
+        return None if head.group(1) else bullets
+    inline = re.sub(r'^Either ', '', head.group(1))
+    parts = inline.split(', or ') if ', or ' in inline else inline.split(' or ')
+    return parts if len(parts) == 2 else None
+
+
+def choice_line(text):
+    lines = text.split('\n')
+    start = next((index for index, line in enumerate(lines) if CHOICE_START.match(line)), -1)
+    options = choice_options(lines[start:]) if start >= 0 else None
+    made = [option_line(option) for option in options or []]
+    return ['폭로 고르기: ' + ' | '.join(made)] if any(option != '손으로' for option in made) else []
+
+
+# 12-14: 참조 카드의 기호 토큰 줄에 붙은 실패 효과 — 「If you fail, take 1 horror.」 · 「If you fail, place 1 of your clues on your location.」만.
+TOKEN_FAIL = re.compile(r'^\[(skull|cultist|tablet|elder_thing)\]:? ?-?(?:\d+|X)\. If you fail, (?:take (\d) (damage|horror)|place (\d) of your clues on your location)\.$')
+TOKEN_FAIL_HEAD = '토큰 실패 '
+
+
+def token_fail_lines(card):
+    out = []
+    for side, field in (('앞', 'text_en'), ('뒤', 'back_text_en')):
+        for line in (card.get(field) or '').split('\n'):
+            found = TOKEN_FAIL.match(line)
+            if found:
+                what = TAKE_WORDS[found.group(3)] + ' +' + found.group(2) if found.group(2) else '단서 놓기 ' + found.group(4)
+                out.append(TOKEN_FAIL_HEAD + side + ' ' + found.group(1) + ': ' + what)
     return out
 
 
@@ -904,6 +978,12 @@ def merge_text_lines(out):
                 added += len(mine)
         if not kept:
             del out['cards'][card['code']]
+    for card in cards:
+        mine = token_fail_lines(card) if card.get('type_code') == 'scenario' else []
+        kept = out['scen'].get(card['code'])
+        if mine and kept is not None and not any(line.startswith(TOKEN_FAIL_HEAD) for line in kept):
+            kept += mine
+            added += len(mine)
     print('글에서 만든 줄', added)
 
 

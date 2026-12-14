@@ -49,6 +49,8 @@ MKH.auto = (function () {
     [/^봉인 우선 (\S+) (\d+)$/, 'sealPriority', (found) => ({ tokens: found[1].split('|'), count: Number(found[2]) })],
     [/^봉인 모두 풀기$/, 'releaseAll', () => ({})],
     [/^정비 자원 켜고 끄기$/, 'toggleUpkeepResource', () => ({})],
+    /* 12-14 망령 「계속 할거 해」(고르기 폭로): 「단서 1 소모」 — 가진 단서가 모자라면 그 선택지는 고를 수 없다(room/state.js chooseReveal). */
+    [/^단서 ([+-]\d+)$/, 'clues', (found) => ({ by: Number(found[1]) }), ['가진 단서', '단서 -1']],
     [/^자원 ([+-]\d+)$/, 'resources', (found) => ({ by: Number(found[1]) }), ['자원', '자원 +2']],
     [/^행동 ([+-]\d+)$/, 'actions', (found) => ({ by: Number(found[1]) }), ['행동', '행동 +1']],
     [/^피해 ([+-]\d+)$/, 'damage', (found) => ({ by: Number(found[1]) }), ['피해(− 는 치유)', '피해 -1']],
@@ -185,6 +187,16 @@ MKH.auto = (function () {
     return found ? Array.from({ length: Number(found[2]) }, () => parseEffect(found[1])) : [parseEffect(text)];
   }
 
+  /* 「폭로 고르기」의 선택지 하나: { text(적힌 그대로 — 단추 글), manual(손으로), all(조사자마다), effects } */
+  const OPTION_MANUAL = '손으로';
+  const OPTION_ALL = '모두: ';
+
+  function parseOption(text) {
+    const all = text.startsWith(OPTION_ALL);
+    const manual = text === OPTION_MANUAL;
+    return { text, manual, all, effects: manual ? [] : parseEffects(all ? text.slice(OPTION_ALL.length) : text) };
+  }
+
   function parseEffects(text) {
     return text.split('; ').flatMap(repeated);
   }
@@ -244,6 +256,14 @@ MKH.auto = (function () {
     [/^출현: (.+)$/, 'spawn', (found) => ({ place: found[1] }), ['출현 장소(장소 이름)', '출현: 다락방']],
     [/^올리면: (.+)$/, 'commit', (found) => ({ commit: parseCommit(found[1]) }), ['판정에 올렸을 때', '올리면: 성공하면 카드 뽑기 1']],
     [/^내면: (.+)$/, 'onPlay', (found) => ({ effects: parseEffects(found[1]) }), ['손에서 냈을 때', '내면: 자원 +3']],
+    /* 12-14 망령 「계속 할거 해」: 「둘(셋) 중 하나를 고른다」 재앙 — 선택지를 ` | ` 로 나눠 적는다. 읽힌 선택지는 공개 카드 창의 단추가 되고,
+       못 읽은 선택지는 「손으로」(카드 글대로 손으로 한다). 앞에 「모두: 」가 붙으면 조사자마다. 탁자가 대신 고르지 않는다. */
+    [
+      /^폭로 고르기: (.+)$/,
+      'revealChoice',
+      (found) => ({ options: found[1].split(' | ').map(parseOption) }),
+      ['폭로 — 하나 고르기', '폭로 고르기: 단서 -1 | 피해 +2 | 손으로'],
+    ],
     [
       /^폭로: (.+)$/,
       'reveal',
@@ -283,6 +303,20 @@ MKH.auto = (function () {
     [/^시작: 손$/, 'startsInHand', () => ({}), ['손에서 시작', '시작: 손']],
     [/^주머니 (\S+): (.+)$/, 'bag', (found) => ({ difficulty: found[1], tokens: found[2].split(' ') })],
     [/^토큰 (앞|뒤) (\S+): (X|[+-]?\d+)$/, 'token', (found) => ({ side: found[1], token: found[2], modifier: number(found[3]) })],
+    /* 12-14 망령 「계속 할거 해」: 참조 카드의 기호 토큰에 붙은 「실패하면, 공포를 1 받습니다」 · 「실패하면, 단서 1개를 당신의 장소에 놓습니다」 —
+       그 토큰을 뽑고 판정에 실패했을 때 판정 띠의 실패 효과 단추에 같이 뜬다(누르는 단추 — 저절로 주지 않는다). */
+    [
+      /^토큰 실패 (앞|뒤) (\S+): (피해|공포) \+(\d+)$/,
+      'tokenFail',
+      (found) => ({ side: found[1], token: found[2], take: TAKE_KEYS[found[3]], count: Number(found[4]) }),
+      ['기호 토큰 — 실패하면 받기', '토큰 실패 앞 cultist: 공포 +1'],
+    ],
+    [
+      /^토큰 실패 (앞|뒤) (\S+): 단서 놓기 (\d+)$/,
+      'tokenFail',
+      (found) => ({ side: found[1], token: found[2], dropClues: Number(found[3]) }),
+      ['기호 토큰 — 실패하면 단서를 장소에', '토큰 실패 앞 skull: 단서 놓기 1'],
+    ],
     [
       /^시작 적: (\S+) (\S+) @ (\S+)(?: 파멸 (\d+))?$/,
       'step',
@@ -542,6 +576,7 @@ MKH.auto = (function () {
     'attachShroud',
     'act',
     'reveal',
+    'revealChoice',
     'keyword',
     'spawn',
     'spawnTrait',
@@ -569,6 +604,7 @@ MKH.auto = (function () {
     forced: '강제 효과',
     act: '행동 능력',
     reveal: '폭로',
+    revealChoice: '폭로 — 하나 고르기',
     keyword: '키워드',
     spawn: '출현 장소',
     commit: '올렸을 때',
@@ -606,7 +642,8 @@ MKH.auto = (function () {
     if (!CARD_KINDS.includes(parsed.kind)) {
       return { ok: false, note: '시나리오 구문이라 카드에서는 읽지 않아요.' };
     }
-    const effects = parsed.act ? parsed.act.effects : parsed.commit ? parsed.commit.success : parsed.effects || [];
+    const optionEffects = (parsed.options || []).flatMap((option) => option.effects);
+    const effects = parsed.act ? parsed.act.effects : parsed.commit ? parsed.commit.success : parsed.effects || optionEffects;
     const unknown = effects.filter((effect) => effect.op === 'unknown').map((effect) => effect.text);
     if (unknown.length) {
       return { ok: false, note: '모르는 일: ' + unknown.join(' / ') };
@@ -714,6 +751,12 @@ MKH.auto = (function () {
     return effects('cards', code, 'act').map((line) => line.act);
   }
 
+  /* 고르는 폭로의 선택지들(구문 「폭로 고르기: …」). 없으면 빈 배열. */
+  function revealChoices(code) {
+    const [line] = effects('cards', code, 'revealChoice');
+    return line ? line.options : [];
+  }
+
   /* 재앙을 뽑자마자 하는 일들(구문 「폭로: …」). 없으면 빈 배열. */
   function reveal(code) {
     return effects('cards', code, 'reveal').flatMap((line) => line.effects);
@@ -779,6 +822,11 @@ MKH.auto = (function () {
   function tokenModifier(referenceCode, side, token) {
     const found = effects('scen', referenceCode, 'token').find((effect) => effect.side === SIDE_WORDS[side] && effect.token === token);
     return found ? found.modifier : undefined;
+  }
+
+  /* 그 기호 토큰을 뽑고 실패했을 때 받는 것들(구문 「토큰 실패 …」): [{ take, count } | { dropClues }] */
+  function tokenFails(referenceCode, side, token) {
+    return effects('scen', referenceCode, 'tokenFail').filter((effect) => effect.side === SIDE_WORDS[side] && effect.token === token);
   }
 
   /* 시나리오의 세팅 동작들(「세팅: …」 · 「시작 적: …」 · 「알림: …」)을 적힌 차례대로. */
@@ -861,6 +909,8 @@ MKH.auto = (function () {
     forced,
     acts,
     reveal,
+    revealChoices,
+    tokenFails,
     hasKeyword,
     spawnPlace,
     spawnTrait,

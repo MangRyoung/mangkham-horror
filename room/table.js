@@ -935,6 +935,15 @@ MKH.table = (function () {
     return says().drawn(next, rules().drawEncounter(next, actor(next), true));
   }
 
+  /* 방금 뽑은(줄의 마지막) 카드가 고르는 폭로이고 아직 안 골랐으면 그 카드 창을 연다 — 창만 열고 탁자는 안 바꾼다. */
+  function offerChoice() {
+    const shown = rules().shownList(table());
+    const last = shown[shown.length - 1];
+    if (last && !last.revealed && MKH.auto.revealChoices(last.code).length) {
+      openShownCard(shown.length - 1);
+    }
+  }
+
   /* 차례를 끝낸다. 차례 끝에 처리할 강제 효과가 있으면(state.js turnEndReminders) 그 알림을 채팅에도 남긴다 — 탁자 기록은 접혀 있어 지나치기 쉽다(12-14). */
   function endTurnLine(next, seat) {
     const before = next.logN || 0;
@@ -952,11 +961,19 @@ MKH.table = (function () {
     const reveal =
       seat && MKH.auto.reveal(item.code).length ? [['shownReveal', item.revealed ? '폭로 다시 처리' : '폭로 처리', { primary: !item.revealed }]] : [];
     const toSide = cardOf(item.code).type_code === 'treachery' ? [['shownAgendaSide', '주요사건 옆에 놓기']] : [];
+    /* 12-14 망령 「계속 할거 해」: 고르는 폭로 — 선택지마다 단추(못 읽은 선택지는 「다른 선택지 — 손으로」). 고르는 것은 사람이다. */
+    const choices =
+      seat && !item.revealed
+        ? MKH.auto
+            .revealChoices(item.code)
+            .map((option, at) => ['shownChoose', option.manual ? '다른 선택지 — 손으로' : option.text, { id: String(at), primary: !option.manual }])
+        : [];
     ui.focus = { index };
     openDialog('sheet', {
       title: cardOf(item.code).name,
       code: item.code,
-      primary: reveal.concat(toThreat),
+      note: choices.length ? '하나를 골라 주세요. 단추가 없는 선택지는 「다른 선택지 — 손으로」를 누르고 카드 글대로 해요.' : '',
+      primary: choices.concat(reveal, toThreat),
       secondary: toSide.concat([['zoom', '크게 보기', { id: item.code }]]),
     });
   }
@@ -1206,11 +1223,15 @@ MKH.table = (function () {
       }),
     agendaDoom: (data) => change((next) => (next.agenda.doom = step(next.agenda.doom, data.by))),
     nextPhase: () => change(nextPhase),
-    encounterDraw: () => change(drawEncounter),
+    encounterDraw: () => {
+      change(drawEncounter);
+      offerChoice();
+    },
     encounterAll: () => change((next) => says().drawn(next, rules().drawEncounterForAll(next))),
     shownCard: (data) => openShownCard(Number(data.id)),
     shownClear: () => change((next) => rules().dismissShown(next, -1)),
     shownThreat: () => change((next) => rules().shownToThreat(next, ui.focus.index)),
+    shownChoose: (data) => change((next) => rules().chooseReveal(next, ui.focus.index, Number(data.id)) && ''),
     shownAgendaSide: () => change((next) => rules().shownTo(next, ui.focus.index, 'agendaSide')),
     sideOpen: (data) => openAgendaSide(data.id),
     sideDiscard: () => change((next) => rules().leaveAgendaSide(next, ui.focus.side, '')),
@@ -1381,10 +1402,14 @@ MKH.table = (function () {
     testDifficulty: (data) => change((next) => (next.test.difficulty = step(next.test.difficulty, data.by))),
     /* 12-09 「회합」 진행에서 「단서 발견」 · 「피해 1」을 누른 뒤에도 판정 띠가 남아 「판정 끝내기」를 또 눌러야 했다 — 마무리 동작을 누르면 판정도 같이 끝낸다.
        무기의 추가 피해처럼 더 넣을 것은 적 창에서 손으로. */
+    /* 12-14: 실패 효과(카드 · 기호 토큰)를 받았는데 적의 되받아치기(보복 · 경계)도 남아 있으면 판정을 열어 둔다 — 그 단추가 사라지지 않게. */
     outcome: (data) =>
       change((next) => {
+        const strikeLeft = data.id === 'failEffects' && rules().strikeBack(next);
         rules().applyOutcome(next, data.id);
-        rules().endTest(next);
+        if (!strikeLeft) {
+          rules().endTest(next);
+        }
       }),
     testEnd: () => change((next) => rules().endTest(next)),
     handCard: (data) => pressHandCard(Number(data.id)),

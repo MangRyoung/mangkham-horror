@@ -1510,6 +1510,7 @@ MKH.tablestate = (function () {
     bagToTest: effectBagToTest,
     tokensToActions: effectTokensToActions,
     toggleUpkeepResource: effectToggleUpkeepResource,
+    clues: (table, seat, item, effect) => (seat.clues = Math.max(0, seat.clues + effect.by)),
     resources: (table, seat, item, effect) => (seat.resources = Math.max(0, seat.resources + effect.by)),
     actions: (table, seat, item, effect) => (seat.actions = Math.max(0, seat.actions + effect.by)),
     damage: (table, seat, item, effect) => (seat.damage = Math.max(0, seat.damage + effect.by)),
@@ -1609,6 +1610,41 @@ MKH.tablestate = (function () {
     return true;
   }
 
+  /* 12-14 망령 「계속 할거 해」: 고르는 폭로(구문 「폭로 고르기: …」) — 공개한 카드 창에서 누른 선택지를 한다. 탁자가 대신 고르지 않는다.
+     단서를 내는 선택지는 가진 단서가 모자라면 못 고른다. 「손으로」 선택지는 기록만 남긴다(카드 글대로 손으로). 했으면 true. */
+  function chooseReveal(table, index, optionIndex) {
+    const item = shownList(table)[index];
+    const seat = item && table.seats[item.seat];
+    const option = item ? MKH.auto.revealChoices(item.code)[optionIndex] : null;
+    if (!seat || !option || item.revealed) {
+      return false;
+    }
+    const short = option.effects.some((effect) => effect.op === 'clues' && seat.clues + effect.by < 0);
+    if (short || option.effects.some((effect) => effect.op === 'unknown')) {
+      log(
+        table,
+        seat.name +
+          ': 「' +
+          nameOf(item.code) +
+          '」 — ' +
+          (short ? '단서가 모자라 그 선택지는 고를 수 없어요.' : '모르는 구문이라 손으로 해 주세요.'),
+      );
+      return false;
+    }
+    item.revealed = true;
+    log(
+      table,
+      seat.name +
+        ': 「' +
+        nameOf(item.code) +
+        '」 — ' +
+        (option.manual ? '다른 선택지를 골랐어요(카드 글대로 손으로 해 주세요).' : option.text + '.'),
+    );
+    const takers = option.all ? standingSeats(table) : [seat];
+    takers.forEach((taker) => runEffects(table, taker, { code: item.code, shown: index }, option.effects));
+    return true;
+  }
+
   /* ── 행동 능력(구문 「행동 <이름>: …」): 비용을 치르고 꾸민 대로 조사 · 전투 · 회피를 연다 ── */
   const SYMBOL_TOKENS = ['skull', 'cultist', 'tablet', 'elder_thing', 'auto_fail'];
   const TAKE_WORDS = { damage: '피해', horror: '공포' };
@@ -1688,8 +1724,28 @@ MKH.tablestate = (function () {
       seat[rule.take] += count;
       log(table, seat.name + ': 「' + nameOf(test.source) + '」 — 판정에 실패해 ' + TAKE_WORDS[rule.take] + ' ' + count + '.');
     });
+    tokenFailRules(table).forEach((rule) => takeTokenFail(table, seat, rule));
     failToThreat(table);
     test.failTaken = true;
+  }
+
+  /* 12-14 망령 「계속 할거 해」: 뽑은 기호 토큰에 붙은 실패 효과(구문 「토큰 실패 …」 — 참조 카드의 지금 난이도 면). */
+  function tokenFailRules(table) {
+    const side = ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front';
+    return (table.drawn || []).flatMap((token) => MKH.auto.tokenFails(table.ref, side, token));
+  }
+
+  function takeTokenFail(table, seat, rule) {
+    const place = placeOf(table, seat.at);
+    if (rule.take) {
+      seat[rule.take] += rule.count;
+      log(table, seat.name + ': 기호 토큰 — 판정에 실패해 ' + TAKE_WORDS[rule.take] + ' ' + rule.count + '.');
+    } else if (place) {
+      const dropped = Math.min(rule.dropClues, seat.clues);
+      seat.clues -= dropped;
+      place.clues += dropped;
+      log(table, seat.name + ': 기호 토큰 — 판정에 실패해 단서 ' + dropped + '개를 「' + nameOf(place.code) + '」에 놓았어요.');
+    }
   }
 
   /* 「실패하면 위협 영역에」: 공개한 줄에 그 카드가 아직 있으면 판정한 조사자의 위협 영역으로(손으로 옮겼으면 그대로). */
@@ -1973,6 +2029,9 @@ MKH.tablestate = (function () {
     );
     if (card.type_code === 'treachery' && autoOn(table)) {
       revealShown(table, shownList(table).length - 1);
+    }
+    if (MKH.auto.revealChoices(code).length) {
+      log(table, '알림 — 「' + card.name + '」: 하나를 골라야 해요. 공개한 카드를 눌러 골라 주세요.');
     }
     const drawn = [{ code, seat: seat ? seat.id : '' }];
     if (autoOn(table) && MKH.auto.hasKeyword(code, KEYWORD_SURGE)) {
@@ -3284,6 +3343,8 @@ MKH.tablestate = (function () {
     attachToPlace,
     moveAttached,
     leaveAgendaSide,
+    chooseReveal,
+    tokenFailRules,
     takeMoves,
     takeAttached,
     retreat,
