@@ -857,7 +857,7 @@ MKH.table = (function () {
     return seats;
   }
 
-  /* 12-14 망령 「시나리오마다 있는 선택지들은 자동화 다 되있어?」 → 「계속 계속 해」: 결말마다 할 일(data/resolutions.json — tools/build_resolutions.py).
+  /* 12-14 망령 「시나리오마다 있는 선택지들은 자동화 다 되있어?」 → 「계속 계속 해」: 결말마다 할 일(data/resolutions.json — tools/build_guide.py).
      한 번만 받아 둔다. 못 받으면 빈 표(전처럼 결말만 고른다). */
   let resolutionData = null;
 
@@ -1070,8 +1070,8 @@ MKH.table = (function () {
 
   /* 고르는 폭로의 선택지 단추 하나. 단서를 내는 선택지인데 가진 단서가 모자라면 그렇다고 적고 흐리게(눌러도 못 고른다 — state.js chooseReveal). */
   function choiceButton(option, at, seat) {
-    const short = option.effects.some((effect) => effect.op === 'clues' && seat.clues + effect.by < 0);
-    const label = option.manual ? '다른 선택지 — 손으로' : option.text + (short ? ' (단서가 모자라요)' : '');
+    const short = rules().cannotPay(seat, option);
+    const label = option.manual ? '다른 선택지 — 손으로' : option.text + (short ? ' (낼 것이 모자라요)' : '');
     return ['shownChoose', label, { id: String(at), primary: !option.manual && !short }];
   }
 
@@ -1880,7 +1880,7 @@ MKH.table = (function () {
     if (event.target.id === 'sheetQuery') {
       dialogs().filterSheets(event.target.value);
     } else if (onSheetInput(event)) {
-      return;
+      /* 기록지의 칸이면 onSheetInput 이 다 했다. */
     } else if (event.target.id === 'setupQuery') {
       dialogs().filterScenarios(event.target.value);
     } else if (event.target.id === 'finishResolution') {

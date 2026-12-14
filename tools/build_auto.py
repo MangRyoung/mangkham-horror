@@ -1114,13 +1114,13 @@ def merge_manual(out, again=False):
 MANUAL_ONLY = '--manual'
 
 
-# 12-14 망령 「할 거 계속 해」: 안내서에 늘 같은 시작 장소가 적힌 시나리오(tools/starts.json — build_starts.py 가 만든다)는 준비 끝에 조사자를 거기 놓는다.
+# 12-14 망령 「할 거 계속 해」: 안내서에 늘 같은 시작 장소가 적힌 시나리오(tools/starts.json — build_guide.py 가 만든다)는 준비 끝에 조사자를 거기 놓는다.
 # 「조사자 이동」 줄이 이미 있는 시나리오(TTS 자료 · 손으로 적은 것 · 질문으로 갈리는 것)는 그대로 둔다.
 START_STEP = '세팅: 조사자 이동 '
 
 
 # 12-14 망령 「품이 드는거 전부 다 해」: 배치 자료가 없는 시나리오(TTS 자료의 시작 배치도, 장소를 놓는 세팅 줄도 없는 것)에만
-# 안내 자료의 배치 그림(tools/layouts.json — build_starts.py)을 「세팅: 장소 놓기」 줄로 얹는다. 시작 장소 줄보다 먼저 얹어야 조사자가 그 장소에 선다.
+# 안내 자료의 배치 그림(tools/layouts.json — build_guide.py)을 「세팅: 장소 놓기」 줄로 얹는다. 시작 장소 줄보다 먼저 얹어야 조사자가 그 장소에 선다.
 PLACES_HEAD = '세팅: 장소 놓기 '
 LAYS_OUT = re.compile(r'세팅: (?:장소 놓기|더미 .*장소에 놓기|더미 .*이어진 자리)')
 
@@ -1153,7 +1153,7 @@ def merge_starts(out):
     print('시작 장소 줄', added)
 
 
-# 12-14 망령 「계 속 계 속 해」: 안내 자료의 준비 갈림에서 만든 「질문」 · 답에 따른 「알림」 줄(tools/setup_questions.json — build_resolutions.py 가 만든다).
+# 12-14 망령 「계 속 계 속 해」: 안내 자료의 준비 갈림에서 만든 「질문」 · 답에 따른 「알림」 줄(tools/setup_questions.json — build_guide.py 가 만든다).
 # 질문 줄이 하나도 없는 시나리오에만 얹는다(TTS 자료 · 손으로 적은 질문이 우선). 전에 얹은 줄(키가 「준비n」)은 걷고 다시 얹는다.
 ASKED_KEY = re.compile(r'^(?:질문 준비\d+: |\[준비\d+=)')
 

@@ -62,18 +62,24 @@ MKH.sync = (function () {
     return doc.gmOnly && !me().gm && doc.ownerHash !== me().hash;
   }
 
+  /* 12-14 망령 「supa 사용량도 체크나 개선하고」: 고친 시각만 먼저 받아, 이 브라우저에 없거나 더 새로운 문서만 통째로 받는다(js/share.js stamps · rows). */
   /* 한 묶음을 맞춘다. 받은 것이 더 새것이면 덮고, 한 번도 안 올린 내 문서는 올리고,
      올린 적 있는데 DB 에 없는 내 문서는 다른 기기에서 지운 것이므로 여기서도 지운다. */
   async function pullBucket(bucket) {
     const all = SCOPE[bucket] === 'all' || me().gm;
-    const rows = await MKH.share.list(kindOf(bucket), all ? '' : me().hash);
-    const remoteIds = new Set(rows.map((row) => row.id));
-    rows.forEach((row) => {
-      const local = MKH.store.get(bucket, row.id);
-      if (!hiddenFromMe(row.data) && (!local || (row.data.at || 0) > (local.at || 0))) {
-        MKH.store.putQuiet(bucket, row.data);
-      }
+    const stamps = await MKH.share.stamps(kindOf(bucket), all ? '' : me().hash);
+    const remoteIds = new Set(stamps.map((stamp) => stamp.id));
+    const newer = stamps.filter((stamp) => {
+      const local = MKH.store.get(bucket, stamp.id);
+      return !hiddenFromMe(stamp) && (!local || (stamp.at || 0) > (local.at || 0));
     });
+    const rows = newer.length
+      ? await MKH.share.rows(
+          kindOf(bucket),
+          newer.map((stamp) => stamp.id),
+        )
+      : [];
+    rows.forEach((row) => MKH.store.putQuiet(bucket, row.data));
     MKH.store.list(bucket).forEach((doc) => {
       const id = doc.id || doc.code;
       const mine = !doc.ownerHash || doc.ownerHash === me().hash;

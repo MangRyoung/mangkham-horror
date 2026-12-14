@@ -1371,6 +1371,7 @@ MKH.tablestate = (function () {
 
   const SPENDS = { clues: 'clues', resources: 'resources', actions: 'actions', dropClues: 'clues' };
 
+  /* 그 선택지가 내라는 것(단서 · 자원 · 행동 · 놓을 단서)이 모자란가 — 고르는 폭로 · 실패 고르기가 같이 쓴다(낼 수 없는 선택지는 못 고른다). */
   function cannotPay(seat, option) {
     return option.effects.some(
       (effect) => SPENDS[effect.op] && seat[SPENDS[effect.op]] + (effect.op === 'dropClues' ? -effect.count : effect.by) < 0,
@@ -1708,7 +1709,7 @@ MKH.tablestate = (function () {
     if (!seat || !option || item.revealed) {
       return false;
     }
-    const short = option.effects.some((effect) => effect.op === 'clues' && seat.clues + effect.by < 0);
+    const short = cannotPay(seat, option);
     if (short || option.effects.some((effect) => effect.op === 'unknown')) {
       log(
         table,
@@ -1716,7 +1717,7 @@ MKH.tablestate = (function () {
           ': 「' +
           nameOf(item.code) +
           '」 — ' +
-          (short ? '단서가 모자라 그 선택지는 고를 수 없어요.' : '모르는 구문이라 손으로 해 주세요.'),
+          (short ? '낼 것이 모자라 그 선택지는 고를 수 없어요.' : '모르는 구문이라 손으로 해 주세요.'),
       );
       return false;
     }
@@ -2915,11 +2916,7 @@ MKH.tablestate = (function () {
     return true;
   }
 
-  /* 넘기지 않고 뒷면을 읽는 카드(마지막 장)의 선택지를 연다 · 잘못 연 것을 거둔다. */
-  function openFlip(table, code) {
-    askFlip(table, code);
-  }
-
+  /* 잘못 연 뒷면 고르기를 거둔다(마지막 장의 선택지는 askFlip 을 그대로 부른다 — 내보낸 이름 openFlip). */
   function dismissFlip(table) {
     delete table.flipChoice;
   }
@@ -3485,9 +3482,10 @@ MKH.tablestate = (function () {
   return {
     failChoiceLeft,
     chooseFail,
+    cannotPay,
     flipLabels,
     chooseFlip,
-    openFlip,
+    openFlip: askFlip,
     dismissFlip,
     PHASES,
     seatMod,
