@@ -2804,7 +2804,15 @@ MKH.tablestate = (function () {
       .map((line) => line.trim().slice(2));
     const inline = (text.split('\n').find((line) => line.includes(' (또는) ')) || '').replace(/^.*?: /, '').split(' (또는) ');
     const found = [listed, inline].find((labels) => labels.length === count);
-    return MKH.auto.flipChoices(code).map((option, index) => (found ? found[index] : '선택지 ' + (index + 1)));
+    return MKH.auto.flipChoices(code).map((option, index) => (found ? cleanLabel(found[index]) : '선택지 ' + (index + 1)));
+  }
+
+  /* 선택지 글의 기호 표기([combat])는 이름으로, 끝의 결말 표시((→결1) — 단추가 따로 적는다)는 뗀다. */
+  function cleanLabel(label) {
+    return MKH.text
+      .plainName(label)
+      .replace(/\s*\(→[^)]*\)\.?\s*$/, '')
+      .trim();
   }
 
   function chooseFlip(table, optionIndex) {
