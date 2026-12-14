@@ -67,6 +67,34 @@ MKH.table = (function () {
     }
   }
 
+  /* 12-14 두 창 동시 조작 시험(같은 순간에 둘이 조우 카드를 뽑으니 한쪽 것이 말없이 사라졌다): 방에 쓸 때마다 탁자에 판 번호(rev)와 쓴 창(revBy)을 적는다.
+     내가 쓴 번호와 같은 번호를 남이 쓴 탁자가 오면 둘이 같은 탁자를 보고 동시에 고친 것 — 묶음(덱 · 공개한 카드 · 기록)은 뒤에 쓴 쪽 것만 남으므로 내 조작이 빠졌을 수 있다고 알린다.
+     탁자는 건드리지 않는다(무엇이 빠졌는지는 사람이 본다). 새 통로 없이 방 상태만 본다. */
+  const CLIENT = Math.random().toString(36).slice(2, 10);
+  const COLLIDE_WINDOW = 15000;
+  let lastWrite = null;
+
+  function stampWrite(before, after) {
+    after.rev = (before.rev || 0) + 1;
+    after.revBy = CLIENT;
+    lastWrite = { rev: after.rev, at: Date.now() };
+  }
+
+  function noticeCollision(current) {
+    if (!lastWrite) {
+      return;
+    }
+    const mine = lastWrite;
+    const settled = (current.rev || 0) > mine.rev || Date.now() - mine.at > COLLIDE_WINDOW;
+    const overwritten = current.rev === mine.rev && current.revBy !== CLIENT;
+    if (settled || overwritten) {
+      lastWrite = null;
+    }
+    if (overwritten && !settled) {
+      MKH.app.status('다른 사람과 같은 순간에 탁자를 만졌어요. 방금 한 조작이 빠졌을 수 있으니 탁자를 확인하고, 빠졌으면 다시 해 주세요.');
+    }
+  }
+
   function change(edit) {
     if (!host().canAct()) {
       MKH.app.status('자리에 앉아야 탁자를 만질 수 있어요.');
@@ -81,6 +109,7 @@ MKH.table = (function () {
     }
     rules().checkDefeats(after);
     rules().trackUndo(before, after);
+    stampWrite(before, after);
     const autoCard = autoCardOf(before, after);
     const soakSeat = hurtSeatWithSoak(before, after);
     host().write(before, after);
@@ -218,6 +247,7 @@ MKH.table = (function () {
       root().innerHTML = view().emptyHtml(MKH.store.campName(), host().canAct());
       return;
     }
+    noticeCollision(current);
     const seat = shownSeat(current);
     const scroll = root().querySelector('.felt');
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];

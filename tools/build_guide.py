@@ -314,7 +314,10 @@ MARKS = ((re.compile(r'<[^>]+>'), ''), (re.compile(r'\[\[([^\]]+)\]\]'), r'\1'),
 
 # 답에 따른 할 일 가운데 꼴이 정해진 한 문장은 알림 대신 세팅 일로 싣는다(탁자가 한다) — 첫 주요사건에 파멸 놓기 · 모두의 시작 장소.
 SETUP_DOOM = re.compile(r'^(?:Add|Place) (\d+) doom (?:to|on) agenda 1a\.$')
-SETUP_BEGINS = re.compile(r'^Each investigator begins play (?:at|in) (?:the )?([^.(<]+?)\.$')
+# 12-14 「아컴호러 작업 시작」(조건에 따라 갈리는 시작 장소): 글 끝의 한 문장이면 읽는다 — 「Because <i>…</i>, each investigator begins play at X.」(어스레한 카르코사),
+# 「Put the remaining locations into play. Each investigator begins play at X.」(진실의 환영). 앞에 다른 문장이 있으면 알림도 같이 싣는다(setup_questions).
+SETUP_BEGINS = re.compile(r'(?:^|[\s,])[Ee]ach investigator begins play (?:at|in) (?:the )?([^.(<,]+?)\.$')
+BEGINS_ALONE = re.compile(r'^(?:Because [^.]*?, e|E)ach investigator begins play [^.]*\.$')
 SETUP_SHUFFLE = re.compile(r'^(?:Shuffle|Add) (?:the )?(?:set-aside )?(.+?)(?: enemy| treachery)? (?:into|to) the encounter deck\.$')
 SETUP_REMOVE = re.compile(r'^Remove (?:the )?(?:set-aside )?(.+?)(?: enemy| treachery) from the game\.$')
 SETUP_STEP = '[{}={}] 세팅: {}'
@@ -323,7 +326,7 @@ SETUP_STEP = '[{}={}] 세팅: {}'
 def setup_step(text, places):
     """영어 글 한 문장 → 세팅 일(못 읽으면 빈 글)."""
     doom = SETUP_DOOM.match(text or '')
-    begins = SETUP_BEGINS.match(text or '')
+    begins = SETUP_BEGINS.search(re.sub(r'<[^>]+>', '', text or ''))
     if doom:
         return '주요사건 파멸 +' + doom.group(1)
     place = places.get(begins.group(1).lower().replace('’', "'")) if begins else None
@@ -344,15 +347,26 @@ def plain_words(text):
     return text.strip()
 
 
+def whole_step(text):
+    """그 글이 세팅 일 한 문장뿐인가 — 그러면 알림 없이 일만 싣는다. 시작 장소 문장이 긴 글의 끝에 붙은 것이면 알림도 같이 싣는다."""
+    bare = re.sub(r'<[^>]+>', '', text or '')
+    return not SETUP_BEGINS.search(bare) or bool(BEGINS_ALONE.match(bare))
+
+
 def setup_questions(scenario, words, entries, places):
     by_id = {step.get('id'): step for step in scenario['steps']}
     asked = {}
+    # 같은 기록지 항목을 다시 보는 갈림(글이 없는 것)은 앞에서 그 항목으로 물은 질문 아래에 잇는다(진실의 환영 — 조던 페리).
+    same = {}
     for step_id in scenario.get('setup') or []:
         step = by_id.get(step_id) or {}
         condition = step.get('condition') or {}
         options = condition.get('options') or []
         entry = entries.get((condition.get('section'), condition.get('id'))) if condition.get('type') == 'campaign_log' else ''
-        question = plain_words(korean(step.get('text'), words)) or (LOG_ASK.format(plain_words(entry)) if entry else '')
+        seen = (condition.get('type'), condition.get('section'), condition.get('id'))
+        question = plain_words(korean(step.get('text'), words)) or (LOG_ASK.format(plain_words(entry)) if entry else '') or same.get(seen, '')
+        if question and condition.get('type') == 'campaign_log':
+            same.setdefault(seen, question)
         if step.get('type') != 'branch' or not question or not options or any('boolCondition' not in option for option in options):
             continue
         for option in options:
@@ -362,13 +376,16 @@ def setup_questions(scenario, words, entries, places):
                 step = setup_step(inner.get('text'), places)
                 text = plain_words(korean(inner.get('text'), words))
                 if not inner.get('type') and (step or text):
-                    asked.setdefault(question, []).append((answer, step, text))
+                    asked.setdefault(question, []).append((answer, step, text, whole_step(inner.get('text'))))
     lines = []
     for index, (question, notices) in enumerate((question, notices) for question, notices in asked.items() if notices):
         key = ASK_KEY.format(index + 1)
         lines.append(SETUP_QUESTION.format(key, question))
-        lines += [SETUP_STEP.format(key, answer, step) if step else SETUP_NOTICE.format(key, answer, text) for answer, step, text in notices]
-    return lines
+        for answer, step, text, whole in notices:
+            lines += [SETUP_NOTICE.format(key, answer, text)] if text and not (step and whole) else []
+            lines += [SETUP_STEP.format(key, answer, step)] if step else []
+    # 같은 답에 같은 일이 두 번이면(시작 장소를 두 차례에서 말한다) 뒤의 것만 남긴다.
+    return [line for at, line in enumerate(lines) if '] 세팅: ' not in line or line not in lines[at + 1 :]]
 
 
 def place_names(cards, encounter, aside=()):

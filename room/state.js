@@ -699,10 +699,12 @@ MKH.tablestate = (function () {
   }
 
   /* 12-10 미스캐토닉 박물관 2인 시험: 박물관 입구에 세웠는데 공개 전이라 단서가 없었다(회합의 서재도 같았다) — 조사자가 선 장소는 공개한다(규칙). */
+  /* 12-14 조건에 따라 갈리는 시작 장소(어스레한 카르코사 — 그 장소가 무작위 더미에 있다): 장소가 판에 없으면 말없이 넘어가지 않고 어느 장소인지 알린다. */
   function stepSeatsTo(table, step) {
     const namesakes = table.places.filter((item) => sameLocation(item.code, step.code));
     const place = table.places.find((item) => item.code === step.code) || (namesakes.length === 1 ? namesakes[0] : null);
     if (!place) {
+      log(table, '알림 — 조사자들이 설 장소 「' + nameOf(step.code) + '」이(가) 아직 판에 없어요. 그 장소를 놓은 뒤 조사자를 거기에 세워 주세요.');
       return;
     }
     seatList(table).forEach((seat) => (seat.at = place.uid));
