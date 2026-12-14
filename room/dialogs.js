@@ -236,7 +236,7 @@ MKH.roomdialogs = (function () {
     const groups = Array.from(byGroup.entries()).map(([group, choices]) => {
       const picks = choices.map(
         (choice) =>
-          `<button class="pick${choice.id === setupPick.ref ? ' on' : ''}" data-do="setupRef" data-id="${escape(choice.id)}">${escape(choice.name)}</button>`,
+          `<button class="pick${choice.id === setupPick.ref ? ' on' : ''}" data-do="setupRef" data-id="${escape(choice.id)}">${escape(choice.label || choice.name)}</button>`,
       );
       return `<div class="scengroup"><small>${escape(group)}</small><div class="chips">${picks.join('')}</div></div>`;
     });

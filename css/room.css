@@ -2725,8 +2725,10 @@ img.gi {
 .tpanel.agenda .tinfo > .bar button,
 .tpanel.act .tinfo > .bar button {
   min-width: 0;
-  padding-left: 6px;
-  padding-right: 6px;
+  /* 12-14 (전부 검토 — 좁은 창): 「크게 보기」 · 「뒷면 공개」의 끝 글자가 잘렸다 — 옆 여백을 줄이고 글자 사이를 조금 좁힌다. */
+  padding-left: 1px;
+  padding-right: 1px;
+  letter-spacing: -0.05em;
   overflow: hidden;
   text-overflow: clip;
 }
@@ -3254,4 +3256,14 @@ img.gi {
   font-weight: 700;
   white-space: nowrap;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5);
+}
+/* 12-14 (전부 검토 — 모바일): 능력치 · 최대치 · 슬롯 칸의 − + 가 18px 라 손가락으로 누르기 어려웠다 — 좁은 화면에서는 26px. */
+@media (max-width: 760px) {
+  .skilladj .ctl,
+  .maxadj .ctl,
+  .slotadj .ctl {
+    min-width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
 }

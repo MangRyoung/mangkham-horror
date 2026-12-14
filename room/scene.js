@@ -49,8 +49,18 @@ MKH.roomscene = (function () {
       id: reference.code,
       name: reference.name + (hasLayout(reference) ? '' : ' (배치는 손으로)'),
       group: MKH.data.nameOf('cycles', MKH.data.cycleOf(reference)),
+      cycle: MKH.data.cycleOf(reference),
       search: reference,
     };
+  }
+
+  /* 12-14 (전부 검토): 난이도별 참조 카드가 따로 실린 시나리오(바위에 새겨져 있나니)는 목록에 같은 이름이 둘 — 참조 카드 첫 줄의 난이도를 이름 뒤에 붙여 가른다. */
+  function tellApart(choice, all) {
+    const twins = all.filter((other) => other.group === choice.group && other.name === choice.name);
+    const difficulty = String(choice.search.text || '')
+      .split(/\n| - /)[0]
+      .trim();
+    return twins.length > 1 && difficulty ? Object.assign({}, choice, { label: choice.name + ' — ' + difficulty }) : choice;
   }
 
   function customDocs() {
@@ -64,15 +74,25 @@ MKH.roomscene = (function () {
     const official = MKH.data.state.encounter
       .filter((card) => card.type_code === 'scenario' && !(isReturn(card.code) && merged.has(card.code)))
       .map(officialChoice);
-    return custom.concat(official);
+    return custom.concat(official.map((choice) => tellApart(choice, official)));
   }
 
-  /* 12-09 23:00 망령 「다음 시나리오 매끄럽게 넘어갈 수 있는지」: 목록에서 같은 묶음(캠페인)의 바로 다음 시나리오. 없으면 null. */
+  /* 12-14 (전부 검토 — 묶음마다 다음 시나리오 줄 세워 보기): 외전 · 평행 세계 · 돌아온… 은 이어지는 캠페인이 아닌데 목록의 다음 것을 「다음 시나리오」로 내밀었다.
+     묶음(사이클 코드)마다 몇 칸 뒤가 다음인지 — 0 은 잇지 않음, 꿈을 먹는 자는 두 캠페인(A · B)이 번갈아 실려 2칸. 표에 없으면 1칸. */
+  const NEXT_STEP = { side_stories: 0, parallel: 0, return: 0, promotional: 0, scenario_packs_ch2: 0, small_campaign_expansions: 0, tde: 2 };
+
+  /* 12-09 23:00 망령 「다음 시나리오 매끄럽게 넘어갈 수 있는지」: 목록에서 같은 묶음(캠페인)의 다음 시나리오. 없으면 null.
+     난이도별 참조 카드가 따로 실려 이름이 같은 것(바위에 새겨져 있나니)은 같은 시나리오라 건너뛴다. */
   function nextOf(id) {
     const all = choices();
-    const at = all.findIndex((choice) => choice.id === id);
-    const next = at >= 0 ? all[at + 1] : null;
-    return next && next.group === all[at].group ? next : null;
+    const mine = all.find((choice) => choice.id === id);
+    if (!mine) {
+      return null;
+    }
+    const step = mine.cycle in NEXT_STEP ? NEXT_STEP[mine.cycle] : 1;
+    const later = all.slice(all.indexOf(mine) + 1).filter((choice) => choice.group === mine.group && choice.name !== mine.name);
+    const distinct = later.filter((choice, index) => later.findIndex((other) => other.name === choice.name) === index);
+    return (step && distinct[step - 1]) || null;
   }
 
   function customPick(doc) {
