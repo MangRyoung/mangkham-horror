@@ -67,18 +67,69 @@ MKH.table = (function () {
     }
   }
 
-  /* 12-14 두 창 동시 조작 시험(같은 순간에 둘이 조우 카드를 뽑으니 한쪽 것이 말없이 사라졌다): 방에 쓸 때마다 탁자에 판 번호(rev)와 쓴 창(revBy)을 적는다.
-     내가 쓴 번호와 같은 번호를 남이 쓴 탁자가 오면 둘이 같은 탁자를 보고 동시에 고친 것 — 묶음(덱 · 공개한 카드 · 기록)은 뒤에 쓴 쪽 것만 남으므로 내 조작이 빠졌을 수 있다고 알린다.
-     탁자는 건드리지 않는다(무엇이 빠졌는지는 사람이 본다). 새 통로 없이 방 상태만 본다. */
+  /* 12-14 두 창 동시 조작 시험(같은 순간에 둘이 조우 카드를 뽑으니 한쪽 것이 말없이 사라졌다 — PL 창과 해 보니 같은 재앙이 두 사람의 위협 영역에 한 장씩 생겼다):
+     방에 쓸 때마다 탁자에 판 번호(rev) · 쓴 창(revBy) · 이번에 쓴 칸(revKeys)을 적는다. 한 조작의 쓰기는 한 묶음으로 들어가므로(웹툴 om_jset_many) 뒤에 들어간 쪽의 셋이 남는다.
+     내가 쓴 번호 이하를 남이 쓴 탁자가 오면 둘이 같은 탁자를 보고 동시에 고친 것 — 내 쓰기 가운데 상대가 덮지 않아 남은 칸(다른 조사자의 영역 등)을 고치기 전 값으로 되돌려
+     탁자를 상대 조작만 한 모습으로 맞추고, 내 조작은 다시 하라고 알린다. 새 통로 없이 방 상태만 본다. 탁자를 통째로 쓰는 곳(펴기 · 치우기)은 번호를 적지 않는다. */
   const CLIENT = Math.random().toString(36).slice(2, 10);
-  /* 뒤에 있는 탭 · 잠든 휴대폰은 남의 탁자를 한참 뒤에야 그린다 — 그때도 알리게 넉넉히 둔다(탁자를 새로 펴면 번호가 처음부터라 끝없이 두지는 않는다). */
+  /* 뒤에 있는 탭 · 잠든 휴대폰은 남의 탁자를 한참 뒤에야 그린다 — 그때도 맞추게 넉넉히 둔다(탁자를 새로 펴면 번호가 처음부터라 끝없이 두지는 않는다). */
   const COLLIDE_WINDOW = 120000;
+  /* 웹툴이 바뀐 칸을 찾아 내려가는 깊이(room/host.js DIFF_DEPTH)와 같아야 한다. */
+  const WRITE_DEPTH = 3;
+  const STAMP_KEYS = ['rev', 'revBy', 'revKeys'];
   let lastWrite = null;
 
+  function isPlain(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  /* 웹툴 diffOps 와 같은 꼴로, 고치기 전 · 후가 다른 칸의 길(열쇠 배열)들. */
+  function changedPaths(before, after, depth, path = []) {
+    if (JSON.stringify(before) === JSON.stringify(after)) {
+      return [];
+    }
+    if (depth <= 0 || !isPlain(before) || !isPlain(after)) {
+      return [path];
+    }
+    const keys = Array.from(new Set(Object.keys(before).concat(Object.keys(after))));
+    return keys.flatMap((key) => changedPaths(before[key], after[key], depth - 1, path.concat(key)));
+  }
+
+  function valueAt(holder, path) {
+    return path.reduce((inner, key) => (inner === undefined || inner === null ? undefined : inner[key]), holder);
+  }
+
+  function putAt(holder, path, value) {
+    const parent = path.slice(0, -1).reduce((inner, key) => (inner[key] = isPlain(inner[key]) ? inner[key] : {}), holder);
+    if (value === undefined) {
+      delete parent[path[path.length - 1]];
+    } else {
+      parent[path[path.length - 1]] = value;
+    }
+  }
+
   function stampWrite(before, after) {
+    const paths = changedPaths(before, after, WRITE_DEPTH);
     after.rev = (before.rev || 0) + 1;
     after.revBy = CLIENT;
-    lastWrite = { rev: after.rev, at: Date.now() };
+    after.revKeys = paths.map((path) => path.join('/'));
+    /* 방 상태는 쓰는 자리에서 바로 바뀌므로 고치기 전 값은 떠 둔다. */
+    const was = paths.map((path) => [path, structuredClone(valueAt(before, path))]);
+    lastWrite = { rev: after.rev, at: Date.now(), was };
+  }
+
+  /* 상대가 쓴 칸과 같은 칸이거나 한쪽이 다른 쪽을 품으면 덮인 것. */
+  function coveredBy(theirs, path) {
+    const mine = path.join('/');
+    return theirs.some((other) => other === mine || other.startsWith(mine + '/') || mine.startsWith(other + '/'));
+  }
+
+  function undoStray(stray) {
+    const current = table();
+    const repaired = structuredClone(current);
+    stray.forEach(([path, value]) => putAt(repaired, path, value));
+    host().write(current, repaired);
+    show();
   }
 
   function noticeCollision(current) {
@@ -87,13 +138,18 @@ MKH.table = (function () {
     }
     const mine = lastWrite;
     const settled = (current.rev || 0) > mine.rev || Date.now() - mine.at > COLLIDE_WINDOW;
-    const overwritten = current.rev === mine.rev && current.revBy !== CLIENT;
+    const overwritten = !settled && current.rev <= mine.rev && current.revBy !== CLIENT;
     if (settled || overwritten) {
       lastWrite = null;
     }
-    if (overwritten && !settled) {
-      MKH.app.status('다른 사람과 같은 순간에 탁자를 만졌어요. 방금 한 조작이 빠졌을 수 있으니 탁자를 확인하고, 빠졌으면 다시 해 주세요.');
+    if (!overwritten) {
+      return;
     }
+    const stray = mine.was.filter(([path]) => !STAMP_KEYS.includes(path[0]) && !coveredBy(current.revKeys || [], path));
+    if (stray.length) {
+      setTimeout(() => undoStray(stray), 0);
+    }
+    MKH.app.status('다른 사람과 같은 순간에 탁자를 만져서 방금 한 조작은 들어가지 않았어요. 탁자를 확인하고 다시 해 주세요.');
   }
 
   function change(edit) {
