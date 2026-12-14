@@ -694,7 +694,7 @@ MKH.tablestate = (function () {
      탁자가 짐작해 놓지 않는다. 안내서의 시작 장소를 누르면 「모두 여기서 시작」이 뜬다(table.js openPlace). */
   function tellUnplaced(table) {
     if (table.places.length && seatList(table).some((seat) => !seat.at)) {
-      log(table, '알림 — 시작 장소가 정해져 있지 않아요. 시나리오 안내의 시작 장소를 눌러 「모두 여기서 시작」을 눌러 주세요.');
+      log(table, '알림 — 시작 장소가 정해져 있지 않아요. 판 위 띠의 「모두의 시작 장소 고르기」로 정해 주세요.');
     }
   }
 
@@ -1398,6 +1398,19 @@ MKH.tablestate = (function () {
     return true;
   }
 
+  function effectDiscardRandom(table, seat, item, effect) {
+    Array.from({ length: Math.min(effect.count, seat.hand.length) }).forEach(() =>
+      discardFromHand(table, seat, Math.floor(Math.random() * seat.hand.length)),
+    );
+  }
+
+  /* 판정에 모자란 만큼 받는다(선택지 「모자란 만큼 공포」) — 판정이 열려 있을 때만. */
+  function effectTakeShort(table, seat, item, effect) {
+    const short = table.test ? shortfall(table) : 0;
+    seat[effect.take] += short;
+    log(table, seat.name + ': 모자란 만큼 ' + TAKE_WORDS[effect.take] + ' ' + short + '.');
+  }
+
   function effectDropClues(table, seat, item, effect) {
     const place = placeOf(table, seat.at);
     const dropped = place ? Math.min(effect.count, seat.clues) : 0;
@@ -1584,6 +1597,8 @@ MKH.tablestate = (function () {
     toggleUpkeepResource: effectToggleUpkeepResource,
     failChoose: effectFailChoose,
     dropClues: effectDropClues,
+    discardRandom: effectDiscardRandom,
+    takeShort: effectTakeShort,
     clues: (table, seat, item, effect) => (seat.clues = Math.max(0, seat.clues + effect.by)),
     resources: (table, seat, item, effect) => (seat.resources = Math.max(0, seat.resources + effect.by)),
     actions: (table, seat, item, effect) => (seat.actions = Math.max(0, seat.actions + effect.by)),

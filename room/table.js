@@ -1431,6 +1431,15 @@ MKH.table = (function () {
     asideGive: (data) => change((next) => rules().giveAside(next, ui.focus.index, data.id)),
     placeMove: () => changeActor((seat, next) => rules().moveSeat(next, seat, ui.focus.uid, true)),
     placeMoveFree: () => changeActor((seat, next) => rules().moveSeat(next, seat, ui.focus.uid, false)),
+    /* 12-14 망령 「정확힌 지정해서 배치할 수 있는 버튼」: 판 위 띠의 단추 — 판에서 장소를 눌러 시작 장소를 정한다(data.id 가 있으면 그 조사자만). */
+    startPick: (data) =>
+      pickPlace(
+        data.id ? '「' + table().seats[data.id].name + '」의 시작 장소를 판에서 눌러 주세요.' : '모두의 시작 장소를 판에서 눌러 주세요.',
+        (next, placeUid) =>
+          unplaced(next)
+            .filter((seat) => placeUid && (!data.id || seat.id === data.id))
+            .forEach((seat) => rules().moveSeat(next, seat, placeUid, false)),
+      ),
     placeStartAll: () => change((next) => unplaced(next).forEach((seat) => rules().moveSeat(next, seat, ui.focus.uid, false))),
     placeInvestigate: () => startTest('investigate', ui.focus.uid),
     placeReveal: () => change((next) => rules().toggleReveal(next, focusPlace(next))),

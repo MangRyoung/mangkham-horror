@@ -476,7 +476,26 @@ MKH.tableview = (function () {
     const hint = picking
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}">${hint}${zoomBarHtml(places)}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}">${hint}${picking ? '' : startAskHtml(table)}${zoomBarHtml(places)}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}</section>`;
+  }
+
+  /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:
+     아직 장소에 서지 않은 조사자가 있으면 판 위에 띠 — 「모두의 시작 장소 고르기」와 조사자마다 따로 고르는 단추. 누르면 판에서 장소를 눌러 정한다. */
+  function startAskHtml(table) {
+    const waiting = rules()
+      .seatList(table)
+      .filter((seat) => !seat.at && !seat.defeated);
+    if (!waiting.length || !table.places.length) {
+      return '';
+    }
+    const each = waiting
+      .map((seat) => `<button class="ghost mini" data-do="startPick" data-id="${escape(seat.id)}">${escape(seat.name)}만</button>`)
+      .join('');
+    return (
+      '<p class="startask"><b>시작 장소가 정해지지 않았어요.</b> ' +
+      `<button data-do="startPick">모두의 시작 장소 고르기 (${waiting.length}명)</button>${waiting.length > 1 ? each : ''}` +
+      '<span class="hint">시작 장소가 아직 판에 없으면 따로 둔 카드에서 먼저 놓아 주세요.</span></p>'
+    );
   }
 
   /* 12-13 망령 「판 확대 · 축소 — 하자」: 판 오른쪽 위의 − 배율 + 맞춤(배율 글은 room/table.js fitBoard 가 그린 뒤 채운다). 장소가 없으면 없다. */

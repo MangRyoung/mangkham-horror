@@ -3323,3 +3323,15 @@ img.gi {
   border-left: 2px solid rgba(226, 184, 102, 0.35);
   list-style: none;
 }
+/* 12-14 시작 장소 띠: 아직 서지 않은 조사자가 있을 때 판 위에. */
+.startask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(226, 184, 102, 0.6);
+  border-radius: 8px;
+  background: rgba(226, 184, 102, 0.12);
+}

@@ -52,6 +52,33 @@ def start_name(scenario):
     return fixed.pop() if len(found) == 1 and fixed else None
 
 
+# 12-14 망령 「품이 드는거 전부 다 해」(배치는 손으로): 그 자료의 배치 그림(location_setup — 칸마다 카드 번호)이 늘 하는 차례에 하나뿐이고
+# 칸이 모두 우리 자료의 장소 카드면 「세팅: 장소 놓기 <카드> @ 줄,칸」 줄로 옮긴다(tools/layouts.json — build_auto.py 가 배치가 없는 시나리오에만 얹는다).
+# 빈 줄 · 빈 칸은 좁혀 적는다. 배치가 둘 이상(조건으로 갈림)이거나 번호가 아닌 칸이 있으면 옮기지 않는다.
+CELL = re.compile(r'^(\d{5}[a-z]?)(?:_back)?$')
+EMPTY_CELLS = ('blank', 'placeholder')
+PLACE_STEP = '세팅: 장소 놓기 {} @ {},{}'
+
+
+def layout_lines(scenario, places):
+    always = set(scenario.get('setup') or [])
+    grids = [step['locations'] for step in scenario['steps'] if step.get('type') == 'location_setup']
+    fixed = [step['locations'] for step in scenario['steps'] if step.get('type') == 'location_setup' and step.get('id') in always]
+    if len(grids) != 1 or not fixed:
+        return []
+    cells = [(row, column, cell) for row, line in enumerate(fixed[0]) for column, cell in enumerate(line) if cell not in EMPTY_CELLS]
+    codes = [CELL.match(cell) for _, _, cell in cells]
+    if not cells or not all(codes) or any(found.group(1) not in places for found in codes):
+        return []
+    # 확실한 것만: 판(a · b)이 있는 장소는 안내서가 무작위로 고르게 하는 것이 많고, 같은 번호가 두 칸이면 장수를 알 수 없다 — 그런 배치는 옮기지 않는다.
+    numbers = [found.group(1) for found in codes]
+    if any(not number.isdigit() for number in numbers) or len(set(numbers)) != len(numbers):
+        return []
+    rows = sorted({row for row, _, _ in cells})
+    columns = sorted({column for _, column, _ in cells})
+    return [PLACE_STEP.format(found.group(1), rows.index(row), columns.index(column)) for (row, column, _), found in zip(cells, codes)]
+
+
 def main():
     source = sys.argv[1]
     cards = load(os.path.join(ROOT, 'data', 'encounter.json'))
@@ -61,7 +88,8 @@ def main():
         if card.get('type_code') == 'scenario':
             references.setdefault(card.get('encounter_code'), []).append(card['code'])
             by_name[(card.get('name_en') or '').lower()] = card.get('encounter_code')
-    starts, missed = {}, []
+    starts, missed, layouts = {}, [], {}
+    place_codes = {card['code'] for card in cards if card.get('type_code') == 'location'}
     for folder in FOLDERS:
         for path in sorted(glob.glob(os.path.join(source, folder, '**', '*.json'), recursive=True)):
             scenario = load(path)
@@ -70,6 +98,10 @@ def main():
             key = scenario.get('id') if scenario.get('id') in references else by_name.get((scenario.get('scenario_name') or '').lower())
             if not key:
                 continue
+            # 돌아온 판의 배치 그림은 본편 배치에 더한 뒤의 모습(다 펼친 판)이라 준비 때의 배치가 아니다 — 본편 폴더의 것만 옮긴다.
+            placed = layout_lines(scenario, place_codes) if folder == FOLDERS[0] else []
+            for reference in references[key] if placed else []:
+                layouts.setdefault(reference, placed)
             name = start_name(scenario)
             if not name:
                 continue
@@ -87,7 +119,10 @@ def main():
     with open(os.path.join(ROOT, 'tools', 'starts.json'), 'w', encoding='utf-8') as handle:
         json.dump(dict(sorted(starts.items())), handle, ensure_ascii=False, indent=2)
         handle.write('\n')
-    print('starts', len(starts), '· 장소를 못 찾음', len(missed))
+    with open(os.path.join(ROOT, 'tools', 'layouts.json'), 'w', encoding='utf-8') as handle:
+        json.dump(dict(sorted(layouts.items())), handle, ensure_ascii=False, indent=2)
+        handle.write('\n')
+    print('starts', len(starts), '· 장소를 못 찾음', len(missed), '· 배치 그림', len(layouts))
     for line in sorted(set(missed)):
         print('  ', line)
 

@@ -968,6 +968,9 @@ OPTION_SENTENCES = (
      lambda found: ['카드 뽑기 ' + found.group(1), '파멸 +' + found.group(2)]),
     (re.compile(r'^discard the top (\d+) cards? of your deck$'), lambda found: ['덱 버리기 ' + found.group(1)]),
     (re.compile(r'^lose (\d) clues?$'), lambda found: ['단서 -' + found.group(1)]),
+    (re.compile(r'^discard (\d) cards? at random from your hand$'), lambda found: ['손 무작위 버리기 ' + found.group(1)]),
+    (re.compile(r'^take 1 (damage|horror) for each point you failed by$'), lambda found: ['모자란 만큼 ' + TAKE_WORDS[found.group(1)]]),
+    (re.compile(r'^remove (\d) doom from the current agenda$'), lambda found: ['파멸 -' + found.group(1)]),
     (re.compile(r'^place (\d) of your clues on your location$'), lambda found: ['단서 놓기 ' + found.group(1)]),
 )
 EACH_OPTION = re.compile(r'^each investigator (takes|loses) (.+)$')
@@ -1116,6 +1119,29 @@ MANUAL_ONLY = '--manual'
 START_STEP = '세팅: 조사자 이동 '
 
 
+# 12-14 망령 「품이 드는거 전부 다 해」: 배치 자료가 없는 시나리오(TTS 자료의 시작 배치도, 장소를 놓는 세팅 줄도 없는 것)에만
+# 안내 자료의 배치 그림(tools/layouts.json — build_starts.py)을 「세팅: 장소 놓기」 줄로 얹는다. 시작 장소 줄보다 먼저 얹어야 조사자가 그 장소에 선다.
+PLACES_HEAD = '세팅: 장소 놓기 '
+LAYS_OUT = re.compile(r'세팅: (?:장소 놓기|더미 .*장소에 놓기|더미 .*이어진 자리)')
+
+
+def merge_layouts(out):
+    here = os.path.dirname(os.path.abspath(__file__))
+    path = os.path.join(here, 'layouts.json')
+    scenes = load(os.path.join(here, '..', 'data', 'sced.json'))['scen']
+    added = 0
+    for reference, placed in (load(path) if os.path.exists(path) else {}).items():
+        lines = out['scen'].setdefault(reference, [])
+        mine = [line for line in lines if line in placed]
+        others = [line for line in lines if line not in placed]
+        if (scenes.get(reference) or {}).get('start') or any(LAYS_OUT.search(line) for line in others):
+            lines[:] = others
+            continue
+        lines[:] = placed + others if not mine else lines
+        added += 1
+    print('배치 그림을 얹은 시나리오', added)
+
+
 def merge_starts(out):
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'starts.json')
     added = 0
@@ -1153,6 +1179,7 @@ def main():
         sced, downloads = sys.argv[1], sys.argv[2]
         out = {'assets': build_assets(sced), 'cards': build_cards(sced), 'scen': build_scenarios(downloads)}
     merge_manual(out, again)
+    merge_layouts(out)
     merge_starts(out)
     merge_questions(out)
     merge_text_lines(out)
