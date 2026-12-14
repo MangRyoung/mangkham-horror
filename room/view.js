@@ -180,7 +180,14 @@ MKH.tableview = (function () {
     const cards = rules()
       .shownList(table)
       .map((item, index) => {
-        const card = cardHtml(item.code, { action: 'shownCard', id: String(index), fx: 'shown:' + index + ':' + item.code });
+        /* 12-14: 고르는 폭로인데 아직 안 고른 카드는 「고르기」 딱지 — 여럿이 한꺼번에 뽑으면 창이 저절로 열리지 않으니 눈에 띄게. */
+        const pending = !item.revealed && item.seat && MKH.auto.revealChoices(item.code).length;
+        const card = cardHtml(item.code, {
+          action: 'shownCard',
+          id: String(index),
+          fx: 'shown:' + index + ':' + item.code,
+          badge: pending ? '<span class="choosebadge">고르기</span>' : '',
+        });
         return `<span class="showncol">${card}${drawerHtml(table.seats[item.seat])}</span>`;
       });
     const top = table.enc.discard[table.enc.discard.length - 1];

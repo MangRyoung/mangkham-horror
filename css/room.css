@@ -3240,3 +3240,18 @@ img.gi {
 .agendaside .pcard {
   outline: 2px solid #c77a7a;
 }
+/* 고르는 폭로를 아직 안 고른 공개 카드(room/view.js encounterHtml) */
+.choosebadge {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #c79b3c;
+  color: #1b1408;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5);
+}
