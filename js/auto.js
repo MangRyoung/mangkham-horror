@@ -692,6 +692,11 @@ MKH.auto = (function () {
     return effects('cards', code, 'extraActions').reduce((sum, line) => sum + line.by, 0);
   }
 
+  /* 플레이 · 위협 영역에 있는 동안 손 크기 한도에 더하는 수(구문 「손 크기: +2」). */
+  function handSize(code) {
+    return effects('cards', code, 'handSize').reduce((sum, line) => sum + line.by, 0);
+  }
+
   /* 장소에 부착된 동안 그 장소에 더하는 장막값(구문 「부착된 장소 장막값: +N」). */
   function attachShroud(code) {
     return effects('cards', code, 'attachShroud').reduce((sum, line) => sum + line.by, 0);
@@ -852,6 +857,7 @@ MKH.auto = (function () {
     statBonus,
     extraActions,
     attachShroud,
+    handSize,
     forced,
     acts,
     reveal,

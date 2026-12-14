@@ -1876,8 +1876,13 @@ MKH.tablestate = (function () {
     table.active = (standingSeats(table)[0] || { id: table.order[0] || '' }).id;
     log(table, '정비: 모두 준비하고 카드 1장 · 자원 1개를 얻었어요.');
     seatList(table)
-      .filter((seat) => seat.hand.length > HAND_LIMIT)
-      .forEach((seat) => log(table, seat.name + ': 손이 ' + seat.hand.length + '장이에요. ' + HAND_LIMIT + '장까지 버려 주세요.'));
+      .filter((seat) => seat.hand.length > handLimit(seat))
+      .forEach((seat) => log(table, seat.name + ': 손이 ' + seat.hand.length + '장이에요. ' + handLimit(seat) + '장까지 버려 주세요.'));
+  }
+
+  /* 손 크기 한도: 기본 8 + 플레이 · 위협 영역 카드의 구문 「손 크기: +2」(12-14 전체 검토 — 구문은 있는데 세지 않아 한도가 늘 8 이었다). */
+  function handLimit(seat) {
+    return seat.play.concat(seat.threat).reduce((sum, item) => sum + MKH.auto.handSize(item.code), HAND_LIMIT);
   }
 
   /* 다음 단계로. 정비에서 넘어가면 라운드가 오르고, 신화 단계에 들어서면 파멸 1 을 놓는다. */
