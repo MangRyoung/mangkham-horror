@@ -84,7 +84,16 @@ MKH.sheet = (function () {
 
   /* 기본 약점 한 장을 무작위로 덱에 넣는다. 카드마다 실물 장수만큼(이미 넣은 장수는 빼고) 주머니에 넣고 뽑는다. 뽑은 카드의 이름을 돌려준다. */
   function weaknessBag(sheet) {
-    return weaknessCards().flatMap((card) => Array(Math.max(0, (card.quantity || 1) - (sheet.deck[card.code] || 0))).fill(card));
+    const investigator = investigatorOf(sheet) || {};
+    return weaknessCards()
+      .filter((card) => weaknessFits(card, investigator))
+      .flatMap((card) => Array(Math.max(0, (card.quantity || 1) - (sheet.deck[card.code] || 0))).fill(card));
+  }
+
+  /* 12-14 (테스트 플레이): 제한이 붙은 기본 약점(진홍색 열쇠의 「준비 부족」 = 생존자만 등 다섯 장)은 그 직업 조사자에게만 — 다른 제한은 넣지 않는다. */
+  function weaknessFits(card, investigator) {
+    const [kind, value] = String(card.restrictions || '').split(':');
+    return !card.restrictions || (kind === 'faction' && value === investigator.faction_code);
   }
 
   function addWeakness(sheet, card) {
