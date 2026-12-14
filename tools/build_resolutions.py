@@ -221,6 +221,45 @@ def scenario_resolutions(scenario, words, entries):
     return out
 
 
+# 12-14 망령 「계 속 계 속 해」(펴기 전 질문 늘리기): 준비 차례의 갈림(기록지에 X 가 있으면 …) 가운데 예 · 아니요로 갈리고 할 일의 글이 한국어로 있는 것을
+# 「질문」 줄과 답에 따른 「알림」 줄로 옮긴다(tools/setup_questions.json — build_auto.py 가 질문 줄이 하나도 없는 시나리오에만 얹는다).
+# 탁자는 그 일을 대신 하지 않는다 — 펴고 나면 기록에 「알림 — …」으로 뜨고 사람이 한다. 이야기 글(story)은 옮기지 않는다.
+ASK_KEY = '준비{}'
+SETUP_QUESTION = '질문 {}: {} = ' + YES + '|' + NO
+SETUP_NOTICE = '[{}={}] 알림: {}'
+LOG_ASK = '기록지 — 「{}」(이)라고 적혀 있나요?'
+MARKS = ((re.compile(r'<[^>]+>'), ''), (re.compile(r'\[\[([^\]]+)\]\]'), r'\1'), (re.compile(r'\[per_investigator\]'), '(조사자당)'), (re.compile(r'\s*=\s*'), ' — '), (re.compile(r'\s+'), ' '))
+
+
+def plain_words(text):
+    for pattern, made in MARKS:
+        text = pattern.sub(made, text)
+    return text.strip()
+
+
+def setup_questions(scenario, words, entries):
+    by_id = {step.get('id'): step for step in scenario['steps']}
+    asked = {}
+    for step_id in scenario.get('setup') or []:
+        step = by_id.get(step_id) or {}
+        condition = step.get('condition') or {}
+        options = condition.get('options') or []
+        entry = entries.get((condition.get('section'), condition.get('id'))) if condition.get('type') == 'campaign_log' else ''
+        question = plain_words(korean(step.get('text'), words)) or (LOG_ASK.format(plain_words(entry)) if entry else '')
+        if step.get('type') != 'branch' or not question or not options or any('boolCondition' not in option for option in options):
+            continue
+        for option in options:
+            does = [by_id.get(inner) or {} for inner in option.get('steps') or [] if isinstance(inner, str)]
+            texts = [plain_words(korean(inner.get('text'), words)) for inner in does if not inner.get('type')]
+            asked.setdefault(question, []).extend((YES if option['boolCondition'] else NO, text) for text in texts if text)
+    lines = []
+    for index, (question, notices) in enumerate((question, notices) for question, notices in asked.items() if notices):
+        key = ASK_KEY.format(index + 1)
+        lines.append(SETUP_QUESTION.format(key, question))
+        lines += [SETUP_NOTICE.format(key, answer, text) for answer, text in notices]
+    return lines
+
+
 def main():
     source = sys.argv[1]
     cards = load(os.path.join(ROOT, 'data', 'encounter.json'))
@@ -229,7 +268,7 @@ def main():
         if card.get('type_code') == 'scenario':
             references.setdefault(card.get('encounter_code'), []).append(card['code'])
             by_name[(card.get('name_en') or '').lower()] = card.get('encounter_code')
-    out, campaign_entries = {}, {}
+    out, campaign_entries, questions = {}, {}, {}
     for path in sorted(glob.glob(os.path.join(source, 'campaigns', '**', '*.json'), recursive=True)):
         scenario = load(path)
         if not isinstance(scenario, dict) or not scenario.get('resolutions') or 'steps' not in scenario:
@@ -247,12 +286,19 @@ def main():
             together = [load(other) for other in sorted(glob.glob(os.path.join(source, folder, '*.json')))]
             campaign_entries[folder] = log_entries(together, words)
         made = scenario_resolutions(scenario, words, campaign_entries[folder])
+        asked = setup_questions(scenario, words, campaign_entries[folder])
+        for reference in references[key] if asked else []:
+            questions[reference] = asked
         if any(resolution['lines'] for resolution in made):
             for reference in references[key]:
                 out[reference] = made
     target = os.path.join(ROOT, 'data', 'resolutions.json')
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(out, handle, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    with open(os.path.join(ROOT, 'tools', 'setup_questions.json'), 'w', encoding='utf-8') as handle:
+        json.dump(questions, handle, ensure_ascii=False, indent=2, sort_keys=True)
+        handle.write('\n')
+    print('펴기 전 질문', len(questions), '시나리오', sum(1 for lines in questions.values() for line in lines if line.startswith('질문 ')), '개')
     every = [resolution for made in out.values() for resolution in made]
     print('시나리오', len(out), '결말', len(every), '줄', sum(count_lines(r['lines']) for r in every), '물음', sum(count_lines(r['lines'], 'ask') for r in every))
     print('마저 봐야 하는 결말(맨 위 줄에서)', sum(1 for r in every if r['more']))

@@ -1095,6 +1095,23 @@ def merge_starts(out):
     print('시작 장소 줄', added)
 
 
+# 12-14 망령 「계 속 계 속 해」: 안내 자료의 준비 갈림에서 만든 「질문」 · 답에 따른 「알림」 줄(tools/setup_questions.json — build_resolutions.py 가 만든다).
+# 질문 줄이 하나도 없는 시나리오에만 얹는다(TTS 자료 · 손으로 적은 질문이 우선). 전에 얹은 줄(키가 「준비n」)은 걷고 다시 얹는다.
+ASKED_KEY = re.compile(r'^(?:질문 준비\d+: |\[준비\d+=)')
+
+
+def merge_questions(out):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'setup_questions.json')
+    added = 0
+    for reference, asked in (load(path) if os.path.exists(path) else {}).items():
+        lines = out['scen'].setdefault(reference, [])
+        lines[:] = [line for line in lines if not ASKED_KEY.match(line)]
+        if not any(line.startswith('질문 ') for line in lines):
+            lines += asked
+            added += 1
+    print('펴기 전 질문을 얹은 시나리오', added)
+
+
 def main():
     target = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'auto.json')
     again = sys.argv[1] == MANUAL_ONLY
@@ -1105,6 +1122,7 @@ def main():
         out = {'assets': build_assets(sced), 'cards': build_cards(sced), 'scen': build_scenarios(downloads)}
     merge_manual(out, again)
     merge_starts(out)
+    merge_questions(out)
     merge_text_lines(out)
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(out, handle, ensure_ascii=False, separators=(',', ':'))
