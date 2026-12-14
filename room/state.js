@@ -1172,12 +1172,18 @@ MKH.tablestate = (function () {
     return seat[zone].find((item) => item.uid === uid);
   }
 
+  /* 12-14 (테스트 플레이): 버린 카드가 가는 더미 — 조우 카드(직업 mythos)는 조우 버린 더미, 조사자의 카드(약점 포함)는 그 조사자의 버린 더미.
+     위협 영역의 「공포에 얼어붙다」를 버리면 조사자의 버린 더미로 가던 것. */
+  function discardPileOf(table, seat, code) {
+    return (MKH.data.card(code) || {}).faction_code === 'mythos' ? table.enc.discard : seat.discard;
+  }
+
   /* 플레이 영역 · 위협 영역의 카드를 버린 더미(toHand 면 손)로. */
   function leaveZone(table, seat, zone, uid, toHand) {
     const index = seat[zone].findIndex((item) => item.uid === uid);
     const [item] = seat[zone].splice(index, 1);
     table.bag.push(...(item.sealed || []));
-    seat[toHand ? 'hand' : 'discard'].push(item.code);
+    (toHand ? seat.hand : discardPileOf(table, seat, item.code)).push(item.code);
     moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) ' + (toHand ? '손으로 되돌렸어요.' : '버렸어요.'), item.code, { seat });
   }
 
@@ -1353,9 +1359,37 @@ MKH.tablestate = (function () {
     shownTo(table, item.shown, 'place', seat.at);
   }
 
+  /* 이 카드 버리기: 장소에 부착된 카드(item.place)면 그 장소에서 떼어, 플레이 · 위협 영역의 카드면 그 영역에서 버린 더미로. */
   function effectDiscardSelf(table, seat, item) {
+    const place = item.place && placeOf(table, item.place);
+    if (place) {
+      const index = (place.attach || []).findIndex((entry) => (entry.code || entry) === item.code);
+      if (index >= 0) {
+        moveAttached(table, place, index, 'discard');
+      }
+      return;
+    }
     removeFromZones(seat, item);
-    seat.discard.push(item.code);
+    table.bag.push(...(item.sealed || []));
+    discardPileOf(table, seat, item.code).push(item.code);
+    moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 버렸어요.', item.code, { seat });
+  }
+
+  /* 판정에 성공하면 이 카드를 버린다(구문 「성공하면 이 카드 버리기」) — 판정을 끝낼 때(endTest → discardOnSuccess). */
+  function effectSuccessDiscard(table, seat, item) {
+    if (table.test) {
+      table.test.onSuccess = { seat: seat.id, uid: item.uid || '' };
+    }
+  }
+
+  /* 부착된 장소에 있는 조사자마다 피해 · 공포(구문 「부착된 장소의 조사자마다 공포 +1」). */
+  function effectHitAttachedPlace(table, seat, item, effect) {
+    standingSeats(table)
+      .filter((other) => other.at && other.at === item.place)
+      .forEach((other) => {
+        other[effect.take] += effect.count;
+        log(table, other.name + ': 「' + nameOf(item.code) + '」 — ' + TAKE_WORDS[effect.take] + ' ' + effect.count + '.');
+      });
   }
 
   function effectDiscover(table, seat, item, effect) {
@@ -1425,6 +1459,8 @@ MKH.tablestate = (function () {
     toHand: (table, seat, item) => item.shown !== undefined && shownTo(table, item.shown, 'hand', seat.id),
     attachHere: effectAttachHere,
     discardSelf: effectDiscardSelf,
+    successDiscard: effectSuccessDiscard,
+    hitAttachedPlace: effectHitAttachedPlace,
     bagAdd: effectBagAdd,
     sealOne: (table, seat, item, effect) => sealIfPossible(table, item, effect.token),
     sealPriority: effectSealPriority,
@@ -1797,6 +1833,7 @@ MKH.tablestate = (function () {
   function nextPhase(table) {
     if (table.phase === 3) {
       upkeep(table);
+      roundEndForced(table);
       table.round += 1;
     }
     table.phase = (table.phase + 1) % PHASES.length;
@@ -2981,9 +3018,31 @@ MKH.tablestate = (function () {
       .forEach((handIndex) => seat.discard.push(...seat.hand.splice(handIndex, 1)));
     if (result.drawn && result.success && autoOn(table)) {
       commitSuccessEffects(table, codes);
+      discardOnSuccess(table);
+      investigatedForced(table);
     }
     returnTokens(table);
     delete table.test;
+  }
+
+  /* 판정에 성공했으니 「성공하면 이 카드 버리기」로 걸어 둔 카드를 버린다(그 사이 영역을 떠났으면 그대로). */
+  function discardOnSuccess(table) {
+    const rule = table.test.onSuccess;
+    const seat = rule && table.seats[rule.seat];
+    const item = seat && ['play', 'threat'].map((zone) => zoneItem(seat, zone, rule.uid)).find(Boolean);
+    if (item) {
+      autoLog(table, seat.name + ': 판정에 성공해 「' + nameOf(item.code) + '」을(를) 버려요.');
+      effectDiscardSelf(table, seat, item);
+    }
+  }
+
+  /* 조사에 성공한 장소에 부착된 카드의 「강제 조사 성공 뒤: …」(자욱한 안개 — 버리기). */
+  function investigatedForced(table) {
+    const test = table.test;
+    const place = test.kind === 'investigate' && placeOf(table, test.target);
+    (place ? (place.attach || []).slice() : []).forEach((entry) =>
+      runForced(table, table.seats[test.seat], { code: entry.code || entry, place: place.uid }, '조사 성공 뒤'),
+    );
   }
 
   /* 적 하나가 조사자 하나를 공격한다: 그 적의 피해 · 공포를 준다. 소진은 부르는 쪽이 정한다(적 단계의 공격만 소진). */
@@ -3086,22 +3145,51 @@ MKH.tablestate = (function () {
 
   /* 12-14 망령 「테스트 플레이 … 이상한 점 없는지」: 「공포에 얼어붙다」의 「강제 - 당신의 차례 끝에: 의지 판정」을 탁자가 아무 말 없이 지나쳤다 —
      판정 · 선택이 갈려 저절로 하지는 않고(12-09 「확실한 것만」), 차례를 끝낼 때 그런 카드를 알림으로 짚는다. 카드 글에서 찾는 말은 이 표에. */
-  const TURN_END_FORCED = [/강제\s*-\s*당신의 차례 끝에/, /Forced\s*-\s*At the end of your turn/i];
+  /* 12-14 (테스트 플레이): 카드 글은 「<b>강제</b> - …」 꼴이라 태그를 걷고 본다(걷기 전에는 알림이 한 번도 안 떴다). */
+  const TURN_END_FORCED = [/강제\s*-\s*당신의 차례(?: 끝에|가 끝날 때)/, /Forced\s*-\s*(?:At the end of your turn|When your turn ends)/i];
+  const plainText = (code) => String((MKH.data.card(code) || {}).text || '').replace(/<[^>]+>/g, '');
 
-  function turnEndReminders(table, seat) {
-    const items = (seat.play || []).concat(seat.threat || []);
-    items
-      .filter((item) => TURN_END_FORCED.some((mark) => mark.test(String((MKH.data.card(item.code) || {}).text || ''))))
-      .forEach((item) =>
-        log(table, '알림 — ' + seat.name + ': 「' + nameOf(item.code) + '」의 「강제 - 차례 끝에」를 처리해 주세요(카드를 눌러 글을 봐요).'),
-      );
+  /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 카드 하나의 그 때 강제 효과(구문 「강제 <때>: …」)를 한다.
+     확실할 때만 — 모르는 일이 든 줄, 판정을 여는데 다른 판정이 열려 있거나 판정할 조사자가 없는 줄은 알림만 남긴다. */
+  function runForced(table, seat, item, when) {
+    MKH.auto.forced(item.code, when).forEach((effects) => {
+      const opensTest = effects.some((effect) => effect.op === 'test');
+      if (effects.some((effect) => effect.op === 'unknown') || (opensTest && (table.test || !seat))) {
+        log(table, '알림 — 「' + nameOf(item.code) + '」의 강제 효과(' + when + ')를 손으로 해 주세요(카드를 눌러 글을 봐요).');
+        return;
+      }
+      autoLog(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(item.code) + '」 강제 — ' + when + '.');
+      runEffects(table, seat, item, effects);
+    });
+  }
+
+  /* 차례 끝: 구문이 있는 카드는 탁자가 하고, 구문 없이 글에만 「차례 끝에」 강제가 있는 카드는 알린다. */
+  function turnEndForced(table, seat) {
+    seat.play.concat(seat.threat).forEach((item) => {
+      if (autoOn(table) && MKH.auto.forced(item.code, '차례 끝').length) {
+        runForced(table, seat, item, '차례 끝');
+      } else if (TURN_END_FORCED.some((mark) => mark.test(plainText(item.code)))) {
+        log(table, '알림 — ' + seat.name + ': 「' + nameOf(item.code) + '」의 「강제 - 차례 끝에」를 처리해 주세요(카드를 눌러 글을 봐요).');
+      }
+    });
+  }
+
+  /* 라운드 끝(정비 단계를 마칠 때): 조사자의 플레이 · 위협 영역과 장소에 부착된 카드의 「강제 라운드 끝: …」. */
+  function roundEndForced(table) {
+    if (!autoOn(table)) {
+      return;
+    }
+    seatList(table).forEach((seat) => seat.play.concat(seat.threat).forEach((item) => runForced(table, seat, item, '라운드 끝')));
+    table.places.forEach((place) =>
+      (place.attach || []).slice().forEach((entry) => runForced(table, null, { code: entry.code || entry, place: place.uid }, '라운드 끝')),
+    );
   }
 
   function endTurn(table, seat) {
     seat.done = !seat.done;
     if (seat.done) {
       log(table, seat.name + ': 턴을 끝냈어요.');
-      turnEndReminders(table, seat);
+      turnEndForced(table, seat);
       const next = standingSeats(table).find((item) => !item.done);
       table.active = next ? next.id : table.active;
     }

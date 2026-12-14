@@ -439,7 +439,8 @@ REVEAL_SENTENCES = (
     (re.compile(r'^Place (\d) doom on the current agenda\.$'), lambda found: ['파멸 +' + found.group(1)]),
     (re.compile(r'^This effect can cause the current agenda to advance\.$'), lambda found: []),
     (re.compile(r'^(?:Put .+ into play in|Add .+ to) your threat area\.$'), lambda found: ['위협 영역에']),
-    (re.compile(r'^Attach to your location\.$'), lambda found: ['장소에 붙이기']),
+    (re.compile(r'^Attach (?:THIS )?to your location\.$'), lambda found: ['장소에 붙이기']),
+    (re.compile(r'^Discard the top (\d+) cards? of your deck\.$'), lambda found: ['덱 버리기 ' + found.group(1)]),
     (re.compile(r'^Secretly add .+ to your hand\.$'), lambda found: ['손에 넣기']),
     (re.compile(r'^(?:Limit 1 per (?:location|investigator)|Cannot be canceled)\.$'), lambda found: []),
 )
@@ -500,6 +501,12 @@ def act_line(line):
         return None
     label = test + (' (' + COST_NAMES.get(note, note) + ')' if note else '')
     return '행동 ' + label + ': ' + '; '.join([test] + effects + parts), plain != rest or len(firm) < len(every)
+
+
+def own_name(card, text):
+    """글 속의 그 카드 이름을 THIS 로 — 「Attach Sordid and Silent to your location.」 · 「Discard Frozen in Fear.」를 표 하나로 읽게."""
+    name = card.get('name_en') or ''
+    return text.replace(name, 'THIS') if name else text
 
 
 def reveal_line(text):
@@ -816,16 +823,49 @@ def lines_from_text(card):
         conditional = conditional or loose
     out += flip_lines(card)
     if card.get('type_code') == 'treachery':
-        reveal = reveal_line(text)
+        reveal = reveal_line(own_name(card, text))
         if reveal:
             out.append(reveal)
+        out += forced_lines(own_name(card, text))
     if conditional:
         out.append('참고: 조건이 붙은 보정 · 덤 피해는 조건이 맞으면 판정 띠에서 고쳐 주세요')
     return out
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+
+
+# 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
+# 실패하면 받기), 부착된 장소를 조사하면 버리기, 라운드 끝에 부착된 장소의 조사자가 받기(글에서 세어 40장쯤). 문장이 하나라도 안 읽히면 만들지 않는다.
+FORCED_LINE = re.compile(r'^<b>Forced</b> - ([^:]+): (.+)$')
+FORCED_WHEN = {
+    'At the end of the round': '라운드 끝',
+    'When the round ends': '라운드 끝',
+    'At the end of your turn': '차례 끝',
+    'When your turn ends': '차례 끝',
+    'After attached location is successfully investigated': '조사 성공 뒤',
+}
+FORCED_SENTENCES = (
+    (re.compile(r'^Discard THIS\.$'), lambda found: ['이 카드 버리기']),
+    (re.compile(r'^Test \[(\w+)\] \((\d+)\)\.$'), lambda found: ['판정 ' + SKILL_WORDS[found.group(1)] + ' ' + found.group(2)]),
+    (re.compile(r'^If you succeed, discard THIS\.$'), lambda found: ['성공하면 이 카드 버리기']),
+    (re.compile(r'^If you fail, take (\d) (damage|horror)\.$'), lambda found: ['실패하면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+    (re.compile(r'^Each investigator at attached location takes (\d) (damage|horror)\.$'),
+     lambda found: ['부착된 장소의 조사자마다 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+)
+
+
+def forced_lines(text):
+    out = []
+    for line in text.split('\n'):
+        found = FORCED_LINE.match(line)
+        when = found and FORCED_WHEN.get(found.group(1))
+        parts = when and read_sentences(sentences(found.group(2)), FORCED_SENTENCES)
+        tested = parts and any(part.startswith('판정 ') for part in parts)
+        if parts and (not tested or len(parts) > 1):
+            out.append('강제 ' + when + ': ' + '; '.join(parts))
+    return out
 
 
 REACTION_HEAD = '단추 반응 — '

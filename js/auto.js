@@ -88,6 +88,15 @@ MKH.auto = (function () {
     [/^손에 넣기$/, 'toHand', () => ({}), ['이 카드를 뽑은 조사자의 손에', '손에 넣기']],
     [/^장소에 붙이기$/, 'attachHere', () => ({}), ['이 카드를 내 장소에 부착', '장소에 붙이기']],
     [/^이 카드 버리기$/, 'discardSelf', () => ({}), ['이 카드 버리기', '이 카드 버리기']],
+    /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 강제 효과(「강제 <때>: …」)가 쓰는 일 — 차례 끝 판정에 성공하면 버리기(공포에 얼어붙다),
+       라운드 끝에 부착된 장소의 조사자가 받기(고요하고 음산한 · 바닥의 구덩이). */
+    [/^성공하면 이 카드 버리기$/, 'successDiscard', () => ({}), ['판정에 성공하면 이 카드 버리기', '성공하면 이 카드 버리기']],
+    [
+      /^부착된 장소의 조사자마다 (피해|공포) \+(\d+)$/,
+      'hitAttachedPlace',
+      (found) => ({ take: TAKE_KEYS[found[1]], count: Number(found[2]) }),
+      ['부착된 장소의 조사자마다 받기', '부착된 장소의 조사자마다 공포 +1'],
+    ],
     [/^단서 발견 (\d+)$/, 'discover', (found) => ({ count: Number(found[1]) }), ['내 장소에서 단서 발견', '단서 발견 1']],
   ];
 
@@ -241,6 +250,14 @@ MKH.auto = (function () {
       'button',
       (found) => ({ label: found[1], once: Boolean(found[2]), effects: parseEffects(found[3]) }),
       ['단추', '단추 쓰기: 필요 토큰 > 0; 토큰 -1; 자원 +1'],
+    ],
+    /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
+       때는 차례 끝(그 카드를 가진 조사자) · 라운드 끝(정비 단계를 마칠 때) · 조사 성공 뒤(부착된 장소를 조사에 성공했을 때). */
+    [
+      /^강제 (차례 끝|라운드 끝|조사 성공 뒤): (.+)$/,
+      'forced',
+      (found) => ({ when: found[1], effects: parseEffects(found[2]) }),
+      ['강제 효과(차례 끝 · 라운드 끝 · 부착된 장소 조사 성공 뒤)', '강제 차례 끝: 판정 의지 3; 성공하면 이 카드 버리기'],
     ],
     [/^참고: (.+)$/, 'note', (found) => ({ text: found[1] }), ['참고 글', '참고: 손으로 처리해요']],
     /* 12-09 「회합」 2인 시험: 다락방(들어온 뒤 공포 1) · 지하실(피해 1)의 강제 효과를 손으로 해야 했다 — 장소에 들어온 조사자에게 거는 일. */
@@ -514,6 +531,7 @@ MKH.auto = (function () {
     'onEnter',
     'onReveal',
     'onFlip',
+    'forced',
     'stat',
     'extraActions',
     'attachShroud',
@@ -543,6 +561,7 @@ MKH.auto = (function () {
     stat: '늘 붙는 능력치',
     extraActions: '행동 수',
     attachShroud: '부착된 장소 장막값',
+    forced: '강제 효과',
     act: '행동 능력',
     reveal: '폭로',
     keyword: '키워드',
@@ -671,6 +690,13 @@ MKH.auto = (function () {
   /* 장소에 부착된 동안 그 장소에 더하는 장막값(구문 「부착된 장소 장막값: +N」). */
   function attachShroud(code) {
     return effects('cards', code, 'attachShroud').reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* 그 때(차례 끝 · 라운드 끝 · 조사 성공 뒤)에 하는 강제 효과(구문 「강제 <때>: …」): 줄마다 일 목록. */
+  function forced(code, when) {
+    return effects('cards', code, 'forced')
+      .filter((line) => line.when === when)
+      .map((line) => line.effects);
   }
 
   /* 카드의 조사 · 전투 · 회피 능력들: [{ label, kind, skill, mod, extra, onSymbol, effects }] */
@@ -821,6 +847,7 @@ MKH.auto = (function () {
     statBonus,
     extraActions,
     attachShroud,
+    forced,
     acts,
     reveal,
     hasKeyword,
