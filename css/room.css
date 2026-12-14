@@ -3335,3 +3335,10 @@ img.gi {
   border-radius: 8px;
   background: rgba(226, 184, 102, 0.12);
 }
+
+/* 펴기 전 질문: 진행 기록에서 읽어 먼저 골라 둔 답 표시 */
+.recorded {
+  margin-left: 6px;
+  color: var(--gold, #d8b36a);
+  font-weight: 600;
+}

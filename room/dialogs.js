@@ -16,7 +16,19 @@ MKH.roomdialogs = (function () {
     ['return', '돌아온 판'],
   ];
   /* 시나리오 끝내기 창에서 적는 중인 값. */
-  const finishPick = { run: '', xp: 0, resolution: '', notes: '', seats: {}, done: false, options: [], chosen: '', autoNotes: '', answers: {} };
+  const finishPick = {
+    run: '',
+    xp: 0,
+    resolution: '',
+    notes: '',
+    seats: {},
+    done: false,
+    options: [],
+    chosen: '',
+    autoNotes: '',
+    answers: {},
+    logged: [],
+  };
   /* 캠페인 기록지 창에서 보고 있는 것: 진행과 기록지 찾기 글. */
   const sheetPick = { run: '', query: '' };
 
@@ -256,17 +268,43 @@ MKH.roomdialogs = (function () {
     return picks.join('') || '<span class="hint">세션 노트에 조사자를 고른 시트가 없어요.</span>';
   }
 
+  /* 12-14 망령 「아컴호러만 계속 해」: 「기록지 — 「…」(이)라고 적혀 있나요?」 물음은 고른 진행의 끝낸 시나리오 기록(log[시나리오].logged —
+     끝내기 창이 적어 둔 기록지 줄)에 그 글이 있으면 「예」를 먼저 골라 두고 그렇다고 알린다. 탁자가 정하지 않는다 — 누른 답이 늘 우선. */
+  const LOG_ASK = /기록지 — 「(.+)」\(이\)라고 적혀 있나요/;
+  const YES = '예';
+  const bareWords = (text) => String(text).replace(/[^0-9A-Za-z가-힣]/g, '');
+
+  function recordedAnswer(ask) {
+    const found = LOG_ASK.exec(ask.text);
+    const run = setupPick.run ? MKH.store.get('campaigns', setupPick.run) : null;
+    const logged = Object.values((run && run.log) || {}).flatMap((entry) => entry.logged || []);
+    return found && ask.answers.includes(YES) && logged.some((text) => bareWords(text) === bareWords(found[1])) ? YES : '';
+  }
+
+  /* 펴기에 넘길 답: 누른 답 → 진행 기록에서 읽은 답 → (없으면 구문 쪽에서 첫 답). */
+  function setupAnswers() {
+    const answers = {};
+    MKH.roomscene.questions(setupPick.ref, setupPick.edition).forEach((ask) => {
+      const answer = setupPick.answers[ask.key] || recordedAnswer(ask);
+      if (answer) {
+        answers[ask.key] = answer;
+      }
+    });
+    return answers;
+  }
+
   /* 구문 DB 의 「질문 …」 줄: 기록지를 봐야 하는 갈림을 펴기 전에 묻는다. 안 고르면 첫 답. */
   function questionsHtml() {
+    const answers = setupAnswers();
     const answerHtml = (ask, answer, index) => {
-      const on = (setupPick.answers[ask.key] || ask.answers[0]) === answer;
+      const on = (answers[ask.key] || ask.answers[0]) === answer;
       return `<button class="pick${on ? ' on' : ''}" data-do="setupAnswer" data-id="${escape(ask.key)}" data-by="${index}">${escape(answer)}</button>`;
     };
     return MKH.roomscene
       .questions(setupPick.ref, setupPick.edition)
       .map(
         (ask) =>
-          `<small>${escape(ask.text)}</small><div class="chips">${ask.answers.map((answer, index) => answerHtml(ask, answer, index)).join('')}</div>`,
+          `<small>${escape(ask.text)}${!setupPick.answers[ask.key] && recordedAnswer(ask) ? ' <b class="recorded">진행 기록에 적혀 있어요</b>' : ''}</small><div class="chips">${ask.answers.map((answer, index) => answerHtml(ask, answer, index)).join('')}</div>`,
       )
       .join('');
   }
@@ -527,5 +565,5 @@ MKH.roomdialogs = (function () {
     return Boolean(current);
   }
 
-  return { cardText, open, close, refresh, isOpen, filterScenarios, filterSheets, setupPick, finishPick, sheetPick, answeredLines };
+  return { cardText, open, close, refresh, isOpen, filterScenarios, filterSheets, setupPick, finishPick, sheetPick, answeredLines, setupAnswers };
 })();

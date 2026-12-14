@@ -776,7 +776,7 @@ MKH.table = (function () {
   /* ── 시나리오 펴기 ── */
   function setupGo() {
     const pick = dialogs().setupPick;
-    const chosen = MKH.roomscene.pick(pick.ref, pick.edition, pick.answers);
+    const chosen = MKH.roomscene.pick(pick.ref, pick.edition, dialogs().setupAnswers());
     const sheets = MKH.store.list('sheets').filter((sheet) => (pick.sheets || []).includes(sheet.id));
     const made = rules().setup(Object.assign(chosen, { sheets, run: MKH.store.get('campaigns', pick.run), difficulty: pick.difficulty }));
     host().write(table(), made);
@@ -894,6 +894,7 @@ MKH.table = (function () {
           .forEach(([, row]) => SETTLE_LINES[line.kind](row, line)),
       );
     const logged = lines.filter((line) => line.kind === 'log').map((line) => line.text);
+    pick.logged = logged;
     const made = [pick.chosen ? '고른 것: ' + pick.chosen : '', logged.length ? '기록지: ' + logged.join(' · ') : ''].filter(Boolean).join('\n');
     if (!pick.notes || pick.notes === pick.autoNotes) {
       pick.notes = made;
@@ -912,6 +913,7 @@ MKH.table = (function () {
       chosen: (table().choices || []).join(' / '),
       notes: '',
       autoNotes: '',
+      logged: [],
       answers: {},
       resolution: '',
       done: false,
@@ -970,7 +972,16 @@ MKH.table = (function () {
     Object.entries(pick.seats)
       .filter(([id]) => current.seats[id])
       .forEach(([id, row]) => (settle[id] = Object.assign({ name: current.seats[id].name }, row)));
-    const entry = { done: true, at: Date.now(), name: current.name, xp: pick.xp, resolution: pick.resolution, notes: pick.notes, settle };
+    const entry = {
+      done: true,
+      at: Date.now(),
+      name: current.name,
+      xp: pick.xp,
+      resolution: pick.resolution,
+      notes: pick.notes,
+      logged: pick.logged || [],
+      settle,
+    };
     ui.opened = true;
     try {
       await MKH.store.load();
