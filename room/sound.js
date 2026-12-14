@@ -31,6 +31,9 @@ MKH.tablesound = (function () {
     scene: ['ba/SE_Spotlight_01.mp3', 0.4],
   };
   let lastAt = 0;
+  /* 12-14 효과음 시험(소리마다 길이를 재 보니 공포 3.8초 · 종 3.3초 · 치유 2.1초 · 쓰러짐 — SOUND_GAP 은 시작만 띄워서 긴 소리의 꼬리에 다음 소리가 겹쳤다):
+     지금 울리는 소리를 기억해 두고 새 소리를 낼 때 멈춘다 — 정말로 한 번에 하나. */
+  let playing = null;
 
   /* 이 브라우저에 기억한 값. 보관소를 못 쓰는 곳(사생활 보호 창 등)에서는 켜진 것으로 친다. */
   function muted() {
@@ -82,6 +85,10 @@ MKH.tablesound = (function () {
     try {
       const sound = new Audio(BASE + file);
       sound.volume = Math.min(1, Math.max(0, webtoolVolume() * scale));
+      if (playing) {
+        playing.pause();
+      }
+      playing = sound;
       sound.play().catch(() => {});
     } catch (error) {
       /* 소리를 못 내는 브라우저 — 소리 없이 넘어간다. */
