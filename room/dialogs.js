@@ -380,7 +380,7 @@ MKH.roomdialogs = (function () {
       : '<span class="hint">이 묶음의 마지막 시나리오예요.</span>';
     return frame(
       '시나리오 끝내기',
-      `<p>「${escape(table.name)}」을(를) 진행 「${escape(run.name)}」에 적었어요.</p>` +
+      `<p>${MKH.text.josa('「' + escape(table.name) + '」을(를)')} 진행 「${escape(run.name)}」에 적었어요.</p>` +
         '<p class="hint">세션 노트의 조사자 시트마다 「정산 넣기」가 떠요 — 누르면 경험치 · 외상이 시트에 들어가요. 그다음 덱을 고치고 여기서 다음 시나리오를 펴면, 펼 때 시트를 다시 받아 고친 덱 · 외상으로 앉아요.</p>' +
         `<div class="bar"><button class="ghost" data-do="setupOpen">다른 시나리오 고르기</button><span class="sp"></span>${nextButton}</div>`,
     );
