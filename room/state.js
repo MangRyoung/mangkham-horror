@@ -2108,14 +2108,15 @@ MKH.tablestate = (function () {
     if (place) {
       autoLog(table, '「' + nameOf(code) + '」 — 「' + nameOf(place.code) + '」에 출현했어요.');
     } else if (spawn || trait) {
+      /* 12-14 (전부 검토 — 시나리오 117개 끝까지 돌려 보기): 출현 장소를 못 정한 적을 뽑은 조사자 자리에 놓고 교전까지 걸었다 —
+         출현 장소가 적힌 적은 그 조사자와 저절로 교전하지 않는다(카드대로 손으로 옮긴 뒤 교전은 적 창에서). 알림에 영어 원문이 그대로 뜨던 것도 뺀다. */
       log(
         table,
         '알림 — 「' +
           nameOf(code) +
-          '」의 출현 장소(' +
-          (spawn || '가장 가까운 ' + trait) +
-          ')를 판에서 하나로 정하지 못했어요. 카드대로 옮겨 주세요.',
+          '」은(는) 출현 장소가 따로 적힌 적이에요. 판에서 하나로 정하지 못해 뽑은 자리에 두었으니 카드대로 옮겨 주세요(교전은 걸지 않았어요).',
       );
+      return enemy;
     }
     engageIfAlone(table, enemy, seat);
     return enemy;
