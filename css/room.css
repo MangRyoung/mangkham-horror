@@ -3216,3 +3216,22 @@ img.gi {
   overflow-x: auto;
   padding-bottom: 4px;
 }
+/* 주요사건 옆에 놓인 재앙(room/view.js agendaSideHtml): 주요사건 칸 단추 줄 아래에 작게 늘어놓는다. */
+.agendaside {
+  --cw: 38px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+.agendaside small {
+  color: var(--gold-dim);
+  margin-right: 2px;
+}
+.agendaside .pcname {
+  display: none;
+}
+.agendaside .pcard {
+  outline: 2px solid #c77a7a;
+}

@@ -145,8 +145,20 @@ MKH.tableview = (function () {
       `<div class="bar"><button class="ghost mini" data-do="threadOpen" data-id="${deckName}">크게 보기</button>` +
       `<button class="ghost mini" data-do="zoomBack" data-id="${escape(code)}" title="스포일러 주의">뒷면 공개</button>` +
       `<button class="ghost mini" data-do="retreat" data-id="${deckName}"${deck.at ? '' : ' disabled'}>이전 장</button>` +
-      `<button class="ghost mini" data-do="advance" data-id="${deckName}"${last ? ' disabled' : ''}>다음 장</button></div></div></div>`
+      `<button class="ghost mini" data-do="advance" data-id="${deckName}"${last ? ' disabled' : ''}>다음 장</button></div>` +
+      (deckName === 'agenda' ? agendaSideHtml(table) : '') +
+      `</div></div>`
     );
+  }
+
+  /* 12-14 망령 「계속 할거 해」: 주요사건 옆에 놓인 재앙(시끄러운 군중 · 어둠 속 속삭임 …) — 작게 늘어놓고, 누르면 그 카드 창(버리기 · 위협 영역으로). */
+  function agendaSideHtml(table) {
+    const items = table.agendaSide || [];
+    if (!items.length) {
+      return '';
+    }
+    const cards = items.map((item) => cardHtml(item.code, { action: 'sideOpen', id: item.uid }));
+    return `<div class="agendaside"><small>주요사건 옆</small>${cards.join('')}</div>`;
   }
 
   function phaseHtml(table) {
@@ -494,10 +506,14 @@ MKH.tableview = (function () {
   /* 12-09 23:00 망령 「폭로 … 작업해보고」: 폭로가 연 판정(「실패하면 …」)은 카드가 말한 것을 한 단추로 받는다. 받으면 흐려진다. */
   function failEffectsButton(table, short) {
     const test = table.test;
-    if (!test.onFail || !test.onFail.length) {
+    const toThreat = test.onFailThreat ? ['위협 영역에'] : [];
+    if (!(test.onFail || []).length && !toThreat.length) {
       return '';
     }
-    const words = test.onFail.map((rule) => (rule.take === 'damage' ? '피해 ' : '공포 ') + (rule.short ? short : rule.count)).join(' · ');
+    const words = (test.onFail || [])
+      .map((rule) => (rule.take === 'damage' ? '피해 ' : '공포 ') + (rule.short ? short : rule.count))
+      .concat(toThreat)
+      .join(' · ');
     const label = escape(cardOf(test.source).name) + ' — ' + words + (test.failTaken ? ' 받음' : ' 받기');
     return `<button data-do="outcome" data-id="failEffects"${test.failTaken ? ' disabled' : ''}>${label}</button>`;
   }

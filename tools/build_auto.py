@@ -439,6 +439,8 @@ REVEAL_SENTENCES = (
     (re.compile(r'^Place (\d) doom on the current agenda\.$'), lambda found: ['파멸 +' + found.group(1)]),
     (re.compile(r'^This effect can cause the current agenda to advance\.$'), lambda found: []),
     (re.compile(r'^(?:Put .+ into play in|Add .+ to) your threat area\.$'), lambda found: ['위협 영역에']),
+    (re.compile(r'^Put THIS into play next to the agenda deck\.$'), lambda found: ['주요사건 옆에']),
+    (re.compile(r'^If you fail, (?:put THIS into play in|add THIS to) your threat area\.$'), lambda found: ['실패하면 위협 영역에']),
     (re.compile(r'^Attach (?:THIS )?to your location\.$'), lambda found: ['장소에 붙이기']),
     (re.compile(r'^Discard the top (\d+) cards? of your deck\.$'), lambda found: ['덱 버리기 ' + found.group(1)]),
     (re.compile(r'^Secretly add .+ to your hand\.$'), lambda found: ['손에 넣기']),
@@ -847,7 +849,8 @@ FORCED_WHEN = {
     'After attached location is successfully investigated': '조사 성공 뒤',
 }
 FORCED_SENTENCES = (
-    (re.compile(r'^Discard THIS\.$'), lambda found: ['이 카드 버리기']),
+    (re.compile(r'^Discard THIS(?: from play)?\.$'), lambda found: ['이 카드 버리기']),
+    (re.compile(r'^Discard 1 copy of THIS from play\. \(Max once per round\.\)$'), lambda found: ['한 장만 버리기']),
     (re.compile(r'^Test \[(\w+)\] \((\d+)\)\.$'), lambda found: ['판정 ' + SKILL_WORDS[found.group(1)] + ' ' + found.group(2)]),
     (re.compile(r'^If you succeed, discard THIS\.$'), lambda found: ['성공하면 이 카드 버리기']),
     (re.compile(r'^If you fail, take (\d) (damage|horror)\.$'), lambda found: ['실패하면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),

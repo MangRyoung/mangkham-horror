@@ -1359,8 +1359,13 @@ MKH.tablestate = (function () {
     shownTo(table, item.shown, 'place', seat.at);
   }
 
-  /* 이 카드 버리기: 장소에 부착된 카드(item.place)면 그 장소에서 떼어, 플레이 · 위협 영역의 카드면 그 영역에서 버린 더미로. */
+  /* 이 카드 버리기: 주요사건 옆의 카드(item.side)면 조우 버린 더미로, 장소에 부착된 카드(item.place)면 그 장소에서 떼어,
+     플레이 · 위협 영역의 카드면 그 영역에서 버린 더미로. */
   function effectDiscardSelf(table, seat, item) {
+    if (item.side) {
+      leaveAgendaSide(table, item.uid, '');
+      return;
+    }
     const place = item.place && placeOf(table, item.place);
     if (place) {
       const index = (place.attach || []).findIndex((entry) => (entry.code || entry) === item.code);
@@ -1373,6 +1378,39 @@ MKH.tablestate = (function () {
     table.bag.push(...(item.sealed || []));
     discardPileOf(table, seat, item.code).push(item.code);
     moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 버렸어요.', item.code, { seat });
+  }
+
+  /* 라운드에 한 번, 같은 카드 가운데 한 장만 버린다(구문 「한 장만 버리기」 — 깊은 어둠 · 다락방의 비밀 등). 라운드 끝(roundEndForced)이 table.roundOnce 를 둔다. */
+  function effectDiscardOneCopy(table, seat, item) {
+    const done = table.roundOnce || [];
+    if (!done.includes(item.code)) {
+      done.push(item.code);
+      effectDiscardSelf(table, seat, item);
+    }
+  }
+
+  /* 주요사건 옆 자리의 카드 한 장을 조우 버린 더미(seatId 가 빈 글) 또는 그 조사자의 위협 영역으로. 12-14 망령 「손으로 할 수도 있어야」: 탁자 창에서도 같은 길. */
+  function leaveAgendaSide(table, uid, seatId) {
+    const index = (table.agendaSide || []).findIndex((item) => item.uid === uid);
+    if (index < 0) {
+      return;
+    }
+    const [item] = table.agendaSide.splice(index, 1);
+    const seat = table.seats[seatId];
+    if (seat) {
+      seat.threat.push({ uid: nextUid(table), code: item.code, exhausted: false, tokens: 0 });
+      moveLog(table, seat.name + ': 주요사건 옆의 「' + nameOf(item.code) + '」을(를) 위협 영역에 놓았어요.', item.code, { seat });
+    } else {
+      table.enc.discard.push(item.code);
+      moveLog(table, '주요사건 옆의 「' + nameOf(item.code) + '」을(를) 버렸어요.', item.code);
+    }
+  }
+
+  /* 판정에 실패하면 이 카드를 위협 영역에(구문 「실패하면 위협 영역에」) — 「실패 효과 받기」 때(takeFailEffects). 공개한 줄의 카드만. */
+  function effectFailThreat(table, seat, item) {
+    if (table.test && item.shown !== undefined) {
+      table.test.onFailThreat = { code: item.code, seat: seat.id };
+    }
   }
 
   /* 판정에 성공하면 이 카드를 버린다(구문 「성공하면 이 카드 버리기」) — 판정을 끝낼 때(endTest → discardOnSuccess). */
@@ -1460,6 +1498,9 @@ MKH.tablestate = (function () {
     attachHere: effectAttachHere,
     discardSelf: effectDiscardSelf,
     successDiscard: effectSuccessDiscard,
+    discardOneCopy: effectDiscardOneCopy,
+    toAgendaSide: (table, seat, item) => item.shown !== undefined && shownTo(table, item.shown, 'agendaSide'),
+    failThreat: effectFailThreat,
     hitAttachedPlace: effectHitAttachedPlace,
     bagAdd: effectBagAdd,
     sealOne: (table, seat, item, effect) => sealIfPossible(table, item, effect.token),
@@ -1647,7 +1688,17 @@ MKH.tablestate = (function () {
       seat[rule.take] += count;
       log(table, seat.name + ': 「' + nameOf(test.source) + '」 — 판정에 실패해 ' + TAKE_WORDS[rule.take] + ' ' + count + '.');
     });
+    failToThreat(table);
     test.failTaken = true;
+  }
+
+  /* 「실패하면 위협 영역에」: 공개한 줄에 그 카드가 아직 있으면 판정한 조사자의 위협 영역으로(손으로 옮겼으면 그대로). */
+  function failToThreat(table) {
+    const rule = table.test.onFailThreat;
+    const index = rule ? shownList(table).findIndex((item) => item.code === rule.code && item.seat === rule.seat) : -1;
+    if (index >= 0) {
+      shownTo(table, index, 'threat', rule.seat);
+    }
   }
 
   /* 12-10 00:58 망령 「자산이 대신 받는 피해 나누기」: 체력 · 정신력이 있는 자산(조력자 · 방호구)이 조사자의 피해 · 공포를 대신 받는다.
@@ -2142,6 +2193,9 @@ MKH.tablestate = (function () {
         const place = placeOf(table, id);
         place.attach = (place.attach || []).concat(item.code);
         moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', item.code, { place });
+      } else if (where === 'agendaSide') {
+        table.agendaSide = (table.agendaSide || []).concat({ uid: nextUid(table), code: item.code });
+        moveLog(table, '「' + nameOf(item.code) + '」을(를) 주요사건 옆에 놓았어요.', item.code);
       } else if (where === 'hand') {
         table.seats[id].hand.push(item.code);
         moveLog(table, table.seats[id].name + ': 「' + nameOf(item.code) + '」을(를) 손에 받았어요.', item.code, { seat: table.seats[id] });
@@ -3154,6 +3208,10 @@ MKH.tablestate = (function () {
   function runForced(table, seat, item, when) {
     MKH.auto.forced(item.code, when).forEach((effects) => {
       const opensTest = effects.some((effect) => effect.op === 'test');
+      const alreadyOnce = effects.every((effect) => effect.op === 'discardOneCopy') && (table.roundOnce || []).includes(item.code);
+      if (alreadyOnce) {
+        return;
+      }
       if (effects.some((effect) => effect.op === 'unknown') || (opensTest && (table.test || !seat))) {
         log(table, '알림 — 「' + nameOf(item.code) + '」의 강제 효과(' + when + ')를 손으로 해 주세요(카드를 눌러 글을 봐요).');
         return;
@@ -3179,10 +3237,13 @@ MKH.tablestate = (function () {
     if (!autoOn(table)) {
       return;
     }
+    table.roundOnce = [];
     seatList(table).forEach((seat) => seat.play.concat(seat.threat).forEach((item) => runForced(table, seat, item, '라운드 끝')));
     table.places.forEach((place) =>
       (place.attach || []).slice().forEach((entry) => runForced(table, null, { code: entry.code || entry, place: place.uid }, '라운드 끝')),
     );
+    (table.agendaSide || []).slice().forEach((item) => runForced(table, null, { code: item.code, uid: item.uid, side: true }, '라운드 끝'));
+    delete table.roundOnce;
   }
 
   function endTurn(table, seat) {
@@ -3217,6 +3278,7 @@ MKH.tablestate = (function () {
     turnActions,
     attachToPlace,
     moveAttached,
+    leaveAgendaSide,
     takeMoves,
     takeAttached,
     retreat,

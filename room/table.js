@@ -339,6 +339,25 @@ MKH.table = (function () {
     });
   }
 
+  /* 주요사건 옆에 놓인 카드를 눌렀을 때: 조우 버린 더미로 · 조사자의 위협 영역으로 · 크게 보기(12-14 — 탁자가 대신 버리지 못한 것도 손으로). */
+  function openAgendaSide(uid) {
+    const item = (table().agendaSide || []).find((entry) => entry.uid === uid);
+    if (!item) {
+      return;
+    }
+    ui.focus = { reopen: () => openAgendaSide(uid), side: uid };
+    openDialog('sheet', {
+      title: cardOf(item.code).name,
+      code: item.code,
+      note: '주요사건 옆에 놓인 카드. 라운드 끝에 버리는 카드는 탁자가 버려요(자동 처리가 켜져 있을 때).',
+      primary: [['sideDiscard', '조우 버린 더미로', { primary: true }]],
+      secondary: rules()
+        .seatList(table())
+        .map((seat) => ['sideThreat', seat.name + '의 위협 영역으로', { id: seat.id }])
+        .concat([['zoom', '크게 보기', { id: item.code }]]),
+    });
+  }
+
   function openPlace(uid) {
     const place = rules().placeOf(table(), uid);
     const card = cardOf(place.code);
@@ -913,12 +932,13 @@ MKH.table = (function () {
       seat && cardOf(item.code).type_code === 'treachery' ? [['shownThreat', seat.name + '의 위협 영역에 놓기', { primary: true }]] : [];
     const reveal =
       seat && MKH.auto.reveal(item.code).length ? [['shownReveal', item.revealed ? '폭로 다시 처리' : '폭로 처리', { primary: !item.revealed }]] : [];
+    const toSide = cardOf(item.code).type_code === 'treachery' ? [['shownAgendaSide', '주요사건 옆에 놓기']] : [];
     ui.focus = { index };
     openDialog('sheet', {
       title: cardOf(item.code).name,
       code: item.code,
       primary: reveal.concat(toThreat),
-      secondary: [['zoom', '크게 보기', { id: item.code }]],
+      secondary: toSide.concat([['zoom', '크게 보기', { id: item.code }]]),
     });
   }
 
@@ -1172,6 +1192,10 @@ MKH.table = (function () {
     shownCard: (data) => openShownCard(Number(data.id)),
     shownClear: () => change((next) => rules().dismissShown(next, -1)),
     shownThreat: () => change((next) => rules().shownToThreat(next, ui.focus.index)),
+    shownAgendaSide: () => change((next) => rules().shownTo(next, ui.focus.index, 'agendaSide')),
+    sideOpen: (data) => openAgendaSide(data.id),
+    sideDiscard: () => change((next) => rules().leaveAgendaSide(next, ui.focus.side, '')),
+    sideThreat: (data) => change((next) => rules().leaveAgendaSide(next, ui.focus.side, data.id)),
     shownReveal: () => {
       change((next) => rules().revealShown(next, ui.focus.index));
       dialogs().close();
