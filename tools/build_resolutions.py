@@ -225,7 +225,8 @@ def scenario_resolutions(scenario, words, entries):
 # 「질문」 줄과 답에 따른 「알림」 줄로 옮긴다(tools/setup_questions.json — build_auto.py 가 질문 줄이 하나도 없는 시나리오에만 얹는다).
 # 탁자는 그 일을 대신 하지 않는다 — 펴고 나면 기록에 「알림 — …」으로 뜨고 사람이 한다. 이야기 글(story)은 옮기지 않는다.
 ASK_KEY = '준비{}'
-SETUP_QUESTION = '질문 {}: {} = ' + YES + '|' + NO
+# 답은 「아니요」가 먼저다 — 펴기 창은 첫 답을 골라 둔 채 열리는데, 기록지 없이 한 판만 할 때는 적힌 것이 없는 쪽이 맞다.
+SETUP_QUESTION = '질문 {}: {} = ' + NO + '|' + YES
 SETUP_NOTICE = '[{}={}] 알림: {}'
 LOG_ASK = '기록지 — 「{}」(이)라고 적혀 있나요?'
 MARKS = ((re.compile(r'<[^>]+>'), ''), (re.compile(r'\[\[([^\]]+)\]\]'), r'\1'), (re.compile(r'\[per_investigator\]'), '(조사자당)'), (re.compile(r'\s*=\s*'), ' — '), (re.compile(r'\s+'), ' '))
