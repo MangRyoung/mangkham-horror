@@ -107,8 +107,6 @@ MKH.cardart = (function () {
     ['HeartAlt', '♡′'],
   ];
   const MAX_LINKS = 6;
-  /* 효과 글 네모(body)에서 읽을거리가 효과 글보다 먼저 오는 틀(주요사건 · 주요목적 앞면). */
-  const FLAVOR_FIRST = ['agenda', 'act'];
   /* 틀의 종류 이름표 글: 주요사건 · 주요목적은 「주요사건 1a」처럼 단계와 같이 적는다. */
   const KIND_WORDS = { agenda: '주요사건', act: '주요목적' };
   /* 글자로 그리는 수치: 틀 자료의 numbers 열쇠 = 카드의 칸 이름. 없으면 「–」, −2 는 「X」. */
@@ -459,7 +457,7 @@ MKH.cardart = (function () {
   const centered = (spot) => spot && Object.assign({}, spot, { align: 'center' });
   const flavorMarkup = (card) => (card.flavor ? '<i>' + card.flavor.replace(/\n/g, '</i>\n<i>') + '</i>' : '');
 
-  /* 효과 글과 읽을거리를 body 네모에: 보통은 효과 글 위 · 읽을거리 맨 아래, FLAVOR_FIRST 틀은 읽을거리 위 · 효과 글 바로 아래. 넘치면 글자를 줄인다. */
+  /* 효과 글과 읽을거리를 body 네모에: 보통은 효과 글 위 · 읽을거리 맨 아래, flavorFirst 틀(표 STYLE)은 읽을거리 위 · 효과 글 바로 아래. 넘치면 글자를 줄인다. */
   function drawBox(context, card, body, flavorFirst) {
     const [left, top, right, bottom] = body.box;
     const width = right - left;
