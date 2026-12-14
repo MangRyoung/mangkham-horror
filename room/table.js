@@ -1029,6 +1029,23 @@ MKH.table = (function () {
     });
   }
 
+  /* 12-14 뒷면 맡기기(구문 「넘기면 맡기기: …」): 방금 넘긴 카드가 따로 둔 카드를 누구에게 맡기라고 하면 그 「누구에게 줄까요?」 창을 연다.
+     안 고르고 닫아도 된다 — 따로 둔 카드에서 그 카드를 눌러 언제든 준다. 뒷면 고르기가 같이 걸려 있으면 그 창이 먼저다. */
+  function offerGive(flipped) {
+    const current = table();
+    /* 마지막 장이라 안 넘어갔으면(그 카드가 아직 맨 위) 묻지 않는다. */
+    const moved = ![current.agenda, current.act].some((deck) => deck.codes[deck.at] === flipped);
+    const index = moved
+      ? MKH.auto
+          .flipGives(flipped)
+          .map((card) => current.aside.indexOf(card))
+          .find((at) => at >= 0)
+      : undefined;
+    if (index !== undefined && !current.flipChoice) {
+      pickAside(index);
+    }
+  }
+
   function flipLine(next, optionIndex) {
     const code = next.flipChoice;
     return rules().chooseFlip(next, optionIndex) ? says().line('선택', (next.choices || []).slice(-1)[0] || cardOf(code).name) : '';
@@ -1312,7 +1329,9 @@ MKH.table = (function () {
     },
     threadOpen: (data) => openThread(data.id),
     advance: (data) => {
+      const flipped = table()[data.id].codes[table()[data.id].at];
       change((next) => rules().advance(next, data.id));
+      offerGive(flipped);
       offerFlip();
     },
     flipOpen: (data) => {

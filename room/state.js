@@ -2846,6 +2846,10 @@ MKH.tablestate = (function () {
      탁자는 고르지 않는다 — 누른 선택지를 기록하고(table.choices — 끝내기 창의 메모로), 결말로 가는 선택지는 결말을 적어 두고(table.resolution),
      읽힌 일(모두 · 대표 조사자가 피해 · 공포)만 한다. 「손으로」 선택지는 기록만. 한 카드는 한 번만 고른다(table.flipChosen). */
   function askFlip(table, code) {
+    MKH.auto
+      .flipGives(code)
+      .filter((card) => table.aside.includes(card))
+      .forEach((card) => log(table, '알림 — 「' + nameOf(code) + '」 뒷면: 따로 둔 「' + nameOf(card) + '」을(를) 맡을 조사자를 골라 주세요.'));
     if (MKH.auto.flipChoices(code).length && !(table.flipChosen || []).includes(code)) {
       table.flipChoice = code;
       log(table, '알림 — 「' + nameOf(code) + '」 뒷면에서 하나를 골라 주세요(주요사건 · 주요목적 칸의 「뒷면 고르기」).');

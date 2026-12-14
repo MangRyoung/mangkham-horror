@@ -232,13 +232,29 @@ LOG_ASK = '기록지 — 「{}」(이)라고 적혀 있나요?'
 MARKS = ((re.compile(r'<[^>]+>'), ''), (re.compile(r'\[\[([^\]]+)\]\]'), r'\1'), (re.compile(r'\[per_investigator\]'), '(조사자당)'), (re.compile(r'\s*=\s*'), ' — '), (re.compile(r'\s+'), ' '))
 
 
+# 답에 따른 할 일 가운데 꼴이 정해진 한 문장은 알림 대신 세팅 일로 싣는다(탁자가 한다) — 첫 주요사건에 파멸 놓기 · 모두의 시작 장소.
+SETUP_DOOM = re.compile(r'^(?:Add|Place) (\d+) doom (?:to|on) agenda 1a\.$')
+SETUP_BEGINS = re.compile(r'^Each investigator begins play (?:at|in) (?:the )?([^.(<]+?)\.$')
+SETUP_STEP = '[{}={}] 세팅: {}'
+
+
+def setup_step(text, places):
+    """영어 글 한 문장 → 세팅 일(못 읽으면 빈 글)."""
+    doom = SETUP_DOOM.match(text or '')
+    begins = SETUP_BEGINS.match(text or '')
+    if doom:
+        return '주요사건 파멸 +' + doom.group(1)
+    place = places.get(begins.group(1).lower().replace('’', "'")) if begins else None
+    return '조사자 이동 ' + place if place else ''
+
+
 def plain_words(text):
     for pattern, made in MARKS:
         text = pattern.sub(made, text)
     return text.strip()
 
 
-def setup_questions(scenario, words, entries):
+def setup_questions(scenario, words, entries, places):
     by_id = {step.get('id'): step for step in scenario['steps']}
     asked = {}
     for step_id in scenario.get('setup') or []:
@@ -251,14 +267,28 @@ def setup_questions(scenario, words, entries):
             continue
         for option in options:
             does = [by_id.get(inner) or {} for inner in option.get('steps') or [] if isinstance(inner, str)]
-            texts = [plain_words(korean(inner.get('text'), words)) for inner in does if not inner.get('type')]
-            asked.setdefault(question, []).extend((YES if option['boolCondition'] else NO, text) for text in texts if text)
+            answer = YES if option['boolCondition'] else NO
+            for inner in does:
+                step = setup_step(inner.get('text'), places)
+                text = plain_words(korean(inner.get('text'), words))
+                if not inner.get('type') and (step or text):
+                    asked.setdefault(question, []).append((answer, step, text))
     lines = []
     for index, (question, notices) in enumerate((question, notices) for question, notices in asked.items() if notices):
         key = ASK_KEY.format(index + 1)
         lines.append(SETUP_QUESTION.format(key, question))
-        lines += [SETUP_NOTICE.format(key, answer, text) for answer, text in notices]
+        lines += [SETUP_STEP.format(key, answer, step) if step else SETUP_NOTICE.format(key, answer, text) for answer, step, text in notices]
     return lines
+
+
+def place_names(cards, encounter):
+    """그 시나리오 세트의 장소 이름(영어, the 뗀 소문자) → 번호. 같은 이름이 둘이면 뺀다."""
+    names = {}
+    for card in cards:
+        if card.get('type_code') == 'location' and card.get('encounter_code') == encounter:
+            name = re.sub(r'^the ', '', (card.get('name_en') or '').lower())
+            names[name] = None if name in names else card['code']
+    return {name: code for name, code in names.items() if code}
 
 
 def main():
@@ -287,7 +317,7 @@ def main():
             together = [load(other) for other in sorted(glob.glob(os.path.join(source, folder, '*.json')))]
             campaign_entries[folder] = log_entries(together, words)
         made = scenario_resolutions(scenario, words, campaign_entries[folder])
-        asked = setup_questions(scenario, words, campaign_entries[folder])
+        asked = setup_questions(scenario, words, campaign_entries[folder], place_names(cards, key))
         for reference in references[key] if asked else []:
             questions[reference] = asked
         if any(resolution['lines'] for resolution in made):

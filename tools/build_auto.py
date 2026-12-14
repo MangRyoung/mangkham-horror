@@ -858,6 +858,21 @@ def flip_choice_lines(card):
     return [FLIP_CHOICE_HEAD + ' | '.join(flip_option(option) for option in options)] if len(options) > 1 else []
 
 
+# 12-14 망령 「할 수 있는거 전부 다 해」: 뒷면의 「Choose an investigator to take control of the set-aside X asset.」 → 「넘기면 맡기기: <카드>」.
+# 그 문장만 읽는다(뒷면의 다른 일은 건드리지 않는다) — 탁자는 넘길 때 「누구에게 줄까요?」 창만 연다.
+FLIP_GIVE = re.compile(r'[Cc]hoose an investigator to take control of the set-aside (.+?) (?:story )?asset\.')
+FLIP_GIVE_HEAD = '넘기면 맡기기: '
+
+
+def flip_give_lines(card):
+    if card.get('type_code') not in ('agenda', 'act'):
+        return []
+    text = card.get('back_text_en') or card.get('back_text') or ''
+    names = pack_names(card.get('pack_code'))
+    found = [names.get(('asset', name.lower())) for name in FLIP_GIVE.findall('' if HANGUL.search(text) else text)]
+    return [FLIP_GIVE_HEAD + code for code in found if code]
+
+
 def lines_from_text(card):
     text = english_text(card)
     out, conditional = [], False
@@ -886,6 +901,7 @@ def lines_from_text(card):
         conditional = conditional or loose
     out += flip_lines(card)
     out += flip_choice_lines(card)
+    out += flip_give_lines(card)
     if card.get('type_code') == 'treachery':
         reveal = reveal_line(own_name(card, text))
         if reveal:
@@ -899,7 +915,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·

@@ -287,6 +287,13 @@ MKH.auto = (function () {
     ],
     /* 12-14 망령 「시나리오마다 있는 선택지들은 자동화 다 되있어?」 → 「할거 계속 해」: 주요사건 · 주요목적 뒷면의 「하나를 고른다」 — 선택지를 ` | ` 로.
        「결말 R1」 · 「모두: 피해 +1」 · 「대표: 공포 +2」 · 「손으로」. 단추의 글은 카드 뒷면 글의 선택지 줄(room/state.js flipLabels). 탁자가 대신 고르지 않는다. */
+    /* 12-14 망령 「할 수 있는거 전부 다 해」: 뒷면의 「조사자 하나를 골라 따로 둔 ○○을 조종한다」 — 넘기면 탁자가 「누구에게 줄까요?」 창을 연다(고르는 것은 사람). */
+    [
+      /^넘기면 맡기기: (\S+)$/,
+      'flipGive',
+      (found) => ({ codes: found[1].split('|') }),
+      ['주요사건 · 목적 뒷면 — 따로 둔 카드를 맡길 조사자 고르기', '넘기면 맡기기: <카드>'],
+    ],
     [
       /^넘기면 고르기: (.+)$/,
       'flipChoice',
@@ -607,6 +614,7 @@ MKH.auto = (function () {
     'reveal',
     'revealChoice',
     'flipChoice',
+    'flipGive',
     'keyword',
     'spawn',
     'spawnTrait',
@@ -636,6 +644,7 @@ MKH.auto = (function () {
     reveal: '폭로',
     revealChoice: '폭로 — 하나 고르기',
     flipChoice: '뒷면 — 하나 고르기',
+    flipGive: '뒷면 — 맡길 조사자 고르기',
     keyword: '키워드',
     spawn: '출현 장소',
     spawnTrait: '출현 장소(특성)',
@@ -789,6 +798,11 @@ MKH.auto = (function () {
   function revealChoices(code) {
     const [line] = effects('cards', code, 'revealChoice');
     return line ? line.options : [];
+  }
+
+  /* 뒷면이 조사자에게 맡기라는 따로 둔 카드들(구문 「넘기면 맡기기: …」). */
+  function flipGives(code) {
+    return effects('cards', code, 'flipGive').flatMap((line) => line.codes);
   }
 
   /* 폭로가 연 판정에 실패했을 때 고르는 것(구문 「폭로: …; 실패하면 고르기: …」) — { each, options }. 없으면 null. */
@@ -956,6 +970,7 @@ MKH.auto = (function () {
     reveal,
     revealChoices,
     flipChoices,
+    flipGives,
     failChoice,
     tokenFails,
     hasKeyword,
