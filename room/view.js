@@ -514,9 +514,28 @@ MKH.tableview = (function () {
         `<button class="ghost" data-do="outcome" data-id="failHorror">공포 ${short} 받기</button>`;
     return (
       failEffectsButton(table, short) +
+      failChoiceHtml(table) +
       (striker ? `<button data-do="outcome" data-id="strikeBack">${escape(striker)} — 적의 공격 받기</button>` : '') +
       shortTakes
     );
+  }
+
+  /* 12-14 망령 「할 수 있는거 전부 다 해」: 폭로가 「실패하면 … 중 하나를 고른다」면 선택지마다 단추(모자란 만큼 고르는 카드는 남은 수를 적는다).
+     다 고르면 흐려진다. 못 읽은 선택지는 「다른 선택지 — 손으로」. */
+  function failChoiceHtml(table) {
+    const pending = table.test.failChoice;
+    const rule = pending ? MKH.auto.failChoice(pending.code) : null;
+    if (!rule) {
+      return '';
+    }
+    const left = rules().failChoiceLeft(table);
+    const buttons = rule.options
+      .map(
+        (option, at) =>
+          `<button data-do="failChoose" data-id="${at}"${left ? '' : ' disabled'}>${escape(option.manual ? '다른 선택지 — 손으로' : option.text)}</button>`,
+      )
+      .join('');
+    return `<span class="hint">${escape(cardOf(pending.code).name)} — ${left ? '하나 고르기' + (rule.each ? ' (남은 ' + left + '번)' : '') : '다 골랐어요'}</span>${buttons}`;
   }
 
   /* 12-09 23:00 망령 「폭로 … 작업해보고」: 폭로가 연 판정(「실패하면 …」)은 카드가 말한 것을 한 단추로 받는다. 받으면 흐려진다. */

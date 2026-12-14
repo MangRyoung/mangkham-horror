@@ -85,6 +85,15 @@ MKH.auto = (function () {
       (found) => ({ take: TAKE_KEYS[found[1]], count: Number(found[2]) }),
       ['판정에 실패하면 받기', '실패하면 피해 +1'],
     ],
+    /* 12-14 망령 「할 수 있는거 전부 다 해」(판정 뒤에 고르는 폭로): 「실패하면, A 또는 B 를 고른다」 · 「실패한 만큼, A 또는 B 를 고른다」 —
+       선택지는 ` | ` 로, 한 선택지 안의 일은 ` 그리고 ` 로 잇는다. 판정 띠에 선택지 단추가 뜨고(모자란 만큼이면 그 수만큼 누른다) 탁자가 대신 고르지 않는다. */
+    [
+      /^실패하면 (모자란 만큼 )?고르기: (.+)$/,
+      'failChoose',
+      (found) => ({ each: Boolean(found[1]), options: found[2].split(' | ').map((text) => failOption(text)) }),
+      ['판정에 실패하면 하나 고르기', '실패하면 모자란 만큼 고르기: 행동 -1 | 공포 +1'],
+    ],
+    [/^단서 놓기 (\d+)$/, 'dropClues', (found) => ({ count: Number(found[1]) }), ['가진 단서를 지금 장소에 놓기', '단서 놓기 1']],
     [/^위협 영역에$/, 'toThreat', () => ({}), ['이 카드를 위협 영역에', '위협 영역에']],
     /* 12-14 망령 「계속 할거 해」: 「주요사건 덱 옆에 놓는다」 재앙(시끄러운 군중 · 어둠 속 속삭임 등 20장) — 탁자의 주요사건 옆 자리(table.agendaSide)로. */
     [/^주요사건 옆에$/, 'toAgendaSide', () => ({}), ['이 카드를 주요사건 옆에', '주요사건 옆에']],
@@ -202,6 +211,11 @@ MKH.auto = (function () {
     const resolution = OPTION_RESOLUTION.exec(text);
     const does = text.slice(all ? OPTION_ALL.length : lead ? OPTION_LEAD.length : 0);
     return { text, manual, all, lead, resolution: resolution ? Number(resolution[1]) : 0, effects: manual || resolution ? [] : parseEffects(does) };
+  }
+
+  /* 「실패하면 고르기」의 선택지 하나: 보이는 글은 적힌 그대로, 일은 ` 그리고 ` 로 나눠 읽는다. */
+  function failOption(text) {
+    return Object.assign(parseOption(text.split(' 그리고 ').join('; ')), { text });
   }
 
   function parseEffects(text) {
@@ -777,6 +791,11 @@ MKH.auto = (function () {
     return line ? line.options : [];
   }
 
+  /* 폭로가 연 판정에 실패했을 때 고르는 것(구문 「폭로: …; 실패하면 고르기: …」) — { each, options }. 없으면 null. */
+  function failChoice(code) {
+    return reveal(code).find((effect) => effect.op === 'failChoose') || null;
+  }
+
   /* 주요사건 · 주요목적 뒷면의 선택지들(구문 「넘기면 고르기: …」). 없으면 빈 배열. */
   function flipChoices(code) {
     const [line] = effects('cards', code, 'flipChoice');
@@ -937,6 +956,7 @@ MKH.auto = (function () {
     reveal,
     revealChoices,
     flipChoices,
+    failChoice,
     tokenFails,
     hasKeyword,
     spawnPlace,

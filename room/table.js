@@ -1536,6 +1536,7 @@ MKH.table = (function () {
         }
       }),
     testEnd: () => change((next) => rules().endTest(next)),
+    failChoose: (data) => change((next) => rules().chooseFail(next, Number(data.id))),
     handCard: (data) => pressHandCard(Number(data.id)),
     handPlay: (data) => changeSeat((seat, next) => playCard(next, seat, Number(data.by))),
     handAct: (data) => pressHandAct(Number(data.by)),

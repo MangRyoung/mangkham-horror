@@ -1352,6 +1352,62 @@ MKH.tablestate = (function () {
     }
   }
 
+  /* ── 판정에 실패하면 고르기(구문 「실패하면 (모자란 만큼 )고르기: A | B」) ──
+     12-14 망령 「할 수 있는거 전부 다 해」: 폭로가 연 판정에 그 카드를 걸어 두고(test.failChoice), 실패하면 판정 띠에 선택지 단추가 뜬다.
+     모자란 만큼 고르는 카드는 그 수만큼 누른다(남은 수 test.failChoice.left). 고르는 것은 사람이다. 낼 것이 모자란 선택지는 못 고른다. */
+  function effectFailChoose(table, seat, item) {
+    if (table.test) {
+      table.test.failChoice = { code: item.code };
+    }
+  }
+
+  /* 아직 골라야 하는 수: 처음에는 모자란 만큼(한 번만 고르는 카드는 1). 실패가 아니면 0. */
+  function failChoiceLeft(table) {
+    const pending = table.test && table.test.failChoice;
+    const rule = pending ? MKH.auto.failChoice(pending.code) : null;
+    const short = rule ? shortfall(table) : 0;
+    return rule && short ? (pending.left === undefined ? (rule.each ? short : 1) : pending.left) : 0;
+  }
+
+  const SPENDS = { clues: 'clues', resources: 'resources', actions: 'actions', dropClues: 'clues' };
+
+  function cannotPay(seat, option) {
+    return option.effects.some(
+      (effect) => SPENDS[effect.op] && seat[SPENDS[effect.op]] + (effect.op === 'dropClues' ? -effect.count : effect.by) < 0,
+    );
+  }
+
+  function chooseFail(table, optionIndex) {
+    const left = failChoiceLeft(table);
+    const seat = left ? table.seats[table.test.seat] : null;
+    const code = left ? table.test.failChoice.code : '';
+    const option = left ? MKH.auto.failChoice(code).options[optionIndex] : null;
+    if (!option || option.effects.some((effect) => effect.op === 'unknown')) {
+      return false;
+    }
+    if (cannotPay(seat, option)) {
+      log(table, seat.name + ': 「' + nameOf(code) + '」 — 낼 것이 모자라 그 선택지는 고를 수 없어요.');
+      return false;
+    }
+    table.test.failChoice.left = left - 1;
+    log(
+      table,
+      seat.name + ': 「' + nameOf(code) + '」 — ' + (option.manual ? '다른 선택지를 골랐어요(카드 글대로 손으로 해 주세요).' : option.text + '.'),
+    );
+    runEffects(table, seat, { code }, option.effects);
+    return true;
+  }
+
+  function effectDropClues(table, seat, item, effect) {
+    const place = placeOf(table, seat.at);
+    const dropped = place ? Math.min(effect.count, seat.clues) : 0;
+    if (dropped) {
+      seat.clues -= dropped;
+      place.clues += dropped;
+      log(table, seat.name + ': 단서 ' + dropped + '개를 「' + nameOf(place.code) + '」에 놓았어요.');
+    }
+  }
+
   /* 공개한 줄의 카드(item.shown — 폭로)면 줄에서 옮기고, 플레이 · 위협 영역의 카드면 그 자리에서 옮긴다. */
   function effectToThreat(table, seat, item) {
     if (item.shown !== undefined) {
@@ -1526,6 +1582,8 @@ MKH.tablestate = (function () {
     bagToTest: effectBagToTest,
     tokensToActions: effectTokensToActions,
     toggleUpkeepResource: effectToggleUpkeepResource,
+    failChoose: effectFailChoose,
+    dropClues: effectDropClues,
     clues: (table, seat, item, effect) => (seat.clues = Math.max(0, seat.clues + effect.by)),
     resources: (table, seat, item, effect) => (seat.resources = Math.max(0, seat.resources + effect.by)),
     actions: (table, seat, item, effect) => (seat.actions = Math.max(0, seat.actions + effect.by)),
@@ -3406,6 +3464,8 @@ MKH.tablestate = (function () {
   }
 
   return {
+    failChoiceLeft,
+    chooseFail,
     flipLabels,
     chooseFlip,
     openFlip,

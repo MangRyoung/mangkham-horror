@@ -445,6 +445,8 @@ REVEAL_SENTENCES = (
     (re.compile(r'^Discard the top (\d+) cards? of your deck\.$'), lambda found: ['덱 버리기 ' + found.group(1)]),
     (re.compile(r'^Secretly add .+ to your hand\.$'), lambda found: ['손에 넣기']),
     (re.compile(r'^(?:Limit 1 per (?:location|investigator)|Cannot be canceled)\.$'), lambda found: []),
+    (re.compile(r'^For each point you fail by, you must (?:either )?(?:\(choose one\):? ?|: ?)?(.+?),? or (.+)\.$', re.I), lambda found: fail_choice(found, True)),
+    (re.compile(r'^If you fail,? you must either (?:\(choose one\):? ?|: ?)?(.+?),? or (.+)\.$', re.I), lambda found: fail_choice(found, False)),
 )
 SENTENCE_END = re.compile(r'(?<=\.)\s+(?=[A-Z])')
 PARENS = re.compile(r' \([^)]*\)')
@@ -461,7 +463,10 @@ def read_sentences(parts, table):
         for pattern, build in table:
             found = pattern.match(part)
             if found:
-                out += build(found)
+                made = build(found)
+                if made is None:
+                    return None
+                out += made
                 break
         else:
             return None
@@ -946,6 +951,8 @@ OPTION_SENTENCES = (
     (re.compile(r'^draw (\d) cards? and place (\d) doom on the current agenda' + AGENDA_NOTE + r'$'),
      lambda found: ['카드 뽑기 ' + found.group(1), '파멸 +' + found.group(2)]),
     (re.compile(r'^discard the top (\d+) cards? of your deck$'), lambda found: ['덱 버리기 ' + found.group(1)]),
+    (re.compile(r'^lose (\d) clues?$'), lambda found: ['단서 -' + found.group(1)]),
+    (re.compile(r'^place (\d) of your clues on your location$'), lambda found: ['단서 놓기 ' + found.group(1)]),
 )
 EACH_OPTION = re.compile(r'^each investigator (takes|loses) (.+)$')
 
@@ -962,6 +969,15 @@ def option_line(text):
         if found:
             return ('모두: ' if each else '') + '; '.join(build(found))
     return '손으로'
+
+
+# 12-14 망령 「할 수 있는거 전부 다 해」: 폭로가 연 판정의 「실패하면(실패한 만큼) A 또는 B 를 고른다」 — 선택지 둘을 위 표로 읽어
+# 「실패하면 (모자란 만큼 )고르기: A | B」로. 둘 다 못 읽으면 만들지 않는다(None — 그 폭로 줄 전체를 안 만든다).
+def fail_choice(found, each):
+    made = [option_line(found.group(1)), option_line(found.group(2))]
+    if all(option == '손으로' for option in made):
+        return None
+    return ['실패하면 ' + ('모자란 만큼 ' if each else '') + '고르기: ' + ' | '.join(option.replace('; ', ' 그리고 ') for option in made)]
 
 
 def choice_options(lines):
