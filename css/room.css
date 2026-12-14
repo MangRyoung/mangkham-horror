@@ -3218,16 +3218,21 @@ img.gi {
 }
 /* 주요사건 옆에 놓인 재앙(room/view.js agendaSideHtml): 주요사건 칸 단추 줄 아래에 작게 늘어놓는다. */
 .agendaside {
-  --cw: 38px;
+  --cw: 34px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
   margin-top: 6px;
+  min-width: 0;
 }
 .agendaside small {
+  flex: none;
   color: var(--gold-dim);
-  margin-right: 2px;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+/* 여러 장이면 겹쳐 늘어선다(줄이 꺾여 주요사건 칸이 길어지지 않게). */
+.agendaside .tcard + .tcard {
+  margin-left: -12px;
 }
 .agendaside .pcname {
   display: none;
