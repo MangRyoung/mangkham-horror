@@ -228,7 +228,8 @@ MKH.campaign = (function () {
     return run.log[code];
   }
 
-  /* 진행에 관한 눌림이면 처리하고 true. code 는 지금 열린 시나리오. */
+  /* 진행에 관한 눌림이면 처리하고 true. code 는 지금 열린 시나리오.
+     12-14: 세션 노트 쪽 보관소는 늘 사본을 내주므로 고친 그 문서(run)를 올린다 — current() 를 다시 부르면 새 사본이라 고침이 사라졌다(주머니에 넣은 토큰이 빠짐). */
   function onClick(event, code) {
     const data = (event.target.closest('button') || { dataset: {} }).dataset;
     const run = current();
@@ -254,7 +255,7 @@ MKH.campaign = (function () {
     } else {
       return false;
     }
-    MKH.store.put('campaigns', current());
+    MKH.store.put('campaigns', run || current());
     return true;
   }
 
@@ -287,8 +288,9 @@ MKH.campaign = (function () {
       currentId = event.target.value;
       done();
     } else if (event.target.id === 'runSheet' && current()) {
-      current().sheet = event.target.value;
-      MKH.store.put('campaigns', current());
+      const run = current();
+      run.sheet = event.target.value;
+      MKH.store.put('campaigns', run);
       done();
     } else if (event.target.id === 'runFile' && event.target.files[0]) {
       importFile(event.target.files[0], done);
