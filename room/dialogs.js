@@ -326,7 +326,10 @@ MKH.roomdialogs = (function () {
     if (!found) {
       return '';
     }
-    const lines = found.lines.map((line) => `<li class="res-${line.kind}">${LINE_WORDS[line.kind](line)}</li>`).join('');
+    const lines = found.lines
+      .filter((line) => !line.said)
+      .map((line) => `<li class="res-${line.kind}">${LINE_WORDS[line.kind](line)}</li>`)
+      .join('');
     return (
       `<div class="resolution"><small>${escape(found.name)}에서 할 일</small>${lines ? `<ul>${lines}</ul>` : ''}` +
       (found.more ? `<p class="hint">${MORE_HINT}</p>` : '') +

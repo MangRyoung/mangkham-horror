@@ -23,6 +23,9 @@ HANGUL = re.compile('[가-힣]')
 RESOLUTION_ID = re.compile(r'^R(\d+)$')
 WHO = {'all': 'all', 'lead_investigator': 'lead'}
 TRAUMA_KEYS = ('physical', 'mental')
+# 앱 안에서만 뜻이 있는 물음(덱 고치기 화면 · 다른 캠페인에 알리기) — 할 일로 치지 않는다.
+QUIET_INPUTS = ('upgrade_decks', 'send_campaign_link')
+SAID_BY = ('card', 'bag', 'text')
 # 효과 종류 → 줄의 종류(글은 그 차례의 글을 쓴다). 표에 없는 효과(campaign_data 등 앱 안쪽 것)는 줄을 만들지 않는다.
 TEXT_KINDS = {'add_card': 'card', 'remove_card': 'card', 'add_weakness': 'card', 'replace_card': 'card', 'add_chaos_token': 'bag', 'remove_chaos_token': 'bag'}
 
@@ -83,7 +86,7 @@ def effect_lines(step, effect, words):
 def step_lines(step, words):
     """차례 하나 → 줄들과 「마저 봐야 하나」. 갈림 · 고르기는 글만(있으면) 싣고 more."""
     effects = (step.get('effects') or []) + ((step.get('input') or {}).get('effects') or [] if (step.get('input') or {}).get('type') == 'counter' else [])
-    if step.get('type') in ('story', 'border'):
+    if step.get('type') in ('story', 'border') or (step.get('input') or {}).get('type') in QUIET_INPUTS:
         return [], False
     if step.get('type') and not effects:
         return [], True
@@ -92,6 +95,9 @@ def step_lines(step, words):
         made, missed = effect_lines(step, effect, words)
         lines += [line for line in made if line not in lines]
         more = more or missed
+    # 그 차례의 글이 줄로 실렸으면 같은 차례의 「기록지」 줄은 그 글이 이미 말한다 — 화면에는 겹쳐 보이지 않게 표시해 둔다(said — 진행 기록에는 넣는다).
+    if any(line['kind'] in SAID_BY for line in lines):
+        lines = [dict(line, said=True) if line['kind'] == 'log' else line for line in lines]
     return lines, more
 
 
@@ -102,6 +108,7 @@ def resolution_name(resolution):
 
 def scenario_resolutions(scenario, words):
     by_id = {step.get('id'): step for step in scenario['steps']}
+    by_resolution = {resolution.get('id'): resolution for resolution in scenario.get('resolutions') or []}
     out = []
     for resolution in scenario.get('resolutions') or []:
         name = resolution_name(resolution)
@@ -109,9 +116,16 @@ def scenario_resolutions(scenario, words):
             continue
         lines, more = [], False
         waiting = list(resolution.get('steps') or [])
+        seen = {resolution['id']}
         while waiting:
             step = by_id.get(waiting.pop(0))
             if not step:
+                continue
+            # 「결말 1 로 간다」 차례: 그 결말의 차례를 이어서 한다(같은 결말로 돌아오지 않게 한 번만).
+            if step.get('type') == 'resolution':
+                if step.get('resolution') not in seen:
+                    seen.add(step.get('resolution'))
+                    waiting = list((by_resolution.get(step.get('resolution')) or {}).get('steps') or []) + waiting
                 continue
             made, missed = step_lines(step, words)
             lines += [line for line in made if line not in lines]
