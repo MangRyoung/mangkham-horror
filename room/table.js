@@ -952,6 +952,13 @@ MKH.table = (function () {
     return notes.length ? says().line('알림', notes.map((entry) => entry.replace(/^.*?알림 — /, '')).join(' / ')) : '';
   }
 
+  /* 고르는 폭로의 선택지 단추 하나. 단서를 내는 선택지인데 가진 단서가 모자라면 그렇다고 적고 흐리게(눌러도 못 고른다 — state.js chooseReveal). */
+  function choiceButton(option, at, seat) {
+    const short = option.effects.some((effect) => effect.op === 'clues' && seat.clues + effect.by < 0);
+    const label = option.manual ? '다른 선택지 — 손으로' : option.text + (short ? ' (단서가 모자라요)' : '');
+    return ['shownChoose', label, { id: String(at), primary: !option.manual && !short }];
+  }
+
   /* 공개한 조우 카드를 눌렀을 때: 크게 보기와, 재앙이면 뽑은 조사자의 위협 영역에 놓기. */
   function openShownCard(index) {
     const item = rules().shownList(table())[index];
@@ -962,12 +969,7 @@ MKH.table = (function () {
       seat && MKH.auto.reveal(item.code).length ? [['shownReveal', item.revealed ? '폭로 다시 처리' : '폭로 처리', { primary: !item.revealed }]] : [];
     const toSide = cardOf(item.code).type_code === 'treachery' ? [['shownAgendaSide', '주요사건 옆에 놓기']] : [];
     /* 12-14 망령 「계속 할거 해」: 고르는 폭로 — 선택지마다 단추(못 읽은 선택지는 「다른 선택지 — 손으로」). 고르는 것은 사람이다. */
-    const choices =
-      seat && !item.revealed
-        ? MKH.auto
-            .revealChoices(item.code)
-            .map((option, at) => ['shownChoose', option.manual ? '다른 선택지 — 손으로' : option.text, { id: String(at), primary: !option.manual }])
-        : [];
+    const choices = seat && !item.revealed ? MKH.auto.revealChoices(item.code).map((option, at) => choiceButton(option, at, seat)) : [];
     ui.focus = { index };
     openDialog('sheet', {
       title: cardOf(item.code).name,
