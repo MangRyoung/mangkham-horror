@@ -43,7 +43,9 @@ MKH.campaign = (function () {
   }
 
   function partyHtml(run) {
-    const sheets = MKH.store.list('sheets').filter((sheet) => sheet.investigator);
+    /* 12-14 (전부 검토 — PL 로 들어가 보기): PL 에게는 파티 칸에 제 시트만 보였다 — 다 같이 하는 게임이라 그 방의 시트를 모두 보인다(붙은 곳이 알려 주면). */
+    const all = MKH.store.partySheets ? MKH.store.partySheets() : MKH.store.list('sheets');
+    const sheets = all.filter((sheet) => sheet.investigator);
     /* 12-14 망령 「아컴호러 세션 노트 쪽도 한번 검토해보고」: 세션 노트 안에서는 「조사자」 탭이 아니라 「조사자 시트」 — 어디에 붙어도 맞는 말로 */
     if (!sheets.length) {
       return '<span class="hint">조사자 시트를 만들면 여기에서 파티에 넣을 수 있어요.</span>';

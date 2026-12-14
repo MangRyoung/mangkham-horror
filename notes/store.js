@@ -207,6 +207,11 @@ MKH.store = (function () {
     return notes().gm() || (Boolean(doc.seat) && doc.seat === notes().me());
   }
 
+  /* 진행의 파티 칸이 읽는 그 방의 모든 시트(고칠 수 없는 남의 시트도 — 이름과 조사자만 쓴다). */
+  function partySheets() {
+    return notes().list('pc').map(sheetOf);
+  }
+
   /* 파티 탭이 읽는 그 방의 모든 시트. 주인 칸에는 자리의 플레이어 이름을 넣는다. */
   function teamSheets() {
     const sheets = notes()
@@ -236,6 +241,7 @@ MKH.store = (function () {
     canCreate,
     canEdit,
     teamSheets,
+    partySheets,
     uploadImage,
     load: () => MKH.teamtr.load(),
     flush,
