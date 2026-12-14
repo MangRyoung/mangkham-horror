@@ -511,6 +511,12 @@ MKH.auto = (function () {
       (found) => ({ key: found[1], text: found[2], answers: found[3].split('|') }),
       ['펴기 전에 묻기', '질문 길: 어느 길로 왔나요? = 숲|강'],
     ],
+    [
+      /^기록 (\S+)=(.+?): (.+)$/,
+      'record',
+      (found) => ({ key: found[1], answer: found[2], text: found[3] }),
+      ['진행 기록(기록지)에 이 글이 적혀 있으면 그 답을 먼저 골라 둠', '기록 길=숲: 조사자들이 숲길로 들어섰다'],
+    ],
     [/^세팅: 장소 빼기 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropPlaces', count: Number(found[1]), codes: found[2].split('|') })],
     [
       /^세팅: 장소 밑에 조우 덱 (\d+)(?: \+ (\S+))? @ (\S+)$/,
@@ -897,6 +903,11 @@ MKH.auto = (function () {
     return effects('scen', referenceCode, 'ask');
   }
 
+  /* 12-14: 「기록 <키>=<답>: <기록지 글>」 — 끝낸 시나리오의 기록지 줄로 펴기 전 질문의 답을 먼저 골라 두는 데 쓴다(room/dialogs.js recordedAnswer). */
+  function records(referenceCode) {
+    return effects('scen', referenceCode, 'record');
+  }
+
   /* answers = { 질문: 고른 답 } — 안 고른 질문은 첫 답으로 친다. 조건이 붙은 줄은 답이 맞을 때만 남긴다. */
   function answered(referenceCode, answers) {
     const chosen = (key) => answers[key] || (questions(referenceCode).find((ask) => ask.key === key) || { answers: [] }).answers[0];
@@ -987,6 +998,7 @@ MKH.auto = (function () {
     bag,
     tokenModifier,
     questions,
+    records,
     setupSteps,
     sceneSteps,
     sceneButtons,

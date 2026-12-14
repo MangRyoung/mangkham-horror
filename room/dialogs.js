@@ -269,16 +269,18 @@ MKH.roomdialogs = (function () {
   }
 
   /* 12-14 망령 「아컴호러만 계속 해」: 「기록지 — 「…」(이)라고 적혀 있나요?」 물음은 고른 진행의 끝낸 시나리오 기록(log[시나리오].logged —
-     끝내기 창이 적어 둔 기록지 줄)에 그 글이 있으면 「예」를 먼저 골라 두고 그렇다고 알린다. 탁자가 정하지 않는다 — 누른 답이 늘 우선. */
+     끝내기 창이 적어 둔 기록지 줄)에 그 글이 있으면 「예」를, 손으로 적은 물음은 구문 「기록 <키>=<답>: <글>」로 이어 둔 답을 먼저 골라 두고 그렇다고 알린다. 탁자가 정하지 않는다 — 누른 답이 늘 우선. */
   const LOG_ASK = /기록지 — 「(.+)」\(이\)라고 적혀 있나요/;
   const YES = '예';
   const bareWords = (text) => String(text).replace(/[^0-9A-Za-z가-힣]/g, '');
 
   function recordedAnswer(ask) {
-    const found = LOG_ASK.exec(ask.text);
     const run = setupPick.run ? MKH.store.get('campaigns', setupPick.run) : null;
     const logged = Object.values((run && run.log) || {}).flatMap((entry) => entry.logged || []);
-    return found && ask.answers.includes(YES) && logged.some((text) => bareWords(text) === bareWords(found[1])) ? YES : '';
+    const has = (text) => logged.some((line) => bareWords(line) === bareWords(text));
+    const tied = MKH.auto.records(setupPick.ref).find((record) => record.key === ask.key && ask.answers.includes(record.answer) && has(record.text));
+    const found = LOG_ASK.exec(ask.text);
+    return tied ? tied.answer : found && ask.answers.includes(YES) && has(found[1]) ? YES : '';
   }
 
   /* 펴기에 넘길 답: 누른 답 → 진행 기록에서 읽은 답 → (없으면 구문 쪽에서 첫 답). */
