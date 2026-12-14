@@ -1079,6 +1079,22 @@ def merge_manual(out, again=False):
 MANUAL_ONLY = '--manual'
 
 
+# 12-14 망령 「할 거 계속 해」: 안내서에 늘 같은 시작 장소가 적힌 시나리오(tools/starts.json — build_starts.py 가 만든다)는 준비 끝에 조사자를 거기 놓는다.
+# 「조사자 이동」 줄이 이미 있는 시나리오(TTS 자료 · 손으로 적은 것 · 질문으로 갈리는 것)는 그대로 둔다.
+START_STEP = '세팅: 조사자 이동 '
+
+
+def merge_starts(out):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'starts.json')
+    added = 0
+    for reference, place in (load(path) if os.path.exists(path) else {}).items():
+        lines = out['scen'].setdefault(reference, [])
+        if not any('조사자 이동' in line for line in lines):
+            lines.append(START_STEP + place)
+            added += 1
+    print('시작 장소 줄', added)
+
+
 def main():
     target = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'auto.json')
     again = sys.argv[1] == MANUAL_ONLY
@@ -1088,6 +1104,7 @@ def main():
         sced, downloads = sys.argv[1], sys.argv[2]
         out = {'assets': build_assets(sced), 'cards': build_cards(sced), 'scen': build_scenarios(downloads)}
     merge_manual(out, again)
+    merge_starts(out)
     merge_text_lines(out)
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(out, handle, ensure_ascii=False, separators=(',', ':'))

@@ -37,10 +37,14 @@ MKH.roomscene = (function () {
     return scene.start.length + scene.aside.length + Object.keys(scene.enc).length > 0;
   }
 
+  /* 장소를 놓지 않는 세팅 일 — 이것뿐인 시나리오는 여전히 「배치는 손으로」(12-14: 시작 장소 줄만 얹힌 시나리오). */
+  const NOT_LAYOUT = ['notice', 'seatsTo'];
+
   /* 장소가 저절로 놓이는가: SCED 에 시작 자리가 있거나, 구문 DB 에 세팅 줄이 있다. 아니면 목록에 「(배치는 손으로)」. */
   function hasLayout(reference) {
     return (
-      ((MKH.data.sceneOf(reference.code) || {}).start || []).length > 0 || MKH.auto.setupSteps(reference.code).some((step) => step.op !== 'notice')
+      ((MKH.data.sceneOf(reference.code) || {}).start || []).length > 0 ||
+      MKH.auto.setupSteps(reference.code).some((step) => !NOT_LAYOUT.includes(step.op))
     );
   }
 
