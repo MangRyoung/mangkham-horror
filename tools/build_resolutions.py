@@ -139,7 +139,10 @@ def main():
         if not key:
             continue
         folder = os.path.dirname(os.path.relpath(path, source))
-        words = load_po(os.path.join(source, 'i18n', 'ko', folder, 'core.po'))
+        # 같은 기록지 항목의 번역이 다른 시나리오 파일에만 있기도 하다(집이 불탔다 — 회합에서 적고 한밤의 가면이 묻는다) — 캠페인 폴더의 번역을 모두 깔고 자기 것을 얹는다.
+        words = {}
+        for shared in sorted(glob.glob(os.path.join(source, 'i18n', 'ko', folder, '*.po'))):
+            words.update(load_po(shared))
         words.update(load_po(os.path.join(source, 'i18n', 'ko', os.path.relpath(path, source)[:-5] + '.po')))
         made = scenario_resolutions(scenario, words)
         if any(resolution['lines'] for resolution in made):
