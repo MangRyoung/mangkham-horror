@@ -1732,7 +1732,10 @@ MKH.tablestate = (function () {
   /* 12-14 망령 「계속 할거 해」: 뽑은 기호 토큰에 붙은 실패 효과(구문 「토큰 실패 …」 — 참조 카드의 지금 난이도 면). */
   function tokenFailRules(table) {
     const side = ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front';
-    return (table.drawn || []).flatMap((token) => MKH.auto.tokenFails(table.ref, side, token));
+    const seat = table.test ? table.seats[table.test.seat] : null;
+    return (table.drawn || [])
+      .flatMap((token) => MKH.auto.tokenFails(table.ref, side, token))
+      .filter((rule) => rule.take || (seat && seat.clues > 0));
   }
 
   function takeTokenFail(table, seat, rule) {
