@@ -800,7 +800,7 @@ def flip_lines(card):
 # 12-14 망령 「시나리오마다 있는 선택지들은 자동화 다 되있어?」 → 「할거 계속 해」: 주요사건 · 주요목적 뒷면의 「… must decide (choose one):」 선택지.
 # 선택지마다 한 칸(` | `) — 결말로 가는 것(→R1)은 「결말 R1」, 모두가 피해 · 공포를 받는 것 · 대표 조사자가 받는 것은 그 일, 그 밖은 「손으로」.
 # 단추의 글(선택지 이름)은 적지 않는다 — 탁자가 카드 뒷면 글의 선택지 줄을 차례대로 쓴다. 고르는 것은 사람이고 탁자는 기록 · 읽힌 일만 한다.
-FLIP_DECIDE = re.compile(r'must decide(?: \(choose one\))?:(.*)$')
+FLIP_DECIDE = re.compile(r'must decide(?: \(choose one\))?[:.](.*)$')
 FLIP_RESOLUTION = re.compile(r'\(→R(\d+)\)')
 FLIP_MORE = re.compile(r'→R|^By choosing')
 FLIP_OPTIONS = (
