@@ -16,7 +16,7 @@ MKH.roomdialogs = (function () {
     ['return', '돌아온 판'],
   ];
   /* 시나리오 끝내기 창에서 적는 중인 값. */
-  const finishPick = { run: '', xp: 0, resolution: '', notes: '', seats: {}, done: false };
+  const finishPick = { run: '', xp: 0, resolution: '', notes: '', seats: {}, done: false, options: [], chosen: '', autoNotes: '' };
   /* 캠페인 기록지 창에서 보고 있는 것: 진행과 기록지 찾기 글. */
   const sheetPick = { run: '', query: '' };
 
@@ -306,9 +306,37 @@ MKH.roomdialogs = (function () {
 
   /* 12-14 망령 「시나리오 결과 기록지로 … 고른 결과라던가」 · 「UI 개선 할 수 있을법한 부분은 하구」: 결말은 보통 이 가운데 하나라 눌러서 고른다(글로 고쳐도 된다). */
   const RESOLUTIONS = ['결말 없음', '결말 1', '결말 2', '결말 3', '결말 4'];
+  /* 12-14 망령 「계속 계속 해」(결말 뒤의 일): 고른 결말에서 할 일을 보여 준다(자료 data/resolutions.json). 줄의 종류 → 글.
+     수가 정해진 보너스 경험치 · 외상은 위 정산 칸에 이미 넣었다고 알린다(고칠 수 있다). */
+  const WHO_WORDS = { all: '모두', lead: '대표 조사자' };
+  const SETTLED = ' <em>— 정산 칸에 넣었어요</em>';
+  const LINE_WORDS = {
+    xp: (line) => `<b>보너스 경험치 +${line.by}</b> (${WHO_WORDS[line.who]})${SETTLED}`,
+    trauma: (line) =>
+      `<b>${[line.physical ? '육체 외상 +' + line.physical : '', line.mental ? '정신 외상 +' + line.mental : ''].filter(Boolean).join(' · ')}</b> (${WHO_WORDS[line.who]})${SETTLED}`,
+    log: (line) => `<b>기록지</b> ${escape(line.text)}`,
+    card: (line) => MKH.text.markup(line.text),
+    bag: (line) => MKH.text.markup(line.text),
+    text: (line) => MKH.text.markup(line.text),
+  };
+  const MORE_HINT = '이 결말에는 조건 · 선택에 따라 갈리는 일이 더 있어요 — 안내서의 결말을 마저 봐 주세요.';
+
+  function resolutionLinesHtml() {
+    const found = (finishPick.options || []).find((option) => option.name === finishPick.resolution);
+    if (!found) {
+      return '';
+    }
+    const lines = found.lines.map((line) => `<li class="res-${line.kind}">${LINE_WORDS[line.kind](line)}</li>`).join('');
+    return (
+      `<div class="resolution"><small>${escape(found.name)}에서 할 일</small>${lines ? `<ul>${lines}</ul>` : ''}` +
+      (found.more ? `<p class="hint">${MORE_HINT}</p>` : '') +
+      '</div>'
+    );
+  }
 
   function resolutionChips() {
-    const chips = RESOLUTIONS.map(
+    const names = (finishPick.options || []).length ? finishPick.options.map((option) => option.name) : RESOLUTIONS;
+    const chips = names.map(
       (name) =>
         `<button class="pick${finishPick.resolution === name ? ' on' : ''}" data-do="finishResolutionPick" data-id="${escape(name)}">${escape(name)}</button>`,
     );
@@ -353,6 +381,7 @@ MKH.roomdialogs = (function () {
         .map((id) => settleRowHtml(table, id))
         .join('') +
       resolutionChips() +
+      resolutionLinesHtml() +
       `<input id="finishResolution" placeholder="결말 — 위에서 고르거나 적어요 (예: 결말 1 — 라이타를 살림)" value="${escape(finishPick.resolution)}" aria-label="결말">` +
       `<textarea id="finishNotes" rows="5" placeholder="진행 기록: 기록지에 적을 것, 죽거나 미친 조사자, 얻은 이야기 자산 …" aria-label="진행 기록">${escape(finishPick.notes)}</textarea>` +
       '<div class="bar"><span class="sp"></span><button data-do="finishGo">진행에 적기</button></div>';

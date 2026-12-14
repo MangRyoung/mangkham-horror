@@ -845,8 +845,8 @@ MKH.table = (function () {
   /* 쓰러진 모양 → [육체, 정신] 외상(후퇴는 없음). */
   const DEFEAT_TRAUMA = { body: [1, 0], mind: [0, 1], both: [1, 1] };
 
-  function openFinish() {
-    const xp = rules().victoryPoints(table());
+  /* 정산 칸의 바탕: 승점으로 센 경험치와, 쓰러진 조사자의 외상 1. */
+  function settleBase(xp) {
     const seats = {};
     rules()
       .seatList(table())
@@ -854,9 +854,64 @@ MKH.table = (function () {
         const [physical, mental] = DEFEAT_TRAUMA[seat.defeated] || [0, 0];
         seats[seat.id] = { xp, physical, mental };
       });
+    return seats;
+  }
+
+  /* 12-14 망령 「시나리오마다 있는 선택지들은 자동화 다 되있어?」 → 「계속 계속 해」: 결말마다 할 일(data/resolutions.json — tools/build_resolutions.py).
+     한 번만 받아 둔다. 못 받으면 빈 표(전처럼 결말만 고른다). */
+  let resolutionData = null;
+
+  async function loadResolutions() {
+    resolutionData = resolutionData || (await MKH.data.fetchJson('resolutions').catch(() => ({})));
+    return resolutionData;
+  }
+
+  /* 결말의 줄 가운데 수가 정해진 것(모두 · 대표 조사자의 보너스 경험치 · 외상)을 정산 칸에 더한다 — 표: 줄의 종류 → 그 자리에 더할 것. */
+  const SETTLE_LINES = {
+    xp: (row, line) => (row.xp += line.by),
+    trauma: (row, line) => {
+      row.physical += line.physical || 0;
+      row.mental += line.mental || 0;
+    },
+  };
+
+  /* 결말을 고른다: 정산 칸을 바탕부터 다시 세고 그 결말의 수를 더한다(그 뒤에 손으로 고친 것은 결말을 다시 고르기 전까지 남는다).
+     진행 기록 칸은 손대지 않은 동안만 「고른 것 · 기록지에 적을 것」으로 채운다. 고르는 것은 사람이다 — 탁자는 결말을 정하지 않는다. */
+  function pickResolution(name) {
+    const pick = dialogs().finishPick;
+    const found = (pick.options || []).find((option) => option.name === name);
+    const lead = table().order[0];
+    pick.resolution = name;
+    pick.seats = settleBase(pick.xp);
+    (found ? found.lines : [])
+      .filter((line) => SETTLE_LINES[line.kind])
+      .forEach((line) =>
+        Object.entries(pick.seats)
+          .filter(([id]) => line.who === 'all' || id === lead)
+          .forEach(([, row]) => SETTLE_LINES[line.kind](row, line)),
+      );
+    const logged = (found ? found.lines : []).filter((line) => line.kind === 'log').map((line) => line.text);
+    const made = [pick.chosen ? '고른 것: ' + pick.chosen : '', logged.length ? '기록지: ' + logged.join(' · ') : ''].filter(Boolean).join('\n');
+    if (!pick.notes || pick.notes === pick.autoNotes) {
+      pick.notes = made;
+    }
+    pick.autoNotes = made;
+  }
+
+  async function openFinish() {
+    const xp = rules().victoryPoints(table());
+    const all = await loadResolutions();
     /* 12-14 뒷면 고르기: 판에서 고른 결말 · 선택지를 미리 채워 둔다(고칠 수 있다). */
-    const chosen = (table().choices || []).join(' / ');
-    Object.assign(dialogs().finishPick, { xp, resolution: table().resolution || '', notes: chosen ? '고른 것: ' + chosen : '', seats, done: false });
+    Object.assign(dialogs().finishPick, {
+      xp,
+      seats: settleBase(xp),
+      options: all[table().scen] || [],
+      chosen: (table().choices || []).join(' / '),
+      notes: '',
+      autoNotes: '',
+      done: false,
+    });
+    pickResolution(table().resolution || '');
     openDialog('finish', { table: table() });
   }
 
@@ -1212,12 +1267,14 @@ MKH.table = (function () {
     sheetChange: () => editRun((run) => (run.sheet = '')),
     finishXp: (data) => {
       const pick = dialogs().finishPick;
+      const before = pick.xp;
       pick.xp = step(pick.xp, data.by);
-      Object.values(pick.seats).forEach((row) => (row.xp = pick.xp));
+      /* 결말의 보너스가 더해져 있을 수 있어 같은 값으로 덮지 않고 바뀐 만큼만 옮긴다. */
+      Object.values(pick.seats).forEach((row) => (row.xp = step(row.xp, pick.xp - before)));
       openDialog('finish', { table: table() });
     },
     finishResolutionPick: (data) => {
-      dialogs().finishPick.resolution = data.id;
+      pickResolution(data.id);
       openDialog('finish', { table: table() });
     },
     finishSeatXp: (data) => stepSettle('xp', data),

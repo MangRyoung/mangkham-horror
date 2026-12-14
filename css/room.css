@@ -3283,3 +3283,24 @@ img.gi {
     box-shadow: 0 0 0 4px rgba(226, 184, 102, 0.3);
   }
 }
+/* 12-14 끝내기 창: 고른 결말에서 할 일. */
+.roomdialog .resolution {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(226, 184, 102, 0.35);
+  border-radius: 8px;
+  background: rgba(226, 184, 102, 0.07);
+}
+.roomdialog .resolution ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.roomdialog .resolution em {
+  font-style: normal;
+  opacity: 0.7;
+  font-size: 12px;
+}
