@@ -2676,6 +2676,13 @@ img.gi {
 .handwho small {
   color: var(--sub);
 }
+/* 12-14 휴대폰 폭 확인: 손 줄 머리의 이름이 글자 중간에서 꺾였다(「브라니티 게 / 일」) — 낱말 단위로만 꺾고 단추는 줄지 않게. */
+.handwho b {
+  word-break: keep-all;
+}
+.handwho button {
+  flex: none;
+}
 /* 주머니의 토큰 줄: 그림 · 개수 · 막대(이 이상 나올 확률) · 이 토큰 확률. */
 .oddline .chaos.img {
   width: 24px;
