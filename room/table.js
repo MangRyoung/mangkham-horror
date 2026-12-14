@@ -71,7 +71,8 @@ MKH.table = (function () {
      내가 쓴 번호와 같은 번호를 남이 쓴 탁자가 오면 둘이 같은 탁자를 보고 동시에 고친 것 — 묶음(덱 · 공개한 카드 · 기록)은 뒤에 쓴 쪽 것만 남으므로 내 조작이 빠졌을 수 있다고 알린다.
      탁자는 건드리지 않는다(무엇이 빠졌는지는 사람이 본다). 새 통로 없이 방 상태만 본다. */
   const CLIENT = Math.random().toString(36).slice(2, 10);
-  const COLLIDE_WINDOW = 15000;
+  /* 뒤에 있는 탭 · 잠든 휴대폰은 남의 탁자를 한참 뒤에야 그린다 — 그때도 알리게 넉넉히 둔다(탁자를 새로 펴면 번호가 처음부터라 끝없이 두지는 않는다). */
+  const COLLIDE_WINDOW = 120000;
   let lastWrite = null;
 
   function stampWrite(before, after) {
