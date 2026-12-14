@@ -4,9 +4,22 @@
 MKH.logsheet = (function () {
   const { escape } = MKH.text;
   let logs = null;
-  /* TTS 타일 안쪽 좌표(−1 ~ 1)를 그림의 백분율 자리로: 가운데가 50%, 한쪽 끝까지가 50%. */
+  /* 가운데가 50%, 한쪽 끝까지가 50%. */
   const HALF = 50;
-  /* 글 칸의 폭: 스크립트의 width(2000 이 조사자 한 칸)를 그림 폭의 백분율로. */
+  /* 12-14 (전부 검토 — 기록지 42장의 칸 자리를 그림에 겹쳐 대조): 칸 자리(x, z)는 TTS 오브젝트의 안쪽 좌표인데, 그림 끝까지의 거리가 오브젝트 꼴과 그림 비율마다 다르다.
+     전에는 모두 1 로 보아 토큰 기록지 26장(진홍색 열쇠 · 햄록 베일 · 수몰된 도시 등)과 세로로 긴 타일(지구의 끝자락)의 칸이 밖으로 나가거나 가운데로 몰렸다.
+     꼴 → 그림 비율(높이 / 폭)을 받아 [가로 끝, 세로 끝]. 타일은 긴 쪽이 1, 토큰은 넓이가 같게(정사각형이면 1.8) — 그림에 겹쳐 맞춘 값. */
+  const TOKEN_HALF = 1.8;
+  const SHAPES = {
+    tile: (ratio) => [Math.min(1, 1 / ratio), Math.min(1, ratio)],
+    token: (ratio) => [TOKEN_HALF / Math.sqrt(ratio), TOKEN_HALF * Math.sqrt(ratio)],
+  };
+
+  function halves(log) {
+    const [width, height] = log.size || [1, 1];
+    return SHAPES[log.shape || 'tile'](height / width);
+  }
+  /* 글 칸의 폭: 스크립트의 width(2000 이 조사자 한 칸)를 그림 폭의 백분율로(끝까지가 1 인 타일 기준 — 다른 꼴은 그 끝 거리로 나눈다). */
   const WIDTH_PER_UNIT = 0.0105;
   const ROW_HEIGHT = 2.6;
 
@@ -57,28 +70,28 @@ MKH.logsheet = (function () {
     return list().find((log) => log.id === id) || null;
   }
 
-  function place(entry) {
-    return `left:${(HALF + entry.x * HALF).toFixed(2)}%;top:${(HALF + entry.z * HALF).toFixed(2)}%`;
+  function place(entry, [acrossHalf, downHalf]) {
+    return `left:${(HALF + (entry.x / acrossHalf) * HALF).toFixed(2)}%;top:${(HALF + (entry.z / downHalf) * HALF).toFixed(2)}%`;
   }
 
-  function checkboxHtml(entry, index, values) {
+  function checkboxHtml(entry, index, values, half) {
     const on = Boolean((values.c || {})[index]);
-    return `<button class="lscheck${on ? ' on' : ''}" style="${place(entry)}" data-ls="c" data-i="${index}" title="${escape(entry.label)}">${on ? '✔' : ''}</button>`;
+    return `<button class="lscheck${on ? ' on' : ''}" style="${place(entry, half)}" data-ls="c" data-i="${index}" title="${escape(entry.label)}">${on ? '✔' : ''}</button>`;
   }
 
-  function counterHtml(entry, index, values) {
+  function counterHtml(entry, index, values, half) {
     const value = (values.n || {})[index] || 0;
     return (
-      `<span class="lscount" style="${place(entry)}" title="${escape(entry.label)}"><button data-ls="n" data-i="${index}" data-by="-1">−</button>` +
+      `<span class="lscount" style="${place(entry, half)}" title="${escape(entry.label)}"><button data-ls="n" data-i="${index}" data-by="-1">−</button>` +
       `<b>${value}</b><button data-ls="n" data-i="${index}" data-by="1">+</button></span>`
     );
   }
 
-  function textboxHtml(entry, index, values) {
+  function textboxHtml(entry, index, values, half) {
     const rows = entry.rows || 1;
-    const size = `width:${((entry.width || 2000) * WIDTH_PER_UNIT).toFixed(1)}%;height:${(rows * ROW_HEIGHT).toFixed(1)}%`;
+    const size = `width:${(((entry.width || 2000) * WIDTH_PER_UNIT) / half[0]).toFixed(1)}%;height:${((rows * ROW_HEIGHT) / half[1]).toFixed(1)}%`;
     const text = escape((values.t || {})[index] || '');
-    return `<textarea class="lstext" style="${place(entry)};${size}" data-ls="t" data-i="${index}" title="${escape(entry.label)}" rows="${rows}">${text}</textarea>`;
+    return `<textarea class="lstext" style="${place(entry, half)};${size}" data-ls="t" data-i="${index}" title="${escape(entry.label)}" rows="${rows}">${text}</textarea>`;
   }
 
   /* 칸 종류 → [자료의 묶음 이름, 그리는 함수] */
@@ -89,7 +102,8 @@ MKH.logsheet = (function () {
   ];
 
   function html(log, values) {
-    const controls = KINDS.flatMap(([name, draw]) => log.kinds[name].map((entry, index) => draw(entry, index, values || {})));
+    const half = halves(log);
+    const controls = KINDS.flatMap(([name, draw]) => log.kinds[name].map((entry, index) => draw(entry, index, values || {}, half)));
     return `<div class="logscroll"><div class="logsheet"><img src="${escape(log.image)}" alt="${escape(log.name)}">${controls.join('')}</div></div>`;
   }
 

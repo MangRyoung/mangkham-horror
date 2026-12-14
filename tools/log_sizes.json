@@ -1,0 +1,20 @@
+{
+  "_": "기록지 그림의 크기 [폭, 높이] — build_logs.py 가 data/logs.json 의 size 로 싣는다(칸 자리를 그림 비율에 맞추는 데 쓴다). 정사각형 그림은 안 적어도 된다. 새 기록지는 그림을 열어 크기를 적는다.",
+  "CallOfThePlaguebearer/CampaignLog": [2166, 2162],
+  "EdgeOfTheEarth/CampaignLog1": [1909, 2543],
+  "EdgeOfTheEarth/CampaignLog2": [1889, 2580],
+  "RiseRaptureRise/CampaignLog1": [2550, 3300],
+  "RiseRaptureRise/CampaignLog2": [2550, 3300],
+  "TheCrownOfEgil/CampaignLog1": [2166, 2162],
+  "TheCrownOfEgil/CampaignLog2": [2166, 2162],
+  "TheDrownedCity/CampaignLog1": [5100, 6600],
+  "TheDrownedCity/CampaignLog2": [5100, 6600],
+  "TheFeastOfHemlockVale/CampaignLog1": [5100, 6600],
+  "TheFeastOfHemlockVale/CampaignLog2": [5100, 6600],
+  "TheGhostsOfOnigawa/CampaignLog": [4960, 7016],
+  "TheScarletKeys/CampaignLog1": [4000, 5200],
+  "TheScarletKeys/CampaignLog2": [4000, 5200],
+  "UnofficialReturntoTheScarletKeys/CampaignLog1": [3825, 4950],
+  "UnofficialReturntoTheScarletKeys/CampaignLog2": [3825, 4950],
+  "UnofficialReturntoTheScarletKeys/CampaignLog3": [3825, 4950]
+}

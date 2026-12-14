@@ -5,7 +5,9 @@
 SCED 의 기록지는 인쇄된 기록지 그림 한 장 위에 체크 칸 · 수치 칸 · 글 칸을 자리 맞춰 얹은 것이다. 그 그림 주소와 칸의 자리 · 이름(스크립트의 주석)을 옮긴다.
 자리(x, z)는 TTS 타일의 안쪽 좌표 그대로 적는다 — 화면 비율로 바꾸는 것은 js/logsheet.js 가 한다.
 
-만드는 것: [{ id, name, script, image, kinds: { checkbox: [{x, z, label}], counter: [...], textbox: [{x, z, width, rows, label}] } }]
+그림이 정사각형이 아닌 기록지는 tools/log_sizes.json 에 그림 크기 [폭, 높이]를 적어 둔다(칸 자리가 그림 비율을 따른다).
+
+만드는 것: [{ id, name, script, image, shape?('token'), size?([폭, 높이]), kinds: { checkbox: [{x, z, label}], counter: [...], textbox: [{x, z, width, rows, label}] } }]
 """
 import glob
 import json
@@ -19,6 +21,9 @@ REQUIRE = re.compile(r'require\("([^"]*CampaignLog[^"]*)"\)')
 SECTIONS = ('checkbox', 'counter', 'textbox')
 NUMBER = r'(-?\d+(?:\.\d+)?)'
 POSITION = re.compile(r'pos\s*=\s*\{\s*' + NUMBER + r'\s*,\s*' + NUMBER + r'\s*,\s*' + NUMBER)
+# 12-14 (전부 검토 — 기록지 42장 칸 자리 대조): 기록지 오브젝트가 타일이 아니라 토큰(Custom_Token)이면 안쪽 좌표의 폭이 다르다(그림 비율을 따른다).
+# 타일은 적지 않고, 토큰만 'shape': 'token' — 화면 비율로 바꾸는 것은 js/logsheet.js 의 표 SHAPES.
+SHAPES = {'Custom_Token': 'token'}
 FIELD = {'width': re.compile(r'width\s*=\s*' + NUMBER), 'rows': re.compile(r'rows\s*=\s*' + NUMBER)}
 
 
@@ -105,7 +110,14 @@ def main():
             kinds = parse_script(source)
             if any(kinds.values()):
                 logs[match.group(1)] = {'id': match.group(1), 'name': obj.get('Nickname') or match.group(1), 'image': image, 'kinds': kinds}
-    target = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'logs.json')
+                if obj.get('Name') in SHAPES:
+                    logs[match.group(1)]['shape'] = SHAPES[obj.get('Name')]
+    here = os.path.dirname(os.path.abspath(__file__))
+    sizes = load(os.path.join(here, 'log_sizes.json'))
+    for key, log in logs.items():
+        if key in sizes:
+            log['size'] = sizes[key]
+    target = os.path.join(here, '..', 'data', 'logs.json')
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(list(logs.values()), handle, ensure_ascii=False, separators=(',', ':'))
     print('logs', len(logs), sum(len(v) for log in logs.values() for v in log['kinds'].values()), '칸')
