@@ -3432,24 +3432,27 @@ img.gi {
 }
 
 /* ── 넓은 화면 배치(12-15 망령 「맵 + 플레이 영역 + 핸드가 한 화면에 들어올 정도로 전체 UI 크기를 좀 대량으로 압축」 · 예시 그림) ──
-   왼쪽 좁은 띠 = 가끔 보는 것(주요사건 · 주요목적 · 참조 · 라운드 · 조우 덱 · 주머니 — 따로 스크롤), 가운데 = 판 · 현황 · 플레이 영역,
+   왼쪽 띠 = 가끔 보는 것(주요사건 · 주요목적 · 참조 · 라운드 · 조우 덱 · 주머니 — 따로 스크롤), 가운데 = 맵 → 현황 띠 → 플레이 영역(보드 칸),
    손 줄 = 채팅 칸의 입력칸 위(.hand-side — room/embed.js placeHand), 못 놓으면 가운데 아래에 붙는다.
-   판은 높이 44vh 안에 맞춰 줄어든다(js/locmap.js fit — 장소 6 ~ 9장 기준). 표정 줄은 「표정」 단추로 편다. */
+   12-15 14:38 망령 「ui 꼬라지가 왜 이래」 · 「보드도 최대한 압축해」 · 「맵은 더 커야되고」 · 「맵 아래 보드칸을 둬야」 · 「크기에 맞춰 정돈해야지 칸 다 …」:
+   맵 옆에 보드 칸을 세우던 것(tallmap)을 걷고 늘 맵 아래에 둔다. 보드 칸은 머리 한두 줄 · 행동 단추 한 줄 · 카드 한 줄(옆으로 넘기기)로 눌러 담고,
+   맵은 남는 높이를 다 쓴다(.felt max-height — js/locmap.js fit 이 높이에도 맞춘다). 띠 · 손 칸의 조각은 그 폭에 맞춰 다시 짠다(잘리는 글 없이). */
 .moodbtn {
   display: none;
 }
 @media (min-width: 1200px) {
   #roomTable {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: 268px minmax(0, 1fr);
     column-gap: 10px;
-    row-gap: 8px;
+    row-gap: 6px;
     align-items: start;
   }
   #roomTable > * {
     grid-column: 2;
     min-width: 0;
   }
+  /* ── 왼쪽 띠 ── */
   #roomTable > .rtop {
     grid-column: 1;
     grid-row: 1 / span 12;
@@ -3465,18 +3468,26 @@ img.gi {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
+  /* 주요사건 · 주요목적 · 참조: 왼쪽에 작은 카드, 오른쪽에 이름과 수치, 단추는 아래 한 줄로(칸 폭에 맞춰 네 등분). */
   .rtop .tpanel {
-    --cw: 84px;
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 8px;
+    --cw: 92px;
+    display: grid;
+    grid-template-columns: var(--cw) minmax(0, 1fr);
+    gap: 3px 8px;
+    align-items: start;
     min-height: 0;
-    padding: 6px 8px;
+    padding: 8px;
   }
-  .rtop .tinfo {
-    flex: 1;
+  .rtop .tpanel > .tcard {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+  }
+  .rtop .tpanel .tinfo {
+    display: contents;
+  }
+  .rtop .tpanel .tinfo > * {
+    grid-column: 2;
     min-width: 0;
-    gap: 3px;
   }
   .rtop .tinfo .tname {
     font-size: 13px;
@@ -3484,9 +3495,38 @@ img.gi {
   .rtop .doompips {
     display: none;
   }
-  .rtop .tpanel.reference .tinfo {
-    max-height: 150px;
+  .rtop .tpanel .tinfo > .bar {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 2px;
+  }
+  .rtop .tpanel .tinfo > .bar button {
+    min-width: 0;
+    padding: 3px 0;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .rtop .tpanel.reference {
+    --cw: 54px;
+  }
+  .rtop .tpanel.reference > .tcard {
+    grid-row: 1 / span 2;
+  }
+  .rtop .tpanel.reference .reflines,
+  .rtop .tpanel.reference .refbar {
+    grid-column: 1 / -1;
+  }
+  .rtop .tpanel.reference .reflines {
+    max-height: 190px;
     overflow-y: auto;
+  }
+  .rtop .refline {
+    align-items: flex-start;
+  }
+  .rtop .refline span {
+    display: block;
   }
   .rtop .rbar {
     flex-direction: column;
@@ -3505,15 +3545,39 @@ img.gi {
   .rtop .piles {
     --cw: 54px;
   }
+  .rtop .phasemore {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .rtop .phasebtns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .rtop .phasebtns button {
+    min-width: 0;
+    padding: 4px 0;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .rtop .bpanel.bag .bhead {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  /* ── 가운데: 맵 ── */
   .rboard .felt {
-    max-height: 44vh;
+    max-height: max(300px, calc(100vh - 372px));
+    padding-top: 44px;
     overflow: auto;
   }
-  /* 조사자 현황은 한 줄 띠로(4인 시험 — 두 줄 305px 이던 것): 얼굴 · 이름 · 있는 곳 · 피해 · 공포만. 나머지는 눌러서 그 조사자의 매트로. */
+  /* ── 조사자 현황: 한 줄 띠(혼자면 숨긴다 — 보드 칸에 다 있다) ── */
   .rseats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 6px;
+  }
+  .rseats:has(.seatcard:only-child) {
+    display: none;
   }
   .rseats .seatcard {
     flex-direction: row;
@@ -3521,7 +3585,7 @@ img.gi {
     align-items: center;
     gap: 4px 10px;
     min-width: 0;
-    padding: 4px 8px;
+    padding: 3px 8px;
   }
   .rseats .seatcard .sctop {
     flex: 1;
@@ -3540,10 +3604,11 @@ img.gi {
   .rseats .minitrack {
     display: none;
   }
+  /* ── 보드 칸(플레이 영역): 머리 · 행동 단추 · 카드 한 줄 ── */
   .rmat {
-    --cw: 70px;
-    gap: 6px;
-    padding: 8px 10px;
+    --cw: 58px;
+    gap: 4px;
+    padding: 6px 10px 8px;
   }
   .rmat .moodbar {
     display: none;
@@ -3555,17 +3620,69 @@ img.gi {
     display: inline-block;
   }
   .rmat .mathead {
+    align-items: center;
     gap: 4px 10px;
   }
   .rmat .face.big {
-    width: 40px;
-    height: 40px;
+    width: 34px;
+    height: 34px;
   }
-  .rmat .skilladj {
+  .rmat .whois .matname small {
     display: none;
   }
-  .rmat .skill:hover .skilladj {
+  .rmat .skills {
+    gap: 4px;
+  }
+  .rmat .skill {
+    position: relative;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 3px 7px;
+  }
+  .rmat .skill > small {
+    display: none;
+  }
+  /* 능력치 − + · 체력 정신력 최대치 − + · 카드의 토큰 − + 는 마우스를 올리면 그 아래에 뜬다(자리를 밀지 않게 띄운다). */
+  .rmat .skilladj,
+  .rmat .maxadj {
+    display: none;
+  }
+  .rmat .skill:hover .skilladj,
+  .rmat .vital:hover .maxadj {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    z-index: 8;
     display: flex;
+    padding: 3px 5px;
+    border: 1px solid var(--gold-dim);
+    border-radius: 8px;
+    background: var(--panel);
+    transform: translateX(-50%);
+  }
+  .rmat .vitals {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .rmat .vital {
+    position: relative;
+  }
+  .rmat .vital .track {
+    width: 168px;
+  }
+  .rmat .pools {
+    gap: 6px;
+  }
+  .rmat .pool {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  .rmat .actions .apip,
+  .rmat .actions .atok {
+    width: 26px;
+    height: 26px;
   }
   .rmat .matacts {
     gap: 4px;
@@ -3573,79 +3690,62 @@ img.gi {
   .rmat .matacts .act,
   .rmat .matacts .endturn {
     min-height: 0;
-    padding: 4px 8px;
+    padding: 3px 8px;
     font-size: 12px;
   }
   .rmat .playarea {
+    flex-wrap: nowrap;
+    align-items: stretch;
     gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
   }
   .rmat .slotbox,
-  .rmat .threatarea {
+  .rmat .threatarea,
+  .rmat .slotbox.free {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 76px;
     min-height: 0;
     padding: 4px 6px;
   }
   .rmat .threatarea,
   .rmat .slotbox.free {
-    flex: 1 1 45%;
-    width: auto;
-    min-width: 260px;
+    min-width: 110px;
   }
-  #roomTable.tallmap {
-    grid-template-columns: 240px minmax(300px, var(--board-w, 440px)) minmax(330px, 1fr);
+  .rmat .playarea .cards {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-height: calc(var(--cw) * 1.4 + 24px);
   }
-  /* 12-15 망령 「자산이 많은 실제 판 … 해봐」 · 「4인 깔아봐」(4인 · 자산 12장 시험): 세운 판 옆의 플레이 영역은 제 칸 안에서 스크롤하고(판과 같이 한 화면),
-     카드 아래 조작 줄은 카드 폭 안에서 두 줄로 접는다(카드가 한 줄에 둘 → 다섯). 슬롯 칸은 든 카드만큼만 차지한다. */
-  #roomTable.tallmap > .rmat {
-    --cw: 60px;
-    position: sticky;
-    top: 0;
-    max-height: calc(100vh - 120px);
-    overflow-y: auto;
+  .rmat .bcard {
+    position: relative;
   }
-  #roomTable.tallmap .rmat .slotbox {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-  #roomTable.tallmap .rmat .threatarea,
-  #roomTable.tallmap .rmat .slotbox.free {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-  #roomTable.tallmap .rmat .cardctl {
-    flex-wrap: wrap;
+  .rmat .cardctl {
     justify-content: center;
     width: var(--cw);
-    gap: 2px;
   }
-  #roomTable.tallmap .rmat .cardctl .uselabel {
+  .rmat .cardctl > :not(.exh) {
     display: none;
   }
-  #roomTable.tallmap .rmat .whois .matname small {
-    display: none;
+  .rmat .bcard:hover .cardctl {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    z-index: 8;
+    width: max-content;
+    padding: 1px 3px;
+    border: 1px solid var(--gold-dim);
+    border-radius: 8px;
+    background: var(--panel);
   }
-  #roomTable.tallmap > * {
-    grid-column: 3;
+  .rmat .bcard:hover .cardctl > * {
+    display: revert;
   }
-  #roomTable.tallmap > .rtop {
-    grid-column: 1;
+  .rmat .bcard:hover .cardctl::before {
+    content: '';
   }
-  #roomTable.tallmap > .rseats {
-    grid-column: 2 / span 2;
-    grid-row: 1;
-  }
-  /* 손 줄을 채팅 칸으로 못 옮긴 때(밝은 테마 · 채팅을 띄워 둔 때)는 판과 플레이 영역 아래에 넓게 붙는다. */
-  #roomTable.tallmap > .rhand {
-    grid-column: 2 / span 2;
-  }
-  #roomTable.tallmap > .rboard {
-    grid-column: 2;
-    grid-row: 2 / span 10;
-    position: sticky;
-    top: 0;
-  }
-  #roomTable.tallmap .rboard .felt {
-    max-height: calc(100vh - 150px);
-  }
+  /* ── 손 칸(채팅 칸의 입력칸 위): 덱 | 손 카드 | 버린 더미 ── */
   .hand-side .rhand {
     position: fixed;
     left: var(--hand-left);
@@ -3663,32 +3763,36 @@ img.gi {
     row-gap: 4px;
   }
   .hand-side .handrow {
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
     padding: 6px;
   }
   .hand-side .handrow .pilebox {
-    --cw: 44px;
-    order: 1;
+    --cw: 48px;
   }
-  .hand-side .handrow .discardbox {
-    margin-left: auto;
+  .hand-side .discardbox .ghostcard small {
+    font-size: 10px;
+    line-height: 1.2;
+    text-align: center;
+    word-break: keep-all;
   }
   .hand-side .hand {
-    --cw: 62px;
-    order: 2;
-    flex: 1 1 100%;
+    --cw: 66px;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 6px 0;
     overflow: visible;
-    padding: 6px 14px 0 0;
+    padding: 4px 26px 0 0;
   }
   .hand-side .hand .tcard {
-    margin-right: -14px;
+    margin-right: -26px;
   }
   .hand-side .hand .tcard:hover {
     z-index: 5;
+  }
+  .hand-side .hand .pcname {
+    display: none;
   }
   .hand-side .hand.closed {
     --cw: 40px;

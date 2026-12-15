@@ -394,7 +394,6 @@ MKH.table = (function () {
       mat.classList.toggle('moods', ui.moods);
     }
     placeHand();
-    standMap();
     fitBoard();
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
     drawEngagements(current);
@@ -418,32 +417,6 @@ MKH.table = (function () {
     if (MKH.room && MKH.room.placeHand) {
       MKH.room.placeHand();
     }
-  }
-
-  /* 12-15 망령 「지도도 보통 6~9개는 까니까 크기를 그 기준으로」: 판이 세로로 긴 편이면(장소 세 줄 — 높이가 폭의 TALL_MAP 배 이상) 넓은 화면에서는
-     판을 왼쪽에 세우고 플레이 영역을 그 오른쪽에 둔다(css #roomTable.tallmap) — 판을 위아래로 쌓으면 장소가 너무 작아진다. 옆으로 긴 판은 위아래 그대로. */
-  const TALL_MAP = 0.8;
-  /* 세운 판이 가운데(왼쪽 띠 RAIL_WIDTH 를 뺀 폭)에서 차지하는 몫의 끝 — 나머지는 플레이 영역. */
-  const RAIL_WIDTH = 250;
-  const BOARD_SHARE = 0.54;
-
-  function standMap() {
-    const map = root().querySelector('.mapbox');
-    const width = map ? parseFloat(map.style.width) : 0;
-    const tall = Boolean(width) && parseFloat(map.style.height) / width >= TALL_MAP;
-    root().classList.toggle('tallmap', tall);
-    if (tall) {
-      root().style.setProperty('--board-w', boardWidth(map, width) + 'px');
-    }
-  }
-
-  /* 세운 판의 칸 폭: 판이 높이에 맞춰 줄어든 만큼만 차지하고 남는 폭은 플레이 영역에 준다(12-15 4인 · 자산 12장 시험 — 플레이 영역이 좁아 두 배로 길어졌다). */
-  function boardWidth(map, width) {
-    const style = getComputedStyle(map.closest('.felt'));
-    const room = parseFloat(style.maxHeight) - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    const scale = Math.min(FIT_GROW, room / parseFloat(map.style.height)) || 1;
-    const wanted = Math.ceil(width * scale + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 2);
-    return Math.min(wanted, Math.round((root().clientWidth - RAIL_WIDTH) * BOARD_SHARE));
   }
 
   function fitBoard() {
