@@ -4016,7 +4016,7 @@ img.gi {
   }
   /* 한 줄에 다섯 장(15:05 망령 「5장씩 들어가게 해 이거. 10장해서 2줄 되도록」): 카드 폭 = (손 칸 폭 − 덱 칸 · 여백) ÷ 5. --hand-width 는 embed.js placeHand 가 단다. */
   .hand-side .hand {
-    --cw: calc((var(--hand-width, 364px) - 98px) / 5);
+    --cw: calc((var(--hand-width, 364px) - 106px) / 5);
     grid-column: 2;
     grid-row: 1 / span 3;
     flex-wrap: wrap;
