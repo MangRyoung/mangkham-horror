@@ -162,6 +162,19 @@ MKH.tablestate = (function () {
     return moves.splice(0);
   }
 
+  /* 12-15 망령 「단서 발견 같은건 왜 로그 안 떠?」: 카드가 옮기지 않는 일 가운데 모두가 알아야 하는 결과(단서 발견 · 적에게 피해 · 회피 · 모자란 만큼 받기)는
+     탁자 기록과 함께 이 목록에 남기고, table.js change() 가 「탁자」 채팅 줄로 보낸다(조작이 제 줄을 돌려주면 그 줄이 우선). */
+  const notes = [];
+
+  function noteLog(table, text) {
+    log(table, text);
+    notes.push(text);
+  }
+
+  function takeNotes() {
+    return notes.splice(0);
+  }
+
   function nameOf(code) {
     return (MKH.data.card(code) || { name: code }).name;
   }
@@ -3290,16 +3303,16 @@ MKH.tablestate = (function () {
       const found = Math.min(amount, place.clues);
       place.clues -= found;
       seat.clues += found;
-      log(table, seat.name + ': 단서 ' + found + '개를 발견했어요.');
+      noteLog(table, seat.name + ': 단서 ' + found + '개를 발견했어요.');
     } else if (outcome === 'hit' && enemy) {
       enemy.damage += amount;
-      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + amount + '.');
+      noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + amount + '.');
       defeatIfDead(table, enemy);
       test.defeated = !table.enemies.includes(enemy);
     } else if (outcome === 'evade' && enemy) {
       enemy.exhausted = true;
       enemy.engaged = '';
-      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」을(를) 회피했어요(소진 · 교전 해제).');
+      noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」을(를) 회피했어요(소진 · 교전 해제).');
     } else if (outcome === 'strikeBack' && enemy) {
       log(table, '「' + nameOf(enemy.code) + '」의 ' + strikeBack(table) + '!');
       enemyHits(table, enemy, seat);
@@ -3309,7 +3322,7 @@ MKH.tablestate = (function () {
       const [field, word] = SHORTFALL_TAKES[outcome];
       const short = shortfall(table);
       seat[field] += short;
-      log(table, seat.name + ': 판정에 ' + short + ' 모자라 ' + word + ' ' + short + '을(를) 받았어요.');
+      noteLog(table, seat.name + ': 판정에 ' + short + ' 모자라 ' + word + ' ' + short + '을(를) 받았어요.');
     }
   }
 
@@ -3585,6 +3598,8 @@ MKH.tablestate = (function () {
     chooseReveal,
     tokenFailRules,
     takeMoves,
+    takeNotes,
+    noteLog,
     takeAttached,
     retreat,
     shownTo,

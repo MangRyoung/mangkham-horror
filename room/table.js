@@ -66,10 +66,14 @@ MKH.table = (function () {
 
   function tryEdit(edit, after) {
     try {
-      return edit(after) || movesLine(rules().takeMoves());
+      const made = edit(after);
+      const moved = movesLine(rules().takeMoves());
+      const noted = notesLine(rules().takeNotes());
+      return made || moved || noted;
     } catch (error) {
       console.error('[탁자] 조작 실패', error);
       rules().takeMoves();
+      rules().takeNotes();
       show();
       MKH.app.status('탁자가 그새 바뀌어 그 조작은 하지 못했어요. 화면을 새로 그렸어요.');
       return FAILED;
@@ -218,6 +222,7 @@ MKH.table = (function () {
     const before = table();
     const after = structuredClone(before);
     rules().takeMoves();
+    rules().takeNotes();
     const line = tryEdit(edit, after);
     if (line === FAILED) {
       return;
@@ -246,6 +251,10 @@ MKH.table = (function () {
   /* 이번 조작의 카드 움직임(state.js moveLog — { text, code })을 채팅 카드 한 장으로(줄마다 옮긴 카드의 작은 그림). 조작이 제 줄을 돌려주면 그 줄이 우선. */
   function movesLine(moves) {
     return moves.length ? says().moves(moves) : null;
+  }
+
+  function notesLine(notes) {
+    return notes.length ? says().line('탁자', notes.join(' / ')) : null;
   }
 
   /* 12-10 01:20 망령 「계속 해」(적이 공격하면 피해 나누기 창을 바로): 이번 조작으로 피해 · 공포를 받은 조사자에게 대신 받을 자산이 있으면 피해 나누기 창을 연다.
@@ -372,9 +381,9 @@ MKH.table = (function () {
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
     root().innerHTML =
       view().phaseHtml(current) +
-      view().topHtml(current, { bagOpen: ui.bagOpen }) +
+      view().topHtml(current) +
       view().autoHtml(current) +
-      view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick)) +
+      view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick), ui.bagOpen) +
       view().testHtml(current, ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1, testHandSeat(current, seat)) +
       view().seatsHtml(current, seat ? seat.id : '') +
       view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
@@ -603,7 +612,7 @@ MKH.table = (function () {
     }
     place.clues -= 1;
     seat.clues += 1;
-    rules().log(next, seat.name + ': 「' + cardOf(place.code).name + '」에서 단서 1개를 발견했어요.');
+    rules().noteLog(next, seat.name + ': 「' + cardOf(place.code).name + '」에서 단서 1개를 발견했어요.');
   }
 
   /* 적의 지금 상태를 딱지로: 교전 상대 · 소진 여부 · 있는 장소. */

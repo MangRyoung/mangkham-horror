@@ -505,15 +505,17 @@ GUIDE_DEPTH = 3
 GUIDE_SKIP = ('location_setup', 'location_connectors', 'border', 'resolution', 'xp_count', 'investigator_setup', 'table', 'travel_cost')
 GUIDE_QUIET_INPUTS = ('play_scenario', 'send_campaign_link', 'receive_campaign_link', 'save_decks', 'upgrade_decks', 'scenario_investigators')
 GUIDE_BY_CASE = '경우에 따라:'
-GUIDE_WORDS = {'Setup': '준비', 'Standalone Setup': '단독 플레이 준비', 'Intro': '도입'}
+GUIDE_WORDS = {'Setup': '준비', 'Standalone Setup': '단독 플레이 준비', 'Intro': '도입', 'Cultists Who Got Away': '도망친 사교도', 'Cultists We Interrogated': '심문한 사교도', 'Campaign Notes': '캠페인 기록'}
 GUIDE_CASES = {'player_count': '조사자 수에 따라:', 'difficulty': '난이도에 따라:', 'version': '판(본편 · 돌아온 …)에 따라:'}
 GUIDE_LABELS = {'easy': '쉬움', 'standard': '보통', 'hard': '어려움', 'expert': '전문가'}
 GUIDE_ELSE = '그 밖'
+GUIDE_COUNT = '기록지 「{}」에 적힌 수에 따라:'
 
 
 class Guide:
-    def __init__(self, scenario, words, entries, names, set_names):
+    def __init__(self, scenario, words, entries, names, set_names, sections=None):
         self.by_id = {step.get('id'): step for step in scenario['steps']}
+        self.sections = sections or {}
         self.words = words
         self.entries = entries
         self.names = names
@@ -531,6 +533,9 @@ class Guide:
         named = CARD_ASKS.get(condition.get('type'))
         card = self.names.get(condition.get('card') or condition.get('section')) if named else ''
         case = GUIDE_CASES.get(condition.get('scenario_data') or condition.get('campaign_data'), GUIDE_BY_CASE)
+        # 12-15 망령 「캠페인 안내서 ui 좀 더 다듬고」: 기록지 항목 수로 갈리는 갈림은 어느 칸의 수인지 말한다(「경우에 따라:」 대신).
+        section = self.sections.get(condition.get('section')) if condition.get('type') == 'campaign_log_count' else ''
+        case = GUIDE_COUNT.format(section) if section else case
         return self.say(step.get('text')) or (LOG_QUESTION.format(entry) if entry else '') or (named.format(card) if card else '') or case
 
     def option_label(self, option):
@@ -540,11 +545,17 @@ class Guide:
         return self.say(option.get('prompt') or option.get('text')) or GUIDE_LABELS.get(bare, bare)
 
     def options(self, pairs, depth):
-        made = []
+        """선택지마다 [답 딱지, 그 아래 차례들]. 바로 앞 선택지와 차례가 같으면 딱지만 잇는다(「1 · 2」)."""
+        groups = []
         for label, source in pairs:
             inner = self.walk([step for step in source.get('steps') or [] if isinstance(step, str)], depth + 1)
-            made += self.node('opt', label, depth) + inner if inner else []
-        return made
+            if not inner:
+                continue
+            if groups and groups[-1][1] == inner:
+                groups[-1][0].append(label)
+            else:
+                groups.append(([label], inner))
+        return [node for labels, inner in groups for node in self.node('opt', ' · '.join(labels), depth) + inner]
 
     def branch(self, step, depth):
         condition = step.get('condition') or {}
@@ -585,6 +596,13 @@ class Guide:
             if step and not str(step_id).startswith('$'):
                 made += self.step(step, depth)
         return made
+
+
+def section_titles(source, folder, words):
+    """그 캠페인 기록지의 칸 이름(campaign.json 의 campaign_log) — 한국어 번역이 있으면 그것."""
+    path = os.path.join(source, folder, 'campaign.json')
+    campaign = load(path) if os.path.exists(path) else {}
+    return {item['id']: korean(item.get('title'), words) or GUIDE_WORDS.get(item.get('title'), item.get('title', '')) for item in campaign.get('campaign_log') or [] if item.get('id')}
 
 
 def write_guides(guides):
@@ -631,7 +649,7 @@ def main():
         if folder not in campaign_entries:
             together = [load(other) for other in sorted(glob.glob(os.path.join(source, folder, '*.json')))]
             campaign_entries[folder] = log_entries(together, words)
-        guide = Guide(scenario, words, campaign_entries[folder], names, set_names)
+        guide = Guide(scenario, words, campaign_entries[folder], names, set_names, section_titles(source, folder, words))
         nodes = guide.walk(scenario.get('setup') or [])
         for reference in references[key] if nodes else []:
             guides.setdefault(os.path.basename(folder), {}).setdefault(reference, nodes)

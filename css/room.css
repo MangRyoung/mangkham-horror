@@ -24,17 +24,17 @@
   color: var(--ink);
 }
 /* 12-15 망령 「화면을 뒤집지 마」: 웹툴의 밝은 테마는 화면 전체를 뒤집는다(filter). 탁자를 제 색으로 돌리는 다시 뒤집기를 묶음 통째가 아니라
-   조각마다 건다 — 통째로 걸면 그 안의 고정 자리(채팅 칸의 손 줄 .hand-side)가 묶음에 갇힌다. 바탕은 뒤에 깐 한 장(::before)을 뒤집는다. */
+   조각마다 건다 — 통째로 걸면 그 안의 고정 자리(채팅 칸의 손 줄 .hand-side)가 묶음에 갇힌다. 바탕은 뒤에 깐 한 장(::before)을 뒤집는다.
+   묶음에 쌓임 층(isolation · z-index)을 만들지 않는다 — 만들면 채팅 칸으로 옮긴 손 줄이 채팅 카드 밑에 깔린다(14:56 망령 그림). ::before 는 맨 앞 조각이라
+   뒤에 오는 조각들(filter 가 걸려 저마다 층이 된다)이 그 위에 그려진다. */
 :host([data-flip]) .mkh-room {
   position: relative;
-  isolation: isolate;
   background: none;
 }
 :host([data-flip]) .mkh-room::before {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: -1;
   background: var(--room-bg);
   filter: invert(1) hue-rotate(180deg);
 }
@@ -591,6 +591,17 @@ img.gi {
 /* 대사창(스탠딩)이 뜰 자리 — room/embed.js sayArea 가 채팅 창에 덮인 만큼 오른쪽을 줄인다. 그리는 것은 없다. */
 .rboard {
   position: relative;
+}
+/* 좁은 화면: 조우 덱 · 혼돈 주머니를 맵 위에 나란히(넓은 화면은 맵 모서리 — 아래 @media). */
+.bcorners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.bcorner {
+  flex: 1 1 300px;
+  min-width: 0;
 }
 .sayarea {
   position: absolute;
@@ -3420,7 +3431,7 @@ img.gi {
   font-weight: 600;
 }
 
-/* 캠페인 안내 창(12-15) */
+/* 캠페인 안내 창(12-15) — 이야기 글은 양피지 띠, 준비 제목은 금색 줄, 갈림은 「답 | 할 일」 표. */
 .guide {
   display: flex;
   flex-direction: column;
@@ -3429,23 +3440,41 @@ img.gi {
   font-size: 14px;
   line-height: 1.7;
 }
+.gline {
+  white-space: pre-line;
+}
 .gline.g-story {
   padding: 10px 14px;
   border-left: 3px solid var(--gold-dim);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.28);
+  color: #d9d0bd;
   font-style: italic;
-  white-space: pre-line;
 }
 .gline.g-title {
-  margin-top: 8px;
+  margin-top: 10px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgba(217, 184, 106, 0.35);
   color: var(--gold);
   font-size: 16px;
   font-weight: 700;
 }
-.gline.g-text,
 .gline.g-sets {
-  white-space: pre-line;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.gline.g-sets small {
+  margin-right: 4px;
+  color: var(--sub);
+}
+.gset {
+  padding: 0 9px;
+  border: 1px solid rgba(217, 184, 106, 0.45);
+  border-radius: 999px;
+  background: rgba(217, 184, 106, 0.1);
+  font-size: 12.5px;
 }
 .gline.g-bullet {
   padding-left: 14px;
@@ -3456,14 +3485,49 @@ img.gi {
 }
 .gline.g-ask {
   margin-top: 4px;
+  color: var(--gold);
   font-weight: 700;
 }
-.gline.g-opt {
-  align-self: flex-start;
+.gline.g-en {
+  color: var(--sub);
+  font-size: 13px;
+}
+.gtag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 10.5px;
+  font-style: normal;
+  vertical-align: 1px;
+}
+.gcase {
+  display: grid;
+  grid-template-columns: minmax(44px, max-content) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.gcase + .gcase {
+  margin-top: -4px;
+}
+.gopt {
   padding: 1px 10px;
   border: 1px solid var(--gold-dim);
   border-radius: 999px;
+  color: var(--gold);
   font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+.gbody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 /* ── 넓은 화면 배치(12-15 망령 「맵 + 플레이 영역 + 핸드가 한 화면에 들어올 정도로 전체 UI 크기를 좀 대량으로 압축」 · 예시 그림) ──
@@ -3489,6 +3553,50 @@ img.gi {
   }
   #roomTable > .rphase {
     padding: 4px 10px;
+  }
+  /* 맵 칸 두 위 모서리: 왼쪽 = 조우 덱, 오른쪽 = 혼돈 주머니(배율 단추 아래). 맵은 가운데라 양옆 빈 자리에 뜬다. */
+  .rboard .bcorners {
+    display: contents;
+  }
+  .rboard .bcorner {
+    position: absolute;
+    top: 12px;
+    z-index: 5;
+    width: 240px;
+    max-height: calc(100% - 24px);
+    overflow-y: auto;
+  }
+  .rboard .bcorner.left {
+    left: 12px;
+  }
+  .rboard .bcorner.right {
+    top: 52px;
+    right: 14px;
+  }
+  .rboard .bcorner .bpanel {
+    width: auto;
+    max-width: none;
+    padding: 8px;
+    background: rgba(16, 22, 21, 0.88);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  }
+  .rboard .bcorner .bpanel.enc .piles {
+    --cw: 58px;
+  }
+  .rboard .bcorner .encmore {
+    --cw: 44px;
+    align-items: flex-start;
+  }
+  .rboard .bcorner .encmore .phasepiles > small {
+    display: none;
+  }
+  .rboard .bcorner .bagsum {
+    gap: 3px;
+  }
+  .rboard .bcorner .bagtok .chaos.img {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
   }
   /* ── 왼쪽 띠 ── */
   #roomTable > .rtop {
@@ -3580,29 +3688,7 @@ img.gi {
     max-width: none;
     padding: 8px;
   }
-  /* 조우 덱 칸: 덱 · 공개한 카드 · 버린 더미를 크게, 그 아래 시나리오 더미 · 따로 둔 카드 · 승점 더미. */
-  .rtop .bpanel.enc .piles {
-    --cw: 62px;
-  }
-  .rtop .encmore {
-    --cw: 46px;
-    align-items: flex-start;
-  }
-  .rtop .encmore .phasepiles > small {
-    display: none;
-  }
-  .rtop .bpanel.bag {
-    gap: 4px;
-  }
-  .rtop .bpanel.bag .bagsum {
-    gap: 3px;
-  }
-  .rtop .bpanel.bag .bagtok .chaos.img {
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-  }
-  .rtop .bpanel.bag .bhead {
+  .rboard .bcorner .bpanel.bag .bhead {
     flex-wrap: wrap;
     gap: 4px;
   }

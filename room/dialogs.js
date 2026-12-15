@@ -525,13 +525,45 @@ MKH.roomdialogs = (function () {
 
   /* 12-15 망령 「캠페인 가이드는 어디서 보지?」: 캠페인 안내 창 — 안내서의 준비 차례를 읽는 차례대로(자료 data/guide — tools/build_guide.py).
      줄의 종류 → 꾸밈(css g-…), 들여쓰기는 갈림의 깊이. */
+  /* 12-15 망령 「캠페인 안내서 ui 좀 더 다듬고」: 조우 세트는 딱지로, 갈림은 「답 딱지 | 그 아래 할 일」 줄로(답마다 들여 쓴 칸이 아니라 표처럼),
+     번역이 없는 줄은 흐리게 「원문」 딱지를 단다. */
+  const HANGUL_TEXT = /[가-힣]/;
+
   function guideLine(node) {
-    const body = node.k === 'sets' ? '<b>모을 조우 세트</b> ' + escape(node.s) : MKH.text.markup(node.s);
-    return `<div class="gline g-${escape(node.k)}" style="margin-left:${node.d * 18}px">${body}</div>`;
+    if (node.k === 'sets') {
+      const chips = node.s
+        .split(', ')
+        .map((name) => `<span class="gset">${escape(name)}</span>`)
+        .join('');
+      return `<div class="gline g-sets"><small>모을 조우 세트</small>${chips}</div>`;
+    }
+    const english = !HANGUL_TEXT.test(node.s) ? ' g-en' : '';
+    const tag = english ? '<span class="gtag">원문</span>' : '';
+    return `<div class="gline g-${escape(node.k)}${english}">${tag}${MKH.text.markup(node.s)}</div>`;
+  }
+
+  /* 줄들을 깊이대로 묶어 그린다: 답(opt) 아래로 그보다 깊은 줄이 이어지는 동안은 그 답의 칸 안에. */
+  function guideBlock(nodes) {
+    const parts = [];
+    let index = 0;
+    while (index < nodes.length) {
+      const node = nodes[index];
+      let end = index + 1;
+      while (node.k === 'opt' && end < nodes.length && nodes[end].d > node.d) {
+        end += 1;
+      }
+      parts.push(
+        node.k === 'opt'
+          ? `<div class="gcase"><span class="gopt">${escape(node.s)}</span><div class="gbody">${guideBlock(nodes.slice(index + 1, end))}</div></div>`
+          : guideLine(node),
+      );
+      index = end;
+    }
+    return parts.join('');
   }
 
   function guideHtml({ title, nodes }) {
-    return frame(title + ' — 캠페인 안내', `<div class="guide">${nodes.map(guideLine).join('')}</div>`);
+    return frame(title + ' — 캠페인 안내', `<div class="guide">${guideBlock(nodes)}</div>`);
   }
 
   const KINDS = {

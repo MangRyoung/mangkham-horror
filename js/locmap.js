@@ -175,6 +175,7 @@ MKH.locmap = (function () {
   /* 그려 넣은 배치도를 놓인 칸의 폭에 맞춰 줄인다(MIN_FIT 보다 작아지면 거기서 멈추고 옆으로 민다). 다시 그린 뒤와 창 크기가 바뀔 때 부른다.
      12-13 망령 「판 확대 · 축소 — 하자」: grow 를 주면 그 배까지 키워서도 맞추고(웹툴 탁자 — 장소가 적으면 판이 작았다), scale 을 주면 맞추지 않고 그 배율로. 돌려주는 값 = 마지막 배율 */
   const MIN_FIT = 0.5;
+  const HEIGHT_FLOOR = 0.7;
 
   function fit(container, { scale = 0, grow = 1 } = {}) {
     let applied = 1;
@@ -191,7 +192,8 @@ MKH.locmap = (function () {
       const height = parseFloat(map.style.height);
       const limit = parseFloat(style.maxHeight);
       const tall = limit && height ? (limit - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / height : Infinity;
-      applied = scale || Math.max(MIN_FIT, Math.min(grow, room / width, tall));
+      /* 12-15 망령 「70% 정도가 괜찮은 느낌」: 높이에 맞출 때는 HEIGHT_FLOOR 아래로 줄이지 않는다(장소 세 줄이면 판 칸 안에서 넘긴다). 폭에는 그대로 맞춘다. */
+      applied = scale || Math.max(MIN_FIT, Math.min(grow, room / width, Math.max(tall, HEIGHT_FLOOR)));
       map.style.zoom = applied;
     });
     return applied;

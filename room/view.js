@@ -337,10 +337,10 @@ MKH.tableview = (function () {
     );
   }
 
-  function topHtml(table, { bagOpen = false } = {}) {
+  function topHtml(table) {
     return (
       `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}${referenceHtml(table)}</div>` +
-      `<div class="rbar">${encounterHtml(table)}${countersHtml(table)}${helpersHtml(table)}${bagHtml(table, bagOpen)}</div></section>`
+      `<div class="rbar">${countersHtml(table)}${helpersHtml(table)}</div></section>`
     );
   }
 
@@ -469,7 +469,13 @@ MKH.tableview = (function () {
   }
 
   /* 빈 칸 단추는 배치도(mapbox) 안에 같이 놓여야 하므로, 판을 한 칸 넓혀 그린 뒤 끼워 넣는다. */
-  function boardHtml(table, picking, pickingPlace = false) {
+  /* 12-15 14:56 망령(맵 왼쪽 위 · 오른쪽 위 빈 자리에 빨간 칸) 「조우덱은 저기 왼쪽 위, 혼돈 주머니는 저기 오른쪽 위에 배치하면」:
+     조우 덱 칸 · 혼돈 주머니 칸을 맵 칸의 두 위 모서리에 띄운다(넓은 화면 — css .bcorner). 좁은 화면에서는 맵 위에 나란히. */
+  function cornersHtml(table, bagOpen) {
+    return `<div class="bcorners"><div class="bcorner left">${encounterHtml(table)}</div><div class="bcorner right">${bagHtml(table, bagOpen)}</div></div>`;
+  }
+
+  function boardHtml(table, picking, pickingPlace = false, bagOpen = false) {
     const places = table.places.map((place) => Object.assign({}, place, { inner: placeInner(table, place), attrs: placeAttrs(place) }));
     const strays = table.enemies.filter((enemy) => !enemy.at);
     const stray = strays.length
@@ -479,7 +485,7 @@ MKH.tableview = (function () {
     const hint = picking
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}">${hint}${picking ? '' : startAskHtml(table)}${zoomBarHtml(places)}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}">${hint}${picking ? '' : startAskHtml(table)}${zoomBarHtml(places)}${cornersHtml(table, bagOpen)}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:
