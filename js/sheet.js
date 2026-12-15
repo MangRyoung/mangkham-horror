@@ -15,6 +15,8 @@ MKH.sheet = (function () {
     sort: 'name',
     grid: false,
     onlyLegal: true,
+    own: '',
+    ownCodes: new Set(),
     shown: 0,
     peek: '',
     onepage: false,
@@ -456,16 +458,39 @@ MKH.sheet = (function () {
     faction: (card) => !view.faction || card.faction_code === view.faction,
     level: (card) => LEVELS.find(([value]) => value === view.level)[2](card),
     trait: (card) => !view.trait || traitsOf(card).includes(view.trait),
+    own: (card) => !view.own || view.ownCodes.has(card.code),
   };
   const TRAIT_SHOWN = 16;
+
+  /* 12-15 망령 「카드 넣기 리스트에 조사자 전용 카드는 검색이 안 돼서 한 번 빼면 다시 넣을 수 없어요」: 그 조사자의 전용 카드(전용 약점 · 프로모 대체 카드 · 평행 조사자 것까지)도
+     카드 넣기 창에 뜬다 — 덱 조건(deck_requirements 의 「card:원래:대체」)에 적힌 카드와, 「investigator:번호」 제한이 이 조사자(평행이면 원래 조사자)를 가리키는 카드.
+     덱 규칙 거르기와 상관없이 뜨고, 왼쪽 「전용」 칸으로 그것만 볼 수 있다. */
+  const OWN_RESTRICTION = 'investigator';
+
+  function ownCodes(investigator) {
+    const mine = [investigator.code, investigator.alternate_of, investigator.duplicate_of].filter(Boolean);
+    const required = MKH.deckrules.parseRequirements(investigator.deck_requirements).cards.flat();
+    const restricted = MKH.data
+      .deckPool()
+      .filter((card) => {
+        const [kind, ...codes] = String(card.restrictions || '').split(':');
+        return kind === OWN_RESTRICTION && codes.some((code) => mine.includes(code));
+      })
+      .map((card) => card.code);
+    return new Set(required.concat(restricted));
+  }
 
   /* 덱 규칙 · 찾는 글까지만 거른 카드(종류 · 부위 · 직업 · 레벨 · 특성은 아직). */
   function poolBase(investigator) {
     const options = investigator.deck_options || [];
+    view.ownCodes = ownCodes(investigator);
     return MKH.data
       .deckPool()
       .concat(customPool())
       .filter((card) => {
+        if (view.ownCodes.has(card.code)) {
+          return MKH.ui.matchesQuery(card, view.query);
+        }
         const customWeakness = card.custom && Boolean(card.subtype_code);
         if (!(MKH.deckrules.isChoosable(card) || customWeakness)) {
           return false;
@@ -609,8 +634,14 @@ MKH.sheet = (function () {
     const traits = [...countBy(left('trait'), traitsOf).entries()].sort((one, two) => two[1] - one[1] || one[0].localeCompare(two[0], 'ko'));
     const shownTraits = traits.slice(0, TRAIT_SHOWN).concat(traits.filter(([name], index) => index >= TRAIT_SHOWN && name === view.trait));
     const traitItems = [['', '모두', left('trait').length]].concat(shownTraits.map(([name, count]) => [name, escape(name), count]));
+    const ownLeft = left('own');
+    const ownItems = [
+      ['', '모두', ownLeft.length],
+      ['1', '이 조사자 전용', ownLeft.filter((card) => view.ownCodes.has(card.code)).length],
+    ];
     return (
       '<aside class="pside">' +
+      (view.ownCodes.size ? sideGroupHtml('전용', 'pown', ownItems, view.own) : '') +
       sideGroupHtml('종류', 'ptype', typeItems, view.type) +
       (view.type === 'asset' ? sideGroupHtml('부위', 'pslot', slotItems, view.slot) : '') +
       sideGroupHtml('직업', 'pfaction', factionItems, view.faction) +
@@ -798,7 +829,7 @@ MKH.sheet = (function () {
   }
 
   /* 카드 넣기 목록의 거르기 · 줄 세우기 딱지: data-<이름> → view 의 칸. 누르면 목록을 처음부터 다시 보인다. */
-  const POOL_PICKS = { ptype: 'type', pslot: 'slot', pfaction: 'faction', plevel: 'level', ptrait: 'trait', psort: 'sort' };
+  const POOL_PICKS = { pown: 'own', ptype: 'type', pslot: 'slot', pfaction: 'faction', plevel: 'level', ptrait: 'trait', psort: 'sort' };
 
   function pickPoolFilter(data) {
     const name = Object.keys(POOL_PICKS).find((key) => data[key] !== undefined);
@@ -905,7 +936,7 @@ MKH.sheet = (function () {
       MKH.dom.byId('sheetSummary').innerHTML = summaryHtml(sheet, investigatorOf(sheet));
       return;
     } else if (data.pooladd !== undefined) {
-      Object.assign(view, { poolOpen: true, type: data.pooladd, slot: '', trait: '', shown: 0, peek: '' });
+      Object.assign(view, { poolOpen: true, type: data.pooladd, slot: '', trait: '', own: '', shown: 0, peek: '' });
     } else if (data.poolclose) {
       Object.assign(view, { poolOpen: false, peek: '' });
     } else if (data.moresheet) {
