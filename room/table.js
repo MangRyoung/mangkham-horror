@@ -492,13 +492,11 @@ MKH.table = (function () {
     const scroll = root().querySelector('.felt');
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
     root().innerHTML =
-      view().phaseHtml(current) +
+      view().phaseHtml(current, { open: ui.bagOpen, folded: bagFolded() }) +
       view().topHtml(current) +
       view().autoHtml(current) +
       view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick), {
         shownId: seat ? seat.id : '',
-        bagOpen: ui.bagOpen,
-        bagFolded: bagFolded(),
       }) +
       view().testHtml(current, ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1, testHandSeat(current, seat)) +
       view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
@@ -519,10 +517,8 @@ MKH.table = (function () {
       mat.classList.toggle('moods', ui.moods);
     }
     placeHand();
-    fitFelt();
-    fitBoard();
+    refit(current);
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
-    drawEngagements(current);
     MKH.tablepeek.hide();
     MKH.tablefx.play(root(), seat ? seat.id : '');
     dialogs().refresh(current);
@@ -562,8 +558,12 @@ MKH.table = (function () {
     }
     if (!rail || getComputedStyle(rail).position !== 'sticky') {
       felt.style.maxHeight = felt.style.height = '';
+      if (rail) {
+        rail.style.height = '';
+      }
       return;
     }
+    fitRail(rail);
     const grid = root();
     const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
     const parts = BELOW_BOARD.map((selector) => root().querySelector(selector)).filter(Boolean);
@@ -573,6 +573,54 @@ MKH.table = (function () {
     const last = parts[parts.length - 1] || felt.closest('.rboard');
     const short = rail.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
     setFeltHeight(felt, felt.getBoundingClientRect().height + short);
+  }
+
+  /* 16:11 망령 「아래 끝선 안맞춰져 있는데 저거 때문에 스크롤 생기잖아」: 왼쪽 띠 높이를 css 어림(100vh − 72) 대신, 맨 위로 굴렸을 때 탁자 윗변부터 보이는 칸의 아랫변까지로 잰다
+     (웹툴 위 띠 · 화자 줄이 펴져 있으면 탁자가 그만큼 아래서 시작한다). 그 높이가 RAIL_MIN 보다 작으면 굴리는 칸 높이에 맞춘다(띠가 sticky 라 굴려서 본다). */
+  const RAIL_MIN = 520;
+  const RAIL_GAP = 8;
+
+  function scrollerOf(element) {
+    let node = element.parentElement || (element.getRootNode() && element.getRootNode().host);
+    while (node && node !== document.body && node !== document.documentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) {
+        return node;
+      }
+      node = node.parentElement || (node.getRootNode() && node.getRootNode().host);
+    }
+    return null;
+  }
+
+  function fitRail(rail) {
+    const scroller = scrollerOf(root());
+    const visibleTop = scroller ? scroller.getBoundingClientRect().top : 0;
+    const visibleHeight = scroller ? scroller.clientHeight : window.innerHeight;
+    const scrolled = scroller ? scroller.scrollTop : window.scrollY;
+    const topAtRest = root().getBoundingClientRect().top + scrolled - visibleTop;
+    const height = visibleHeight - topAtRest - RAIL_GAP;
+    rail.style.height = Math.floor(height >= RAIL_MIN ? height : visibleHeight - RAIL_GAP * 2) + 'px';
+  }
+
+  /* 판 크기를 다시 맞춘다(그린 뒤 · 창이나 붙은 칸의 크기가 바뀔 때 — 웹툴 채팅 칸을 접고 펴도). */
+  function refit(current = table()) {
+    if (!current || !root().querySelector('.felt')) {
+      return;
+    }
+    fitFelt();
+    fitBoard();
+    drawEngagements(current);
+  }
+
+  let refitPending = false;
+
+  function scheduleRefit() {
+    if (!refitPending) {
+      refitPending = true;
+      requestAnimationFrame(() => {
+        refitPending = false;
+        refit();
+      });
+    }
   }
 
   function setFeltHeight(felt, height) {
@@ -2411,7 +2459,10 @@ MKH.table = (function () {
     MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));
     frame.addEventListener('wheel', onWheel, { passive: false });
     frame.addEventListener('keydown', onUndoKey);
-    window.addEventListener('resize', () => table() && !zoomSetting() && show());
+    window.addEventListener('resize', scheduleRefit);
+    if (window.ResizeObserver) {
+      new ResizeObserver(scheduleRefit).observe(root());
+    }
   }
 
   /* 12-14: 탁자 밖(웹툴 시트 탭 · RP 아래 띠 — room/web.js)에서 동작 하나를 부른다. 탁자가 아직 없으면 아무것도 안 한다. */

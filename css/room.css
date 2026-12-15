@@ -519,6 +519,52 @@ img.gi {
   min-height: calc(var(--cw) * 1.4 + 30px);
   padding: 6px;
 }
+/* 맵 위 띠의 혼돈 주머니(12-15 16:11 망령 「혼돈 주머니도 저기로 보내 버려」): 머리 · 단추 한 줄 + 토큰 줄, 확률표는 띠 아래로 펼쳐 뜬다(띠 높이를 늘리지 않게). */
+.phbag {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.rphase .bpanel.bag {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 3px 8px;
+  max-width: 420px;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.22);
+  border-color: rgba(217, 184, 106, 0.22);
+  border-radius: 10px;
+}
+.rphase .bpanel.bag.folded {
+  grid-template-columns: auto;
+}
+.rphase .bag .bhead {
+  gap: 6px;
+  font-size: 12.5px;
+}
+.rphase .bag .bagsum,
+.rphase .bag .drawnline {
+  grid-column: 1 / -1;
+  gap: 2px 4px;
+}
+.rphase .bag .bagtok .chaos.img {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+}
+.rphase .bag .bagodds {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 340px;
+  padding: 8px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+}
 .phpiles {
   --cw: 50px;
   display: flex;
@@ -4003,7 +4049,7 @@ img.gi {
   .rtest > p.hint:last-child {
     display: none;
   }
-  /* 맵 칸 오른쪽 위 모서리 = 혼돈 주머니(배율 단추 아래). 접으면 머리 한 줄 폭만. 조우 덱은 왼쪽 띠 맨 아래(.rtop .bpanel.enc). */
+  /* 맵 칸 왼쪽 위 모서리 = 조사자 현황. 혼돈 주머니는 맵 위 띠(.phbag), 조우 덱은 왼쪽 띠 맨 아래(.rtop .bpanel.enc). */
   .rboard .bcorners {
     display: contents;
   }
@@ -4015,27 +4061,12 @@ img.gi {
     max-height: calc(100% - 24px);
     overflow-y: auto;
   }
-  .rboard .bcorner.right {
-    top: 52px;
-    right: 14px;
-  }
-  .rboard .bcorner.right:has(.bag.folded) {
-    width: auto;
-  }
   .rboard .bcorner .bpanel {
     width: auto;
     max-width: none;
     padding: 8px;
     background: rgba(16, 22, 21, 0.88);
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
-  }
-  .rboard .bcorner .bagsum {
-    gap: 3px;
-  }
-  .rboard .bcorner .bagtok .chaos.img {
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
   }
   /* ── 왼쪽 띠 ── */
   #roomTable > .rtop {
@@ -4166,9 +4197,6 @@ img.gi {
     min-width: 0;
     max-width: none;
     padding: 8px;
-  }
-  .rboard .bcorner .bpanel.bag .bhead {
-    gap: 4px;
   }
   /* 판 아래 기록 줄은 넓은 화면에서 숨긴다 — 맵 위 띠의 「탁자 기록」 단추로(한 화면에 담기게 — 15:45). */
   #roomTable > .rlog {

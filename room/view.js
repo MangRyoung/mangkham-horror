@@ -170,19 +170,20 @@ MKH.tableview = (function () {
     return `<div class="agendaside"><small title="주요사건 옆에 놓인 카드">옆</small>${cards.join('')}</div>`;
   }
 
-  function phaseHtml(table) {
+  function phaseHtml(table, bag = {}) {
     const stepHtml = (name, index) =>
       index === table.phase ? `<span class="step on" data-fx="phase:${table.round}:${index}">${name}</span>` : `<span class="step">${name}</span>`;
     const steps = rules().PHASES.map(stepHtml);
     const helpers = PHASE_HELPERS[table.phase].map(([action, label]) => `<button class="mini" data-do="${action}">${label}</button>`);
     /* 12-15 14:48 망령 「라운드 단계는 맵 위쪽에 한 줄로 세우고」: 라운드 · 단계 · 다음 단계 · 탁자 단추들을 맵 위 한 줄 띠로(좁은 화면에서는 접힌다).
-       16:05 「어차피 위에 공간 저렇게 비울거면 저 더미들 절로 보내라」: 시나리오 더미 · 따로 둔 카드 · 승점 더미는 띠 오른쪽 끝(.phpiles). */
+       16:05 「어차피 위에 공간 저렇게 비울거면 저 더미들 절로 보내라」: 시나리오 더미 · 따로 둔 카드 · 승점 더미는 띠 오른쪽 끝(.phpiles),
+       16:11 「혼돈 주머니도 저기로 보내 버려」: 혼돈 주머니는 그 왼쪽(.phbag — 확률표는 띠 아래로 펼쳐 뜬다). bag = { open, folded } */
     return (
       `<section class="rphase"><div class="phmain"><b class="phname">${escape(table.name)}</b>` +
       `<span class="round"><small>라운드</small><b>${table.round}</b></span><div class="steps">${steps.join('')}</div>` +
       `${helpers.join('')}<button data-do="nextPhase">다음 단계</button><span class="sp"></span>` +
       `<div class="phasebtns">${menuButtonsHtml()}<button class="ghost mini" data-do="tableMenu">탁자 메뉴</button></div></div>` +
-      `<div class="phpiles">${pilesHtml(table)}${sidePilesHtml(table)}</div></section>`
+      `<div class="phbag">${bagHtml(table, bag.open, bag.folded)}</div><div class="phpiles">${pilesHtml(table)}${sidePilesHtml(table)}</div></section>`
     );
   }
 
@@ -479,14 +480,11 @@ MKH.tableview = (function () {
   }
 
   /* 빈 칸 단추는 배치도(mapbox) 안에 같이 놓여야 하므로, 판을 한 칸 넓혀 그린 뒤 끼워 넣는다. */
-  /* 12-15 14:56 망령(맵 왼쪽 위 · 오른쪽 위 빈 자리에 빨간 칸) 「조우덱은 저기 왼쪽 위, 혼돈 주머니는 저기 오른쪽 위에 배치하면」: 맵 칸의 두 위 모서리에 띄운다(넓은 화면 — css .bcorner).
-     15:18 「왼쪽 아래 공간을 조우덱칸으로」 조우 덱 칸은 왼쪽 띠 맨 아래로(topHtml), 15:23 「대신 현재의 캐릭터 상태 바를 저기 … 왼쪽 위에 … 너무 크지 않게 핵심 정보」 왼쪽 위 = 조사자 현황.
-     좁은 화면에서는 맵 위에 나란히. extra = { shownId, bagOpen, bagFolded } */
+  /* 12-15 14:56 망령(맵 왼쪽 위 · 오른쪽 위 빈 자리에 빨간 칸) 「조우덱은 저기 왼쪽 위, 혼돈 주머니는 저기 오른쪽 위에 배치하면」: 맵 칸 위 모서리에 띄운다(넓은 화면 — css .bcorner).
+     15:18 「왼쪽 아래 공간을 조우덱칸으로」 조우 덱 칸은 왼쪽 띠 맨 아래로(topHtml), 15:23 「대신 현재의 캐릭터 상태 바를 저기 … 왼쪽 위에 … 너무 크지 않게 핵심 정보」 왼쪽 위 = 조사자 현황,
+     16:11 혼돈 주머니는 맵 위 띠로(phaseHtml). 좁은 화면에서는 맵 위에. extra = { shownId } */
   function cornersHtml(table, extra) {
-    return (
-      `<div class="bcorners"><div class="bcorner left">${seatsHtml(table, extra.shownId)}</div>` +
-      `<div class="bcorner right">${bagHtml(table, extra.bagOpen, extra.bagFolded)}</div></div>`
-    );
+    return `<div class="bcorners"><div class="bcorner left">${seatsHtml(table, extra.shownId)}</div></div>`;
   }
 
   function boardHtml(table, picking, pickingPlace = false, extra = {}) {
