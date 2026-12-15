@@ -1022,7 +1022,7 @@ def choice_line(text):
 
 
 # 12-14: 참조 카드의 기호 토큰 줄에 붙은 실패 효과 — 「If you fail, take 1 horror.」 · 「If you fail, place 1 of your clues on your location.」만.
-TOKEN_FAIL = re.compile(r'^\[(skull|cultist|tablet|elder_thing)\]:? ?-?(?:\d+|X)\. If you fail, (?:take (\d) (damage|horror)|place (\d) of your clues on your location)\.$')
+TOKEN_FAIL = re.compile(r'^\[(skull|cultist|tablet|elder_thing)\]:? ?(?:-?(?:\d+|X)\.|Reveal another (?:chaos )?token\.) If you fail, (?:take (\d) (damage|horror)|place (\d) of your clues on your location)\.$')
 TOKEN_FAIL_HEAD = '토큰 실패 '
 
 

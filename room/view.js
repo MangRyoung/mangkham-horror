@@ -588,9 +588,10 @@ MKH.tableview = (function () {
   };
 
   function testEndButton(table, result) {
-    const pending = result.drawn && result.success && SUCCESS_OUTCOMES[table.test.kind];
+    const pending = result.drawn && result.success && SUCCESS_OUTCOMES[table.test.kind] && !table.test.outcomeDone && rules().autoOn(table);
     return pending
-      ? '<button class="ghost mini" data-do="testEnd" title="단서 · 피해 · 회피를 넣지 않고 판정을 끝내요 — 넣으려면 아래 결과 단추를 눌러요">결과 없이 끝내기</button>'
+      ? '<button class="ghost mini" data-do="testEndBare" title="단서 · 피해 · 회피를 넣지 않고 판정을 끝내요">결과 없이 끝내기</button>' +
+          `<button data-do="testEnd" title="성공한 결과를 넣고 판정을 끝내요">${SUCCESS_OUTCOMES[table.test.kind][1](rules().testAmount(table))} · 끝내기</button>`
       : '<button class="ghost mini" data-do="testEnd">판정 끝내기</button>';
   }
 
@@ -1238,7 +1239,20 @@ MKH.tableview = (function () {
   /* 12-09 09:50 망령 「내 핸드는 항상 화면 가장 아래쪽에 나와 있도록 해야겠다」: 손 줄(덱 · 손 · 버린 더미)과 판정에 올리는 자리는 매트 밖 — 탁자 맨 끝에 둔다.
      보이는 손은 매트에 보이는 조사자의 것. 12-14 망령 「손패는 안접어도 맨 아래로 내려가면 나오게 해」: 화면 아래에 붙여 두지 않는다(판을 가렸다). */
   /* 09:58 망령 「핸드 칸도 마찬가지로 접고 필 수 있게」: folded 면 머리 줄(누구 손 · 장수 · 펴기)만 남긴다. */
-  function handBarHtml(table, seat, { canAct, canSeeHand, folded = false }) {
+  /* 손 줄 머리의 단추들. undo = 내가 방금 한 조작의 글(없으면 빈 글 — table.js 의 되돌리기 줄), peeking = 남의 손을 펴 보는 중. */
+  function handToolsHtml(seat, { canAct, canSeeHand, folded, undo, ownHand, peeking }) {
+    const mulligan =
+      seat.mulligan && canAct && canSeeHand
+        ? '<button class="mulligan" data-do="mulliganOpen" title="첫 손을 한 번 바꿀 수 있어요">멀리건</button>'
+        : '';
+    const peek = canAct && !ownHand ? `<button class="ghost mini" data-do="handPeek">${peeking ? '손 가리기' : '손 보기'}</button>` : '';
+    const back = canAct
+      ? `<button class="ghost mini undo" data-do="undoLast"${undo ? ` title="되돌릴 조작: ${escape(undo)}"` : ' disabled'}>↶ 되돌리기</button>`
+      : '';
+    return `${mulligan}<span class="sp"></span>${back}${peek}<button class="ghost mini" data-do="handFold">${folded ? '손 펴기' : '손 접기'}</button>`;
+  }
+
+  function handBarHtml(table, seat, { canAct, canSeeHand, folded = false, undo = '', ownHand = true, peeking = false }) {
     if (!seat) {
       return '';
     }
@@ -1246,7 +1260,7 @@ MKH.tableview = (function () {
     return (
       `<section class="rhand f-${escape(cardOf(seat.code).faction_code || 'neutral')}" data-seat="${escape(seat.id)}">` +
       `<div class="handwho">${faceHtml(seat)}<b>${escape(seat.name)}</b><small>손 ${seat.hand.length} · 덱 ${seat.deck.length} · 버린 더미 ${seat.discard.length}</small>` +
-      `<span class="sp"></span><button class="ghost mini" data-do="handFold">${folded ? '손 펴기' : '손 접기'}</button></div>` +
+      `${handToolsHtml(seat, { canAct, canSeeHand, folded, undo, ownHand, peeking })}</div>` +
       (folded ? '</section>' : handBodyHtml(table, seat, top, { canAct, canSeeHand }))
     );
   }

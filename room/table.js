@@ -17,6 +17,8 @@ MKH.table = (function () {
     opened: false,
     bagOpen: false,
     handFolded: false,
+    peek: {},
+    mulliganPicks: [],
     drawnPick: -1,
     pay: {},
     placePick: null,
@@ -37,8 +39,14 @@ MKH.table = (function () {
     return current.seats[host().seatId()] || shownSeat(current);
   }
 
-  function canSeeHand(seat) {
+  /* 12-15 (망령 님 화면에 「솔로 위니」의 손이 뒷면으로만 보였다 — 웹툴 자리와 조사자 시트가 다르면 제 조사자의 손도 못 봤다):
+     함께 하는 게임이라 손은 비밀이 아니다 — 자리에 앉은 사람은 손 줄의 「손 보기」로 남의(또는 둘째 조사자의) 손을 펴 본다(이 화면에서만, ui.peek). */
+  function ownHand(seat) {
     return host().isGm() || seat.id === host().seatId();
+  }
+
+  function canSeeHand(seat) {
+    return ownHand(seat) || (host().canAct() && Boolean(ui.peek[seat.id]));
   }
 
   function sayLine(line) {
@@ -108,6 +116,55 @@ MKH.table = (function () {
     }
   }
 
+  /* 12-15 망령 「되돌리기(Undo) 기능 필수일 듯 … 테스트 하는 과정에서도 있어야 성립」: 내가 한 조작을 최근 것부터 하나씩 되돌린다(손 줄 머리 「↶ 되돌리기」 · Ctrl + Z).
+     조작마다 바뀐 칸의 고치기 전 · 후 값을 이 화면의 기억(history)에만 둔다 — 방에는 아무것도 더 쓰지 않는다(요금). 되돌릴 때 그 칸들이 내가 쓴 값 그대로일 때만
+     고치기 전 값으로 돌려 쓰고(그새 남이 같은 칸을 바꿨으면 되돌리지 않고 알린다), 탁자 기록 · 채팅에 「되돌림」 줄을 남긴다. 기록(log)은 되돌리지 않는다. */
+  const HISTORY_MAX = 30;
+  const UNDO_SKIP = ['log', 'logN', 'undo'];
+  const history = [];
+  let undoing = false;
+
+  function remember(before, after) {
+    const steps = lastWrite.was
+      .filter(([path]) => !UNDO_SKIP.includes(path[0]) && !STAMP_KEYS.includes(path[0]))
+      .map(([path, was]) => ({ path, was, now: structuredClone(valueAt(after, path)) }));
+    if (!steps.length) {
+      return;
+    }
+    const fresh = after.log.slice(0, Math.max(0, (after.logN || 0) - (before.logN || 0)));
+    const label = (fresh[fresh.length - 1] || '기록 없는 조작').split(' · ').slice(1).join(' · ') || fresh[fresh.length - 1] || '기록 없는 조작';
+    history.push({ label, steps });
+    history.splice(0, Math.max(0, history.length - HISTORY_MAX));
+  }
+
+  function undoLabel() {
+    return history.length ? history[history.length - 1].label : '';
+  }
+
+  function undoLast() {
+    const entry = history.pop();
+    if (!entry) {
+      MKH.app.status('되돌릴 조작이 없어요(이 화면에서 한 조작만 되돌릴 수 있어요).');
+      return;
+    }
+    const current = table();
+    const same = (step) => JSON.stringify(valueAt(current, step.path)) === JSON.stringify(step.now);
+    if (!current || !entry.steps.every(same)) {
+      history.length = 0;
+      MKH.app.status('그 뒤에 탁자의 같은 칸이 바뀌어서 「' + entry.label + '」은(는) 되돌릴 수 없어요. 손으로 고쳐 주세요.');
+      show();
+      return;
+    }
+    undoing = true;
+    change((next) => {
+      entry.steps.forEach((step) => putAt(next, step.path, structuredClone(step.was)));
+      rules().log(next, '되돌림 — ' + entry.label);
+      return says().line('되돌림', entry.label);
+    });
+    undoing = false;
+    dialogs().close();
+  }
+
   function stampWrite(before, after) {
     const paths = changedPaths(before, after, WRITE_DEPTH);
     after.rev = (before.rev || 0) + 1;
@@ -167,6 +224,9 @@ MKH.table = (function () {
     rules().checkDefeats(after);
     rules().trackUndo(before, after);
     stampWrite(before, after);
+    if (!undoing) {
+      remember(before, after);
+    }
     const autoCard = autoCardOf(before, after);
     const soakSeat = hurtSeatWithSoak(before, after);
     host().write(before, after);
@@ -316,7 +376,14 @@ MKH.table = (function () {
       view().seatsHtml(current, seat ? seat.id : '') +
       view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
       view().logHtml(current) +
-      view().handBarHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)), folded: ui.handFolded });
+      view().handBarHtml(current, seat, {
+        canAct: host().canAct(),
+        canSeeHand: Boolean(seat && canSeeHand(seat)),
+        folded: ui.handFolded,
+        undo: undoLabel(),
+        ownHand: Boolean(seat && ownHand(seat)),
+        peeking: Boolean(seat && ui.peek[seat.id]),
+      });
     if (ui.pick) {
       drawSlots(current);
     }
@@ -496,6 +563,7 @@ MKH.table = (function () {
           ['placeMove', '여기로 이동', { primary: true }],
           ['placeInvestigate', '조사 판정', { primary: true }],
         ])
+        .concat(place.clues > 0 ? [['placeFind', '단서 1 발견 (판정 없이)']] : [])
         .concat(resignOffer(place)),
       /* 12-09 「회합」 2인 시험: 질풍각의 [자유] 이동 · 도피 · 지름길처럼 카드로 옮길 때 행동이 빠졌다 — 행동 없이 옮기는 단추(들어온 뒤 효과는 그대로 걸린다). */
       secondary: (place.attach || [])
@@ -509,6 +577,18 @@ MKH.table = (function () {
         ])
         .concat(under ? [['placeUnder', '밑의 카드 꺼내기']] : []),
     });
+  }
+
+  /* 12-15 망령 「수동으로 한다고 쳐도 장소에서 단서 발견하는 건 원버튼으로 되어야 함」: 장소 창의 「단서 1 발견」 — 그 장소의 단서 하나를 내 조사자(GM 은 매트에 보이는 조사자)에게. */
+  function findClue(next) {
+    const place = focusPlace(next);
+    const seat = actor(next);
+    if (!seat || !place.clues) {
+      return;
+    }
+    place.clues -= 1;
+    seat.clues += 1;
+    rules().log(next, seat.name + ': 「' + cardOf(place.code).name + '」에서 단서 1개를 발견했어요.');
   }
 
   /* 적의 지금 상태를 딱지로: 교전 상대 · 소진 여부 · 있는 장소. */
@@ -755,6 +835,37 @@ MKH.table = (function () {
   /* 피해 나누기 창이 보여 주는 조사자를 고친다(매트에 보이는 조사자와 다를 수 있다 — 적의 공격을 받은 조사자). */
   function changeSoakSeat(edit) {
     change((next) => edit(next.seats[ui.soakSeat], next));
+  }
+
+  /* 멀리건 창: 첫 손을 그림으로 펴고 바꿀 카드를 고른다(누를 때마다 다시 연다). */
+  function openMulligan() {
+    const seat = shownSeat(table());
+    const count = ui.mulliganPicks.length;
+    openDialog('pile', {
+      title: seat.name + ' — 멀리건(첫 손 바꾸기)',
+      codes: seat.hand,
+      takes: [['mulliganPick', '바꿀 카드로']],
+      marks: ui.mulliganPicks,
+      markedLabel: '바꿈 — 취소',
+      note: '바꿀 카드를 고른 뒤 「바꾸기」를 눌러 주세요. 고른 만큼 새로 뽑고, 고른 카드는 덱에 섞어요. 한 번만 할 수 있어요.',
+      foot:
+        '<button class="ghost" data-do="mulliganKeep">그대로 시작</button>' +
+        `<button data-do="mulliganGo"${count ? '' : ' disabled'}>고른 ${count}장 바꾸기</button>`,
+      big: true,
+    });
+  }
+
+  function pickMulligan(index) {
+    ui.mulliganPicks = ui.mulliganPicks.includes(index) ? ui.mulliganPicks.filter((item) => item !== index) : ui.mulliganPicks.concat(index);
+    openMulligan();
+  }
+
+  function finishMulligan(picks) {
+    changeSeat((seat, next) => {
+      rules().mulligan(next, seat, picks);
+    });
+    ui.mulliganPicks = [];
+    dialogs().close();
   }
 
   function finishSearch(index) {
@@ -1520,6 +1631,19 @@ MKH.table = (function () {
       ui.handFolded = !ui.handFolded;
       show();
     },
+    handPeek: () => {
+      const seat = shownSeat(table());
+      ui.peek[seat.id] = !ui.peek[seat.id];
+      show();
+    },
+    undoLast,
+    mulliganOpen: () => {
+      ui.mulliganPicks = [];
+      openMulligan();
+    },
+    mulliganPick: (data) => pickMulligan(Number(data.id)),
+    mulliganGo: () => finishMulligan(ui.mulliganPicks),
+    mulliganKeep: () => finishMulligan([]),
     bagChange: (data) => {
       ui.opened = true;
       change((next) => rules().changeBag(next, data.id, Number(data.by)));
@@ -1662,6 +1786,8 @@ MKH.table = (function () {
         }
       }),
     testEnd: () => change((next) => rules().endTest(next)),
+    testEndBare: () => change((next) => rules().endTest(next, true)),
+    placeFind: () => change((next) => findClue(next)),
     failChoose: (data) => change((next) => rules().chooseFail(next, Number(data.id))),
     handCard: (data) => pressHandCard(Number(data.id)),
     handPlay: (data) => changeSeat((seat, next) => playCard(next, seat, Number(data.by))),
@@ -1974,6 +2100,15 @@ MKH.table = (function () {
     }
   }
 
+  /* Ctrl + Z = 되돌리기(글 칸에 쓰는 중이면 그 칸의 되돌리기 그대로). */
+  function onUndoKey(event) {
+    const typing = event.target.matches && event.target.matches('input,textarea,select,[contenteditable]');
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !typing && table()) {
+      event.preventDefault();
+      undoLast();
+    }
+  }
+
   function onInput(event) {
     if (event.target.id === 'sheetQuery') {
       dialogs().filterSheets(event.target.value);
@@ -1998,6 +2133,7 @@ MKH.table = (function () {
     MKH.tablepeek.init(frame);
     MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));
     frame.addEventListener('wheel', onWheel, { passive: false });
+    frame.addEventListener('keydown', onUndoKey);
     window.addEventListener('resize', () => table() && !zoomSetting() && show());
   }
 

@@ -202,7 +202,7 @@ MKH.room = (function () {
     return covers ? Math.max(0, Math.round(box.right - chat.left)) : 0;
   }
 
-  /* 대사창이 내려올 수 있는 아래 끝(화면 좌표): 화면 아래에 붙여 둔 손 줄의 위쪽. 손 줄이 붙어 있지 않으면 한계 없음 — 12-14 부터 손 줄은 늘 제자리(sticky 를 걷음). */
+  /* 대사창이 내려올 수 있는 아래 끝(화면 좌표): 화면 아래에 붙여 둔 손 줄의 위쪽. 손 줄이 붙어 있지 않으면(휴대폰) 한계 없음 — 12-15 다시 붙임. 12-14 에는 손 줄이 늘 제자리(sticky 를 걷음). */
   function sayFloor() {
     const hand = shadow.querySelector('.rhand');
     return hand && getComputedStyle(hand).position === 'sticky' ? hand.getBoundingClientRect().top : Infinity;

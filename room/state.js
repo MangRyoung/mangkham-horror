@@ -249,6 +249,7 @@ MKH.tablestate = (function () {
       discard: [],
       play: inPlay,
       threat: [],
+      mulligan: true,
       resources: START_RESOURCES,
       damage: sheet.physical || 0,
       horror: sheet.mental || 0,
@@ -2012,6 +2013,24 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': 덱을 섞었어요.');
   }
 
+  /* 12-15 망령 「멀리건 기회도 안 주고」: 자리에 앉으면 첫 손을 한 번 바꿀 수 있다(seat.mulligan — 손 줄의 「멀리건」 단추).
+     고른 카드(indexes — 손에서의 자리)를 옆에 두고 그만큼 새로 뽑은 뒤(약점은 첫 손처럼 건너뛴다) 옆에 둔 카드를 덱에 섞는다. 안 고르면 그대로 시작.
+     단계가 넘어가면 기회는 사라진다(nextPhase). */
+  function mulligan(table, seat, indexes) {
+    const picked = Array.from(new Set(indexes))
+      .filter((index) => index >= 0 && index < seat.hand.length)
+      .sort((left, right) => right - left);
+    const aside = picked.map((index) => seat.hand.splice(index, 1)[0]);
+    seat.hand.push(...openingHand(seat.deck, aside.length));
+    if (aside.length) {
+      seat.deck.push(...aside);
+      shuffle(seat.deck);
+    }
+    delete seat.mulligan;
+    log(table, seat.name + (aside.length ? ': 멀리건 — 첫 손 ' + aside.length + '장을 바꿨어요.' : ': 첫 손 그대로 시작해요.'));
+    return aside.length;
+  }
+
   /* 정비 단계: 행동 채우기 → 소진한 카드 준비 → 카드 1장 · 자원 1개. */
   function upkeep(table) {
     standingSeats(table).forEach((seat) => {
@@ -2038,6 +2057,7 @@ MKH.tablestate = (function () {
 
   /* 다음 단계로. 정비에서 넘어가면 라운드가 오르고, 신화 단계에 들어서면 파멸 1 을 놓는다. */
   function nextPhase(table) {
+    seatList(table).forEach((seat) => delete seat.mulligan);
     if (table.phase === 3) {
       upkeep(table);
       roundEndForced(table);
@@ -2951,7 +2971,38 @@ MKH.tablestate = (function () {
     table.drawn.push(token);
     log(table, '혼돈 토큰: ' + (MKH.text.ICONS[token] || token));
     symbolHit(table, token);
+    revealAnother(table, token);
     return token;
+  }
+
+  /* 12-15 망령 「'다른 토큰을 공개합니다' 기능이 제대로 자동화가 안 돼서 회합 어려움에서 추종자 뽑자마자 바로 성공 떠버리고」:
+     판정 중에 뽑은 토큰의 글이 곧바로 「다른 혼돈 토큰을 하나 더 공개합니다」로 시작하면(보정 숫자 뒤 포함 — 회합 어려움의 추종자) 한 개를 더 뽑는다. 축복 · 저주도 같다.
+     「~라면 다른 토큰을 …」처럼 조건이 붙은 글은 탁자가 판단하지 않고 알림만 남긴다(확실할 때만). 자동 처리를 껐으면 하지 않는다. */
+  const ANOTHER_TOKEN = /다른 (?:혼돈 )?토큰을 하나 더 공개|reveal another (?:chaos )?token/i;
+  const ALWAYS_ANOTHER = ['bless', 'curse'];
+
+  function anotherToken(table, token) {
+    if (ALWAYS_ANOTHER.includes(token)) {
+      return 'always';
+    }
+    const effect = tokenLine(table, token)
+      .replace(/^.*?\[[a-z_]+\]\s*:?\s*/, '')
+      .replace(/^[+−-]?\s*(?:\d+|X)\s*\.\s*/, '');
+    if (!ANOTHER_TOKEN.test(effect)) {
+      return '';
+    }
+    return effect.search(ANOTHER_TOKEN) === 0 ? 'always' : 'maybe';
+  }
+
+  function revealAnother(table, token) {
+    const kind = table.test && autoOn(table) ? anotherToken(table, token) : '';
+    const name = MKH.text.ICONS[token] || token;
+    if (kind === 'maybe') {
+      log(table, '알림 — ' + name + ': 글의 조건이 맞으면 토큰을 하나 더 뽑아 주세요(「토큰 뽑기」).');
+    } else if (kind === 'always' && table.bag.length) {
+      autoLog(table, name + ' 토큰의 글대로 혼돈 토큰을 하나 더 뽑았어요.');
+      drawToken(table);
+    }
   }
 
   function returnTokens(table) {
@@ -3234,6 +3285,7 @@ MKH.tablestate = (function () {
     const enemy = table.enemies.find((item) => item.uid === test.target);
     /* 12-09 09:26 망령 「피해량 조절은 어떻게 해? 추가 피해가 있을 수도 있잖아」: 성공했을 때 넣을 양(test.amount — 기본 1)을 판정 띠에서 − + 로 정한다. 단서도 같은 칸을 쓴다. */
     const amount = testAmount(table);
+    test.outcomeDone = test.outcomeDone || Object.values(SUCCESS_OUTCOME).includes(outcome);
     if (outcome === 'clue' && place && place.clues > 0) {
       const found = Math.min(amount, place.clues);
       place.clues -= found;
@@ -3287,7 +3339,24 @@ MKH.tablestate = (function () {
   }
 
   /* 판정을 끝낸다: 올린 카드는 버린 더미로, 토큰은 주머니로. */
-  function endTest(table) {
+  /* 12-15 망령 「조사 기능을 만들어놓고 성공했을 때 거기에서 단서를 발견하는 게 자동화가 안 되어 있어요」: 성공한 조사 · 전투 · 회피를 끝낼 때
+     결과 단추(단서 발견 · 피해 · 회피)를 아직 안 눌렀으면 탁자가 넣고 끝낸다(자동 처리 — 넣을 양은 판정 띠의 − + 그대로). bare 면 넣지 않고 끝낸다(「결과 없이 끝내기」). */
+  const SUCCESS_OUTCOME = { investigate: 'clue', fight: 'hit', evade: 'evade' };
+
+  function settleSuccess(table) {
+    const test = table.test;
+    const outcome = SUCCESS_OUTCOME[test.kind];
+    const result = testResult(table);
+    if (outcome && result.drawn && result.success && !test.outcomeDone && autoOn(table)) {
+      autoLog(table, table.seats[test.seat].name + ': 판정에 성공해 결과를 넣었어요.');
+      applyOutcome(table, outcome);
+    }
+  }
+
+  function endTest(table, bare = false) {
+    if (!bare) {
+      settleSuccess(table);
+    }
     const seat = table.seats[table.test.seat];
     const result = testResult(table);
     const codes = table.test.committed.map((handIndex) => seat.hand[handIndex]);
@@ -3482,6 +3551,8 @@ MKH.tablestate = (function () {
   }
 
   return {
+    mulligan,
+    autoOn,
     failChoiceLeft,
     chooseFail,
     cannotPay,

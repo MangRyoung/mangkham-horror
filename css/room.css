@@ -2654,11 +2654,26 @@ img.gi {
   border-top: 3px solid var(--fc, var(--gold));
   box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.55);
 }
-/* 12-14 망령 「손패는 안접어도 맨 아래로 내려가면 나오게 해」: 화면 아래에 붙여 두던 것(12-09 sticky)을 걷음 — 탁자 맨 끝 제자리에 둔다. */
+/* 12-14 망령 「손패는 안접어도 맨 아래로 내려가면 나오게 해」로 걷었던 sticky 를 12-15 망령 「핸드 맨 아래에 계속 뜨게 해두지 않았나? 왜 안 돼?」로 되돌림:
+   넓은 화면에서는 손 줄이 화면 아래에 늘 붙어 있다(「손 접기」로 머리 한 줄만 남긴다). 카드는 조금 작게(96 → 84px) — 판을 덜 가리게. */
 @media (min-width: 761px) {
   .rhand {
-    --cw: 96px;
+    --cw: 84px;
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
   }
+}
+.handwho .mulligan {
+  animation: fx-pulse 1.4s ease-in-out infinite;
+}
+.handwho .undo:disabled {
+  opacity: 0.45;
+}
+.pilecard.marked .tcard {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+  opacity: 0.6;
 }
 .rhand .handrow {
   padding: 6px 8px;
