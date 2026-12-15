@@ -17,6 +17,7 @@ MKH.table = (function () {
     opened: false,
     bagOpen: false,
     bagFolded: false,
+    logFilter: '',
     handFolded: false,
     moods: false,
     peek: {},
@@ -1891,7 +1892,11 @@ MKH.table = (function () {
     undoLast,
     redoLast,
     undoTo: (data) => undoTo(Number(data.id)),
-    logOpen: () => openDialog('log', { table: table(), book: logBook }),
+    logOpen: () => openDialog('log', { table: table(), book: logBook, filter: ui.logFilter }),
+    logFilter: (data) => {
+      ui.logFilter = data.id;
+      openDialog('log', { table: table(), book: logBook, filter: ui.logFilter });
+    },
     mulliganOpen: () => {
       ui.mulliganPicks = [];
       openMulligan();

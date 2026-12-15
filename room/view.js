@@ -176,12 +176,13 @@ MKH.tableview = (function () {
     const steps = rules().PHASES.map(stepHtml);
     const helpers = PHASE_HELPERS[table.phase].map(([action, label]) => `<button class="mini" data-do="${action}">${label}</button>`);
     /* 12-15 14:48 망령 「라운드 단계는 맵 위쪽에 한 줄로 세우고」: 라운드 · 단계 · 다음 단계 · 탁자 단추들을 맵 위 한 줄 띠로(좁은 화면에서는 접힌다).
-       시나리오 더미 · 따로 둔 카드 · 승점 더미는 조우 덱 칸으로 옮겼다(encounterHtml). */
+       16:05 「어차피 위에 공간 저렇게 비울거면 저 더미들 절로 보내라」: 시나리오 더미 · 따로 둔 카드 · 승점 더미는 띠 오른쪽 끝(.phpiles). */
     return (
-      `<section class="rphase"><b class="phname">${escape(table.name)}</b>` +
+      `<section class="rphase"><div class="phmain"><b class="phname">${escape(table.name)}</b>` +
       `<span class="round"><small>라운드</small><b>${table.round}</b></span><div class="steps">${steps.join('')}</div>` +
       `${helpers.join('')}<button data-do="nextPhase">다음 단계</button><span class="sp"></span>` +
-      `<div class="phasebtns">${menuButtonsHtml()}<button class="ghost mini" data-do="tableMenu">탁자 메뉴</button></div></section>`
+      `<div class="phasebtns">${menuButtonsHtml()}<button class="ghost mini" data-do="tableMenu">탁자 메뉴</button></div></div>` +
+      `<div class="phpiles">${pilesHtml(table)}${sidePilesHtml(table)}</div></section>`
     );
   }
 
@@ -340,8 +341,8 @@ MKH.tableview = (function () {
   function sidePilesHtml(table) {
     return (
       '<div class="sidepiles">' +
-      backHtml('따로 둔 카드', table.aside.length, 'asideOpen') +
-      `<span class="victorydrop" data-drop="victory" title="승점 더미 — 장소에 부착한 카드를 끌어 놓으면 승점 더미로">${backHtml('승점 더미', table.victory.length, 'victoryOpen')}</span>` +
+      backHtml('따로 둠', table.aside.length, 'asideOpen') +
+      `<span class="victorydrop" data-drop="victory" title="승점 더미 — 장소에 부착한 카드를 끌어 놓으면 승점 더미로">${backHtml('승점', table.victory.length, 'victoryOpen')}</span>` +
       '</div>'
     );
   }
@@ -484,7 +485,7 @@ MKH.tableview = (function () {
   function cornersHtml(table, extra) {
     return (
       `<div class="bcorners"><div class="bcorner left">${seatsHtml(table, extra.shownId)}</div>` +
-      `<div class="bcorner right">${bagHtml(table, extra.bagOpen, extra.bagFolded)}<div class="bpanel cornerpiles">${pilesHtml(table)}${sidePilesHtml(table)}</div></div></div>`
+      `<div class="bcorner right">${bagHtml(table, extra.bagOpen, extra.bagFolded)}</div></div>`
     );
   }
 
@@ -1350,12 +1351,23 @@ MKH.tableview = (function () {
     );
   }
 
-  /* 탁자 기록의 한 줄: 자동 처리 줄(「자동 — 」)은 딱지를 달아 눈에 띄게. */
-  /* 12-15 15:42 망령 「탁자 기록은 클릭하면 기록 ui 따로 꾸며서 나오고 거기서 되돌리기, 취소 할 수 있게」: 판 아래는 한 줄(최근 기록 · 누르면 기록 창),
-     창은 라운드마다 묶고 줄마다 단계 딱지 · 종류(자동 · 되돌림)를 색으로. 내가 되돌릴 수 있는 조작의 줄에는 「여기까지」(undoTo). */
+  /* 12-15 15:42 망령 「탁자 기록은 클릭하면 기록 ui 따로 꾸며서 나오고 거기서 되돌리기, 취소 할 수 있게」 · 16:04 「이거 ui 개선해두고」:
+     같은 라운드 · 단계의 줄은 한 묶음(머리에 「라운드 1 · 조사」), 줄마다 종류 딱지(표 LOG_KINDS — 글을 읽어 가른다)와 누가 했는지(조사자 얼굴 · 이름),
+     카드 이름(「…」)은 금색. 위의 거르기 단추(LOG_FILTERS)로 한 종류만. 내가 되돌릴 수 있는 조작의 줄에는 「여기까지 ↶」(undoTo). */
   const LOG_KINDS = [
-    ['auto', (text) => text.startsWith(rules().AUTO_MARK), '자동'],
-    ['undo', (text) => /^되돌(림|리기 취소) — /.test(text), ''],
+    ['auto', '자동', (text) => text.startsWith(rules().AUTO_MARK)],
+    ['undo', '되돌림', (text) => /^되돌(림|리기 취소) — /.test(text)],
+    ['test', '판정', (text) => /판정|토큰|단서 \d+개를 발견|성공|실패/.test(text)],
+    ['enc', '조우', (text) => /조우|출현|교전|폭로|재앙/.test(text)],
+    ['card', '카드', (text) => /「[^」]+」/.test(text)],
+  ];
+  const LOG_FILTERS = [
+    ['', '모두'],
+    ['test', '판정'],
+    ['enc', '조우'],
+    ['card', '카드'],
+    ['auto', '자동'],
+    ['undo', '되돌림'],
   ];
 
   function logParts(line) {
@@ -1363,33 +1375,64 @@ MKH.tableview = (function () {
     return found ? { round: Number(found[1]), phase: found[2], text: found[3] } : { round: 0, phase: '', text: line };
   }
 
-  function logRowHtml(line, number, undoable) {
-    const { phase, text } = logParts(line);
-    const [kind, , tag] = LOG_KINDS.find(([, matches]) => matches(text)) || ['', null, ''];
-    const body = kind === 'auto' ? text.slice(rules().AUTO_MARK.length) : text;
+  function logKind(text) {
+    return LOG_KINDS.find(([, , matches]) => matches(text)) || ['note', '기록'];
+  }
+
+  /* 줄 앞의 「조사자 이름: 」을 떼어 얼굴로. 없으면 seat 은 null. */
+  function logActor(table, text) {
+    const seat = rules()
+      .seatList(table)
+      .find((item) => text.startsWith(item.name + ': '));
+    return seat ? { seat, text: text.slice(seat.name.length + 2) } : { seat: null, text };
+  }
+
+  function logTextHtml(text) {
+    return escape(text).replace(/「([^」]+)」/g, '<b class="logcard">「$1」</b>');
+  }
+
+  function logRowHtml(table, text, number, undoable) {
+    const [kind, tag] = logKind(text);
+    const plain = kind === 'auto' ? text.slice(rules().AUTO_MARK.length) : text.replace(/^되돌(림|리기 취소) — /, '');
+    const { seat, text: said } = logActor(table, plain);
+    const who = seat ? `<span class="logwho">${faceHtml(seat)}<b>${escape(seat.name)}</b></span>` : '';
     const back = undoable
       ? `<button class="ghost mini" data-do="undoTo" data-id="${number}" title="이 조작과 그 뒤 내 조작을 되돌려요">여기까지 ↶</button>`
       : '';
     return (
-      `<div class="logrow${kind ? ' ' + kind : ''}${undoable ? ' mine' : ''}"><span class="logphase">${escape(phase)}</span>` +
-      `${tag ? `<i class="autotag">${tag}</i>` : ''}<span class="logtext">${escape(body)}</span>${back}</div>`
+      `<div class="logrow k-${kind}${undoable ? ' mine' : ''}"><i class="logkind">${tag}</i>${who}` +
+      `<span class="logtext">${logTextHtml(said)}</span>${back}</div>`
     );
   }
 
-  function logBookHtml(table, ats = []) {
+  function logFilterHtml(filter) {
+    return LOG_FILTERS.map(
+      ([key, label]) => `<button class="logfilter${key === filter ? ' on' : ''}" data-do="logFilter" data-id="${key}">${label}</button>`,
+    ).join('');
+  }
+
+  function logBookHtml(table, ats = [], filter = '') {
     const total = table.logN || table.log.length;
-    const rounds = [];
+    const groups = [];
     table.log.forEach((line, index) => {
-      const { round } = logParts(line);
-      if (!rounds.length || rounds[rounds.length - 1].round !== round) {
-        rounds.push({ round, rows: [] });
+      const { round, phase, text } = logParts(line);
+      if (filter && logKind(text)[0] !== filter) {
+        return;
       }
-      rounds[rounds.length - 1].rows.push(logRowHtml(line, total - index, ats.includes(total - index)));
+      const last = groups[groups.length - 1];
+      if (!last || last.round !== round || last.phase !== phase) {
+        groups.push({ round, phase, rows: [] });
+      }
+      groups[groups.length - 1].rows.push(logRowHtml(table, text, total - index, ats.includes(total - index)));
     });
-    const blocks = rounds.map(
-      ({ round, rows }) => `<section class="loground"><h4>${round ? '라운드 ' + round : '그 밖'}</h4>${rows.join('')}</section>`,
+    const blocks = groups.map(
+      ({ round, phase, rows }) =>
+        `<section class="loground"><h4>${round ? '라운드 ' + round : '그 밖'}${phase ? ` <small>· ${escape(phase)}</small>` : ''}</h4>${rows.join('')}</section>`,
     );
-    return `<div class="logbook">${blocks.join('') || '<p class="hint">아직 기록이 없어요.</p>'}</div>`;
+    return (
+      `<div class="logfilters">${logFilterHtml(filter)}</div>` +
+      `<div class="logbook">${blocks.join('') || '<p class="hint">이 종류의 기록이 없어요.</p>'}</div>`
+    );
   }
 
   function logHtml(table) {

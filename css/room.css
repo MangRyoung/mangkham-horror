@@ -420,13 +420,25 @@ img.gi {
 /* 맵 위 한 줄 띠(12-15): 시나리오 이름 · 라운드 · 단계 · 다음 단계 · 탁자 단추들. 좁으면 접힌다. */
 .rphase {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 10px;
   padding: 6px 10px;
   border: 1px solid rgba(217, 184, 106, 0.3);
   border-radius: 12px;
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
+}
+@media (max-width: 760px) {
+  .rphase {
+    flex-wrap: wrap;
+  }
+}
+.rphase .phmain {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
 }
 .rphase .phname {
   color: var(--gold);
@@ -495,7 +507,7 @@ img.gi {
   box-shadow: 0 0 10px rgba(217, 184, 106, 0.45);
 }
 /* 조우 덱 칸(12-15 15:31): 조우 덱 · 버린 더미 · 공개한 카드(좁은 화면은 한 줄, 넓은 화면은 공개한 카드가 아래 줄로).
-   시나리오 더미 · 따로 둔 카드 · 승점 더미는 혼돈 주머니 칸 아래 작은 칸(.cornerpiles — 15:38). */
+   시나리오 더미 · 따로 둔 카드 · 승점 더미는 맵 위 띠 오른쪽 끝(.phpiles — 16:05). */
 .encmain {
   display: flex;
   flex-wrap: wrap;
@@ -507,26 +519,25 @@ img.gi {
   min-height: calc(var(--cw) * 1.4 + 30px);
   padding: 6px;
 }
-.cornerpiles {
-  --cw: 64px;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: flex-start;
+.phpiles {
+  --cw: 44px;
+  display: flex;
+  flex: none;
+  align-items: center;
   gap: 6px;
-  margin-top: 6px;
 }
-.cornerpiles .phasepiles,
-.cornerpiles .sidepiles {
+.phpiles .phasepiles,
+.phpiles .sidepiles {
   margin: 0;
   padding: 0;
   border: 0;
 }
-.cornerpiles .sidepiles,
-.cornerpiles .phasepiles .piles {
+.phpiles .sidepiles,
+.phpiles .phasepiles .piles {
   --cw: inherit;
   gap: inherit;
 }
-.cornerpiles .phasepiles > small {
+.phpiles .phasepiles > small {
   display: none;
 }
 /* 접은 혼돈 주머니(12-15 15:17 망령 「혼돈 주머니는 접어둘 수 있게」): 머리 한 줄만. */
@@ -1393,79 +1404,158 @@ img.gi {
 .rlog:hover {
   border-color: var(--gold-dim);
 }
-/* 탁자 기록 창: 위 = 되돌리기 · 되돌리기 취소, 아래 = 라운드별 줄. */
+/* 탁자 기록 창(12-15 16:04 다듬음): 위 = 되돌리기 · 되돌리기 취소 카드 단추, 거르기 딱지, 아래 = 라운드 · 단계 묶음의 줄들. */
 .logtools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.roomdialog .logtool {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  text-align: left;
 }
-.logtools button {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
+.logtool b {
+  font-size: 14px;
+}
+.logtool small {
   max-width: 100%;
-}
-.logtools button small {
-  max-width: 260px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-weight: 400;
-  opacity: 0.8;
+  opacity: 0.85;
+}
+.roomdialog .logtool:disabled {
+  opacity: 0.45;
+}
+.loghint {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+}
+.logfilters {
+  position: sticky;
+  top: -1px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 6px 0;
+  background: var(--panel);
+}
+.roomdialog .logfilter {
+  padding: 2px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.3) !important;
+  color: var(--sub) !important;
+  font-size: 12px;
+  font-weight: 400;
+}
+.roomdialog .logfilter.on {
+  border-color: var(--gold);
+  background: rgba(217, 184, 106, 0.18) !important;
+  color: var(--gold) !important;
 }
 .logbook {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: 8px;
+  margin-top: 4px;
+}
+.loground {
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
 }
 .loground h4 {
-  position: sticky;
-  top: 0;
-  margin: 0 0 4px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: #2a241c;
+  margin: 0;
+  padding: 5px 10px;
+  background: linear-gradient(90deg, #3a2f20, #241e17);
   color: var(--gold);
   font-size: 12.5px;
+}
+.loground h4 small {
+  color: var(--sub);
+  font-weight: 400;
 }
 .logrow {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 8px;
+  padding: 5px 10px;
   border-left: 3px solid transparent;
-  border-radius: 6px;
   font-size: 13px;
   line-height: 1.45;
 }
-.logrow:nth-child(even) {
-  background: rgba(255, 255, 255, 0.03);
+.logrow + .logrow {
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.logkind {
+  flex: none;
+  min-width: 34px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--sub);
+  font-size: 10.5px;
+  font-style: normal;
+  text-align: center;
+}
+.logrow.k-test .logkind {
+  background: rgba(217, 184, 106, 0.18);
+  color: var(--gold);
+}
+.logrow.k-enc .logkind {
+  background: rgba(150, 90, 160, 0.25);
+  color: #d7b3e6;
+}
+.logrow.k-card .logkind {
+  background: rgba(110, 160, 120, 0.22);
+  color: #a9dcb4;
+}
+.logrow.k-auto {
+  border-left-color: #5d8fc2;
+  background: rgba(93, 143, 194, 0.08);
+}
+.logrow.k-auto .logkind {
+  background: rgba(93, 143, 194, 0.25);
+  color: #b9d6f2;
+}
+.logrow.k-undo {
+  color: var(--sub);
+  font-style: italic;
 }
 .logrow.mine {
   border-left-color: var(--gold);
 }
-.logrow.auto {
-  border-left-color: #5d8fc2;
-  background: rgba(93, 143, 194, 0.08);
-}
-.logrow.undo {
-  color: var(--sub);
-  font-style: italic;
-}
-.logphase {
+.logwho {
+  display: inline-flex;
   flex: none;
-  min-width: 30px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.35);
-  color: var(--sub);
-  font-size: 11px;
-  text-align: center;
+  align-items: center;
+  gap: 4px;
+}
+.logwho .face {
+  width: 20px;
+  height: 20px;
+  font-size: 10px;
+}
+.logwho b {
+  font-size: 12px;
 }
 .logtext {
   flex: 1;
   min-width: 0;
+}
+.logcard {
+  color: var(--gold);
+  font-weight: 600;
 }
 .logrow button {
   flex: none;

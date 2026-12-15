@@ -164,18 +164,18 @@ MKH.roomdialogs = (function () {
 
   /* 탁자 기록 창(12-15 15:42 망령 「탁자 기록은 클릭하면 기록 ui 따로 꾸며서 나오고 거기서 되돌리기, 취소 할 수 있게」):
      위 = 되돌리기 · 되돌리기 취소(이 화면에서 한 조작 — 글은 무엇이 되돌아가는지), 아래 = 라운드별 기록 줄(view.logBookHtml). */
-  function logDialogHtml({ table, book }) {
+  function logDialogHtml({ table, book, filter = '' }) {
     const marks = book();
-    const undo = marks.undo
-      ? `<button data-do="undoLast" title="Ctrl + Z">↶ 되돌리기 <small>${escape(marks.undo)}</small></button>`
-      : '<button class="ghost" disabled>↶ 되돌릴 조작 없음</button>';
-    const redo = marks.redo
-      ? `<button class="ghost" data-do="redoLast" title="Ctrl + Y">↷ 되돌리기 취소 <small>${escape(marks.redo)}</small></button>`
-      : '<button class="ghost" disabled>↷ 취소할 되돌리기 없음</button>';
+    const tool = (action, icon, label, empty, what, keys, ghost) =>
+      what
+        ? `<button class="logtool${ghost ? ' ghost' : ''}" data-do="${action}" title="${keys}"><b>${icon} ${label}</b><small>${escape(what)}</small></button>`
+        : `<button class="logtool ghost" disabled><b>${icon} ${label}</b><small>${empty}</small></button>`;
     return frame(
       '탁자 기록',
-      `<div class="logtools">${undo}${redo}</div><p class="hint">되돌리기는 이 화면에서 한 조작만 · 내 조작 줄의 「여기까지」는 그 조작과 그 뒤 내 조작을 함께 되돌려요.</p>` +
-        view().logBookHtml(table, marks.ats),
+      `<div class="logtools">${tool('undoLast', '↶', '되돌리기', '되돌릴 조작이 없어요', marks.undo, 'Ctrl + Z', false)}` +
+        `${tool('redoLast', '↷', '되돌리기 취소', '취소할 되돌리기가 없어요', marks.redo, 'Ctrl + Y', true)}</div>` +
+        '<p class="hint loghint">되돌리기는 이 화면에서 한 조작만이에요. 금색 줄의 「여기까지 ↶」는 그 조작과 그 뒤 내 조작을 함께 되돌려요.</p>' +
+        view().logBookHtml(table, marks.ats, filter),
     );
   }
 
