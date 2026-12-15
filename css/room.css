@@ -3849,7 +3849,7 @@ img.gi {
     grid-row: 1 / span 12;
     position: sticky;
     top: 0;
-    height: calc(100vh - 62px);
+    height: calc(100vh - 72px);
     overflow-y: auto;
     flex-direction: column;
     gap: 4px;
@@ -3953,9 +3953,18 @@ img.gi {
     align-content: start;
     justify-items: center;
     gap: 6px;
-    min-height: 116px;
+    min-height: 108px;
     padding: 6px;
     overflow: visible;
+  }
+  .rtop .shownrow .standee.drawer {
+    width: 38px;
+    margin-top: -6px;
+  }
+  .rtop .shownrow .standee.drawer i {
+    width: 34px;
+    height: 36px;
+    font-size: 15px;
   }
   .rtop .bpanel.enc .shownrow > .hint {
     grid-column: 1 / -1;
