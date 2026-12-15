@@ -533,7 +533,35 @@ img.gi {
    머리 한 줄 + 작은 토큰 줄, 확률표는 띠 아래로 펼쳐 뜬다(띠 높이를 늘리지 않게). */
 .rphase .phmain {
   flex: 1 1 520px;
-  min-width: 300px;
+  min-width: min-content;
+}
+/* 16:40 망령 「다음 단계 줄 안밀리도록」: 이름 · 라운드 · 단계 · 다음 단계는 한 줄로 붙어 다닌다 — 모자라면 주머니 상자가 먼저 줄고, 이름은 말줄임. */
+.rphase .phline {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+.rphase .phline > * {
+  flex: none;
+}
+.rphase .phline .phname {
+  flex: 0 1 auto;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rphase .phmain > .phasebtns {
+  margin-left: auto;
+}
+@media (max-width: 760px) {
+  .rphase .phmain {
+    min-width: 0;
+  }
+  .rphase .phline {
+    flex-wrap: wrap;
+  }
 }
 .phbag {
   position: relative;

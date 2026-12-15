@@ -188,11 +188,12 @@ MKH.tableview = (function () {
     const helpers = PHASE_HELPERS[table.phase].map(([action, label]) => `<button class="mini" data-do="${action}">${label}</button>`);
     /* 12-15 14:48 망령 「라운드 단계는 맵 위쪽에 한 줄로 세우고」: 라운드 · 단계 · 다음 단계 · 탁자 단추들을 맵 위 한 줄 띠로(좁은 화면에서는 접힌다).
        16:05 「어차피 위에 공간 저렇게 비울거면 저 더미들 절로 보내라」: 시나리오 더미 · 따로 둔 카드 · 승점 더미는 띠 오른쪽 끝(.phpiles),
-       16:11 「혼돈 주머니도 저기로 보내 버려」: 혼돈 주머니는 그 왼쪽(.phbag — 확률표는 띠 아래로 펼쳐 뜬다). bag = { open, folded } */
+       16:11 「혼돈 주머니도 저기로 보내 버려」: 혼돈 주머니는 그 왼쪽(.phbag — 확률표는 띠 아래로 펼쳐 뜬다). bag = { open, folded }
+       16:40 「다음 단계 줄 안밀리도록」: 이름 · 라운드 · 단계 · 다음 단계는 한 줄 묶음(.phline — 접히지 않음), 탁자 단추들만 다음 줄로. */
     return (
-      `<section class="rphase"><div class="phmain"><b class="phname">${escape(table.name)}</b>` +
+      `<section class="rphase"><div class="phmain"><div class="phline"><b class="phname">${escape(table.name)}</b>` +
       `<span class="round"><small>라운드</small><b>${table.round}</b></span><div class="steps">${steps.join('')}</div>` +
-      `${helpers.join('')}<button data-do="nextPhase">다음 단계</button><span class="sp"></span>` +
+      `${helpers.join('')}<button data-do="nextPhase">다음 단계</button></div>` +
       `<div class="phasebtns">${menuButtonsHtml()}<button class="ghost mini" data-do="tableMenu">탁자 메뉴</button></div></div>` +
       `<div class="phbag">${bagHtml(table, bag.open, bag.folded)}</div><div class="phpiles">${pilesHtml(table)}${sidePilesHtml(table)}</div></section>`
     );
