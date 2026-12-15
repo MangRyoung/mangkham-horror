@@ -172,5 +172,12 @@ MKH.sheetver = (function () {
     opened = Boolean(value);
   }
 
-  return { html, handle, rename, matching, setOpen };
+  /* 12-15: 덱 가져오기가 지금 시트를 덮기 전에 부른다 — 덱이 있고 어느 판에도 없는 구성이면 「<이름> · 시각」 판으로 남긴다. */
+  function keep(sheet, name) {
+    if (deckSize(sheet.deck) && !matching(sheet)) {
+      save(sheet, name + ' · ' + stamp());
+    }
+  }
+
+  return { html, handle, rename, matching, setOpen, keep };
 })();

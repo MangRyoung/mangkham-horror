@@ -802,13 +802,22 @@ MKH.sheet = (function () {
   }
 
   /* 가져온 덱은 새 시트로 둔다. 새 시트를 만들 수 없는 자리(세션 노트의 PL)에서는 지금 시트의 조사자 · 덱을 가져온 것으로 바꾼다. */
+  /* 12-15 망령 「조사자를 바꾸니까 덱이 사라지는 게 아니라 그 상태로 증식」: 덱 가져오기가 새 시트를 만들 수 있는 자리(GM · 제작기)에서는 늘 새 시트를 만들어,
+     가져올 때마다 시트가 하나씩 늘었다. 열어 둔 시트가 있으면 그 시트에 덮는다(초상 · 스탠딩 · 외상 · 메모 · 정산 · 판은 그대로, 덮기 전 덱은 「가져오기 전」 판으로).
+     열어 둔 시트가 없을 때만 새 시트. 덮었으면 true. */
+  const IMPORT_KEEPS = ['id', 'portrait', 'standing', 'physical', 'mental', 'notes', 'settled', 'versions'];
+
   function keepImported(sheet) {
     const old = current();
-    if (old && !MKH.store.canCreate('sheets')) {
-      Object.assign(sheet, { id: old.id, portrait: old.portrait, standing: old.standing });
+    if (old) {
+      MKH.sheetver.keep(old, '가져오기 전');
+      IMPORT_KEEPS.filter((key) => old[key] !== undefined).forEach((key) => {
+        sheet[key] = old[key];
+      });
     }
     MKH.store.put('sheets', sheet);
     view.id = sheet.id;
+    return Boolean(old);
   }
 
   async function importDeck() {
@@ -816,8 +825,9 @@ MKH.sheet = (function () {
     MKH.app.status('덱을 가져오는 중이에요.');
     try {
       const { sheet, unknown } = await MKH.deckimport.run(input);
-      keepImported(sheet);
-      MKH.app.status('덱을 가져왔어요.' + (unknown ? ' 데이터에 없는 카드 ' + unknown + '종은 뺐어요.' : ''));
+      const onto = keepImported(sheet);
+      const where = onto ? '지금 시트에 덱을 가져왔어요(앞의 덱은 「덱 판」에 남겼어요).' : '덱을 새 시트로 가져왔어요.';
+      MKH.app.status(where + (unknown ? ' 데이터에 없는 카드 ' + unknown + '종은 뺐어요.' : ''));
       draw();
     } catch (error) {
       MKH.app.status(error.message);
