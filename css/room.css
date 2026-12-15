@@ -3469,10 +3469,11 @@ img.gi {
     gap: 6px;
   }
   /* 주요사건 · 주요목적 · 참조: 왼쪽에 작은 카드, 오른쪽에 이름과 수치, 단추는 아래 한 줄로(칸 폭에 맞춰 네 등분). */
+  /* 가로 카드(.tcard.sideways)는 폭이 --cw 의 1.4배라 칸 폭을 카드에 맡긴다(max-content) — 14:45 화면 폭 그대로 다시 보니 카드가 이름을 덮고 있었다. */
   .rtop .tpanel {
-    --cw: 92px;
+    --cw: 70px;
     display: grid;
-    grid-template-columns: var(--cw) minmax(0, 1fr);
+    grid-template-columns: max-content minmax(0, 1fr);
     gap: 3px 8px;
     align-items: start;
     min-height: 0;
@@ -3774,15 +3775,22 @@ img.gi {
     flex-wrap: wrap;
     row-gap: 4px;
   }
+  /* 왼쪽에 덱 · 버린 더미를 세로로, 오른쪽에 손 카드를 네 장씩(겹치지 않게 — 겹치면 카드가 반씩 가린다). */
   .hand-side .handrow {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 8px;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    gap: 6px 8px;
     padding: 6px;
   }
   .hand-side .handrow .pilebox {
-    --cw: 48px;
+    --cw: 46px;
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .hand-side .handrow .discardbox {
+    grid-row: 2;
   }
   .hand-side .discardbox .ghostcard small {
     font-size: 10px;
@@ -3791,20 +3799,13 @@ img.gi {
     word-break: keep-all;
   }
   .hand-side .hand {
-    --cw: 66px;
+    --cw: 64px;
+    grid-column: 2;
+    grid-row: 1 / span 3;
     flex-wrap: wrap;
-    gap: 6px 0;
+    gap: 6px;
     overflow: visible;
-    padding: 4px 26px 0 0;
-  }
-  .hand-side .hand .tcard {
-    margin-right: -26px;
-  }
-  .hand-side .hand .tcard:hover {
-    z-index: 5;
-  }
-  .hand-side .hand .pcname {
-    display: none;
+    padding: 0;
   }
   .hand-side .hand.closed {
     --cw: 40px;
