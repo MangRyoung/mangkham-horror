@@ -322,10 +322,11 @@ MKH.table = (function () {
     const after = structuredClone(before);
     rules().takeMoves();
     rules().takeNotes();
-    const line = tryEdit(edit, after);
-    if (line === FAILED) {
+    const made = tryEdit(edit, after);
+    if (made === FAILED) {
       return;
     }
+    const line = made || quietLine(before, after);
     rules().checkDefeats(after);
     rules().trackUndo(before, after);
     stampWrite(before, after);
@@ -350,6 +351,17 @@ MKH.table = (function () {
   /* 이번 조작의 카드 움직임(state.js moveLog — { text, code })을 채팅 카드 한 장으로(줄마다 옮긴 카드의 작은 그림). 조작이 제 줄을 돌려주면 그 줄이 우선. */
   function movesLine(moves) {
     return moves.length ? says().moves(moves) : null;
+  }
+
+  /* 12-15 15:57 망령 「덱 셔플 눌렀을 때 … 아무 메시지가 안 뜨는 것도 있어요」: 제 줄을 안 돌려준 조작이 탁자 기록에 줄을 남겼으면 그 줄을 「탁자」 채팅 줄로
+     (자동 처리 줄은 따로 「자동 처리」 카드로 가므로 뺀다). 수치 − + 처럼 기록도 안 남기는 조작은 조용히. */
+  function quietLine(before, after) {
+    const fresh = after.log
+      .slice(0, Math.max(0, (after.logN || 0) - (before.logN || 0)))
+      .map((entry) => entry.split(' · ').slice(1).join(' · ') || entry)
+      .filter((text) => !text.startsWith(rules().AUTO_MARK))
+      .reverse();
+    return fresh.length ? says().line('탁자', fresh.join(' / ')) : null;
   }
 
   function notesLine(notes) {
