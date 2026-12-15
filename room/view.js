@@ -1058,7 +1058,8 @@ MKH.tableview = (function () {
       fx: 'play:' + item.uid,
       badge: tokenBadge(item) + soakBadge(item),
     });
-    return `<div class="bcard${item.exhausted ? ' exhausted' : ''}"${canAct ? ' data-drag="zone"' : ''}>${card}${sealed}${controls}</div>`;
+    const drag = canAct && !rules().isPermanent(item.code) ? ' data-drag="zone"' : '';
+    return `<div class="bcard${item.exhausted ? ' exhausted' : ''}"${drag}>${card}${sealed}${controls}</div>`;
   }
 
   /* 슬롯 한 칸: 머리(기호 · 이름 · 쓴 수 / 칸 수 · 칸 − +) + 카드들. 칸 − + 는 구문에 없는 칸 늘리기(카드 효과)를 손으로 맞추는 것. */

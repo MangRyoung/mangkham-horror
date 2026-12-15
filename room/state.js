@@ -250,7 +250,11 @@ MKH.tablestate = (function () {
   function newSeat(table, sheet) {
     const investigator = MKH.data.card(sheet.investigator);
     const deck = shuffle(withWeaknesses(table, sheet, expand(sheet.deck)));
-    const inPlay = takeStarters(deck, ['permanent', 'startsInPlay']).map((code) => playItem(table, code));
+    /* 12-15 15:55 망령 「한 번 그렇게 내니까 위협 영역으로 가고」: 영구 재앙(부채 · 중독 같은 약점)은 플레이 영역이 아니라 위협 영역에서 시작한다. */
+    const starters = takeStarters(deck, ['permanent', 'startsInPlay']);
+    const threatening = (code) => ['treachery', 'enemy'].includes((MKH.data.card(code) || {}).type_code);
+    const inPlay = starters.filter((code) => !threatening(code)).map((code) => playItem(table, code));
+    const inThreat = starters.filter(threatening).map((code) => playItem(table, code));
     const inHand = takeStarters(deck, ['startsInHand']);
     return {
       id: sheet.id,
@@ -261,7 +265,7 @@ MKH.tablestate = (function () {
       hand: inHand.concat(openingHand(deck, OPENING_HAND - inHand.length)),
       discard: [],
       play: inPlay,
-      threat: [],
+      threat: inThreat,
       mulligan: true,
       resources: START_RESOURCES,
       damage: sheet.physical || 0,
@@ -1211,8 +1215,22 @@ MKH.tablestate = (function () {
   }
 
   /* 플레이 영역 · 위협 영역의 카드를 버린 더미(toHand 면 손)로. */
+  /* 12-15 15:54 망령 「영속 카드를 누르면 손에 들거나 버리거나 낼 수 있는 버그」: 영구(Permanent) 카드는 플레이 영역을 떠나지 않는다 —
+     손으로 · 버리기 · 장소에 부착을 막고 까닭을 「탁자」 줄로 알린다(화면은 단추 · 끌기를 아예 안 단다 — table.js openZoneCard · view.js boardCardHtml). */
+  function isPermanent(code) {
+    return MKH.auto.has(code, 'permanent');
+  }
+
+  function refusePermanent(table, code) {
+    noteLog(table, '「' + nameOf(code) + '」은(는) 영구 카드라 플레이 영역을 떠나지 않아요.');
+  }
+
   function leaveZone(table, seat, zone, uid, toHand) {
     const index = seat[zone].findIndex((item) => item.uid === uid);
+    if (index >= 0 && isPermanent(seat[zone][index].code)) {
+      refusePermanent(table, seat[zone][index].code);
+      return;
+    }
     const [item] = seat[zone].splice(index, 1);
     table.bag.push(...(item.sealed || []));
     (toHand ? seat.hand : discardPileOf(table, seat, item.code)).push(item.code);
@@ -2403,6 +2421,11 @@ MKH.tablestate = (function () {
   /* 12-09 09:59 망령 「자기 손패 카드도 드래그 해서 장소에 부착할 수 있게 … 손패던 플레이 영역이던」: 조사자의 카드(손 — from 'hand' · ref 차례, 플레이 · 위협 영역 — from 그 영역 · ref uid)를 장소에 부착한다.
      부착한 카드는 { code, owner(자리 id) } 로 적어 두어, 뗄 때 그 조사자의 버린 더미로 돌아간다(조우 카드는 code 글 그대로 — 조우 버린 더미로). */
   function attachToPlace(table, seat, from, ref, placeUid) {
+    const kept = from !== 'hand' && seat[from].find((item) => item.uid === ref);
+    if (kept && isPermanent(kept.code)) {
+      refusePermanent(table, kept.code);
+      return;
+    }
     const place = placeOf(table, placeUid);
     const code =
       from === 'hand'
@@ -3702,6 +3725,7 @@ MKH.tablestate = (function () {
     moveSeat,
     enemyHealth,
     defeatEnemy,
+    isPermanent,
     discardEnemy,
     shownToDiscard,
     rememberSpot,

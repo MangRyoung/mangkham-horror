@@ -910,10 +910,14 @@ MKH.table = (function () {
         view().counter('cardToken', item.tokens || 0, '토큰(탄약 · 충전 · 피해)', 0, id) +
         (sealed.length ? `<div class="bar"><small>봉인한 토큰</small>${sealed.join('')}</div>` : ''),
       primary: acts.concat([['cardExhaust', item.exhausted ? '준비시키기' : '소진시키기(사용)', { primary: !acts.length, id }]], buttons),
-      secondary: [
-        ['zoneReturn', '손으로 되돌리기'],
-        ['zoneDiscard', '버리기'],
-      ].concat(canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : []),
+      /* 영구 카드는 손으로 · 버리기를 안 단다(state.js isPermanent). */
+      secondary: (rules().isPermanent(item.code)
+        ? []
+        : [
+            ['zoneReturn', '손으로 되돌리기'],
+            ['zoneDiscard', '버리기'],
+          ]
+      ).concat(canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : []),
     });
   }
 
