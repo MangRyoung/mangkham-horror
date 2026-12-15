@@ -547,9 +547,10 @@ MKH.table = (function () {
   }
 
   /* 12-15 15:45 망령 「여기서 스크롤이 발생 안하도록 … 한 화면에 담겼으면」: 넓은 화면(왼쪽 띠가 한 화면 높이)에서 맵 칸의 높이 =
-     왼쪽 띠 높이 − 탁자 위에서 맵 칸까지 − 맵 아래의 것(판정 띠 · 보드 칸). css 의 어림값 대신 그려진 크기로 잰다(자동 처리 띠 · 판정 띠가 있고 없음에 따라). */
+     왼쪽 띠 높이 − 탁자 위에서 맵 칸까지 − 맵 아래의 것(판정 띠 · 보드 칸). css 의 어림값 대신 그려진 크기로 잰다(자동 처리 띠 · 판정 띠가 있고 없음에 따라).
+     16:02 「조우덱 끝줄 옆이랑 맞춰」: 한 번 적은 뒤 맵 아래 마지막 칸의 아래 끝과 왼쪽 띠(조우 덱 칸)의 아래 끝 차이를 재서 그만큼 맵 칸 높이로 메운다
+     (판 밖의 적 줄 · 판정 띠 안 손 줄처럼 어림에 안 든 것까지 맞춘다). */
   const BELOW_BOARD = ['.rtest', '.rmat'];
-  const FELT_SPARE = 14;
   const FELT_MIN = 260;
 
   function fitFelt() {
@@ -563,13 +564,18 @@ MKH.table = (function () {
       return;
     }
     const grid = root();
-    const top = grid.getBoundingClientRect().top;
     const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
-    const below = BELOW_BOARD.map((selector) => root().querySelector(selector))
-      .filter(Boolean)
-      .reduce((sum, part) => sum + part.getBoundingClientRect().height + gap, 0);
-    const room = rail.getBoundingClientRect().height - (felt.getBoundingClientRect().top - top) - below - FELT_SPARE;
-    felt.style.maxHeight = felt.style.height = Math.max(FELT_MIN, Math.floor(room)) + 'px';
+    const parts = BELOW_BOARD.map((selector) => root().querySelector(selector)).filter(Boolean);
+    const below = parts.reduce((sum, part) => sum + part.getBoundingClientRect().height + gap, 0);
+    const room = rail.getBoundingClientRect().height - (felt.getBoundingClientRect().top - grid.getBoundingClientRect().top) - below;
+    setFeltHeight(felt, room);
+    const last = parts[parts.length - 1] || felt.closest('.rboard');
+    const short = rail.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
+    setFeltHeight(felt, felt.getBoundingClientRect().height + short);
+  }
+
+  function setFeltHeight(felt, height) {
+    felt.style.maxHeight = felt.style.height = Math.max(FELT_MIN, Math.floor(height)) + 'px';
   }
 
   function fitBoard() {
