@@ -212,7 +212,14 @@ MKH.table = (function () {
     });
     undoing = false;
     redoStack.push(entry);
-    if (dialogs().openKind() !== 'log') {
+    keepLogOpen();
+  }
+
+  /* 기록 창에서 되돌리면 창을 그대로 둔다(run 이 닫지 않게 ui.opened) — 다른 데서 되돌리면 열린 창을 닫는다. */
+  function keepLogOpen() {
+    if (dialogs().openKind() === 'log') {
+      ui.opened = true;
+    } else {
       dialogs().close();
     }
   }
@@ -239,6 +246,7 @@ MKH.table = (function () {
       return says().line('되돌리기 취소', entry.label);
     });
     redoing = '';
+    keepLogOpen();
   }
 
   /* 기록 창의 「여기까지 되돌리기」: 그 조작과 그 뒤에 내가 한 조작을 최근 것부터 차례로 되돌린다(하나라도 못 되돌리면 거기서 멈춘다). */
