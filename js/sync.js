@@ -2,16 +2,18 @@
    올리기: 문서를 고치면 2초 뒤 그 문서만. 받기: 사이트를 열 때 · 서명할 때 · 「새로 받기」를 누를 때 한 번씩.
    누구 것을 받나(SCOPE): mine = 내 것만(GM 은 전부), all = 모두의 것. */
 MKH.sync = (function () {
-  const SCOPE = { sheets: 'mine', campaigns: 'mine', scenarios: 'mine', investigators: 'all', cards: 'all', translations: 'all' };
+  const SCOPE = { sheets: 'mine', campaigns: 'mine', scenarios: 'mine', investigators: 'all', cards: 'all', parties: 'all', translations: 'all' };
+  /* 주인이 아니어도 누구나 고쳐 올리는 묶음: 팀 번역 · 파티(12-15 망령 「파티를 여러개 만들어서 관리」 — 다 같이 짜는 것). */
+  const ANYONE = ['translations', 'parties'];
   const waiting = new Map();
   let timer = 0;
 
   const me = () => MKH.sign.me;
   const kindOf = (bucket) => MKH.config.share.kinds[bucket];
 
-  /* 팀 번역은 누구나 고친다. 그 밖에는 주인이나 GM 만 올린다. */
+  /* 팀 번역 · 파티는 누구나 고친다. 그 밖에는 주인이나 GM 만 올린다. */
   function mayUpload(bucket, doc) {
-    return Boolean(kindOf(bucket)) && Boolean(me().hash) && (bucket === 'translations' || MKH.sign.canEdit(doc));
+    return Boolean(kindOf(bucket)) && Boolean(me().hash) && (ANYONE.includes(bucket) || MKH.sign.canEdit(doc));
   }
 
   async function flush() {

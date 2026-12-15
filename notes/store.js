@@ -3,7 +3,7 @@
    문서는 팀 DB(mkh_*)가 아니라 그 방(캠페인)의 세션 노트 문서로 들어간다.
      시트            → 자리 문서 pc/<자리>.mkh (PL 은 자기 자리만 고친다 — 서버 규칙 nt_put)
      커스텀 조사자 · 카드 → PL 것은 pc/<자리>.mkhc, GM 것은 mkhi/<id> · mkhc/<id>
-     시나리오(준비 메모 · 오리지널) → mkhs/<id>   캠페인 진행 → mkhr/<id>
+     시나리오(준비 메모 · 오리지널) → mkhs/<id>   캠페인 진행 → mkhr/<id>   파티 → mkhp/<id>
    12-09 망령 「이건 다 같이 하는 거니까 GM 이란 개념이 잘 없지」: 시나리오 · 진행은 자리에 앉은 모두가 보고 고친다(서버 규칙은 세션 노트 patch_2026-12-09_아컴호러.sql).
    숨기는 것은 하나뿐 — GM 이 만든 오리지널 시나리오와 그 카드(SECRET).
      팀 번역          → 방과 상관없는 팀 것이라 그대로 팀 DB(mkh_tr) — js/teamtr.js
@@ -12,9 +12,9 @@ MKH.store = (function () {
   const notes = () => window.NT;
   const SAVE_WAIT = 1500;
   /* 방 문서로 하나씩 따로 두는 묶음 → 세션 노트 kind */
-  const ROOM_KINDS = { investigators: 'mkhi', cards: 'mkhc', scenarios: 'mkhs', campaigns: 'mkhr' };
+  const ROOM_KINDS = { investigators: 'mkhi', cards: 'mkhc', scenarios: 'mkhs', campaigns: 'mkhr', parties: 'mkhp' };
   /* 자리에 앉은 PL 도 방 문서로 만들고 고치는 묶음 */
-  const SHARED_BUCKETS = ['scenarios', 'campaigns'];
+  const SHARED_BUCKETS = ['scenarios', 'campaigns', 'parties'];
   /* PL 이 자기 자리 문서 안에 두는 묶음 */
   const SEAT_BUCKETS = ['investigators', 'cards'];
   const pending = new Map();
@@ -116,15 +116,23 @@ MKH.store = (function () {
     return notes().put('pc', seatId, pc);
   }
 
-  /* 자리가 아직 없는 시트(GM 의 「새 시트」)는 자리 문서를 새로 만든다. 닌자 시트가 자리를 만드는 것과 같은 꼴. */
+  /* 12-15 망령 「(자리 새로 파는 기능) PL도 보이게 해줘」: 계정으로 들어온 PL 은 세션 노트의 자리 만들기(NT_ACCT.newSeat — 서버가 시트를 만들고 바로 앉힌다)로 만든다. */
+  const account = () => window.NT_ACCT;
+  const playerMakesSeat = () => !notes().gm() && Boolean(account() && account().canNewSeat && account().canNewSeat());
+
+  /* 자리가 아직 없는 시트(「새 시트」)는 자리 문서를 새로 만든다. 닌자 시트가 자리를 만드는 것과 같은 꼴. */
   async function createSeat(sheet) {
     const order = notes().list('pc').length;
-    const made = await notes().put(
-      'pc',
-      sheet.id,
-      { name: sheet.name || '새 조사자', image: sheet.portrait || '', player: '', sub: '', order, log: [], mkh: sheet },
-      'pub',
-    );
+    const seatDoc = { name: sheet.name || '새 조사자', image: sheet.portrait || '', player: '', sub: '', order, log: [], mkh: sheet };
+    if (playerMakesSeat()) {
+      /* 못 만들었으면(서버 패치 전 등) 세션 노트가 까닭을 알린다 — 다시 올리려 들지 않게 줄에서 내리고 화면을 되돌린다. */
+      const made = await account().newSeat(sheet.id, seatDoc);
+      if (!made) {
+        notes().render();
+      }
+      return true;
+    }
+    const made = await notes().put('pc', sheet.id, seatDoc, 'pub');
     return made && notes().put('pcp', sheet.id, {}, 'pl:' + sheet.id);
   }
 
@@ -198,8 +206,11 @@ MKH.store = (function () {
     return get('investigators', code) || get('cards', code);
   }
 
-  /* 자리(시트)만 GM 이 만든다. 그 밖의 것은 자리에 앉은 PL 도 만든다. */
+  /* 자리(시트)는 GM 과, 계정으로 들어온 PL(제 자리를 스스로 — 12-15)이 만든다. 그 밖의 것은 자리에 앉은 PL 도 만든다. */
   function canCreate(bucket) {
+    if (bucket === 'sheets') {
+      return notes().gm() || playerMakesSeat();
+    }
     return notes().gm() || (SEAT_BUCKETS.concat(SHARED_BUCKETS).includes(bucket) && Boolean(notes().me()));
   }
 

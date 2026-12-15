@@ -1148,6 +1148,47 @@ input.title {
   gap: 10px;
   margin-bottom: 18px;
 }
+/* 12-15 파티 칸(js/team.js): 파티마다 한 칸, 조사자 칸을 끌어다 놓는다. */
+.pbox {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px 2px;
+  margin-bottom: 12px;
+}
+.pbox.loose {
+  border-style: dashed;
+}
+.pbox.dropon {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 8%, transparent);
+}
+.pbox .phead {
+  margin-bottom: 8px;
+}
+.pbox .phead small {
+  color: var(--sub);
+}
+.pbox .pname {
+  font-weight: 700;
+  max-width: 220px;
+}
+.pbox .pempty {
+  margin: 4px 0 12px;
+}
+.pbox .tgrid {
+  margin-bottom: 10px;
+}
+.ttile[draggable='true'] {
+  cursor: grab;
+}
+.pmove {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.party .pfrom {
+  margin-left: 8px;
+  color: var(--sub);
+}
 .ttile {
   position: relative;
   display: flex;

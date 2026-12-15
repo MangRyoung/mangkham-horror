@@ -50,22 +50,33 @@ MKH.campaign = (function () {
     if (!sheets.length) {
       return '<span class="hint">조사자 시트를 만들면 여기에서 파티에 넣을 수 있어요.</span>';
     }
-    return sheets
-      .map((sheet) => {
-        const investigator = MKH.data.card(sheet.investigator) || {};
-        const inParty = run.party.includes(sheet.id);
-        return (
-          '<button class="pmember f-' +
-          escape(investigator.faction_code || 'neutral') +
-          (inParty ? ' on' : '') +
-          '" data-party="' +
-          sheet.id +
-          '"><span class="dot"></span>' +
-          escape(sheet.name || investigator.name) +
-          '</button>'
-        );
-      })
-      .join('');
+    return sheets.map((sheet) => memberHtml(run, sheet)).join('') + fromPartyHtml(sheets);
+  }
+
+  /* 12-15 망령 「파티를 여러개 만들어서 관리」: 파티 탭(js/team.js)에서 짜 둔 파티를 이 진행의 파티로 통째로 불러온다(누른 파티의 조사자들로 바꾼다). */
+  function fromPartyHtml(sheets) {
+    const known = new Set(sheets.map((sheet) => sheet.id));
+    const buttons = MKH.store
+      .list('parties')
+      .filter((party) => (party.members || []).some((id) => known.has(id)))
+      .sort((a, b) => (a.order || 0) - (b.order || 0))
+      .map((party) => '<button class="ghost mini" data-partyload="' + escape(party.id) + '">' + escape(party.name || '파티') + '</button>');
+    return buttons.length ? '<small class="pfrom">파티에서 불러오기</small>' + buttons.join('') : '';
+  }
+
+  function memberHtml(run, sheet) {
+    const investigator = MKH.data.card(sheet.investigator) || {};
+    const inParty = run.party.includes(sheet.id);
+    return (
+      '<button class="pmember f-' +
+      escape(investigator.faction_code || 'neutral') +
+      (inParty ? ' on' : '') +
+      '" data-party="' +
+      sheet.id +
+      '"><span class="dot"></span>' +
+      escape(sheet.name || investigator.name) +
+      '</button>'
+    );
   }
 
   function barHtml() {
@@ -249,6 +260,8 @@ MKH.campaign = (function () {
       writeSheet(run, event.target.closest('button'));
     } else if (run && data.party) {
       run.party = run.party.includes(data.party) ? run.party.filter((id) => id !== data.party) : run.party.concat(data.party);
+    } else if (run && data.partyload) {
+      run.party = ((MKH.store.get('parties', data.partyload) || {}).members || []).slice();
     } else if (run && data.bag) {
       run.bag[data.bag] = Math.max(0, (run.bag[data.bag] || 0) + Number(data.by));
     } else if (run && data.step === 'log.xp') {
