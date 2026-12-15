@@ -593,7 +593,7 @@ def write_guides(guides):
     os.makedirs(folder, exist_ok=True)
     index = {}
     for name, made in sorted(guides.items()):
-        index.update({reference: name for reference in made})
+        index.update({reference: name for reference in made if '#' not in reference})
         with open(os.path.join(folder, name + '.json'), 'w', encoding='utf-8') as handle:
             json.dump(made, handle, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
     with open(os.path.join(folder, 'index.json'), 'w', encoding='utf-8') as handle:
@@ -631,9 +631,16 @@ def main():
         if folder not in campaign_entries:
             together = [load(other) for other in sorted(glob.glob(os.path.join(source, folder, '*.json')))]
             campaign_entries[folder] = log_entries(together, words)
-        nodes = Guide(scenario, words, campaign_entries[folder], names, set_names).walk(scenario.get('setup') or [])
+        guide = Guide(scenario, words, campaign_entries[folder], names, set_names)
+        nodes = guide.walk(scenario.get('setup') or [])
         for reference in references[key] if nodes else []:
             guides.setdefault(os.path.basename(folder), {}).setdefault(reference, nodes)
+        # 12-15 망령 「결말 글도 끝내기 창에서 읽을 수 있게 — 응」: 결말마다 그 결말의 글과 그 차례 안의 이야기 글을 「<참조 카드>#<결말 id>」 로 같은 파일에.
+        for resolution in scenario.get('resolutions') or []:
+            told = guide.node('story', guide.say(resolution.get('text')), 0)
+            told += [node for node in guide.walk([step for step in resolution.get('steps') or [] if isinstance(step, str)]) if node['k'] == 'story']
+            for reference in references[key] if told else []:
+                guides.setdefault(os.path.basename(folder), {}).setdefault(reference + '#' + resolution['id'], told)
         made = scenario_resolutions(scenario, words, campaign_entries[folder], names)
         asked = setup_questions(scenario, words, campaign_entries[folder], place_names(cards, key, (scenes.get(references[key][0]) or {}).get('aside') or ()))
         for reference in references[key] if asked else []:

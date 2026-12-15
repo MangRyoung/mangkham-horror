@@ -403,8 +403,12 @@ MKH.roomdialogs = (function () {
     if (!found) {
       return '';
     }
+    /* 12-15 망령 「결말 글도 끝내기 창에서 읽을 수 있게 — 응」: 고른 결말의 글(table.js 가 받아 finishPick.story 에 둔다)을 접어 둔 칸으로. */
+    const story = (finishPick.story || []).length
+      ? `<details class="resstory"><summary>결말 글 읽기</summary><div class="guide">${finishPick.story.map(guideLine).join('')}</div></details>`
+      : '';
     return (
-      `<div class="resolution"><small>${escape(found.name)}에서 할 일</small>${linesHtml(found.lines)}` +
+      `<div class="resolution">${story}<small>${escape(found.name)}에서 할 일</small>${linesHtml(found.lines)}` +
       (found.more ? `<p class="hint">${MORE_HINT}</p>` : '') +
       '</div>'
     );

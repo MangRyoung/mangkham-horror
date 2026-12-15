@@ -1008,7 +1008,7 @@ MKH.table = (function () {
   }
 
   async function guideNodes(reference) {
-    const folder = (await guideFile('index'))[reference];
+    const folder = (await guideFile('index'))[reference.split('#')[0]];
     return folder ? (await guideFile(folder))[reference] || [] : [];
   }
 
@@ -1027,6 +1027,17 @@ MKH.table = (function () {
     if (stamp && localStorage.getItem(GUIDE_SEEN_KEY) !== stamp) {
       localStorage.setItem(GUIDE_SEEN_KEY, stamp);
       openGuide(true);
+    }
+  }
+
+  /* 고른 결말의 글을 받아 끝내기 창에 싣는다(결말을 바꾸면 비웠다가 받는 대로 다시 그린다). */
+  async function loadResolutionStory(found) {
+    const pick = dialogs().finishPick;
+    pick.story = [];
+    const nodes = found ? await guideNodes(table().ref + '#' + found.id).catch(() => []) : [];
+    if (nodes.length && pick.resolution === found.name) {
+      pick.story = nodes;
+      dialogs().refresh(table());
     }
   }
 
@@ -1141,6 +1152,9 @@ MKH.table = (function () {
     const lead = table().order[0];
     /* 결말을 바꾸면 물음의 답은 비운다(같은 결말에서 답만 고를 때는 그대로 — finishAnswer). */
     pick.answers = pick.resolution === name ? pick.answers || {} : {};
+    if (pick.resolution !== name || !(pick.story || []).length) {
+      loadResolutionStory(found);
+    }
     pick.resolution = name;
     pick.seats = settleBase(pick.xp);
     const lines = found ? dialogs().answeredLines(found.lines) : [];

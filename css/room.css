@@ -3650,3 +3650,15 @@ img.gi {
     --cw: 40px;
   }
 }
+
+.resstory {
+  margin-bottom: 8px;
+}
+.resstory summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-weight: 700;
+}
+.resstory .guide {
+  margin-top: 6px;
+}
