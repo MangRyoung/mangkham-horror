@@ -566,11 +566,13 @@ MKH.table = (function () {
     fitRail(rail);
     const grid = root();
     const parts = BELOW_BOARD.map((selector) => root().querySelector(selector)).filter(Boolean);
-    const below = parts.reduce((sum, part) => sum + part.getBoundingClientRect().height + (parseFloat(getComputedStyle(part).marginTop) || 0), 0);
+    const extra = extraRows(root().querySelector('.rmat'));
+    const below =
+      parts.reduce((sum, part) => sum + part.getBoundingClientRect().height + (parseFloat(getComputedStyle(part).marginTop) || 0), 0) - extra;
     const room = rail.getBoundingClientRect().height - (felt.getBoundingClientRect().top - grid.getBoundingClientRect().top) - below;
     setFeltHeight(felt, room);
     const last = parts[parts.length - 1] || felt.closest('.rboard');
-    const short = rail.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
+    const short = rail.getBoundingClientRect().bottom - (last.getBoundingClientRect().bottom - extraRows(root().querySelector('.rmat')));
     setFeltHeight(felt, felt.getBoundingClientRect().height + short);
   }
 
@@ -625,6 +627,22 @@ MKH.table = (function () {
         refit();
       });
     }
+  }
+
+  /* 16:31 망령 「2줄 생길 경우 아래로 스크롤 시켜도 돼. 이래버리면 맵이 너무 좁다」: 플레이 영역이 두 줄 이상이면 둘째 줄부터의 높이 —
+     맵 칸은 첫 줄까지만 보고 맞추고, 나머지는 한 화면 아래로 내려간다(굴려서 본다). */
+  function extraRows(mat) {
+    const area = mat && mat.querySelector('.playarea');
+    const boxes = area ? Array.from(area.children) : [];
+    if (!boxes.length) {
+      return 0;
+    }
+    const firstTop = boxes[0].getBoundingClientRect().top;
+    const firstBottom = Math.max(
+      ...boxes.filter((box) => Math.abs(box.getBoundingClientRect().top - firstTop) < 2).map((box) => box.getBoundingClientRect().bottom),
+    );
+    const lastBottom = Math.max(...boxes.map((box) => box.getBoundingClientRect().bottom));
+    return Math.max(0, lastBottom - firstBottom);
   }
 
   function setFeltHeight(felt, height) {
