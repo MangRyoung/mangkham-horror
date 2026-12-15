@@ -4502,9 +4502,33 @@ img.gi {
     position: relative;
     flex: none;
   }
+  /* 16:53 망령 「영구가 늘면 얘네 둘 밀려서 겹쳐버리네. 걍 바 없애고 단축해버려」: 보드 칸 머리의 피해 · 공포는 막대 없이 「기호 − 0/8 +」 꼴(자원 · 단서 칸과 같은 모양). */
   .rmat .vital .track {
-    flex: 0 0 160px;
-    width: 160px;
+    flex: none;
+    gap: 3px;
+  }
+  .rmat .vital .trackbar {
+    flex: none;
+    min-width: 0;
+    height: auto;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    overflow: visible;
+  }
+  .rmat .vital .trackbar i {
+    display: none;
+  }
+  .rmat .vital .trackbar b {
+    position: static;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .rmat .vital .track.full .trackbar b {
+    color: currentColor;
+  }
+  .rmat .vital .trackbar em {
+    font-size: 12px;
   }
   .rmat .pools {
     gap: 6px;
