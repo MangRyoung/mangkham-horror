@@ -3945,6 +3945,21 @@ img.gi {
   .rmat .cardctl .uselabel {
     display: none;
   }
+  /* 「소진」은 카드 오른쪽 위 모서리의 작은 딱지로 — 카드 아래에는 토큰 − 수 + 한 줄만 남아 보드 칸이 낮아진다. */
+  .rmat .bcard {
+    position: relative;
+  }
+  .rmat .cardctl .exh {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    z-index: 2;
+    height: 16px;
+    padding: 0 4px;
+    border-color: rgba(217, 184, 106, 0.6);
+    background: rgba(12, 16, 15, 0.85);
+    font-size: 10px;
+  }
   .rmat .cardctl .ctl {
     min-width: 16px;
     height: 18px;
