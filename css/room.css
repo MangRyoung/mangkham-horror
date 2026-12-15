@@ -4076,7 +4076,11 @@ img.gi {
   .rboard .bcorner .bpanel.bag .bhead {
     gap: 4px;
   }
-  /* ── 가운데: 맵 ── */
+  /* 판 아래 기록 줄은 넓은 화면에서 숨긴다 — 맵 위 띠의 「탁자 기록」 단추로(한 화면에 담기게 — 15:45). */
+  #roomTable > .rlog {
+    display: none;
+  }
+  /* ── 가운데: 맵 — 높이는 room/table.js fitFelt 가 한 화면에 맞춰 적는다(아래 값은 그 전의 어림) ── */
   .rboard .felt {
     max-height: max(300px, calc(100vh - 404px));
     overflow: auto;

@@ -468,6 +468,7 @@ MKH.table = (function () {
       mat.classList.toggle('moods', ui.moods);
     }
     placeHand();
+    fitFelt();
     fitBoard();
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
     drawEngagements(current);
@@ -491,6 +492,32 @@ MKH.table = (function () {
     if (MKH.room && MKH.room.placeHand) {
       MKH.room.placeHand();
     }
+  }
+
+  /* 12-15 15:45 망령 「여기서 스크롤이 발생 안하도록 … 한 화면에 담겼으면」: 넓은 화면(왼쪽 띠가 한 화면 높이)에서 맵 칸의 높이 =
+     왼쪽 띠 높이 − 탁자 위에서 맵 칸까지 − 맵 아래의 것(판정 띠 · 보드 칸). css 의 어림값 대신 그려진 크기로 잰다(자동 처리 띠 · 판정 띠가 있고 없음에 따라). */
+  const BELOW_BOARD = ['.rtest', '.rmat'];
+  const FELT_SPARE = 14;
+  const FELT_MIN = 260;
+
+  function fitFelt() {
+    const felt = root().querySelector('.felt');
+    const rail = root().querySelector('.rtop');
+    if (!felt) {
+      return;
+    }
+    if (!rail || getComputedStyle(rail).position !== 'sticky') {
+      felt.style.maxHeight = '';
+      return;
+    }
+    const grid = root().querySelector('#roomTable');
+    const top = grid.getBoundingClientRect().top;
+    const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
+    const below = BELOW_BOARD.map((selector) => root().querySelector(selector))
+      .filter(Boolean)
+      .reduce((sum, part) => sum + part.getBoundingClientRect().height + gap, 0);
+    const room = rail.getBoundingClientRect().height - (felt.getBoundingClientRect().top - top) - below - FELT_SPARE;
+    felt.style.maxHeight = Math.max(FELT_MIN, Math.floor(room)) + 'px';
   }
 
   function fitBoard() {
