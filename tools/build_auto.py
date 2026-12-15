@@ -397,6 +397,8 @@ SYMBOL_SENTENCE = re.compile(r'^If an? \[skull\].*symbol is revealed during this
 STAT_PART = re.compile(r'^([+-]\d) (?:\[(willpower|intellect|combat|agility)\]|(health|sanity))$')
 STAT_LINE = re.compile(r'^You get (.+?)(?: while (investigating|attacking|evading))?\.$')
 EXTRA_ACTION = 'You may take an additional action during your turn.'
+# 12-15 16:03 망령 「위니 약점의 '이 능력 아이콘은 당신의 능력값에 더하는 대신 뺍니다'가 적용이 안 돼요」 · 「어맨다 … 약점도」: 판정에 올리면 아이콘만큼 빼는 카드.
+NEGATIVE_ICONS = "This skill's icons subtract from your skill value instead of adding to it."
 # 12-14 (테스트 플레이 — 회합 「자욱한 안개」가 붙어도 조사 난이도가 그대로였다): 장소에 붙는 카드의 「붙은 장소 장막값 +N」. 조건 없는 이 두 꼴만 읽는다.
 ATTACH_SHROUD = (
     re.compile(r'^Attached location gets \+(\d) shroud\.$'),
@@ -880,6 +882,8 @@ def lines_from_text(card):
         out += stat_lines(line)
         if line == EXTRA_ACTION:
             out.append('행동: +1')
+        if line == NEGATIVE_ICONS:
+            out.append('아이콘 빼기')
         shroud = next((found for found in (pattern.match(line) for pattern in ATTACH_SHROUD) if found), None)
         if shroud:
             out.append('부착된 장소 장막값: +' + shroud.group(1))
@@ -915,7 +919,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·

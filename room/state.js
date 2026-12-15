@@ -3320,14 +3320,18 @@ MKH.tablestate = (function () {
     return Math.round((wins.length / table.bag.length) * 100);
   }
 
+  /* 올린 카드 한 장의 아이콘 수. 구문 「아이콘 빼기」 카드(꿈 기생충 · 심해로부터의 속삭임 · 오만함 …)는 그만큼 뺀다. */
+  function iconsOf(code, skill) {
+    const card = MKH.data.card(code) || {};
+    const count = (card['skill_' + skill] || 0) + (card.skill_wild || 0);
+    return MKH.auto.has(code, 'negativeIcons') ? -count : count;
+  }
+
   function testResult(table) {
     const test = table.test;
     const seat = table.seats[test.seat];
     const base = seatStat(seat, test.skill, test.kind);
-    const icons = test.committed.reduce((sum, handIndex) => {
-      const card = MKH.data.card(seat.hand[handIndex]) || {};
-      return sum + (card['skill_' + test.skill] || 0) + (card.skill_wild || 0);
-    }, 0);
+    const icons = test.committed.reduce((sum, handIndex) => sum + iconsOf(seat.hand[handIndex], test.skill), 0);
     const tokens = table.drawn.map((token) => tokenValue(table, token));
     const tokenSum = tokens.reduce((sum, item) => sum + item.value, 0);
     const total = Math.max(0, base + icons + test.mod + tokenSum);

@@ -338,6 +338,8 @@ MKH.auto = (function () {
        주요사건 · 주요목적을 넘길 때 그 카드 뒷면이 하는 세팅 일(공개하면과 같은 꼴). 실행은 room/state.js flipEffects. */
     [/^넘기면: (.+)$/, 'onFlip', (found) => ({ does: found[1] }), ['주요사건 · 목적을 넘길 때(세팅 일)', '넘기면: 시작 적: <카드> 1 @ <카드>']],
     [/^영구$/, 'permanent', () => ({}), ['영구', '영구']],
+    /* 12-15 16:03 망령 「위니 약점의 '… 능력값에 더하는 대신 뺍니다'가 적용이 안 돼요」: 판정에 올리면 그 카드의 아이콘만큼 뺀다(room/state.js testResult). */
+    [/^아이콘 빼기$/, 'negativeIcons', () => ({}), ['올린 아이콘이 능력값에서 빠짐', '아이콘 빼기']],
     [/^시작: 플레이 영역$/, 'startsInPlay', () => ({}), ['플레이 영역에서 시작', '시작: 플레이 영역']],
     [/^시작: 손$/, 'startsInHand', () => ({}), ['손에서 시작', '시작: 손']],
     [/^주머니 (\S+): (.+)$/, 'bag', (found) => ({ difficulty: found[1], tokens: found[2].split(' ') })],
@@ -630,6 +632,7 @@ MKH.auto = (function () {
     'commit',
     'onPlay',
     'permanent',
+    'negativeIcons',
     'startsInPlay',
     'startsInHand',
   ];
@@ -662,6 +665,7 @@ MKH.auto = (function () {
     commit: '올렸을 때',
     onPlay: '냈을 때',
     permanent: '영구',
+    negativeIcons: '아이콘 빼기',
     startsInPlay: '시작 자리',
     startsInHand: '시작 자리',
   };
