@@ -209,13 +209,12 @@ MKH.tableview = (function () {
       : '';
     /* 12-15 15:18 망령 「왼쪽 아래 공간을 조우덱칸으로」 · 「인원수 4명 정도는 뽑아도 ui가 어색하지 않도록」 · 「여러개를 뽑으면 세로로 늘어나서 가독성이 쓰레기」:
        위 = 조우 덱 · 버린 더미(크게), 가운데 = 공개한 카드(넓은 화면에서는 한 줄에 넷 — css .rtop .shownrow),
-       15:31 「중요한건 조우덱이고 더미, 따로 둔 카드, 승점더미는 아래쪽에」: 맨 아래 = 시나리오 더미 · 따로 둔 카드 · 승점 더미(작게). */
+       15:38 「이거 세개는 혼돈 주머니 아래쪽에다 붙이자」: 시나리오 더미 · 따로 둔 카드 · 승점 더미는 혼돈 주머니 칸 아래(cornersHtml). */
     return (
       `<div class="bpanel enc"><div class="bhead"><b>조우 덱</b><span class="bar">${clear}<button class="ghost mini" data-do="encounterMenu">섞기 · 더 보기</button></span></div>` +
       `<div class="encmain"><div class="encdeckbox" data-drop="encdeck" title="누르면 1장 공개 · 공개한 카드를 끌어 놓으면 조우 덱 맨 위로">${backHtml('조우 덱', table.enc.deck.length, 'encounterDraw')}</div>` +
       `<div class="encdiscard" data-drop="encdiscard" title="조우 버린 더미 — 공개한 카드 · 판의 적을 끌어 놓으면 버린 더미로">${discard}</div>` +
-      `<div class="shownrow" data-drag="shown">${cards.join('') || '<span class="hint">공개한 조우 카드가 여기 놓여요.</span>'}</div></div>` +
-      `<div class="encside">${pilesHtml(table)}${sidePilesHtml(table)}</div></div>`
+      `<div class="shownrow" data-drag="shown">${cards.join('') || '<span class="hint">공개한 조우 카드가 여기 놓여요.</span>'}</div></div></div>`
     );
   }
 
@@ -484,7 +483,7 @@ MKH.tableview = (function () {
   function cornersHtml(table, extra) {
     return (
       `<div class="bcorners"><div class="bcorner left">${seatsHtml(table, extra.shownId)}</div>` +
-      `<div class="bcorner right">${bagHtml(table, extra.bagOpen, extra.bagFolded)}</div></div>`
+      `<div class="bcorner right">${bagHtml(table, extra.bagOpen, extra.bagFolded)}<div class="bpanel cornerpiles">${pilesHtml(table)}${sidePilesHtml(table)}</div></div></div>`
     );
   }
 

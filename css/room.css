@@ -494,7 +494,8 @@ img.gi {
   font-weight: 700;
   box-shadow: 0 0 10px rgba(217, 184, 106, 0.45);
 }
-/* 조우 덱 칸(12-15 15:31): 위 = 조우 덱 · 버린 더미 · 공개한 카드(좁은 화면은 한 줄, 넓은 화면은 공개한 카드가 아래 줄로), 맨 아래 = 시나리오 더미 · 따로 둔 카드 · 승점 더미(작게). */
+/* 조우 덱 칸(12-15 15:31): 조우 덱 · 버린 더미 · 공개한 카드(좁은 화면은 한 줄, 넓은 화면은 공개한 카드가 아래 줄로).
+   시나리오 더미 · 따로 둔 카드 · 승점 더미는 혼돈 주머니 칸 아래 작은 칸(.cornerpiles — 15:38). */
 .encmain {
   display: flex;
   flex-wrap: wrap;
@@ -506,27 +507,26 @@ img.gi {
   min-height: calc(var(--cw) * 1.4 + 30px);
   padding: 6px;
 }
-.encside {
-  --cw: 54px;
-  display: flex;
+.cornerpiles {
+  --cw: 46px;
+  flex-direction: row;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  gap: 6px;
+  margin-top: 6px;
 }
-.encside .phasepiles,
-.encside .sidepiles {
+.cornerpiles .phasepiles,
+.cornerpiles .sidepiles {
   margin: 0;
   padding: 0;
   border: 0;
 }
-.encside .sidepiles,
-.encside .phasepiles .piles {
+.cornerpiles .sidepiles,
+.cornerpiles .phasepiles .piles {
   --cw: inherit;
   gap: inherit;
 }
-.encside .phasepiles > small {
+.cornerpiles .phasepiles > small {
   display: none;
 }
 /* 접은 혼돈 주머니(12-15 15:17 망령 「혼돈 주머니는 접어둘 수 있게」): 머리 한 줄만. */
@@ -3940,25 +3940,20 @@ img.gi {
     padding: 6px 8px;
   }
   .rtop .encmain {
-    --cw: 56px;
+    --cw: 66px;
     flex: 1 0 auto;
     align-content: flex-start;
     gap: 6px;
   }
-  .rtop .encside {
-    --cw: 34px;
-    gap: 6px;
-    padding-top: 4px;
-  }
   .rtop .bpanel.enc .shownrow {
-    --cw: 54px;
+    --cw: 60px;
     flex: 1 1 100%;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-content: start;
     justify-items: center;
     gap: 6px;
-    min-height: 108px;
+    min-height: 118px;
     padding: 6px;
     overflow: visible;
   }
