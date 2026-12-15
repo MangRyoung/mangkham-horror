@@ -47,8 +47,29 @@ MKH.sheet = (function () {
     return sheet && sheet.investigator ? MKH.data.card(sheet.investigator) : null;
   }
 
+  /* 12-15 망령 「조사자 목록에서 아래쪽에 중복이 좀 있네요」 · 「평행 조사자인데 그냥으로 처리했고」 · 「제니 반즈 ~ 마리 램부까지는 별도의 새 조사자가 아니라 프로모 … 다른 일러스트 + 전용카드 대체물」:
+     고르는 목록에서 빼는 것 — 다시 찍은 판(duplicate_of) · 숨김 카드(행크 샘슨의 변한 모습 등) · 프로모판(특전 묶음의 같은 이름 조사자: 능력은 같고 그림만 다르며,
+     대체 전용 카드는 원래 조사자의 덱 조건 「card:원래:대체」에 이미 들어 있어 원래 조사자 시트에서 넣는다).
+     평행 조사자는 따로 고르는 조사자라 남기고 「평행」 딱지를 붙인다. 그 밖에 이름이 같은 조사자(2026 기본판 · 조사자 덱 등)는 어느 묶음 것인지 딱지로. */
+  const PROMO_CYCLE = 'promotional';
+
+  function isPromoTwin(card, official) {
+    return MKH.data.cycleOf(card) === PROMO_CYCLE && official.some((other) => other.name === card.name && MKH.data.cycleOf(other) !== PROMO_CYCLE);
+  }
+
   function allInvestigators() {
-    return MKH.store.list('investigators').concat(MKH.data.investigators().filter((card) => !card.duplicate_of));
+    const official = MKH.data.investigators().filter((card) => !card.duplicate_of && !card.hidden);
+    return MKH.store.list('investigators').concat(official.filter((card) => !isPromoTwin(card, official)));
+  }
+
+  function variantTag(card, shared) {
+    if (card.custom) {
+      return '<em class="tag">커스텀</em>';
+    }
+    if (MKH.data.isParallel(card)) {
+      return '<em class="tag">평행</em>';
+    }
+    return shared.has(card.name) ? '<em class="tag">' + escape(MKH.data.nameOf('packs', card.pack_code)) + '</em>' : '';
   }
 
   function newSheet() {
@@ -191,8 +212,8 @@ MKH.sheet = (function () {
       .join('');
   }
 
-  function pickerTile(card) {
-    const tag = card.custom ? '<em class="tag">커스텀</em>' : '';
+  function pickerTile(card, shared) {
+    const tag = variantTag(card, shared);
     return (
       '<button class="itile f-' +
       escape(card.faction_code) +
@@ -215,11 +236,17 @@ MKH.sheet = (function () {
     );
   }
 
+  /* 목록에 같은 이름이 둘 이상인 조사자의 이름들(딱지를 붙일 것). */
+  function sharedNames(cards) {
+    const seen = new Set();
+    return new Set(cards.filter((card) => seen.size === seen.add(card.name).size).map((card) => card.name));
+  }
+
   function pickerTiles() {
-    const cards = allInvestigators().filter(
-      (card) => (!view.pickFaction || card.faction_code === view.pickFaction) && MKH.ui.matchesQuery(card, view.pickQuery),
-    );
-    return cards.map(pickerTile).join('') || '<p class="hint">맞는 조사자가 없어요.</p>';
+    const all = allInvestigators();
+    const shared = sharedNames(all);
+    const cards = all.filter((card) => (!view.pickFaction || card.faction_code === view.pickFaction) && MKH.ui.matchesQuery(card, view.pickQuery));
+    return cards.map((card) => pickerTile(card, shared)).join('') || '<p class="hint">맞는 조사자가 없어요.</p>';
   }
 
   function pickerHtml() {

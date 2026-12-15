@@ -131,9 +131,27 @@ MKH.data = (function () {
 
   /* 카드 그림: 한국어 언어 팩이 있으면 그것, 없으면 영어판. back 은 뒷면(양면 카드의 다른 면).
      돌려주는 값은 스프라이트 시트의 주소와 칸: { url, columns, rows, index } 또는 null. */
+  /* 12-15 망령 「실험체 이후 ~ 롤라 헤이즈 순서까지는 평행 조사자인데 그냥으로 처리했고」: 평행 조사자(900xx — 원래 조사자를 alternate_of 로 가리키고 다시 찍은 판은 아닌 카드)는
+     TTS 그림 자료에 제 번호가 없고 「원래 번호-p」(앞뒤 모두 평행 면)로 들어 있다. 그 자리를 쓰고, 없으면 그림 없이 둔다 —
+     이름 · 부제가 같다고 원래 조사자의 그림(능력치가 다른 카드)을 가져다 쓰지 않는다(아래 twinOf). */
+  const PARALLEL_MARK = '-p';
+
+  function isParallel(cardItem) {
+    return Boolean(cardItem && cardItem.type_code === 'investigator' && cardItem.alternate_of && !cardItem.duplicate_of);
+  }
+
   function spotOf(code) {
     const sced = state.sced;
-    return (sced && (sced.imgKo[KO_SPOT_SWAP[code] || code] || sced.img[code])) || null;
+    if (!sced) {
+      return null;
+    }
+    const own = sced.imgKo[KO_SPOT_SWAP[code] || code] || sced.img[code];
+    const mine = state.byCode && state.byCode.get(code);
+    if (own || !isParallel(mine)) {
+      return own || null;
+    }
+    const parallelCode = mine.alternate_of + PARALLEL_MARK;
+    return sced.imgKo[parallelCode] || sced.img[parallelCode] || null;
   }
 
   /* 12-09 14:10 망령 「정상화 해두고」: TTS 자료에서 그림 자리가 틀린 카드를 바로잡는 표.
@@ -176,6 +194,10 @@ MKH.data = (function () {
   function twinOf(code) {
     if (!twins.has(code)) {
       const mine = state.byCode.get(code);
+      if (isParallel(mine)) {
+        twins.set(code, '');
+        return '';
+      }
       const same = (other) => other.name === mine.name && other.subname === mine.subname && other.xp === mine.xp && spotOf(other.code);
       const found = mine ? (spotOf(mine.duplicate_of) ? mine.duplicate_of : ((state.player || []).find(same) || {}).code) : '';
       twins.set(code, found || '');
@@ -301,6 +323,7 @@ MKH.data = (function () {
     loadEncounter,
     loadSced,
     imageOf,
+    isParallel,
     locationLinks,
     sceneOf,
     card,
