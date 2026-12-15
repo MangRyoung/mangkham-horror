@@ -668,36 +668,50 @@ MKH.tableview = (function () {
       .join('');
   }
 
-  /* 판정 띠 안에서 종류를 바꾸는 딱지 줄: 조사(장소에 있을 때) · 의지 · 지식 · 힘 · 민첩. 전투 · 회피는 적 카드에서 시작한 것이라 그 딱지만 덧붙는다. */
-  const TEST_CHOICES = ['investigate', 'willpower', 'intellect', 'combat', 'agility'];
+  /* 17:08 망령 「조사랑 전투는 아이콘이 저렇게 있으면 안되지 않아? 조사/전투/회피 는 따로 만들어」: 판정 띠의 종류 딱지를 두 줄로 —
+     「행동」 줄 = 조사 · 전투 · 회피(행동 기호 — ACT_ICONS), 「능력」 줄 = 의지 · 지식 · 힘 · 민첩(능력 기호).
+     행동 판정 중이면 능력 줄은 그 행동에 쓰는 능력(질풍각 · 쭈그러뜨리기처럼 카드가 「… 대신 …」이라 하면 바꾼다 — 12-09 「회합」 2인 시험, 기본이 아니면 딱지에 표시),
+     능력 판정 중이면 능력 줄은 그 능력 판정으로 바꾸기. 전투 · 회피는 적이 있어야 해서 적 카드에서 시작한 판정에서만 누른다. */
+  const ACT_KINDS = ['investigate', 'fight', 'evade'];
+  const SKILL_KINDS = ['willpower', 'intellect', 'combat', 'agility'];
+  /* 선으로 그리는 행동 기호(24 칸): 돋보기 · 엇갈린 칼 · 비켜 가는 화살표. */
+  const ACT_ICONS = {
+    investigate: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20"/>',
+    fight: '<path d="M4 4l12 12M20 4L8 16M13 17l4-4M7 13l4 4M16 16l4 4M8 16l-4 4"/>',
+    evade: '<path d="M4 19c5 0 5-12 11-12h5M17 4l3 3-3 3M3 11h4M3 15h3"/>',
+  };
 
-  function testKindsHtml(table, seat) {
-    const kinds = TEST_CHOICES.filter((kind) => kind !== 'investigate' || seat.at).concat(
-      TEST_CHOICES.includes(table.test.kind) ? [] : [table.test.kind],
-    );
-    const chips = kinds.map((kind) => {
-      const [label, skill] = rules().TEST_KINDS[kind];
-      return `<button class="testkind${kind === table.test.kind ? ' on' : ''}" data-do="testKind" data-id="${kind}">${skillIcon(skill)}${label.replace(/ 판정$/, '')}</button>`;
-    });
-    return `<div class="testkinds"><small>판정 종류</small>${chips.join('')}<span class="hint">전투 · 회피는 적 카드를 눌러 시작해요.</span></div>`;
+  function actIcon(kind) {
+    return `<svg class="acticon" viewBox="0 0 24 24" aria-hidden="true">${ACT_ICONS[kind]}</svg>`;
   }
 
-  /* 12-09 「회합」 2인 시험: 질풍각(힘 대신 민첩) · 쭈그러뜨리기(힘 대신 의지) · 설화 결계(민첩 대신 의지)처럼 카드가 쓰는 능력을 바꾸는 조사 · 전투 · 회피 —
-     종류(성공하면 단서 · 피해 · 회피)는 그대로 두고 쓰는 능력만 바꾸는 딱지 줄. 기본 능력이 아니면 딱지에 불이 들어온다. */
-  const SKILL_SWAP = ['willpower', 'intellect', 'combat', 'agility'];
+  function actKindChip(table, seat, kind) {
+    const test = table.test;
+    const needsFoe = kind !== 'investigate';
+    const usable = needsFoe ? ACT_KINDS.slice(1).includes(test.kind) : Boolean(seat.at);
+    const why = needsFoe ? '전투 · 회피는 적 카드를 눌러 시작해요' : '장소에 서 있어야 조사해요';
+    return (
+      `<button class="testkind act${kind === test.kind ? ' on' : ''}" data-do="testKind" data-id="${kind}"${usable ? '' : ` disabled title="${why}"`}>` +
+      `${actIcon(kind)}${rules().TEST_KINDS[kind][0]}</button>`
+    );
+  }
 
-  function skillSwapHtml(table) {
+  function skillKindChip(table, skill) {
     const test = table.test;
     const [, usual, usesAction] = rules().TEST_KINDS[test.kind];
-    if (!usesAction) {
-      return '';
+    const name = MKH.text.ICONS[skill];
+    if (usesAction) {
+      const swapped = skill === test.skill && skill !== usual;
+      const title = skill === usual ? `${name} — 이 행동의 기본 능력` : `${name}로 판정(카드가 「… 대신 …」이라 할 때)`;
+      return `<button class="testkind${skill === test.skill ? ' on' : ''}${swapped ? ' swapped' : ''}" data-do="testSkill" data-id="${skill}" title="${title}">${skillIcon(skill)}${name}</button>`;
     }
-    const chips = SKILL_SWAP.map(
-      (skill) =>
-        `<button class="testkind mini${skill === test.skill ? ' on' : ''}" data-do="testSkill" data-id="${skill}" title="${MKH.text.ICONS[skill]}로 판정">${skillIcon(skill)}<span class="kname">${MKH.text.ICONS[skill]}</span></button>`,
-    );
-    const note = test.skill === usual ? '카드가 「… 대신 …을 사용」하라고 하면 바꿔요.' : '기본 능력이 아니라 카드가 말한 능력으로 판정해요.';
-    return `<div class="testkinds swap"><small>쓰는 능력</small>${chips.join('')}<span class="hint">${note}</span></div>`;
+    return `<button class="testkind${skill === test.kind ? ' on' : ''}" data-do="testKind" data-id="${skill}" title="${name} 판정">${skillIcon(skill)}${name}</button>`;
+  }
+
+  function testKindsHtml(table, seat) {
+    const acts = ACT_KINDS.map((kind) => actKindChip(table, seat, kind)).join('');
+    const skills = SKILL_KINDS.map((skill) => skillKindChip(table, skill)).join('');
+    return `<div class="testkinds acts"><small>행동</small>${acts}</div><div class="testkinds skills"><small>능력</small>${skills}</div>`;
   }
 
   /* 대상 고르기 창의 타일 하나(12-10 00:44 망령 「대상창은 이미지도 띄워주고」). 적: 카드 그림 · 피해 / 체력 · 교전 상대. 조사자: 초상 · 지금 피해 · 공포와 고르면 되는 일. */
@@ -989,7 +1003,6 @@ MKH.tableview = (function () {
       `<span class="sp"></span><button class="ghost mini" data-do="testFold" title="판정 띠 접기">▴</button>${testEndButton(table, result)}</div>` +
       (source || target ? `<div class="testmeta">${source}${target ? `<span class="hint">대상: ${escape(target)}</span>` : ''}</div>` : '') +
       testKindsHtml(table, seat) +
-      skillSwapHtml(table) +
       `<div class="sum"><span class="part"><small>${skillIcon(test.skill)} ${MKH.text.ICONS[test.skill]}</small><b>${result.base}</b>${cardBonusNote(result)}</span>` +
       `<span class="part"><small>올린 카드</small><b>+${result.icons}</b></span>` +
       counter('testMod', test.mod, '보정') +
