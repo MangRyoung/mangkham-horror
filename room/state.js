@@ -2039,9 +2039,12 @@ MKH.tablestate = (function () {
     );
   }
 
-  function shuffleDeck(table, seat) {
+  /* 12-15 15:58 망령 「버린 카드 더미 전체를 한 번에 덱에 넣고 섞기 있어야 할 듯」: withDiscard 면 버린 더미를 모두 덱에 넣고 섞는다. */
+  function shuffleDeck(table, seat, withDiscard = false) {
+    const moved = withDiscard ? seat.discard.splice(0) : [];
+    seat.deck.push(...moved);
     shuffle(seat.deck);
-    log(table, seat.name + ': 덱을 섞었어요.');
+    log(table, seat.name + ': ' + (withDiscard ? '버린 더미 ' + moved.length + '장을 덱에 넣고 ' : '') + '덱을 섞었어요.');
   }
 
   /* 12-15 망령 「멀리건 기회도 안 주고」: 자리에 앉으면 첫 손을 한 번 바꿀 수 있다(seat.mulligan — 손 줄의 「멀리건」 단추).

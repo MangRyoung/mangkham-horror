@@ -2091,6 +2091,7 @@ MKH.table = (function () {
         ['draw', '카드 1장 뽑기 (효과 — 행동 없이)'],
         ['look', '덱 살펴보기(찾기 효과)'],
         ['shuffle', '덱 섞기'],
+        ['shuffleAll', '버린 더미까지 넣어 섞기'],
       ]),
     deckDo: (data) => {
       const seat = shownSeat(table());
@@ -2107,7 +2108,7 @@ MKH.table = (function () {
       } else if (data.id === 'draw') {
         changeSeat((mine, next) => rules().drawCard(next, mine));
       } else {
-        changeSeat((mine, next) => rules().shuffleDeck(next, mine));
+        changeSeat((mine, next) => rules().shuffleDeck(next, mine, data.id === 'shuffleAll'));
       }
     },
     deckLook: (data) => {
@@ -2125,12 +2126,19 @@ MKH.table = (function () {
     deckTake: (data) => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'deck', Number(data.id))),
     discardMenu: () => {
       const seat = shownSeat(table());
-      openPile(seat.name + '의 버린 더미', seat.discard, [
-        ['discardTake', '손으로'],
-        ['discardToDeck', '덱 위로'],
-        ['discardToBottom', '덱 밑으로'],
-      ]);
+      /* 12-15 15:58 망령 「버린 카드 더미 전체를 한 번에 덱에 넣고 섞기」: 창 아래 단추로도(덱 메뉴에도 같은 일). */
+      openDialog('pile', {
+        title: seat.name + '의 버린 더미',
+        codes: seat.discard,
+        takes: [
+          ['discardTake', '손으로'],
+          ['discardToDeck', '덱 위로'],
+          ['discardToBottom', '덱 밑으로'],
+        ],
+        foot: seat.discard.length ? '<button data-do="discardShuffleIn">모두 덱에 넣고 섞기</button>' : '',
+      });
     },
+    discardShuffleIn: () => changeSeat((seat, next) => rules().shuffleDeck(next, seat, true)),
     discardToDeck: (data) => changeSeat((seat, next) => rules().toDeck(next, seat, 'discard', Number(data.id), false)),
     discardToBottom: (data) => changeSeat((seat, next) => rules().toDeck(next, seat, 'discard', Number(data.id), true)),
     handToDeck: (data) => changeSeat((seat, next) => rules().toDeck(next, seat, 'hand', ui.focus.index, data.id === 'bottom')),
