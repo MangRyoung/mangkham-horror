@@ -3971,9 +3971,28 @@ img.gi {
     padding: 6px 8px 8px;
     border-radius: 12px;
   }
+  /* 머리는 한 줄로(15:01 망령 「손접기가 줄 밀리는거 없도록 해」): 이름 · 장수 글이 먼저 줄고(… 로 끊김) 단추는 줄지 않는다. */
   .hand-side .handwho {
-    flex-wrap: wrap;
-    row-gap: 4px;
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+  }
+  .hand-side .handwho b,
+  .hand-side .handwho small {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hand-side .handwho small {
+    flex: 1 1 auto;
+  }
+  .hand-side .handwho .sp {
+    display: none;
+  }
+  .hand-side .handwho button {
+    padding: 2px 8px;
+    font-size: 12px;
   }
   /* 왼쪽에 덱 · 버린 더미를 세로로, 오른쪽에 손 카드를 네 장씩(겹치지 않게 — 겹치면 카드가 반씩 가린다). */
   .hand-side .handrow {
