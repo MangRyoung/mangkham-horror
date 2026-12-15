@@ -1087,9 +1087,31 @@ img.gi {
 }
 .mathead {
   display: flex;
+  align-items: center;
+  gap: 10px 18px;
+}
+.matmain {
+  display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 18px;
+  min-width: 0;
+}
+/* 보드 칸 머리 오른쪽의 영구 카드(12-15 16:34). */
+.permrow {
+  --cw: 44px;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+.permrow > small {
+  color: var(--sub);
+  font-size: 10px;
+  writing-mode: vertical-rl;
 }
 .whois {
   display: flex;
@@ -4348,7 +4370,8 @@ img.gi {
   .moodbtn {
     display: inline-block;
   }
-  .rmat .mathead {
+  .rmat .mathead,
+  .rmat .matmain {
     align-items: center;
     gap: 3px 10px;
   }

@@ -1115,12 +1115,14 @@ MKH.tableview = (function () {
   function playAreaHtml(seat, canAct, lead = '') {
     const boxes = new Map(SLOTS.map(([name]) => [name, []]).concat([[NO_SLOT, []]]));
     const used = new Map();
-    seat.play.forEach((item) => {
-      const slots = slotsOf(cardOf(item.code));
-      slots.forEach(([name, times]) => used.set(name, (used.get(name) || 0) + times));
-      const home = slots.length && boxes.has(slots[0][0]) ? slots[0][0] : NO_SLOT;
-      boxes.get(home).push(item);
-    });
+    seat.play
+      .filter((item) => !isPermanentItem(item))
+      .forEach((item) => {
+        const slots = slotsOf(cardOf(item.code));
+        slots.forEach(([name, times]) => used.set(name, (used.get(name) || 0) + times));
+        const home = slots.length && boxes.has(slots[0][0]) ? slots[0][0] : NO_SLOT;
+        boxes.get(home).push(item);
+      });
     const limitOf = (name, base) => Math.max(0, base + rules().slotBonus(seat, name));
     const shown = SLOTS.filter(([name, , always]) => always || boxes.get(name).length || rules().slotBonus(seat, name) > 0).map(([name, base]) =>
       slotBoxHtml(name, limitOf(name, base), boxes.get(name), used.get(name) || 0, canAct, seat.id),
@@ -1129,7 +1131,10 @@ MKH.tableview = (function () {
   }
 
   function threatHtml(seat, canAct) {
-    const cards = seat.threat.map((item) => boardCardHtml('threat', item, canAct)).join('');
+    const cards = seat.threat
+      .filter((item) => !isPermanentItem(item))
+      .map((item) => boardCardHtml('threat', item, canAct))
+      .join('');
     return `<div class="threatarea" data-drop="threat"><div class="slothead"><small>위협 영역</small></div><div class="cards">${cards || '<span class="hint">비어 있어요.</span>'}</div></div>`;
   }
 
@@ -1249,7 +1254,7 @@ MKH.tableview = (function () {
   function matHead(seat, canAct) {
     const card = cardOf(seat.code);
     return (
-      `<header class="mathead"><button class="whois" data-do="zoom" data-id="${escape(seat.code)}" title="조사자 카드 보기">${faceHtml(seat, 'big')}` +
+      `<header class="mathead"><div class="matmain"><button class="whois" data-do="zoom" data-id="${escape(seat.code)}" title="조사자 카드 보기">${faceHtml(seat, 'big')}` +
       `<span class="matname"><b>${escape(seat.name)}</b><small>${escape(card.name)}${card.subname ? ' · ' + escape(card.subname) : ''}</small></span></button>` +
       `<button class="ghost mini onepagebtn" data-do="seatOnePage" data-id="${escape(seat.id)}" title="조사자 카드 · 덱을 한눈에">한 장 보기</button>` +
       (rules().soakItems(seat).length
@@ -1258,8 +1263,23 @@ MKH.tableview = (function () {
       `<div class="skills">${skillsHtml(seat, canAct)}</div>` +
       vitalsHtml(seat, canAct) +
       `<div class="pools">${poolHtml('res', 'resource', 'seatResources', '자원', seat.resources)}${poolHtml('clu', 'clue', 'seatClues', '단서', seat.clues)}</div>` +
-      `${actionPipsHtml(seat)}${marksHtml(seat)}</header>`
+      `${actionPipsHtml(seat)}${marksHtml(seat)}</div>${permanentsHtml(seat)}</header>`
     );
+  }
+
+  /* 12-15 16:34 망령 「여기 칸 비는데 영속 류는 저기다가 넣게 해도 될 듯? 한 4장 넣을 수 있지 않나?」: 영구 카드(플레이 · 위협 영역)는 보드 칸 머리 오른쪽에 작게 모은다 —
+     슬롯 칸 · 위협 영역에서는 빼고(playAreaHtml · threatHtml), 누르면 같은 카드 창(토큰 · 소진). */
+  function isPermanentItem(item) {
+    return rules().isPermanent(item.code);
+  }
+
+  function permanentsHtml(seat) {
+    const items = ['play', 'threat'].flatMap((zone) =>
+      seat[zone]
+        .filter(isPermanentItem)
+        .map((item) => cardHtml(item.code, { action: 'zoneCard', id: zone + ':' + item.uid, tilt: item.exhausted, badge: tokenBadge(item) })),
+    );
+    return items.length ? `<div class="permrow" title="영구 카드 — 판을 떠나지 않아요"><small>영구</small>${items.join('')}</div>` : '';
   }
 
   /* 행동 줄: 자기 차례에 누르는 것들. 행동이 드는 것에는 구슬 표시를 붙인다. [동작, 글, 행동이 드는가, data-id]
