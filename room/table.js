@@ -512,6 +512,8 @@ MKH.table = (function () {
   const ZOOM_KEY = 'mkh.room.zoom';
   const ZOOM_STEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2];
   const FIT_GROW = 1.5;
+  /* 12-15 15:50 망령 「맵이 하나여도 기본적으로 저 9개 사이즈 정돈 유지하도록 하고 보드가」: 맞춤은 장소가 적어도 3 × 3 판에 맞춘 크기까지만 키운다(fitFelt 는 맵 칸 높이를 늘 그대로 둔다). */
+  const FIT_LEAST = { columns: 3, rows: 3 };
 
   function zoomSetting() {
     return Number(localStorage.getItem(ZOOM_KEY)) || 0;
@@ -537,7 +539,7 @@ MKH.table = (function () {
       return;
     }
     if (!rail || getComputedStyle(rail).position !== 'sticky') {
-      felt.style.maxHeight = '';
+      felt.style.maxHeight = felt.style.height = '';
       return;
     }
     const grid = root();
@@ -547,11 +549,11 @@ MKH.table = (function () {
       .filter(Boolean)
       .reduce((sum, part) => sum + part.getBoundingClientRect().height + gap, 0);
     const room = rail.getBoundingClientRect().height - (felt.getBoundingClientRect().top - top) - below - FELT_SPARE;
-    felt.style.maxHeight = Math.max(FELT_MIN, Math.floor(room)) + 'px';
+    felt.style.maxHeight = felt.style.height = Math.max(FELT_MIN, Math.floor(room)) + 'px';
   }
 
   function fitBoard() {
-    const applied = MKH.locmap.fit(root(), { scale: zoomSetting(), grow: FIT_GROW });
+    const applied = MKH.locmap.fit(root(), { scale: zoomSetting(), grow: FIT_GROW, least: FIT_LEAST });
     const label = root().querySelector('.zoombar b');
     if (label) {
       label.textContent = (zoomSetting() ? '' : '맞춤 ') + Math.round(applied * 100) + '%';

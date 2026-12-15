@@ -173,11 +173,12 @@ MKH.locmap = (function () {
   }
 
   /* 그려 넣은 배치도를 놓인 칸의 폭에 맞춰 줄인다(MIN_FIT 보다 작아지면 거기서 멈추고 옆으로 민다). 다시 그린 뒤와 창 크기가 바뀔 때 부른다.
-     12-13 망령 「판 확대 · 축소 — 하자」: grow 를 주면 그 배까지 키워서도 맞추고(웹툴 탁자 — 장소가 적으면 판이 작았다), scale 을 주면 맞추지 않고 그 배율로. 돌려주는 값 = 마지막 배율 */
+     12-13 망령 「판 확대 · 축소 — 하자」: grow 를 주면 그 배까지 키워서도 맞추고(웹툴 탁자 — 장소가 적으면 판이 작았다), scale 을 주면 맞추지 않고 그 배율로. 돌려주는 값 = 마지막 배율
+     12-15 15:50 망령 「맵이 하나여도 기본적으로 저 9개 사이즈 정돈 유지하도록」: least({ columns, rows })를 주면 판이 그보다 작아도 그 크기의 판에 맞춘 배율보다 키우지 않는다. */
   const MIN_FIT = 0.5;
   const HEIGHT_FLOOR = 0.6;
 
-  function fit(container, { scale = 0, grow = 1 } = {}) {
+  function fit(container, { scale = 0, grow = 1, least = null } = {}) {
     let applied = 1;
     container.querySelectorAll('.felt').forEach((felt) => {
       const map = felt.querySelector('.mapbox');
@@ -192,10 +193,12 @@ MKH.locmap = (function () {
       const height = parseFloat(map.style.height);
       const limit = parseFloat(style.maxHeight);
       const edges = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((sum, key) => sum + parseFloat(style[key]), 0);
-      const tall = limit && height ? (limit - edges) / height : Infinity;
       /* 12-15 망령 「70% 정도가 괜찮은 느낌」: 높이에 맞출 때는 HEIGHT_FLOOR 아래로 줄이지 않는다. 폭에는 그대로 맞춘다.
          15:23 「가능한 테이블은 스크롤 요소가 없는 편이 좋아」: 장소 세 줄이 판 칸 안에서 넘기지 않게 0.6 까지(테두리도 빼고 잰다 — 15:45 「한 화면에」 자동 처리 띠가 떠 있을 때도). */
-      applied = scale || Math.max(MIN_FIT, Math.min(grow, room / width, Math.max(tall, HEIGHT_FLOOR)));
+      const fitted = (fullWidth, fullHeight) =>
+        Math.max(MIN_FIT, Math.min(grow, room / fullWidth, Math.max(limit ? (limit - edges) / fullHeight : Infinity, HEIGHT_FLOOR)));
+      const capped = least ? Math.min(fitted(width, height), fitted(least.columns * CELL.width, least.rows * CELL.height)) : fitted(width, height);
+      applied = scale || capped;
       map.style.zoom = applied;
     });
     return applied;
