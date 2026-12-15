@@ -362,9 +362,7 @@ MKH.sheet = (function () {
     }
     const left = weaknessLeft(sheet, investigator);
     const weakness =
-      left > 0
-        ? '<div class="weakbar"><span>무작위 기본 약점 ' + left + '장을 아직 안 뽑았어요.</span>' + WEAKNESS_BUTTONS + '</div>'
-        : '';
+      left > 0 ? '<div class="weakbar"><span>무작위 기본 약점 ' + left + '장을 아직 안 뽑았어요.</span>' + WEAKNESS_BUTTONS + '</div>' : '';
     const offer = view.weakOffer.length ? weaknessOfferHtml() : '';
     const sizeClass = result.size === result.need ? 'ok' : 'warn';
     const taboo = MKH.data.state.meta.taboo;
