@@ -508,7 +508,7 @@ img.gi {
   padding: 6px;
 }
 .cornerpiles {
-  --cw: 46px;
+  --cw: 64px;
   flex-direction: row;
   flex-wrap: wrap;
   align-items: flex-start;
