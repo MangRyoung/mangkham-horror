@@ -427,7 +427,19 @@ MKH.table = (function () {
   function standMap() {
     const map = root().querySelector('.mapbox');
     const width = map ? parseFloat(map.style.width) : 0;
-    root().classList.toggle('tallmap', Boolean(width) && parseFloat(map.style.height) / width >= TALL_MAP);
+    const tall = Boolean(width) && parseFloat(map.style.height) / width >= TALL_MAP;
+    root().classList.toggle('tallmap', tall);
+    if (tall) {
+      root().style.setProperty('--board-w', boardWidth(map, width) + 'px');
+    }
+  }
+
+  /* 세운 판의 칸 폭: 판이 높이에 맞춰 줄어든 만큼만 차지하고 남는 폭은 플레이 영역에 준다(12-15 4인 · 자산 12장 시험 — 플레이 영역이 좁아 두 배로 길어졌다). */
+  function boardWidth(map, width) {
+    const style = getComputedStyle(map.closest('.felt'));
+    const room = parseFloat(style.maxHeight) - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    const scale = Math.min(FIT_GROW, room / parseFloat(map.style.height)) || 1;
+    return Math.ceil(width * scale + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 2);
   }
 
   function fitBoard() {
