@@ -3567,7 +3567,6 @@ img.gi {
   /* ── 가운데: 맵 ── */
   .rboard .felt {
     max-height: max(300px, calc(100vh - 372px));
-    padding-top: 44px;
     overflow: auto;
   }
   /* ── 조사자 현황: 한 줄 띠(혼자면 숨긴다 — 보드 칸에 다 있다) ── */
@@ -3585,7 +3584,17 @@ img.gi {
     align-items: center;
     gap: 4px 10px;
     min-width: 0;
-    padding: 3px 8px;
+    min-height: 0;
+    padding: 1px 8px;
+  }
+  .rseats .seatcard .face {
+    width: 26px;
+    height: 26px;
+  }
+  .rseats .seatname {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
   }
   .rseats .seatcard .sctop {
     flex: 1;
@@ -3606,9 +3615,9 @@ img.gi {
   }
   /* ── 보드 칸(플레이 영역): 머리 · 행동 단추 · 카드 한 줄 ── */
   .rmat {
-    --cw: 58px;
-    gap: 4px;
-    padding: 6px 10px 8px;
+    --cw: 54px;
+    gap: 3px;
+    padding: 5px 10px 6px;
   }
   .rmat .moodbar {
     display: none;
@@ -3621,7 +3630,7 @@ img.gi {
   }
   .rmat .mathead {
     align-items: center;
-    gap: 4px 10px;
+    gap: 3px 10px;
   }
   .rmat .face.big {
     width: 34px;
@@ -3668,9 +3677,11 @@ img.gi {
   }
   .rmat .vital {
     position: relative;
+    flex: none;
   }
   .rmat .vital .track {
-    width: 168px;
+    flex: 0 0 160px;
+    width: 160px;
   }
   .rmat .pools {
     gap: 6px;
@@ -3690,7 +3701,7 @@ img.gi {
   .rmat .matacts .act,
   .rmat .matacts .endturn {
     min-height: 0;
-    padding: 3px 8px;
+    padding: 2px 8px;
     font-size: 12px;
   }
   .rmat .playarea {
