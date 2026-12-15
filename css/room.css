@@ -519,39 +519,50 @@ img.gi {
   min-height: calc(var(--cw) * 1.4 + 30px);
   padding: 6px;
 }
-/* 맵 위 띠의 혼돈 주머니(12-15 16:11 망령 「혼돈 주머니도 저기로 보내 버려」): 머리 · 단추 한 줄 + 토큰 줄, 확률표는 띠 아래로 펼쳐 뜬다(띠 높이를 늘리지 않게). */
+/* 맵 위 띠의 혼돈 주머니(12-15 16:11 망령 「혼돈 주머니도 저기로 보내 버려」 · 16:15 「박스 크기나 위치는 조절해야지 이렇게 깨뜨리면」):
+   띠 왼쪽(이름 · 라운드 · 단계 · 다음 단계)이 먼저 자리를 잡고 주머니 상자는 남는 폭만큼(줄어들 때 먼저 줄어든다).
+   머리 한 줄 + 작은 토큰 줄, 확률표는 띠 아래로 펼쳐 뜬다(띠 높이를 늘리지 않게). */
+.rphase .phmain {
+  flex: 1 1 520px;
+  min-width: 300px;
+}
 .phbag {
   position: relative;
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 0 4 300px;
+  min-width: 170px;
 }
 .rphase .bpanel.bag {
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  gap: 3px 8px;
-  max-width: 420px;
-  padding: 4px 8px;
+  gap: 2px;
+  max-width: 340px;
+  padding: 3px 8px 4px;
   background: rgba(0, 0, 0, 0.22);
   border-color: rgba(217, 184, 106, 0.22);
   border-radius: 10px;
 }
-.rphase .bpanel.bag.folded {
-  grid-template-columns: auto;
-}
 .rphase .bag .bhead {
+  flex-wrap: nowrap;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.rphase .bag .bhead .bar {
+  gap: 3px;
+}
+.rphase .bag .bhead .mini {
+  padding: 0 6px;
+  font-size: 11px;
 }
 .rphase .bag .bagsum,
 .rphase .bag .drawnline {
-  grid-column: 1 / -1;
-  gap: 2px 4px;
+  gap: 2px 3px;
+}
+.rphase .bag .bagtok {
+  font-size: 10px;
 }
 .rphase .bag .bagtok .chaos.img {
-  width: 22px;
-  height: 22px;
-  min-width: 22px;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
 }
 .rphase .bag .bagodds {
   position: absolute;
@@ -598,10 +609,6 @@ img.gi {
 .bag .bagcollapse {
   margin-left: auto;
   padding: 0 8px;
-}
-.bagbar {
-  display: flex;
-  gap: 4px;
 }
 .piles {
   display: flex;
@@ -3966,8 +3973,12 @@ img.gi {
     display: grid;
     grid-template-columns: 296px minmax(0, 1fr);
     column-gap: 10px;
-    row-gap: 6px;
+    row-gap: 0;
     align-items: start;
+  }
+  /* 16:11 「아래 끝선 … 스크롤 생기잖아」: 왼쪽 띠가 줄 12개에 걸쳐 있어 빈 줄 사이 틈(6px × 11)만큼 탁자가 길어졌다 — 줄 틈을 0 으로 두고 가운데 칸끼리의 사이는 위 여백으로. */
+  #roomTable > .rphase ~ :not(.rtop) {
+    margin-top: 6px;
   }
   #roomTable > * {
     grid-column: 2;
@@ -4362,11 +4373,11 @@ img.gi {
     padding: 2px 8px;
     font-size: 12px;
   }
+  /* 16:13 망령 「화면 좌우로 드래그 해야될 바엔 2줄 까진 필요하다면 어쩔 수 없이 오케이」: 칸이 넘치면 옆으로 굴리지 않고 다음 줄로(맵 칸이 그만큼 줄어든다 — table.js fitFelt). */
   .rmat .playarea {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: stretch;
     gap: 6px;
-    overflow-x: auto;
     padding-bottom: 2px;
   }
   .rmat .slotbox,
@@ -4383,7 +4394,7 @@ img.gi {
     min-width: 110px;
   }
   .rmat .playarea .cards {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 6px;
     min-height: calc(var(--cw) * 1.4 + 24px);
   }

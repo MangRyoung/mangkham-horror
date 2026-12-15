@@ -565,9 +565,8 @@ MKH.table = (function () {
     }
     fitRail(rail);
     const grid = root();
-    const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
     const parts = BELOW_BOARD.map((selector) => root().querySelector(selector)).filter(Boolean);
-    const below = parts.reduce((sum, part) => sum + part.getBoundingClientRect().height + gap, 0);
+    const below = parts.reduce((sum, part) => sum + part.getBoundingClientRect().height + (parseFloat(getComputedStyle(part).marginTop) || 0), 0);
     const room = rail.getBoundingClientRect().height - (felt.getBoundingClientRect().top - grid.getBoundingClientRect().top) - below;
     setFeltHeight(felt, room);
     const last = parts[parts.length - 1] || felt.closest('.rboard');
@@ -578,7 +577,8 @@ MKH.table = (function () {
   /* 16:11 망령 「아래 끝선 안맞춰져 있는데 저거 때문에 스크롤 생기잖아」: 왼쪽 띠 높이를 css 어림(100vh − 72) 대신, 맨 위로 굴렸을 때 탁자 윗변부터 보이는 칸의 아랫변까지로 잰다
      (웹툴 위 띠 · 화자 줄이 펴져 있으면 탁자가 그만큼 아래서 시작한다). 그 높이가 RAIL_MIN 보다 작으면 굴리는 칸 높이에 맞춘다(띠가 sticky 라 굴려서 본다). */
   const RAIL_MIN = 520;
-  const RAIL_GAP = 8;
+  /* 탁자 아래 웹툴 칸의 여백(12px)까지 — 굴리는 칸이 넘치지 않게. */
+  const RAIL_GAP = 16;
 
   function scrollerOf(element) {
     let node = element.parentElement || (element.getRootNode() && element.getRootNode().host);

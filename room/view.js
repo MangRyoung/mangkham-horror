@@ -277,16 +277,15 @@ MKH.tableview = (function () {
     const drawn = table.drawn.length
       ? `<div class="drawnline"><small>뽑은 토큰</small>${table.drawn.map(drawnBackChip).join('')}<button class="ghost mini" data-do="tokenReturn">모두 돌려놓기</button></div>`
       : '';
-    /* 15:30 「접기를 오른쪽 위로」: 접기 · 펴기는 머리 줄 오른쪽 끝, 확률표 · 주머니 고치기는 그 아래 줄. */
-    const head =
-      `<div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b>` +
-      `<button class="ghost mini bagcollapse" data-do="bagCollapse" title="${folded ? '주머니 칸 펴기' : '주머니 칸 접기'}">${folded ? '▾' : '▴'}</button></div>`;
+    /* 15:30 「접기를 오른쪽 위로」 · 16:15 「박스 크기나 위치는 조절해야지」(맵 위 띠): 머리 한 줄 = 이름 · 확률표 · 고치기 · 접기(오른쪽 끝), 그 아래 토큰 줄. */
+    const collapse = `<button class="ghost mini bagcollapse" data-do="bagCollapse" title="${folded ? '주머니 칸 펴기' : '주머니 칸 접기'}">${folded ? '▾' : '▴'}</button>`;
+    const title = `<b>혼돈 주머니 <i>${table.bag.length}</i></b>`;
     if (folded) {
-      return `<div class="bpanel bag folded">${head}</div>`;
+      return `<div class="bpanel bag folded"><div class="bhead">${title}${collapse}</div></div>`;
     }
     return (
-      `<div class="bpanel bag">${head}<div class="bar bagbar"><button class="ghost mini" data-do="bagFold">${open ? '확률표 접기' : '확률표'}</button>` +
-      '<button class="ghost mini" data-do="bagMenu">주머니 고치기</button></div>' +
+      `<div class="bpanel bag"><div class="bhead">${title}<span class="bar"><button class="ghost mini" data-do="bagFold">${open ? '확률표 접기' : '확률표'}</button>` +
+      `<button class="ghost mini" data-do="bagMenu" title="주머니 고치기">고치기</button>${collapse}</span></div>` +
       `${open ? oddsHtml(table) : `<div class="bagsum">${bagChipsHtml(table)}</div>`}${drawn}</div>`
     );
   }
