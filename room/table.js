@@ -577,8 +577,8 @@ MKH.table = (function () {
   /* 16:11 망령 「아래 끝선 안맞춰져 있는데 저거 때문에 스크롤 생기잖아」: 왼쪽 띠 높이를 css 어림(100vh − 72) 대신, 맨 위로 굴렸을 때 탁자 윗변부터 보이는 칸의 아랫변까지로 잰다
      (웹툴 위 띠 · 화자 줄이 펴져 있으면 탁자가 그만큼 아래서 시작한다). 그 높이가 RAIL_MIN 보다 작으면 굴리는 칸 높이에 맞춘다(띠가 sticky 라 굴려서 본다). */
   const RAIL_MIN = 520;
-  /* 탁자 아래 웹툴 칸의 여백(12px)까지 — 굴리는 칸이 넘치지 않게. */
-  const RAIL_GAP = 16;
+  /* 잰 값 위에 남기는 여유(반올림). 탁자 아래의 여백(붙은 칸 · 굴리는 칸의 아래 안쪽 여백)은 fitRail 이 잰다 — 16:15 「이 상태에서 스크롤은 왜 생기는거야」. */
+  const RAIL_GAP = 2;
 
   function scrollerOf(element) {
     let node = element.parentElement || (element.getRootNode() && element.getRootNode().host);
@@ -597,8 +597,12 @@ MKH.table = (function () {
     const visibleHeight = scroller ? scroller.clientHeight : window.innerHeight;
     const scrolled = scroller ? scroller.scrollTop : window.scrollY;
     const topAtRest = root().getBoundingClientRect().top + scrolled - visibleTop;
-    const height = visibleHeight - topAtRest - RAIL_GAP;
-    rail.style.height = Math.floor(height >= RAIL_MIN ? height : visibleHeight - RAIL_GAP * 2) + 'px';
+    const host = root().getRootNode().host || root();
+    const tail =
+      Math.max(0, host.getBoundingClientRect().bottom - root().getBoundingClientRect().bottom) +
+      (scroller ? parseFloat(getComputedStyle(scroller).paddingBottom) || 0 : 0);
+    const height = visibleHeight - topAtRest - tail - RAIL_GAP;
+    rail.style.height = Math.floor(height >= RAIL_MIN ? height : visibleHeight - tail - RAIL_GAP) + 'px';
   }
 
   /* 판 크기를 다시 맞춘다(그린 뒤 · 창이나 붙은 칸의 크기가 바뀔 때 — 웹툴 채팅 칸을 접고 펴도). */
@@ -926,7 +930,8 @@ MKH.table = (function () {
     const seat = shownSeat(current);
     const card = cardOf(seat.hand[index]);
     const cost = Number(card.cost) || 0;
-    const free = [['handPlay', '자원은 그대로 내기', { by: '0' }]];
+    /* 12-15 16:16 망령 「'자원은 그대로 내기' 버튼은 '비용 없이 내기'로」: 자원을 안 쓰고 내는 단추(카드 효과로 비용이 없을 때). */
+    const free = [['handPlay', '비용 없이 내기', { by: '0' }]];
     ui.focus = { index };
     openDialog('sheet', {
       title: card.name,
