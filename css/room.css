@@ -3852,12 +3852,12 @@ img.gi {
     height: calc(100vh - 62px);
     overflow-y: auto;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
     margin-right: 0;
   }
   .rtop .threads {
     grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
+    gap: 4px;
   }
   /* 주요사건 · 주요목적 · 참조: 왼쪽에 작은 카드, 오른쪽에 이름과 수치, 단추는 아래 한 줄로(칸 폭에 맞춰 네 등분). */
   /* 가로 카드(.tcard.sideways)는 폭이 --cw 의 1.4배라 칸 폭을 카드에 맡긴다(max-content) — 14:45 화면 폭 그대로 다시 보니 카드가 이름을 덮고 있었다. */
@@ -3931,28 +3931,29 @@ img.gi {
      위 줄 = 더미들(작게), 아래 = 공개한 카드 한 줄에 넷(다섯째부터 다음 줄) · 뽑은 사람 스탠디는 카드 밑. */
   .rtop .bpanel.enc {
     flex: 1 0 auto;
-    gap: 6px;
+    gap: 4px;
+    padding: 6px 8px;
   }
   .rtop .encmain {
-    --cw: 64px;
+    --cw: 56px;
     flex: 1 0 auto;
     align-content: flex-start;
     gap: 6px;
   }
   .rtop .encside {
-    --cw: 38px;
+    --cw: 34px;
     gap: 6px;
     padding-top: 4px;
   }
   .rtop .bpanel.enc .shownrow {
-    --cw: 60px;
+    --cw: 54px;
     flex: 1 1 100%;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-content: start;
     justify-items: center;
-    gap: 8px 6px;
-    min-height: 122px;
+    gap: 6px;
+    min-height: 116px;
     padding: 6px;
     overflow: visible;
   }
