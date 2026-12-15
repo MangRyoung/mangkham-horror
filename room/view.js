@@ -298,6 +298,7 @@ MKH.tableview = (function () {
     ['sheetOpen', '캠페인 기록지'],
     ['seatAddOpen', '조사자 · 그림'],
     ['finishOpen', '시나리오 끝내기'],
+    ['logOpen', '탁자 기록'],
   ];
   const HANGUL = /[가-힣]/;
 
@@ -1349,13 +1350,50 @@ MKH.tableview = (function () {
   }
 
   /* 탁자 기록의 한 줄: 자동 처리 줄(「자동 — 」)은 딱지를 달아 눈에 띄게. */
-  function logLineHtml(line) {
-    const [head, auto] = line.split(' · ' + rules().AUTO_MARK);
-    return auto === undefined ? `<p>${escape(line)}</p>` : `<p class="autoline">${escape(head)} · <i class="autotag">자동</i>${escape(auto)}</p>`;
+  /* 12-15 15:42 망령 「탁자 기록은 클릭하면 기록 ui 따로 꾸며서 나오고 거기서 되돌리기, 취소 할 수 있게」: 판 아래는 한 줄(최근 기록 · 누르면 기록 창),
+     창은 라운드마다 묶고 줄마다 단계 딱지 · 종류(자동 · 되돌림)를 색으로. 내가 되돌릴 수 있는 조작의 줄에는 「여기까지」(undoTo). */
+  const LOG_KINDS = [
+    ['auto', (text) => text.startsWith(rules().AUTO_MARK), '자동'],
+    ['undo', (text) => /^되돌(림|리기 취소) — /.test(text), ''],
+  ];
+
+  function logParts(line) {
+    const found = /^R(\d+) (\S+) · ([\s\S]*)$/.exec(line);
+    return found ? { round: Number(found[1]), phase: found[2], text: found[3] } : { round: 0, phase: '', text: line };
+  }
+
+  function logRowHtml(line, number, undoable) {
+    const { phase, text } = logParts(line);
+    const [kind, , tag] = LOG_KINDS.find(([, matches]) => matches(text)) || ['', null, ''];
+    const body = kind === 'auto' ? text.slice(rules().AUTO_MARK.length) : text;
+    const back = undoable
+      ? `<button class="ghost mini" data-do="undoTo" data-id="${number}" title="이 조작과 그 뒤 내 조작을 되돌려요">여기까지 ↶</button>`
+      : '';
+    return (
+      `<div class="logrow${kind ? ' ' + kind : ''}${undoable ? ' mine' : ''}"><span class="logphase">${escape(phase)}</span>` +
+      `${tag ? `<i class="autotag">${tag}</i>` : ''}<span class="logtext">${escape(body)}</span>${back}</div>`
+    );
+  }
+
+  function logBookHtml(table, ats = []) {
+    const total = table.logN || table.log.length;
+    const rounds = [];
+    table.log.forEach((line, index) => {
+      const { round } = logParts(line);
+      if (!rounds.length || rounds[rounds.length - 1].round !== round) {
+        rounds.push({ round, rows: [] });
+      }
+      rounds[rounds.length - 1].rows.push(logRowHtml(line, total - index, ats.includes(total - index)));
+    });
+    const blocks = rounds.map(
+      ({ round, rows }) => `<section class="loground"><h4>${round ? '라운드 ' + round : '그 밖'}</h4>${rows.join('')}</section>`,
+    );
+    return `<div class="logbook">${blocks.join('') || '<p class="hint">아직 기록이 없어요.</p>'}</div>`;
   }
 
   function logHtml(table) {
-    return `<details class="rlog"><summary>탁자 기록 <span class="hint">${escape(table.log[0] || '')}</span></summary>${table.log.map(logLineHtml).join('')}</details>`;
+    const latest = table.log[0] ? logParts(table.log[0]).text : '아직 기록이 없어요.';
+    return `<button class="rlog" data-do="logOpen" title="탁자 기록 창 — 되돌리기 · 되돌리기 취소"><b>탁자 기록</b><span class="hint">${escape(latest)}</span><small>열기</small></button>`;
   }
 
   /* 12-10 00:04 망령 「에러 되돌리기 쉽게 자동 처리된 건 로그로 출력시키고(ui 디자인도 꾸며놔) 되돌리기 버튼 첨부하자구」:
@@ -1420,6 +1458,7 @@ MKH.tableview = (function () {
     matHtml,
     handBarHtml,
     logHtml,
+    logBookHtml,
     emptyHtml,
   };
 })();

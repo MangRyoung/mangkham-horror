@@ -129,6 +129,10 @@ MKH.table = (function () {
   const UNDO_SKIP = ['log', 'logN', 'undo'];
   const history = [];
   let undoing = false;
+  /* 12-15 15:42 망령 「탁자 기록은 클릭하면 기록 ui 따로 꾸며서 나오고 거기서 되돌리기, 취소 할 수 있게」: 되돌린 조작은 redoStack 에 — 「되돌리기 취소」(다시 하기 · Ctrl + Y)로 되살린다.
+     새 조작을 하면 비운다. redoing = 다시 하는 조작의 글(그동안 remember 가 그 글로 history 에 다시 넣는다). */
+  const redoStack = [];
+  let redoing = '';
 
   function remember(before, after) {
     const steps = lastWrite.was
@@ -138,9 +142,13 @@ MKH.table = (function () {
       return;
     }
     const fresh = after.log.slice(0, Math.max(0, (after.logN || 0) - (before.logN || 0)));
-    const label = (fresh[fresh.length - 1] || '기록 없는 조작').split(' · ').slice(1).join(' · ') || fresh[fresh.length - 1] || '기록 없는 조작';
-    history.push({ label, steps });
+    const said = (fresh[fresh.length - 1] || '기록 없는 조작').split(' · ').slice(1).join(' · ') || fresh[fresh.length - 1] || '기록 없는 조작';
+    /* at = 이 조작이 남긴 기록 줄의 번호(logN) — 기록 창이 그 줄에 「여기까지 되돌리기」를 단다. */
+    history.push({ label: redoing || said, steps, at: after.logN || 0 });
     history.splice(0, Math.max(0, history.length - HISTORY_MAX));
+    if (!redoing) {
+      redoStack.length = 0;
+    }
   }
 
   function undoLabel() {
@@ -177,7 +185,50 @@ MKH.table = (function () {
       return says().line('되돌림', entry.label);
     });
     undoing = false;
-    dialogs().close();
+    redoStack.push(entry);
+    if (dialogs().openKind() !== 'log') {
+      dialogs().close();
+    }
+  }
+
+  /* 되돌린 조작을 다시 한다(되돌리기 취소). 그 칸들이 되돌린 값 그대로일 때만. */
+  function redoLast() {
+    const entry = redoStack.pop();
+    if (!entry) {
+      MKH.app.status('다시 할 조작이 없어요.');
+      return;
+    }
+    const current = table();
+    const same = (step) => sortedJson(valueAt(current, step.path)) === sortedJson(step.was);
+    if (!current || !entry.steps.every(same)) {
+      redoStack.length = 0;
+      MKH.app.status('그 뒤에 탁자의 같은 칸이 바뀌어서 「' + entry.label + '」은(는) 다시 할 수 없어요.');
+      show();
+      return;
+    }
+    redoing = entry.label;
+    change((next) => {
+      entry.steps.forEach((step) => putAt(next, step.path, structuredClone(step.now)));
+      rules().log(next, '되돌리기 취소 — ' + entry.label);
+      return says().line('되돌리기 취소', entry.label);
+    });
+    redoing = '';
+  }
+
+  /* 기록 창의 「여기까지 되돌리기」: 그 조작과 그 뒤에 내가 한 조작을 최근 것부터 차례로 되돌린다(하나라도 못 되돌리면 거기서 멈춘다). */
+  function undoTo(at) {
+    while (history.length && history[history.length - 1].at >= at) {
+      const left = history.length;
+      undoLast();
+      if (history.length >= left) {
+        return;
+      }
+    }
+  }
+
+  /* 기록 창이 그릴 때 묻는 것: 되돌릴 · 다시 할 조작의 글과, 되돌릴 수 있는 조작의 기록 줄 번호들. */
+  function logBook() {
+    return { undo: undoLabel(), redo: redoStack.length ? redoStack[redoStack.length - 1].label : '', ats: history.map((entry) => entry.at) };
   }
 
   function stampWrite(before, after) {
@@ -1749,6 +1800,9 @@ MKH.table = (function () {
       show();
     },
     undoLast,
+    redoLast,
+    undoTo: (data) => undoTo(Number(data.id)),
+    logOpen: () => openDialog('log', { table: table(), book: logBook }),
     mulliganOpen: () => {
       ui.mulliganPicks = [];
       openMulligan();
@@ -2214,12 +2268,19 @@ MKH.table = (function () {
     }
   }
 
-  /* Ctrl + Z = 되돌리기(글 칸에 쓰는 중이면 그 칸의 되돌리기 그대로). */
+  /* Ctrl + Z = 되돌리기, Ctrl + Y · Ctrl + Shift + Z = 되돌리기 취소(글 칸에 쓰는 중이면 그 칸의 것 그대로). */
   function onUndoKey(event) {
     const typing = event.target.matches && event.target.matches('input,textarea,select,[contenteditable]');
-    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && !typing && table()) {
+    if (!(event.ctrlKey || event.metaKey) || typing || !table()) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if (key === 'z' && !event.shiftKey) {
       event.preventDefault();
       undoLast();
+    } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+      event.preventDefault();
+      redoLast();
     }
   }
 

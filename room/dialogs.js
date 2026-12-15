@@ -162,6 +162,23 @@ MKH.roomdialogs = (function () {
     );
   }
 
+  /* 탁자 기록 창(12-15 15:42 망령 「탁자 기록은 클릭하면 기록 ui 따로 꾸며서 나오고 거기서 되돌리기, 취소 할 수 있게」):
+     위 = 되돌리기 · 되돌리기 취소(이 화면에서 한 조작 — 글은 무엇이 되돌아가는지), 아래 = 라운드별 기록 줄(view.logBookHtml). */
+  function logDialogHtml({ table, book }) {
+    const marks = book();
+    const undo = marks.undo
+      ? `<button data-do="undoLast" title="Ctrl + Z">↶ 되돌리기 <small>${escape(marks.undo)}</small></button>`
+      : '<button disabled>↶ 되돌릴 조작 없음</button>';
+    const redo = marks.redo
+      ? `<button class="ghost" data-do="redoLast" title="Ctrl + Y">↷ 되돌리기 취소 <small>${escape(marks.redo)}</small></button>`
+      : '<button class="ghost" disabled>↷ 취소할 되돌리기 없음</button>';
+    return frame(
+      '탁자 기록',
+      `<div class="logtools">${undo}${redo}</div><p class="hint">되돌리기는 이 화면에서 한 조작만 · 내 조작 줄의 「여기까지」는 그 조작과 그 뒤 내 조작을 함께 되돌려요.</p>` +
+        view().logBookHtml(table, marks.ats),
+    );
+  }
+
   /* 「판정」 창(12-15 15:17 망령 「아이콘이랑 이미지 띄워서」): 능력 판정 넷 · 지금 장소 조사 · 그 장소의 적(view.testMenuHtml). */
   function testMenuDialogHtml({ table, seatId }) {
     const seat = table.seats[seatId];
@@ -582,6 +599,7 @@ MKH.roomdialogs = (function () {
     choose: chooseHtml,
     target: targetHtml,
     testMenu: testMenuDialogHtml,
+    log: logDialogHtml,
     soak: soakDialogHtml,
     pay: payHtml,
     bag: bagHtml,
@@ -613,7 +631,7 @@ MKH.roomdialogs = (function () {
 
   /* 탁자가 바뀌었을 때: 탁자를 그대로 보여 주던 창(주머니 · 메뉴)만 새 탁자로 다시 그린다. 나머지는 연 쪽이 다시 연다. */
   function refresh(table) {
-    if (current && table && ['bag', 'menu', 'finish'].includes(current.kind)) {
+    if (current && table && ['bag', 'menu', 'finish', 'log'].includes(current.kind)) {
       current.args.table = table;
       draw();
     }
@@ -629,5 +647,23 @@ MKH.roomdialogs = (function () {
     return Boolean(current);
   }
 
-  return { cardText, open, close, refresh, isOpen, filterScenarios, filterSheets, setupPick, finishPick, sheetPick, answeredLines, setupAnswers };
+  function openKind() {
+    return current ? current.kind : '';
+  }
+
+  return {
+    cardText,
+    open,
+    close,
+    refresh,
+    isOpen,
+    openKind,
+    filterScenarios,
+    filterSheets,
+    setupPick,
+    finishPick,
+    sheetPick,
+    answeredLines,
+    setupAnswers,
+  };
 })();

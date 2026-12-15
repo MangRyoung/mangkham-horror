@@ -1358,15 +1358,117 @@ img.gi {
 }
 
 /* ── 기록 · 빈 탁자 ── */
+/* 판 아래 한 줄(12-15 15:42): 「탁자 기록」 · 최근 줄 · 열기 — 누르면 기록 창. */
 .rlog {
-  padding: 6px 10px;
-  background: rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 10px;
+  background: rgba(0, 0, 0, 0.3) !important;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
+  color: var(--ink) !important;
   font-size: 12px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
 }
-.rlog p {
-  margin: 3px 0;
+.rlog b {
+  flex: none;
+  color: var(--gold);
+}
+.rlog .hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rlog small {
+  flex: none;
+  color: var(--sub);
+}
+.rlog:hover {
+  border-color: var(--gold-dim);
+}
+/* 탁자 기록 창: 위 = 되돌리기 · 되돌리기 취소, 아래 = 라운드별 줄. */
+.logtools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.logtools button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 100%;
+}
+.logtools button small {
+  max-width: 260px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.logbook {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+.loground h4 {
+  position: sticky;
+  top: 0;
+  margin: 0 0 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #2a241c;
+  color: var(--gold);
+  font-size: 12.5px;
+}
+.logrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.logrow:nth-child(even) {
+  background: rgba(255, 255, 255, 0.03);
+}
+.logrow.mine {
+  border-left-color: var(--gold);
+}
+.logrow.auto {
+  border-left-color: #5d8fc2;
+  background: rgba(93, 143, 194, 0.08);
+}
+.logrow.undo {
+  color: var(--sub);
+  font-style: italic;
+}
+.logphase {
+  flex: none;
+  min-width: 30px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--sub);
+  font-size: 11px;
+  text-align: center;
+}
+.logtext {
+  flex: 1;
+  min-width: 0;
+}
+.logrow button {
+  flex: none;
 }
 .rempty {
   margin: 40px auto;
@@ -2999,13 +3101,6 @@ img.gi {
   font-style: normal;
   font-weight: 600;
   letter-spacing: 0.04em;
-}
-.rlog .autoline {
-  border-left: 3px solid #5d8fc2;
-  padding-left: 6px;
-}
-.rlog .autoline .autotag {
-  margin-right: 6px;
 }
 .rauto.off {
   border-color: #8a8f98;
