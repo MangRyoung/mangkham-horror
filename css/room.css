@@ -3515,7 +3515,7 @@ img.gi {
     gap: 3px 8px;
     align-items: start;
     min-height: 0;
-    padding: 8px;
+    padding: 6px 8px;
   }
   .rtop .tpanel > .tcard {
     grid-column: 1;
@@ -3559,7 +3559,7 @@ img.gi {
   }
   /* 띠가 한 화면에 들어오게(14:48 망령 「왼쪽 혼자 스크롤이 주륵 길어서 가시성이 진짜 별로」): 참조 글은 세 줄쯤만 보이고 그 칸 안에서 넘긴다. */
   .rtop .tpanel.reference .reflines {
-    max-height: 118px;
+    max-height: 92px;
     overflow-y: auto;
   }
   .rtop .refline {
@@ -3582,7 +3582,14 @@ img.gi {
   }
   /* 조우 덱 칸: 덱 · 공개한 카드 · 버린 더미를 크게, 그 아래 시나리오 더미 · 따로 둔 카드 · 승점 더미. */
   .rtop .bpanel.enc .piles {
-    --cw: 66px;
+    --cw: 62px;
+  }
+  .rtop .encmore {
+    --cw: 46px;
+    align-items: flex-start;
+  }
+  .rtop .encmore .phasepiles > small {
+    display: none;
   }
   .rtop .bpanel.bag {
     gap: 4px;
@@ -3601,7 +3608,7 @@ img.gi {
   }
   /* ── 가운데: 맵 ── */
   .rboard .felt {
-    max-height: max(300px, calc(100vh - 414px));
+    max-height: max(300px, calc(100vh - 424px));
     overflow: auto;
   }
   /* ── 조사자 현황: 한 줄 띠(혼자면 숨긴다 — 보드 칸에 다 있다) ── */
@@ -3685,7 +3692,7 @@ img.gi {
     min-width: 0;
     padding: 3px 7px;
   }
-  .rmat .skill > small {
+  .rmat .skill small {
     display: none;
   }
   /* 능력치 − + · 체력 정신력 최대치 − + · 카드의 토큰 − + 는 마우스를 올리면 그 아래에 뜬다(자리를 밀지 않게 띄운다). */
