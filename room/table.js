@@ -394,6 +394,7 @@ MKH.table = (function () {
       mat.classList.toggle('moods', ui.moods);
     }
     placeHand();
+    standMap();
     fitBoard();
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
     drawEngagements(current);
@@ -417,6 +418,16 @@ MKH.table = (function () {
     if (MKH.room && MKH.room.placeHand) {
       MKH.room.placeHand();
     }
+  }
+
+  /* 12-15 망령 「지도도 보통 6~9개는 까니까 크기를 그 기준으로」: 판이 세로로 긴 편이면(장소 세 줄 — 높이가 폭의 TALL_MAP 배 이상) 넓은 화면에서는
+     판을 왼쪽에 세우고 플레이 영역을 그 오른쪽에 둔다(css #roomTable.tallmap) — 판을 위아래로 쌓으면 장소가 너무 작아진다. 옆으로 긴 판은 위아래 그대로. */
+  const TALL_MAP = 0.8;
+
+  function standMap() {
+    const map = root().querySelector('.mapbox');
+    const width = map ? parseFloat(map.style.width) : 0;
+    root().classList.toggle('tallmap', Boolean(width) && parseFloat(map.style.height) / width >= TALL_MAP);
   }
 
   function fitBoard() {
