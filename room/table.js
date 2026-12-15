@@ -16,6 +16,7 @@ MKH.table = (function () {
     focus: null,
     opened: false,
     bagOpen: false,
+    bagFolded: false,
     handFolded: false,
     moods: false,
     peek: {},
@@ -383,9 +384,12 @@ MKH.table = (function () {
       view().phaseHtml(current) +
       view().topHtml(current) +
       view().autoHtml(current) +
-      view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick), ui.bagOpen) +
+      view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick), {
+        shownId: seat ? seat.id : '',
+        bagOpen: ui.bagOpen,
+        bagFolded: bagFolded(),
+      }) +
       view().testHtml(current, ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1, testHandSeat(current, seat)) +
-      view().seatsHtml(current, seat ? seat.id : '') +
       view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
       view().logHtml(current) +
       view().handBarHtml(current, seat, {
@@ -944,10 +948,7 @@ MKH.table = (function () {
       root().querySelector('.rtest').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       return;
     }
-    const items = Object.entries(rules().TEST_KINDS)
-      .filter(([kind]) => !['fight', 'evade'].includes(kind) && (kind !== 'investigate' || seat.at))
-      .map(([kind, [label]]) => [kind, kind === 'investigate' ? '지금 장소 조사' : label]);
-    choose(seat.name + '의 판정', 'testStart', items, '전투 · 회피 판정은 적 카드를 눌러 시작해요. 종류는 판정 띠에서도 바꿀 수 있어요.');
+    openDialog('testMenu', { table: table(), seatId: seat.id });
   }
 
   /* 빈 칸 고르기를 시작한다. done(next, row, col) 이 고른 칸으로 탁자를 고친다. */
@@ -993,6 +994,26 @@ MKH.table = (function () {
       title: '조사자 불러오기',
       hint: '세션 노트의 시트를 지금 다시 받았어요(앉아 있는 조사자의 그림도 새로 맞췄어요). 이미 앉은 조사자를 고르면 덱과 손을 새로 펴요.',
     });
+  }
+
+  /* 12-15 15:17 망령 「혼돈 주머니는 접어둘 수 있게」: 주머니 칸을 접었는지 이 브라우저에 기억한다(방에 쓰지 않는다 — 사람마다 다르게). */
+  const BAG_FOLD_KEY = 'mkh.room.bagFold';
+
+  function bagFolded() {
+    try {
+      return localStorage.getItem(BAG_FOLD_KEY) === '1';
+    } catch (error) {
+      return Boolean(ui.bagFolded);
+    }
+  }
+
+  function rememberBagFold(folded) {
+    ui.bagFolded = folded;
+    try {
+      localStorage.setItem(BAG_FOLD_KEY, folded ? '1' : '0');
+    } catch (error) {
+      /* 기억하지 못하면 이 화면에서만 접는다. */
+    }
   }
 
   /* 12-15 망령 「시작할 때 캠페인 가이드도 안 띄워주고」 · 「캠페인 가이드는 어디서 보지?」: 캠페인 안내 창(라운드 칸의 「캠페인 안내」).
@@ -1701,6 +1722,10 @@ MKH.table = (function () {
       ui.bagOpen = !ui.bagOpen;
       show();
     },
+    bagCollapse: () => {
+      rememberBagFold(!bagFolded());
+      show();
+    },
     handFold: () => {
       ui.handFolded = !ui.handFolded;
       show();
@@ -1817,12 +1842,7 @@ MKH.table = (function () {
       dialogs().close();
       host().speakAs(cardOf(focusEnemy(table()).code).name);
     },
-    enemyDiscard: () =>
-      change((next) => {
-        rules().rememberSpot(next, focusEnemy(next));
-        next.enc.discard.push(focusEnemy(next).code);
-        next.enemies = next.enemies.filter((item) => item.uid !== ui.focus.uid);
-      }),
+    enemyDiscard: () => change((next) => rules().discardEnemy(next, ui.focus.uid)),
     seatShow: (data) => {
       ui.shown = data.id;
       show();
@@ -1847,6 +1867,10 @@ MKH.table = (function () {
     endTurn: () => changeSeat((seat, next) => endTurnLine(next, seat)),
     testMenu: openTestMenu,
     testStart: (data) => startTest(data.id, data.id === 'investigate' ? actor(table()).at : ''),
+    testMenuGo: (data) => {
+      dialogs().close();
+      startTest(data.id, data.target || '');
+    },
     skillTest: (data) => (table().test ? openTestMenu() : startTest(data.id, '')),
     testKind: (data) => change((next) => rules().setTestKind(next, data.id)),
     testSkill: (data) => change((next) => rules().setTestSkill(next, data.id)),
@@ -2149,7 +2173,9 @@ MKH.table = (function () {
     'shown>hand': (index) => changeSeat((seat, next) => rules().shownTo(next, index, 'hand', seat.id)),
     'shown>threat': (index) => changeSeat((seat, next) => rules().shownTo(next, index, 'threat', seat.id)),
     'hand>threat': (index) => DROPS['hand>play'](index),
-    'shown>encdiscard': (index) => change((next) => rules().dismissShown(next, index)),
+    'shown>encdiscard': (index) => change((next) => rules().shownToDiscard(next, index)),
+    /* 12-15 15:19 망령: 판의 적 → 조우 버린 더미. */
+    'enemy>encdiscard': (uid) => change((next) => rules().discardEnemy(next, uid)),
     'shown>encdeck': (index) => change((next) => rules().shownToDeck(next, index)),
     /* 12-09 09:29 ~ 09:30 망령 「버린 더미도 드래그로 손으로 … 패 / 버린 더미에서 덱으로 … 버린 더미 맨 위 카드 드래그로」: 버린 더미에서 끄는 것은 맨 위 카드. 덱에 놓으면 맨 위로(맨 아래는 창의 단추). */
     'discard>hand': () => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'discard', seat.discard.length - 1)),

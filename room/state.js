@@ -2820,6 +2820,35 @@ MKH.tablestate = (function () {
     }
   }
 
+  /* 12-15 15:19 망령 「조우 몬스터 카드는 맵에서 드래그 해서 버린더미로 왜 못 보내」: 판의 적을 조우 버린 더미로(쓰러뜨림이 아니라 승점 없이).
+     그 적이 공개한 줄에도 있으면 줄에서 뺀다. */
+  function discardEnemy(table, uid) {
+    const enemy = table.enemies.find((item) => item.uid === uid);
+    if (!enemy) {
+      return;
+    }
+    rememberSpot(table, enemy);
+    table.enemies = table.enemies.filter((item) => item !== enemy);
+    table.enc.discard.push(enemy.code);
+    const shownAt = shownList(table).findIndex((item) => !item.held && item.code === enemy.code);
+    if (shownAt >= 0) {
+      table.enc.shown = shownList(table).filter((item, at) => at !== shownAt);
+    }
+    moveLog(table, '「' + nameOf(enemy.code) + '」을(를) 판에서 조우 버린 더미로 보냈어요.', enemy.code);
+  }
+
+  /* 15:19 「조우덱에서 버린 더미로 드래그 했는데 왜 맵으로 배치되고」: 공개한 줄의 적을 버린 더미에 놓으면 판에 놓인 그 적(같은 번호의 마지막)도 버린 더미로.
+     적이 아니면 전처럼 줄에서 치우기만. */
+  function shownToDiscard(table, index) {
+    const item = shownList(table)[index];
+    const enemy = item && !item.held && table.enemies.filter((other) => other.code === item.code).pop();
+    if (enemy) {
+      discardEnemy(table, enemy.uid);
+    } else {
+      dismissShown(table, index);
+    }
+  }
+
   function defeatEnemy(table, uid) {
     const index = table.enemies.findIndex((enemy) => enemy.uid === uid);
     const [enemy] = table.enemies.splice(index, 1);
@@ -3617,6 +3646,7 @@ MKH.tablestate = (function () {
     bagRows,
     tokenValue,
     seatStat,
+    testDifficulty,
     changeSeatMod,
     slotBonus,
     changeSlot,
@@ -3672,6 +3702,8 @@ MKH.tablestate = (function () {
     moveSeat,
     enemyHealth,
     defeatEnemy,
+    discardEnemy,
+    shownToDiscard,
     rememberSpot,
     advance,
     drawToken,

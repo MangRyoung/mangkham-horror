@@ -452,21 +452,6 @@ img.gi {
   flex-wrap: wrap;
   gap: 4px;
 }
-.encmore {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  --cw: 54px;
-}
-.encmore .phasepiles,
-.encmore .sidepiles {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
 .round {
   display: inline-flex;
   flex-direction: column;
@@ -504,6 +489,33 @@ img.gi {
   color: #241a08;
   font-weight: 700;
   box-shadow: 0 0 10px rgba(217, 184, 106, 0.45);
+}
+/* 조우 덱 칸(12-15 15:18): 위 줄 = 덱 · 버린 더미 · 시나리오 더미 · 따로 둔 카드 · 승점 더미, 아래 = 공개한 카드. */
+.encpiles {
+  --cw: 60px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.encpiles .phasepiles,
+.encpiles .sidepiles {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.bpanel.enc .shownrow {
+  flex: none;
+  min-height: calc(var(--cw) * 1.4 + 30px);
+  padding: 6px;
+}
+/* 접은 혼돈 주머니(12-15 15:17 망령 「혼돈 주머니는 접어둘 수 있게」): 머리 한 줄만. */
+.bpanel.bag.folded {
+  gap: 0;
+  padding: 6px 10px;
+}
+.bpanel.bag.folded .bhead {
+  flex-wrap: nowrap;
 }
 .piles {
   display: flex;
@@ -2995,6 +3007,151 @@ img.gi {
   flex: none;
   width: 64px;
 }
+/* 「판정」 창(12-15 15:17 망령 「판정창 저것도 아이콘이랑 이미지 띄워서」): 위 = 능력 판정 넷(기호 · 수치), 아래 = 지금 장소 조사 · 그 장소의 적(그림 · 전투 · 회피). */
+.testmenuhead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.testmenuhead .face.big {
+  width: 46px;
+  height: 46px;
+}
+.testmenuhead b {
+  display: block;
+  font-size: 15px;
+  color: var(--gold);
+}
+.testmenuhead small,
+.testsect small,
+.testinfo small {
+  color: #b5a98c;
+  font-size: 12px;
+}
+.testsect {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold);
+}
+.testsect small {
+  margin-left: 6px;
+  font-weight: 400;
+}
+.testpicks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.roomdialog .testpick,
+.roomdialog .testtile,
+.roomdialog .testgo {
+  border: 1px solid #6b5c3a;
+  background: linear-gradient(180deg, #2a241c, #1b1814) !important;
+  color: #efe6d0 !important;
+  font-weight: 400;
+  transition:
+    transform 0.12s,
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.roomdialog .testpick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.testpick .aicon {
+  font-size: 32px;
+}
+.testpick b {
+  font-size: 24px;
+  line-height: 1.1;
+}
+.testpick small {
+  color: #b5a98c;
+  font-size: 12px;
+}
+.roomdialog .testpick:hover,
+.roomdialog button.testtile:hover,
+.roomdialog .testgo:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+  box-shadow: 0 0 12px rgba(217, 184, 106, 0.35);
+}
+.testtiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.roomdialog .testtile {
+  display: flex;
+  flex: 1 1 280px;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 100%;
+  padding: 8px;
+  border-radius: 12px;
+  text-align: left;
+}
+.roomdialog button.testtile {
+  cursor: pointer;
+}
+.testart {
+  --cw: 92px;
+  flex: none;
+  width: 92px;
+}
+.testinfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.testinfo b {
+  font-size: 14px;
+}
+.testinfo .testtag {
+  color: #ef7c85;
+}
+.testvs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.testvs .aicon {
+  font-size: 18px;
+}
+.testvs b {
+  font-size: 17px;
+}
+.testvs i {
+  font-style: normal;
+  font-size: 11px;
+  color: #8d8370;
+}
+.testvs em {
+  font-style: normal;
+  font-size: 13px;
+}
+.roomdialog .testgo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+@media (max-width: 480px) {
+  .testpicks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .targetgrid {
   display: flex;
   flex-wrap: wrap;
@@ -3542,7 +3699,7 @@ img.gi {
 @media (min-width: 1200px) {
   #roomTable {
     display: grid;
-    grid-template-columns: 268px minmax(0, 1fr);
+    grid-template-columns: 296px minmax(0, 1fr);
     column-gap: 10px;
     row-gap: 6px;
     align-items: start;
@@ -3627,7 +3784,7 @@ img.gi {
   .rtest > p.hint:last-child {
     display: none;
   }
-  /* 맵 칸 두 위 모서리: 왼쪽 = 조우 덱, 오른쪽 = 혼돈 주머니(배율 단추 아래). 맵은 가운데라 양옆 빈 자리에 뜬다. */
+  /* 맵 칸 오른쪽 위 모서리 = 혼돈 주머니(배율 단추 아래). 접으면 머리 한 줄 폭만. 조우 덱은 왼쪽 띠 맨 아래(.rtop .bpanel.enc). */
   .rboard .bcorners {
     display: contents;
   }
@@ -3639,12 +3796,12 @@ img.gi {
     max-height: calc(100% - 24px);
     overflow-y: auto;
   }
-  .rboard .bcorner.left {
-    left: 12px;
-  }
   .rboard .bcorner.right {
     top: 52px;
     right: 14px;
+  }
+  .rboard .bcorner.right:has(.bag.folded) {
+    width: auto;
   }
   .rboard .bcorner .bpanel {
     width: auto;
@@ -3652,16 +3809,6 @@ img.gi {
     padding: 8px;
     background: rgba(16, 22, 21, 0.88);
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
-  }
-  .rboard .bcorner .bpanel.enc .piles {
-    --cw: 58px;
-  }
-  .rboard .bcorner .encmore {
-    --cw: 44px;
-    align-items: flex-start;
-  }
-  .rboard .bcorner .encmore .phasepiles > small {
-    display: none;
   }
   .rboard .bcorner .bagsum {
     gap: 3px;
@@ -3677,7 +3824,7 @@ img.gi {
     grid-row: 1 / span 12;
     position: sticky;
     top: 0;
-    max-height: calc(100vh - 62px);
+    height: calc(100vh - 62px);
     overflow-y: auto;
     flex-direction: column;
     gap: 6px;
@@ -3738,10 +3885,10 @@ img.gi {
   .rtop .tpanel.reference .refbar {
     grid-column: 1 / -1;
   }
-  /* 띠가 한 화면에 들어오게(14:48 망령 「왼쪽 혼자 스크롤이 주륵 길어서 가시성이 진짜 별로」): 참조 글은 세 줄쯤만 보이고 그 칸 안에서 넘긴다. */
+  /* 15:23 망령 「가능한 테이블은 스크롤 요소가 없는 편이 좋아」: 참조 글은 칸 안에서 넘기지 않고 다 보인다(글을 조금 작게). */
   .rtop .tpanel.reference .reflines {
-    max-height: 92px;
-    overflow-y: auto;
+    font-size: 11.5px;
+    line-height: 1.35;
   }
   .rtop .refline {
     align-items: flex-start;
@@ -3750,9 +3897,40 @@ img.gi {
     display: block;
   }
   .rtop .rbar {
+    flex: 1 0 auto;
     flex-direction: column;
     flex-wrap: nowrap;
     gap: 6px;
+  }
+  /* 조우 덱 칸(15:18 망령 「왼쪽 아래 공간을 조우덱칸으로」 · 「4명 정도는 뽑아도」): 띠 아래 남은 높이를 채운다.
+     위 줄 = 더미들(작게), 아래 = 공개한 카드 한 줄에 넷(다섯째부터 다음 줄) · 뽑은 사람 스탠디는 카드 밑. */
+  .rtop .bpanel.enc {
+    flex: 1 0 auto;
+    gap: 6px;
+  }
+  .rtop .encpiles {
+    --cw: 46px;
+    gap: 6px;
+  }
+  .rtop .encpiles .phasepiles > small {
+    display: none;
+  }
+  .rtop .bpanel.enc .shownrow {
+    --cw: 60px;
+    flex: 1 0 auto;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-content: start;
+    justify-items: center;
+    gap: 8px 6px;
+    min-height: 140px;
+    padding: 6px;
+    overflow: visible;
+  }
+  .rtop .bpanel.enc .shownrow > .hint {
+    grid-column: 1 / -1;
+    align-self: center;
+    text-align: center;
   }
   .rtop .bpanel {
     flex: none;
@@ -3770,48 +3948,67 @@ img.gi {
     max-height: max(300px, calc(100vh - 440px));
     overflow: auto;
   }
-  /* ── 조사자 현황: 한 줄 띠(혼자면 숨긴다 — 보드 칸에 다 있다) ── */
-  .rseats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 6px;
+  /* ── 조사자 현황: 맵 왼쪽 위 모서리(15:23 망령 「현재의 캐릭터 상태 바를 … 왼쪽 위에 … 너무 크지 않게 핵심 정보 담아서」) ──
+     한 사람에 두 줄 — 얼굴 · 이름 · 장소 · 차례 딱지 / 피해 · 공포 · 자원 · 단서 · 남은 행동. 손 · 덱 장수와 「한 장」은 보드 칸에. 넷이 서도 맵 높이의 반쯤. */
+  .rboard .bcorner.left {
+    left: 12px;
+    width: 232px;
   }
-  .rseats:has(.seatcard:only-child) {
-    display: none;
+  .rboard .bcorner .rseats {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
-  .rseats .seatcard {
-    flex-direction: row;
-    flex-wrap: nowrap;
+  .rboard .bcorner .seatcard {
+    display: flex;
+    flex-flow: row wrap;
     align-items: center;
-    gap: 4px 10px;
-    min-width: 0;
-    min-height: 0;
-    padding: 1px 8px;
+    gap: 2px 8px;
+    padding: 4px 8px;
+    border-top-width: 3px;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
   }
-  .rseats .seatcard .face {
+  .rboard .bcorner .seatcard .sctop {
+    flex: 1 1 100%;
+    gap: 6px;
+    min-width: 0;
+  }
+  .rboard .bcorner .seatcard .face {
     width: 26px;
     height: 26px;
   }
-  .rseats .seatname {
+  .rboard .bcorner .seatname {
     flex-direction: row;
     align-items: baseline;
-    gap: 6px;
+    gap: 5px;
   }
-  .rseats .seatcard .sctop {
-    flex: 1;
-    min-width: 0;
+  .rboard .bcorner .seatname b {
+    font-size: 13px;
   }
-  .rseats .seatcard .scbars {
-    display: flex;
-    flex: none;
+  .rboard .bcorner .seatname small {
+    font-size: 11px;
+    color: var(--sub);
+  }
+  .rboard .bcorner .turntag {
+    padding: 0 6px;
+    font-size: 10.5px;
+  }
+  .rboard .bcorner .seatcard .scbars,
+  .rboard .bcorner .seatcard .scstats {
     flex-direction: row;
-    gap: 8px;
+    flex-wrap: nowrap;
+    gap: 7px;
+    font-size: 12px;
+  }
+  .rboard .bcorner .minibar b {
     min-width: 0;
   }
-  .rseats .seatcard .scstats,
-  .rseats .seatcard .scone,
-  .rseats .minibar small,
-  .rseats .minitrack {
+  .rboard .bcorner .seatcard .scone,
+  .rboard .bcorner .minibar small,
+  .rboard .bcorner .ministat small,
+  .rboard .bcorner .minitrack,
+  .rboard .bcorner .ministat.cards {
     display: none;
   }
   /* ── 보드 칸(플레이 영역): 머리 · 행동 단추 · 카드 한 줄 ── */

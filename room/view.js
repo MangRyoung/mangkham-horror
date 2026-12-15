@@ -207,13 +207,15 @@ MKH.tableview = (function () {
     const clear = cards.length
       ? '<button class="ghost mini" data-do="shownClear" title="공개한 줄을 비워요 — 줄에 놓인 카드는 버린 더미로(적 · 장소는 이미 판 · 따로 둔 카드에 있어요)">치우기</button>'
       : '';
+    /* 12-15 14:48 망령 「조우덱을 좀 비중 있게, 따로 둔거랑 승점더미랑 같이」: 덱 · 버린 더미 · 시나리오 더미 · 따로 둔 카드 · 승점 더미를 한 줄에.
+       15:18 「왼쪽 아래 공간을 조우덱칸으로」 · 「인원수 4명 정도는 뽑아도 ui가 어색하지 않도록」 · 「여러개를 뽑으면 세로로 늘어나서 가독성이 쓰레기」:
+       공개한 카드는 그 아래 따로 한 칸 — 넓은 화면(왼쪽 띠)에서는 한 줄에 넷(css .rtop .shownrow). */
     return (
-      `<div class="bpanel enc"><div class="bhead"><b>조우 덱</b><span class="bar">${clear}<button class="ghost mini" data-do="encounterMenu">섞기 · 더 보기</button></span></div><div class="piles">` +
-      `<div class="encdeckbox" data-drop="encdeck" title="누르면 1장 공개 · 공개한 카드를 끌어 놓으면 조우 덱 맨 위로">${backHtml('조우 덱', table.enc.deck.length, 'encounterDraw')}</div>` +
-      `<div class="shownrow" data-drag="shown">${cards.join('') || '<span class="hint">공개한 카드가 없어요.</span>'}</div>` +
-      `<div class="encdiscard" data-drop="encdiscard" title="조우 버린 더미 — 공개한 카드를 끌어 놓으면 줄에서 치워요">${discard}</div>` +
-      /* 12-15 14:48 망령 「조우덱을 좀 비중 있게, 따로 둔거랑 승점더미랑 같이」: 시나리오 더미 · 따로 둔 카드 · 승점 더미를 조우 덱 칸 아래 줄에. */
-      `</div><div class="encmore">${pilesHtml(table)}${sidePilesHtml(table)}</div></div>`
+      `<div class="bpanel enc"><div class="bhead"><b>조우 덱</b><span class="bar">${clear}<button class="ghost mini" data-do="encounterMenu">섞기 · 더 보기</button></span></div>` +
+      `<div class="encpiles"><div class="encdeckbox" data-drop="encdeck" title="누르면 1장 공개 · 공개한 카드를 끌어 놓으면 조우 덱 맨 위로">${backHtml('조우 덱', table.enc.deck.length, 'encounterDraw')}</div>` +
+      `<div class="encdiscard" data-drop="encdiscard" title="조우 버린 더미 — 공개한 카드 · 판의 적을 끌어 놓으면 버린 더미로">${discard}</div>` +
+      `${pilesHtml(table)}${sidePilesHtml(table)}</div>` +
+      `<div class="shownrow" data-drag="shown">${cards.join('') || '<span class="hint">공개한 조우 카드가 여기 놓여요.</span>'}</div></div>`
     );
   }
 
@@ -269,14 +271,19 @@ MKH.tableview = (function () {
   }
 
   /* 09:57 망령 「이 표 접어놓자. 누르면 필 수 있게」: 확률 표는 접어 두고(토큰과 개수만 보임) 「확률표」를 누르면 편다(open — 이 브라우저의 화면 상태). */
-  function bagHtml(table, open = false) {
+  /* 12-15 15:17 망령 「혼돈 주머니는 접어둘 수 있게」: folded 면 머리 한 줄(이름 · 토큰 수 · 펴기)만. 접고 펴기는 이 브라우저에 기억한다(room/table.js bagCollapse). */
+  function bagHtml(table, open = false, folded = false) {
     const drawn = table.drawn.length
       ? `<div class="drawnline"><small>뽑은 토큰</small>${table.drawn.map(drawnBackChip).join('')}<button class="ghost mini" data-do="tokenReturn">모두 돌려놓기</button></div>`
       : '';
+    const fold = `<button class="ghost mini bagcollapse" data-do="bagCollapse" title="${folded ? '주머니 칸 펴기' : '주머니 칸 접기'}">${folded ? '펴기 ▾' : '접기 ▴'}</button>`;
+    if (folded) {
+      return `<div class="bpanel bag folded"><div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b><span class="bar">${fold}</span></div></div>`;
+    }
     return (
       `<div class="bpanel bag"><div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b>` +
       `<span class="bar"><button class="ghost mini" data-do="bagFold">${open ? '확률표 접기' : '확률표'}</button>` +
-      '<button class="ghost mini" data-do="bagMenu">주머니 고치기</button></span></div>' +
+      `<button class="ghost mini" data-do="bagMenu">주머니 고치기</button>${fold}</span></div>` +
       `${open ? oddsHtml(table) : `<div class="bagsum">${bagChipsHtml(table)}</div>`}${drawn}</div>`
     );
   }
@@ -340,7 +347,7 @@ MKH.tableview = (function () {
   function topHtml(table) {
     return (
       `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}${referenceHtml(table)}</div>` +
-      `<div class="rbar">${countersHtml(table)}${helpersHtml(table)}</div></section>`
+      `<div class="rbar">${countersHtml(table)}${helpersHtml(table)}${encounterHtml(table)}</div></section>`
     );
   }
 
@@ -469,13 +476,17 @@ MKH.tableview = (function () {
   }
 
   /* 빈 칸 단추는 배치도(mapbox) 안에 같이 놓여야 하므로, 판을 한 칸 넓혀 그린 뒤 끼워 넣는다. */
-  /* 12-15 14:56 망령(맵 왼쪽 위 · 오른쪽 위 빈 자리에 빨간 칸) 「조우덱은 저기 왼쪽 위, 혼돈 주머니는 저기 오른쪽 위에 배치하면」:
-     조우 덱 칸 · 혼돈 주머니 칸을 맵 칸의 두 위 모서리에 띄운다(넓은 화면 — css .bcorner). 좁은 화면에서는 맵 위에 나란히. */
-  function cornersHtml(table, bagOpen) {
-    return `<div class="bcorners"><div class="bcorner left">${encounterHtml(table)}</div><div class="bcorner right">${bagHtml(table, bagOpen)}</div></div>`;
+  /* 12-15 14:56 망령(맵 왼쪽 위 · 오른쪽 위 빈 자리에 빨간 칸) 「조우덱은 저기 왼쪽 위, 혼돈 주머니는 저기 오른쪽 위에 배치하면」: 맵 칸의 두 위 모서리에 띄운다(넓은 화면 — css .bcorner).
+     15:18 「왼쪽 아래 공간을 조우덱칸으로」 조우 덱 칸은 왼쪽 띠 맨 아래로(topHtml), 15:23 「대신 현재의 캐릭터 상태 바를 저기 … 왼쪽 위에 … 너무 크지 않게 핵심 정보」 왼쪽 위 = 조사자 현황.
+     좁은 화면에서는 맵 위에 나란히. extra = { shownId, bagOpen, bagFolded } */
+  function cornersHtml(table, extra) {
+    return (
+      `<div class="bcorners"><div class="bcorner left">${seatsHtml(table, extra.shownId)}</div>` +
+      `<div class="bcorner right">${bagHtml(table, extra.bagOpen, extra.bagFolded)}</div></div>`
+    );
   }
 
-  function boardHtml(table, picking, pickingPlace = false, bagOpen = false) {
+  function boardHtml(table, picking, pickingPlace = false, extra = {}) {
     const places = table.places.map((place) => Object.assign({}, place, { inner: placeInner(table, place), attrs: placeAttrs(place) }));
     const strays = table.enemies.filter((enemy) => !enemy.at);
     const stray = strays.length
@@ -485,7 +496,7 @@ MKH.tableview = (function () {
     const hint = picking
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}">${hint}${picking ? '' : startAskHtml(table)}${zoomBarHtml(places)}${cornersHtml(table, bagOpen)}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}">${hint}${picking ? '' : startAskHtml(table)}${zoomBarHtml(places)}${cornersHtml(table, extra)}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:
@@ -818,6 +829,57 @@ MKH.tableview = (function () {
     const all = tiles.concat(seats);
     const compact = all.length > COMPACT_TILES ? ' compact' : '';
     return `<div class="targetgrid${compact}">${all.join('')}</div>` + (plain.length ? `<div class="bar targetplain">${plain.join('')}</div>` : '');
+  }
+
+  /* 12-15 15:17 망령(판정 종류 창 그림) 「판정창 저것도 아이콘이랑 이미지 띄워서 다듬을 수 있잖아」: 「판정」 창 —
+     위는 능력 판정 넷(능력치 기호 · 지금 수치 — 행동을 안 쓴다), 아래는 지금 장소(그림 · 장막 · 단서 — 조사)와 그 장소 · 교전 중인 적(그림 · 체력 · 전투 · 회피와 난이도).
+     누르면 testMenuGo(data-id 판정 종류 · data-target 대상 uid). */
+  function testVsHtml(skill, mine, label, difficulty) {
+    return `<span class="testvs">${skillIcon(skill)}<b>${mine}</b><i>vs</i><em>${label ? label + ' ' : ''}${difficulty}</em></span>`;
+  }
+
+  function testSkillTilesHtml(seat) {
+    return SKILL_LABELS.map(
+      ([key, label]) =>
+        `<button class="testpick s-${key}" data-do="testMenuGo" data-id="${key}">${skillIcon(key)}<b>${rules().seatStat(seat, key, key)}</b><small>${label} 판정</small></button>`,
+    ).join('');
+  }
+
+  function investigateTileHtml(table, seat, place) {
+    const back = Boolean(place.revealed && MKH.locmap.hasBack(place.code));
+    const shroud = rules().testDifficulty(table, 'investigate', place.uid);
+    return (
+      `<button class="testtile" data-do="testMenuGo" data-id="investigate" data-target="${escape(place.uid)}">` +
+      `<span class="testart" data-code="${escape(place.code)}">${MKH.locmap.sprite(place.code, { back })}</span>` +
+      `<span class="testinfo"><b>지금 장소 조사</b><small>${escape(cardOf(place.code).name)}</small>` +
+      `${testVsHtml('intellect', rules().seatStat(seat, 'intellect', 'investigate'), '장막', shroud)}<small>남은 단서 ${place.clues || 0}</small></span></button>`
+    );
+  }
+
+  function foeTestTileHtml(table, seat, enemy) {
+    const card = cardOf(enemy.code);
+    const go = (kind, skill, label) =>
+      `<button class="testgo" data-do="testMenuGo" data-id="${kind}" data-target="${escape(enemy.uid)}"><span>${label}</span>` +
+      `${testVsHtml(skill, rules().seatStat(seat, skill, kind), '', rules().testDifficulty(table, kind, enemy.uid))}</button>`;
+    const engaged = enemy.engaged === seat.id ? '<small class="testtag">교전 중</small>' : '';
+    return (
+      `<div class="testtile foe"><span class="testart" data-code="${escape(enemy.code)}">${MKH.locmap.sprite(enemy.code)}</span>` +
+      `<span class="testinfo"><b>${escape(card.name)}</b>${engaged}${meterHtml('피해', enemy.damage || 0, rules().enemyHealth(table, card), 'damage')}` +
+      `${go('fight', 'combat', '전투')}${go('evade', 'agility', '회피')}</span></div>`
+    );
+  }
+
+  function testMenuHtml(table, seat) {
+    const place = seat.at ? rules().placeOf(table, seat.at) : null;
+    const foes = table.enemies.filter((enemy) => enemy.engaged === seat.id || (seat.at && enemy.at === seat.at));
+    const tiles = (place ? [investigateTileHtml(table, seat, place)] : []).concat(foes.map((enemy) => foeTestTileHtml(table, seat, enemy)));
+    return (
+      `<div class="testmenuhead">${faceHtml(seat, 'big')}<div><b>${escape(seat.name)}</b><small>남은 행동 ${seat.actions}` +
+      `${place ? ' · ' + escape(cardOf(place.code).name) : ''}</small></div></div>` +
+      `<p class="testsect">능력 판정 <small>행동을 쓰지 않아요 · 난이도는 판정 띠에서</small></p><div class="testpicks">${testSkillTilesHtml(seat)}</div>` +
+      `<p class="testsect">조사 · 전투 · 회피 <small>행동 1</small></p>` +
+      `<div class="testtiles">${tiles.join('') || '<p class="hint">판에 선 장소가 없어요. 장소에 서면 조사 · 그 장소의 적이 여기 떠요.</p>'}</div>`
+    );
   }
 
   /* 지금 판정에 쓸 수 있는 카드 단추(재능 카드의 「자원 1: +1」)를 판정 띠에서 바로 누르게. 조건(자원)이 모자라면 흐리게. */
@@ -1347,11 +1409,11 @@ MKH.tableview = (function () {
     phaseHtml,
     boardHtml,
     targetTilesHtml,
+    testMenuHtml,
     soakHtml,
     autoHtml,
     slotsHtml,
     testHtml,
-    seatsHtml,
     matHtml,
     handBarHtml,
     logHtml,

@@ -162,6 +162,12 @@ MKH.roomdialogs = (function () {
     );
   }
 
+  /* 「판정」 창(12-15 15:17 망령 「아이콘이랑 이미지 띄워서」): 능력 판정 넷 · 지금 장소 조사 · 그 장소의 적(view.testMenuHtml). */
+  function testMenuDialogHtml({ table, seatId }) {
+    const seat = table.seats[seatId];
+    return frame(seat.name + '의 판정', view().testMenuHtml(table, seat));
+  }
+
   /* 대상 고르기 창(12-10 00:44 망령 「대상창은 이미지도 띄워주고」): 위에 쓰는 카드, 아래에 후보 타일(view.targetTileHtml). */
   function targetHtml({ table, action, source, items, title = '대상 고르기', hint = '누구에게 쓸지 눌러 주세요.' }) {
     const head = source
@@ -575,6 +581,7 @@ MKH.roomdialogs = (function () {
     pile: pileHtml,
     choose: chooseHtml,
     target: targetHtml,
+    testMenu: testMenuDialogHtml,
     soak: soakDialogHtml,
     pay: payHtml,
     bag: bagHtml,
