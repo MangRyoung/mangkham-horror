@@ -1074,6 +1074,33 @@ MKH.table = (function () {
     });
   }
 
+  /* 17:11 망령 「전투/회피는 대상 지정도 편하면 좋겠지」: 판정 칸의 「전투」 · 「회피」를 누르면 상대를 고른다 — 같은 장소 · 교전한 적이 하나면 그 적으로 바로,
+     둘 이상이면 적 그림 타일(지금 상대가 그 안에 있고 바꾸는 것이 아니면 그대로). 「대상: … ⇄」 단추는 늘 고르기 창. */
+  function chooseTestKind(kind) {
+    if (!['fight', 'evade'].includes(kind)) {
+      change((next) => rules().setTestKind(next, kind));
+      return;
+    }
+    pickTestFoe(kind, false);
+  }
+
+  function pickTestFoe(kind, always) {
+    const current = table();
+    const foes = rules().testFoes(current, current.seats[current.test.seat]);
+    const keep = foes.find((enemy) => enemy.uid === current.test.target);
+    if (!foes.length) {
+      MKH.app.status('같은 장소에 있거나 교전한 적이 없어요.');
+    } else if (foes.length === 1 || (keep && !always)) {
+      change((next) => rules().setTestKind(next, kind, (keep || foes[0]).uid));
+    } else {
+      ui.pendingTestKind = kind;
+      openTargets('testFoe', '', enemyTargets(foes.map((enemy) => enemy.uid)), {
+        title: kind === 'fight' ? '누구와 싸울까요?' : '누구에게서 벗어날까요?',
+        hint: '같은 장소에 있거나 교전한 적이에요.',
+      });
+    }
+  }
+
   /* 판정 하나를 가리는 열쇠(누가 · 무슨 판정 · 몇 라운드) — 접어 둔 것은 그 판정 동안만. */
   function testKey(test) {
     return test ? [test.seat, test.kind, table().round].join(':') : '';
@@ -2248,7 +2275,12 @@ MKH.table = (function () {
       startTest(data.id, data.target || '');
     },
     skillTest: (data) => (table().test ? openTestMenu() : startTest(data.id, '')),
-    testKind: (data) => change((next) => rules().setTestKind(next, data.id)),
+    testKind: (data) => chooseTestKind(data.id),
+    testRetarget: () => pickTestFoe(table().test.kind, true),
+    testFoe: (data) => {
+      dialogs().close();
+      change((next) => rules().setTestKind(next, ui.pendingTestKind, data.id));
+    },
     testSkill: (data) => change((next) => rules().setTestSkill(next, data.id)),
     testMod: (data) => change((next) => (next.test.mod = step(next.test.mod, data.by, -99))),
     testAmount: (data) => change((next) => (next.test.amount = step(next.test.amount || 1, data.by, 1))),

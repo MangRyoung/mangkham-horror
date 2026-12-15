@@ -3266,10 +3266,16 @@ MKH.tablestate = (function () {
   }
 
   /* 하던 판정의 종류만 바꾼다(올린 카드 · 보정은 그대로, 난이도는 새 종류에 맞게). 조사는 지금 있는 장소가 대상. 행동은 더 쓰지 않는다. */
-  function setTestKind(table, kind) {
+  /* 전투 · 회피의 상대가 될 수 있는 적: 그 조사자와 교전한 적과 같은 장소의 적(판정 창 · 판정 칸의 대상 고르기가 같이 쓴다). */
+  function testFoes(table, seat) {
+    return table.enemies.filter((enemy) => enemy.engaged === seat.id || (seat.at && enemy.at === seat.at));
+  }
+
+  /* target 을 주면 전투 · 회피의 상대를 그 적으로(17:11 망령 「전투/회피는 대상 지정도 편하면」). */
+  function setTestKind(table, kind, chosen = '') {
     const test = table.test;
     const seat = table.seats[test.seat];
-    const target = kind === 'investigate' ? seat.at : ['fight', 'evade'].includes(kind) ? test.target : '';
+    const target = kind === 'investigate' ? seat.at : ['fight', 'evade'].includes(kind) ? chosen || test.target : '';
     Object.assign(test, { kind, skill: TEST_KINDS[kind][1], target, difficulty: testDifficulty(table, kind, target) });
   }
 
@@ -3830,6 +3836,7 @@ MKH.tablestate = (function () {
     giveAside,
     dropDrawn,
     setTestKind,
+    testFoes,
     setTestSkill,
     startTurn,
     actNeed,

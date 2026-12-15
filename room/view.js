@@ -553,6 +553,18 @@ MKH.tableview = (function () {
   }
 
   /* ── 판정 띠 ── */
+  /* 대상 줄: 전투 · 회피면 「대상: 적 이름 ⇄」 단추(누르면 상대 바꾸기 — 같은 장소 · 교전한 적이 둘 이상일 때). */
+  function targetLineHtml(table, target) {
+    const test = table.test;
+    const foes = ['fight', 'evade'].includes(test.kind) ? rules().testFoes(table, table.seats[test.seat]) : [];
+    if (!target) {
+      return '';
+    }
+    return foes.length > 1
+      ? `<button class="ghost mini" data-do="testRetarget" title="상대 바꾸기">대상: ${escape(target)} ⇄</button>`
+      : `<span class="hint">대상: ${escape(target)}</span>`;
+  }
+
   function targetName(table, test) {
     const place = rules().placeOf(table, test.target);
     const enemy = table.enemies.find((item) => item.uid === test.target);
@@ -688,8 +700,8 @@ MKH.tableview = (function () {
   function actKindChip(table, seat, kind) {
     const test = table.test;
     const needsFoe = kind !== 'investigate';
-    const usable = needsFoe ? ACT_KINDS.slice(1).includes(test.kind) : Boolean(seat.at);
-    const why = needsFoe ? '전투 · 회피는 적 카드를 눌러 시작해요' : '장소에 서 있어야 조사해요';
+    const usable = needsFoe ? rules().testFoes(table, seat).length > 0 : Boolean(seat.at);
+    const why = needsFoe ? '같은 장소에 있거나 교전한 적이 없어요' : '장소에 서 있어야 조사해요';
     return (
       `<button class="testkind act${kind === test.kind ? ' on' : ''}" data-do="testKind" data-id="${kind}"${usable ? '' : ` disabled title="${why}"`}>` +
       `${actIcon(kind)}${rules().TEST_KINDS[kind][0]}</button>`
@@ -916,7 +928,7 @@ MKH.tableview = (function () {
 
   function testMenuHtml(table, seat) {
     const place = seat.at ? rules().placeOf(table, seat.at) : null;
-    const foes = table.enemies.filter((enemy) => enemy.engaged === seat.id || (seat.at && enemy.at === seat.at));
+    const foes = rules().testFoes(table, seat);
     const tiles = (place ? [investigateTileHtml(table, seat, place)] : []).concat(foes.map((enemy) => foeTestTileHtml(table, seat, enemy)));
     return (
       `<div class="testmenuhead">${faceHtml(seat, 'big')}<div><b>${escape(seat.name)}</b><small>남은 행동 ${seat.actions}` +
@@ -1001,7 +1013,7 @@ MKH.tableview = (function () {
     return (
       `<section class="rtest" data-drop="test"><div class="testhead">${faceHtml(seat)}<b>${escape(seat.name)} · ${label}</b>` +
       `<span class="sp"></span><button class="ghost mini" data-do="testFold" title="판정 띠 접기">▴</button>${testEndButton(table, result)}</div>` +
-      (source || target ? `<div class="testmeta">${source}${target ? `<span class="hint">대상: ${escape(target)}</span>` : ''}</div>` : '') +
+      (source || target ? `<div class="testmeta">${source}${targetLineHtml(table, target)}</div>` : '') +
       testKindsHtml(table, seat) +
       `<div class="sum"><span class="part"><small>${skillIcon(test.skill)} ${MKH.text.ICONS[test.skill]}</small><b>${result.base}</b>${cardBonusNote(result)}</span>` +
       `<span class="part"><small>올린 카드</small><b>+${result.icons}</b></span>` +
