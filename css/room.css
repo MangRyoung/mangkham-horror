@@ -17,10 +17,30 @@
   display: block;
   padding: 12px;
   min-height: 100%;
-  background:
+  --room-bg:
     radial-gradient(120% 80% at 50% 0, rgba(217, 184, 106, 0.08), transparent 60%),
     repeating-linear-gradient(92deg, rgba(255, 255, 255, 0.012) 0 3px, transparent 3px 9px), linear-gradient(180deg, var(--wood-2), var(--wood));
+  background: var(--room-bg);
   color: var(--ink);
+}
+/* 12-15 망령 「화면을 뒤집지 마」: 웹툴의 밝은 테마는 화면 전체를 뒤집는다(filter). 탁자를 제 색으로 돌리는 다시 뒤집기를 묶음 통째가 아니라
+   조각마다 건다 — 통째로 걸면 그 안의 고정 자리(채팅 칸의 손 줄 .hand-side)가 묶음에 갇힌다. 바탕은 뒤에 깐 한 장(::before)을 뒤집는다. */
+:host([data-flip]) .mkh-room {
+  position: relative;
+  isolation: isolate;
+  background: none;
+}
+:host([data-flip]) .mkh-room::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--room-bg);
+  filter: invert(1) hue-rotate(180deg);
+}
+:host([data-flip]) #roomTable > *,
+:host([data-flip]) .mkh-room > :not(main) {
+  filter: invert(1) hue-rotate(180deg);
 }
 .mkh-room small {
   color: var(--sub);

@@ -73,11 +73,13 @@ MKH.room = (function () {
     );
   }
 
-  /* 웹툴의 밝은 테마(화이트 · 시노비)는 화면 전체를 뒤집어(filter) 만든다. 붙은 묶음은 한 번 더 뒤집어 제 색으로 돌리고 밝은 색 묶음을 쓴다. */
+  /* 웹툴의 밝은 테마(화이트 · 시노비)는 화면 전체를 뒤집어(filter) 만든다. 탁자는 제 색으로 돌려야 하는데,
+     12-15 망령 「화면을 뒤집지 마」: 묶음(host)을 통째로 다시 뒤집으면 그 안의 고정 자리(채팅 칸으로 옮긴 손 줄)가 묶음에 갇힌다 —
+     묶음에는 표시(data-flip)만 달고, 다시 뒤집기는 탁자의 조각마다 한다(css/room.css 의 :host([data-flip])). */
   function followTheme() {
     const light = document.documentElement.hasAttribute('data-lt');
     host.style.colorScheme = light ? 'light' : 'dark';
-    host.style.filter = light ? 'invert(1) hue-rotate(180deg)' : '';
+    host.toggleAttribute('data-flip', light);
   }
 
   /* 12-10 08:51 망령 「망각 테마로 오니까 색반전 되버림」: 화이트 → 망각처럼 테마만 바꾸면 탁자를 다시 그리지 않아 뒤집기가 남았다 — 테마 표시(data-lt)가 바뀌면 바로 따른다. */
@@ -137,8 +139,7 @@ MKH.room = (function () {
 
   /* 12-15 망령 「핸드를 채팅 입력칸 위쪽에 배치하는건?」(예시 그림에 손 줄을 채팅 칸 아래로 옮겨 그림): 채팅을 오른쪽에 따로 둔 넓은 화면에서는
      손 줄을 채팅 기록(#log)과 입력칸(.inbox) 사이에 띄운다 — 가운데는 판과 플레이 영역만 남는다. 손 줄은 묶음 안에 그대로 두고(눌림 · 끌기가 한 벌) 자리만
-     화면에 고정해(css .hand-side) 채팅 기록을 손 줄 높이만큼 줄인다(log 의 margin-bottom). 탁자를 떠나면 되돌린다.
-     밝은 테마(화면을 뒤집는 filter)에서는 고정 자리가 묶음 안에 갇혀 못 쓴다 — 그때는 전처럼 가운데 아래에 붙는다. */
+     화면에 고정해(css .hand-side) 채팅 기록을 손 줄 높이만큼 줄인다(log 의 margin-bottom). 탁자를 떠나면 되돌린다. */
   const HAND_SIDE_MIN = 1200;
   const HAND_GAP = 6;
 
@@ -146,7 +147,7 @@ MKH.room = (function () {
     const side = document.getElementById('side');
     const log = document.getElementById('log');
     const inbox = side && side.querySelector('.inbox');
-    const docked = document.body.classList.contains('mkh-side') && window.innerWidth >= HAND_SIDE_MIN && !host.style.filter;
+    const docked = document.body.classList.contains('mkh-side') && window.innerWidth >= HAND_SIDE_MIN;
     return docked && log && inbox && host.isConnected && log.offsetWidth > 260 ? { log, inbox } : null;
   }
 
