@@ -3697,6 +3697,7 @@ img.gi {
   }
   .rmat .matacts {
     gap: 4px;
+    padding: 0;
   }
   .rmat .matacts .act,
   .rmat .matacts .endturn {
