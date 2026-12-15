@@ -97,8 +97,16 @@ MKH.sheet = (function () {
     return MKH.deckrules.parseRequirements(investigator.deck_requirements).random.filter((rule) => rule === WEAKNESS_RULE).length;
   }
 
+  /* 12-15 망령 「약점은 들어오는데 덱에 자리 차지하는 '무작위 기본 약점'이 남더라구요 … 자동으로 지워지는 기능」: 가져온 덱에 든 자리 카드(01000)는 기본 약점으로 세지 않고,
+     약점을 뽑거나 고르면 자리 카드 한 장이 그 약점으로 바뀐다(`addWeakness`). 자리 카드가 남아 있으면 그만큼 「아직 안 뽑았어요」 띠가 뜬다. */
+  const WEAKNESS_PLACEHOLDER = '01000';
+
   function weaknessCards() {
-    return MKH.data.deckPool().filter((card) => card.subtype_code === WEAKNESS_SUBTYPE);
+    return MKH.data.deckPool().filter((card) => card.subtype_code === WEAKNESS_SUBTYPE && card.code !== WEAKNESS_PLACEHOLDER);
+  }
+
+  function weaknessLeft(sheet, investigator) {
+    return Math.max(weaknessNeed(investigator) - weaknessHave(sheet), sheet.deck[WEAKNESS_PLACEHOLDER] || 0);
   }
 
   function weaknessHave(sheet) {
@@ -121,6 +129,11 @@ MKH.sheet = (function () {
 
   function addWeakness(sheet, card) {
     sheet.deck[card.code] = (sheet.deck[card.code] || 0) + 1;
+    if (sheet.deck[WEAKNESS_PLACEHOLDER] > 1) {
+      sheet.deck[WEAKNESS_PLACEHOLDER] -= 1;
+    } else {
+      delete sheet.deck[WEAKNESS_PLACEHOLDER];
+    }
     MKH.store.put('sheets', sheet);
     return card.name;
   }
@@ -347,10 +360,10 @@ MKH.sheet = (function () {
     if (result.manual) {
       warnings.push('글로 적힌 조건이 있는 조사자예요. 덱 구성 글을 직접 확인해 주세요.');
     }
-    const weaknessLeft = weaknessNeed(investigator) - weaknessHave(sheet);
+    const left = weaknessLeft(sheet, investigator);
     const weakness =
-      weaknessLeft > 0
-        ? '<div class="weakbar"><span>무작위 기본 약점 ' + weaknessLeft + '장을 아직 안 뽑았어요.</span>' + WEAKNESS_BUTTONS + '</div>'
+      left > 0
+        ? '<div class="weakbar"><span>무작위 기본 약점 ' + left + '장을 아직 안 뽑았어요.</span>' + WEAKNESS_BUTTONS + '</div>'
         : '';
     const offer = view.weakOffer.length ? weaknessOfferHtml() : '';
     const sizeClass = result.size === result.need ? 'ok' : 'warn';
@@ -405,7 +418,7 @@ MKH.sheet = (function () {
 
   function groupHeadHtml(sheet, type, count) {
     const investigator = investigatorOf(sheet);
-    const weaknessLeft = type === 'treachery' && weaknessNeed(investigator) - weaknessHave(sheet) > 0;
+    const weakButtons = type === 'treachery' && weaknessLeft(sheet, investigator) > 0;
     const add = ADD_TYPES.includes(type) ? '<button class="ghost mini" data-pooladd="' + type + '">+ 추가</button>' : '';
     return (
       '<h3 class="dgroup">' +
@@ -414,7 +427,7 @@ MKH.sheet = (function () {
       count +
       '장</span><span class="sp"></span>' +
       add +
-      (weaknessLeft ? WEAKNESS_BUTTONS : '') +
+      (weakButtons ? WEAKNESS_BUTTONS : '') +
       '</h3>'
     );
   }
@@ -525,14 +538,47 @@ MKH.sheet = (function () {
       .sort(compare);
   }
 
+  /* 12-15 망령 「넣는 버튼만 있고 빼는 버튼은 없는데 빼기도 있었으면」 · 「고레벨 카드 넣은 다음에 저레벨 빼는 건 끄고 아래로 내려가서 해야 해서」:
+     카드 넣기 창의 카드마다 덱에 있으면 「빼기」, 덱에 같은 이름의 다른 레벨 카드가 있으면 「레벨 n → 바꾸기」(그 카드 한 장을 빼고 이 카드 한 장을 넣는다). */
+  function sameNameInDeck(sheet, card) {
+    return Object.keys(sheet.deck)
+      .map((code) => MKH.data.card(code))
+      .filter((other) => other && other.code !== card.code && other.name === card.name && (other.xp || 0) !== (card.xp || 0))
+      .sort((left, right) => (left.xp || 0) - (right.xp || 0));
+  }
+
+  function swapButton(card, other) {
+    return (
+      '<button class="ghost mini" data-swap="' +
+      escape(card.code) +
+      '" data-from="' +
+      escape(other.code) +
+      '" title="덱의 레벨 ' +
+      (other.xp || 0) +
+      ' 한 장을 빼고 이 카드를 넣어요">레벨 ' +
+      (other.xp || 0) +
+      ' → 바꾸기</button>'
+    );
+  }
+
   function addBox(sheet, card) {
+    const have = sheet.deck[card.code] || 0;
+    const code = escape(card.code);
     return (
       '<span class="qtybox">' +
-      (sheet.deck[card.code] ? '<b>' + sheet.deck[card.code] + '</b>' : '') +
+      sameNameInDeck(sheet, card)
+        .map((other) => swapButton(card, other))
+        .join('') +
+      (have ? '<button class="ghost mini" data-qty="' + code + '" data-by="-1" aria-label="빼기">빼기</button><b>' + have + '</b>' : '') +
       '<button class="mini" data-qty="' +
-      card.code +
+      code +
       '" data-by="1">넣기</button></span>'
     );
+  }
+
+  function swapCards(sheet, code, from) {
+    changeQuantity(sheet, from, -1);
+    changeQuantity(sheet, code, 1);
   }
 
   /* 그림으로 보기: 카드 그림 타일(눌러서 글 보기, 「넣기」로 덱에). 그림이 없는 카드는 이름 카드로 나온다. */
@@ -946,6 +992,10 @@ MKH.sheet = (function () {
     } else if (data.dropsheet) {
       MKH.store.remove('sheets', sheet.id);
       view.id = '';
+    } else if (data.swap) {
+      swapCards(sheet, data.swap, data.from);
+      redrawDeck();
+      return;
     } else if (data.qty) {
       changeQuantity(sheet, data.qty, Number(data.by));
       redrawDeck();

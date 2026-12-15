@@ -1921,6 +1921,7 @@ input.title {
 }
 .ctile .qtybox {
   justify-content: flex-end;
+  flex-wrap: wrap;
 }
 @media (max-width: 860px) {
   .iface {
