@@ -497,8 +497,8 @@ MKH.table = (function () {
       view().autoHtml(current) +
       view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick), {
         shownId: seat ? seat.id : '',
+        test: view().testHtml(current, ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1, testHandSeat(current, seat)),
       }) +
-      view().testHtml(current, ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1, testHandSeat(current, seat)) +
       view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
       view().logHtml(current) +
       view().handBarHtml(current, seat, {
@@ -548,10 +548,8 @@ MKH.table = (function () {
      왼쪽 띠 높이 − 탁자 위에서 맵 칸까지 − 맵 아래의 것(판정 띠 · 보드 칸). css 의 어림값 대신 그려진 크기로 잰다(자동 처리 띠 · 판정 띠가 있고 없음에 따라).
      16:02 「조우덱 끝줄 옆이랑 맞춰」: 한 번 적은 뒤 맵 아래 마지막 칸의 아래 끝과 왼쪽 띠(조우 덱 칸)의 아래 끝 차이를 재서 그만큼 맵 칸 높이로 메운다
      (판 밖의 적 줄 · 판정 띠 안 손 줄처럼 어림에 안 든 것까지 맞춘다). */
-  const BELOW_BOARD = ['.rtest', '.rmat'];
+  const BELOW_BOARD = ['.rmat'];
   const FELT_MIN = 260;
-  /* 16:42 망령 「조우 카드 공개중일 때 · 스킬 체크 발생했을 때 살짝 스크롤 생김」: 판정 띠가 떠 있는 동안만 판을 더 줄여(맵은 잠깐 작아진다) 한 화면에 담는다. */
-  const FELT_MIN_TESTING = 170;
 
   function fitFelt() {
     const felt = root().querySelector('.felt');
@@ -649,8 +647,7 @@ MKH.table = (function () {
   }
 
   function setFeltHeight(felt, height) {
-    const least = root().querySelector('.rtest') ? FELT_MIN_TESTING : FELT_MIN;
-    felt.style.maxHeight = felt.style.height = Math.max(least, Math.floor(height)) + 'px';
+    felt.style.maxHeight = felt.style.height = Math.max(FELT_MIN, Math.floor(height)) + 'px';
   }
 
   function fitBoard() {

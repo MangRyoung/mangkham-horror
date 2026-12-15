@@ -765,9 +765,8 @@ img.gi {
   inset: 0;
   pointer-events: none;
 }
-/* 최소 높이는 table.js fitFelt 가 정한다(판정 중에는 더 낮게 — 16:42). 넓은 배치가 아닐 때만 이 값. */
 .rboard .felt {
-  min-height: 170px;
+  min-height: 260px;
   border: 6px solid #3a2a1c;
   box-shadow:
     inset 0 0 40px rgba(0, 0, 0, 0.55),
@@ -891,7 +890,10 @@ img.gi {
   border-width: 3px;
 }
 
-/* ── 판정 띠 ── */
+/* ── 판정 띠 ── (판 칸 안, 맵 아래 — 넓은 화면은 맵 오른쪽 위 모서리, 아래 @media) */
+.rboard > .rtest {
+  margin-top: 8px;
+}
 .rtest {
   padding: 12px 14px;
   background: linear-gradient(180deg, #2c2a1c, #1e1d15);
@@ -4188,6 +4190,21 @@ img.gi {
   .hand-side .rtest > .testhand,
   .rtest > p.hint:last-child {
     display: none;
+  }
+  /* 16:50 망령 「맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠는 맵 오른쪽 위 모서리(확대 단추 아래)에 뜬다 — 맵 높이를 뺏지 않는다.
+     맵보다 길면 그 안에서 굴린다. 왼쪽 위 모서리(조사자 현황)와 같은 꼴. */
+  .rboard > .rtest {
+    position: absolute;
+    top: 52px;
+    right: 14px;
+    z-index: 6;
+    width: min(440px, 46%);
+    max-height: calc(100% - 64px);
+    overflow-y: auto;
+    background: linear-gradient(180deg, rgba(44, 42, 28, 0.95), rgba(30, 29, 21, 0.95));
+    box-shadow:
+      0 0 18px rgba(217, 184, 106, 0.2),
+      0 6px 16px rgba(0, 0, 0, 0.5);
   }
   /* 맵 칸 왼쪽 위 모서리 = 조사자 현황. 혼돈 주머니는 맵 위 띠(.phbag), 조우 덱은 왼쪽 띠 맨 아래(.rtop .bpanel.enc). */
   .rboard .bcorners {
