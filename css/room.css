@@ -4273,12 +4273,18 @@ img.gi {
   .rboard {
     --testw: 290px;
   }
+  /* 17:09 망령 「조사자 현황판 닫았더니 보드가 왼쪽으로 쏠려버림」: 판정 중에는 양쪽을 같은 폭으로 비워 맵이 늘 판 가운데(현황판을 접어도 그대로). */
   .rboard.testing .felt {
     padding-right: calc(var(--testw) + 20px);
+    padding-left: calc(var(--testw) + 20px);
   }
-  /* 판정 중에는 왼쪽 위 조사자 현황판 자리도 비운다(맵이 두 모서리 사이 가운데에) — 현황판을 접으면 그 자리도 맵. */
-  .rboard.testing:not(.seatsfold) .felt {
-    padding-left: 256px;
+  /* 판의 빈 곳은 잡고 끌어 넘긴다(table.js startPan). */
+  .rboard .felt {
+    cursor: grab;
+  }
+  .rboard .felt.panning {
+    cursor: grabbing;
+    user-select: none;
   }
   /* 17:02 망령 「이 크기 조절은 보드 왼쪽 아래로 보내버리고 스킬창을 맨 위부터」: 확대 단추는 맵 칸 왼쪽 아래, 판정 띠는 오른쪽 위 끝에서부터. */
   .rboard .zoombar {

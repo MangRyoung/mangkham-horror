@@ -679,11 +679,62 @@ MKH.table = (function () {
     show();
   }
 
+  /* 17:10 망령 「보드 위에서 휠로 줌인, 보드 잡고 드래그로 시점 이동」: 판 위의 휠 = 확대 · 축소(Ctrl 없이 — 마우스 자리가 그대로 남게 넘김 자리를 맞춘다),
+     판의 빈 곳을 잡고 끌면 판을 넘긴다(startPan). 휠은 한 칸씩만(ZOOM_WAIT 안의 휠은 버린다 — 칸마다 탁자를 다시 그린다). */
+  const ZOOM_WAIT = 90;
+  let lastZoom = 0;
+
   function onWheel(event) {
-    if ((event.ctrlKey || event.metaKey) && event.target.closest && event.target.closest('.felt')) {
-      event.preventDefault();
-      stepZoom(event.deltaY < 0 ? 1 : -1);
+    const felt = event.target.closest && event.target.closest('.felt');
+    if (!felt || event.target.closest('.rtest, .bcorner, .zoombar')) {
+      return;
     }
+    event.preventDefault();
+    if (event.timeStamp - lastZoom < ZOOM_WAIT) {
+      return;
+    }
+    lastZoom = event.timeStamp;
+    const box = felt.getBoundingClientRect();
+    const x = event.clientX - box.left;
+    const y = event.clientY - box.top;
+    const at = [(felt.scrollLeft + x) / felt.scrollWidth, (felt.scrollTop + y) / felt.scrollHeight];
+    stepZoom(event.deltaY < 0 ? 1 : -1);
+    const next = root().querySelector('.felt');
+    next.scrollTo(at[0] * next.scrollWidth - x, at[1] * next.scrollHeight - y);
+  }
+
+  /* 판 넘기기: 빈 곳(카드 · 단추 · 끄는 것 밖)을 마우스로 잡고 끈다. 4px 넘게 움직였으면 놓을 때의 눌림은 버린다. */
+  const PAN_SLOP = 4;
+  const PAN_SKIP = 'button, input, select, textarea, a, [data-do], [data-drag], .rtest, .bcorner, .zoombar';
+
+  function startPan(event) {
+    const felt = event.button === 0 && event.pointerType === 'mouse' && event.target.closest && event.target.closest('.felt');
+    if (!felt || event.target.closest(PAN_SKIP)) {
+      return;
+    }
+    const from = { x: event.clientX, y: event.clientY, left: felt.scrollLeft, top: felt.scrollTop, moved: false };
+    const move = (moving) => {
+      const dx = moving.clientX - from.x;
+      const dy = moving.clientY - from.y;
+      if (!from.moved && Math.hypot(dx, dy) < PAN_SLOP) {
+        return;
+      }
+      from.moved = true;
+      felt.classList.add('panning');
+      felt.scrollTo(from.left - dx, from.top - dy);
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+      felt.classList.remove('panning');
+      if (from.moved) {
+        const swallow = (click) => click.stopPropagation();
+        window.addEventListener('click', swallow, true);
+        setTimeout(() => window.removeEventListener('click', swallow, true), 300);
+      }
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
   }
 
   /* ── 창을 여는 동작들 ── */
@@ -2586,6 +2637,7 @@ MKH.table = (function () {
     MKH.tablepeek.init(frame);
     MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));
     frame.addEventListener('wheel', onWheel, { passive: false });
+    frame.addEventListener('pointerdown', startPan);
     frame.addEventListener('keydown', onUndoKey);
     window.addEventListener('resize', scheduleRefit);
     if (window.ResizeObserver) {
