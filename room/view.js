@@ -25,7 +25,16 @@ MKH.tableview = (function () {
     clue: 'M10 3a7 7 0 015.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z',
     action: 'M13 2L4 14h6l-1 8 9-12h-6l1-8z',
     doom: 'M12 2a8 8 0 00-5 14.2V19h2.5v2h5v-2H17v-2.8A8 8 0 0012 2zM9 9.5a1.8 1.8 0 110 3.6 1.8 1.8 0 010-3.6zm6 0a1.8 1.8 0 110 3.6 1.8 1.8 0 010-3.6z',
+    claws: 'M7.5 2.5l2 .5-3.8 18-2-.5zM12.3 2.5l2 .4-3.3 18.4-2-.4zM17.2 2.6l2 .5-4.2 17.8-2-.5z',
+    upkeep: 'M17.7 6.3A8 8 0 104 12h2a6 6 0 1110.3-4.2L13.5 10.5H21V3l-3.3 3.3z',
   };
+
+  /* 12-15 16:25 망령 「단계들도 아이콘 붙여줘」: 맵 위 띠의 단계 딱지 기호 — 신화 = 파멸, 조사 = 단서(돋보기), 적 = 발톱, 정비 = 돌아가는 화살표. 단색(글자색을 따른다). */
+  const PHASE_ICONS = ['doom', 'clue', 'claws', 'upkeep'];
+
+  function phaseIcon(index) {
+    return `<svg class="gi phicon" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${GLYPHS[PHASE_ICONS[index]]}"/></svg>`;
+  }
 
   /* 기호 하나. 구문 DB 의 assets 에 TTS 토큰 그림 주소가 있으면 그 그림을, 없으면(자료를 못 받았을 때) 직접 그린 단색 그림을 쓴다.
      12-09 망령 「피해 공포 자원 단서 행동은 tts 에 아이콘 있잖아」. */
@@ -172,7 +181,9 @@ MKH.tableview = (function () {
 
   function phaseHtml(table, bag = {}) {
     const stepHtml = (name, index) =>
-      index === table.phase ? `<span class="step on" data-fx="phase:${table.round}:${index}">${name}</span>` : `<span class="step">${name}</span>`;
+      index === table.phase
+        ? `<span class="step on" data-fx="phase:${table.round}:${index}">${phaseIcon(index)}${name}</span>`
+        : `<span class="step">${phaseIcon(index)}${name}</span>`;
     const steps = rules().PHASES.map(stepHtml);
     const helpers = PHASE_HELPERS[table.phase].map(([action, label]) => `<button class="mini" data-do="${action}">${label}</button>`);
     /* 12-15 14:48 망령 「라운드 단계는 맵 위쪽에 한 줄로 세우고」: 라운드 · 단계 · 다음 단계 · 탁자 단추들을 맵 위 한 줄 띠로(좁은 화면에서는 접힌다).

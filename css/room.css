@@ -456,8 +456,17 @@ img.gi {
   flex: 0 1 auto;
 }
 .rphase .step {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: 5px;
   padding: 4px 12px;
+}
+.rphase .step .phicon {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  opacity: 0.85;
 }
 .rphase .sp {
   flex: 1;

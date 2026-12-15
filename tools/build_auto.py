@@ -401,6 +401,8 @@ EXTRA_ACTION = 'You may take an additional action during your turn.'
 NEGATIVE_ICONS = "This skill's icons subtract from your skill value instead of adding to it."
 # 12-15 16:13 망령 「'이 카드를 다른 카드에 부착합니다' 같은 효과 처리도 … '다른 카드에 부착'하는 효과 있는 카드에만」: 사건 · 재앙 · 기술 카드의 「Attach … to an asset / enemy / it」 문장.
 # 장소 · 주요사건 · 뒷면으로 붙이기(facedown — 배낭 같은 자산의 일)는 빼고, 「Attached …」(붙은 동안의 글)는 동사가 아니라 읽지 않는다.
+# 12-15 16:27 망령 「기본 약점이 부채라면 시작할 때 자원 3개 들고 시작하도록 … 은근히 까먹기 쉬운 거라」: 시작 자원을 바꾸는 영구 카드(부채 · 하루 벌어 하루 살기).
+START_RESOURCES = re.compile(r'^You (?:start|begin) each game with (\d) (fewer|additional) resources?\.$')
 ATTACH_TO = re.compile(r'\b[Aa]ttach\b(?!ed)[^.]*?\bto\b\s+([^.,;]*)')
 ATTACH_SKIP = ('location', 'agenda', 'act', 'victory')
 ATTACH_TYPES = ('event', 'treachery', 'skill')
@@ -918,6 +920,9 @@ def lines_from_text(card):
             out.append('행동: +1')
         if line == NEGATIVE_ICONS:
             out.append('아이콘 빼기')
+        start = START_RESOURCES.match(line)
+        if start:
+            out.append('시작 자원: %s%s' % ('-' if start.group(2) == 'fewer' else '+', start.group(1)))
         shroud = next((found for found in (pattern.match(line) for pattern in ATTACH_SHROUD) if found), None)
         if shroud:
             out.append('부착된 장소 장막값: +' + shroud.group(1))
@@ -954,7 +959,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·

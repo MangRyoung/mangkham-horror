@@ -256,6 +256,8 @@ MKH.tablestate = (function () {
     const inPlay = starters.filter((code) => !threatening(code)).map((code) => playItem(table, code));
     const inThreat = starters.filter(threatening).map((code) => playItem(table, code));
     const inHand = takeStarters(deck, ['startsInHand']);
+    /* 12-15 16:27 망령 「기본 약점이 부채라면 시작할 때 자원 3개 들고 시작」: 덱(뽑은 약점 포함)의 구문 「시작 자원: ±n」을 더한다. */
+    const startBonus = starters.concat(deck, inHand).reduce((sum, code) => sum + MKH.auto.startResources(code), 0);
     return {
       id: sheet.id,
       code: investigator.code,
@@ -267,7 +269,7 @@ MKH.tablestate = (function () {
       play: inPlay,
       threat: inThreat,
       mulligan: true,
-      resources: START_RESOURCES,
+      resources: Math.max(0, START_RESOURCES + startBonus),
       damage: sheet.physical || 0,
       horror: sheet.mental || 0,
       clues: 0,

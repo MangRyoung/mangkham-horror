@@ -487,7 +487,9 @@ MKH.roomdialogs = (function () {
       resolutionLinesHtml() +
       `<input id="finishResolution" placeholder="결말 — 위에서 고르거나 적어요 (예: 결말 1 — 라이타를 살림)" value="${escape(finishPick.resolution)}" aria-label="결말">` +
       `<textarea id="finishNotes" rows="5" placeholder="진행 기록: 기록지에 적을 것, 죽거나 미친 조사자, 얻은 이야기 자산 …" aria-label="진행 기록">${escape(finishPick.notes)}</textarea>` +
-      '<div class="bar"><span class="sp"></span><button data-do="finishGo">진행에 적기</button></div>';
+      /* 12-15 16:26 망령 「시나리오 끝내기에 아예 그냥 기록 날리고 비우는 기능도 추가」: 진행에 적지 않고 탁자만 비우는 단추(한 번 더 묻는다 — finishDiscard). */
+      '<div class="bar"><button class="ghost" data-do="finishDiscard" title="진행에 아무것도 적지 않고 탁자를 비워요">기록 없이 탁자 비우기</button>' +
+      '<span class="sp"></span><button data-do="finishGo">진행에 적기</button></div>';
     return frame('시나리오 끝내기', body);
   }
 

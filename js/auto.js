@@ -345,6 +345,8 @@ MKH.auto = (function () {
     [/^부착: (자산|적)$/, 'attachTo', (found) => ({ target: found[1] }), ['다른 카드에 붙는 카드', '부착: 자산']],
     [/^시작: 플레이 영역$/, 'startsInPlay', () => ({}), ['플레이 영역에서 시작', '시작: 플레이 영역']],
     [/^시작: 손$/, 'startsInHand', () => ({}), ['손에서 시작', '시작: 손']],
+    /* 12-15 16:27 망령 「기본 약점이 부채라면 시작할 때 자원 3개 들고 시작」: 덱에 있으면 시작 자원이 바뀌는 카드(room/state.js newSeat). */
+    [/^시작 자원: ([+-]\d+)$/, 'startResources', (found) => ({ amount: number(found[1]) }), ['시작 자원 바꿈', '시작 자원: -2']],
     [/^주머니 (\S+): (.+)$/, 'bag', (found) => ({ difficulty: found[1], tokens: found[2].split(' ') })],
     [/^토큰 (앞|뒤) (\S+): (X|[+-]?\d+)$/, 'token', (found) => ({ side: found[1], token: found[2], modifier: number(found[3]) })],
     /* 12-14 망령 「계속 할거 해」: 참조 카드의 기호 토큰에 붙은 「실패하면, 공포를 1 받습니다」 · 「실패하면, 단서 1개를 당신의 장소에 놓습니다」 —
@@ -639,6 +641,7 @@ MKH.auto = (function () {
     'attachTo',
     'startsInPlay',
     'startsInHand',
+    'startResources',
   ];
   const KIND_WORDS = {
     uses: '사용 횟수',
@@ -673,6 +676,7 @@ MKH.auto = (function () {
     attachTo: '붙는 대상',
     startsInPlay: '시작 자리',
     startsInHand: '시작 자리',
+    startResources: '시작 자원',
   };
 
   function cardGuide() {
@@ -871,6 +875,11 @@ MKH.auto = (function () {
   }
 
   /* 봉인한 토큰을 풀어 판정에 쓰는 카드: 풀 때 같이 하는 일들. 아니면 null. */
+  /* 덱에 있으면 시작 자원이 바뀌는 만큼(부채 −2 · 하루 벌어 하루 살기 +2). 없으면 0. */
+  function startResources(code) {
+    return effects('cards', code, 'startResources').reduce((sum, effect) => sum + effect.amount, 0);
+  }
+
   /* 다른 카드에 붙는 카드면 붙는 대상('자산' · '적'), 아니면 빈 글. */
   function attachTarget(code) {
     const [effect] = effects('cards', code, 'attachTo');
@@ -973,6 +982,7 @@ MKH.auto = (function () {
   }
 
   return {
+    startResources,
     attachTarget,
     load,
     parse,

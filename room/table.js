@@ -1877,6 +1877,13 @@ MKH.table = (function () {
       openTargets('seatRemove', '', whoTargets(rules().seatList(table())), { title: '조사자 내리기', hint: '탁자에서 내릴 조사자를 눌러 주세요.' }),
     seatRemove: (data) => change((next) => rules().removeSeat(next, data.id)),
     tableClear: () => choose('탁자를 치울까요?', 'tableClearYes', [['yes', '치우기 — 판 · 덱 · 손이 모두 사라져요']]),
+    finishDiscard: () =>
+      choose(
+        '기록 없이 탁자를 비울까요?',
+        'tableClearYes',
+        [['yes', '비우기 — 캠페인 진행에 아무것도 적지 않고, 판 · 덱 · 손이 모두 사라져요(되돌릴 수 없어요)']],
+        '진행에 결과를 남기려면 「닫기」로 닫고 「진행에 적기」를 눌러 주세요.',
+      ),
     tableClearYes: () => {
       host().clear();
       dialogs().close();
