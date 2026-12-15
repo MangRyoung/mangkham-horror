@@ -2949,8 +2949,76 @@ img.gi {
   border-color: var(--gold);
   font-weight: 700;
 }
-.testkind.on .aicon {
-  color: inherit;
+/* 16:58 망령 「아이콘은 그리고 왜 저지랄이 났어?」: 탁자의 기본 단추 규칙(금색 — .mkh-room button:not(…))이 종류 딱지까지 금색으로 칠해, 고른 것과 안 고른 것이 같아 보이고
+   색 기호가 금색 바탕에 묻혔다 → 딱지 색은 !important 로, 기호는 어두운 동그라미 안에(바탕이 무엇이든 보이게). */
+.mkh-room .testkind {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: var(--ink) !important;
+  font-weight: 500 !important;
+}
+.mkh-room .testkind.on {
+  background: var(--gold) !important;
+  color: #241a08 !important;
+  font-weight: 700 !important;
+}
+.testkind .aicon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(10, 12, 12, 0.8);
+  font-size: 12px;
+}
+/* 맵 왼쪽 위 조사자 현황판의 머리 줄(room/view.js cornersHtml). */
+.cornerhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 10px;
+  border: 1px solid rgba(217, 184, 106, 0.35);
+  border-radius: 10px;
+  background: rgba(16, 22, 21, 0.9);
+  color: var(--gold);
+  font-size: 12.5px;
+}
+.cornerhead .sp {
+  flex: 1;
+}
+.bcorner:not(.folded) > .cornerhead {
+  margin-bottom: 4px;
+}
+/* 판정에 올린 카드 줄(room/view.js testCommitsHtml) — 끌어 놓는 자리. 남이 올린 카드는 주인 얼굴 딱지. */
+.testcommits {
+  --cw: 52px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 5px 8px;
+  border: 1px dashed rgba(217, 184, 106, 0.45);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.testcommits > small {
+  flex: 1 1 100%;
+}
+.testcommits > .hint {
+  font-size: 11.5px;
+}
+.testcommits .face.commitby {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 20px;
+  height: 20px;
+  font-size: 10px;
+  border-width: 1px;
+}
+.testkinds.swap small {
+  display: inline;
 }
 /* 뽑은 토큰은 누르는 단추(무르기 · 이것만 남기기). */
 .drawnpick {
@@ -4193,18 +4261,172 @@ img.gi {
   }
   /* 16:50 망령 「맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠는 맵 오른쪽 위 모서리(확대 단추 아래)에 뜬다 — 맵 높이를 뺏지 않는다.
      맵보다 길면 그 안에서 굴린다. 왼쪽 위 모서리(조사자 현황)와 같은 꼴. */
+  /* 16:58 망령 「이럼 맵을 가리잖아 … 잘 다듬어서 세로로 배치」: 좁은 세로 칸(--testw)으로 세우고, 판정 중에는 맵이 그만큼 왼쪽 칸에 맞춰진다(.testing .felt 오른쪽 안쪽 여백 — locmap.fit 이 여백을 빼고 잰다).
+     접으면(17:01 「접고 펴고」) 머리 한 줄만 남고 맵은 제 폭으로. */
+  .rboard {
+    --testw: 290px;
+  }
+  .rboard.testing .felt {
+    padding-right: calc(var(--testw) + 20px);
+  }
+  /* 판정 중에는 왼쪽 위 조사자 현황판 자리도 비운다(맵이 두 모서리 사이 가운데에) — 현황판을 접으면 그 자리도 맵. */
+  .rboard.testing:not(.seatsfold) .felt {
+    padding-left: 256px;
+  }
+  /* 17:02 망령 「이 크기 조절은 보드 왼쪽 아래로 보내버리고 스킬창을 맨 위부터」: 확대 단추는 맵 칸 왼쪽 아래, 판정 띠는 오른쪽 위 끝에서부터. */
+  .rboard .zoombar {
+    top: auto;
+    right: auto;
+    bottom: 12px;
+    left: 14px;
+  }
   .rboard > .rtest {
     position: absolute;
-    top: 52px;
+    top: 12px;
     right: 14px;
     z-index: 6;
-    width: min(440px, 46%);
-    max-height: calc(100% - 64px);
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 6px;
+    width: var(--testw);
+    max-height: calc(100% - 24px);
     overflow-y: auto;
-    background: linear-gradient(180deg, rgba(44, 42, 28, 0.95), rgba(30, 29, 21, 0.95));
+    scrollbar-width: thin;
+    background: linear-gradient(180deg, rgba(44, 42, 28, 0.96), rgba(30, 29, 21, 0.96));
     box-shadow:
       0 0 18px rgba(217, 184, 106, 0.2),
       0 6px 16px rgba(0, 0, 0, 0.5);
+  }
+  .rboard > .rtest > * {
+    flex: none;
+    order: 0;
+  }
+  .rboard > .rtest.folded {
+    width: auto;
+    max-width: calc(100% - 28px);
+  }
+  .rboard > .rtest .testhead {
+    gap: 6px;
+  }
+  .rboard > .rtest .testhead > b {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rboard > .rtest .testhead .sp {
+    display: none;
+  }
+  .rboard > .rtest .testhead button {
+    flex: none;
+  }
+  .rboard > .rtest .foldsum {
+    color: var(--sub);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .rboard > .rtest .foldsum b {
+    color: var(--gold);
+    font-size: 15px;
+  }
+  .rboard > .rtest .testmeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    margin-top: -2px;
+    font-size: 12px;
+  }
+  /* 종류 딱지: 세 칸 격자. 능력 바꾸기 줄은 기호만(이름은 마우스를 올리면) — 「쓰는 능력」 이름표를 보여 위 줄과 헷갈리지 않게. */
+  .rboard > .rtest .testkinds {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .rboard > .rtest .testkinds .testkind {
+    justify-content: center;
+    padding: 3px 4px;
+  }
+  .rboard > .rtest .testkinds.swap {
+    grid-template-columns: auto repeat(4, minmax(0, 1fr));
+    align-items: center;
+    margin: 0;
+  }
+  .rboard > .rtest .testkinds.swap small {
+    display: inline;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+  .rboard > .rtest .testkinds.swap .kname {
+    display: none;
+  }
+  /* 수식: 세 칸 격자 — 능력 · 올린 카드 · 토큰 / 보정 · 합 · 난이도 / 결과. */
+  .rboard > .rtest .sum {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin: 0;
+  }
+  .rboard > .rtest .sum > * {
+    justify-content: center;
+    min-width: 0;
+  }
+  .rboard > .rtest .sum > :nth-child(3) {
+    order: 4;
+  }
+  .rboard > .rtest .sum > :nth-child(4) {
+    order: 3;
+  }
+  .rboard > .rtest .sum > :nth-child(5) {
+    order: 5;
+  }
+  .rboard > .rtest .sum > :nth-child(7) {
+    order: 6;
+  }
+  .rboard > .rtest .sum > .verdict {
+    order: 7;
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+  .rboard > .rtest .sum .versus {
+    display: none;
+  }
+  .rboard > .rtest .sum .count {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    justify-items: center;
+    align-items: center;
+    gap: 0 2px;
+    padding: 1px 2px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.3);
+  }
+  .rboard > .rtest .sum .count small {
+    grid-column: 1 / -1;
+    font-size: 10px;
+  }
+  .rboard > .rtest .sum .count button {
+    min-width: 22px;
+    padding: 0 4px;
+  }
+  .rboard > .rtest .sum .count b {
+    min-width: 18px;
+    font-size: 15px;
+  }
+  .rboard > .rtest > .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .rboard > .rtest .boosts {
+    flex-wrap: wrap;
+  }
+  /* 판정 중 맵 오른쪽 칸 — 올린 카드 줄(끌어 놓는 자리). */
+  .rboard > .rtest .testcommits {
+    --cw: 46px;
   }
   /* 맵 칸 왼쪽 위 모서리 = 조사자 현황. 혼돈 주머니는 맵 위 띠(.phbag), 조우 덱은 왼쪽 띠 맨 아래(.rtop .bpanel.enc). */
   .rboard .bcorners {
@@ -4215,8 +4437,9 @@ img.gi {
     top: 12px;
     z-index: 5;
     width: 240px;
-    max-height: calc(100% - 24px);
+    max-height: calc(100% - 64px);
     overflow-y: auto;
+    scrollbar-width: none;
   }
   .rboard .bcorner .bpanel {
     width: auto;
@@ -4342,14 +4565,25 @@ img.gi {
     padding: 6px;
     overflow: visible;
   }
+  /* 16:59 망령 「이거 살짝 튀어나와서 스크롤 생긴다니까」: 뽑은 사람 스탠디가 카드 아래로 삐져나와 띠가 넘쳤다 — 카드 오른쪽 아래 모서리에 작게 겹친다(이름은 마우스를 올리면). */
+  .rtop .shownrow .showncol {
+    position: relative;
+  }
   .rtop .shownrow .standee.drawer {
-    width: 38px;
-    margin-top: -6px;
+    position: absolute;
+    right: -6px;
+    bottom: -4px;
+    width: 26px;
+    margin: 0;
   }
   .rtop .shownrow .standee.drawer i {
-    width: 34px;
-    height: 36px;
-    font-size: 15px;
+    width: 24px;
+    height: 26px;
+    border-radius: 12px 12px 4px 4px;
+    font-size: 11px;
+  }
+  .rtop .shownrow .standee.drawer b {
+    display: none;
   }
   .rtop .bpanel.enc .shownrow > .hint {
     grid-column: 1 / -1;

@@ -1113,7 +1113,11 @@ MKH.tablestate = (function () {
        그 조사자의 카드에 봉인해 둔 토큰도 주머니로 돌린다. */
     if (table.test && table.test.seat === seatId) {
       returnTokens(table);
+      returnAssists(table);
       delete table.test;
+    }
+    if (table.test && table.test.assist) {
+      table.test.assist = table.test.assist.filter((item) => item.seat !== seatId);
     }
     seat.play.concat(seat.threat).forEach((item) => table.bag.push(...(item.sealed || [])));
     delete table.seats[seatId];
@@ -3245,7 +3249,16 @@ MKH.tablestate = (function () {
   function startTest(table, seat, kind, targetUid) {
     const [label, skill, usesAction] = TEST_KINDS[kind];
     returnTokens(table);
-    table.test = { kind, skill, seat: seat.id, target: targetUid || '', difficulty: testDifficulty(table, kind, targetUid), committed: [], mod: 0 };
+    table.test = {
+      kind,
+      skill,
+      seat: seat.id,
+      target: targetUid || '',
+      difficulty: testDifficulty(table, kind, targetUid),
+      committed: [],
+      assist: [],
+      mod: 0,
+    };
     if (usesAction && seat.actions > 0) {
       seat.actions -= 1;
     }
@@ -3275,6 +3288,53 @@ MKH.tablestate = (function () {
     }
   }
 
+  /* 12-15 16:59 망령 「남들도 다른 사람 판정창 보고 커밋 던져줄 수 있게」: 판정하는 조사자가 아닌 사람이 올린 카드는 손에서 꺼내 test.assist([{ seat, code }])에 둔다
+     (손 번호로 적는 committed 와 달리 그 사람의 손이 바뀌어도 그대로). 판정이 끝나면 주인의 버린 더미로, 내리면 주인의 손으로.
+     같은 장소가 아니거나 한 사람이 둘째 장을 올리면 규칙을 알리기만 한다(막지 않는다 — 카드 효과로 되는 경우가 있다). */
+  function assistCommit(table, seatId, handIndex) {
+    const test = table.test;
+    const seat = table.seats[seatId];
+    const tester = table.seats[test.seat];
+    const code = seat.hand.splice(handIndex, 1)[0];
+    test.assist = (test.assist || []).concat([{ seat: seatId, code }]);
+    log(table, seat.name + ': 「' + nameOf(code) + '」을(를) ' + tester.name + '의 판정에 올렸어요.');
+    if (seat.at !== tester.at) {
+      noteLog(table, '규칙상 다른 조사자의 판정에는 같은 장소에 있어야 카드를 올릴 수 있어요(' + seat.name + '은(는) 다른 장소).');
+    } else if (test.assist.filter((item) => item.seat === seatId).length > 1) {
+      noteLog(
+        table,
+        '규칙상 다른 조사자의 판정에는 한 사람이 카드 1장까지 올려요(' +
+          seat.name +
+          ' ' +
+          test.assist.filter((item) => item.seat === seatId).length +
+          '장).',
+      );
+    }
+  }
+
+  function assistReturn(table, index) {
+    const item = table.test.assist.splice(index, 1)[0];
+    const seat = item && table.seats[item.seat];
+    if (seat) {
+      seat.hand.push(item.code);
+      log(table, seat.name + ': 판정에 올린 「' + nameOf(item.code) + '」을(를) 손으로 되돌렸어요.');
+    }
+  }
+
+  /* 판정을 끝내지 않고 거둘 때(판정하던 조사자를 내릴 때): 남이 올린 카드는 주인의 손으로. */
+  function returnAssists(table) {
+    (table.test.assist || []).forEach((item) => table.seats[item.seat] && table.seats[item.seat].hand.push(item.code));
+  }
+
+  /* 판정에 올린 카드 전부 [자리, 카드] — 판정하는 조사자의 것과 남이 올린 것. */
+  function committedCards(table) {
+    const test = table.test;
+    const tester = table.seats[test.seat];
+    return test.committed
+      .map((handIndex) => [tester, tester.hand[handIndex]])
+      .concat((test.assist || []).map((item) => [table.seats[item.seat], item.code]));
+  }
+
   /* 12-09 23:45 망령 「더 공통 자동화」: 판정에 올린 카드의 구문 「올리면: …」 — 추가 피해 · 추가 단서는 넣을 양을 셀 때 더하고(testAmount), 「성공하면 …」은 판정을 끝낼 때 한다. */
   function commitExtra(code, kind) {
     return MKH.auto.commits(code).reduce((sum, commit) => sum + (commit.extra[kind] || 0), 0);
@@ -3283,15 +3343,14 @@ MKH.tablestate = (function () {
   /* 성공했을 때 넣을 양(피해 · 단서): 손으로 정한 양(test.amount — 기본 1) + 지금 올려 둔 카드의 추가분(그 판정 종류에 맞는 것만). */
   function testAmount(table) {
     const test = table.test;
-    const seat = table.seats[test.seat];
-    return (test.amount || 1) + test.committed.reduce((sum, handIndex) => sum + commitExtra(seat.hand[handIndex], test.kind), 0);
+    return (test.amount || 1) + committedCards(table).reduce((sum, [, code]) => sum + commitExtra(code, test.kind), 0);
   }
 
-  function commitSuccessEffects(table, codes) {
-    const seat = table.seats[table.test.seat];
-    codes.forEach((code) => {
+  /* cards = [[자리, 카드]] — 카드의 효과는 그 카드의 주인이 받는다(남이 올린 카드도). */
+  function commitSuccessEffects(table, cards) {
+    cards.forEach(([seat, code]) => {
       const effects = MKH.auto.commits(code).flatMap((commit) => commit.success);
-      if (effects.length) {
+      if (effects.length && seat) {
         autoLog(table, seat.name + ': 「' + nameOf(code) + '」 — 판정에 성공해 카드의 효과를 받았어요.');
         runEffects(table, seat, { code }, effects);
       }
@@ -3436,7 +3495,7 @@ MKH.tablestate = (function () {
     const test = table.test;
     const seat = table.seats[test.seat];
     const base = seatStat(seat, test.skill, test.kind);
-    const icons = test.committed.reduce((sum, handIndex) => sum + iconsOf(seat.hand[handIndex], test.skill), 0);
+    const icons = committedCards(table).reduce((sum, [, code]) => sum + iconsOf(code, test.skill), 0);
     const tokens = table.drawn.map((token) => tokenValue(table, token));
     const tokenSum = tokens.reduce((sum, item) => sum + item.value, 0);
     const total = Math.max(0, base + icons + test.mod + tokenSum);
@@ -3536,13 +3595,14 @@ MKH.tablestate = (function () {
     }
     const seat = table.seats[table.test.seat];
     const result = testResult(table);
-    const codes = table.test.committed.map((handIndex) => seat.hand[handIndex]);
+    const cards = committedCards(table);
     table.test.committed
       .slice()
       .sort((left, right) => right - left)
       .forEach((handIndex) => seat.discard.push(...seat.hand.splice(handIndex, 1)));
+    (table.test.assist || []).forEach((item) => table.seats[item.seat] && table.seats[item.seat].discard.push(item.code));
     if (result.drawn && result.success && autoOn(table)) {
-      commitSuccessEffects(table, codes);
+      commitSuccessEffects(table, cards);
       discardOnSuccess(table);
       investigatedForced(table);
     }
@@ -3851,6 +3911,9 @@ MKH.tablestate = (function () {
     tokenEffect,
     startTest,
     toggleCommit,
+    assistCommit,
+    assistReturn,
+    committedCards,
     testResult,
     shortfall,
     checkDefeats,

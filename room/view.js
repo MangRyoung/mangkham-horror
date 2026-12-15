@@ -498,8 +498,13 @@ MKH.tableview = (function () {
   /* 12-15 14:56 망령(맵 왼쪽 위 · 오른쪽 위 빈 자리에 빨간 칸) 「조우덱은 저기 왼쪽 위, 혼돈 주머니는 저기 오른쪽 위에 배치하면」: 맵 칸 위 모서리에 띄운다(넓은 화면 — css .bcorner).
      15:18 「왼쪽 아래 공간을 조우덱칸으로」 조우 덱 칸은 왼쪽 띠 맨 아래로(topHtml), 15:23 「대신 현재의 캐릭터 상태 바를 저기 … 왼쪽 위에 … 너무 크지 않게 핵심 정보」 왼쪽 위 = 조사자 현황,
      16:11 혼돈 주머니는 맵 위 띠로(phaseHtml). 좁은 화면에서는 맵 위에. extra = { shownId } */
+  /* 17:01 망령 「위에 조사자 현황판 이라고 한 줄 달아놓고 접었다 폈다 할 수 있게」: 맵 왼쪽 위 모서리 머리 줄(이름 · ▴▾), 접으면 머리만(이 브라우저에 기억 — table.js switchOn('seatsFold')). */
   function cornersHtml(table, extra) {
-    return `<div class="bcorners"><div class="bcorner left">${seatsHtml(table, extra.shownId)}</div></div>`;
+    const folded = Boolean(extra.seatsFolded);
+    const head =
+      `<div class="cornerhead"><b>조사자 현황판</b><span class="sp"></span>` +
+      `<button class="ghost mini" data-do="seatsCollapse" title="${folded ? '펴기' : '접기'}">${folded ? '▾' : '▴'}</button></div>`;
+    return `<div class="bcorners"><div class="bcorner left${folded ? ' folded' : ''}">${head}${folded ? '' : seatsHtml(table, extra.shownId)}</div></div>`;
   }
 
   function boardHtml(table, picking, pickingPlace = false, extra = {}) {
@@ -513,7 +518,7 @@ MKH.tableview = (function () {
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}">${hint}${picking ? '' : startAskHtml(table)}${zoomBarHtml(places)}${cornersHtml(table, extra)}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}${extra.seatsFolded ? ' seatsfold' : ''}">${hint}${picking ? '' : startAskHtml(table)}${zoomBarHtml(places)}${cornersHtml(table, extra)}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:
@@ -689,7 +694,7 @@ MKH.tableview = (function () {
     }
     const chips = SKILL_SWAP.map(
       (skill) =>
-        `<button class="testkind mini${skill === test.skill ? ' on' : ''}" data-do="testSkill" data-id="${skill}">${skillIcon(skill)}${MKH.text.ICONS[skill]}</button>`,
+        `<button class="testkind mini${skill === test.skill ? ' on' : ''}" data-do="testSkill" data-id="${skill}" title="${MKH.text.ICONS[skill]}로 판정">${skillIcon(skill)}<span class="kname">${MKH.text.ICONS[skill]}</span></button>`,
     );
     const note = test.skill === usual ? '카드가 「… 대신 …을 사용」하라고 하면 바꿔요.' : '기본 능력이 아니라 카드가 말한 능력으로 판정해요.';
     return `<div class="testkinds swap"><small>쓰는 능력</small>${chips.join('')}<span class="hint">${note}</span></div>`;
@@ -936,7 +941,34 @@ MKH.tableview = (function () {
     return `<div class="testhand"><small>손 카드 — 끌어서 이 띠에 놓거나 눌러서 올려요</small>${handHtml(table, handSeat, true, false)}</div>`;
   }
 
-  function testHtml(table, picked = -1, handSeat = null) {
+  /* 16:59 망령 「카드 판정 패널에 드래그 하면 커밋 예정으로 올리고. 남들도 다른 사람 판정창 보고 커밋 던져줄 수 있게」: 판정 띠 안에 올린 카드 줄 —
+     판정하는 조사자의 카드(누르면 내림)와 남이 올린 카드(주인 얼굴 딱지, 누르면 주인의 손으로). 손 카드를 이 띠에 끌어 놓으면 누구든 올린다(table.js commitFromHand). */
+  function testCommitsHtml(table) {
+    const test = table.test;
+    const tester = table.seats[test.seat];
+    const own = test.committed.map((handIndex) => cardHtml(tester.hand[handIndex], { action: 'commitToggle', id: String(handIndex) }));
+    const others = (test.assist || []).map((item, index) => {
+      const owner = table.seats[item.seat];
+      return cardHtml(item.code, { action: 'assistReturn', id: String(index), badge: owner ? faceHtml(owner, 'commitby') : '' });
+    });
+    const cards = own.concat(others);
+    return (
+      `<div class="testcommits" data-drop="test"><small>올린 카드</small>` +
+      (cards.length ? cards.join('') : '<span class="hint">손 카드를 여기로 끌어 놓으면 올라가요 — 다른 조사자도 올릴 수 있어요.</span>') +
+      '</div>'
+    );
+  }
+
+  /* 접은 판정 띠: 머리 한 줄(누구 · 무슨 판정 · 합 대 난이도 · 결과) + 펴기 · 끝내기. */
+  function testFoldedHtml(table, seat, label, result, verdict) {
+    return (
+      `<section class="rtest folded" data-drop="test"><div class="testhead">${faceHtml(seat)}<b>${escape(seat.name)} · ${label}</b>` +
+      `<span class="foldsum">합 <b>${result.fail ? 0 : result.total}</b> 대 ${table.test.difficulty}</span>${verdict}` +
+      `<span class="sp"></span><button class="ghost mini" data-do="testFold" title="판정 띠 펴기">▾</button>${testEndButton(table, result)}</div></section>`
+    );
+  }
+
+  function testHtml(table, picked = -1, handSeat = null, folded = false) {
     const test = table.test;
     if (!test) {
       return '';
@@ -949,10 +981,13 @@ MKH.tableview = (function () {
     const verdict = !result.drawn
       ? ''
       : `<b class="verdict ${result.success ? 'ok' : 'bad'}" data-fx="${result.success ? 'ok' : 'bad'}:${table.drawn.join(',')}">${result.fail ? '자동 실패' : result.success ? '성공' : '실패'}</b>`;
+    if (folded) {
+      return testFoldedHtml(table, seat, label, result, verdict);
+    }
     return (
-      `<section class="rtest" data-drop="test"><div class="testhead">${faceHtml(seat)}<b>${escape(seat.name)} · ${label}</b>${source}` +
-      (target ? `<span class="hint">대상: ${escape(target)}</span>` : '') +
-      `<span class="sp"></span>${testEndButton(table, result)}</div>` +
+      `<section class="rtest" data-drop="test"><div class="testhead">${faceHtml(seat)}<b>${escape(seat.name)} · ${label}</b>` +
+      `<span class="sp"></span><button class="ghost mini" data-do="testFold" title="판정 띠 접기">▴</button>${testEndButton(table, result)}</div>` +
+      (source || target ? `<div class="testmeta">${source}${target ? `<span class="hint">대상: ${escape(target)}</span>` : ''}</div>` : '') +
       testKindsHtml(table, seat) +
       skillSwapHtml(table) +
       `<div class="sum"><span class="part"><small>${skillIcon(test.skill)} ${MKH.text.ICONS[test.skill]}</small><b>${result.base}</b>${cardBonusNote(result)}</span>` +
@@ -963,6 +998,7 @@ MKH.tableview = (function () {
       counter('testDifficulty', test.difficulty, '난이도') +
       verdict +
       '</div>' +
+      testCommitsHtml(table) +
       `<div class="bar"><button data-do="tokenDraw">토큰 뽑기</button>${result.drawn ? '' : `<span class="odds" title="주머니의 토큰 하나하나로 해 본 어림">성공 확률 <b>${rules().testOdds(table)}%</b></span>`}<div class="drawn">${table.drawn.map((token, index) => drawnChip(token, index, picked)).join('')}</div>${drawnChoiceHtml(picked)}` +
       redrawButtons(table) +
       outcomeButtons(table, result) +
@@ -1250,7 +1286,7 @@ MKH.tableview = (function () {
       `${seat.once ? '✓ ' : ''}라운드 1회</button>` +
       (seat.counters || []).map(counterChip).join('') +
       '<button class="ctl ctradd" data-do="seatCounterAdd" title="이름을 붙여 쓰는 카운터를 더해요">+ 카운터</button>' +
-      /* 12-15 16:35 망령 「착용 중인게 없어서 빈 슬롯은 보드에서 숨김처리 해놓고 굳이 보고 싶으면 저기다가 볼 수 있는 체크」: 빈 슬롯 칸 보이기(이 브라우저에 기억 — table.js emptySlotsShown). */
+      /* 12-15 16:35 망령 「착용 중인게 없어서 빈 슬롯은 보드에서 숨김처리 해놓고 굳이 보고 싶으면 저기다가 볼 수 있는 체크」: 빈 슬롯 칸 보이기(이 브라우저에 기억 — table.js switchOn('emptySlots')). */
       '<button class="ctl slotshow" data-do="emptySlotsToggle" title="카드가 없는 슬롯 칸도 보여요"><i></i>빈 슬롯 보기</button></div>'
     );
   }
@@ -1343,8 +1379,11 @@ MKH.tableview = (function () {
   /* 판정 띠는 판 위쪽이라 손에서 멀다(끌어 가려면 화면을 굴려야 한다) — 판정 중에는 손 바로 위에 「판정에 올리기」 놓는 자리를 둔다. 올린 카드 수와 합도 같이. */
   function commitDropHtml(table, seat, canAct) {
     const test = table.test;
-    if (!canAct || !test || test.seat !== seat.id) {
+    if (!canAct || !test || !table.seats[test.seat]) {
       return '';
+    }
+    if (test.seat !== seat.id) {
+      return `<div class="commitdrop" data-drop="test">${skillIcon(test.skill)}<b>${escape(table.seats[test.seat].name)}의 판정</b><span>손 카드를 여기로 끌어 놓으면 그 판정에 올라가요(같은 장소에서 1장).</span></div>`;
     }
     const result = rules().testResult(table);
     return (

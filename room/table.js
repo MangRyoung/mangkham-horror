@@ -16,7 +16,7 @@ MKH.table = (function () {
     focus: null,
     opened: false,
     bagOpen: false,
-    bagFolded: false,
+    switches: {},
     logFilter: '',
     handFolded: false,
     moods: false,
@@ -492,12 +492,19 @@ MKH.table = (function () {
     const scroll = root().querySelector('.felt');
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
     root().innerHTML =
-      view().phaseHtml(current, { open: ui.bagOpen, folded: bagFolded() }) +
+      view().phaseHtml(current, { open: ui.bagOpen, folded: switchOn('bagFold') }) +
       view().topHtml(current) +
       view().autoHtml(current) +
       view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick), {
         shownId: seat ? seat.id : '',
-        test: view().testHtml(current, ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1, testHandSeat(current, seat)),
+        test: view().testHtml(
+          current,
+          ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1,
+          testHandSeat(current, seat),
+          testFolded(current),
+        ),
+        testFolded: testFolded(current),
+        seatsFolded: switchOn('seatsFold'),
       }) +
       view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
       view().logHtml(current) +
@@ -515,7 +522,7 @@ MKH.table = (function () {
     const mat = root().querySelector('.rmat');
     if (mat) {
       mat.classList.toggle('moods', ui.moods);
-      mat.classList.toggle('showempty', emptySlotsShown());
+      mat.classList.toggle('showempty', switchOn('emptySlots'));
     }
     placeHand();
     refit(current);
@@ -951,6 +958,9 @@ MKH.table = (function () {
     const cost = Number(card.cost) || 0;
     /* 12-15 16:16 망령 「'자원은 그대로 내기' 버튼은 '비용 없이 내기'로」: 자원을 안 쓰고 내는 단추(카드 효과로 비용이 없을 때). */
     const free = [['handPlay', '비용 없이 내기', { by: '0' }]];
+    const test = current.test;
+    const assist =
+      test && test.seat !== seat.id && current.seats[test.seat] ? [['handAssist', current.seats[test.seat].name + '의 판정에 올리기']] : [];
     ui.focus = { index };
     openDialog('sheet', {
       title: card.name,
@@ -960,7 +970,7 @@ MKH.table = (function () {
       primary: handActButtons(card, cost).concat([
         ['handPlay', cost ? '내기 — 자원 ' + cost : '내기', { primary: !MKH.auto.acts(card.code).length, by: String(cost) }],
       ]),
-      secondary: (cost ? free : []).concat([
+      secondary: assist.concat(cost ? free : [], [
         ['handDiscard', '버리기'],
         ['handToDeck', '덱 위로', { id: 'top' }],
         ['handToDeck', '덱 밑으로', { id: 'bottom' }],
@@ -1011,6 +1021,30 @@ MKH.table = (function () {
       primary: [['attachedDiscard', '떼어서 버리기', { primary: true }]],
       secondary: (table().seats[attached.owner] ? [['attachedToHand', '주인의 손으로']] : []).concat([['zoom', '크게 보기', { id: attached.code }]]),
     });
+  }
+
+  /* 판정 하나를 가리는 열쇠(누가 · 무슨 판정 · 몇 라운드) — 접어 둔 것은 그 판정 동안만. */
+  function testKey(test) {
+    return test ? [test.seat, test.kind, table().round].join(':') : '';
+  }
+
+  function testFolded(current) {
+    return Boolean(current.test) && ui.testFold === testKey(current.test);
+  }
+
+  /* 손 카드를 판정에 올린다: 판정하는 조사자면 손 번호로(committed), 다른 조사자면 그 사람의 손에서 꺼내(assist — 16:59 망령 「남들도 다른 사람 판정창 보고 커밋 던져줄 수 있게」). */
+  function commitFromHand(index) {
+    const current = table();
+    const test = current.test;
+    const seat = shownSeat(current);
+    if (!test || !seat) {
+      return;
+    }
+    if (test.seat !== seat.id) {
+      change((next) => rules().assistCommit(next, seat.id, index));
+    } else if (!test.committed.includes(index)) {
+      change((next) => rules().toggleCommit(next, index));
+    }
   }
 
   /* 판정 중인 조사자의 손 카드는 누르면 바로 판정에 올리고 내린다(커밋이 가장 잦은 동작이라 창을 거치지 않는다). 그 밖에는 동작 창. */
@@ -1263,45 +1297,26 @@ MKH.table = (function () {
     });
   }
 
-  /* 12-15 16:35 망령 「빈 슬롯은 보드에서 숨김처리 해놓고 굳이 보고 싶으면 … 체크」: 빈 슬롯 칸을 보일지 이 브라우저에 기억한다(기본은 숨김). */
-  const EMPTY_SLOTS_KEY = 'mkh.room.emptySlots';
+  /* 이 브라우저에 기억하는 켜고 끄는 것들(방에 쓰지 않는다 — 사람마다 다르게). 기억하지 못하면 이 화면에서만(ui.switches).
+     12-15 15:17 망령 「혼돈 주머니는 접어둘 수 있게」 · 16:35 「빈 슬롯은 보드에서 숨김처리 … 체크」(기본은 숨김) · 17:01 「조사자 현황판 … 접었다 폈다」. */
+  const SWITCHES = { bagFold: 'mkh.room.bagFold', emptySlots: 'mkh.room.emptySlots', seatsFold: 'mkh.room.seatsFold' };
 
-  function emptySlotsShown() {
+  function switchOn(name) {
     try {
-      return localStorage.getItem(EMPTY_SLOTS_KEY) === '1';
+      return localStorage.getItem(SWITCHES[name]) === '1';
     } catch (error) {
-      return Boolean(ui.emptySlots);
+      return Boolean(ui.switches[name]);
     }
   }
 
-  function toggleEmptySlots() {
-    ui.emptySlots = !emptySlotsShown();
+  function flipSwitch(name) {
+    ui.switches[name] = !switchOn(name);
     try {
-      localStorage.setItem(EMPTY_SLOTS_KEY, ui.emptySlots ? '1' : '0');
+      localStorage.setItem(SWITCHES[name], ui.switches[name] ? '1' : '0');
     } catch (error) {
       /* 기억하지 못하면 이 화면에서만. */
     }
     show();
-  }
-
-  /* 12-15 15:17 망령 「혼돈 주머니는 접어둘 수 있게」: 주머니 칸을 접었는지 이 브라우저에 기억한다(방에 쓰지 않는다 — 사람마다 다르게). */
-  const BAG_FOLD_KEY = 'mkh.room.bagFold';
-
-  function bagFolded() {
-    try {
-      return localStorage.getItem(BAG_FOLD_KEY) === '1';
-    } catch (error) {
-      return Boolean(ui.bagFolded);
-    }
-  }
-
-  function rememberBagFold(folded) {
-    ui.bagFolded = folded;
-    try {
-      localStorage.setItem(BAG_FOLD_KEY, folded ? '1' : '0');
-    } catch (error) {
-      /* 기억하지 못하면 이 화면에서만 접는다. */
-    }
   }
 
   /* 12-15 망령 「시작할 때 캠페인 가이드도 안 띄워주고」 · 「캠페인 가이드는 어디서 보지?」: 캠페인 안내 창(라운드 칸의 「캠페인 안내」).
@@ -2020,11 +2035,15 @@ MKH.table = (function () {
       ui.bagOpen = !ui.bagOpen;
       show();
     },
-    emptySlotsToggle: toggleEmptySlots,
-    bagCollapse: () => {
-      rememberBagFold(!bagFolded());
+    emptySlotsToggle: () => flipSwitch('emptySlots'),
+    seatsCollapse: () => flipSwitch('seatsFold'),
+    /* 17:01 망령 「스킬은 판정 끝내기 외에도 접고 펴고 할 수 있으면」: 판정 띠 접기 — 이 화면에서만, 그 판정 동안만(새 판정은 펴서 뜬다). */
+    testFold: () => {
+      const test = table().test;
+      ui.testFold = ui.testFold === testKey(test) ? '' : testKey(test);
       show();
     },
+    bagCollapse: () => flipSwitch('bagFold'),
     handFold: () => {
       ui.handFolded = !ui.handFolded;
       show();
@@ -2213,6 +2232,9 @@ MKH.table = (function () {
     handAct: (data) => pressHandAct(Number(data.by)),
     handActTarget: (data) => runHandAct(ui.pendingAct, data.id),
     handDiscard: () => changeSeat((seat, next) => rules().discardFromHand(next, seat, ui.focus.index)),
+    handAssist: () => commitFromHand(ui.focus.index),
+    commitToggle: (data) => change((next) => rules().toggleCommit(next, Number(data.id))),
+    assistReturn: (data) => change((next) => rules().assistReturn(next, Number(data.id))),
     zoneCard: (data) => openZoneCard(data.id),
     cardExhaust: (data) => change((next) => exhaustCard(next, data.id)),
     cardToken: (data) => change((next) => (itemOf(next, data.id).tokens = step(itemOf(next, data.id).tokens || 0, data.by))),
@@ -2442,12 +2464,7 @@ MKH.table = (function () {
       ui.focus = { index };
       changeSeat((seat, next) => playCard(next, seat, Number(cardOf(seat.hand[index]).cost) || 0));
     },
-    'hand>test': (index) => {
-      const test = table().test;
-      if (test && test.seat === shownSeat(table()).id && !test.committed.includes(index)) {
-        change((next) => rules().toggleCommit(next, index));
-      }
-    },
+    'hand>test': (index) => commitFromHand(index),
     'zone>hand': (id) => changeSeat((seat, next) => rules().leaveZone(next, seat, ...id.split(':'), true)),
     'zone>discard': (id) => changeSeat((seat, next) => rules().leaveZone(next, seat, ...id.split(':'), false)),
     'hand>discard': (index) => changeSeat((seat, next) => rules().discardFromHand(next, seat, index)),
