@@ -399,6 +399,11 @@ STAT_LINE = re.compile(r'^You get (.+?)(?: while (investigating|attacking|evadin
 EXTRA_ACTION = 'You may take an additional action during your turn.'
 # 12-15 16:03 망령 「위니 약점의 '이 능력 아이콘은 당신의 능력값에 더하는 대신 뺍니다'가 적용이 안 돼요」 · 「어맨다 … 약점도」: 판정에 올리면 아이콘만큼 빼는 카드.
 NEGATIVE_ICONS = "This skill's icons subtract from your skill value instead of adding to it."
+# 12-15 16:13 망령 「'이 카드를 다른 카드에 부착합니다' 같은 효과 처리도 … '다른 카드에 부착'하는 효과 있는 카드에만」: 사건 · 재앙 · 기술 카드의 「Attach … to an asset / enemy / it」 문장.
+# 장소 · 주요사건 · 뒷면으로 붙이기(facedown — 배낭 같은 자산의 일)는 빼고, 「Attached …」(붙은 동안의 글)는 동사가 아니라 읽지 않는다.
+ATTACH_TO = re.compile(r'\b[Aa]ttach\b(?!ed)[^.]*?\bto\b\s+([^.,;]*)')
+ATTACH_SKIP = ('location', 'agenda', 'act', 'victory')
+ATTACH_TYPES = ('event', 'treachery', 'skill')
 # 12-14 (테스트 플레이 — 회합 「자욱한 안개」가 붙어도 조사 난이도가 그대로였다): 장소에 붙는 카드의 「붙은 장소 장막값 +N」. 조건 없는 이 두 꼴만 읽는다.
 ATTACH_SHROUD = (
     re.compile(r'^Attached location gets \+(\d) shroud\.$'),
@@ -875,6 +880,35 @@ def flip_give_lines(card):
     return [FLIP_GIVE_HEAD + code for code in found if code]
 
 
+def attach_lines(card, text):
+    """다른 카드에 붙는 카드의 「부착: 자산|적」 한 줄(처음 맞는 문장 하나). 붙는 대상은 「to」 뒤 첫 몇 낱말로 가른다 —
+    장소 · 주요사건 · 재앙에 붙는 것과 뒷면으로 붙이는 것은 빼고, 「to it」은 카드 글에 적이 나오면 적, 아니면 자산."""
+    if card.get('type_code') not in ATTACH_TYPES:
+        return []
+    for sentence in re.split(r'(?<=[.!])\s+|\n', text):
+        found = ATTACH_TO.search(sentence)
+        if not found:
+            continue
+        target = found.group(1).lower()
+        lowered = sentence.lower()
+        head = ' '.join(target.split()[:3])
+        if any(word in head for word in ATTACH_SKIP):
+            return []
+        if 'treachery' in lowered or 'facedown' in lowered:
+            continue
+        if 'asset' in target or 'player card' in target:
+            return ['부착: 자산']
+        if 'enemy' in target:
+            return ['부착: 적']
+        if head.split()[0] in ('it', 'them'):
+            if 'enemy' in lowered:
+                return ['부착: 적']
+            if 'location' in lowered:
+                return []
+            return ['부착: 자산'] if 'asset' in lowered or 'enemy' not in text.lower() else ['부착: 적']
+    return []
+
+
 def lines_from_text(card):
     text = english_text(card)
     out, conditional = [], False
@@ -891,6 +925,7 @@ def lines_from_text(card):
         if made:
             out.append(made[0])
             conditional = conditional or made[1]
+    out += attach_lines(card, text)
     out += keyword_lines(card, text)
     out += talent_lines(card, text)
     out += reaction_lines(card, text)
@@ -919,7 +954,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·

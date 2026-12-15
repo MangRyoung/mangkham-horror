@@ -340,6 +340,9 @@ MKH.auto = (function () {
     [/^영구$/, 'permanent', () => ({}), ['영구', '영구']],
     /* 12-15 16:03 망령 「위니 약점의 '… 능력값에 더하는 대신 뺍니다'가 적용이 안 돼요」: 판정에 올리면 그 카드의 아이콘만큼 뺀다(room/state.js testResult). */
     [/^아이콘 빼기$/, 'negativeIcons', () => ({}), ['올린 아이콘이 능력값에서 빠짐', '아이콘 빼기']],
+    /* 12-15 16:13 망령 「'이 카드를 다른 카드에 부착합니다' 같은 효과 처리도」 · 「'다른 카드에 부착'하는 효과 있는 카드에만」: 내면(또는 공개하면) 다른 카드에 붙는 카드 —
+       자산 = 조사자의 플레이 영역 자산, 적 = 판의 적. 붙는 일은 room/state.js attachToCard. */
+    [/^부착: (자산|적)$/, 'attachTo', (found) => ({ target: found[1] }), ['다른 카드에 붙는 카드', '부착: 자산']],
     [/^시작: 플레이 영역$/, 'startsInPlay', () => ({}), ['플레이 영역에서 시작', '시작: 플레이 영역']],
     [/^시작: 손$/, 'startsInHand', () => ({}), ['손에서 시작', '시작: 손']],
     [/^주머니 (\S+): (.+)$/, 'bag', (found) => ({ difficulty: found[1], tokens: found[2].split(' ') })],
@@ -633,6 +636,7 @@ MKH.auto = (function () {
     'onPlay',
     'permanent',
     'negativeIcons',
+    'attachTo',
     'startsInPlay',
     'startsInHand',
   ];
@@ -666,6 +670,7 @@ MKH.auto = (function () {
     onPlay: '냈을 때',
     permanent: '영구',
     negativeIcons: '아이콘 빼기',
+    attachTo: '붙는 대상',
     startsInPlay: '시작 자리',
     startsInHand: '시작 자리',
   };
@@ -866,6 +871,12 @@ MKH.auto = (function () {
   }
 
   /* 봉인한 토큰을 풀어 판정에 쓰는 카드: 풀 때 같이 하는 일들. 아니면 null. */
+  /* 다른 카드에 붙는 카드면 붙는 대상('자산' · '적'), 아니면 빈 글. */
+  function attachTarget(code) {
+    const [effect] = effects('cards', code, 'attachTo');
+    return effect ? effect.target : '';
+  }
+
   function sealUse(code) {
     return effects('cards', code, 'sealUse')[0] || null;
   }
@@ -962,6 +973,7 @@ MKH.auto = (function () {
   }
 
   return {
+    attachTarget,
     load,
     parse,
     check,

@@ -1461,6 +1461,41 @@ img.gi {
 .rlog:hover {
   border-color: var(--gold-dim);
 }
+/* 다른 카드에 붙은 카드(12-15 16:13): 자산 카드 밑 이름 딱지 · 적 카드 위 「붙음 n」. */
+.attchips {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: var(--cw);
+  margin-top: 2px;
+}
+.roomdialog .attchip,
+.attchip {
+  overflow: hidden;
+  padding: 0 4px;
+  border: 1px solid rgba(217, 184, 106, 0.45);
+  border-radius: 6px;
+  background: rgba(60, 46, 22, 0.9) !important;
+  color: var(--gold) !important;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.foeatt {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+  z-index: 1;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(60, 46, 22, 0.92);
+  color: var(--gold);
+  font-size: 10px;
+  cursor: pointer;
+}
 /* 탁자 기록 창(12-15 16:04 다듬음): 위 = 되돌리기 · 되돌리기 취소 카드 단추, 거르기 딱지, 아래 = 라운드 · 단계 묶음의 줄들. */
 .logtools {
   display: grid;

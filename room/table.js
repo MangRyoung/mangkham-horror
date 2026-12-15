@@ -949,6 +949,51 @@ MKH.table = (function () {
     });
   }
 
+  /* 12-15 16:13 망령 「'이 카드를 다른 카드에 부착합니다' 같은 효과 처리도」: 구문 「부착: 자산|적」 카드는 낼 때 붙일 카드를 그림 타일로 고른다(고르면 비용 · 행동을 치르고 붙는다).
+     그 밖의 카드는 전처럼 낸다. */
+  function playOrAttach(pay) {
+    const seat = shownSeat(table());
+    const code = seat.hand[ui.focus.index];
+    if (!MKH.auto.attachTarget(code)) {
+      changeSeat((mine, next) => playCard(next, mine, pay));
+      return;
+    }
+    ui.pendingAttach = { index: ui.focus.index, pay };
+    openAttachTargets('handAttachTo', code, rules().attachCandidates(table(), seat, code));
+  }
+
+  function openAttachTargets(action, code, items) {
+    if (!items.length) {
+      MKH.app.status(
+        '「' +
+          cardOf(code).name +
+          '」을(를) 붙일 ' +
+          (MKH.auto.attachTarget(code) === '적' ? '적' : '자산') +
+          '이 없어요(내 장소 · 같은 장소의 조사자 기준).',
+      );
+      return;
+    }
+    openTargets(action, code, items, { title: '어디에 붙일까요?', hint: '「' + cardOf(code).name + '」을(를) 붙일 카드를 눌러 주세요.' });
+  }
+
+  /* 붙은 카드를 누르면: 크게 보기 · 버리기 · 주인의 손으로. id = 「대상 id|차례」. */
+  function openAttachedCard(id) {
+    const [host, index] = id.split('|');
+    const found = rules().cardHost(table(), host);
+    const attached = found && (found.attached || [])[Number(index)];
+    if (!attached) {
+      return;
+    }
+    ui.focus = { host, attached: Number(index) };
+    openDialog('sheet', {
+      title: cardOf(attached.code).name,
+      code: attached.code,
+      note: '「' + cardOf(found.code).name + '」에 붙어 있어요.',
+      primary: [['attachedDiscard', '떼어서 버리기', { primary: true }]],
+      secondary: (table().seats[attached.owner] ? [['attachedToHand', '주인의 손으로']] : []).concat([['zoom', '크게 보기', { id: attached.code }]]),
+    });
+  }
+
   /* 판정 중인 조사자의 손 카드는 누르면 바로 판정에 올리고 내린다(커밋이 가장 잦은 동작이라 창을 거치지 않는다). 그 밖에는 동작 창. */
   /* 12-10 미스캐토닉 박물관 2인 시험: 토큰을 뽑은 뒤 손 카드를 눌렀더니 판정에 올라가 버렸다(규칙상 올리기는 뽑기 전) —
      뽑은 뒤에는 누르면 카드 창이 열린다(뽑은 뒤 내는 카드도 있다). 올린 카드는 눌러서 내릴 수 있고, 끌어다 놓으면 그래도 올라간다(손으로 고치기). */
@@ -1590,6 +1635,9 @@ MKH.table = (function () {
     const reveal =
       seat && MKH.auto.reveal(item.code).length ? [['shownReveal', item.revealed ? '폭로 다시 처리' : '폭로 처리', { primary: !item.revealed }]] : [];
     const toSide = cardOf(item.code).type_code === 'treachery' ? [['shownAgendaSide', '주요사건 옆에 놓기']] : [];
+    const toCard = MKH.auto.attachTarget(item.code)
+      ? [['shownAttachOpen', (MKH.auto.attachTarget(item.code) === '적' ? '적' : '자산') + '에 붙이기', { primary: true }]]
+      : [];
     /* 12-14 망령 「계속 할거 해」: 고르는 폭로 — 선택지마다 단추(못 읽은 선택지는 「다른 선택지 — 손으로」). 고르는 것은 사람이다. */
     const choices = seat && !item.revealed ? MKH.auto.revealChoices(item.code).map((option, at) => choiceButton(option, at, seat)) : [];
     ui.focus = { index };
@@ -1597,7 +1645,7 @@ MKH.table = (function () {
       title: cardOf(item.code).name,
       code: item.code,
       note: choices.length ? '하나를 골라 주세요. 단추가 없는 선택지는 「다른 선택지 — 손으로」를 누르고 카드 글대로 해요.' : '',
-      primary: choices.concat(reveal, toThreat),
+      primary: choices.concat(reveal, toCard, toThreat),
       secondary: toSide.concat([['zoom', '크게 보기', { id: item.code }]]),
     });
   }
@@ -2103,7 +2151,17 @@ MKH.table = (function () {
     placeFind: () => change((next) => findClue(next)),
     failChoose: (data) => change((next) => rules().chooseFail(next, Number(data.id))),
     handCard: (data) => pressHandCard(Number(data.id)),
-    handPlay: (data) => changeSeat((seat, next) => playCard(next, seat, Number(data.by))),
+    handPlay: (data) => playOrAttach(Number(data.by)),
+    handAttachTo: (data) => changeSeat((seat, next) => rules().playAttached(next, seat, ui.pendingAttach.index, ui.pendingAttach.pay, data.id)),
+    shownAttachOpen: () => {
+      const item = rules().shownList(table())[ui.focus.index];
+      const seat = table().seats[item.seat] || shownSeat(table());
+      openAttachTargets('shownAttachTo', item.code, rules().attachCandidates(table(), seat, item.code));
+    },
+    shownAttachTo: (data) => change((next) => rules().shownToCard(next, ui.focus.index, data.id)),
+    attachedOpen: (data) => openAttachedCard(data.id),
+    attachedDiscard: () => change((next) => rules().detachCard(next, ui.focus.host, ui.focus.attached, false)),
+    attachedToHand: () => change((next) => rules().detachCard(next, ui.focus.host, ui.focus.attached, true)),
     handAct: (data) => pressHandAct(Number(data.by)),
     handActTarget: (data) => runHandAct(ui.pendingAct, data.id),
     handDiscard: () => changeSeat((seat, next) => rules().discardFromHand(next, seat, ui.focus.index)),

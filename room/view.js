@@ -400,7 +400,11 @@ MKH.tableview = (function () {
       (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '');
     /* 09:31 망령 「교전은 … 작게 토큰 띄울 게 아니라 서로 교전 선으로 묶어줘」: 판 위의 적은 교전 상대와 선으로 잇는다(room/table.js drawEngagements). 판 밖의 적만 얼굴 딱지. */
     const massive = MKH.auto.hasKeyword(enemy.code, '거대');
-    const badge = `<span class="foehp">${enemy.damage}/${health || '?'}</span>` + tokens + (engaged && !enemy.at ? faceHtml(engaged, 'tiny') : '');
+    const stuck = (enemy.attached || []).length
+      ? `<span class="foeatt" data-do="attachedOpen" data-id="enemy:${escape(enemy.uid)}|0" title="붙은 카드: ${escape(enemy.attached.map((item) => cardOf(item.code).name).join(', '))} — 눌러서 떼기">붙음 ${enemy.attached.length}</span>`
+      : '';
+    const badge =
+      `<span class="foehp">${enemy.damage}/${health || '?'}</span>` + tokens + stuck + (engaged && !enemy.at ? faceHtml(engaged, 'tiny') : '');
     /* 12-13 망령 「거대한 적은 카드도 크게 나와?」: 거대(Massive) 적은 판 위 카드를 크게(css .tcard.massive) — 모든 조사자와 교전하는 적이라 눈에 띄게. */
     return cardHtml(enemy.code, {
       action: 'enemy',
@@ -803,7 +807,16 @@ MKH.tableview = (function () {
   }
 
   /* 타일 종류 → 그리는 함수. 후보의 칸 이름(enemy · who · place)으로 고른다. 조사자 치유(seat)는 한 사람에 하나로 묶고, 글만 있는 후보(plain — 「교전 해제」 · 「판 밖」)는 아래 줄의 단추로. */
-  const TARGET_TILES = { enemy: enemyTileHtml, who: whoTileHtml, place: placeTileHtml, sheet: sheetTileHtml };
+  /* 플레이 영역의 자산 타일(붙일 자산 고르기 — 12-15 16:13): 카드 그림 · 이름 · 누구의 자산인지. */
+  function cardTileHtml(table, action, item) {
+    const seat = table.seats[item.owner];
+    return (
+      `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}"><span class="targetart" data-code="${escape(item.card)}">${MKH.locmap.sprite(item.card)}</span>` +
+      `<b>${escape(cardOf(item.card).name)}</b><small>${seat ? escape(seat.name) + '의 자산' : ''}</small></button>`
+    );
+  }
+
+  const TARGET_TILES = { enemy: enemyTileHtml, who: whoTileHtml, place: placeTileHtml, sheet: sheetTileHtml, card: cardTileHtml };
 
   /* 후보가 이보다 많으면 타일을 작게(장소 9곳 같은 것 — 창이 너무 길어지지 않게). */
   const COMPACT_TILES = 6;
@@ -1039,7 +1052,16 @@ MKH.tableview = (function () {
     return `<span class="usebadge${count ? '' : ' empty'}"><b>${count}</b><small>${escape(label || '토큰')}</small></span>`;
   }
 
-  function boardCardHtml(zone, item, canAct) {
+  /* 붙은 카드(item.attached — 12-15 16:13 「다른 카드에 부착」): 카드 밑에 이름 딱지 한 줄씩. 누르면 그 카드 창(떼어서 버리기 · 주인의 손으로), 마우스를 올리면 크게 보기. host = 대상 id. */
+  function attachedChipsHtml(item, host) {
+    const chips = (item.attached || []).map(
+      (attached, index) =>
+        `<button class="attchip" data-do="attachedOpen" data-id="${escape(host)}|${index}" data-code="${escape(attached.code)}" title="붙은 카드 — 눌러서 떼기">${escape(cardOf(attached.code).name)}</button>`,
+    );
+    return chips.length ? `<div class="attchips">${chips.join('')}</div>` : '';
+  }
+
+  function boardCardHtml(zone, item, canAct, owner = '') {
     const id = zone + ':' + item.uid;
     const label = MKH.auto.usesLabel(item.code) || '토큰';
     const controls = canAct
@@ -1057,12 +1079,13 @@ MKH.tableview = (function () {
       badge: tokenBadge(item) + soakBadge(item),
     });
     const drag = canAct && !rules().isPermanent(item.code) ? ' data-drag="zone"' : '';
-    return `<div class="bcard${item.exhausted ? ' exhausted' : ''}"${drag}>${card}${sealed}${controls}</div>`;
+    const attached = owner ? attachedChipsHtml(item, owner + ':' + item.uid) : '';
+    return `<div class="bcard${item.exhausted ? ' exhausted' : ''}"${drag}>${card}${sealed}${attached}${controls}</div>`;
   }
 
   /* 슬롯 한 칸: 머리(기호 · 이름 · 쓴 수 / 칸 수 · 칸 − +) + 카드들. 칸 − + 는 구문에 없는 칸 늘리기(카드 효과)를 손으로 맞추는 것. */
-  function slotBoxHtml(name, limit, items, used, canAct) {
-    const cards = items.map((item) => boardCardHtml('play', item, canAct)).join('');
+  function slotBoxHtml(name, limit, items, used, canAct, owner = '') {
+    const cards = items.map((item) => boardCardHtml('play', item, canAct, owner)).join('');
     const count = limit || used ? `<i class="${used > limit ? 'over' : ''}">${used} / ${limit}</i>` : '';
     const adjust =
       canAct && name !== NO_SLOT
@@ -1089,9 +1112,9 @@ MKH.tableview = (function () {
     });
     const limitOf = (name, base) => Math.max(0, base + rules().slotBonus(seat, name));
     const shown = SLOTS.filter(([name, , always]) => always || boxes.get(name).length || rules().slotBonus(seat, name) > 0).map(([name, base]) =>
-      slotBoxHtml(name, limitOf(name, base), boxes.get(name), used.get(name) || 0, canAct),
+      slotBoxHtml(name, limitOf(name, base), boxes.get(name), used.get(name) || 0, canAct, seat.id),
     );
-    return `<div class="playarea">${shown.join('')}${lead}${slotBoxHtml(NO_SLOT, 0, boxes.get(NO_SLOT), 0, canAct)}</div>`;
+    return `<div class="playarea">${shown.join('')}${lead}${slotBoxHtml(NO_SLOT, 0, boxes.get(NO_SLOT), 0, canAct, seat.id)}</div>`;
   }
 
   function threatHtml(seat, canAct) {

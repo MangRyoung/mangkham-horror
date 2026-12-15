@@ -1233,6 +1233,7 @@ MKH.tablestate = (function () {
     }
     const [item] = seat[zone].splice(index, 1);
     table.bag.push(...(item.sealed || []));
+    shedAttached(table, item);
     (toHand ? seat.hand : discardPileOf(table, seat, item.code)).push(item.code);
     moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) ' + (toHand ? '손으로 되돌렸어요.' : '버렸어요.'), item.code, { seat });
   }
@@ -2441,6 +2442,106 @@ MKH.tablestate = (function () {
     moveLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', code, { seat, place });
   }
 
+  /* 12-15 16:13 망령 「'이 카드를 다른 카드에 부착합니다' 같은 효과 처리도 필요할 듯」 · 「'다른 카드에 부착'하는 효과 있는 카드에만」:
+     구문 「부착: 자산|적」 카드는 다른 카드에 붙는다 — 붙은 카드는 그 카드의 attached([{ code, owner }]). 대상 id 는 「자리 id:자산 uid」 또는 「enemy:적 uid」.
+     붙은 대상이 판을 떠나면 붙은 카드도 주인의 버린 더미로(조우 카드는 조우 버린 더미 — shedAttached). */
+  function cardHost(table, target) {
+    const [owner, uid] = String(target).split(':');
+    if (owner === 'enemy') {
+      return table.enemies.find((enemy) => enemy.uid === uid) || null;
+    }
+    const seat = table.seats[owner];
+    return (seat && seat.play.find((item) => item.uid === uid)) || null;
+  }
+
+  /* 붙일 수 있는 대상(그림 타일 후보): 자산 = 나와 같은 장소에 선 조사자들의 플레이 영역 자산, 적 = 내 장소의 적 · 나와 교전한 적(장소가 없으면 판의 적 모두). */
+  function attachCandidates(table, seat, code) {
+    const kind = MKH.auto.attachTarget(code);
+    if (kind === '자산') {
+      return seatList(table)
+        .filter((other) => other.id === seat.id || (seat.at && other.at === seat.at))
+        .flatMap((other) => other.play.map((item) => ({ id: other.id + ':' + item.uid, card: item.code, owner: other.id })));
+    }
+    if (kind === '적') {
+      return table.enemies
+        .filter((enemy) => !seat || !seat.at || enemy.at === seat.at || enemy.engaged === seat.id)
+        .map((enemy) => ({ id: 'enemy:' + enemy.uid, enemy: enemy.uid }));
+    }
+    return [];
+  }
+
+  function attachToCard(table, host, code, owner) {
+    host.attached = (host.attached || []).concat({ code, owner: owner || '' });
+  }
+
+  /* 손에서 내며 붙인다(비용 pay · 빠르지 않으면 행동 1). */
+  function playAttached(table, seat, handIndex, pay, target) {
+    const host = cardHost(table, target);
+    if (!host) {
+      return;
+    }
+    const [code] = seat.hand.splice(handIndex, 1);
+    seat.resources = Math.max(0, seat.resources - pay);
+    spendAction(seat, !isFast(MKH.data.card(code) || {}));
+    attachToCard(table, host, code, seat.id);
+    moveLog(
+      table,
+      seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(host.code) + '」에 붙였어요' + (pay ? '(자원 ' + pay + ').' : '.'),
+      code,
+      { seat },
+    );
+  }
+
+  /* 공개한 조우 카드를 판의 카드에 붙인다(악을 처단하라 · 피의 갈망 같은 폭로). */
+  function shownToCard(table, index, target) {
+    const item = shownList(table)[index];
+    const host = cardHost(table, target);
+    if (!item || !host || !takeShown(table, item)) {
+      return;
+    }
+    attachToCard(table, host, item.code, item.seat && (MKH.data.card(item.code) || {}).faction_code !== 'mythos' ? item.seat : '');
+    moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(host.code) + '」에 붙였어요.', item.code);
+    table.enc.shown = shownList(table).filter((other, at) => at !== index);
+  }
+
+  function attachedPile(table, attached) {
+    const seat = table.seats[attached.owner];
+    return seat ? discardPileOf(table, seat, attached.code) : table.enc.discard;
+  }
+
+  /* 붙은 카드 한 장을 떼어 버린 더미(toHand 면 주인의 손)로. */
+  function detachCard(table, target, index, toHand) {
+    const host = cardHost(table, target);
+    const [attached] = host ? (host.attached || []).splice(index, 1) : [];
+    if (!attached) {
+      return;
+    }
+    const seat = table.seats[attached.owner];
+    (toHand && seat ? seat.hand : attachedPile(table, attached)).push(attached.code);
+    moveLog(
+      table,
+      '「' +
+        nameOf(host.code) +
+        '」에 붙은 「' +
+        nameOf(attached.code) +
+        '」을(를) ' +
+        (toHand && seat ? seat.name + '의 손으로 되돌렸어요.' : '버렸어요.'),
+      attached.code,
+    );
+  }
+
+  /* 붙은 대상이 판을 떠날 때: 붙은 카드 모두 버린 더미로. */
+  function shedAttached(table, host) {
+    const attached = (host && host.attached) || [];
+    attached.forEach((item) => attachedPile(table, item).push(item.code));
+    if (attached.length) {
+      moveLog(table, '「' + nameOf(host.code) + '」에 붙어 있던 카드 ' + attached.length + '장도 버렸어요.', attached[0].code);
+    }
+    if (host) {
+      host.attached = [];
+    }
+  }
+
   /* 장소에 부착한 카드 한 장을 조사자의 플레이 영역(zone 'play') · 위협 영역('threat')으로 가져온다(리타 챈들러 · 먼로 경사처럼 장소에 놓였다가 조사자가 맡는 이야기 자산). */
   function takeAttached(table, seat, place, index, zone = 'play') {
     const [item] = (place.attach || []).splice(index, 1);
@@ -2854,6 +2955,7 @@ MKH.tablestate = (function () {
       return;
     }
     rememberSpot(table, enemy);
+    shedAttached(table, enemy);
     table.enemies = table.enemies.filter((item) => item !== enemy);
     table.enc.discard.push(enemy.code);
     const shownAt = shownList(table).findIndex((item) => !item.held && item.code === enemy.code);
@@ -2879,6 +2981,7 @@ MKH.tablestate = (function () {
     const index = table.enemies.findIndex((enemy) => enemy.uid === uid);
     const [enemy] = table.enemies.splice(index, 1);
     rememberSpot(table, enemy);
+    shedAttached(table, enemy);
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
     (card.victory ? table.victory : table.enc.discard).push(enemy.code);
     log(table, '「' + card.name + '」을(를) 쓰러뜨렸어요.' + (card.victory ? ' 승점 ' + card.victory + '.' : ''));
@@ -3732,6 +3835,11 @@ MKH.tablestate = (function () {
     moveSeat,
     enemyHealth,
     defeatEnemy,
+    attachCandidates,
+    playAttached,
+    shownToCard,
+    detachCard,
+    cardHost,
     isPermanent,
     discardEnemy,
     shownToDiscard,
