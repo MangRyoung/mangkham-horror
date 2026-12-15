@@ -2844,7 +2844,7 @@ input.title {
   border-radius: 10px;
 }
 .weakoffer .opgrid {
-  max-width: 420px;
+  max-width: 520px;
   margin: 8px 0;
 }
 .weakbar button + button {
@@ -2977,8 +2977,15 @@ h3.dgroup .sp {
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 10px;
   font-size: 12px;
   text-align: center;
+}
+/* 오른쪽에서 읽고 있는 약점(12-15 16:37). */
+.weakpick.on {
+  border-color: var(--gold, #d9b86a);
 }
 /* 카드 넣기 창 왼쪽 거르는 칸 (js/sheet.js poolSideHtml, 12-14 망령 「분류가 자산 이벤트 능력이면 너무 포괄적」) */
 .pside {

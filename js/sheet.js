@@ -158,17 +158,19 @@ MKH.sheet = (function () {
     return offer;
   }
 
+  /* 12-15 16:37 망령 「누르면 바로 덱에 추가되던데 … 이미지가 작아서 모르는 약점은 확인을 못 하니까 눌러서 오른쪽으로 확인할 수 있게 하고 그 다음에 버튼 한 번 더 눌러서 고르게」:
+     카드를 누르면 오른쪽(누른 카드 글 칸 — data-code)에서 읽고, 카드 밑 「이 약점으로」를 눌러야 덱에 들어간다. */
   function weaknessOfferHtml() {
     const tiles = view.weakOffer.map(
       (code) =>
-        '<div class="weakpick">' +
-        MKH.sheetview.tileHtml(MKH.data.card(code), 1).replace('data-opcode=', 'data-weakchoose=') +
+        `<div class="weakpick${view.peek === code ? ' on' : ''}" data-weak="${escape(code)}">` +
+        MKH.sheetview.tileHtml(MKH.data.card(code), 1).replace('data-opcode=', 'data-code=') +
         '<small>' +
         escape(MKH.data.card(code).name) +
-        '</small></div>',
+        `</small><button class="mini" data-weakchoose="${escape(code)}">이 약점으로</button></div>`,
     );
     return (
-      '<div class="weakoffer"><span>셋 가운데 하나를 누르면 덱에 들어가요.</span><div class="opgrid">' +
+      '<div class="weakoffer"><span>카드를 누르면 오른쪽에서 글을 읽어요. 고를 약점 밑의 「이 약점으로」를 누르면 덱에 들어가요.</span><div class="opgrid">' +
       tiles.join('') +
       '</div><button class="ghost mini" data-weakcancel="1">그만두기</button></div>'
     );
@@ -1013,6 +1015,13 @@ MKH.sheet = (function () {
       view.peek = view.peek === data.code ? '' : data.code;
       const peek = MKH.dom.byId(view.poolOpen ? 'sheetPeek' : 'deckPeek');
       peek.innerHTML = view.peek ? MKH.cardview.render(MKH.data.card(view.peek)) : '<p class="hint">카드를 누르면 여기에서 글로 읽어요.</p>';
+      root()
+        .querySelectorAll('.weakpick')
+        .forEach((tile) => tile.classList.toggle('on', tile.dataset.weak === view.peek));
+      /* 좁은 화면은 글 칸이 아래에 있어 보이지 않을 수 있다 — 약점 고르기에서 누른 것이면 그리로 데려간다. */
+      if (view.peek && view.weakOffer.includes(view.peek) && peek.getBoundingClientRect().top > window.innerHeight) {
+        peek.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
       return;
     } else {
       return;
