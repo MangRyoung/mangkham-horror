@@ -142,13 +142,39 @@ MKH.table = (function () {
       return;
     }
     const fresh = after.log.slice(0, Math.max(0, (after.logN || 0) - (before.logN || 0)));
-    const said = (fresh[fresh.length - 1] || '기록 없는 조작').split(' · ').slice(1).join(' · ') || fresh[fresh.length - 1] || '기록 없는 조작';
-    /* at = 이 조작이 남긴 기록 줄의 번호(logN) — 기록 창이 그 줄에 「여기까지 되돌리기」를 단다. */
-    history.push({ label: redoing || said, steps, at: after.logN || 0 });
+    const said = fresh.length ? fresh[fresh.length - 1].split(' · ').slice(1).join(' · ') || fresh[fresh.length - 1] : quietLabel(steps, after);
+    /* at = 이 조작 뒤의 기록 줄 번호(logN), logged = 이 조작이 기록 줄을 남겼나 — 남겼으면 기록 창이 그 줄에 「여기까지 되돌리기」를 단다. */
+    history.push({ label: redoing || said, steps, at: after.logN || 0, logged: fresh.length > 0 });
     history.splice(0, Math.max(0, history.length - HISTORY_MAX));
     if (!redoing) {
       redoStack.length = 0;
     }
+  }
+
+  /* 기록 줄을 안 남기는 조작(자원 · 단서 − + 같은 수치)의 이름: 바뀐 칸에서 「브라니티 게일 단서 2 → 3」. 표에 없는 칸만이면 「탁자 칸 고침」. */
+  const FIELD_WORDS = {
+    resources: '자원',
+    clues: '단서',
+    damage: '피해',
+    horror: '공포',
+    actions: '행동',
+    doom: '파멸',
+    hand: '손',
+    deck: '덱',
+    discard: '버린 더미',
+    play: '플레이 영역',
+    threat: '위협 영역',
+  };
+
+  function quietLabel(steps, after) {
+    const words = steps
+      .filter(({ path }) => FIELD_WORDS[path[path.length - 1]])
+      .map(({ path, was, now }) => {
+        const seat = path[0] === 'seats' && after.seats[path[1]];
+        const field = (seat ? seat.name + ' ' : '') + FIELD_WORDS[path[path.length - 1]];
+        return typeof now === 'number' ? `${field} ${was || 0} → ${now}` : field;
+      });
+    return words.length ? words.join(' · ') : '탁자 칸 고침';
   }
 
   function undoLabel() {
@@ -228,7 +254,11 @@ MKH.table = (function () {
 
   /* 기록 창이 그릴 때 묻는 것: 되돌릴 · 다시 할 조작의 글과, 되돌릴 수 있는 조작의 기록 줄 번호들. */
   function logBook() {
-    return { undo: undoLabel(), redo: redoStack.length ? redoStack[redoStack.length - 1].label : '', ats: history.map((entry) => entry.at) };
+    return {
+      undo: undoLabel(),
+      redo: redoStack.length ? redoStack[redoStack.length - 1].label : '',
+      ats: history.filter((entry) => entry.logged).map((entry) => entry.at),
+    };
   }
 
   function stampWrite(before, after) {
