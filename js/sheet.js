@@ -161,6 +161,17 @@ MKH.sheet = (function () {
     );
   }
 
+  /* 12-15 (망령 님이 시험 캠페인에서 조사자를 바꾼 시트가 「데이지 워커」 이름에 로랜드 뱅크스로 남아 있었다): 조사자를 바꿀 때 시트 이름이 앞 조사자의 이름 그대로면
+     이름도 비운다 — 새 조사자를 고르면 그 이름이 들어간다. 손으로 지은 이름은 그대로 둔다. */
+  function repick(sheet) {
+    const old = investigatorOf(sheet);
+    if (old && sheet.name === old.name) {
+      sheet.name = '';
+    }
+    sheet.investigator = '';
+    MKH.store.put('sheets', sheet);
+  }
+
   /* 조사자를 정하면 필수 카드(전용 카드 · 전용 약점)를 덱에 미리 넣는다. */
   function choose(sheet, code) {
     const investigator = MKH.data.card(code);
@@ -921,8 +932,7 @@ MKH.sheet = (function () {
     } else if (data.choose) {
       choose(sheet, data.choose);
     } else if (data.repick) {
-      sheet.investigator = '';
-      MKH.store.put('sheets', sheet);
+      repick(sheet);
     } else if (data.dropsheet) {
       MKH.store.remove('sheets', sheet.id);
       view.id = '';

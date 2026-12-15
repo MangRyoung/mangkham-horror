@@ -136,19 +136,36 @@ MKH.store = (function () {
     return made && notes().put('pcp', sheet.id, {}, 'pl:' + sheet.id);
   }
 
+  /* 12-15 망령 「조사자를 바꾸니까 덱이 사라지는 게 아니라 그 상태로 증식 … 파티에 없는 조사자가 잔뜩」: 「시트 지우기」가 시트 칸만 비우고 자리는 남겨서,
+     지운 시트가 빈 시트로 되살아나고 「새 시트」를 누를 때마다 자리가 쌓였다. 아컴호러 방에서는 자리 = 조사자 시트이므로 자리 문서(pc · pcp)째 지운다
+     (세션 노트의 「실행 취소」 알림 · 휴지통으로 되살릴 수 있다). PL 이 제 자리를 지웠으면 그 자리에서 일어난다. */
+  async function removeSeat(seatId) {
+    const gone = await notes().del('pc', seatId);
+    if (gone === false) {
+      return false;
+    }
+    await notes().del('pcp', seatId);
+    if (notes().toastUndo) {
+      notes().toastUndo('시트(자리)를 지웠어요');
+    }
+    if (!notes().gm() && account() && account().leftSeat) {
+      await account().leftSeat();
+    }
+    return true;
+  }
+
   function writeSheet(job) {
     if (!notes().data('pc', job.id)) {
       return job.doc ? createSeat(job.doc) : true;
     }
+    if (!job.doc) {
+      return removeSeat(job.id);
+    }
     return patchSeat(job.id, (pc) => {
-      if (job.doc) {
-        pc.mkh = job.doc;
-        pc.name = job.doc.name || pc.name;
-        /* 12-09: 초상을 바꿔도 자리 그림이 옛 그림으로 남았다 — 시트에 초상이 있으면 자리 그림도 그것으로 맞춘다. */
-        pc.image = job.doc.portrait || pc.image || '';
-      } else {
-        delete pc.mkh;
-      }
+      pc.mkh = job.doc;
+      pc.name = job.doc.name || pc.name;
+      /* 12-09: 초상을 바꿔도 자리 그림이 옛 그림으로 남았다 — 시트에 초상이 있으면 자리 그림도 그것으로 맞춘다. */
+      pc.image = job.doc.portrait || pc.image || '';
     });
   }
 
