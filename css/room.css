@@ -3767,7 +3767,7 @@ img.gi {
   }
   /* ── 가운데: 맵 ── */
   .rboard .felt {
-    max-height: max(300px, calc(100vh - 424px));
+    max-height: max(300px, calc(100vh - 440px));
     overflow: auto;
   }
   /* ── 조사자 현황: 한 줄 띠(혼자면 숨긴다 — 보드 칸에 다 있다) ── */
@@ -3937,10 +3937,13 @@ img.gi {
   /* 카드 아래 조작(소진 · 토큰 − 수 +)은 늘 보인다 — 15:04 망령 「커서 올렸을 때 카드 확대 되는거랑 겹쳐서 제대로 쓸 수가 없음」(올려야 뜨던 조작 띠가
      카드 크게 보기에 덮였다). 카드 폭 안에서 두 줄로 접고 이름표(탄약 · 단서 …)만 뺀다. */
   .rmat .cardctl {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: center;
     width: var(--cw);
-    gap: 2px;
+    gap: 1px;
+  }
+  .rmat .cardctl .numin {
+    width: 18px;
   }
   .rmat .cardctl .uselabel {
     display: none;
@@ -4056,9 +4059,11 @@ img.gi {
   margin-top: 6px;
 }
 
+/* 탁자의 기본 단추 규칙(금색 바탕 · 짙은 글자 — :not 이 길어 세다)이 능력치 숫자를 짙게 칠해 안 보였다 — 글자색은 칸을 따른다. */
 .skillgo {
   display: contents;
-  color: inherit;
+  color: inherit !important;
+  font-weight: inherit !important;
   cursor: pointer;
 }
 .skill:has(.skillgo) {
