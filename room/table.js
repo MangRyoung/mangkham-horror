@@ -515,6 +515,7 @@ MKH.table = (function () {
     const mat = root().querySelector('.rmat');
     if (mat) {
       mat.classList.toggle('moods', ui.moods);
+      mat.classList.toggle('showempty', emptySlotsShown());
     }
     placeHand();
     refit(current);
@@ -1262,6 +1263,27 @@ MKH.table = (function () {
     });
   }
 
+  /* 12-15 16:35 망령 「빈 슬롯은 보드에서 숨김처리 해놓고 굳이 보고 싶으면 … 체크」: 빈 슬롯 칸을 보일지 이 브라우저에 기억한다(기본은 숨김). */
+  const EMPTY_SLOTS_KEY = 'mkh.room.emptySlots';
+
+  function emptySlotsShown() {
+    try {
+      return localStorage.getItem(EMPTY_SLOTS_KEY) === '1';
+    } catch (error) {
+      return Boolean(ui.emptySlots);
+    }
+  }
+
+  function toggleEmptySlots() {
+    ui.emptySlots = !emptySlotsShown();
+    try {
+      localStorage.setItem(EMPTY_SLOTS_KEY, ui.emptySlots ? '1' : '0');
+    } catch (error) {
+      /* 기억하지 못하면 이 화면에서만. */
+    }
+    show();
+  }
+
   /* 12-15 15:17 망령 「혼돈 주머니는 접어둘 수 있게」: 주머니 칸을 접었는지 이 브라우저에 기억한다(방에 쓰지 않는다 — 사람마다 다르게). */
   const BAG_FOLD_KEY = 'mkh.room.bagFold';
 
@@ -1998,6 +2020,7 @@ MKH.table = (function () {
       ui.bagOpen = !ui.bagOpen;
       show();
     },
+    emptySlotsToggle: toggleEmptySlots,
     bagCollapse: () => {
       rememberBagFold(!bagFolded());
       show();

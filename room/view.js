@@ -1127,7 +1127,7 @@ MKH.tableview = (function () {
     const shown = SLOTS.filter(([name, , always]) => always || boxes.get(name).length || rules().slotBonus(seat, name) > 0).map(([name, base]) =>
       slotBoxHtml(name, limitOf(name, base), boxes.get(name), used.get(name) || 0, canAct, seat.id),
     );
-    return `<div class="playarea">${shown.join('')}${lead}${slotBoxHtml(NO_SLOT, 0, boxes.get(NO_SLOT), 0, canAct, seat.id)}</div>`;
+    return `<div class="playarea" data-drop="play">${shown.join('')}${lead}${slotBoxHtml(NO_SLOT, 0, boxes.get(NO_SLOT), 0, canAct, seat.id)}</div>`;
   }
 
   function threatHtml(seat, canAct) {
@@ -1247,7 +1247,9 @@ MKH.tableview = (function () {
       `<button class="oncemark${once}" data-do="seatOnce" title="라운드 1회 능력 — 썼으면 눌러 두세요. 정비 단계에서 풀려요" aria-pressed="${Boolean(seat.once)}">` +
       `${seat.once ? '✓ ' : ''}라운드 1회</button>` +
       (seat.counters || []).map(counterChip).join('') +
-      '<button class="ctl ctradd" data-do="seatCounterAdd" title="이름을 붙여 쓰는 카운터를 더해요">+ 카운터</button></div>'
+      '<button class="ctl ctradd" data-do="seatCounterAdd" title="이름을 붙여 쓰는 카운터를 더해요">+ 카운터</button>' +
+      /* 12-15 16:35 망령 「착용 중인게 없어서 빈 슬롯은 보드에서 숨김처리 해놓고 굳이 보고 싶으면 저기다가 볼 수 있는 체크」: 빈 슬롯 칸 보이기(이 브라우저에 기억 — table.js emptySlotsShown). */
+      '<button class="ctl slotshow" data-do="emptySlotsToggle" title="카드가 없는 슬롯 칸도 보여요"><i></i>빈 슬롯 보기</button></div>'
     );
   }
 
