@@ -4122,9 +4122,14 @@ img.gi {
     top: 0;
     height: calc(100vh - 72px);
     overflow-y: auto;
+    scrollbar-width: none;
     flex-direction: column;
     gap: 4px;
     margin-right: 0;
+  }
+  /* 16:25 망령 「이거 미묘한 스크롤바 없애고」: 띠의 스크롤 막대는 숨긴다 — 높이가 모자라면 조우 덱 칸(공개한 카드 자리)이 먼저 줄어든다(아래 flex). */
+  #roomTable > .rtop::-webkit-scrollbar {
+    display: none;
   }
   .rtop .threads {
     grid-template-columns: minmax(0, 1fr);
@@ -4193,7 +4198,8 @@ img.gi {
     display: block;
   }
   .rtop .rbar {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
+    min-height: 0;
     flex-direction: column;
     flex-wrap: nowrap;
     gap: 6px;
@@ -4201,13 +4207,15 @@ img.gi {
   /* 조우 덱 칸(15:18 망령 「왼쪽 아래 공간을 조우덱칸으로」 · 「4명 정도는 뽑아도」): 띠 아래 남은 높이를 채운다.
      위 줄 = 더미들(작게), 아래 = 공개한 카드 한 줄에 넷(다섯째부터 다음 줄) · 뽑은 사람 스탠디는 카드 밑. */
   .rtop .bpanel.enc {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
+    min-height: 0;
     gap: 4px;
     padding: 6px 8px;
   }
   .rtop .encmain {
     --cw: 66px;
-    flex: 1 0 auto;
+    flex: 1 1 auto;
+    min-height: 0;
     align-content: flex-start;
     gap: 6px;
   }
@@ -4219,7 +4227,7 @@ img.gi {
     align-content: start;
     justify-items: center;
     gap: 6px;
-    min-height: 118px;
+    min-height: 0;
     padding: 6px;
     overflow: visible;
   }
