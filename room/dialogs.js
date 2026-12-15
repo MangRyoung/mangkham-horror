@@ -168,7 +168,7 @@ MKH.roomdialogs = (function () {
     const marks = book();
     const undo = marks.undo
       ? `<button data-do="undoLast" title="Ctrl + Z">↶ 되돌리기 <small>${escape(marks.undo)}</small></button>`
-      : '<button disabled>↶ 되돌릴 조작 없음</button>';
+      : '<button class="ghost" disabled>↶ 되돌릴 조작 없음</button>';
     const redo = marks.redo
       ? `<button class="ghost" data-do="redoLast" title="Ctrl + Y">↷ 되돌리기 취소 <small>${escape(marks.redo)}</small></button>`
       : '<button class="ghost" disabled>↷ 취소할 되돌리기 없음</button>';

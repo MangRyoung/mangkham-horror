@@ -1222,7 +1222,7 @@ MKH.tablestate = (function () {
   }
 
   function refusePermanent(table, code) {
-    noteLog(table, '「' + nameOf(code) + '」은(는) 영구 카드라 플레이 영역을 떠나지 않아요.');
+    noteLog(table, '「' + nameOf(code) + '」은(는) 영구 카드라 놓인 자리를 떠나지 않아요.');
   }
 
   function leaveZone(table, seat, zone, uid, toHand) {
