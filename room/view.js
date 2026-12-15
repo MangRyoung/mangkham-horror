@@ -207,15 +207,15 @@ MKH.tableview = (function () {
     const clear = cards.length
       ? '<button class="ghost mini" data-do="shownClear" title="공개한 줄을 비워요 — 줄에 놓인 카드는 버린 더미로(적 · 장소는 이미 판 · 따로 둔 카드에 있어요)">치우기</button>'
       : '';
-    /* 12-15 14:48 망령 「조우덱을 좀 비중 있게, 따로 둔거랑 승점더미랑 같이」: 덱 · 버린 더미 · 시나리오 더미 · 따로 둔 카드 · 승점 더미를 한 줄에.
-       15:18 「왼쪽 아래 공간을 조우덱칸으로」 · 「인원수 4명 정도는 뽑아도 ui가 어색하지 않도록」 · 「여러개를 뽑으면 세로로 늘어나서 가독성이 쓰레기」:
-       공개한 카드는 그 아래 따로 한 칸 — 넓은 화면(왼쪽 띠)에서는 한 줄에 넷(css .rtop .shownrow). */
+    /* 12-15 15:18 망령 「왼쪽 아래 공간을 조우덱칸으로」 · 「인원수 4명 정도는 뽑아도 ui가 어색하지 않도록」 · 「여러개를 뽑으면 세로로 늘어나서 가독성이 쓰레기」:
+       위 = 조우 덱 · 버린 더미(크게), 가운데 = 공개한 카드(넓은 화면에서는 한 줄에 넷 — css .rtop .shownrow),
+       15:31 「중요한건 조우덱이고 더미, 따로 둔 카드, 승점더미는 아래쪽에」: 맨 아래 = 시나리오 더미 · 따로 둔 카드 · 승점 더미(작게). */
     return (
       `<div class="bpanel enc"><div class="bhead"><b>조우 덱</b><span class="bar">${clear}<button class="ghost mini" data-do="encounterMenu">섞기 · 더 보기</button></span></div>` +
-      `<div class="encpiles"><div class="encdeckbox" data-drop="encdeck" title="누르면 1장 공개 · 공개한 카드를 끌어 놓으면 조우 덱 맨 위로">${backHtml('조우 덱', table.enc.deck.length, 'encounterDraw')}</div>` +
+      `<div class="encmain"><div class="encdeckbox" data-drop="encdeck" title="누르면 1장 공개 · 공개한 카드를 끌어 놓으면 조우 덱 맨 위로">${backHtml('조우 덱', table.enc.deck.length, 'encounterDraw')}</div>` +
       `<div class="encdiscard" data-drop="encdiscard" title="조우 버린 더미 — 공개한 카드 · 판의 적을 끌어 놓으면 버린 더미로">${discard}</div>` +
-      `${pilesHtml(table)}${sidePilesHtml(table)}</div>` +
-      `<div class="shownrow" data-drag="shown">${cards.join('') || '<span class="hint">공개한 조우 카드가 여기 놓여요.</span>'}</div></div>`
+      `<div class="shownrow" data-drag="shown">${cards.join('') || '<span class="hint">공개한 조우 카드가 여기 놓여요.</span>'}</div></div>` +
+      `<div class="encside">${pilesHtml(table)}${sidePilesHtml(table)}</div></div>`
     );
   }
 
@@ -276,14 +276,16 @@ MKH.tableview = (function () {
     const drawn = table.drawn.length
       ? `<div class="drawnline"><small>뽑은 토큰</small>${table.drawn.map(drawnBackChip).join('')}<button class="ghost mini" data-do="tokenReturn">모두 돌려놓기</button></div>`
       : '';
-    const fold = `<button class="ghost mini bagcollapse" data-do="bagCollapse" title="${folded ? '주머니 칸 펴기' : '주머니 칸 접기'}">${folded ? '펴기 ▾' : '접기 ▴'}</button>`;
+    /* 15:30 「접기를 오른쪽 위로」: 접기 · 펴기는 머리 줄 오른쪽 끝, 확률표 · 주머니 고치기는 그 아래 줄. */
+    const head =
+      `<div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b>` +
+      `<button class="ghost mini bagcollapse" data-do="bagCollapse" title="${folded ? '주머니 칸 펴기' : '주머니 칸 접기'}">${folded ? '▾' : '▴'}</button></div>`;
     if (folded) {
-      return `<div class="bpanel bag folded"><div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b><span class="bar">${fold}</span></div></div>`;
+      return `<div class="bpanel bag folded">${head}</div>`;
     }
     return (
-      `<div class="bpanel bag"><div class="bhead"><b>혼돈 주머니 <i>${table.bag.length}</i></b>` +
-      `<span class="bar"><button class="ghost mini" data-do="bagFold">${open ? '확률표 접기' : '확률표'}</button>` +
-      `<button class="ghost mini" data-do="bagMenu">주머니 고치기</button>${fold}</span></div>` +
+      `<div class="bpanel bag">${head}<div class="bar bagbar"><button class="ghost mini" data-do="bagFold">${open ? '확률표 접기' : '확률표'}</button>` +
+      '<button class="ghost mini" data-do="bagMenu">주머니 고치기</button></div>' +
       `${open ? oddsHtml(table) : `<div class="bagsum">${bagChipsHtml(table)}</div>`}${drawn}</div>`
     );
   }
@@ -1359,10 +1361,11 @@ MKH.tableview = (function () {
 
   /* 12-10 00:04 망령 「에러 되돌리기 쉽게 자동 처리된 건 로그로 출력시키고(ui 디자인도 꾸며놔) 되돌리기 버튼 첨부하자구」:
      가장 최근에 탁자가 대신 한 일들을 판 위 띠로 보여 주고, 「되돌리기」(그 조작 전으로 — 그 뒤 조작도 함께)와 「확인」(띠 닫기)을 단다. */
+  /* 12-15 15:30 망령 「저 처리 알림 너무 칸 요란해. 압축」: 띠는 한 줄 — 딱지 · 한 일(길면 말줄임, 다 읽기는 마우스를 올려서) · 작은 단추 둘. */
   const AUTO_OFF_HTML =
-    '<section class="rauto off"><div class="rautohead"><b class="autotag">자동 처리 꺼짐</b>' +
-    '<span class="hint">폭로 · 교전 · 사냥꾼 이동 같은 것을 탁자가 대신 하지 않아요. 손으로 처리한 뒤 다시 켜 주세요.</span>' +
-    '<span class="sp"></span><button data-do="autoToggle">자동 처리 다시 켜기</button></div></section>';
+    '<section class="rauto off"><b class="autotag">자동 처리 꺼짐</b>' +
+    '<span class="autotext" title="폭로 · 교전 · 사냥꾼 이동 같은 것을 탁자가 대신 하지 않아요. 손으로 처리한 뒤 다시 켜 주세요.">탁자가 대신 하지 않아요 — 손으로 처리해 주세요.</span>' +
+    '<button class="ghost mini" data-do="autoToggle">다시 켜기</button></section>';
 
   /* 12-10 엑셀시어 2인 시험: 적을 쓰러뜨린 순간 줄(lines) 없는 되돌리기 자료로 그리다 탁자 전체가 멈췄다(방 상태가 조각으로 들어오는 사이) — 줄이 없으면 띠를 그리지 않는다. */
   function autoHtml(table) {
@@ -1370,12 +1373,13 @@ MKH.tableview = (function () {
     if (!undo || !Array.isArray(undo.lines)) {
       return table.autoOff ? AUTO_OFF_HTML : '';
     }
-    const rows = undo.lines.map((line) => `<li>${escape(line)}</li>`).join('');
-    const later = undo.steps ? `<span class="hint">되돌리면 그 뒤에 한 조작 ${undo.steps}번도 함께 되돌아가요.</span>` : '';
+    const text = undo.lines.join(' · ');
+    const later = undo.steps
+      ? `<small class="autolater" title="되돌리면 그 뒤에 한 조작 ${undo.steps}번도 함께 되돌아가요.">뒤 조작 ${undo.steps}번 함께</small>`
+      : '';
     return (
-      '<section class="rauto"><div class="rautohead"><b class="autotag">자동 처리</b><span class="hint">탁자가 규칙대로 대신 한 일이에요. 틀렸으면 되돌려 주세요.</span>' +
-      '<span class="sp"></span><button data-do="undoAuto">되돌리기</button><button class="ghost mini" data-do="undoDismiss">확인</button></div>' +
-      `<ul>${rows}</ul>${later}</section>`
+      `<section class="rauto"><b class="autotag" title="탁자가 규칙대로 대신 한 일이에요. 틀렸으면 되돌려 주세요.">자동 처리</b><span class="autotext" title="${escape(text)}">${escape(text)}</span>` +
+      `${later}<button class="ghost mini" data-do="undoAuto">되돌리기</button><button class="ghost mini" data-do="undoDismiss">확인</button></section>`
     );
   }
 

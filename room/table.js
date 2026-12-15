@@ -147,6 +147,15 @@ MKH.table = (function () {
     return history.length ? history[history.length - 1].label : '';
   }
 
+  /* 15:30 판정 창 시험: 방을 한 바퀴 돈 탁자는 칸의 차례가 바뀌어 와서({ kind, skill … } → { mod, kind … }) 판정을 연 조작이 되돌려지지 않았다 — 열쇠를 줄 세워 견준다. */
+  function sortedJson(value) {
+    return JSON.stringify(value, (key, item) =>
+      item && typeof item === 'object' && !Array.isArray(item)
+        ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+        : item,
+    );
+  }
+
   function undoLast() {
     const entry = history.pop();
     if (!entry) {
@@ -154,7 +163,7 @@ MKH.table = (function () {
       return;
     }
     const current = table();
-    const same = (step) => JSON.stringify(valueAt(current, step.path)) === JSON.stringify(step.now);
+    const same = (step) => sortedJson(valueAt(current, step.path)) === sortedJson(step.now);
     if (!current || !entry.steps.every(same)) {
       history.length = 0;
       MKH.app.status('그 뒤에 탁자의 같은 칸이 바뀌어서 「' + entry.label + '」은(는) 되돌릴 수 없어요. 손으로 고쳐 주세요.');

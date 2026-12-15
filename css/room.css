@@ -490,32 +490,52 @@ img.gi {
   font-weight: 700;
   box-shadow: 0 0 10px rgba(217, 184, 106, 0.45);
 }
-/* 조우 덱 칸(12-15 15:18): 위 줄 = 덱 · 버린 더미 · 시나리오 더미 · 따로 둔 카드 · 승점 더미, 아래 = 공개한 카드. */
-.encpiles {
-  --cw: 60px;
+/* 조우 덱 칸(12-15 15:31): 위 = 조우 덱 · 버린 더미 · 공개한 카드(좁은 화면은 한 줄, 넓은 화면은 공개한 카드가 아래 줄로), 맨 아래 = 시나리오 더미 · 따로 둔 카드 · 승점 더미(작게). */
+.encmain {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
 }
-.encpiles .phasepiles,
-.encpiles .sidepiles {
+.bpanel.enc .shownrow {
+  flex: 1 1 200px;
+  min-height: calc(var(--cw) * 1.4 + 30px);
+  padding: 6px;
+}
+.encside {
+  --cw: 54px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.encside .phasepiles,
+.encside .sidepiles {
   margin: 0;
   padding: 0;
   border: 0;
 }
-.bpanel.enc .shownrow {
-  flex: none;
-  min-height: calc(var(--cw) * 1.4 + 30px);
-  padding: 6px;
+.encside .sidepiles,
+.encside .phasepiles .piles {
+  --cw: inherit;
+  gap: inherit;
+}
+.encside .phasepiles > small {
+  display: none;
 }
 /* 접은 혼돈 주머니(12-15 15:17 망령 「혼돈 주머니는 접어둘 수 있게」): 머리 한 줄만. */
 .bpanel.bag.folded {
   gap: 0;
   padding: 6px 10px;
 }
-.bpanel.bag.folded .bhead {
-  flex-wrap: nowrap;
+.bag .bagcollapse {
+  padding: 0 8px;
+}
+.bagbar {
+  display: flex;
+  gap: 4px;
 }
 .piles {
   display: flex;
@@ -2935,27 +2955,33 @@ img.gi {
 
 /* 12-10 00:04 자동 처리 띠 · 기록의 자동 줄: 판정 띠(금색)와 구별되는 푸른 띠 */
 .rauto {
-  margin: 8px 0;
-  padding: 10px 14px;
-  background: linear-gradient(180deg, #1c2733, #151c25);
-  border: 1px solid #5d8fc2;
-  border-left: 5px solid #5d8fc2;
-  border-radius: 12px;
-  box-shadow: 0 0 14px rgba(93, 143, 194, 0.18);
-}
-.rautohead {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 8px;
+  min-width: 0;
+  margin: 4px 0;
+  padding: 3px 8px;
+  background: linear-gradient(180deg, #1c2733, #151c25);
+  border: 1px solid rgba(93, 143, 194, 0.6);
+  border-left: 3px solid #5d8fc2;
+  border-radius: 9px;
 }
-.rauto ul {
-  margin: 8px 0 2px;
-  padding-left: 1.2em;
-  line-height: 1.6;
+.autotext {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.rauto li::marker {
-  color: #8fb8e0;
+.autolater {
+  flex: none;
+  color: var(--sub);
+  font-size: 11px;
+}
+.rauto .autotag,
+.rauto button {
+  flex: none;
 }
 .autotag {
   display: inline-block;
@@ -2979,7 +3005,6 @@ img.gi {
 .rauto.off {
   border-color: #8a8f98;
   border-left-color: #8a8f98;
-  box-shadow: none;
 }
 .rauto.off .autotag {
   background: rgba(138, 143, 152, 0.2);
@@ -3089,7 +3114,7 @@ img.gi {
 }
 .roomdialog .testtile {
   display: flex;
-  flex: 1 1 280px;
+  flex: 1 1 220px;
   align-items: flex-start;
   gap: 10px;
   max-width: 100%;
@@ -3101,9 +3126,9 @@ img.gi {
   cursor: pointer;
 }
 .testart {
-  --cw: 92px;
+  --cw: 80px;
   flex: none;
-  width: 92px;
+  width: 80px;
 }
 .testinfo {
   display: flex;
@@ -3908,27 +3933,26 @@ img.gi {
     flex: 1 0 auto;
     gap: 6px;
   }
-  .rtop .encpiles {
-    --cw: 46px;
+  .rtop .encmain {
+    --cw: 64px;
+    flex: 1 0 auto;
+    align-content: flex-start;
     gap: 6px;
   }
-  .rtop .encpiles .sidepiles,
-  .rtop .encpiles .phasepiles .piles {
-    --cw: inherit;
-    gap: inherit;
-  }
-  .rtop .encpiles .phasepiles > small {
-    display: none;
+  .rtop .encside {
+    --cw: 38px;
+    gap: 6px;
+    padding-top: 4px;
   }
   .rtop .bpanel.enc .shownrow {
     --cw: 60px;
-    flex: 1 0 auto;
+    flex: 1 1 100%;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-content: start;
     justify-items: center;
     gap: 8px 6px;
-    min-height: 140px;
+    min-height: 122px;
     padding: 6px;
     overflow: visible;
   }
@@ -3945,7 +3969,6 @@ img.gi {
     padding: 8px;
   }
   .rboard .bcorner .bpanel.bag .bhead {
-    flex-wrap: wrap;
     gap: 4px;
   }
   /* ── 가운데: 맵 ── */
