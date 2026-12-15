@@ -26,7 +26,6 @@ MKH.tablepeek = (function () {
      잘라 내는 칸(웹툴의 굴러가는 칸 등)의 안쪽을 기준으로 하고, 그 높이에 안 들어가면 크게 보기를 그만큼 줄인다. */
   function place(card) {
     const rect = card.getBoundingClientRect();
-    const frame = box.parentNode.getBoundingClientRect();
     const area = visibleArea();
     const wide = box.classList.contains('wide');
     const cw = Math.max(120, Math.min(MAX_WIDTH, (area.bottom - area.top - 2 * EDGE) / (wide ? 1 : TALL)));
@@ -39,28 +38,14 @@ MKH.tablepeek = (function () {
     const fitsLeft = rect.left - GAP - width >= area.left + EDGE;
     const left = fitsRight ? rect.right + GAP : fitsLeft ? rect.left - GAP - width : Math.max(area.left + EDGE, area.right - EDGE - width);
     const top = Math.min(Math.max(area.top + EDGE, rect.top + rect.height / 2 - height / 2), area.bottom - height - EDGE);
-    box.style.left = left - frame.left + 'px';
-    box.style.top = top - frame.top + 'px';
+    box.style.left = left + 'px';
+    box.style.top = top + 'px';
   }
 
-  /* 크게 보기가 실제로 보이는 칸: 화면과, 크게 보기 위쪽에서 넘친 것을 잘라 내는 칸들(shadow root 밖 웹툴 칸까지)의 겹친 자리. */
+  /* 12-15 망령 「커서 올리면 이미지가 채팅창 뒤로 가는데?」: 손 줄이 채팅 칸으로 가면서 크게 보기가 탁자 칸(웹툴의 굴러가는 칸) 밖에 떠야 한다 —
+     묶음을 통째로 뒤집지 않게 되어(embed.js followTheme) 「화면에 고정」 자리가 화면 기준이 됐으므로, 크게 보기를 화면에 고정하고 화면 전체를 쓴다. */
   function visibleArea() {
-    const area = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
-    let node = box.parentNode;
-    while (node) {
-      if (node.nodeType === 1) {
-        const style = getComputedStyle(node);
-        if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
-          const rect = node.getBoundingClientRect();
-          area.left = Math.max(area.left, rect.left);
-          area.top = Math.max(area.top, rect.top);
-          area.right = Math.min(area.right, rect.right);
-          area.bottom = Math.min(area.bottom, rect.bottom);
-        }
-      }
-      node = node.nodeType === 11 ? node.host : node.parentNode;
-    }
-    return area;
+    return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
   }
 
   function show(card) {

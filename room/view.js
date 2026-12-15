@@ -175,12 +175,13 @@ MKH.tableview = (function () {
       index === table.phase ? `<span class="step on" data-fx="phase:${table.round}:${index}">${name}</span>` : `<span class="step">${name}</span>`;
     const steps = rules().PHASES.map(stepHtml);
     const helpers = PHASE_HELPERS[table.phase].map(([action, label]) => `<button class="mini" data-do="${action}">${label}</button>`);
+    /* 12-15 14:48 망령 「라운드 단계는 맵 위쪽에 한 줄로 세우고」: 라운드 · 단계 · 다음 단계 · 탁자 단추들을 맵 위 한 줄 띠로(좁은 화면에서는 접힌다).
+       시나리오 더미 · 따로 둔 카드 · 승점 더미는 조우 덱 칸으로 옮겼다(encounterHtml). */
     return (
-      `<div class="bpanel phase"><div class="bhead"><b>${escape(table.name)}</b><button class="ghost mini" data-do="tableMenu">탁자 메뉴</button></div>` +
-      `<div class="phaseline"><span class="round"><small>라운드</small><b>${table.round}</b></span><div class="steps">${steps.join('')}</div></div>` +
-      `<div class="bar">${helpers.join('')}<button data-do="nextPhase">다음 단계</button></div>` +
-      pilesHtml(table) +
-      `<div class="phasemore">${sidePilesHtml(table)}<div class="phasebtns">${menuButtonsHtml()}</div></div></div>`
+      `<section class="rphase"><b class="phname">${escape(table.name)}</b>` +
+      `<span class="round"><small>라운드</small><b>${table.round}</b></span><div class="steps">${steps.join('')}</div>` +
+      `${helpers.join('')}<button data-do="nextPhase">다음 단계</button><span class="sp"></span>` +
+      `<div class="phasebtns">${menuButtonsHtml()}<button class="ghost mini" data-do="tableMenu">탁자 메뉴</button></div></section>`
     );
   }
 
@@ -211,7 +212,8 @@ MKH.tableview = (function () {
       `<div class="encdeckbox" data-drop="encdeck" title="누르면 1장 공개 · 공개한 카드를 끌어 놓으면 조우 덱 맨 위로">${backHtml('조우 덱', table.enc.deck.length, 'encounterDraw')}</div>` +
       `<div class="shownrow" data-drag="shown">${cards.join('') || '<span class="hint">공개한 카드가 없어요.</span>'}</div>` +
       `<div class="encdiscard" data-drop="encdiscard" title="조우 버린 더미 — 공개한 카드를 끌어 놓으면 줄에서 치워요">${discard}</div>` +
-      '</div></div>'
+      /* 12-15 14:48 망령 「조우덱을 좀 비중 있게, 따로 둔거랑 승점더미랑 같이」: 시나리오 더미 · 따로 둔 카드 · 승점 더미를 조우 덱 칸 아래 줄에. */
+      `</div><div class="encmore">${pilesHtml(table)}${sidePilesHtml(table)}</div></div>`
     );
   }
 
@@ -338,7 +340,7 @@ MKH.tableview = (function () {
   function topHtml(table, { bagOpen = false } = {}) {
     return (
       `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}${referenceHtml(table)}</div>` +
-      `<div class="rbar">${phaseHtml(table)}${encounterHtml(table)}${countersHtml(table)}${helpersHtml(table)}${bagHtml(table, bagOpen)}</div></section>`
+      `<div class="rbar">${encounterHtml(table)}${countersHtml(table)}${helpersHtml(table)}${bagHtml(table, bagOpen)}</div></section>`
     );
   }
 
@@ -1054,10 +1056,10 @@ MKH.tableview = (function () {
       ? `<span class="skilladj"><button class="ctl" data-do="seatMod" data-id="${key}" data-by="-1" title="${label} −1 (일시 보정)">−</button>` +
         `<button class="ctl" data-do="seatMod" data-id="${key}" data-by="1" title="${label} +1 (일시 보정)">+</button></span>`
       : '';
-    return (
-      `<span class="skill s-${key}${tone}" title="${label}">${skillIcon(key)}<small>${label}</small>` +
-      `<b>${rules().seatStat(seat, key)}${note}</b>${buttons}</span>`
-    );
+    /* 12-15 망령(판정 종류 창 그림) 「이거 꼭 이렇게 떠야 돼?」: 능력치 칸을 누르면 그 능력 판정이 바로 열린다(창 없이) — 「판정」 단추의 창은 그대로 둔다. */
+    const face = `${skillIcon(key)}<small>${label}</small><b>${rules().seatStat(seat, key)}${note}</b>`;
+    const go = canAct ? `<button class="skillgo" data-do="skillTest" data-id="${key}" title="${label} 판정 시작">${face}</button>` : face;
+    return `<span class="skill s-${key}${tone}" title="${label}">${go}${buttons}</span>`;
   }
 
   function skillsHtml(seat, canAct) {
@@ -1336,6 +1338,7 @@ MKH.tableview = (function () {
     trackHtml,
     faceHtml,
     topHtml,
+    phaseHtml,
     boardHtml,
     targetTilesHtml,
     soakHtml,

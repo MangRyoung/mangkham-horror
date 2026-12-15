@@ -38,8 +38,9 @@
   background: var(--room-bg);
   filter: invert(1) hue-rotate(180deg);
 }
+/* 창(dialog)은 맨 위 층에 따로 그려져 화면 뒤집기를 받지 않는다 — 다시 뒤집으면 도리어 허옇게 뜬다(12-15 망령 판정 창 그림). */
 :host([data-flip]) #roomTable > *,
-:host([data-flip]) .mkh-room > :not(main) {
+:host([data-flip]) .mkh-room > :not(main):not(dialog) {
   filter: invert(1) hue-rotate(180deg);
 }
 .mkh-room small {
@@ -404,9 +405,6 @@ img.gi {
   font-style: normal;
   color: var(--ink);
 }
-.bpanel.phase {
-  flex: 1 1 260px;
-}
 .bpanel.enc {
   flex: 2 1 360px;
 }
@@ -415,10 +413,59 @@ img.gi {
   flex: 1 1 240px;
   align-self: flex-start;
 }
-.phaseline {
+/* 맵 위 한 줄 띠(12-15): 시나리오 이름 · 라운드 · 단계 · 다음 단계 · 탁자 단추들. 좁으면 접힌다. */
+.rphase {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  border: 1px solid rgba(217, 184, 106, 0.3);
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+}
+.rphase .phname {
+  color: var(--gold);
+  font-size: 14px;
+}
+.rphase .round {
+  flex-direction: row;
+  gap: 6px;
+  width: auto;
+  height: auto;
+  padding: 2px 12px;
+  border-radius: 999px;
+}
+.rphase .steps {
+  flex: 0 1 auto;
+}
+.rphase .step {
+  flex: none;
+  padding: 4px 12px;
+}
+.rphase .sp {
+  flex: 1;
+}
+.rphase .phasebtns {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.encmore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  --cw: 54px;
+}
+.encmore .phasepiles,
+.encmore .sidepiles {
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .round {
   display: inline-flex;
@@ -1550,7 +1597,7 @@ img.gi {
   position: relative;
 }
 .cardpeek {
-  position: absolute;
+  position: fixed;
   z-index: 60;
   width: min(300px, 40vw);
   --cw: min(300px, 40vw);
@@ -2501,18 +2548,6 @@ img.gi {
   animation: fx-pulse 1.2s ease-in-out infinite;
 }
 /* 라운드 · 단계 칸 아래: 두 더미 + 자주 여는 단추. */
-.phasemore {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-}
-.phasemore .sidepiles {
-  padding-top: 0;
-  border-top: 0;
-}
 .phasebtns {
   flex: 1;
   display: grid;
@@ -3452,6 +3487,9 @@ img.gi {
     grid-column: 2;
     min-width: 0;
   }
+  #roomTable > .rphase {
+    padding: 4px 10px;
+  }
   /* ── 왼쪽 띠 ── */
   #roomTable > .rtop {
     grid-column: 1;
@@ -3519,8 +3557,9 @@ img.gi {
   .rtop .tpanel.reference .refbar {
     grid-column: 1 / -1;
   }
+  /* 띠가 한 화면에 들어오게(14:48 망령 「왼쪽 혼자 스크롤이 주륵 길어서 가시성이 진짜 별로」): 참조 글은 세 줄쯤만 보이고 그 칸 안에서 넘긴다. */
   .rtop .tpanel.reference .reflines {
-    max-height: 190px;
+    max-height: 118px;
     overflow-y: auto;
   }
   .rtop .refline {
@@ -3541,25 +3580,20 @@ img.gi {
     max-width: none;
     padding: 8px;
   }
-  .rtop .phasepiles,
-  .rtop .phasemore,
-  .rtop .piles {
-    --cw: 54px;
+  /* 조우 덱 칸: 덱 · 공개한 카드 · 버린 더미를 크게, 그 아래 시나리오 더미 · 따로 둔 카드 · 승점 더미. */
+  .rtop .bpanel.enc .piles {
+    --cw: 66px;
   }
-  .rtop .phasemore {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-  }
-  .rtop .phasebtns {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .rtop .bpanel.bag {
     gap: 4px;
   }
-  .rtop .phasebtns button {
-    min-width: 0;
-    padding: 4px 0;
-    font-size: 11.5px;
-    white-space: nowrap;
+  .rtop .bpanel.bag .bagsum {
+    gap: 3px;
+  }
+  .rtop .bpanel.bag .bagtok .chaos.img {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
   }
   .rtop .bpanel.bag .bhead {
     flex-wrap: wrap;
@@ -3567,7 +3601,7 @@ img.gi {
   }
   /* ── 가운데: 맵 ── */
   .rboard .felt {
-    max-height: max(300px, calc(100vh - 372px));
+    max-height: max(300px, calc(100vh - 414px));
     overflow: auto;
   }
   /* ── 조사자 현황: 한 줄 띠(혼자면 숨긴다 — 보드 칸에 다 있다) ── */
@@ -3822,4 +3856,16 @@ img.gi {
 }
 .resstory .guide {
   margin-top: 6px;
+}
+
+.skillgo {
+  display: contents;
+  color: inherit;
+  cursor: pointer;
+}
+.skill:has(.skillgo) {
+  cursor: pointer;
+}
+.skill:has(.skillgo):hover {
+  border-color: var(--gold);
 }

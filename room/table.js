@@ -371,6 +371,7 @@ MKH.table = (function () {
     const scroll = root().querySelector('.felt');
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
     root().innerHTML =
+      view().phaseHtml(current) +
       view().topHtml(current, { bagOpen: ui.bagOpen }) +
       view().autoHtml(current) +
       view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick)) +
@@ -1837,6 +1838,7 @@ MKH.table = (function () {
     endTurn: () => changeSeat((seat, next) => endTurnLine(next, seat)),
     testMenu: openTestMenu,
     testStart: (data) => startTest(data.id, data.id === 'investigate' ? actor(table()).at : ''),
+    skillTest: (data) => (table().test ? openTestMenu() : startTest(data.id, '')),
     testKind: (data) => change((next) => rules().setTestKind(next, data.id)),
     testSkill: (data) => change((next) => rules().setTestSkill(next, data.id)),
     testMod: (data) => change((next) => (next.test.mod = step(next.test.mod, data.by, -99))),
