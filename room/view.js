@@ -1357,7 +1357,7 @@ MKH.tableview = (function () {
   const LOG_KINDS = [
     ['auto', '자동', (text) => text.startsWith(rules().AUTO_MARK)],
     ['undo', '되돌림', (text) => /^되돌(림|리기 취소) — /.test(text)],
-    ['test', '판정', (text) => /판정|토큰|단서 \d+개를 발견|성공|실패/.test(text)],
+    ['test', '판정', (text) => /판정|토큰|단서 \d+개를 발견|성공|실패|(전투|조사|회피)를 시작/.test(text)],
     ['enc', '조우', (text) => /조우|출현|교전|폭로|재앙/.test(text)],
     ['card', '카드', (text) => /「[^」]+」/.test(text)],
   ];
