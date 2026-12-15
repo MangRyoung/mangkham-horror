@@ -3912,6 +3912,11 @@ img.gi {
     --cw: 46px;
     gap: 6px;
   }
+  .rtop .encpiles .sidepiles,
+  .rtop .encpiles .phasepiles .piles {
+    --cw: inherit;
+    gap: inherit;
+  }
   .rtop .encpiles .phasepiles > small {
     display: none;
   }
@@ -3945,7 +3950,7 @@ img.gi {
   }
   /* ── 가운데: 맵 ── */
   .rboard .felt {
-    max-height: max(300px, calc(100vh - 440px));
+    max-height: max(300px, calc(100vh - 404px));
     overflow: auto;
   }
   /* ── 조사자 현황: 맵 왼쪽 위 모서리(15:23 망령 「현재의 캐릭터 상태 바를 … 왼쪽 위에 … 너무 크지 않게 핵심 정보 담아서」) ──
