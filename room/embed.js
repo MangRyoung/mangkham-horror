@@ -169,7 +169,36 @@ MKH.room = (function () {
     host.style.setProperty('--hand-left', column.left + 'px');
     host.style.setProperty('--hand-width', column.width + 'px');
     host.style.setProperty('--hand-bottom', window.innerHeight - slot.inbox.getBoundingClientRect().top + 'px');
+    const atBottom = nearBottom(slot.log);
     slot.log.style.marginBottom = hand.offsetHeight + HAND_GAP + 'px';
+    followLog(slot.log, atBottom);
+  }
+
+  /* 12-15 망령 「카드 보고 있을 땐 채팅이 자동으로 안 내려가서 매번 스크롤 해야되는거 불편함」: 손 칸 높이만큼 채팅 기록이 줄었다 늘었다 하면서 맨 아래에서 밀려나,
+     웹툴의 「맨 아래 근처면 따라 내려가기」(48px)가 풀렸다. 손 칸이 채팅 칸에 있는 동안은 맨 아래에 있던 채팅 기록을 맨 아래에 붙여 둔다
+     — 자리를 다시 잴 때와 새 줄이 붙을 때(MutationObserver). 위로 올려 읽는 중이면 그대로 둔다. */
+  const LOG_FOLLOW = 80;
+  let logAtBottom = true;
+  let watchedLog = null;
+
+  function nearBottom(log) {
+    return log.scrollHeight - log.scrollTop - log.clientHeight < LOG_FOLLOW;
+  }
+
+  function followLog(log, atBottom) {
+    if (atBottom) {
+      log.scrollTop = log.scrollHeight;
+    }
+    if (watchedLog !== log) {
+      watchedLog = log;
+      log.addEventListener('scroll', () => (logAtBottom = nearBottom(log)), { passive: true });
+      new MutationObserver(() => {
+        if (logAtBottom && shadow.querySelector('.hand-side')) {
+          log.scrollTop = log.scrollHeight;
+        }
+      }).observe(log, { childList: true, subtree: true });
+    }
+    logAtBottom = nearBottom(log);
   }
 
   /* 탁자 탭을 떠나면(묶음이 문서에서 떨어지면) 채팅 기록의 줄인 자리를 되돌린다. */
