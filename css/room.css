@@ -3566,6 +3566,10 @@ img.gi {
     grid-column: 2 / span 2;
     grid-row: 1;
   }
+  /* 손 줄을 채팅 칸으로 못 옮긴 때(밝은 테마 · 채팅을 띄워 둔 때)는 판과 플레이 영역 아래에 넓게 붙는다. */
+  #roomTable.tallmap > .rhand {
+    grid-column: 2 / span 2;
+  }
   #roomTable.tallmap > .rboard {
     grid-column: 2;
     grid-row: 2 / span 10;
