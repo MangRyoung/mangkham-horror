@@ -135,8 +135,52 @@ MKH.room = (function () {
     host.style.setProperty('--chat-h', floating ? side.offsetHeight + 'px' : '0px');
   }
 
+  /* 12-15 망령 「핸드를 채팅 입력칸 위쪽에 배치하는건?」(예시 그림에 손 줄을 채팅 칸 아래로 옮겨 그림): 채팅을 오른쪽에 따로 둔 넓은 화면에서는
+     손 줄을 채팅 기록(#log)과 입력칸(.inbox) 사이에 띄운다 — 가운데는 판과 플레이 영역만 남는다. 손 줄은 묶음 안에 그대로 두고(눌림 · 끌기가 한 벌) 자리만
+     화면에 고정해(css .hand-side) 채팅 기록을 손 줄 높이만큼 줄인다(log 의 margin-bottom). 탁자를 떠나면 되돌린다.
+     밝은 테마(화면을 뒤집는 filter)에서는 고정 자리가 묶음 안에 갇혀 못 쓴다 — 그때는 전처럼 가운데 아래에 붙는다. */
+  const HAND_SIDE_MIN = 1200;
+  const HAND_GAP = 6;
+
+  function handSlot() {
+    const side = document.getElementById('side');
+    const log = document.getElementById('log');
+    const inbox = side && side.querySelector('.inbox');
+    const docked = document.body.classList.contains('mkh-side') && window.innerWidth >= HAND_SIDE_MIN && !host.style.filter;
+    return docked && log && inbox && host.isConnected && log.offsetWidth > 260 ? { log, inbox } : null;
+  }
+
+  function placeHand() {
+    const frame = shadow.querySelector('.mkh-room');
+    const hand = shadow.querySelector('.rhand');
+    const slot = hand && hand.getClientRects().length ? handSlot() : null;
+    const log = document.getElementById('log');
+    if (frame) {
+      frame.classList.toggle('hand-side', Boolean(slot));
+    }
+    if (!slot) {
+      if (log) {
+        log.style.marginBottom = '';
+      }
+      return;
+    }
+    const column = slot.log.getBoundingClientRect();
+    host.style.setProperty('--hand-left', column.left + 'px');
+    host.style.setProperty('--hand-width', column.width + 'px');
+    host.style.setProperty('--hand-bottom', window.innerHeight - slot.inbox.getBoundingClientRect().top + 'px');
+    slot.log.style.marginBottom = hand.offsetHeight + HAND_GAP + 'px';
+  }
+
+  /* 탁자 탭을 떠나면(묶음이 문서에서 떨어지면) 채팅 기록의 줄인 자리를 되돌린다. */
+  new MutationObserver(() => {
+    if (!host.isConnected) {
+      placeHand();
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+
   /* 창 크기가 바뀌면 채팅 창이 뜨거나 내려앉으므로 비울 자리를 다시 잰다. */
   window.addEventListener('resize', reserveChat);
+  window.addEventListener('resize', placeHand);
 
   function redraw() {
     reserveChat();
@@ -246,5 +290,19 @@ MKH.room = (function () {
     MKH.roomweb.rpAct(kind);
   }
 
-  return { mount, warm, redraw, toggleChatDock, chatDockLabel: () => dock()[1], sayBox, sayFloor, foes, foeChar, renderSheets, meInfo, rpAct };
+  return {
+    placeHand,
+    mount,
+    warm,
+    redraw,
+    toggleChatDock,
+    chatDockLabel: () => dock()[1],
+    sayBox,
+    sayFloor,
+    foes,
+    foeChar,
+    renderSheets,
+    meInfo,
+    rpAct,
+  };
 })();

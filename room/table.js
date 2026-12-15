@@ -17,6 +17,7 @@ MKH.table = (function () {
     opened: false,
     bagOpen: false,
     handFolded: false,
+    moods: false,
     peek: {},
     mulliganPicks: [],
     drawnPick: -1,
@@ -365,6 +366,7 @@ MKH.table = (function () {
       return;
     }
     noticeCollision(current);
+    offerGuide(current);
     const seat = shownSeat(current);
     const scroll = root().querySelector('.felt');
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
@@ -387,6 +389,11 @@ MKH.table = (function () {
     if (ui.pick) {
       drawSlots(current);
     }
+    const mat = root().querySelector('.rmat');
+    if (mat) {
+      mat.classList.toggle('moods', ui.moods);
+    }
+    placeHand();
     fitBoard();
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
     drawEngagements(current);
@@ -403,6 +410,13 @@ MKH.table = (function () {
 
   function zoomSetting() {
     return Number(localStorage.getItem(ZOOM_KEY)) || 0;
+  }
+
+  /* 손 줄을 채팅 칸의 입력칸 위에 놓는 것은 들머리(room/embed.js placeHand)가 한다 — 웹툴 문서의 채팅 칸을 재야 해서. 세션 노트 쪽에는 없다. */
+  function placeHand() {
+    if (MKH.room && MKH.room.placeHand) {
+      MKH.room.placeHand();
+    }
   }
 
   function fitBoard() {
@@ -971,12 +985,47 @@ MKH.table = (function () {
     });
   }
 
+  /* 12-15 망령 「시작할 때 캠페인 가이드도 안 띄워주고」 · 「캠페인 가이드는 어디서 보지?」: 캠페인 안내 창(라운드 칸의 「캠페인 안내」).
+     자료는 묶음마다 한 파일이라 열 때 받는다(index.json = 참조 카드 → 묶음). 탁자를 펴면 모두의 화면에 한 번 저절로 뜬다(table.opened 를 이 브라우저에 적어 둔다). */
+  const GUIDE_SEEN_KEY = 'mkh.room.guide';
+  const guideFiles = {};
+
+  function guideFile(name) {
+    guideFiles[name] =
+      guideFiles[name] || fetch(MKH.config.base + 'data/guide/' + name + '.json?v=' + MKH.config.version).then((response) => response.json());
+    return guideFiles[name];
+  }
+
+  async function guideNodes(reference) {
+    const folder = (await guideFile('index'))[reference];
+    return folder ? (await guideFile(folder))[reference] || [] : [];
+  }
+
+  async function openGuide(quiet) {
+    const current = table();
+    const nodes = await guideNodes(current.ref).catch(() => []);
+    if (nodes.length) {
+      openDialog('guide', { title: current.name, nodes });
+    } else if (!quiet) {
+      MKH.app.status('이 시나리오는 캠페인 안내 자료가 없어요(오리지널 · 자료에 없는 묶음).');
+    }
+  }
+
+  function offerGuide(current) {
+    const stamp = String(current.opened || '');
+    if (stamp && localStorage.getItem(GUIDE_SEEN_KEY) !== stamp) {
+      localStorage.setItem(GUIDE_SEEN_KEY, stamp);
+      openGuide(true);
+    }
+  }
+
   /* ── 시나리오 펴기 ── */
   function setupGo() {
     const pick = dialogs().setupPick;
     const chosen = MKH.roomscene.pick(pick.ref, pick.edition, dialogs().setupAnswers());
     const sheets = MKH.store.list('sheets').filter((sheet) => (pick.sheets || []).includes(sheet.id));
     const made = rules().setup(Object.assign(chosen, { sheets, run: MKH.store.get('campaigns', pick.run), difficulty: pick.difficulty }));
+    made.opened = Date.now();
     host().write(table(), made);
     host().putSpeakers(sheets);
     sayLine(says().line('아컴호러', '「' + chosen.name + '」 탁자를 폈어요.'));
@@ -1456,6 +1505,7 @@ MKH.table = (function () {
     },
     setupGo,
     tableMenu: () => openDialog('menu', { table: table() }),
+    guideOpen: () => openGuide(false),
     chatDock: () => MKH.room.toggleChatDock(),
     motionCycle: () => {
       MKH.app.status('움직임: ' + MKH.tablefx.cycleMotion());
@@ -1629,6 +1679,10 @@ MKH.table = (function () {
     },
     handFold: () => {
       ui.handFolded = !ui.handFolded;
+      show();
+    },
+    moodToggle: () => {
+      ui.moods = !ui.moods;
       show();
     },
     handPeek: () => {

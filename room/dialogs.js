@@ -519,7 +519,19 @@ MKH.roomdialogs = (function () {
     return MKH.sheetview.paperHtml(sheet, investigator);
   }
 
+  /* 12-15 망령 「캠페인 가이드는 어디서 보지?」: 캠페인 안내 창 — 안내서의 준비 차례를 읽는 차례대로(자료 data/guide — tools/build_guide.py).
+     줄의 종류 → 꾸밈(css g-…), 들여쓰기는 갈림의 깊이. */
+  function guideLine(node) {
+    const body = node.k === 'sets' ? '<b>모을 조우 세트</b> ' + escape(node.s) : MKH.text.markup(node.s);
+    return `<div class="gline g-${escape(node.k)}" style="margin-left:${node.d * 18}px">${body}</div>`;
+  }
+
+  function guideHtml({ title, nodes }) {
+    return frame(title + ' — 캠페인 안내', `<div class="guide">${nodes.map(guideLine).join('')}</div>`);
+  }
+
   const KINDS = {
+    guide: guideHtml,
     onepage: onePageHtml,
     logsheet: logsheetHtml,
     zoom: zoomHtml,

@@ -498,6 +498,109 @@ def write_places(source, cards, scenes, references, by_name):
 
 
 
+# 12-15 망령 「시작할 때 캠페인 가이드도 안 띄워주고」 · 「캠페인 가이드는 어디서 보지?」: 시나리오마다 안내서의 준비 차례(도입 글 · 모을 조우 세트 · 준비 지시 · 갈림)를
+# 읽는 차례대로 data/guide/<묶음>.json 에 싣는다(탁자의 「캠페인 안내」 창 — 펼 때 한 번 저절로 뜬다). 한국어 번역이 없는 글은 영어 그대로.
+# 줄 = {k: story(이야기 글) | title | text | bullet | sets(조우 세트) | ask(갈림의 물음) | opt(그 답), s: 글, d: 들여쓰기}. 결말의 글은 싣지 않는다(끝내기 창이 할 일만 보여 준다).
+GUIDE_DEPTH = 3
+GUIDE_SKIP = ('location_setup', 'location_connectors', 'border', 'resolution', 'xp_count', 'investigator_setup', 'table', 'travel_cost')
+GUIDE_QUIET_INPUTS = ('play_scenario', 'send_campaign_link', 'receive_campaign_link', 'save_decks', 'upgrade_decks', 'scenario_investigators')
+GUIDE_BY_CASE = '경우에 따라:'
+GUIDE_WORDS = {'Setup': '준비', 'Standalone Setup': '단독 플레이 준비', 'Intro': '도입'}
+GUIDE_CASES = {'player_count': '조사자 수에 따라:', 'difficulty': '난이도에 따라:', 'version': '판(본편 · 돌아온 …)에 따라:'}
+GUIDE_LABELS = {'easy': '쉬움', 'standard': '보통', 'hard': '어려움', 'expert': '전문가'}
+GUIDE_ELSE = '그 밖'
+
+
+class Guide:
+    def __init__(self, scenario, words, entries, names, set_names):
+        self.by_id = {step.get('id'): step for step in scenario['steps']}
+        self.words = words
+        self.entries = entries
+        self.names = names
+        self.set_names = set_names
+
+    def say(self, text):
+        return (korean(text, self.words) or GUIDE_WORDS.get(text) or text or '').strip()
+
+    def node(self, kind, text, depth):
+        return [{'k': kind, 's': text, 'd': depth}] if text else []
+
+    def question(self, step):
+        condition = step.get('condition') or {}
+        entry = self.entries.get((condition.get('section'), condition.get('id'))) if condition.get('type') == 'campaign_log' else ''
+        named = CARD_ASKS.get(condition.get('type'))
+        card = self.names.get(condition.get('card') or condition.get('section')) if named else ''
+        case = GUIDE_CASES.get(condition.get('scenario_data') or condition.get('campaign_data'), GUIDE_BY_CASE)
+        return self.say(step.get('text')) or (LOG_QUESTION.format(entry) if entry else '') or (named.format(card) if card else '') or case
+
+    def option_label(self, option):
+        if 'boolCondition' in option:
+            return YES if option['boolCondition'] else NO
+        bare = str(option.get('numCondition', option.get('condition', GUIDE_ELSE)))
+        return self.say(option.get('prompt') or option.get('text')) or GUIDE_LABELS.get(bare, bare)
+
+    def options(self, pairs, depth):
+        made = []
+        for label, source in pairs:
+            inner = self.walk([step for step in source.get('steps') or [] if isinstance(step, str)], depth + 1)
+            made += self.node('opt', label, depth) + inner if inner else []
+        return made
+
+    def branch(self, step, depth):
+        condition = step.get('condition') or {}
+        pairs = [(self.option_label(option), option) for option in condition.get('options') or []]
+        pairs += [(GUIDE_ELSE, condition['default_option'])] if condition.get('default_option') else []
+        made = self.options(pairs, depth) if depth < GUIDE_DEPTH else []
+        return self.node('ask', self.question(step), depth) + made if made else []
+
+    def choice(self, step, depth):
+        choices = (step.get('input') or {}).get('choices') or []
+        made = self.options([(self.say(choice.get('text')), choice) for choice in choices], depth) if depth < GUIDE_DEPTH else []
+        labels = [node for choice in choices for node in self.node('bullet', self.say(choice.get('text')), depth)]
+        return self.node('ask', self.say(step.get('text')) or PICK_ONE, depth) + (made or labels)
+
+    def step(self, step, depth):
+        kind = step.get('type')
+        input_kind = (step.get('input') or {}).get('type')
+        if step.get('hidden') and kind == 'branch' and not step.get('text'):
+            return self.options([(self.option_label(option), option) for option in (step.get('condition') or {}).get('options') or []], depth) if depth < GUIDE_DEPTH else []
+        if kind in GUIDE_SKIP or input_kind in GUIDE_QUIET_INPUTS:
+            return []
+        made = self.node('title', self.say(step.get('title')), depth)
+        if kind == 'branch':
+            return made + self.branch(step, depth)
+        if input_kind == 'choose_one':
+            return made + self.choice(step, depth)
+        if kind == 'encounter_sets':
+            sets = ', '.join(self.set_names.get(code, code) for code in step.get('encounter_sets') or [])
+            return made + self.node('sets', sets, depth) + self.node('text', self.say(step.get('text')), depth)
+        made += self.node('story' if kind == 'story' else 'text', self.say(step.get('text')), depth)
+        made += [node for bullet in step.get('bullets') or [] for node in self.node('bullet', self.say(bullet.get('text')), depth)]
+        return made + self.walk([inner for inner in step.get('steps') or [] if isinstance(inner, str)], depth)
+
+    def walk(self, ids, depth=0):
+        made = []
+        for step_id in ids:
+            step = self.by_id.get(step_id)
+            if step and not str(step_id).startswith('$'):
+                made += self.step(step, depth)
+        return made
+
+
+def write_guides(guides):
+    """묶음(캠페인 폴더)마다 한 파일 + 어느 참조 카드가 어느 파일에 있는지(index.json)."""
+    folder = os.path.join(ROOT, 'data', 'guide')
+    os.makedirs(folder, exist_ok=True)
+    index = {}
+    for name, made in sorted(guides.items()):
+        index.update({reference: name for reference in made})
+        with open(os.path.join(folder, name + '.json'), 'w', encoding='utf-8') as handle:
+            json.dump(made, handle, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    with open(os.path.join(folder, 'index.json'), 'w', encoding='utf-8') as handle:
+        json.dump(index, handle, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    print('캠페인 안내', len(index), '시나리오', len(guides), '묶음')
+
+
 def main():
     source = sys.argv[1]
     cards = load(os.path.join(ROOT, 'data', 'encounter.json'))
@@ -506,7 +609,9 @@ def main():
         if card.get('type_code') == 'scenario':
             references.setdefault(card.get('encounter_code'), []).append(card['code'])
             by_name[(card.get('name_en') or '').lower()] = card.get('encounter_code')
-    out, campaign_entries, questions = {}, {}, {}
+    out, campaign_entries, questions, guides = {}, {}, {}, {}
+    set_words = load_po(os.path.join(source, 'i18n', 'ko', 'encounter_sets.po'))
+    set_names = {item['code']: korean(item['name'], set_words) or item['name'] for item in load(os.path.join(source, 'encounter_sets.json'))}
     scenes = load(os.path.join(ROOT, 'data', 'sced.json'))['scen']
     write_places(source, cards, scenes, references, by_name)
     names = {card['code']: card.get('name') for card in cards + load(os.path.join(ROOT, 'data', 'player.json')) if HANGUL.search(card.get('name') or '')}
@@ -526,6 +631,9 @@ def main():
         if folder not in campaign_entries:
             together = [load(other) for other in sorted(glob.glob(os.path.join(source, folder, '*.json')))]
             campaign_entries[folder] = log_entries(together, words)
+        nodes = Guide(scenario, words, campaign_entries[folder], names, set_names).walk(scenario.get('setup') or [])
+        for reference in references[key] if nodes else []:
+            guides.setdefault(os.path.basename(folder), {}).setdefault(reference, nodes)
         made = scenario_resolutions(scenario, words, campaign_entries[folder], names)
         asked = setup_questions(scenario, words, campaign_entries[folder], place_names(cards, key, (scenes.get(references[key][0]) or {}).get('aside') or ()))
         for reference in references[key] if asked else []:
@@ -533,6 +641,7 @@ def main():
         if any(resolution['lines'] for resolution in made):
             for reference in references[key]:
                 out[reference] = made
+    write_guides(guides)
     target = os.path.join(ROOT, 'data', 'resolutions.json')
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(out, handle, ensure_ascii=False, separators=(',', ':'), sort_keys=True)

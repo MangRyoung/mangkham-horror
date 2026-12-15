@@ -284,6 +284,7 @@ MKH.tableview = (function () {
      (08:28 「자주 봐야 하는 것들은 따로 빼 둬」로 만든 단추 묶음 칸을 이 칸으로 바꿨다. 따로 둔 카드 · 승점 더미는 혼돈 주머니 칸 아래로.) */
   const REFERENCE_TOKENS = ['skull', 'cultist', 'tablet', 'elder_thing'];
   const REFERENCE_BUTTONS = [
+    ['guideOpen', '캠페인 안내'],
     ['sheetOpen', '캠페인 기록지'],
     ['seatAddOpen', '조사자 · 그림'],
     ['finishOpen', '시나리오 끝내기'],
@@ -1180,7 +1181,7 @@ MKH.tableview = (function () {
         (button, index) =>
           `<button class="act card" data-do="seatButton" data-id="${index}" title="조사자 카드의 단추">${escape(button.label)}</button>`,
       );
-    return `<div class="matacts">${buttons.concat(own).join('')}<span class="sp"></span>${startButton}<button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
+    return `<div class="matacts">${buttons.concat(own).join('')}<span class="sp"></span>${startButton}<button class="ghost mini moodbtn" data-do="moodToggle" title="표정 · 감정 표현 줄을 펴고 접어요">표정</button><button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
   }
 
   /* 표정 · 감정 줄: 이 조사자의 표정(스탠딩)을 바꾸고, 대사 없이 감정 연출을 낸다 — 판 양옆 대사창에 뜬다.

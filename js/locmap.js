@@ -186,7 +186,12 @@ MKH.locmap = (function () {
       }
       const style = getComputedStyle(felt);
       const room = felt.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      applied = scale || Math.max(MIN_FIT, Math.min(grow, room / width));
+      /* 12-15 망령 「지도도 보통 6~9개는 까니까 크기를 그 기준으로」: 칸의 높이에 끝이 있으면(css max-height — 웹툴 탁자의 넓은 화면 배치) 높이에도 맞춘다 —
+         장소가 세 줄이어도 스크롤 없이 한눈에 들어온다. */
+      const height = parseFloat(map.style.height);
+      const limit = parseFloat(style.maxHeight);
+      const tall = limit && height ? (limit - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / height : Infinity;
+      applied = scale || Math.max(MIN_FIT, Math.min(grow, room / width, tall));
       map.style.zoom = applied;
     });
     return applied;
