@@ -510,7 +510,7 @@ MKH.table = (function () {
       felt.style.maxHeight = '';
       return;
     }
-    const grid = root().querySelector('#roomTable');
+    const grid = root();
     const top = grid.getBoundingClientRect().top;
     const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
     const below = BELOW_BOARD.map((selector) => root().querySelector(selector))
