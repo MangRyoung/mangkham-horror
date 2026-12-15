@@ -983,6 +983,10 @@ MKH.sheet = (function () {
       newSheet();
     } else if (data.sheetpick) {
       view.id = data.sheetpick;
+      /* 12-15 16:43: 세션 노트의 계정 PL 이 다른 제 자리의 시트를 고르면 그 자리로 바꿔 앉는다(세션 노트가 화면을 다시 연다). */
+      if (MKH.store.useSheet && MKH.store.useSheet(data.sheetpick)) {
+        return;
+      }
     } else if (data.pick !== undefined) {
       view.pickFaction = data.pick;
     } else if (data.choose) {

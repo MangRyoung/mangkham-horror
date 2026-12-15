@@ -49,9 +49,10 @@ MKH.store = (function () {
       return MKH.teamtr.list();
     }
     if (bucket === 'sheets') {
+      const mine = mySeatIds();
       return notes()
         .list('pc')
-        .filter((pc) => notes().canEdit('pc', pc.id))
+        .filter((pc) => notes().canEdit('pc', pc.id) || mine.includes(pc.id))
         .map(sheetOf);
     }
     const kind = ROOM_KINDS[bucket];
@@ -114,6 +115,22 @@ MKH.store = (function () {
     const pc = notes().clone(notes().data('pc', seatId));
     change(pc);
     return notes().put('pc', seatId, pc);
+  }
+
+  /* 12-15 16:43 망령 「조사자 시트에는 조이 기본덱 밖에 없는데」 · 「시트 날아간 위니는 왜 파티에 남아있을까」: 계정 PL 은 자리가 여럿이어도 지금 앉은 자리의 시트만 보였다
+     (세션 노트의 권한은 지금 자리 하나로 정해진다). 시트 목록에는 내 자리 전부를 보이고, 다른 자리의 시트를 고르면 그 자리로 바꿔 앉는다(useSheet — 바꾼 뒤에 고친다). */
+  function mySeatIds() {
+    const role = !notes().gm() && account() && account().roleOf ? account().roleOf(notes().ST.camp) : null;
+    return role ? (role.seats || []).concat(role.seat || []).filter(Boolean) : [];
+  }
+
+  /* 고른 시트가 내 다른 자리면 그 자리로 바꿔 앉고 true(세션 노트가 화면을 다시 연다). 지금 자리 · GM · 바꿀 수 없을 때는 false. */
+  function useSheet(id) {
+    if (notes().gm() || id === notes().me() || !mySeatIds().includes(id) || !account().useSeat) {
+      return false;
+    }
+    account().useSeat(id);
+    return true;
   }
 
   /* 12-15 망령 「(자리 새로 파는 기능) PL도 보이게 해줘」: 계정으로 들어온 PL 은 세션 노트의 자리 만들기(NT_ACCT.newSeat — 서버가 시트를 만들고 바로 앉힌다)로 만든다. */
@@ -268,6 +285,7 @@ MKH.store = (function () {
     customCard,
     canCreate,
     canEdit,
+    useSheet,
     teamSheets,
     partySheets,
     uploadImage,

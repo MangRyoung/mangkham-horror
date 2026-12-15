@@ -555,6 +555,19 @@ img.gi {
 .rphase .phmain > .phasebtns {
   margin-left: auto;
 }
+/* 띠가 좁으면(작은 창) 지금 단계 말고는 기호만 — 그래도 모자라면 주머니 · 더미가 아랫줄로(띠 밖으로 넘치지 않게). */
+.rphase {
+  flex-wrap: wrap;
+  container-type: inline-size;
+}
+@container (max-width: 1000px) {
+  .rphase .step:not(.on) .stname {
+    display: none;
+  }
+  .rphase .step:not(.on) {
+    padding: 4px 8px;
+  }
+}
 @media (max-width: 760px) {
   .rphase .phmain {
     min-width: 0;

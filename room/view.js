@@ -182,8 +182,8 @@ MKH.tableview = (function () {
   function phaseHtml(table, bag = {}) {
     const stepHtml = (name, index) =>
       index === table.phase
-        ? `<span class="step on" data-fx="phase:${table.round}:${index}">${phaseIcon(index)}${name}</span>`
-        : `<span class="step">${phaseIcon(index)}${name}</span>`;
+        ? `<span class="step on" data-fx="phase:${table.round}:${index}" title="${name}">${phaseIcon(index)}<span class="stname">${name}</span></span>`
+        : `<span class="step" title="${name}">${phaseIcon(index)}<span class="stname">${name}</span></span>`;
     const steps = rules().PHASES.map(stepHtml);
     const helpers = PHASE_HELPERS[table.phase].map(([action, label]) => `<button class="mini" data-do="${action}">${label}</button>`);
     /* 12-15 14:48 망령 「라운드 단계는 맵 위쪽에 한 줄로 세우고」: 라운드 · 단계 · 다음 단계 · 탁자 단추들을 맵 위 한 줄 띠로(좁은 화면에서는 접힌다).
