@@ -409,9 +409,13 @@ img.gi {
   flex: 2 1 360px;
 }
 /* 12-09 망령 「혼돈 주머니는 아래 빈칸 저렇게 클 필요 없으니까 한 줄로」: 옆 칸 높이에 맞춰 늘어나지 않고 제 내용 높이만. */
+/* 제작기의 주머니 칸(css/app.css .bag — 줄바꿈 · 가운데 · 최소 높이 70)이 같은 이름이라 탁자 주머니 칸에서는 되돌린다(15:30 접은 칸이 70px 이던 까닭). */
 .bpanel.bag {
   flex: 1 1 240px;
+  flex-wrap: nowrap;
   align-self: flex-start;
+  align-items: stretch;
+  min-height: 0;
 }
 /* 맵 위 한 줄 띠(12-15): 시나리오 이름 · 라운드 · 단계 · 다음 단계 · 탁자 단추들. 좁으면 접힌다. */
 .rphase {
@@ -531,6 +535,7 @@ img.gi {
   padding: 6px 10px;
 }
 .bag .bagcollapse {
+  margin-left: auto;
   padding: 0 8px;
 }
 .bagbar {
