@@ -980,7 +980,9 @@ MKH.tableview = (function () {
     const cards = own.concat(others);
     return (
       `<div class="testcommits" data-drop="test"><small>올린 카드</small>` +
-      (cards.length ? cards.join('') : '<span class="hint">손 카드를 여기로 끌어 놓으면 올라가요 — 다른 조사자도 올릴 수 있어요.</span>') +
+      (cards.length
+        ? `<span class="commitcards">${cards.join('')}</span>`
+        : '<span class="hint">손 카드를 여기로 끌어 놓으면 올라가요 — 다른 조사자도 올릴 수 있어요.</span>') +
       '</div>'
     );
   }

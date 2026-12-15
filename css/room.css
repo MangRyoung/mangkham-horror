@@ -4359,10 +4359,10 @@ img.gi {
     gap: 4px;
   }
   .rboard > .rtest .testkinds.acts {
-    grid-template-columns: 30px repeat(3, minmax(0, 1fr));
+    grid-template-columns: 24px repeat(3, minmax(0, 1fr));
   }
   .rboard > .rtest .testkinds.skills {
-    grid-template-columns: 30px repeat(4, minmax(0, 1fr));
+    grid-template-columns: 24px repeat(4, minmax(0, 1fr));
   }
   .rboard > .rtest .testkinds small {
     display: inline;
@@ -4372,8 +4372,19 @@ img.gi {
   .rboard > .rtest .testkinds .testkind {
     justify-content: center;
     gap: 3px;
+    min-width: 0;
     padding: 3px 2px;
     font-size: 12px;
+    white-space: nowrap;
+  }
+  .rboard > .rtest .testkinds.skills .testkind {
+    gap: 2px;
+    font-size: 11.5px;
+  }
+  .rboard > .rtest .testkinds.skills .aicon {
+    width: 16px;
+    height: 16px;
+    font-size: 11px;
   }
   /* 수식: 세 칸 격자 — 능력 · 올린 카드 · 토큰 / 보정 · 합 · 난이도 / 결과. */
   .rboard > .rtest .sum {
@@ -4440,17 +4451,20 @@ img.gi {
   /* 판정 중 맵 오른쪽 칸 — 올린 카드 줄(끌어 놓는 자리). 17:09 「카드 올려져 있으면 드래그 생김」: 이름표는 왼쪽 세로 글로, 카드는 작게 한 줄(넘치면 옆으로). */
   .rboard > .rtest .testcommits {
     --cw: 38px;
-    flex-wrap: nowrap;
-    gap: 4px;
+    gap: 2px 4px;
     min-height: 0;
-    padding: 4px 6px;
-    overflow-x: auto;
-    scrollbar-width: thin;
+    padding: 3px 6px 5px;
   }
   .rboard > .rtest .testcommits > small {
-    flex: none;
-    writing-mode: vertical-rl;
-    letter-spacing: 1px;
+    font-size: 10px;
+  }
+  .rboard > .rtest .commitcards {
+    display: flex;
+    flex: 1 1 100%;
+    gap: 4px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
   }
   .rboard > .rtest .testcommits > .hint {
     font-size: 11px;
