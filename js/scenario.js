@@ -5,7 +5,7 @@ MKH.scenario = (function () {
   const { escape } = MKH.text;
   const root = () => MKH.dom.byId('tab-scen');
   const CUSTOM = 'custom';
-  const view = { cycle: 'core', open: '', card: '', pane: 'cards' };
+  const view = { cycle: 'core', open: '', card: '', pane: 'cards', armed: '', importQuery: '', setQuery: '' };
   /* 시나리오 화면의 속 탭. 길게 한 줄로 늘어놓지 않으려고 나눈다(12-09 망령 「초반 UI 가 투박」). */
   const PANES = [
     ['cards', '구성 카드'],
@@ -14,11 +14,14 @@ MKH.scenario = (function () {
   ];
   /* 12-09 15:37 망령 「자작 시나리오 제작도 저거랑 연동해서, 또 ui를 참고해서 개선해둬」: 오리지널 시나리오는 만드는 차례대로 —
      카드 → 조우 세트 · 준비 → 탁자 자동화(참조 카드의 구문) → 진행 기록. */
+  /* 12-15 18:23 망령 「시나리오 제작기도 ui랑 기능 개선 검토 해봐」 → 「다~~~ 해봐」: 장소 배치(판에 놓기) · 도입 글과 결말 갈래를 더했다(조각은 js/scenmake.js). */
   const CUSTOM_PANES = [
     ['cards', '① 구성 카드'],
-    ['setup', '② 조우 세트 · 준비'],
-    ['auto', '③ 탁자 자동화'],
-    ['log', '④ 진행 기록'],
+    ['layout', '② 장소 배치'],
+    ['setup', '③ 조우 덱'],
+    ['story', '④ 도입 · 결말'],
+    ['auto', '⑤ 탁자 자동화'],
+    ['log', '⑥ 진행 기록'],
   ];
   /* 오리지널에서 묶음이 비었을 때 보이는 풀이. */
   const TYPE_HINTS = {
@@ -43,7 +46,7 @@ MKH.scenario = (function () {
     [(scenario) => !deckSize(scenario), '조우 덱이 비어 있어요 — 적 · 음모를 만들거나 공식 조우 세트를 넣어요.'],
     [
       (scenario) => countOf(scenario, 'location') && !placesLocations(scenario),
-      '장소를 놓는 구문이 없어요 — 탁자에서 손으로 놓게 돼요(「③ 탁자 자동화」에서 「장소 놓기」).',
+      '장소를 아직 판에 안 놓았어요 — 탁자에서 손으로 놓게 돼요(「② 장소 배치」).',
     ],
   ];
   /* 짝지어 나란히 놓는 묶음(주요사건 | 주요목적)과 두 줄로 놓는 묶음. */
@@ -70,18 +73,28 @@ MKH.scenario = (function () {
     return { id: doc.id, name: doc.name, custom: true, reference: own.find((card) => card.type_code === 'scenario'), own, doc };
   }
 
+  function customScenarios() {
+    return MKH.store
+      .list('scenarios')
+      .filter((doc) => doc.custom)
+      .map(customScenario);
+  }
+
   function scenarios() {
     if (view.cycle === CUSTOM) {
-      return MKH.store
-        .list('scenarios')
-        .filter((doc) => doc.custom)
-        .map(customScenario);
+      return customScenarios();
     }
     return MKH.data.state.encounter.filter((card) => card.type_code === 'scenario' && MKH.data.cycleOf(card) === view.cycle).map(officialScenario);
   }
 
   function opened() {
     return scenarios().find((scenario) => scenario.id === view.open) || null;
+  }
+
+  /* 지우기는 두 번 눌러야 한다(12-15: 확인 없이 바로 지워졌다) — 처음 누르면 단추가 「정말 지우기」로 바뀌고(view.armed), 다른 곳을 누르면 풀린다. */
+  function dropButton(key, attribute, label) {
+    const armed = view.armed === key;
+    return `<button class="${armed ? 'danger' : 'ghost'} mini" ${attribute} data-arm="${escape(key)}">${armed ? '정말 지우기' : label}</button>`;
   }
 
   function newCustom() {
@@ -99,34 +112,38 @@ MKH.scenario = (function () {
     view.card = reference.code;
   }
 
-  function listHtml() {
-    const cycles = [[CUSTOM, '오리지널 시나리오']].concat(MKH.data.cycles().map((cycle) => [cycle.code, cycle.name]));
-    const options = cycles.map(
-      ([code, name]) => '<option value="' + code + '"' + (code === view.cycle ? ' selected' : '') + '>' + escape(name) + '</option>',
-    );
-    const rows = scenarios().map((scenario) => {
-      const sub = scenario.custom ? '오리지널' : MKH.data.nameOf('packs', scenario.reference.pack_code);
-      const done = MKH.campaign.isDone(scenario.id) ? '<span class="donemark" title="끝냄">완료</span>' : '';
-      return (
-        '<button class="srow' +
-        (scenario.id === view.open ? ' on' : '') +
-        '" data-open="' +
-        scenario.id +
-        '"><b>' +
-        escape(scenario.name) +
-        done +
-        '</b><small>' +
-        escape(sub) +
-        '</small></button>'
-      );
-    });
-    const empty = view.cycle === CUSTOM ? '아직 만든 시나리오가 없어요.' : '이 확장에는 시나리오 참조 카드가 없어요.';
+  function warningsOf(scenario) {
+    return CHECKS.filter(([fails]) => fails(scenario)).map(([, note]) => note);
+  }
+
+  function listRow(scenario) {
+    const sub = scenario.custom ? '오리지널' : MKH.data.nameOf('packs', scenario.reference.pack_code);
+    const done = MKH.campaign.isDone(scenario.id) ? '<span class="donemark" title="끝냄">완료</span>' : '';
+    const warnings = scenario.custom ? warningsOf(scenario).length : 0;
+    const state = !scenario.custom
+      ? ''
+      : warnings
+        ? `<span class="scwarn" title="펴기 전에 볼 것 ${warnings}">확인 ${warnings}</span>`
+        : '<span class="scok">준비됨</span>';
     return (
-      '<select id="scenCycle">' +
-      options.join('') +
-      '</select><button data-newscen="1">오리지널 시나리오 만들기</button><div class="slist">' +
-      (rows.join('') || '<p class="hint">' + empty + '</p>') +
-      '</div>'
+      `<button class="srow${scenario.id === view.open ? ' on' : ''}" data-open="${scenario.id}"${scenario.custom ? ' data-cycle="custom"' : ''}>` +
+      `<b>${escape(scenario.name)}${done}</b><small>${escape(sub)}${state}</small></button>`
+    );
+  }
+
+  /* 왼쪽 목록: 오리지널 시나리오는 늘 맨 위 묶음(준비 상태 딱지), 그 아래에 확장을 골라 보는 공식 시나리오. */
+  function listHtml() {
+    const options = MKH.data
+      .cycles()
+      .map((cycle) => `<option value="${cycle.code}"${cycle.code === view.cycle ? ' selected' : ''}>${escape(cycle.name)}</option>`);
+    const mine = customScenarios().map(listRow);
+    const official = view.cycle === CUSTOM ? [] : scenarios().map(listRow);
+    return (
+      '<div class="slisthead"><b>오리지널 시나리오</b><button class="mini" data-newscen="1">＋ 만들기</button></div>' +
+      `<div class="slist mine">${mine.join('') || '<p class="hint">아직 만든 시나리오가 없어요.</p>'}</div>` +
+      '<div class="slisthead"><b>공식 시나리오</b></div>' +
+      `<select id="scenCycle" aria-label="확장 고르기">${view.cycle === CUSTOM ? '<option value="custom" selected>확장 고르기…</option>' : ''}${options.join('')}</select>` +
+      `<div class="slist">${official.join('') || (view.cycle === CUSTOM ? '' : '<p class="hint">이 확장에는 시나리오 참조 카드가 없어요.</p>')}</div>`
     );
   }
 
@@ -161,7 +178,7 @@ MKH.scenario = (function () {
       ['조우 덱', deckSize(scenario)],
       ['구문', ((scenario.reference || {}).auto || []).length],
     ].map(([label, count]) => '<span class="scstat' + (count ? '' : ' none') + '"><b>' + count + '</b>' + label + '</span>');
-    const warnings = CHECKS.filter(([fails]) => fails(scenario)).map(([, note]) => '<li>' + escape(note) + '</li>');
+    const warnings = warningsOf(scenario).map((note) => '<li>' + escape(note) + '</li>');
     const todo = warnings.length
       ? '<ul class="sctodo">' + warnings.join('') + '</ul>'
       : '<p class="scready">탁자에서 펼 준비가 됐어요 — 웹툴 아컴호러 방의 시나리오 목록 맨 위 「오리지널 시나리오」에 떠요.</p>';
@@ -184,14 +201,38 @@ MKH.scenario = (function () {
     );
   }
 
+  /* 내 카드 줄의 단추: 단계가 있는 카드(주요사건 · 주요목적)는 차례 ▲▼, 그리고 복제 · 빼기. */
+  function ownRowButtons(card) {
+    const order = PAIRED.includes(card.type_code)
+      ? `<button class="ghost mini" data-stage="${card.code}:-1" title="앞 단계로">▲</button><button class="ghost mini" data-stage="${card.code}:1" title="뒤 단계로">▼</button>`
+      : '';
+    return (
+      order +
+      `<button class="ghost mini" data-copycard="${card.code}" title="같은 카드를 하나 더">복제</button>` +
+      dropButton('card:' + card.code, `data-dropcard="${card.code}"`, '빼기')
+    );
+  }
+
+  /* 단계 차례 바꾸기: 같은 종류에서 앞(−1) · 뒤(+1) 카드와 단계 숫자를 맞바꾼다. */
+  function moveStage(scenario, code, by) {
+    const card = MKH.store.get('cards', code);
+    const line = scenario.own.filter((other) => other.type_code === card.type_code).sort((left, right) => (left.stage || 0) - (right.stage || 0));
+    const other = line[line.findIndex((item) => item.code === code) + by];
+    if (!other) {
+      return;
+    }
+    [card.stage, other.stage] = [other.stage || 0, card.stage || 0];
+    MKH.store.put('cards', card);
+    MKH.store.put('cards', other);
+  }
+
   function cardRows(cards, scenario) {
     return cards
       .slice()
       .sort((left, right) => (left.stage || 0) - (right.stage || 0) || (left.position || 0) - (right.position || 0))
       .map((card) => {
         const quantity = card.quantity > 1 ? '<span class="qty">×' + card.quantity + '</span>' : '';
-        const drop = scenario.custom && card.custom ? '<button class="ghost mini" data-dropcard="' + card.code + '">빼기</button>' : '';
-        return MKH.cardview.row(card, quantity + drop);
+        return MKH.cardview.row(card, quantity + (scenario.custom && card.custom ? ownRowButtons(card) : ''));
       })
       .join('');
   }
@@ -273,50 +314,71 @@ MKH.scenario = (function () {
       (scenario.custom ? '' : encounterDeckHtml(scenario)) +
       SECTIONS.filter((type) => !PAIRED.includes(type))
         .map((type) => sectionHtml(type, scenario))
-        .join('')
+        .join('') +
+      (scenario.custom ? MKH.scenmake.importHtml(view.importQuery) : '')
     );
   }
 
-  /* 함께 쓰는 공식 조우 세트: 고르면 딱지로 남고, 펼치면 그 세트의 카드가 보인다. */
+  /* 조우 세트 → 그 세트가 든 확장(묶음) 이름. 한 번 만들어 둔다. */
+  let setCycles = null;
+
+  function cycleOfSet(code) {
+    if (!setCycles) {
+      const names = Object.fromEntries(MKH.data.cycles().map((cycle) => [cycle.code, cycle.name]));
+      setCycles = {};
+      MKH.data.state.encounter.forEach((card) => {
+        setCycles[card.encounter_code] = setCycles[card.encounter_code] || names[MKH.data.cycleOf(card)] || '그 밖';
+      });
+    }
+    return setCycles[code] || '그 밖';
+  }
+
+  /* 넣을 수 있는 조우 세트의 고르기 줄: 확장별로 묶고(optgroup), 찾는 글이 있으면 이름에 그 글이 든 것만. */
+  function setOptionsHtml(chosen, query) {
+    const word = query.trim().toLowerCase();
+    const groups = new Map();
+    Object.values(MKH.data.state.meta.encounters)
+      .filter((set) => !chosen.includes(set.code) && (!word || set.name.toLowerCase().includes(word)))
+      .sort((left, right) => left.name.localeCompare(right.name, 'ko'))
+      .forEach((set) => groups.set(cycleOfSet(set.code), (groups.get(cycleOfSet(set.code)) || []).concat([set])));
+    const body = Array.from(groups)
+      .map(
+        ([cycle, sets]) =>
+          `<optgroup label="${escape(cycle)}">${sets.map((set) => `<option value="${set.code}">${escape(set.name)}</option>`).join('')}</optgroup>`,
+      )
+      .join('');
+    const count = Array.from(groups.values()).reduce((sum, sets) => sum + sets.length, 0);
+    return `<option value="">공식 조우 세트 넣기… (${count})</option>` + body;
+  }
+
+  /* 함께 쓰는 공식 조우 세트: 고르면 딱지로 남고, 펼치면 그 세트의 카드가 보인다. 12-15: 수백 개를 이름순 한 줄로 찾던 것 → 찾는 칸 + 확장별 묶음. */
   function setsHtml(scenario) {
     const chosen = scenario.doc.sets || [];
-    const encounters = MKH.data.state.meta.encounters;
-    const options = Object.values(encounters)
-      .filter((set) => !chosen.includes(set.code))
-      .sort((left, right) => left.name.localeCompare(right.name, 'ko'))
-      .map((set) => '<option value="' + set.code + '">' + escape(set.name) + '</option>');
     const blocks = chosen.map((code) => {
       const cards = MKH.data.state.encounter.filter((card) => card.encounter_code === code && !card.hidden);
       const total = cards.reduce((sum, card) => sum + (card.quantity || 1), 0);
       return (
-        '<details class="setbox"><summary><b>' +
-        escape(MKH.data.nameOf('encounters', code)) +
-        '</b> <span class="hint">' +
-        total +
-        '장</span><button class="ghost mini" data-dropset="' +
-        code +
-        '">빼기</button></summary><div class="clist">' +
-        cardRows(cards, { custom: false }) +
-        '</div></details>'
+        `<details class="setbox"><summary><b>${escape(MKH.data.nameOf('encounters', code))}</b> <span class="hint">${escape(cycleOfSet(code))} · ${total}장</span>` +
+        `<button class="ghost mini" data-dropset="${code}">빼기</button></summary><div class="clist">${cardRows(cards, { custom: false })}</div></details>`
       );
     });
     return (
-      '<h3 class="first">함께 쓰는 조우 세트 <span class="hint">이 시나리오의 조우 덱에 섞는 공용 세트</span></h3>' +
+      (scenario.custom ? MKH.scenmake.deckHtml(scenario, sharedCards(scenario)) : '') +
+      `<h3${scenario.custom ? '' : ' class="first"'}>함께 쓰는 조우 세트 <span class="hint">이 시나리오의 조우 덱에 섞는 공용 세트</span></h3>` +
       blocks.join('') +
-      '<select id="scenAddSet"><option value="">공식 조우 세트 넣기…</option>' +
-      options.join('') +
-      '</select>'
+      `<div class="bar tight setadd"><input id="scenSetQuery" type="search" value="${escape(view.setQuery)}" placeholder="세트 이름으로 찾기" aria-label="조우 세트 찾기">` +
+      `<select id="scenAddSet">${setOptionsHtml(chosen, view.setQuery)}</select></div>`
     );
   }
 
+  /* 준비 메모는 공식 시나리오에서만 여기에(오리지널은 「④ 도입 · 결말」의 준비 칸 — 탁자 안내 창에 뜬다). */
   function setupHtml(scenario) {
-    return (
-      '<h3>준비 <span class="hint">캠페인 가이드의 준비 지시 · 장소 배치 · 따로 둘 카드</span></h3><textarea data-note="setup" rows="4" placeholder="1. 조우 세트를 모아 조우 덱을 만든다.&#10;2. 서재를 놓고 조사자들을 그곳에 둔다.">' +
-      escape(scenario.doc.setup || '') +
-      '</textarea>' +
-      '<h3>혼돈 주머니</h3>' +
-      MKH.campaign.bagHtml()
-    );
+    const memo = scenario.custom
+      ? ''
+      : '<h3>준비 <span class="hint">캠페인 가이드의 준비 지시 · 장소 배치 · 따로 둘 카드</span></h3><textarea data-note="setup" rows="4" placeholder="1. 조우 세트를 모아 조우 덱을 만든다.&#10;2. 서재를 놓고 조사자들을 그곳에 둔다.">' +
+        escape(scenario.doc.setup || '') +
+        '</textarea>';
+    return memo + '<h3>혼돈 주머니</h3>' + MKH.campaign.bagHtml();
   }
 
   function headHtml(scenario) {
@@ -327,7 +389,9 @@ MKH.scenario = (function () {
     return (
       '<div class="bar"><input id="scenName" class="title" value="' +
       escape(scenario.name) +
-      '" aria-label="시나리오 이름"><span class="tag">오리지널</span><span class="sp"></span><button class="ghost mini" data-dropscen="1">시나리오 지우기</button></div>' +
+      '" aria-label="시나리오 이름"><span class="tag">오리지널</span><span class="sp"></span><button class="ghost mini" data-copyscen="1" title="카드 · 구문째 하나 더">시나리오 복제</button>' +
+      dropButton('scen', 'data-dropscen="1"', '시나리오 지우기') +
+      '</div>' +
       summaryHtml(scenario)
     );
   }
@@ -349,7 +413,9 @@ MKH.scenario = (function () {
     }
     const panes = {
       cards: () => cardsPaneHtml(scenario),
+      layout: () => MKH.scenmake.layoutPaneHtml(scenario),
       setup: () => setsHtml(scenario) + setupHtml(scenario),
+      story: () => MKH.scenmake.storyPaneHtml(scenario),
       auto: () => autoPaneHtml(scenario),
       log: () => MKH.campaign.logHtml(scenario.id) + MKH.campaign.sheetHtml(),
     };
@@ -427,10 +493,34 @@ MKH.scenario = (function () {
       draw();
       return;
     }
+    if (MKH.scenmake.onClick(event, scenario)) {
+      draw();
+      return;
+    }
     const target = event.target.closest('button, .crow, .place');
     const data = target ? target.dataset : {};
+    /* 지우기 단추는 첫 눌림에 「정말 지우기」로만 바뀐다. 다른 곳을 누르면 풀린다. */
+    const armedNow = Boolean(data.arm) && view.armed === data.arm;
+    const wasArmed = view.armed;
+    view.armed = '';
+    if (data.arm && !armedNow) {
+      view.armed = data.arm;
+      draw();
+      return;
+    }
     if (data.pane) {
       view.pane = data.pane;
+    } else if (data.cycle) {
+      Object.assign(view, { cycle: data.cycle, open: data.open, card: '' });
+    } else if (scenario && data.stage) {
+      const [code, by] = data.stage.split(':');
+      moveStage(scenario, code, Number(by));
+    } else if (scenario && data.copycard) {
+      view.card = MKH.scenmake.duplicateCard(scenario, data.copycard) || view.card;
+    } else if (scenario && data.importcard) {
+      view.card = MKH.scenmake.importCard(scenario, data.importcard) || view.card;
+    } else if (scenario && data.copyscen) {
+      Object.assign(view, { open: MKH.scenmake.duplicateScenario(scenario), card: '', pane: 'cards' });
     } else if (data.newscen) {
       newCustom();
       view.pane = 'cards';
@@ -458,6 +548,9 @@ MKH.scenario = (function () {
       }
       return;
     } else {
+      if (wasArmed) {
+        draw();
+      }
       return;
     }
     draw();
@@ -486,7 +579,16 @@ MKH.scenario = (function () {
       }
       return;
     }
-    if (scenario && target.dataset.note) {
+    if (MKH.scenmake.onInput(event, scenario)) {
+      return;
+    }
+    if (target.id === 'scenImport') {
+      view.importQuery = target.value;
+      MKH.dom.byId('scenImportList').innerHTML = MKH.scenmake.importRowsHtml(target.value);
+    } else if (target.id === 'scenSetQuery' && scenario) {
+      view.setQuery = target.value;
+      MKH.dom.byId('scenAddSet').innerHTML = setOptionsHtml(scenario.doc.sets || [], target.value);
+    } else if (scenario && target.dataset.note) {
       scenario.doc[target.dataset.note] = target.value;
       saveDoc(scenario);
     } else if (scenario && target.id === 'scenName') {
@@ -529,6 +631,7 @@ MKH.scenario = (function () {
     element.addEventListener('change', onChange);
     MKH.cardview.bindArt(element);
     MKH.richtext.bind(element);
+    MKH.scenmake.bindDrag(element, opened, draw);
     window.addEventListener(
       'resize',
       MKH.ui.debounce(() => MKH.locmap.fit(root()), 150),

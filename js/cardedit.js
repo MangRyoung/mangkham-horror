@@ -363,12 +363,28 @@ MKH.cardedit = (function () {
   }
 
   /* options.codes = [[카드 번호, 이름, 종류 이름]] (시나리오 참조 카드일 때), options.open = 처음부터 펴 둔다. */
+  /* 12-15 18:23 망령 「시나리오 제작기도 … 개선」: 시나리오 구문의 본보기 단추는 하는 일끼리 묶어 보인다 — [묶음 이름, 본보기 줄이 이 꼴이면]. 위에서부터 처음 맞는 묶음. */
+  const SCENE_GROUPS = [
+    ['놓기', /^세팅: (장소|따로|더미|대표|적 옮기기|주요)/],
+    ['적', /^시작 적/],
+    ['묻기', /^(질문|기록)/],
+    ['진행 중', /^(진행 단추|토큰 실패|세팅: 수치)/],
+    ['그 밖', /./],
+  ];
+
+  function groupedAdders(lines, adder) {
+    const groupOf = (example) => SCENE_GROUPS.find(([, shape]) => shape.test(example))[0];
+    return SCENE_GROUPS.map(([name]) => [name, lines.filter(([, example]) => groupOf(example) === name)])
+      .filter(([, mine]) => mine.length)
+      .map(([name, mine]) => `<span class="symgroup"><small>${name}</small>${mine.map(adder).join('')}</span>`);
+  }
+
   function autoHtml(card, options = {}) {
     const forScenario = card.type_code === 'scenario';
     const guide = forScenario ? MKH.auto.sceneGuide() : MKH.auto.cardGuide();
-    const adders = guide.lines.map(
-      ([label, example]) => `<button class="ghost mini" data-cautoadd="${escape(example)}" title="${escape(example)}">${escape(label)}</button>`,
-    );
+    const adder = ([label, example]) =>
+      `<button class="ghost mini" data-cautoadd="${escape(example)}" title="${escape(example)}">${escape(label)}</button>`;
+    const adders = forScenario ? groupedAdders(guide.lines, adder) : guide.lines.map(adder);
     return (
       '<details class="ceauto"' +
       ((card.auto || []).length || options.open ? ' open' : '') +

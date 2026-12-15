@@ -3073,3 +3073,222 @@ h3.dgroup .sp {
     order: 2;
   }
 }
+
+/* ── 오리지널 시나리오 제작(js/scenmake.js — 12-15 18:23 망령 「다~~~ 해봐」) ── */
+/* 왼쪽 목록: 오리지널 묶음이 맨 위, 준비 상태 딱지. */
+.slisthead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 4px;
+  font-size: 13px;
+}
+.slisthead:first-child {
+  margin-top: 0;
+}
+.slisthead b {
+  flex: 1;
+}
+.slist.mine {
+  max-height: 30vh;
+}
+.scwarn,
+.scok {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+}
+.scwarn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.scok {
+  background: var(--acc-soft);
+  color: var(--acc);
+}
+/* 두 번 눌러 지우는 단추의 둘째 모습. */
+button.danger {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: var(--on-fill);
+}
+/* 장소 배치 칸: 딱지 줄 + 판(칸마다 줄,칸 숫자) */
+.lhold.on {
+  color: var(--acc);
+  font-weight: 600;
+}
+.ltrayrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 4px 0;
+}
+.ltrayrow small {
+  min-width: 78px;
+  color: var(--sub);
+}
+.ltray {
+  cursor: grab;
+}
+.lgrid {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.lcell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-height: 120px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raise);
+  font-size: 12px;
+  text-align: center;
+  cursor: grab;
+}
+.lcell.empty {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  background: none;
+  color: var(--sub);
+  cursor: pointer;
+}
+.lcell.empty:hover {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+}
+.lcell.held {
+  outline: 2px solid var(--acc);
+}
+.lcell.start {
+  border-color: var(--acc);
+  box-shadow: inset 0 0 0 1px var(--acc);
+}
+.lcell .lcard {
+  --cw: 64px;
+  align-self: center;
+  width: 64px;
+  pointer-events: none;
+}
+.lcell b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lfoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+}
+.lfoe {
+  padding: 0 6px;
+  border: 1px solid var(--warn);
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 11px;
+}
+.lbtns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  margin-top: auto;
+}
+.lbtns button {
+  padding: 1px 6px;
+  font-size: 11px;
+}
+/* 도입 · 결말 */
+.resbox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raise);
+}
+.resbox .resname {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+}
+.resnums {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.resnum {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.resnum input {
+  width: 58px;
+}
+/* 조우 덱 구성 막대: 적 | 음모 */
+.deckbar2 {
+  display: flex;
+  height: 10px;
+  margin: 6px 0 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
+}
+.deckbar2 .foe {
+  background: var(--warn);
+}
+.deckbar2 .bad {
+  background: var(--mystic);
+}
+.scstat small {
+  font-size: 11px;
+}
+.setadd input {
+  flex: 0 1 180px;
+  min-width: 0;
+}
+.setadd select {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.importbox input {
+  width: 100%;
+  margin-bottom: 6px;
+}
+/* 시나리오 구문 본보기 단추 묶음. */
+.symgroup {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.symgroup small {
+  color: var(--sub);
+  font-size: 10.5px;
+}
+@media (max-width: 720px) {
+  .lcell {
+    min-height: 96px;
+    font-size: 11px;
+  }
+  .lcell .lcard {
+    --cw: 44px;
+    width: 44px;
+  }
+}

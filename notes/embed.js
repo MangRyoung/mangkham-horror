@@ -29,6 +29,7 @@ MKH.notes = (function () {
     'js/deckimport.js',
     'js/cardimg.js',
     'js/locmap.js',
+    'js/scenmake.js',
     'js/scenario.js',
     'js/custom.js',
     'js/deckstats.js',

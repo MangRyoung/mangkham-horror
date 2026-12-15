@@ -112,6 +112,47 @@ MKH.roomscene = (function () {
     };
   }
 
+  /* 12-15 18:23 망령 (시나리오 제작기 「다~~~ 해봐」): 오리지널 시나리오 문서의 도입 글 · 준비 · 결말을 탁자가 공식 자료와 같은 꼴로 읽는다.
+     customGuide = 캠페인 안내 창의 줄(part 가 있으면 그 결말의 글) — 오리지널이 아니면 null. */
+  function customGuide(scenId, part) {
+    const doc = customDocs().find((item) => item.id === scenId);
+    if (!doc) {
+      return null;
+    }
+    if (part) {
+      const resolution = (doc.resolutions || []).find((item) => item.id === part);
+      return resolution && resolution.story ? [{ d: 0, k: 'story', s: resolution.story }] : [];
+    }
+    const setup = String(doc.setup || '')
+      .split('\n')
+      .filter((line) => line.trim())
+      .map((line) => ({ d: 0, k: 'text', s: line.trim() }));
+    return (doc.intro ? [{ d: 0, k: 'story', s: doc.intro }] : []).concat(setup.length ? [{ d: 0, k: 'title', s: '게임 준비' }] : [], setup);
+  }
+
+  /* 끝내기 창의 결말 목록(data/resolutions.json 과 같은 꼴 — 기록지 줄 · 모두의 보너스 경험치 · 외상). 오리지널이 아니면 null. */
+  function customResolutions(scenId) {
+    const doc = customDocs().find((item) => item.id === scenId);
+    if (!doc) {
+      return null;
+    }
+    return (doc.resolutions || []).map((item) => ({
+      id: item.id,
+      name: item.name || item.id,
+      more: false,
+      lines: String(item.log || '')
+        .split('\n')
+        .filter((line) => line.trim())
+        .map((line) => ({ kind: 'log', text: line.trim() }))
+        .concat(item.xp ? [{ kind: 'xp', by: Number(item.xp), who: 'all' }] : [])
+        .concat(
+          item.physical || item.mental
+            ? [{ kind: 'trauma', physical: Number(item.physical) || 0, mental: Number(item.mental) || 0, who: 'all' }]
+            : [],
+        ),
+    }));
+  }
+
   /* 「돌아온 …」 상자의 카드는 번호가 50 ~ 54 로 시작한다. */
   const RETURN_BOXES = ['50', '51', '52', '53', '54'];
   /* 12-09 망령 「돌아온 시리즈로 하고 싶으면 돌아온으로 할 수 있게」: 「돌아온」 상자의 배치 · 구문은 본편 참조 번호 앞에 return: 을 붙인 열쇠에 따로 있다
@@ -207,5 +248,5 @@ MKH.roomscene = (function () {
     return edition === 'return' && hasReturn(id) ? returnPick(MKH.data.card(id), answers) : officialPick(MKH.data.card(id), answers);
   }
 
-  return { choices, pick, hasReturn, questions, nextOf };
+  return { choices, pick, hasReturn, questions, nextOf, customGuide, customResolutions };
 })();

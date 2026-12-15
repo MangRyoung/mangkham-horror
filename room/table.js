@@ -1409,6 +1409,10 @@ MKH.table = (function () {
   }
 
   async function guideNodes(reference) {
+    const own = MKH.roomscene.customGuide(table().scen, reference.split('#')[1]);
+    if (own) {
+      return own;
+    }
     const folder = (await guideFile('index'))[reference.split('#')[0]];
     return folder ? (await guideFile(folder))[reference] || [] : [];
   }
@@ -1419,7 +1423,7 @@ MKH.table = (function () {
     if (nodes.length) {
       openDialog('guide', { title: current.name, nodes });
     } else if (!quiet) {
-      MKH.app.status('이 시나리오는 캠페인 안내 자료가 없어요(오리지널 · 자료에 없는 묶음).');
+      MKH.app.status('이 시나리오는 캠페인 안내 자료가 없어요(자료에 없는 묶음 — 오리지널이면 제작 화면 「④ 도입 · 결말」에 적어요).');
     }
   }
 
@@ -1582,7 +1586,7 @@ MKH.table = (function () {
     Object.assign(dialogs().finishPick, {
       xp,
       seats: settleBase(xp),
-      options: all[table().scen] || [],
+      options: MKH.roomscene.customResolutions(table().scen) || all[table().scen] || [],
       chosen: (table().choices || []).join(' / '),
       notes: '',
       autoNotes: '',
