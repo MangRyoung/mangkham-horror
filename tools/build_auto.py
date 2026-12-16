@@ -863,6 +863,16 @@ def investigator_lines(card, text):
     return out
 
 
+# 12-17 00:01 망령 「룬 새김 도끼 같이 '매 라운드 시작에, 이 카드에 충전을 1회 보충합니다.' 이거는 자동화 가능할까요?」:
+# 「Replenish (1 of) these/this … at the start of each round.」 → 「강제 라운드 시작: 토큰 보충 1|모두」(state.js roundStartForced — 신화 단계에 들어설 때).
+REPLENISH_ROUND = re.compile(r'Replenish (?:(\d) of )?(?:these|this) \w+ at the start of each round\.')
+
+
+def replenish_lines(text):
+    found = REPLENISH_ROUND.search(text)
+    return ['강제 라운드 시작: 토큰 보충 ' + (found.group(1) or '모두')] if found else []
+
+
 def search_lines(card, text):
     if card.get('type_code') != 'asset':
         return []
@@ -1066,6 +1076,7 @@ def lines_from_text(card):
     out += reaction_lines(card, text)
     out += search_lines(card, text)
     out += investigator_lines(card, text)
+    out += replenish_lines(text)
     out += event_test_lines(card, text)
     out += auto_evade_lines(card, text)
     targeted, loose = target_lines(card, text)

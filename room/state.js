@@ -1807,6 +1807,11 @@ MKH.tablestate = (function () {
     ready: (table, seat, item) => (item.exhausted = false),
     tokens: (table, seat, item, effect) => (item.tokens = Math.max(0, (item.tokens || 0) + effect.by)),
     refill: (table, seat, item, effect) => (item.tokens = Math.max(item.tokens || 0, effect.count)),
+    /* 「토큰 보충 1」 = 처음 수(사용 n)를 넘지 않게 1 더, 「토큰 보충 모두」 = 처음 수까지. */
+    replenish: (table, seat, item, effect) => {
+      const cap = MKH.auto.startingUses(item.code, seatList(table).length);
+      item.tokens = effect.count ? Math.min(cap, (item.tokens || 0) + effect.count) : Math.max(item.tokens || 0, cap);
+    },
     cashOut: (table, seat, item) => {
       seat.resources += item.tokens || 0;
       item.tokens = 0;
@@ -2293,6 +2298,7 @@ MKH.tablestate = (function () {
     table.phase = (table.phase + 1) % PHASES.length;
     clearShown(table);
     if (table.phase === 0) {
+      roundStartForced(table);
       table.agenda.doom += 1;
       log(table, '신화 단계: 주요사건에 파멸 1 을 놓았어요. 조사자마다 조우 카드를 뽑아 주세요.');
       tellDoomFull(table);
@@ -3883,16 +3889,70 @@ MKH.tablestate = (function () {
      12-15 16:21 망령 「체력/정신력 다 깎여도 쓰러지는 기능이 없네요」: 자동 처리를 꺼도 한다 — 카드 효과가 아니라 기본 규칙이다(틀리면 되돌리기). */
   /* 12-16 23:59 팀원 제보 「한 번 쓰러지면 되돌리기로 되돌려도 계속 쓰러진 걸로 취급되서 턴이 안 와요」: 쓰러짐(후퇴 말고)은 피해 · 공포가 한도 밑으로 내려오면 푼다 —
      − 단추 · 치유 · 기록 창의 되돌리기 어느 길로 내려와도. 장소에 놓인 단서 · 풀린 교전은 되돌리지 않는다(알림). */
+  /* 12-17 00:01 망령 「자산으로 할당 받아서 쓰러지지 않고 넘겼는 데도 쓰러진 것도 있긴 한데 … 쓰러진 거 복구시키는 기능 넣고 검토」:
+     피해를 받는 순간 쓰러짐을 보던 것이 피해 나누기보다 먼저였다 — 자산(체력 · 정신력이 남은)에 나누면 버틸 수 있으면 쓰러뜨리지 않고 「위태」(seat.atRisk)로 두고 알린다.
+     나눠서 한도 밑으로 내려오면 풀리고, 나누지 않기로 하면 매트의 「쓰러짐 처리」로. 쓰러진 조사자는 매트의 「쓰러짐 되돌리기」로 돌아온다(reviveSeat). */
   function checkDefeats(table) {
     seatList(table).forEach((seat) => {
       const body = seat.damage >= seatStat(seat, 'health');
       const mind = seat.horror >= seatStat(seat, 'sanity');
+      if (!body && !mind) {
+        delete seat.atRisk;
+      }
       if (!seat.defeated && (body || mind)) {
-        defeatSeat(table, seat, body, mind);
+        holdOrDefeat(table, seat, body, mind);
       } else if (DEFEAT_KINDS.includes(seat.defeated) && !body && !mind) {
         standUp(table, seat);
       }
     });
+  }
+
+  /* 남은 자산의 자리(체력 · 정신력 한도 − 쌓인 것)에 나눠도 버틸 수 없을 때만 쓰러뜨린다. */
+  function holdOrDefeat(table, seat, body, mind) {
+    const room = (kind) => soakItems(seat).reduce((sum, item) => sum + Math.max(0, soakLimit(item, kind) - (item[kind] || 0)), 0);
+    const survives = seat.damage - room('damage') < seatStat(seat, 'health') && seat.horror - room('horror') < seatStat(seat, 'sanity');
+    if (!survives) {
+      delete seat.atRisk;
+      defeatSeat(table, seat, body, mind);
+    } else if (!seat.atRisk) {
+      seat.atRisk = true;
+      log(
+        table,
+        '알림 — ' +
+          seat.name +
+          ': 이대로면 쓰러지지만, 자산에 피해 · 공포를 나누면 버틸 수 있어요(매트의 「피해 나누기」). 나누지 않으면 매트의 「쓰러짐 처리」를 눌러 주세요.',
+      );
+    }
+  }
+
+  /* 매트의 「쓰러짐 처리」(나누지 않기로 한 위태한 조사자) — 한도에 닿은 쪽으로. */
+  function defeatByHand(table, seat) {
+    const body = seat.damage >= seatStat(seat, 'health');
+    const mind = seat.horror >= seatStat(seat, 'sanity');
+    delete seat.atRisk;
+    defeatSeat(table, seat, body || !mind, mind);
+  }
+
+  /* 매트의 「쓰러짐 되돌리기」: 쓰러짐 · 후퇴를 푼다. 피해 · 공포가 아직 한도면 한도 − 1 로 내린다(바로 다시 쓰러지지 않게). 놓인 단서 · 풀린 교전은 손으로. */
+  function reviveSeat(table, seat) {
+    const lowered = [
+      ['damage', 'health'],
+      ['horror', 'sanity'],
+    ]
+      .filter(([kind, limit]) => seat[kind] >= seatStat(seat, limit))
+      .map(([kind, limit]) => {
+        seat[kind] = Math.max(0, seatStat(seat, limit) - 1);
+        return TAKE_WORDS[kind] + ' ' + seat[kind];
+      });
+    delete seat.defeated;
+    delete seat.atRisk;
+    log(
+      table,
+      seat.name +
+        ': 쓰러짐을 되돌렸어요' +
+        (lowered.length ? '(' + lowered.join(' · ') + '으로 내림)' : '') +
+        '. 쓰러질 때 장소에 놓은 단서 · 풀린 교전은 손으로 맞춰 주세요.',
+    );
   }
 
   const DEFEAT_KINDS = ['body', 'mind', 'both'];
@@ -4011,6 +4071,15 @@ MKH.tablestate = (function () {
     });
   }
 
+  /* 12-17 00:01 망령 「룬 새김 도끼 같이 '매 라운드 시작에, 이 카드에 충전을 1회 보충합니다.' 이거는 자동화 가능할까요?」:
+     라운드 시작(신화 단계에 들어설 때)에 플레이 영역 카드의 「강제 라운드 시작: …」(토큰 보충 — 룬새김 도끼 · 초지각 · 진정한 마법 …). */
+  function roundStartForced(table) {
+    if (!autoOn(table)) {
+      return;
+    }
+    seatList(table).forEach((seat) => seat.play.forEach((item) => runForced(table, seat, item, '라운드 시작')));
+  }
+
   /* 라운드 끝(정비 단계를 마칠 때): 조사자의 플레이 · 위협 영역과 장소에 부착된 카드의 「강제 라운드 끝: …」. */
   function roundEndForced(table) {
     if (!autoOn(table)) {
@@ -4037,6 +4106,9 @@ MKH.tablestate = (function () {
 
   return {
     isFast,
+    reviveSeat,
+    defeatByHand,
+    roundStartForced,
     tellDoomFull,
     mulligan,
     autoOn,
