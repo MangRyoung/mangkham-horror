@@ -2101,7 +2101,10 @@ MKH.table = (function () {
     seatOnePage: (data) => openDialog('onepage', { id: data.id }),
     zoomBack: (data) => openDialog('zoom', { code: data.id, back: true }),
     dialogClose: () => dialogs().close(),
-    dialogBack: () => dialogs().back(),
+    dialogBack: () => {
+      dialogs().back();
+      ui.opened = dialogs().isOpen();
+    },
     setupOpen: () => openSetup(),
     setupRef: (data) => {
       Object.assign(dialogs().setupPick, { ref: data.id, answers: {} });
