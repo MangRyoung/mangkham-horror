@@ -378,6 +378,22 @@ MKH.roomdialogs = (function () {
 
   /* 12-09 23:00 망령 「끝나면 경험치 정산하고 다음 시나리오 매끄럽게 넘어갈 수 있는지」: 자리마다 얻은 경험치 · 받은 외상을 적어 진행 기록에 남긴다(settle).
      시트에 넣는 것은 세션 노트의 조사자 시트에서(「정산 넣기」) — 탁자는 시트를 고치지 않는다(12-09 「만들고 고치는 곳은 세션 노트」). */
+  /* 12-17 02:03 결말에서 얻는 카드: 누가 받을지(정산 칸의 그 조사자 → 세션 노트 시트 「정산 넣기」가 덱에). 카드를 못 찾았으면 알림. */
+  function storyCardPickHtml(line) {
+    const table = MKH.host.table();
+    const code = MKH.data.storyCardInText(line.text);
+    if (!code) {
+      return ' <span class="hint">(카드를 찾지 못했어요 — 시트에서 이름으로 찾아 넣어 주세요)</span>';
+    }
+    const buttons = Object.keys(finishPick.seats || {})
+      .filter((id) => table && table.seats[id])
+      .map((id) => {
+        const on = (finishPick.seats[id].cards || []).includes(code);
+        return `<button class="pick${on ? ' on' : ''}" data-do="finishCard" data-id="${escape(code + '|' + id)}">→ ${escape(table.seats[id].name)}</button>`;
+      });
+    return `<div class="chips"><small>받는 조사자(정산 넣기 때 덱에)</small>${buttons.join('')}</div>`;
+  }
+
   /* 12-17 02:00 추방한 카드: 덱에 다시 넣으려면 경험치로 다시 사야 한다(시트에서). */
   function exiledHtml(seat) {
     const names = (seat.exiled || []).map((code) => cardOf(code).name);
@@ -392,6 +408,7 @@ MKH.roomdialogs = (function () {
       view().counter('finishSeatBody', row.physical, '육체 외상', 0, id) +
       view().counter('finishSeatMind', row.mental, '정신 외상', 0, id) +
       exiledHtml(table.seats[id]) +
+      ((row.cards || []).length ? `<span class="hint">얻은 카드: ${escape(row.cards.map((code) => cardOf(code).name).join(', '))}</span>` : '') +
       '</div>'
     );
   }
@@ -407,7 +424,7 @@ MKH.roomdialogs = (function () {
     trauma: (line) =>
       `<b>${[line.physical ? '육체 외상 +' + line.physical : '', line.mental ? '정신 외상 +' + line.mental : ''].filter(Boolean).join(' · ')}</b> (${WHO_WORDS[line.who]})${SETTLED}`,
     log: (line) => `<b>기록지</b> ${escape(line.text)}`,
-    card: (line) => MKH.text.markup(line.text),
+    card: (line) => MKH.text.markup(line.text) + storyCardPickHtml(line),
     bag: (line) => MKH.text.markup(line.text),
     text: (line) => MKH.text.markup(line.text),
   };

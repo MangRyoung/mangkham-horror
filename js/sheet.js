@@ -317,7 +317,13 @@ MKH.sheet = (function () {
   }
 
   function settleWords(row) {
-    return ['경험치 +' + row.xp, row.physical ? '육체 외상 +' + row.physical : '', row.mental ? '정신 외상 +' + row.mental : '']
+    const cards = (row.cards || []).map((code) => (MKH.data.card(code) || { name: code }).name);
+    return [
+      '경험치 +' + row.xp,
+      row.physical ? '육체 외상 +' + row.physical : '',
+      row.mental ? '정신 외상 +' + row.mental : '',
+      cards.length ? '덱에 ' + cards.join(', ') : '',
+    ]
       .filter(Boolean)
       .join(' · ');
   }
@@ -345,6 +351,8 @@ MKH.sheet = (function () {
     sheet.xp += item.row.xp;
     sheet.physical += item.row.physical;
     sheet.mental += item.row.mental;
+    /* 12-17 02:03 결말에서 얻은 카드(리타 챈들러 …)를 덱에 한 장씩. */
+    (item.row.cards || []).forEach((code) => (sheet.deck[code] = (sheet.deck[code] || 0) + 1));
     sheet.settled = (sheet.settled || []).concat(key);
     return '「' + item.name + '」 정산을 넣었어요: ' + settleWords(item.row);
   }
@@ -520,12 +528,19 @@ MKH.sheet = (function () {
   }
 
   /* 덱 규칙 · 찾는 글까지만 거른 카드(종류 · 부위 · 직업 · 레벨 · 특성은 아직). */
+  /* 12-17 02:03 시나리오 카드(리타 챈들러 같은 이야기 자산): 이름으로 찾을 때만 같이 보인다(덱 규칙 · 레벨과 상관없이). */
+  function storyMatches() {
+    return view.query ? MKH.data.storyPool().filter((card) => MKH.ui.matchesQuery(card, view.query)) : [];
+  }
+
   function poolBase(investigator) {
     const options = investigator.deck_options || [];
     view.ownCodes = ownCodes(investigator);
+    const story = storyMatches();
+    story.forEach((card) => view.ownCodes.add(card.code));
     return MKH.data
       .deckPool()
-      .concat(customPool())
+      .concat(customPool(), story)
       .filter((card) => {
         if (view.ownCodes.has(card.code)) {
           return MKH.ui.matchesQuery(card, view.query);
@@ -858,7 +873,15 @@ MKH.sheet = (function () {
     return '<div class="cols sheetcols">' + deckPaneHtml(sheet, investigator) + sidePaneHtml(sheet) + '</div>' + poolModalHtml(sheet, investigator);
   }
 
+  /* 조우 자료(시나리오 카드)를 한 번 받아 둔다 — 덱에 든 이야기 자산을 그리고, 이름 찾기에 시나리오 카드를 같이 띄우려고. */
+  function loadStoryCards() {
+    if (!MKH.data.state.encounter && !view.storyLoading) {
+      view.storyLoading = MKH.data.loadEncounter().then(draw, (error) => MKH.app.status(error.message));
+    }
+  }
+
   function draw() {
+    loadStoryCards();
     if (!current()) {
       view.id = (MKH.store.list('sheets')[0] || {}).id || '';
     }

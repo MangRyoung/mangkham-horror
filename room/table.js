@@ -1745,6 +1745,7 @@ MKH.table = (function () {
           .filter(([id]) => line.who === 'all' || id === lead)
           .forEach(([, row]) => SETTLE_LINES[line.kind](row, line)),
       );
+    giveStoryCards(pick, lines, lead);
     const logged = lines.filter((line) => line.kind === 'log').map((line) => line.text);
     pick.logged = logged;
     const made = [pick.chosen ? '고른 것: ' + pick.chosen : '', logged.length ? '기록지: ' + logged.join(' · ') : ''].filter(Boolean).join('\n');
@@ -1752,6 +1753,32 @@ MKH.table = (function () {
       pick.notes = made;
     }
     pick.autoNotes = made;
+  }
+
+  /* 12-17 02:03 팀원 제보 「시나리오에서 덱에 카드 넣어주는 게 구현이 안 된 듯? … 리타 챈들러」: 결말의 「‘…’ 카드를 얻습니다」 줄의 카드를
+     정산 칸의 그 조사자(기본 대표 조사자 — 끝내기 창에서 바꾼다)에게 적어 두면(row.cards), 세션 노트 시트의 「정산 넣기」가 덱에 넣는다. */
+  function giveStoryCards(pick, lines, lead) {
+    lines
+      .filter((line) => line.kind === 'card')
+      .forEach((line) => {
+        const code = MKH.data.storyCardInText(line.text);
+        const row = pick.seats[lead];
+        if (code && row) {
+          row.cards = (row.cards || []).concat(code);
+        }
+      });
+  }
+
+  /* 끝내기 창의 「→ 이름」: 그 카드를 그 조사자에게(이미 그 조사자면 아무도 안 받게). */
+  function finishCard(data) {
+    const [code, seatId] = data.id.split('|');
+    const seats = dialogs().finishPick.seats;
+    const had = (seats[seatId].cards || []).includes(code);
+    Object.values(seats).forEach((row) => (row.cards = (row.cards || []).filter((item) => item !== code)));
+    if (!had) {
+      seats[seatId].cards.push(code);
+    }
+    openDialog('finish', { table: table() });
   }
 
   async function openFinish() {
@@ -2185,6 +2212,7 @@ MKH.table = (function () {
       openDialog('finish', { table: table() });
     },
     finishSeatXp: (data) => stepSettle('xp', data),
+    finishCard,
     finishSeatBody: (data) => stepSettle('physical', data),
     finishSeatMind: (data) => stepSettle('mental', data),
     finishNext,

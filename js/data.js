@@ -386,6 +386,27 @@ MKH.data = (function () {
     return state.player.filter((item) => item.type_code !== 'investigator' && !item.hidden && !item.duplicate_of);
   }
 
+  /* 12-17 02:03 팀원 제보 「시나리오에서 덱에 카드 넣어주는 게 구현이 안 된 듯? … 플레이어 카드 아니라고 검색에도 안 잡혀요 — 리타 챈들러」:
+     시나리오가 덱에 넣으라고 주는 카드(이야기 자산 · 사건 · 기술 — 조우 자료에 든 것). 조우 자료를 받은 뒤에만(loadEncounter) 있다. */
+  const STORY_TYPES = ['asset', 'event', 'skill'];
+
+  function storyPool() {
+    return (state.encounter || []).filter((item) => STORY_TYPES.includes(item.type_code) && !item.duplicate_of);
+  }
+
+  /* 결말 글의 「‘리타 챈들러’ 카드를 얻습니다」 같은 이름으로 그 카드 번호(이야기 카드 먼저, 없으면 플레이어 카드 — 이름이 같은 것은 레벨 0). 못 찾으면 ''. */
+  /* 결말 글 한 줄에서 얻는 카드(작은따옴표 · 낫표 안의 첫 이름). */
+  function storyCardInText(text) {
+    const found = /[‘'「]([^’'」]+)[’'」]/.exec(String(text || ''));
+    return found ? storyCardByName(found[1]) : '';
+  }
+
+  function storyCardByName(name) {
+    const clean = String(name || '').trim();
+    const found = storyPool().find((item) => item.name === clean) || deckPool().find((item) => item.name === clean && !item.xp);
+    return found ? found.code : '';
+  }
+
   return {
     state,
     fetchJson,
@@ -401,6 +422,9 @@ MKH.data = (function () {
     tabooOf,
     setHouseTaboo: (cards) => (state.houseTaboo = cards || {}),
     exilesItself,
+    storyPool,
+    storyCardByName,
+    storyCardInText,
     hasPeril,
     isResearched,
     bondedFor,
