@@ -631,6 +631,7 @@ PLAY_SENTENCES = (
     # 12-16 23:39 망령 「요행 같은 게 플레이가 아예 안 될 것 같은데요」: 판정 중에 내는 사건 — 지금 판정의 보정(판정 띠의 합이 따라 바뀐다).
     # 「언제」 문장은 사람이 본다(내는 때를 탁자가 막지 않는다).
     (re.compile(r'^Play when you would (?:fail|succeed at) a skill test\.$'), lambda found: []),
+    (re.compile(r'^As an additional cost to play [^,]+, spend (an|\d) actions?\.$'), lambda found: ['행동 -' + ('1' if found.group(1) == 'an' else found.group(1))]),
     # 12-17 08:36 망령 「더더 해」: 내는 때 · 조건 문장(사람이 본다)과 자주 나오는 한 문장 일.
     (re.compile(r'^Play (?:only )?(?:after|when|if|as|during|before) [^.]+\.$'), lambda found: []),
     (re.compile(r'^Gain (\d+) resources? and draw (\d) cards?\.$'), lambda found: ['자원 +' + found.group(1), '카드 뽑기 ' + found.group(2)]),
@@ -1685,7 +1686,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -1794,6 +1795,8 @@ def thread_forced_lines(card, text):
     if card.get('type_code') not in ('agenda', 'act'):
         return []
     out = []
+    if 'When this agenda advances: Move all doom on it to the next agenda.' in text:
+        out.append('넘길 때 파멸 이어 가기')
     if STRUGGLE in text:
         out.append('숨막힘: 5' + (' 범람 줄여도' if 'decrease the flood level' in text or "decrease your location's flood level" in text else '') + (' 차량' if 'or a vehicle' in text else ''))
     for line in own_name(card, text).split('\n'):

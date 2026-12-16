@@ -4899,7 +4899,10 @@ MKH.tablestate = (function () {
     }
     if (deck.at < deck.codes.length - 1) {
       deck.at += 1;
-      if (deckName === 'agenda') {
+      /* 12-17 08:43: 「넘길 때 파멸 이어 가기」 주요사건(잊혀진 섬 · 09502 …)은 파멸을 다음 장으로 옮긴다. */
+      if (deckName === 'agenda' && deck.doom && MKH.auto.doomCarry(deck.codes[deck.at - 1])) {
+        log(table, '「' + nameOf(deck.codes[deck.at - 1]) + '」의 파멸 ' + deck.doom + '개를 다음 주요사건으로 옮겼어요.');
+      } else if (deckName === 'agenda') {
         deck.doom = 0;
       }
       deck.clues = 0;

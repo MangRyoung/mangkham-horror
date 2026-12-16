@@ -613,6 +613,8 @@ MKH.auto = (function () {
       ['주요사건 · 목적 뒷면 — 기록지를 보고 답하기', '넘기면 갈림: 「…」가 기록돼 있나요? | 예: 결말 R2 | 아니요: 결말 R1'],
     ],
     /* 침수 시나리오 주요사건(20장)의 「숨이 막힌다」: 차례를 완전 범람 장소에서 시작해 차례 동안 덜 범람한 곳에 들어가지 못하면 직접 피해 n. */
+    /* 12-17 08:43: 「이 주요사건이 넘어갈 때 그 위의 파멸을 다음 주요사건으로 옮긴다」(5장). */
+    [/^넘길 때 파멸 이어 가기$/, 'doomCarry', () => ({}), ['넘길 때 파멸을 다음 주요사건으로', '넘길 때 파멸 이어 가기']],
     [
       /^숨막힘: (\d+)( 범람 줄여도)?( 차량)?$/,
       'air',
@@ -983,6 +985,7 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'doomCarry',
     'flipBranch',
     'air',
     'swarm',
@@ -1033,6 +1036,7 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    doomCarry: '넘길 때 파멸 이어 가기',
     flipBranch: '뒷면 — 기록지를 보고 답하기',
     air: '숨이 막힘(완전 범람)',
     objective: '주요목적의 목표',
@@ -1281,6 +1285,10 @@ MKH.auto = (function () {
   /* 넘기면 갈림: [{ question, options: [{ label, does }] }] */
   function flipBranches(code) {
     return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
+  }
+
+  function doomCarry(code) {
+    return effects('cards', code, 'doomCarry').length > 0;
   }
 
   /* 숨막힘: 지금 주요사건 · 목적의 것 — { damage, lowerOk, vehicle } 또는 null */
@@ -1639,6 +1647,7 @@ MKH.auto = (function () {
     onFlip,
     flipBranches,
     airRule,
+    doomCarry,
     statBonus,
     enemyMods,
     placeTests,
