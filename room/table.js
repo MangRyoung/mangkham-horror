@@ -1277,39 +1277,75 @@ MKH.table = (function () {
     dialogs().close();
   }
 
-  /* 12-16 22:27 「조우 덱에서 카드를 찾는 기능이 필요해보여요」: 조우 덱(from 'deck') · 조우 버린 더미('discard')를 그림으로 펴서 한 장을 꺼낸다 —
-     「공개」는 뽑은 것처럼(적 출현 · 폭로), 「따로 두기」는 따로 둔 카드로. 덱은 꺼낸 뒤 섞는다(state.js takeEncounter). 덱 차례가 드러나므로 펴기 전 경고는 창 머리 글로. */
-  function openEncounterSearch(from) {
-    const current = table();
-    const deck = from === 'deck';
-    const pile = deck ? current.enc.deck : current.enc.discard;
-    /* 덱은 이름 차례로 펴서 덱 차례를 드러내지 않는다, 버린 더미는 맨 위(가장 최근)부터. ui.encFind.order = 보이는 차례 → 실제 자리. */
-    const order = pile.map((code, index) => index);
-    if (deck) {
-      order.sort((left, right) => cardOf(pile[left]).name.localeCompare(cardOf(pile[right]).name, 'ko'));
-    } else {
-      order.reverse();
-    }
-    ui.encFind = { from, order };
+  /* 12-16 22:27 「조우 덱에서 카드를 찾는 기능이 필요해보여요」 · 22:29 「(조우 덱과 버린 조우 카드 더미에서 구울 적을 하나 찾아 그 카드를 뽑습니다) 이런류가 꽤 많으니까」:
+     조우 덱 · 버린 더미(from 'deck' · 'discard' · 'both')를 그림으로 펴서 한 장을 꺼낸다 — 「꺼내 공개」는 뽑은 것처럼(적 출현 · 폭로), 「따로 두기」는 따로 둔 카드로.
+     덱(과 함께 찾기)은 이름 차례로 펴서 덱 차례를 숨기고 꺼낸 뒤 섞는다. find = 거를 것(특성 「Ghoul|Geist」 · 「이름」 — 기호 토큰의 찾아 뽑기), 창 머리의 찾기 칸으로 글로도 거른다. */
+  const ENC_FIND_FROM = { deck: ['deck'], discard: ['discard'], both: ['deck', 'discard'] };
+
+  function encFindFits(entry, find, word) {
+    const card = cardOf(entry.code);
+    const traits = find && !find.startsWith('「') ? find.split('|') : [];
+    const named = find && find.startsWith('「') ? find.slice(1, -1).toLowerCase() : '';
+    const traitList = String(card.traits_en || '').split(/\.\s*/);
+    const names = (card.name + ' ' + (card.name_en || '') + ' ' + (card.traits || '') + ' ' + (card.traits_en || '')).toLowerCase();
+    return (
+      (!traits.length || (card.type_code === 'enemy' && traits.some((trait) => traitList.includes(trait)))) &&
+      (!named || names.includes(named)) &&
+      (!word || names.includes(word))
+    );
+  }
+
+  function encFindEntries(current, from, find, query) {
+    const word = String(query || '')
+      .trim()
+      .toLowerCase();
+    const entries = ENC_FIND_FROM[from]
+      .flatMap((pile) => current.enc[pile].map((code, index) => ({ pile, index, code })))
+      .filter((entry) => encFindFits(entry, find, word));
+    return from === 'discard'
+      ? entries.reverse()
+      : entries.sort((left, right) => cardOf(left.code).name.localeCompare(cardOf(right.code).name, 'ko'));
+  }
+
+  const ENC_FIND_WHERE = { deck: '조우 덱', discard: '조우 버린 더미', both: '조우 덱 · 버린 더미' };
+
+  function openEncounterSearch(from, find = '', query = '') {
+    const entries = encFindEntries(table(), from, find, query);
+    ui.encFind = { from, find, entries };
+    const wanted = find ? ' — ' + (find.startsWith('「') ? find : find.split('|').join(' · ') + ' 적') : '';
     openDialog('pile', {
-      title: deck ? '조우 덱에서 찾기 (' + pile.length + '장)' : '조우 버린 더미 (' + pile.length + '장)',
-      codes: order.map((index) => pile[index]),
+      title: ENC_FIND_WHERE[from] + '에서 찾기' + wanted + ' (' + entries.length + '장)',
+      codes: entries.map((entry) => entry.code),
       takes: [
         ['encFindShow', '꺼내 공개'],
         ['encFindAside', '따로 두기'],
       ],
-      note: deck
-        ? '이름 차례로 보여요(덱 차례는 그대로 숨김). 「꺼내 공개」는 뽑은 것처럼(적은 출현 · 재앙은 폭로), 「따로 두기」는 따로 둔 카드로 — 어느 쪽이든 남은 덱은 섞어요.'
-        : '맨 위(가장 최근에 버린 것)부터예요. 「꺼내 공개」는 뽑은 것처럼, 「따로 두기」는 따로 둔 카드로.',
-      foot: deck ? '<button class="ghost" data-do="encounterDo" data-id="shuffle">못 찾았어요 — 덱만 섞기</button>' : '',
-      big: pile.length <= BIG_SEARCH,
+      head: `<input type="search" class="encfind" data-encfind="1" value="${MKH.text.escape(query)}" placeholder="이름 · 특성으로 거르기" aria-label="조우 카드 찾기">`,
+      note:
+        from === 'discard'
+          ? '맨 위(가장 최근에 버린 것)부터예요.'
+          : '이름 차례로 보여요(덱 차례는 숨김). 「꺼내 공개」는 뽑은 것처럼(적은 출현 · 재앙은 폭로), 「따로 두기」는 따로 둔 카드로 — 꺼내면 조우 덱을 섞어요.',
+      foot: from === 'discard' ? '' : '<button class="ghost" data-do="encounterDo" data-id="shuffle">못 찾았어요 — 덱만 섞기</button>',
+      big: entries.length <= BIG_SEARCH,
     });
   }
 
+  /* 찾기 칸에 적으면 창을 다시 그리고 칸으로 돌아온다(글자 끝에 커서). */
+  function refilterEncounterSearch(input) {
+    const { from, find } = ui.encFind;
+    openEncounterSearch(from, find, input.value);
+    const again = MKH.dom.byId('roomDialog').querySelector('[data-encfind]');
+    if (again) {
+      again.focus();
+      again.setSelectionRange(again.value.length, again.value.length);
+    }
+  }
+
   function takeEncounterCard(shownIndex, where) {
-    const { from, order } = ui.encFind;
+    const { from, entries } = ui.encFind;
+    const entry = entries[shownIndex];
     dialogs().close();
-    change((next) => rules().takeEncounter(next, actor(next), from, order[shownIndex], where));
+    change((next) => rules().takeEncounter(next, actor(next), entry.pile, entry.index, where, from !== 'discard'));
   }
 
   function finishSearch(index) {
@@ -2125,14 +2161,15 @@ MKH.table = (function () {
     pileDo: (data) => PILE_DOES[data.id](ui.focus.pile),
     encounterMenu: () =>
       choose('조우 덱', 'encounterDo', [
-        ['search', '덱에서 카드 찾기'],
+        ['both', '덱 · 버린 더미에서 카드 찾기'],
+        ['search', '덱에서만 찾기'],
         ['discard', '버린 더미 보기 · 찾기'],
         ['shuffle', '덱 섞기'],
         ['shuffleAll', '버린 더미까지 넣어 섞기'],
       ]),
     encounterDo: (data) => {
-      if (data.id === 'search' || data.id === 'discard') {
-        openEncounterSearch(data.id === 'search' ? 'deck' : 'discard');
+      if (data.id === 'search' || data.id === 'discard' || data.id === 'both') {
+        openEncounterSearch(data.id === 'search' ? 'deck' : data.id);
       } else {
         change((next) => rules().shuffleEncounter(next, data.id === 'shuffleAll'));
       }
@@ -2379,6 +2416,7 @@ MKH.table = (function () {
     cardButtonTarget: (data) => runCardButton(ui.pendingButton, data.id),
     searchTake: (data) => finishSearch(Number(data.id)),
     encFindShow: (data) => takeEncounterCard(Number(data.id), 'draw'),
+    encFindFor: (data) => openEncounterSearch('both', data.id),
     encFindAside: (data) => takeEncounterCard(Number(data.id), 'aside'),
     searchNone: () => finishSearch(-1),
     soakOpen: () => openSoak(shownSeat(table()).id),
@@ -2694,6 +2732,8 @@ MKH.table = (function () {
       dialogs().filterSheets(event.target.value);
     } else if (onSheetInput(event)) {
       /* 기록지의 칸이면 onSheetInput 이 다 했다. */
+    } else if (event.target.dataset.encfind) {
+      refilterEncounterSearch(event.target);
     } else if (event.target.id === 'setupQuery') {
       dialogs().filterScenarios(event.target.value);
     } else if (event.target.id === 'finishResolution') {

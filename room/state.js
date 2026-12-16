@@ -1992,11 +1992,15 @@ MKH.tablestate = (function () {
     const seat = table.test ? table.seats[table.test.seat] : null;
     return (table.drawn || [])
       .flatMap((token) => MKH.auto.tokenFails(table.ref, side, token))
-      .filter((rule) => rule.take || (seat && seat.clues > 0));
+      .filter((rule) => !rule.dropClues || (seat && seat.clues > 0));
   }
 
+  /* 찾아 뽑기(rule.find)는 고르는 일이라 여기서 하지 않는다 — 판정 띠의 찾기 단추(table.js openEncounterSearch). */
   function takeTokenFail(table, seat, rule) {
     const place = placeOf(table, seat.at);
+    if (rule.find) {
+      return;
+    }
     if (rule.take) {
       seat[rule.take] += rule.count;
       log(table, seat.name + ': 기호 토큰 — 판정에 실패해 ' + TAKE_WORDS[rule.take] + ' ' + rule.count + '.');
@@ -2744,13 +2748,13 @@ MKH.tablestate = (function () {
 
   /* 12-16 22:27 「조우 덱에서 카드를 찾는 기능이 필요해보여요 지금은 눌렀을 때 뽑는 기능 밖에 없음」: 조우 덱 · 조우 버린 더미에서 카드 한 장을 꺼낸다.
      where 'draw' = 뽑은 것처럼 공개(적은 출현 · 재앙은 폭로 — drawEncounter 와 한 길), 'aside' = 따로 둔 카드로. 덱에서 꺼냈으면 남은 덱을 섞는다(카드 글의 「찾은 뒤 섞는다」). */
-  function takeEncounter(table, seat, from, index, where) {
+  function takeEncounter(table, seat, from, index, where, shuffleAfter = from === 'deck') {
     const pile = from === 'discard' ? table.enc.discard : table.enc.deck;
     const [code] = pile.splice(index, 1);
     if (!code) {
       return;
     }
-    if (from === 'deck') {
+    if (shuffleAfter) {
       shuffle(table.enc.deck);
     }
     const whence = from === 'discard' ? '조우 버린 더미' : '조우 덱';
@@ -2758,15 +2762,12 @@ MKH.tablestate = (function () {
       table.aside.push(code);
       moveLog(
         table,
-        (seat ? seat.name + ': ' : '') + whence + '에서 「' + nameOf(code) + '」을(를) 찾아 따로 두었어요' + (from === 'deck' ? '(덱은 섞음).' : '.'),
+        (seat ? seat.name + ': ' : '') + whence + '에서 「' + nameOf(code) + '」을(를) 찾아 따로 두었어요' + (shuffleAfter ? '(덱은 섞음).' : '.'),
         code,
       );
       return;
     }
-    log(
-      table,
-      (seat ? seat.name + ': ' : '') + whence + '에서 「' + nameOf(code) + '」을(를) 찾아 공개해요' + (from === 'deck' ? '(덱은 섞음).' : '.'),
-    );
+    log(table, (seat ? seat.name + ': ' : '') + whence + '에서 「' + nameOf(code) + '」을(를) 찾아 공개해요' + (shuffleAfter ? '(덱은 섞음).' : '.'));
     table.enc.deck.unshift(code);
     drawEncounter(table, seat, true);
   }

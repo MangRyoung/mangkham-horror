@@ -1080,12 +1080,24 @@ def choice_line(text):
 # 12-14: 참조 카드의 기호 토큰 줄에 붙은 실패 효과 — 「If you fail, take 1 horror.」 · 「If you fail, place 1 of your clues on your location.」만.
 TOKEN_FAIL = re.compile(r'^\[(skull|cultist|tablet|elder_thing)\]:? ?(?:-?(?:\d+|X)\.|Reveal another (?:chaos )?token\.) If you fail, (?:take (\d) (damage|horror)|place (\d) of your clues on your location)\.$')
 TOKEN_FAIL_HEAD = '토큰 실패 '
+# 12-16 22:29 망령 「이런류가 꽤 많으니까」: 「실패하면, (이번 능력 테스트를 한 후) 조우 덱과 버린 조우 카드 더미에서 [[구울]] 적을 하나 찾아 그 카드를 뽑습니다(. 조우 덱을 섞습니다)」
+TOKEN_FIND = re.compile(r'^\[(skull|cultist|tablet|elder_thing)\]:? ?(?:-?(?:\d+|X)\.|Reveal another (?:chaos )?token\.) If you fail, (?:after this skill test, )?search the encounter deck and discard pile for an? (.+?) enemy,? and draw it(?:, ignoring its surge keyword)?\.(?: Shuffle the encounter deck\.)?$')
+TRAIT_MARK = re.compile(r'\[\[([^\]]+)\]\]')
+
+
+def find_word(target):
+    traits = TRAIT_MARK.findall(target)
+    return '|'.join(traits) if traits and TRAIT_MARK.sub('', target).replace(' or ', '').strip() == '' else '「' + target + '」'
 
 
 def token_fail_lines(card):
     out = []
     for side, field in (('앞', 'text_en'), ('뒤', 'back_text_en')):
         for line in (card.get(field) or '').split('\n'):
+            finding = TOKEN_FIND.match(line)
+            if finding:
+                out.append(TOKEN_FAIL_HEAD + side + ' ' + finding.group(1) + ': 찾아 뽑기 ' + find_word(finding.group(2)))
+                continue
             found = TOKEN_FAIL.match(line)
             if found:
                 what = TAKE_WORDS[found.group(3)] + ' +' + found.group(2) if found.group(2) else '단서 놓기 ' + found.group(4)
@@ -1132,6 +1144,11 @@ def merge_text_lines(out):
         if mine and kept is not None and not any(line.startswith(TOKEN_FAIL_HEAD) for line in kept):
             kept += mine
             added += len(mine)
+        elif mine and kept is not None:
+            # 찾아 뽑기 줄은 다른 토큰 실패 줄이 이미 있는 참조 카드에도 얹는다(12-16 회합 어려움의 「구울 적을 찾아 뽑기」).
+            finds = [line for line in mine if ': 찾아 뽑기 ' in line and line not in kept]
+            kept += finds
+            added += len(finds)
     print('글에서 만든 줄', added)
 
 

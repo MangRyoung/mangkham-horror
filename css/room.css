@@ -5014,3 +5014,9 @@ img.gi {
 .skill:has(.skillgo):hover {
   border-color: var(--gold);
 }
+
+/* 조우 덱 · 버린 더미 찾기 창의 거르기 칸(table.js openEncounterSearch — 12-16 22:27). */
+.encfind {
+  width: 100%;
+  margin: 0 0 6px;
+}

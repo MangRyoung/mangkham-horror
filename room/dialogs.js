@@ -134,7 +134,7 @@ MKH.roomdialogs = (function () {
   /* 더미 살펴보기. take = 카드마다 붙는 단추 [동작, 글] (없으면 보기만). */
   /* takes = 카드마다 다는 단추들: [[동작, 글], …] */
   /* marks = 골라 둔 카드의 자리들(멀리건 — 고른 카드는 테두리 · 단추 글이 markedLabel 로). */
-  function pileHtml({ title, codes, takes = [], note = '', foot = '', big = false, marks = [], markedLabel = '' }) {
+  function pileHtml({ title, codes, takes = [], note = '', foot = '', big = false, marks = [], markedLabel = '', head = '' }) {
     const cards = codes.map((code, index) => {
       const marked = marks.includes(index);
       const pick = takes
@@ -147,7 +147,8 @@ MKH.roomdialogs = (function () {
     });
     return frame(
       title,
-      (note ? `<p class="hint">${escape(note)}</p>` : '') +
+      head +
+        (note ? `<p class="hint">${escape(note)}</p>` : '') +
         `<div class="pilegrid${big ? ' big' : ''}">${cards.join('') || '<p class="hint">비어 있어요.</p>'}</div>` +
         (foot ? `<div class="bar"><span class="sp"></span>${foot}</div>` : ''),
     );
