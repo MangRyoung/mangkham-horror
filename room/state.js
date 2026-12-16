@@ -2418,9 +2418,11 @@ MKH.tablestate = (function () {
     if (!keepShown) {
       clearShown(table);
     }
-    const held = card.type_code !== 'enemy' && card.type_code !== 'location';
+    /* 12-17 01:22: 「비밀리에 손에 넣는다」 적(니알라토텝 5장)은 출현하지 않고 숨김 재앙처럼 폭로로 손에. */
+    const secret = card.type_code === 'enemy' && MKH.auto.reveal(code).some((effect) => effect.op === 'toHand') && autoOn(table);
+    const held = secret || (card.type_code !== 'enemy' && card.type_code !== 'location');
     table.enc.shown = shownList(table).concat({ code, seat: seat ? seat.id : '', held });
-    if (card.type_code === 'enemy') {
+    if (card.type_code === 'enemy' && !secret) {
       table.enemies.push(drawnEnemy(table, code, seat));
     } else if (card.type_code === 'location') {
       table.aside.push(code);
@@ -2433,7 +2435,7 @@ MKH.tablestate = (function () {
         '」' +
         (card.type_code === 'location' ? ' — 장소예요. 따로 둔 카드에서 판에 놓아 주세요.' : ''),
     );
-    if (card.type_code === 'treachery' && autoOn(table)) {
+    if ((card.type_code === 'treachery' || secret) && autoOn(table)) {
       revealShown(table, shownList(table).length - 1);
     }
     if (MKH.auto.revealChoices(code).length) {
@@ -2502,6 +2504,9 @@ MKH.tablestate = (function () {
     const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place ? place.uid : seat ? seat.at : '', engaged: '' };
     if (place) {
       autoLog(table, '「' + nameOf(code) + '」 — 「' + nameOf(place.code) + '」에 출현했어요.');
+    } else if ((spawn || trait) && table.places.length) {
+      /* 12-17 01:22: 판에서 하나로 정하지 못한 출현(「낚싯배가 있는 장소」 · 「가장 뒤쪽 장소」 · 같은 특성 둘) — 판 밖에 두고 장소를 고르게 한다. */
+      return askSpawn(table, enemy, table.places, '카드의 출현 글대로');
     } else if (spawn || trait) {
       /* 12-14 (전부 검토 — 시나리오 117개 끝까지 돌려 보기): 출현 장소를 못 정한 적을 뽑은 조사자 자리에 놓고 교전까지 걸었다 —
          출현 장소가 적힌 적은 그 조사자와 저절로 교전하지 않는다(카드대로 손으로 옮긴 뒤 교전은 적 창에서). 알림에 영어 원문이 그대로 뜨던 것도 뺀다. */
@@ -2571,6 +2576,8 @@ MKH.tablestate = (function () {
       const uids = preyByClues(table).map((seat) => seat.at);
       return table.places.filter((place) => uids.includes(place.uid));
     },
+    /* 「가장 뒤쪽 장소」 · 「먹잇감과 교전」처럼 기준이 갈리는 출현 — 판의 장소 가운데 사람이 고른다(12-17 01:22 망령 「나와있는 장소 중 한 군데 배치하는 배치 기능」). */
+    손으로: (table) => (table.places.length === 1 ? table.places : []),
     특성: (table, seat, trait) => table.places.filter((place) => hasTrait(place, trait)),
     '빈 특성': (table, seat, trait) => SPAWN_PICKS['빈 장소'](table).filter((place) => hasTrait(place, trait)),
   };
@@ -2599,7 +2606,8 @@ MKH.tablestate = (function () {
       engageIfAlone(table, enemy, seat);
       return enemy;
     }
-    return askSpawn(table, enemy, found.length ? found : table.places, pick.pick + (found.length ? '' : ' — 맞는 곳이 없어 모든 장소에서'));
+    const how = pick.pick === '손으로' ? '카드의 출현 글대로' : pick.pick + (found.length ? '' : ' — 맞는 곳이 없어 모든 장소에서');
+    return askSpawn(table, enemy, found.length ? found : table.places, how);
   }
 
   /* 출현 장소를 사람이 고르게 둔다: 적은 판 밖(at 비움)에서 기다리고 판 위 띠에 「출현 장소 고르기」(view.js spawnAskHtml). */
@@ -2631,11 +2639,20 @@ MKH.tablestate = (function () {
       return;
     }
     const old = new Set(((before && before.enemies) || []).map((enemy) => enemy.uid));
-    const dooming = after.enemies.filter((enemy) => !old.has(enemy.uid) && MKH.auto.spawnDoom(enemy.code));
+    const fresh = after.enemies.filter((enemy) => !old.has(enemy.uid));
+    fresh.forEach((enemy) => {
+      const clues = MKH.auto.spawnClues(enemy.code, Math.max(1, after.order.length));
+      if (clues) {
+        enemy.clues = (enemy.clues || 0) + clues;
+        autoLog(after, '「' + nameOf(enemy.code) + '」 — 들어오며 단서 ' + clues + '을(를) 얹었어요.');
+      }
+    });
+    const dooming = fresh.filter((enemy) => MKH.auto.spawnDoom(enemy.code));
     dooming.forEach((enemy) => {
       const doom = MKH.auto.spawnDoom(enemy.code);
       enemy.doom = (enemy.doom || 0) + doom;
-      autoLog(after, '「' + nameOf(enemy.code) + '」 — 들어오며 파멸 ' + doom + '을(를) 얹었어요.');
+      const more = MKH.auto.spawnDoomMore(enemy.code) ? ' — 더 얹기로 골랐다면 적 창에서 + 로 하나 더' : '';
+      autoLog(after, '「' + nameOf(enemy.code) + '」 — 들어오며 파멸 ' + doom + '을(를) 얹었어요' + more + '.');
     });
     if (dooming.length) {
       tellDoomFull(after);
@@ -3544,9 +3561,9 @@ MKH.tablestate = (function () {
           nameOf(code) +
           '」을(를) 뒤집었어요. 뒷면대로 처리하고 「시나리오 끝내기」로 결말을 적어 주세요.',
       );
+      enterBack(table, code);
       flipEffects(table, code);
       askFlip(table, code);
-      enterBack(table, code);
       return;
     }
     if (deck.at < deck.codes.length - 1) {
@@ -3556,9 +3573,9 @@ MKH.tablestate = (function () {
       }
       deck.clues = 0;
       log(table, (deckName === 'agenda' ? '주요사건' : '주요목적') + '이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요.');
+      enterBack(table, deck.codes[deck.at - 1]);
       flipEffects(table, deck.codes[deck.at - 1]);
       askFlip(table, deck.codes[deck.at - 1]);
-      enterBack(table, deck.codes[deck.at - 1]);
     }
   }
 

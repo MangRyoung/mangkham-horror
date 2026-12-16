@@ -620,6 +620,13 @@ SPAWN_PICKS = (
     (re.compile(r'^<b>Spawn</b> - (?:Any location connected to yours|Connecting location|Any connecting location)\.$'), lambda found: '이어진 장소'),
     (re.compile(r'^<b>Spawn</b> - (?:Location with the most clues|The location with the most clues)\.$'), lambda found: '단서 가장 많은 장소'),
 )
+ENEMY_PUT = (
+    (re.compile(r'^<b>Revelation</b> - Put THIS into play at (?:the )?(.+?), with (\d) \[per_investigator\] clues on (?:him|her)\.$'),
+     lambda found: ['출현: ' + found.group(1), '출현 단서: {} 인원'.format(found.group(2))]),
+    (re.compile(r'^<b>Revelation</b> - Put THIS into play at a connecting location\.$'), lambda found: ['출현 고르기: 이어진 장소']),
+    (re.compile(r'^<b>Revelation</b> - After THIS spawns, place either 1 or 2 doom on it\.$'), lambda found: ['출현 파멸: 1 또는 2']),
+    (re.compile(r'^<b>Revelation</b> - Secretly add THIS to your hand\.'), lambda found: ['폭로: 손에 넣기']),
+)
 SPAWN_DOOM = (
     re.compile(r'^<b>Forced</b> - After THIS enters play: Place (\d) doom (?:on (?:it|him|her)|and 1 random set-aside key on it)\.$'),
     re.compile(r'^THIS enters play with (\d) doom on it\.$'),
@@ -650,7 +657,18 @@ def enemy_spawn_lines(card, text):
             found = pattern.match(line)
             if found:
                 out.append(made(found))
+        for pattern, made in ENEMY_PUT:
+            found = pattern.match(line)
+            if found:
+                out += made(found)
     return out
+
+
+def spawn_by_hand(card, text, made):
+    """출현 글이 있는데 읽은 출현 줄이 없는 적 — 「출현 고르기: 손으로」(판의 장소 가운데 사람이 고른다). 뽑은 자리에 두고 교전하지 않게."""
+    spawns = card.get('type_code') == 'enemy' and '<b>Spawn</b> -' in text
+    read = any(line.startswith(('출현: ', '출현 특성: ', '출현 고르기: ')) for line in made)
+    return ['출현 고르기: 손으로'] if spawns and not read else []
 
 
 def keyword_lines(card, text):
@@ -1006,9 +1024,85 @@ def flip_spawn(card, found):
     return '시작 적: {} 1 @ {}'.format(enemy, place) if enemy and place else None
 
 
+# 12-17 01:22 망령 「뒷면으로 들어온 카드에 적힌 나머지 일 — 자동화 여지 없나?」: 뒷면이 적 · 장소 · 자산인 주요사건 · 목적(탁자의 enterBack 이 그 카드를 들인다)의
+# 뒷면 카드 폭로 글 가운데 첫 문장(「… 를 판에 놓는다」) 뒤의 일 — 따로 둔 적 출현 · 게임에서 빼기 · 따로 둔 카드 붙이기 · 모두 그 장소로. 못 읽은 문장부터는 알림.
+BACK_PUT = re.compile(r'^Put .+? into play\b(.*)\.$')
+BACK_MOVE_ALL = re.compile(r'^ and move each investigator to it$')
+BACK_LEAD_SPAWN = re.compile(r'^The lead investigator spawns the set-aside (.+?) (?:at|in) (?:the )?(.+?)\.$')
+BACK_REMOVE = re.compile(r'^Remove (?:the )?(.+?) from the game\.$')
+BACK_ATTACH = re.compile(r'^Attach the set-aside (.+?) to (?:the )?(.+?)\.$')
+
+
+_encounter_cards = {}
+
+
+def encounter_card(code):
+    if not _encounter_cards:
+        data = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
+        _encounter_cards.update((card['code'], card) for card in load(os.path.join(data, 'encounter.json')))
+    return _encounter_cards.get(code)
+
+
+def unique_code(names, kinds, clean):
+    return next((names.get(key) for kind in kinds for key in ((kind, clean), (kind, 'the ' + clean)) if names.get(key)), None)
+
+
+def pack_code_of(card, kinds, name):
+    """그 묶음에서 이름으로 카드 번호 — 없으면 모든 묶음에서 이름이 하나뿐인 카드(다른 묶음의 따로 둔 카드 — 알레한드로 벨라 · 창백한 가면을 쓴 남자)."""
+    clean = re.sub(r'\s*<i>.*?</i>', '', name).strip().lower()
+    found = unique_code(pack_names(card.get('pack_code')), kinds, clean)
+    if found:
+        return found
+    everywhere = {}
+    for names in _pack_names.values():
+        for key, code in names.items():
+            everywhere[key] = None if key in everywhere and everywhere[key] != code else code
+    return unique_code(everywhere, kinds, clean)
+
+
+def back_part(card, part):
+    spawn = FLIP_SPAWN.match(part) or BACK_LEAD_SPAWN.match(part)
+    if spawn:
+        enemy = pack_code_of(card, ('enemy',), spawn.group(1))
+        place = pack_code_of(card, ('location',), spawn.group(2))
+        return '시작 적: {} 1 @ {}'.format(enemy, place) if enemy and place else None
+    removed = BACK_REMOVE.match(part)
+    if removed:
+        code = pack_code_of(card, ('enemy', 'asset'), removed.group(1))
+        return code and '게임에서 빼기 ' + code
+    attach = BACK_ATTACH.match(part)
+    if attach:
+        what = pack_code_of(card, ('asset', 'story', 'treachery'), attach.group(1))
+        place = pack_code_of(card, ('location',), attach.group(2))
+        return what and place and '카드 놓기 {} @ {}'.format(what, place)
+    return next((does for pattern, does in FLIP_SENTENCES if pattern.match(part)), None)
+
+
+def back_card_lines(card, back):
+    found = re.search(r'<b>Revelation</b> - ([^\n]+)', back.get('text_en') or back.get('text') or '')
+    if not found or 'Switch this card' in found.group(1):
+        return []
+    parts = sentences(FLIP_TAGS.sub('', found.group(1)).replace(' (The Tattered King)', ''))
+    put = parts and BACK_PUT.match(parts[0])
+    if not put:
+        return []
+    done = ['조사자 이동 ' + back['code']] if BACK_MOVE_ALL.match(put.group(1)) else []
+    left = bool(put.group(1)) and not done and not put.group(1).startswith((' in ', ' at ', ', under'))
+    for part in parts[1:]:
+        made = back_part(card, part)
+        if not made:
+            left = True
+            break
+        done.append(made)
+    return ['넘기면: ' + line for line in done + ([FLIP_LEFT.format(card.get('name') or card['code'])] if left else [])]
+
+
 def flip_lines(card):
     if card.get('type_code') not in ('agenda', 'act'):
         return []
+    back = encounter_card(card.get('back_link') or '')
+    if back and back.get('type_code') in ('enemy', 'location', 'asset'):
+        return back_card_lines(card, back)
     text = card.get('back_text_en') or card.get('back_text') or ''
     only = FLIP_GO.match(FLIP_TAGS.sub('', text).strip())
     if only:
@@ -1151,6 +1245,7 @@ def lines_from_text(card):
     out += attach_lines(card, text)
     out += keyword_lines(card, text)
     out += enemy_spawn_lines(card, text)
+    out += spawn_by_hand(card, text, out)
     out += talent_lines(card, text)
     out += reaction_lines(card, text)
     out += search_lines(card, text)
@@ -1185,7 +1280,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('출현 고르기: ',), ('출현 파멸: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·

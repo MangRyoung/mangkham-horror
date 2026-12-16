@@ -319,12 +319,24 @@ MKH.auto = (function () {
        파멸이 놓인 채로 들어오지도 않아요 … 적들 전체적으로 검토」: 고르는 출현(빈 장소 · 이어진 장소 · 가장 먼 장소 · 단서 가장 많은 장소 · 그 특성의 장소) —
        후보가 하나면 탁자가 놓고, 여럿이면 판 위 띠에서 고른다(room/state.js spawnCandidates). 나타날 때 이 적에 놓는 파멸은 「출현 파멸: n」(enemiesEntered). */
     [
-      /^출현 고르기: (빈 장소|이어진 장소|가장 먼 장소|모두에게서 가장 먼 장소|단서 가장 많은 장소|단서 가장 많은 조사자|특성 (.+)|빈 특성 (.+))$/,
+      /^출현 고르기: (빈 장소|이어진 장소|가장 먼 장소|모두에게서 가장 먼 장소|단서 가장 많은 장소|단서 가장 많은 조사자|손으로|특성 (.+)|빈 특성 (.+))$/,
       'spawnPick',
       (found) => ({ pick: found[2] ? '특성' : found[3] ? '빈 특성' : found[1], trait: found[2] || found[3] || '' }),
       ['출현 — 후보 중에서(하나면 저절로)', '출현 고르기: 빈 장소'],
     ],
-    [/^출현 파멸: (\d+)$/, 'spawnDoom', (found) => ({ count: Number(found[1]) }), ['나타날 때 이 적에 파멸', '출현 파멸: 1']],
+    /* 12-17 01:22 「적의 폭로 글 — 자동화 여지 없나?」: 「파멸 1 또는 2」(바깥 공허의 기사 — 적은 수를 얹고 고르라고 알림) · 「조사자마다 단서 n 을 얹은 채로」(인스머스 주민 6장). */
+    [
+      /^출현 파멸: (\d+)( 또는 \d+)?$/,
+      'spawnDoom',
+      (found) => ({ count: Number(found[1]), more: Boolean(found[2]) }),
+      ['나타날 때 이 적에 파멸', '출현 파멸: 1'],
+    ],
+    [
+      /^출현 단서: (\d+)( 인원)?$/,
+      'spawnClues',
+      (found) => ({ count: Number(found[1]), perInvestigator: Boolean(found[2]) }),
+      ['나타날 때 이 적에 단서(인원 = 조사자마다)', '출현 단서: 1 인원'],
+    ],
     [/^출현: (.+)$/, 'spawn', (found) => ({ place: found[1] }), ['출현 장소(장소 이름)', '출현: 다락방']],
     [/^올리면: (.+)$/, 'commit', (found) => ({ commit: parseCommit(found[1]) }), ['판정에 올렸을 때', '올리면: 성공하면 카드 뽑기 1']],
     [/^내면: (.+)$/, 'onPlay', (found) => ({ effects: parseEffects(found[1]) }), ['손에서 냈을 때', '내면: 자원 +3']],
@@ -686,6 +698,7 @@ MKH.auto = (function () {
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
     'spawnPick',
+    'spawnClues',
     'spawnDoom',
     'objective',
     'uses',
@@ -747,6 +760,7 @@ MKH.auto = (function () {
     keyword: '키워드',
     spawn: '출현 장소',
     spawnPick: '출현 장소(고르기)',
+    spawnClues: '나타날 때 단서',
     spawnDoom: '나타날 때 파멸',
     spawnTrait: '출현 장소(특성)',
     onReveal: '공개할 때',
@@ -1037,6 +1051,16 @@ MKH.auto = (function () {
     return effects('cards', code, 'spawnDoom').reduce((sum, line) => sum + line.count, 0);
   }
 
+  /* 파멸을 더 얹을지 고르는 적인가(「출현 파멸: 1 또는 2」). */
+  function spawnDoomMore(code) {
+    return effects('cards', code, 'spawnDoom').some((line) => line.more);
+  }
+
+  /* 나타날 때 이 적에 얹는 단서(구문 「출현 단서: n( 인원)」). */
+  function spawnClues(code, players) {
+    return effects('cards', code, 'spawnClues').reduce((sum, line) => sum + line.count * (line.perInvestigator ? players : 1), 0);
+  }
+
   function spawnTrait(code) {
     const [line] = effects('cards', code, 'spawnTrait');
     return line ? line.trait : '';
@@ -1231,6 +1255,8 @@ MKH.auto = (function () {
     findLabel,
     spawnPick,
     spawnDoom,
+    spawnDoomMore,
+    spawnClues,
     objective,
     backLine,
     hasKeyword,
