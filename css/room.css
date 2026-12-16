@@ -2094,6 +2094,23 @@ img.gi {
   background: #6b5a1e;
   color: #fff3c4;
 }
+.tok.key {
+  background: #4b2e6b;
+  color: #f1e4ff;
+}
+.branchq {
+  margin: 4px 0;
+}
+.branchlog {
+  margin: 4px 0 8px;
+  font-size: 12px;
+}
+.branchlog ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  max-height: 160px;
+  overflow: auto;
+}
 @media (hover: hover) {
   .hand .tcard:not(.lift):hover {
     transform: translateY(-10px);

@@ -195,6 +195,23 @@ MKH.auto = (function () {
       ['이 적에 파멸(강제 — 신화 끝 · 라운드 끝)', '이 적에 파멸 +1'],
     ],
     [/^단서 발견 (\d+)$/, 'discover', (found) => ({ count: Number(found[1]) }), ['내 장소에서 단서 발견', '단서 발견 1']],
+    /* 12-17 08:19 망령 「자동화 할만한건 하자」: 장소의 강제 효과 — 들어오면 조우 카드(급류 등 7장) · 차례 끝에 범람 올리기 · 기회주의자(차이 n 이상이면 손으로). */
+    [/^조우 카드 뽑기 (\d+)$/, 'drawEncounter', (found) => ({ count: Number(found[1]) }), ['조우 덱 맨 위 카드를 뽑기', '조우 카드 뽑기 1']],
+    [/^범람 올리기$/, 'floodUp', () => ({}), ['이 장소의 범람 한 단계 올리기', '범람 올리기']],
+    [/^이 카드 손으로$/, 'returnToHand', () => ({}), ['올린 이 카드를 버리지 않고 손으로', '이 카드 손으로']],
+    /* 주요사건 앞면의 때 맞춘 강제(광신도의 밤 · 마녀 집회 · …): 그 특성의 교전 안 한 적이 그 장소 쪽으로 한 걸음, 그 장소들의 그 특성 적마다 파멸. */
+    [
+      /^특성 적 한 걸음 (\S+) → (\S+)$/,
+      'traitStep',
+      (found) => ({ trait: found[1], toward: found[2].split('|') }),
+      ['그 특성의 교전 안 한 적마다 그 장소 쪽으로 한 걸음', '특성 적 한 걸음 Ghoul → 01115'],
+    ],
+    [
+      /^파멸 적마다 (\S+) @ (\S+)$/,
+      'doomPerEnemy',
+      (found) => ({ trait: found[1], at: found[2].split('|') }),
+      ['그 장소들의 그 특성 적마다 주요사건에 파멸 1', '파멸 적마다 Ghoul @ 01112|01115'],
+    ],
   ];
 
   /* 붙일 카드 찾는 법: 「덱|위 n」 「사건|기술|자산|카드」 「영어 특성|…」 「n장」 「 서로 다른」 「 무작위」 「 내기」(찾은 카드를 붙이지 않고 비용을 내고 플레이) 「 숨김」(밑에 쌓은 덱 — 시장). 못 읽으면 null. */
@@ -249,15 +266,39 @@ MKH.auto = (function () {
   /* 「올리면: …」의 조각: 그 판정 종류에서 성공했을 때 더 넣는 양(추가 피해 = 전투 · 추가 단서 = 조사)과 「성공하면 <일>」. */
   const COMMIT_EXTRA = { 피해: 'fight', 단서: 'investigate' };
 
+  /* 12-17 08:19 망령 「자동화 할만한건 하자」: 「차이 n 이상이면 …」(n 이상 차로 성공하면 — 무자비한 일격 · 추론 · 용맹 · 제압 · 기회주의자)는 margin 으로. */
+  const COMMIT_MARGIN = /^차이 (\d+) 이상이면 (.+)$/;
+
+  function commitPart(into, part) {
+    const extra = part.match(/^추가 (피해|단서) \+(\d+)$/);
+    if (extra) {
+      into.extra[COMMIT_EXTRA[extra[1]]] = Number(extra[2]);
+    } else {
+      into.success.push(parseEffect(part.replace(/^성공하면 /, '')));
+    }
+  }
+
+  /* 「예: 결말 R2; 알림 …」 → { label, does } (일이 없는 답은 does 가 빈 글). */
+  function branchOption(text) {
+    const at = text.indexOf(': ');
+    return at < 0 ? { label: text.trim(), does: '' } : { label: text.slice(0, at), does: text.slice(at + 2) };
+  }
+
   function parseCommit(text) {
-    const commit = { extra: {}, success: [] };
+    const commit = { extra: {}, success: [], margin: [] };
     text.split('; ').forEach((part) => {
-      const extra = part.match(/^추가 (피해|단서) \+(\d+)$/);
-      if (extra) {
-        commit.extra[COMMIT_EXTRA[extra[1]]] = Number(extra[2]);
-      } else {
-        commit.success.push(parseEffect(part.replace(/^성공하면 /, '')));
+      const margin = part.match(COMMIT_MARGIN);
+      if (!margin) {
+        commitPart(commit, part);
+        return;
       }
+      const at = Number(margin[1]);
+      let entry = commit.margin.find((item) => item.at === at);
+      if (!entry) {
+        entry = { at, extra: {}, success: [] };
+        commit.margin.push(entry);
+      }
+      commitPart(entry, margin[2]);
     });
     return commit;
   }
@@ -537,7 +578,7 @@ MKH.auto = (function () {
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
        때는 차례 끝(그 카드를 가진 조사자) · 라운드 끝(정비 단계를 마칠 때) · 조사 성공 뒤(부착된 장소를 조사에 성공했을 때). */
     [
-      /^강제 (차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|들어올 때|조사 시작|조사 끝): (.+)$/,
+      /^강제 (차례 끝 여기|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|들어올 때|조사 시작|조사 끝|적 시작|적 끝): (.+)$/,
       'forced',
       (found) => ({ when: found[1], effects: parseEffects(found[2]) }),
       ['강제 효과(차례 끝 · 라운드 끝 · 부착된 장소 조사 성공 뒤)', '강제 차례 끝: 판정 의지 3; 성공하면 이 카드 버리기'],
@@ -555,6 +596,20 @@ MKH.auto = (function () {
     ],
     /* 12-10 엑셀시어 2인 시험: 주요사건 「살인 사건」을 넘기자 뒷면(먼로 경사 · 아컴 경찰관 · 약점)을 손으로 해야 했다 —
        주요사건 · 주요목적을 넘길 때 그 카드 뒷면이 하는 세팅 일(공개하면과 같은 꼴). 실행은 room/state.js flipEffects. */
+    /* 12-17 08:19 망령 「자동화 할만한건 하자」(캠페인 기록지를 보고 갈리는 뒷면 67장): 넘기면 물음 창 — 답을 누르면 그 답의 일(세팅 일)을 한다. 탁자는 고르지 않는다. */
+    [
+      /^넘기면 갈림: ([^|]+?) \| (.+)$/,
+      'flipBranch',
+      (found) => ({ question: found[1], options: found[2].split(' | ').map(branchOption) }),
+      ['주요사건 · 목적 뒷면 — 기록지를 보고 답하기', '넘기면 갈림: 「…」가 기록돼 있나요? | 예: 결말 R2 | 아니요: 결말 R1'],
+    ],
+    /* 침수 시나리오 주요사건(20장)의 「숨이 막힌다」: 차례를 완전 범람 장소에서 시작해 차례 동안 덜 범람한 곳에 들어가지 못하면 직접 피해 n. */
+    [
+      /^숨막힘: (\d+)( 범람 줄여도)?( 차량)?$/,
+      'air',
+      (found) => ({ damage: Number(found[1]), lowerOk: Boolean(found[2]), vehicle: Boolean(found[3]) }),
+      ['완전 범람 장소에서 숨이 막힘(차례 끝 직접 피해)', '숨막힘: 5'],
+    ],
     [/^넘기면: (.+)$/, 'onFlip', (found) => ({ does: found[1] }), ['주요사건 · 목적을 넘길 때(세팅 일)', '넘기면: 시작 적: <카드> 1 @ <카드>']],
     [/^영구$/, 'permanent', () => ({}), ['영구', '영구']],
     /* 12-15 16:03 망령 「위니 약점의 '… 능력값에 더하는 대신 뺍니다'가 적용이 안 돼요」: 판정에 올리면 그 카드의 아이콘만큼 뺀다(room/state.js testResult). */
@@ -861,6 +916,10 @@ MKH.auto = (function () {
     ],
     [/^세팅: 판의 적 모두 버리기$/, 'step', () => ({ op: 'discardAllEnemies' })],
     [/^세팅: 모든 장소 공개$/, 'step', () => ({ op: 'revealAll' })],
+    /* 12-17 08:19 (기록지 갈림 — 「VIP 살해」에 없으면 보유 카드에서 찾아 출현): 덱 · 따로 둔 곳에 없는 카드를 보유에서 꺼내 그 장소에 적으로. 「대표」 = 대표 조사자의 장소. */
+    [/^세팅: 보유에서 적 출현 (\S+) @ (\S+)$/, 'step', (found) => ({ op: 'collectionSpawn', code: found[1], places: found[2].split('|') })],
+    /* 12-17 08:19 (인스머스 열쇠 15장): 「따로 둔 열쇠를 이 장소에」 — 색 이름이나 「숨김」(무작위 뒷면 열쇠 — 앞면은 손으로 확인). @ 여기 = 방금 공개한 장소. */
+    [/^세팅: 열쇠 놓기 (\S+) @ (\S+)$/, 'step', (found) => ({ op: 'keyPut', key: found[1], code: found[2] })],
     [/^세팅: 더미 (\S+)에 더하기 (\S+)$/, 'step', (found) => ({ op: 'pileAdd', name: found[1], codes: found[2].split('|') })],
     [/^세팅: 더미 (\S+) 적 모두 출현 @ (\S+)$/, 'step', (found) => ({ op: 'pileSpawn', name: found[1], code: found[2] })],
     /* 12-17 05:30 팀원 제보 · 05:40 망령 「특정 특성 범위의 약점을 무작위로 찾아서 플레이어 손에 집어넣는 (+ 이후 아예 시트에 있는 덱에 쳐넣는) 기능」. */
@@ -915,6 +974,8 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'flipBranch',
+    'air',
     'swarm',
     'conceal',
     'patrol',
@@ -963,6 +1024,8 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    flipBranch: '뒷면 — 기록지를 보고 답하기',
+    air: '숨이 막힘(완전 범람)',
     objective: '주요목적의 목표',
     uses: '사용 횟수',
     elderSign: '고대 표식 보정',
@@ -1126,7 +1189,11 @@ MKH.auto = (function () {
       return { ok: false, note: '시나리오 구문이라 카드에서는 읽지 않아요.' };
     }
     const optionEffects = (parsed.options || []).flatMap((option) => option.effects);
-    const effects = parsed.act ? parsed.act.effects : parsed.commit ? parsed.commit.success : parsed.effects || optionEffects;
+    const effects = parsed.act
+      ? parsed.act.effects
+      : parsed.commit
+        ? parsed.commit.success.concat(...parsed.commit.margin.map((entry) => entry.success))
+        : parsed.effects || optionEffects;
     const unknown = effects.filter((effect) => effect.op === 'unknown').map((effect) => effect.text);
     if (unknown.length) {
       return { ok: false, note: '모르는 일: ' + unknown.join(' / ') };
@@ -1196,6 +1263,16 @@ MKH.auto = (function () {
   }
 
   /* 주요사건 · 목적을 넘길 때 그 카드 뒷면이 하는 세팅 일들(구문 「넘기면: …」). */
+  /* 넘기면 갈림: [{ question, options: [{ label, does }] }] */
+  function flipBranches(code) {
+    return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
+  }
+
+  /* 숨막힘: 지금 주요사건 · 목적의 것 — { damage, lowerOk, vehicle } 또는 null */
+  function airRule(code) {
+    return effects('cards', code, 'air')[0] || null;
+  }
+
   function onFlip(code) {
     return effects('cards', code, 'onFlip').flatMap((line) => sceneSteps(line.does));
   }
@@ -1545,6 +1622,8 @@ MKH.auto = (function () {
     onEnter,
     onReveal,
     onFlip,
+    flipBranches,
+    airRule,
     statBonus,
     enemyMods,
     placeTests,

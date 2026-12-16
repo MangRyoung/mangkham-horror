@@ -945,13 +945,21 @@ MKH.table = (function () {
             : [],
         )
         .concat(resignOffer(place))
-        .concat(exploreOffer(place)),
+        .concat(exploreOffer(place))
+        .concat((place.keys || []).map((key, index) => ['placeKeyTake', '열쇠(' + key + ') 가져가기', { id: String(index), primary: true }])),
       /* 12-09 「회합」 2인 시험: 질풍각의 [자유] 이동 · 도피 · 지름길처럼 카드로 옮길 때 행동이 빠졌다 — 행동 없이 옮기는 단추(들어온 뒤 효과는 그대로 걸린다). */
       secondary: findButtons(place.revealed ? [place.code] : [])
         .concat(
           (place.attach || []).map((item, index) => ['placeTake', '「' + cardOf(item.code || item).name + '」 가져오기', { id: String(index) }]),
         )
         .concat((place.attach || []).length ? [['placeDetach', '부착한 카드 ' + place.attach.length + '장 버리기']] : [])
+        .concat(
+          ((actor(table()) || {}).keys || []).map((key, index) => [
+            'placeKeyDrop',
+            '내 열쇠(' + key + ')를 내 장소에 내려놓기',
+            { id: String(index) },
+          ]),
+        )
         .concat([
           ['placeMoveFree', '행동 없이 이동 (카드 효과)'],
           ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
@@ -1954,15 +1962,82 @@ MKH.table = (function () {
       note:
         '탁자가 한 일은 기록 · 「자동 처리」 띠에 있어요. 글이 한국어 자료에 없으면 그림에서 읽어 주세요 — 자동으로 못 한 일은 뒷면 글대로 손으로 해요.' +
         (now ? ' 새 ' + (agenda ? '주요사건' : '주요목적') + ': 「' + cardOf(now).name + '」.' : ''),
-      primary: (choosing ? [['flipOpen', '뒷면에서 고르기', { id: shown.code, primary: true }]] : []).concat(
-        now ? [['threadOpen', '새 ' + (agenda ? '주요사건' : '주요목적') + ' 보기', { id: shown.deck }]] : [],
-      ),
+      body: branchBodyHtml(current, shown.code),
+      primary: (choosing ? [['flipOpen', '뒷면에서 고르기', { id: shown.code, primary: true }]] : [])
+        .concat(branchButtons(current, shown.code))
+        .concat(now ? [['threadOpen', '새 ' + (agenda ? '주요사건' : '주요목적') + ' 보기', { id: shown.deck }]] : []),
       secondary: [['zoomBack', '뒷면 크게 보기', { id: shown.code }]],
     });
   }
 
+  /* 12-17 08:19 망령 「자동화 할만한건 하자」: 기록지를 보고 갈리는 뒷면(table.flipBranch) — 물음 · 진행의 기록지 줄 · 답 단추. 탁자는 고르지 않는다. */
+  function pendingBranches(current, code) {
+    const done = current.branchDone || [];
+    return MKH.auto
+      .flipBranches(code)
+      .map((branch, index) => Object.assign({ index }, branch))
+      .filter((branch) => !done.includes(code + ':' + branch.index));
+  }
+
+  function branchButtons(current, code) {
+    if (!current.flipBranch || current.flipBranch.code !== code) {
+      return [];
+    }
+    return pendingBranches(current, code).flatMap((branch) =>
+      branch.options.map((option, at) => ['flipBranch', option.label, { id: code, by: branch.index + ':' + at, primary: true }]),
+    );
+  }
+
+  function branchBodyHtml(current, code) {
+    const branches = current.flipBranch && current.flipBranch.code === code ? pendingBranches(current, code) : [];
+    if (!branches.length) {
+      return '';
+    }
+    const run = current.run ? MKH.store.get('campaigns', current.run) : null;
+    const logged = Object.values((run && run.log) || {}).flatMap((entry) => entry.logged || []);
+    const escape = MKH.text.escape;
+    return (
+      branches.map((branch) => `<p class="branchq"><b>${escape(branch.question)}</b></p>`).join('') +
+      (logged.length
+        ? `<details class="branchlog"><summary>진행 기록지에 적힌 줄 ${logged.length}개</summary><ul>${logged
+            .map((line) => `<li>${escape(line)}</li>`)
+            .join('')}</ul></details>`
+        : '<p class="hint">이어 둔 진행의 기록지 줄이 없어요 — 세션 노트의 캠페인 기록지를 보고 답해 주세요.</p>')
+    );
+  }
+
+  const BRANCH_SEEN_KEY = 'mkh.room.branchSeen';
+
+  function openFlipBranch() {
+    const current = table();
+    const code = current.flipBranch && current.flipBranch.code;
+    if (!code) {
+      return;
+    }
+    ui.focus = { reopen: openFlipBranch };
+    openDialog('sheet', {
+      title: '「' + cardOf(code).name + '」 뒷면 — 기록지를 보고 답해요',
+      code,
+      textSide: 'back',
+      art: `<div class="tcard sideways" data-wide="1" data-code="${MKH.text.escape(code)}">${MKH.locmap.sprite(code, { back: true, big: true })}</div>`,
+      body: branchBodyHtml(current, code),
+      primary: branchButtons(current, code),
+      secondary: [['zoomBack', '뒷면 크게 보기', { id: code }]],
+    });
+  }
+
+  function offerFlipBranch(current) {
+    const branch = current.flipBranch;
+    if (!branch || dialogs().isOpen() || localStorage.getItem(BRANCH_SEEN_KEY) === branch.stamp) {
+      return false;
+    }
+    localStorage.setItem(BRANCH_SEEN_KEY, branch.stamp);
+    openFlipBranch();
+    return true;
+  }
+
   function offerAsk(current) {
-    if (offerFlipShow(current)) {
+    if (offerFlipShow(current) || offerFlipBranch(current)) {
       return;
     }
     const mine = host().seatId();
@@ -2057,6 +2132,7 @@ MKH.table = (function () {
       Object.assign(chosen, { sheets, run: MKH.store.get('campaigns', pick.run), difficulty: pick.difficulty, manualBag: pick.manualBag }),
     );
     made.opened = Date.now();
+    made.run = pick.run || '';
     ui.openedHere = made.opened;
     host().write(table(), made);
     host().putSpeakers(sheets);
@@ -2852,6 +2928,12 @@ MKH.table = (function () {
       offerGive(flipped);
       offerFlip();
     },
+    flipBranchOpen: () => openFlipBranch(),
+    flipBranch: (data) => {
+      const [question, option] = String(data.by).split(':').map(Number);
+      change((next) => rules().flipBranchRun(next, data.id, question, option));
+      dialogs().close();
+    },
     flipOpen: (data) => {
       if (data.id && !table().flipChoice) {
         change((next) => rules().openFlip(next, data.id));
@@ -3078,6 +3160,8 @@ MKH.table = (function () {
       ),
     placeStartAll: () => change((next) => unplaced(next).forEach((seat) => rules().moveSeat(next, seat, ui.focus.uid, false))),
     placeInvestigate: () => startTest('investigate', ui.focus.uid),
+    placeKeyTake: (data) => changeActor((seat, next) => rules().takeKey(next, seat, ui.focus.uid, Number(data.id))),
+    placeKeyDrop: (data) => changeActor((seat, next) => rules().dropKey(next, seat, Number(data.id))),
     placeTest: (data) => changeActor((seat, next) => rules().startPlaceTest(next, seat, ui.focus.uid, Number(data.id))),
     placeReveal: () => change((next) => rules().toggleReveal(next, focusPlace(next))),
     placeClue: (data) => change((next) => (focusPlace(next).clues = step(focusPlace(next).clues, data.by))),

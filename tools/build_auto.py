@@ -1542,6 +1542,8 @@ def lines_from_text(card):
     out += enemy_mod_lines(card, text)
     out += place_test_lines(card, text)
     out += prey_lines(card, text)
+    out += place_forced_lines(card, text)
+    out += thread_forced_lines(card, text)
     out += keyword_lines(card, text)
     out += enemy_spawn_lines(card, text)
     out += spawn_by_hand(card, text, out)
@@ -1583,7 +1585,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -1616,6 +1618,98 @@ def forced_lines(text):
         tested = parts and any(part.startswith('판정 ') for part in parts)
         if parts and (not tested or len(parts) > 1):
             out.append('강제 ' + when + ': ' + '; '.join(parts))
+    return out
+
+
+# 12-17 08:19 망령 「자동화 할만한건 하자」: 장소의 강제 효과 — 들어오면 · 차례 끝(여기) · 조사 실패 · 공개하면(범람 · 열쇠 · 따로 둔 장소).
+PLACE_FORCED = (
+    (re.compile(r'^<b>Forced</b> - After you (?:move into|enter) (?:THIS|this location): (.+)$'), '들어오면: '),
+    (re.compile(r'^<b>Forced</b> - (?:At the end of your turn, if you are (?:in|at) THIS|After you end your turn at THIS): (.+)$'), '강제 차례 끝 여기: '),
+    (re.compile(r'^<b>Forced</b> - After you fail a skill test while investigating (?:THIS|this location): (.+)$'), '강제 조사 실패: '),
+)
+PLACE_EFFECTS = (
+    (re.compile(r'^Draw the top card of the encounter deck\.$'), lambda found: ['조우 카드 뽑기 1']),
+    (re.compile(r'^Draw the top (\d) cards of the encounter deck\.$'), lambda found: ['조우 카드 뽑기 ' + found.group(1)]),
+    (re.compile(r'^Lose (\d) actions?\.$'), lambda found: ['행동 -' + found.group(1)]),
+    (re.compile(r'^Lose (\d) resources?\.$'), lambda found: ['자원 -' + found.group(1)]),
+    (re.compile(r'^Take (\d) (damage|horror)\.$'), lambda found: [TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+    (re.compile(r'^Discard (\d) cards? from your hand at random\.$'), lambda found: ['손 무작위 버리기 ' + found.group(1)]),
+    (re.compile(r'^Discard the top card of your deck\.$'), lambda found: ['덱 버리기 1']),
+    (re.compile(r'^Increase its flood level\.$'), lambda found: ['범람 올리기']),
+    (re.compile(r'^Test \[(\w+)\] \((\d+)\)\.$'), lambda found: ['판정 ' + SKILL_WORDS[found.group(1)] + ' ' + found.group(2)]),
+    (re.compile(r'^If you fail, take (\d) (damage|horror)\.$'), lambda found: ['실패하면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+    (re.compile(r'^If you fail, take (\d) damage and (\d) horror\.$'), lambda found: ['실패하면 피해 +' + found.group(1), '실패하면 공포 +' + found.group(2)]),
+)
+PLACE_REVEAL = re.compile(r'^<b>Forced</b> - (?:After|When) (?:you reveal THIS|THIS is revealed|this location is revealed|you reveal this location|the THIS is revealed): (.+)$')
+
+
+def place_reveal_steps(card, parts):
+    out = []
+    for part in parts:
+        aside = re.match(r'^Put the set-aside (.+?) into play\.$', part)
+        key = re.match(r'^Place the set-aside (\w+) key on (?:it|THIS)\.$', part)
+        if part == 'Increase its flood level.':
+            out.append('장소 범람 여기 올리기')
+        elif part == 'It becomes fully flooded.':
+            out.append('장소 범람 여기 완전')
+        elif re.match(r'^Randomly choose 1 of the set-aside facedown keys and place it on (?:it|THIS|this location) without looking at it\.$', part):
+            out.append('열쇠 놓기 숨김 @ 여기')
+        elif key:
+            out.append('열쇠 놓기 ' + KEY_COLORS.get(key.group(1).lower(), key.group(1)) + ' @ 여기')
+        elif aside and place_codes(card, aside.group(1)):
+            out.append('장소 이어 놓기 ' + place_codes(card, aside.group(1)))
+        else:
+            return None
+    return out
+
+
+KEY_COLORS = {'purple': '보라', 'white': '하양', 'black': '검정', 'red': '빨강', 'blue': '파랑', 'green': '초록', 'yellow': '노랑'}
+
+
+def place_forced_lines(card, text):
+    if card.get('type_code') != 'location':
+        return []
+    out = []
+    for line in own_name(card, text).split('\n'):
+        for pattern, head in PLACE_FORCED:
+            found = pattern.match(line)
+            parts = found and read_sentences(sentences(found.group(1)), PLACE_EFFECTS)
+            if parts:
+                out.append(head + '; '.join(parts))
+        reveal = PLACE_REVEAL.match(line)
+        steps = reveal and place_reveal_steps(card, sentences(reveal.group(1)))
+        if steps:
+            out.append('공개하면: ' + '; '.join(steps))
+    return out
+
+
+# 주요사건 · 목적 앞면의 때 맞춘 강제 — 적 단계 시작 · 끝, 라운드 끝. 특성 적이 그 장소 쪽으로 한 걸음 · 그 장소들의 특성 적마다 파멸.
+THREAD_WHEN = {'At the end of the enemy phase': '적 끝', 'At the start of the enemy phase': '적 시작', 'At the end of the round': '라운드 끝', 'When the round ends': '라운드 끝'}
+THREAD_STEP = re.compile(r'^Each (?:unengaged )?\[\[(\w+)\]\] enemy moves (?:1 location|once) towards? (?:the )?(.+?)\.$')
+THREAD_DOOM = re.compile(r'^Place 1 doom on this agenda for each \[\[(\w+)\]\] enemy (?:in|at) (?:the )?(.+?)(?: or (?:the )?(.+?))?\.$')
+STRUGGLE = 'you struggle for air'
+
+
+def thread_forced_lines(card, text):
+    if card.get('type_code') not in ('agenda', 'act'):
+        return []
+    out = []
+    if STRUGGLE in text:
+        out.append('숨막힘: 5' + (' 범람 줄여도' if 'decrease the flood level' in text or "decrease your location's flood level" in text else '') + (' 차량' if 'or a vehicle' in text else ''))
+    for line in own_name(card, text).split('\n'):
+        found = FORCED_LINE.match(line)
+        when = found and THREAD_WHEN.get(found.group(1))
+        if not when:
+            continue
+        step = THREAD_STEP.match(found.group(2))
+        doom = THREAD_DOOM.match(found.group(2))
+        if step and place_codes(card, step.group(2)):
+            out.append('강제 %s: 특성 적 한 걸음 %s → %s' % (when, step.group(1), place_codes(card, step.group(2))))
+        elif doom:
+            names = [name for name in doom.groups()[1:] if name]
+            codes = [place_codes(card, name) for name in names]
+            if all(codes):
+                out.append('강제 %s: 파멸 적마다 %s @ %s' % (when, doom.group(1), '|'.join(codes)))
     return out
 
 
@@ -1838,7 +1932,7 @@ def merge_text_lines(out):
 # (12-14 회합의 「진행 단추 1막 끝」을 주요목적 카드의 「넘기면:」으로 옮겼더니 옛 단추가 자료에 남았다).
 MANUAL_ONLY_HEADS = ('진행 단추 ', '알림: ', '기록 ')
 # 적힌 차례대로 하는 카드 줄 — auto_manual.json 에 이 머리말 줄이 있으면 자료의 같은 머리말 줄을 모두 걷고 손으로 적은 차례대로 다시 넣는다(12-14 회합 1막 뒷면에 줄을 끼워 넣었더니 끝에 붙었다).
-ORDERED_HEADS = ('넘기면: ', '공개하면: ')
+ORDERED_HEADS = ('넘기면: ', '공개하면: ', '올리면: ')
 
 
 def merge_manual(out, again=False):

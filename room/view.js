@@ -132,9 +132,15 @@ MKH.tableview = (function () {
   /* 12-14 뒷면 고르기: 넘긴 카드의 뒷면에서 아직 안 고른 것이 있으면 그 덱 칸에 단추(누구든 다시 열 수 있게). */
   function flipAskHtml(table, deckName) {
     const waiting = table.flipChoice && table[deckName].codes.includes(table.flipChoice);
-    return waiting
-      ? `<button class="flipask" data-do="flipOpen" title="「${escape(cardOf(table.flipChoice).name)}」 뒷면의 선택지">뒷면 고르기</button>`
-      : '';
+    const branch = table.flipBranch && table[deckName].codes.includes(table.flipBranch.code);
+    return (
+      (waiting
+        ? `<button class="flipask" data-do="flipOpen" title="「${escape(cardOf(table.flipChoice).name)}」 뒷면의 선택지">뒷면 고르기</button>`
+        : '') +
+      (branch
+        ? `<button class="flipask" data-do="flipBranchOpen" title="「${escape(cardOf(table.flipBranch.code).name)}」 뒷면 — 기록지를 보고 답해요">뒷면 물음</button>`
+        : '')
+    );
   }
 
   /* 주요사건 · 주요목적 한 칸: 눕힌 카드 그림(누르면 크게) + 이름 · 단계 · 수치. */
@@ -476,6 +482,7 @@ MKH.tableview = (function () {
       (place.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${place.doom}</span>` : '') +
       (place.flood ? `<span class="tok flood" title="범람">${FLOOD_WORDS[place.flood]}</span>` : '') +
       (place.marks ? `<span class="tok mark" title="표시 토큰">${glyph('resource')}${place.marks}</span>` : '') +
+      (place.keys || []).map((key) => `<span class="tok key" title="열쇠">열쇠 ${escape(key)}</span>`).join('') +
       ((place.under || []).length ? `<span class="tok under" title="밑에 뒤집힌 카드">밑 ${place.under.length}</span>` : '') +
       minisHtml(table, place);
     return (
@@ -1208,9 +1215,11 @@ MKH.tableview = (function () {
 
   /* 12-17 03:31 따로 덱(직감 덱 · 영혼 덱)의 장수. */
   function sideCountsHtml(seat) {
-    return Object.entries(seat.sideDecks || {})
-      .map(([name, codes]) => `<small>${escape(name)}</small><b>${codes.length}</b>`)
-      .join('');
+    return (
+      Object.entries(seat.sideDecks || {})
+        .map(([name, codes]) => `<small>${escape(name)}</small><b>${codes.length}</b>`)
+        .join('') + ((seat.keys || []).length ? `<small>열쇠</small><b title="${escape(seat.keys.join(' · '))}">${seat.keys.length}</b>` : '')
+    );
   }
 
   /* 피격 움직임의 열쇠(room/fx.js): 피해 · 공포 수치가 오르면 그 자리 카드가 흔들리고 숫자가 뜬다. */
