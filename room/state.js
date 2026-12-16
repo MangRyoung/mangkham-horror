@@ -991,8 +991,29 @@ MKH.tablestate = (function () {
     const [code] = pile.splice(index, 1);
     pile.splice(0, pile.length, ...shuffle(pile));
     spendAction(seat, true);
-    table.aside.push(code);
     log(table, seat.name + ': 탐사 — ' + index + '장을 넘기고 「' + nameOf(code) + '」을(를) 찾았어요.');
+    return exploreFound(table, seat, here, code);
+  }
+
+  /* 12-17 04:16 망령 「잊힌 시대 탐험이라던지 등등도」: 탐사로 찾은 카드 — 장소면 지금 장소 옆 빈 칸에 놓고 그리로 이동(단서도 — 공개 면으로 들어온다),
+     재앙 · 적이면 조우 카드처럼 공개(폭로 · 출현). 빈 칸이 없거나 지금 장소가 없으면 전처럼 따로 둔 카드로 꺼내 놓을 자리를 고른다(돌려주는 자리). */
+  function exploreFound(table, seat, here, code) {
+    const isPlace = (MKH.data.card(code) || {}).type_code === 'location';
+    const [cell] = here && isPlace ? cellsNear(table, here) : [];
+    if (isPlace && cell) {
+      const place = newPlace(table, code, ...cell);
+      table.places.push(place);
+      moveSeat(table, seat, place.uid, false);
+      settleBoard(table);
+      autoLog(table, seat.name + ': 탐사 — 「' + nameOf(code) + '」을(를) 옆에 놓고 그리로 이동했어요.');
+      return -1;
+    }
+    if (!isPlace) {
+      table.enc.deck.unshift(code);
+      drawEncounter(table, seat, true);
+      return -1;
+    }
+    table.aside.push(code);
     return table.aside.length - 1;
   }
 

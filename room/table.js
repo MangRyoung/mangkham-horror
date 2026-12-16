@@ -883,6 +883,15 @@ MKH.table = (function () {
     });
   }
 
+  /* 12-17 04:16 망령 「잊힌 시대 탐험이라던지」: 탐사 덱(더미 「탐사」)이 있으면 지금 내가 선 장소 창에 「탐사 (행동 1)」 — 장소 카드의 [행동] 탐사 능력. */
+  function exploreOffer(place) {
+    const seat = actor(table());
+    const pile = (table().piles || []).find((item) => item.name === EXPLORE_PILE);
+    return pile && pile.codes.length && seat && seat.at === place.uid
+      ? [['pileExplore', '탐사 — 탐사 덱에서 이어진 장소나 재앙이 나올 때까지 (행동 1)', { primary: true }]]
+      : [];
+  }
+
   function openPlace(uid) {
     const place = rules().placeOf(table(), uid);
     const card = cardOf(place.code);
@@ -918,7 +927,8 @@ MKH.table = (function () {
             ? [['placeExpose', '은폐 카드 드러내기 (' + rules().minisAt(table(), uid).length + '장) — 장막값 판정에 성공했을 때', { primary: true }]]
             : [],
         )
-        .concat(resignOffer(place)),
+        .concat(resignOffer(place))
+        .concat(exploreOffer(place)),
       /* 12-09 「회합」 2인 시험: 질풍각의 [자유] 이동 · 도피 · 지름길처럼 카드로 옮길 때 행동이 빠졌다 — 행동 없이 옮기는 단추(들어온 뒤 효과는 그대로 걸린다). */
       secondary: findButtons(place.revealed ? [place.code] : [])
         .concat(
@@ -2695,6 +2705,10 @@ MKH.table = (function () {
     campaignBagChange: (data) => {
       ui.opened = true;
       change((next) => rules().campaignBagChange(next, data.id, Number(data.by)));
+    },
+    pileExplore: () => {
+      dialogs().close();
+      drawPile(EXPLORE_PILE, 'explorePile');
     },
     bagChange: (data) => {
       ui.opened = true;

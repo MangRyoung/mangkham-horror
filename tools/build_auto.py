@@ -1638,7 +1638,7 @@ def is_place_cell(token, cards):
     return token not in GRID_SKIP_TOKENS and card.get('type_code') == 'location'
 
 
-def grid_lines(reference, grid, lines, scene, cards):
+def grid_lines(reference, grid, lines, scene, cards, exact=False):
     piles = {found.group(1): found.group(2).split('|') for found in map(PILE_LINE.match, lines) if found}
     reference_card = cards.get(reference) or {}
     # 같은 번호의 사본(천 가지 무시무시한 형체 「아래층 문」 2장)도 장수대로 — SCED 의 따로 둔 카드 · 더미 · 카드 자료의 장수 가운데 많은 쪽.
@@ -1660,6 +1660,9 @@ def grid_lines(reference, grid, lines, scene, cards):
         bare = token[: -len('_back')] if token.endswith('_back') else token
         if bare != token and bare in cards and cards[bare].get('back_name'):
             return by_back.get(cards[bare]['back_name']) or [bare]
+        # 배치 그림이 여럿(판본마다)이면 그림이 적은 면이 그 판본의 면이다(춤추는 광기 「카페 루나」 09600a / 09600b) — 그 카드 그대로.
+        if bare in cards and exact and re.search(r'\d[a-z]$', bare):
+            return [bare]
         if bare in cards:
             return by_name.get(name_key(cards[bare].get('name_en'))) or [bare]
         wanted = name_key(grid['names'].get(token) or token)
@@ -1675,10 +1678,20 @@ def grid_lines(reference, grid, lines, scene, cards):
         if len(fits) == 1:
             groups = [fits[0] if cell == token else group for (_, _, cell), group in zip(grid['cells'], groups)]
             used |= set(fits[0])
-    if not all(groups):
+    # 못 맞춘 칸(춤추는 광기 2판의 「hotel」 — 이 시나리오 카드에 없는 이름)은 빼고 나머지만 놓는다. 다 못 맞추면 싣지 않는다.
+    cells = [(cell, group) for cell, group in zip(grid['cells'], groups) if group]
+    if not cells:
         return None
+    groups = [group for _, group in cells]
+    # 처음부터 판에 있는 장소(SCED 시작 장소)는 더미로 섞지 않고 칸으로 옮긴다(과거로부터의 메아리 — 고요한 복도 2장이 겹쳐 놓이던 것).
+    on_board = [spot[0] for spot in scene.get('start') or []]
     made, pile_of = [], {}
-    for (row, column, token), group in zip(grid['cells'], groups):
+    for ((row, column, token), group) in cells:
+        here = [code for code in on_board if code in group]
+        if here:
+            on_board.remove(here[0])
+            made.append('세팅: 장소 놓기 {} @ {},{}'.format(here[0], row, column))
+            continue
         # 그 칸의 카드가 이름이 모두 같은 SCED 더미에 있으면(과거로부터의 메아리 — 층마다 더미) 그 더미에서.
         same = [name for name, codes in piles.items() if token.replace('_back', '') in codes and all(code in group for code in codes)]
         if same:
@@ -1693,6 +1706,8 @@ def grid_lines(reference, grid, lines, scene, cards):
             pile_of[key] = mine[0] if mine else '배치_{}'.format(len(pile_of) + 1)
             made += [] if mine else ['세팅: 더미 {}: {}'.format(pile_of[key], '|'.join(group))]
         made.append('세팅: 더미 {}에서 놓기 @ {},{}'.format(pile_of[key], row, column))
+    # 배치 그림에 없는 시작 장소는 따로 둔 카드로 거둔다(칸이 겹치지 않게).
+    made += ['세팅: 장소 거두기 ' + code for code in on_board if not any(code in group for group in groups)]
     return made
 
 
@@ -1826,7 +1841,7 @@ def expand_bag_lines(reference, lines, have, grid, scene, cards):
         if mark:
             cells = [cell for cell in (grid.get('layouts') or {}).get(mark.group(2)) or [] if is_place_cell(cell[2], cards)]
             enough = len(scene.get('start') or []) >= len(cells)
-            laid = None if placed or enough or not cells else grid_lines(reference, dict(grid, cells=cells), have, scene, cards)
+            laid = None if placed or enough or not cells else grid_lines(reference, dict(grid, cells=cells), have, scene, cards, exact=True)
             out += [mark.group(1) + made for made in laid or []]
         elif not (manual_bag and bag_line(line)):
             out.append(line)
