@@ -519,14 +519,17 @@ MKH.table = (function () {
       }) +
       view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
       view().logHtml(current) +
-      view().handBarHtml(current, seat, {
-        canAct: host().canAct(),
-        canSeeHand: Boolean(seat && canSeeHand(seat)),
-        folded: ui.handFolded,
-        undo: undoLabel(),
-        ownHand: Boolean(seat && ownHand(seat)),
-        peeking: Boolean(seat && ui.peek[seat.id]),
-      });
+      /* 12-17 04:53 망령 「핸드는 필요 없잖아 막간에 ㅋㅋ」: 판 위 막간 칸이 열린 동안(적기 전)은 손 줄을 그리지 않는다. */
+      (current.interlude && !current.interlude.done
+        ? ''
+        : view().handBarHtml(current, seat, {
+            canAct: host().canAct(),
+            canSeeHand: Boolean(seat && canSeeHand(seat)),
+            folded: ui.handFolded,
+            undo: undoLabel(),
+            ownHand: Boolean(seat && ownHand(seat)),
+            peeking: Boolean(seat && ui.peek[seat.id]),
+          }));
     if (ui.pick) {
       drawSlots(current);
     }
