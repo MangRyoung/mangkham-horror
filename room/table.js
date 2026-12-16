@@ -2098,7 +2098,8 @@ MKH.table = (function () {
       autoNotes: '',
       logged: [],
       answers: Object.assign({}, asked.answers),
-      resolution: '',
+      /* 같은 이름이면 pickResolution 이 답을 비우지 않는다. */
+      resolution: item.name,
       done: false,
       run: asked.run,
       interlude: item,
