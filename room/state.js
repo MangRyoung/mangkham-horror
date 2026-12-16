@@ -1828,6 +1828,14 @@ MKH.tablestate = (function () {
     exhaust: (table, seat, item) => (item.exhausted = true),
     ready: (table, seat, item) => (item.exhausted = false),
     tokens: (table, seat, item, effect) => (item.tokens = Math.max(0, (item.tokens || 0) + effect.by)),
+    hypothesis: (table, seat, item, effect) => {
+      item.hypothesis = effect.name;
+      log(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(item.code) + '」 이번 라운드 준거 — ' + effect.name + '.');
+    },
+    hypothesisClear: (table, seat, item) => {
+      item.hypothesis = '';
+      log(table, '알림 — ' + (seat ? seat.name + ': ' : '') + '「' + nameOf(item.code) + '」 이번 라운드 준거를 카드 단추로 골라 주세요.');
+    },
     refill: (table, seat, item, effect) => (item.tokens = Math.max(item.tokens || 0, effect.count)),
     /* 「토큰 보충 1」 = 처음 수(사용 n)를 넘지 않게 1 더, 「토큰 보충 모두」 = 처음 수까지. */
     replenish: (table, seat, item, effect) => {
@@ -1868,6 +1876,7 @@ MKH.tablestate = (function () {
       return effect.more ? left > right : left >= right;
     },
     needReady: (table, card) => !card.exhausted,
+    needHypothesis: (table, card, effect) => card.hypothesis === effect.name,
     needResources: (table, card, effect, seat) => seat.resources >= effect.count,
     needTest: (table, card, effect, seat) => Boolean(table.test && table.test.seat === seat.id && table.test.skill === effect.skill),
   };
@@ -2193,7 +2202,9 @@ MKH.tablestate = (function () {
     if (!margin) {
       return true;
     }
-    const by = result.total - table.test.difficulty;
+    /* 「판정 실패 차이 2+」는 모자란 만큼(자동 실패는 합 0)으로 본다(12-17 실험적 가설). */
+    const failed = !result.success;
+    const by = failed ? table.test.difficulty - (result.fail ? 0 : result.total) : result.total - table.test.difficulty;
     return margin.min !== undefined ? by >= margin.min : margin.exact.includes(by);
   }
 
