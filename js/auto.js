@@ -698,6 +698,92 @@ MKH.auto = (function () {
     startResources: '시작 자원',
   };
 
+  /* ── 조사자 구문 추천 ──
+     12-16 23:42 망령 「커스텀 조사자도 자동화 구문이나 추천기로 기본적인건 넣어볼 수 있게?」: 한국어 능력 글 · 고대 표식 칸에서 꼴이 정해진 것만 줄로 추천한다
+     (공식 조사자를 영어 원문에서 읽는 tools/build_auto.py investigator_lines 와 같은 꼴). 추천은 넣기 전에 사람이 본다 — 못 읽은 능력은 추천하지 않는다. */
+  const SUGGEST_DOES = [
+    [/단서를 (\d)개 발견합니다/, (found) => [['단서 발견 ' + found[1]], '단서 ' + found[1]]],
+    [
+      /카드를 (\d)장 뽑고,? 자원을 (\d)개 획득합니다/,
+      (found) => [['카드 뽑기 ' + found[1], '자원 +' + found[2]], '카드 ' + found[1] + '장 · 자원 ' + found[2]],
+    ],
+    [/자원을 (\d)개 획득합니다/, (found) => [['자원 +' + found[1]], '자원 ' + found[1]]],
+    [/카드를 (\d)장 뽑습니다/, (found) => [['카드 뽑기 ' + found[1]], '카드 ' + found[1] + '장']],
+    [/적 하나에게 피해를 1 줍니다/, () => [['적 피해 1'], '적 피해 1']],
+    [/\[(bless|curse)\] 토큰을 1개 추가합니다/, (found) => [['주머니 +' + found[1]], '주머니 +' + found[1]]],
+    [/추가로 행동(?:을)? (?:하나를 |1번 )?더 해도 됩니다/, () => [['행동 +1'], '추가 행동']],
+  ];
+  const SUGGEST_WHEN = [
+    [/적을? 하나(?:를)? 쓰러뜨린 후/, '적 쓰러뜨림'],
+    [/^(?!.*차이).*조사(?:하는 데|에) 성공한 후/, '조사 성공'],
+    [/^(?!.*차이).*회피(?:하는 데|에) 성공한 후/, '회피 성공'],
+    [/능력 테스트에 실패한 후/, '판정 실패'],
+  ];
+  const SUGGEST_LIMITS = [
+    [/(라운드|차례) ?당 1번/, ' (라운드 1회)'],
+    [/단계 ?당 1번/, ' · 단계 1회'],
+    [/(테스트|판정) ?당 1번/, ' · 판정 1회'],
+    [/게임 ?당 1번/, ' · 게임 1회'],
+  ];
+  const SUGGEST_ABILITY = /^\[(reaction|fast|free)\]\s*(.*?)[:：]\s*(.+)$/;
+  const SUGGEST_EXTRA_ACTION = /추가로 행동 하나를 더 해도 됩니다\.? ?단, 이 추가 행동은/;
+
+  function firstMatch(table, text) {
+    for (const [pattern, build] of table) {
+      const found = text.match(pattern);
+      if (found) {
+        return typeof build === 'function' ? build(found) : build;
+      }
+    }
+    return null;
+  }
+
+  /* 능력 한 줄 → 추천 줄(못 읽으면 ''). */
+  function suggestAbility(line) {
+    if (SUGGEST_EXTRA_ACTION.test(line)) {
+      return '단추 추가 행동 — 카드 글의 그 일에만 (라운드 1회): 행동 +1';
+    }
+    const found = line.match(SUGGEST_ABILITY);
+    const made = found && firstMatch(SUGGEST_DOES, found[3]);
+    if (!made) {
+      return '';
+    }
+    const [kind, trigger] = [found[1], found[2]];
+    const limit = firstMatch(SUGGEST_LIMITS, found[3]) || '';
+    const cost = trigger.match(/자원을 (\d)개 소비합니다/);
+    if (kind !== 'reaction' && trigger && !cost && !/^당신의 차례 (?:도중|동안)$/.test(trigger.trim())) {
+      return '';
+    }
+    if (kind === 'reaction' && /소비|버립|소진|제거합니다/.test(trigger)) {
+      return '';
+    }
+    const when = kind === 'reaction' ? firstMatch(SUGGEST_WHEN, trigger) : '';
+    const steps = (when ? ['때 ' + when] : []).concat(cost ? ['필요 자원 ' + cost[1], '자원 -' + cost[1]] : [], made[0]);
+    const label = (kind === 'reaction' ? '반응 — ' : '') + made[1] + (cost ? ' (자원 ' + cost[1] + ')' : '');
+    const once = limit === ' (라운드 1회)';
+    return '단추 ' + label + (once ? '' : limit) + (once ? limit : '') + ': ' + steps.join('; ');
+  }
+
+  /* 고대 표식 칸(「+1. …」 · 「+0. 성공하면 …」 · 「… 마다 +1」) → 「고대 표식: +1」(세어야 하면 X). */
+  function suggestElder(elder) {
+    const text = String(elder || '').trim();
+    const fixed = text.match(/^([+-]?\d+)(?:\.|$)/);
+    if (fixed) {
+      return '고대 표식: ' + (Number(fixed[1]) > 0 ? '+' : '') + Number(fixed[1]);
+    }
+    return /마다 \+\d/.test(text) ? '고대 표식: X' : '';
+  }
+
+  /* 조사자 문서(능력 글 · 고대 표식 칸)에서 추천 줄들 — 이미 적힌 줄은 뺀다. */
+  function suggestInvestigator(ability, elder, have = []) {
+    const lines = String(ability || '')
+      .split('\n')
+      .map((line) => suggestAbility(line.trim()))
+      .concat(suggestElder(elder))
+      .filter(Boolean);
+    return [...new Set(lines)].filter((line) => !have.includes(line));
+  }
+
   function cardGuide() {
     const examples = (table) => table.filter((row) => row[3]).map((row) => row[3]);
     return { lines: examples(SYNTAX.filter((row) => CARD_KINDS.includes(row[1]))), effects: examples(EFFECTS) };
@@ -1037,6 +1123,7 @@ MKH.auto = (function () {
     parse,
     check,
     cardGuide,
+    suggestInvestigator,
     sceneGuide,
     PLACEHOLDER,
     linesOf,

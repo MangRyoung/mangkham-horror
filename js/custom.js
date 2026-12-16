@@ -323,6 +323,64 @@ MKH.custom = (function () {
     );
   }
 
+  /* 12-16 23:42 망령 「커스텀 조사자도 자동화 구문이나 추천기로 기본적인건 넣어볼 수 있게?」: 조사자 문서의 auto 칸(탁자가 공식 조사자의 구문 DB 줄과 같이 읽는다 — auto.linesOf).
+     「능력 글에서 추천」은 능력 · 고대 표식 칸을 읽어 꼴이 정해진 줄만 내놓고(auto.suggestInvestigator), 누른 줄만 들어간다. 본보기 단추 · 줄 확인은 커스텀 카드와 같은 표(auto.cardGuide · check). */
+  function autoSectionHtml(doc) {
+    const lines = doc.auto || [];
+    const guide = MKH.auto.cardGuide();
+    const adders = guide.lines
+      .map(([label, example]) => `<button class="ghost mini" data-iautoadd="${escape(example)}" title="${escape(example)}">${escape(label)}</button>`)
+      .join('');
+    return (
+      '<details class="ceauto"' +
+      (lines.length ? ' open' : '') +
+      '><summary>자동화 구문 <span class="hint">탁자가 읽어 움직이는 줄 — 매트의 조사자 단추 · 고대 표식 보정</span></summary>' +
+      '<div id="autoSuggest">' +
+      suggestHtml(doc) +
+      '</div>' +
+      `<textarea data-iauto="1" rows="4" spellcheck="false" placeholder="고대 표식: +1&#10;단추 반응 — 단서 1 (라운드 1회): 때 적 쓰러뜨림; 단서 발견 1" aria-label="자동화 구문">${escape(lines.join('\n'))}</textarea>` +
+      '<div class="autocheck" id="autoCheck">' +
+      autoCheckHtml(lines) +
+      '</div>' +
+      `<details class="autoguide"><summary>본보기 줄</summary><div class="symbols">${adders}</div></details>` +
+      '</details>'
+    );
+  }
+
+  function suggestHtml(doc) {
+    const lines = MKH.auto.suggestInvestigator(doc.ability, doc.elder, doc.auto || []);
+    if (!lines.length) {
+      return '<p class="hint">능력 글에서 읽어 낸 추천 줄이 없어요(이미 다 넣었거나, 꼴이 정해지지 않은 능력이에요 — 본보기로 적어 주세요).</p>';
+    }
+    const chips = lines.map((line) => `<button class="ghost mini" data-iautoadd="${escape(line)}" title="넣기">+ ${escape(line)}</button>`);
+    return '<div class="bar"><small>능력 글에서 추천</small>' + chips.join('') + '<button class="mini" data-iautoall="1">모두 넣기</button></div>';
+  }
+
+  function autoCheckHtml(lines) {
+    return lines
+      .map((line) => {
+        const result = MKH.auto.check(line, false);
+        return `<div class="autoline ${result.ok ? 'ok' : 'bad'}"><i>${result.ok ? '✓' : '✕'}</i><code>${escape(line)}</code><span>${escape(result.note)}</span></div>`;
+      })
+      .join('');
+  }
+
+  function setAuto(doc, text) {
+    const lines = text
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (lines.length) {
+      doc.auto = lines;
+    } else {
+      delete doc.auto;
+    }
+  }
+
+  function addAuto(doc, lines) {
+    setAuto(doc, (doc.auto || []).concat(lines).join('\n'));
+  }
+
   function formHtml(doc) {
     const skillSum = SKILL_FIELDS.reduce((sum, [field]) => sum + doc[field], 0);
     return (
@@ -350,6 +408,7 @@ MKH.custom = (function () {
       '<label class="note"><span>고대 표식 효과</span><input data-f="elder" value="' +
       escape(doc.elder) +
       '" placeholder="+1. …"></label>' +
+      autoSectionHtml(doc) +
       '<label class="note"><span>배경 이야기 <span class="hint">카드 뒷면 왼쪽 아래에 들어가요</span></span><textarea data-f="flavor" rows="3">' +
       escape(doc.flavor || '') +
       '</textarea></label>' +
@@ -565,6 +624,10 @@ MKH.custom = (function () {
       return;
     } else if (data.parallel) {
       doc.parallel = !doc.parallel;
+    } else if (data.iautoadd) {
+      addAuto(doc, [data.iautoadd]);
+    } else if (data.iautoall) {
+      addAuto(doc, MKH.auto.suggestInvestigator(doc.ability, doc.elder, doc.auto || []));
     } else if (data.faction) {
       doc.faction_code = data.faction;
     } else if (data.step) {
@@ -617,6 +680,12 @@ MKH.custom = (function () {
     const field = event.target.dataset.f;
     if (doc && MKH.cardedit.onInput(event)) {
       /* 전용 카드가 바뀌면 조사자 뒷면의 카드 이름도 따라가야 한다. */
+    } else if (doc && event.target.dataset.iauto) {
+      setAuto(doc, event.target.value);
+      save(doc);
+      MKH.dom.byId('autoCheck').innerHTML = autoCheckHtml(doc.auto || []);
+      MKH.dom.byId('autoSuggest').innerHTML = suggestHtml(doc);
+      return;
     } else if (doc && field) {
       doc[field] = MKH.richtext.read(event.target);
     } else {
@@ -624,6 +693,9 @@ MKH.custom = (function () {
     }
     save(doc);
     drawPreview();
+    if (field === 'ability' || field === 'elder') {
+      MKH.dom.byId('autoSuggest').innerHTML = suggestHtml(doc);
+    }
   }
 
   function imageChanged(doc) {
