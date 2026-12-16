@@ -1039,7 +1039,6 @@ def search_lines(card, text):
 
 # 12-13 망령 「남은 일 해」(다른 시나리오의 「넘기면:」 줄): 주요사건 · 주요목적 뒷면 가운데 조건 · 선택 · 기록지가 없는 것만, 꼴이 정해진 문장을 세팅 일로 읽는다.
 # 앞에서부터 읽히는 문장까지만 일로 적고(못 읽은 문장 뒤의 일은 차례가 꼬이니 — 「구울이 나타날 때까지 버리고 → 버린 더미 섞기」), 못 읽은 문장이 남으면 「나머지는 손으로」 알림을 붙인다.
-FLIP_SKIP = re.compile(r'\bIf\b|Otherwise|choose|decide|→R|<hr>|Instead|unless|\bmay\b|Campaign Log|Resolve|Read |Check ', re.I)
 FLIP_SPAWN = re.compile(r'^Spawn the set-aside (.+?)(?: enemy)? (?:at|in) (?:the )?(.+?)\.$')
 FLIP_SENTENCES = (
     (re.compile(r'^Shuffle the encounter discard pile into the encounter deck\.$'), '조우 덱 버린 더미와 섞기'),
@@ -1142,6 +1141,168 @@ def back_card_lines(card, back):
     return ['넘기면: ' + line for line in done + ([FLIP_LEFT.format(card.get('name') or card['code'])] if left else [])]
 
 
+# 12-17 06:53 망령 「다른 시나리오들 전부 다 검토해」(지하 세계의 포식자 제보 뒤): 뒷면 글 688장 가운데 540장에 넘기면 줄이 하나도 없었다 —
+# 글 전체에 조건 · 고르기가 하나라도 있으면 건너뛰던 것(FLIP_SKIP)을, 앞에서부터 읽히는 문장까지 읽고 못 읽은 문장(조건 · 고르기 포함)에서 멈추게 바꿨다.
+# 나머지는 알림 + 넘길 때 모두에게 뜨는 뒷면 창으로 손으로. 문장 읽기는 표 FLIP_READERS 하나(이름은 그 묶음의 카드 번호로 — 못 찾으면 못 읽은 문장).
+FLIP_STOP = re.compile(r'\bIf\b|Otherwise|choose|decide|<hr>|Instead|unless|\bmay\b|Campaign Log|Resolve|Read |Check ', re.I)
+FLIP_END = re.compile(r'^\(→R(\d+)\)(?: \(page \d+\))?\.?$')
+FLIP_DIG = re.compile(r'^Discard cards from the top of the encounter deck until (?:an? |1 )?(?:\[\[(.+?)\]\] )?enemy is discarded(?: \((\d+) enemies instead if there are 3 or more players in the game\))?\.$')
+FLIP_DIG_SPAWN = re.compile(r'^Spawn (?:that|each discarded) enemy (?:at|in) (?:the )?(.+?)\.$')
+FLIP_DIG_DRAW = re.compile(r'^The lead investigator draws that enemy\.$')
+FLIP_DIG_DOOM = re.compile(r'^Then,? place (\d+) doom on that enemy\.$')
+FLIP_PUT_PLACES = re.compile(r'^Put (?:the )?set-aside (.+?)(?: locations?)? into play(?:,? if (?:it is|they are) not already in play)?\.$')
+FLIP_REVEAL_ALL = re.compile(r'^Reveal each unrevealed location\.$')
+FLIP_SPAWN_EACH = re.compile(r'^Spawn (?:1|a|one) set-aside (.+?) enemy at each of the following locations: (.+?)\.$')
+FLIP_SET_INTO_DECK = re.compile(r'^Shuffle (the encounter discard pile and )?the set-aside (.+?) encounter set into the encounter deck\.$')
+FLIP_PUT_IN = re.compile(r'^Put the set-aside (.+?)(?: enemy| asset| story card)? into play (?:in|at) (?:the )?(.+?)\.$')
+FLIP_REVEAL = re.compile(r'^Reveal (?:the )?(.+?)(?: location)?\.$')
+FLIP_MOVE_ALL = re.compile(r'^Move each investigator to (?:the )?(.+?)\.$')
+FLIP_REMOVE = re.compile(r'^Remove (?:the )?(.+?) from the game\.$')
+FLIP_SHUFFLE_COPIES = re.compile(
+    r'^Shuffle (?:the encounter discard pile and )?(?:each set-aside copy|all set-aside copies|the set-aside copies|both set-aside copies) of (.+?) into the encounter deck(, along with the encounter discard pile)?\.$'
+)
+FLIP_SHUFFLE_ASIDE = re.compile(r'^Shuffle the set-aside (.+?) into the encounter deck(, along with the encounter discard pile)?\.$')
+FLIP_CAMPAIGN_BAG = re.compile(r'^Add (\d+) \[(\w+)\] tokens? to the chaos bag for the remainder of the campaign\.$')
+FLIP_DISCARD_ENEMIES = re.compile(r'^Discard each enemy in play\.$')
+FLIP_ADVANCE = re.compile(r'^Advance the (act|agenda)\.$')
+FLIP_PLAIN = (
+    (re.compile(r'^Shuffle the encounter discard pile into the encounter deck\.$'), '조우 덱 버린 더미와 섞기'),
+    (re.compile(r'^(?:Each investigator loses (?:all|each) of (?:their|his or her) clues|Discard all clues controlled by the investigators)\.$'), '조사자 단서 비우기'),
+)
+FLIP_TOKENS = {'skull': 'skull', 'cultist': 'cultist', 'tablet': 'tablet', 'elder_thing': 'elder_thing', 'elderthing': 'elder_thing', 'bless': 'bless', 'curse': 'curse', 'frost': 'frost'}
+
+
+def named_all(card, kind, name):
+    clean = re.sub(r'\s*<i>.*?</i>', '', name).strip().lower()
+    _encounter_cards or encounter_card('')
+    return sorted(
+        code
+        for code, other in _encounter_cards.items()
+        if other.get('pack_code') == card.get('pack_code')
+        and other.get('type_code') == kind
+        and (other.get('name_en') or other.get('name') or '').lower() in (clean, 'the ' + clean)
+    )
+
+
+def place_codes(card, name):
+    """장소 이름 → 번호(같은 묶음에 같은 이름의 판이 여럿이면 모두 '|' 로 — 탁자는 판에 있는 쪽을 쓴다). 없으면 다른 묶음에서 하나뿐인 것."""
+    clean = re.sub(r'\s*<i>.*?</i>', '', name).strip().lower()
+    _encounter_cards or encounter_card('')
+    found = [
+        code
+        for code, other in _encounter_cards.items()
+        if other.get('pack_code') == card.get('pack_code')
+        and other.get('type_code') == 'location'
+        and (other.get('name_en') or other.get('name') or '').lower() in (clean, 'the ' + clean)
+    ]
+    return '|'.join(sorted(found)) or pack_code_of(card, ('location',), name)
+
+
+# 「Shuffle … the set-aside X encounter set into the encounter deck」 — 조우 세트의 영어 이름 → 세트 번호
+_set_codes = {}
+
+
+def set_code(name):
+    if not _set_codes:
+        meta = load(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'meta.json'))
+        _set_codes.update(((row.get('name_en') or row.get('name') or '').lower(), code) for code, row in meta.get('encounters', {}).items())
+    return _set_codes.get(name.strip().lower())
+
+
+def name_list(text):
+    return [part.strip() for part in re.split(r',\s*(?:and\s+)?|\s+and\s+', text) if part.strip()]
+
+
+def codes_named(card, kinds, text):
+    codes = [pack_code_of(card, kinds, name) for name in name_list(text)]
+    return codes if codes and all(codes) else None
+
+
+def flip_dig(card, parts, at):
+    dig = FLIP_DIG.match(parts[at])
+    after = parts[at + 1] if at + 1 < len(parts) else ''
+    spawn, draw = FLIP_DIG_SPAWN.match(after), FLIP_DIG_DRAW.match(after)
+    if not dig or not (spawn or draw):
+        return None, 0
+    where = '대표' if draw else pack_code_of(card, ('location',), spawn.group(1))
+    if not where:
+        return None, 0
+    doom = FLIP_DIG_DOOM.match(parts[at + 2]) if at + 2 < len(parts) else None
+    line = '조우 덱 버려 적 찾기 {} 1{} @ {}{}'.format(
+        dig.group(1) or '적', ' 3인이상 ' + dig.group(2) if dig.group(2) else '', where, ' 파멸 ' + doom.group(1) if doom else ''
+    )
+    return line, 3 if doom else 2
+
+
+def flip_one(card, part):
+    """뒷면 문장 하나 → 세팅 일(여럿이면 '; ' 로). 못 읽으면 None."""
+    plain = next((does for pattern, does in FLIP_PLAIN if pattern.match(part)), None)
+    if plain:
+        return plain
+    found = FLIP_END.match(part)
+    if found:
+        return '결말 R' + found.group(1)
+    spawn = FLIP_SPAWN.match(part) or BACK_LEAD_SPAWN.match(part)
+    if spawn:
+        enemy, place = pack_code_of(card, ('enemy',), spawn.group(1)), place_codes(card, spawn.group(2))
+        return enemy and place and '시작 적: {} 1 @ {}'.format(enemy, place)
+    found = FLIP_SPAWN_EACH.match(part)
+    if found:
+        places = [place_codes(card, name) for name in name_list(found.group(2))]
+        enemies = named_all(card, 'enemy', found.group(1))
+        enemies = enemies if len(enemies) >= len(places) else [pack_code_of(card, ('enemy',), found.group(1))] * len(places)
+        return all(enemies) and all(places) and '; '.join('시작 적: {} 1 @ {}'.format(enemy, place) for enemy, place in zip(enemies, places))
+    if FLIP_REVEAL_ALL.match(part):
+        return '모든 장소 공개'
+    found = FLIP_SET_INTO_DECK.match(part)
+    if found and set_code(found.group(2)):
+        return ('조우 덱 버린 더미와 섞기; ' if found.group(1) else '') + '따로 둔 세트 중 무작위 하나 조우 덱에 섞기 ' + set_code(found.group(2))
+    found = FLIP_PUT_PLACES.match(part)
+    if found:
+        codes = [place_codes(card, name) for name in name_list(found.group(1))]
+        return all(codes) and '; '.join('장소 이어 놓기 ' + code for code in codes)
+    found = FLIP_PUT_IN.match(part)
+    if found:
+        what = pack_code_of(card, ('enemy',), found.group(1))
+        place = pack_code_of(card, ('location',), found.group(2))
+        if what and place:
+            return '시작 적: {} 1 @ {}'.format(what, place)
+        what = pack_code_of(card, ('asset', 'story', 'treachery'), found.group(1))
+        return what and place and '카드 놓기 {} @ {}'.format(what, place)
+    found = FLIP_REVEAL.match(part)
+    if found:
+        codes = [place_codes(card, name) for name in name_list(found.group(1))]
+        return all(codes) and '장소 공개 ' + '|'.join(codes)
+    found = FLIP_MOVE_ALL.match(part)
+    if found:
+        place = pack_code_of(card, ('location',), found.group(1))
+        return place and '조사자 이동 ' + place
+    found = FLIP_REMOVE.match(part)
+    if found:
+        place = codes_named(card, ('location',), found.group(1))
+        if place:
+            return '장소 없애기 ' + '|'.join(place)
+        what = codes_named(card, ('enemy', 'asset', 'treachery'), found.group(1))
+        return what and '게임에서 빼기 ' + '|'.join(what)
+    found = FLIP_SHUFFLE_COPIES.match(part) or FLIP_SHUFFLE_ASIDE.match(part)
+    if found:
+        codes = codes_named(card, ('treachery', 'enemy'), found.group(1))
+        if not codes:
+            return None
+        copies = [code for code in codes for _ in range(int((encounter_card(code) or {}).get('quantity') or 1))]
+        with_pile = found.group(2) or part.startswith('Shuffle the encounter discard pile and ')
+        return ('조우 덱 버린 더미와 섞기; ' if with_pile else '') + '따로 둔 카드에서 조우 덱에 섞기 ' + '|'.join(copies)
+    found = FLIP_CAMPAIGN_BAG.match(part)
+    if found and FLIP_TOKENS.get(found.group(2)):
+        return '캠페인 주머니 {} +{}'.format(FLIP_TOKENS[found.group(2)], found.group(1))
+    if FLIP_DISCARD_ENEMIES.match(part):
+        return '판의 적 모두 버리기'
+    found = FLIP_ADVANCE.match(part)
+    if found:
+        return '주요목적 다음' if found.group(1) == 'act' else '주요사건 다음'
+    return None
+
+
 def flip_lines(card):
     if card.get('type_code') not in ('agenda', 'act'):
         return []
@@ -1152,19 +1313,24 @@ def flip_lines(card):
     only = FLIP_GO.match(FLIP_TAGS.sub('', text).strip())
     if only:
         return ['넘기면: 결말 R' + only.group(1)]
-    if not text or HANGUL.search(text) or FLIP_SKIP.search(text):
+    if not text or HANGUL.search(text):
         return []
-    done, left = [], False
-    for part in sentences(text.replace('\n', ' ')):
-        spawn = FLIP_SPAWN.match(part)
-        made = next((does for pattern, does in FLIP_SENTENCES if pattern.match(part)), None) or (spawn and flip_spawn(card, spawn))
+    head, *rest = re.split(r'<hr\s*/?>', text)
+    parts = sentences(FLIP_TAGS.sub('', head).replace('\n', ' '))
+    done, at = [], 0
+    while at < len(parts):
+        if FLIP_STOP.search(parts[at]):
+            break
+        dug, used = flip_dig(card, parts, at)
+        made = dug or flip_one(card, parts[at])
         if not made:
-            left = True
             break
         done.append(made)
+        at += used or 1
     if not done:
         return []
-    return ['넘기면: ' + line for line in done + ([FLIP_LEFT.format(card.get('name') or card['code'])] if left else [])]
+    left = [FLIP_LEFT.format(card.get('name') or card['code'])] if at < len(parts) or rest else []
+    return ['넘기면: ' + line for line in done + left]
 
 
 # 12-14 망령 「시나리오마다 있는 선택지들은 자동화 다 되있어?」 → 「할거 계속 해」: 주요사건 · 주요목적 뒷면의 「… must decide (choose one):」 선택지.
@@ -1268,7 +1434,8 @@ def attach_lines(card, text):
 
 
 # 12-17 05:16 팀원 제보(지하 세계의 포식자 주요사건 2a 「모든 적은 +1 전투와 +1 회피」): 판의 카드가 적에게 늘 붙여 주는 수치 → 「적 보정( 여기): …」.
-ENEMY_MOD_ALL = re.compile(r'^Each enemy gets (.+)\.$')
+ENEMY_MOD_ALL = re.compile(r'^Each (?:non-weakness )?enemy gets (.+)\.$')
+ENEMY_MOD_TRAIT = re.compile(r'^Each \[\[([^\]]+)\]\] enemy gets (.+)\.$')
 ENEMY_MOD_HERE = re.compile(r'^Each enemy (?:at|in) (?:the )?(.+?) gets (.+)\.$')
 ENEMY_MOD_PART = re.compile(r'^(?:and )?([+-]\d+) (fight|evade|health)$')
 ENEMY_MOD_WORDS = {'fight': '전투', 'evade': '회피', 'health': '체력'}
@@ -1291,8 +1458,11 @@ def enemy_mod_lines(card, text):
         sentence = sentence.strip()
         whole = ENEMY_MOD_ALL.match(sentence)
         here = ENEMY_MOD_HERE.match(sentence)
+        trait = ENEMY_MOD_TRAIT.match(sentence)
         if whole and enemy_mod_parts(whole.group(1)):
             out.append('적 보정: ' + enemy_mod_parts(whole.group(1)))
+        elif trait and ' ' not in trait.group(1) and enemy_mod_parts(trait.group(2)):
+            out.append('적 보정 특성 {}: {}'.format(trait.group(1), enemy_mod_parts(trait.group(2))))
         elif here and here.group(1).lower() in ('this location', 'attached location', own) and enemy_mod_parts(here.group(2)):
             out.append('적 보정 여기: ' + enemy_mod_parts(here.group(2)))
     return out
@@ -1359,7 +1529,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('적 보정: ', '적 보정 여기: '), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('적 보정',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -1552,6 +1722,31 @@ def refresh_reactions(kept, made):
     return changed
 
 
+FLIP_HEAD = '넘기면: '
+_manual_cards = {}
+
+
+def manual_card_lines(code):
+    if not _manual_cards:
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'auto_manual.json')
+        _manual_cards.update(load(path).get('cards', {}))
+        _manual_cards.setdefault('', [])
+    return _manual_cards.get(code, [])
+
+
+def refresh_flips(kept, made, code):
+    """12-17 06:53: 전에 글에서 만든 넘기면 줄(읽다 멈춘 알림이 붙은 것)은 새로 읽은 줄이 더 많으면 바꾼다. 손으로 적은 넘기면 줄이 있는 카드는 그대로."""
+    old = [line for line in kept if line.startswith(FLIP_HEAD)]
+    new = [line for line in made if line.startswith(FLIP_HEAD)]
+    alert = [line for line in old if '나머지 일은 카드 뒷면을 보고' in line]
+    if not old or not new or not alert or any(line.startswith(FLIP_HEAD) for line in manual_card_lines(code)):
+        return 0
+    if len([line for line in new if line not in alert]) <= len([line for line in old if line not in alert]):
+        return 0
+    kept[:] = [line for line in kept if not line.startswith(FLIP_HEAD)] + new
+    return len(new)
+
+
 def merge_text_lines(out):
     """카드 글에서 만든 줄을 얹는다(같은 종류의 줄이 이미 있는 카드는 그 종류를 건너뛴다)."""
     data = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
@@ -1563,6 +1758,7 @@ def merge_text_lines(out):
             continue
         kept = out['cards'].setdefault(card['code'], [])
         added += refresh_reactions(kept, made)
+        added += refresh_flips(kept, made, card['code'])
         for heads in TEXT_KINDS:
             mine = [line for line in made if line.startswith(heads)]
             if mine and not any(line.startswith(heads) for line in kept):

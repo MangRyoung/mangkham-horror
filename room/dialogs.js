@@ -271,6 +271,7 @@ MKH.roomdialogs = (function () {
       '<div class="chooselist">' +
       button('asideOpen', '따로 둔 카드 ' + table.aside.length + '장') +
       button('victoryOpen', '승점 더미 ' + table.victory.length + '장') +
+      button('collectionOpen', '보유 카드에서 찾아 들이기 — 이름으로 찾아 손 · 판 · 덱 · 위협 영역 어디로든') +
       button('referenceOpen', '시나리오 참조 카드') +
       button('finishOpen', '시나리오 끝내기 — 진행에 기록') +
       button('interludeList', '막간 진행 — 이야기 · 고르기 · 경험치 · 주머니를 진행에 기록') +

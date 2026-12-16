@@ -1196,6 +1196,15 @@ MKH.tablestate = (function () {
     gone.forEach((enemy) => log(table, '「' + nameOf(enemy.code) + '」을(를) 조우 버린 더미에 놓았어요.'));
   }
 
+  /* 12-17 06:53 「Discard each enemy in play.」: 판의 적 모두(따로 둔 · 판 밖의 적 포함)를 조우 버린 더미로. */
+  function stepDiscardAllEnemies(table) {
+    const gone = table.enemies.splice(0);
+    table.enc.discard.push(...gone.map((enemy) => enemy.code));
+    if (gone.length) {
+      log(table, '판의 적 ' + gone.map((enemy) => '「' + nameOf(enemy.code) + '」').join(' · ') + '을(를) 조우 버린 더미에 놓았어요.');
+    }
+  }
+
   function stepRemovePlaces(table, step) {
     placesWith(table, step.codes).forEach((place) => removePlace(table, place));
   }
@@ -1325,17 +1334,22 @@ MKH.tablestate = (function () {
     );
   }
 
-  /* 따로 둔 장소를 연결 기호로 이어진 장소 옆 빈 칸에 놓는다(이어진 곳을 모르면 빈 칸이 있는 첫 장소 옆). 이미 판에 있으면 그대로. */
+  /* 따로 둔 장소를 연결 기호로 이어진 장소 옆 빈 칸에 놓는다(이어진 곳을 모르면 빈 칸이 있는 첫 장소 옆). 이미 판에 있으면 그대로.
+     판이 여럿인 이름(codes 가 여럿)은 따로 둔 카드 · 더미에 있는 쪽을. 따로 둔 곳에 없으면 놓지 않고 알린다. */
   function stepPlaceLinked(table, step) {
-    if (placesWith(table, [step.code]).length) {
+    if (placesWith(table, step.codes).length) {
       return;
     }
-    takeAside(table, step.code) || takeFromPiles(table, step.code);
+    const code = step.codes.find((each) => takeAside(table, each) || takeFromPiles(table, each));
+    if (!code) {
+      log(table, '알림 — 따로 둔 카드 · 더미에 장소 「' + nameOf(step.codes[0]) + '」이(가) 없어요. 뒷면 글대로 손으로 놓아 주세요.');
+      return;
+    }
     const roomy = (place) => cellsNear(table, place).length > 0;
-    const near = table.places.find((place) => linkedPlaces(place.code, step.code) && roomy(place)) || table.places.find(roomy);
+    const near = table.places.find((place) => linkedPlaces(place.code, code) && roomy(place)) || table.places.find(roomy);
     const [row, col] = near ? cellsNear(table, near)[0] : [0, Math.max(-1, ...table.places.map((place) => place.col)) + 1];
-    table.places.push(newPlace(table, step.code, row, col));
-    log(table, '장소 「' + nameOf(step.code) + '」을(를) ' + (near ? '「' + nameOf(near.code) + '」 옆에' : '판에') + ' 놓았어요.');
+    table.places.push(newPlace(table, code, row, col));
+    log(table, '장소 「' + nameOf(code) + '」을(를) ' + (near ? '「' + nameOf(near.code) + '」 옆에' : '판에') + ' 놓았어요.');
   }
 
   /* 더미에 더하기: 따로 둔 카드에서 꺼내 그 더미에(「도망친 추종자」처럼 준비 질문의 답으로 모아 두는 더미). */
@@ -1549,6 +1563,8 @@ MKH.tablestate = (function () {
     pileAdd: stepPileAdd,
     pileSpawn: stepPileSpawn,
     weakness: stepWeakness,
+    discardAllEnemies: stepDiscardAllEnemies,
+    revealAll: (table) => table.places.filter((place) => !place.revealed).forEach((place) => toggleReveal(table, place)),
   };
 
   /* 장소 밑에 둔 카드를 꺼낸다: 따로 둔 카드로 보내고 무엇인지 알린다. */
@@ -4314,7 +4330,7 @@ MKH.tablestate = (function () {
     const sum = { fight: 0, evade: 0, health: 0 };
     const add = (code, at) =>
       MKH.auto.enemyMods(code).forEach((mod) => {
-        if (!mod.here || at === enemy.at) {
+        if ((!mod.here || at === enemy.at) && (!mod.trait || hasTraitCode(enemy.code, mod.trait))) {
           sum.fight += mod.fight;
           sum.evade += mod.evade;
           sum.health += mod.health;
@@ -4502,6 +4518,112 @@ MKH.tablestate = (function () {
         left -= pay[seat.id];
       });
     return pay;
+  }
+
+  /* ── 카드 옮기기(12-17 06:57 망령 「조작 자유도도 대폭 개선하고. 수동처리 하려면 이거저거 할 수 있어야지」) ──
+     어디에 있든(따로 둔 카드 · 승점 더미 · 조우 덱 · 조우 버린 더미 · 시나리오 더미 · 판의 적 · 보유 카드) 한 장을 꺼내(MOVE_FROM)
+     어디로든(손 · 플레이 · 위협 영역 · 조사자 덱 · 조우 덱 위/밑/섞기 · 조우 버린 더미 · 따로 두기 · 승점 더미 · 게임에서 빼기 · 적으로 출현 · 장소에 부착 · 판에 장소로) 놓는다(MOVE_TO).
+     src = { from, index, name, uid, code }, arg = 조사자 id · 장소 uid · [줄, 칸]. */
+  const MOVE_FROM = {
+    aside: (table, src) => table.aside.splice(src.index, 1)[0],
+    victory: (table, src) => table.victory.splice(src.index, 1)[0],
+    deck: (table, src) => table.enc.deck.splice(src.index, 1)[0],
+    discard: (table, src) => table.enc.discard.splice(src.index, 1)[0],
+    pile: (table, src) => pileOf(table, src.name).splice(src.index, 1)[0],
+    collection: (table, src) => src.code,
+    enemy: (table, src) => {
+      const enemy = table.enemies.find((item) => item.uid === src.uid);
+      if (!enemy) {
+        return '';
+      }
+      rememberSpot(table, enemy);
+      shedAttached(table, enemy);
+      shedSwarm(table, enemy);
+      table.enemies = table.enemies.filter((item) => item !== enemy);
+      return enemy.code;
+    },
+  };
+
+  const MOVE_FROM_WORDS = {
+    aside: '따로 둔 카드',
+    victory: '승점 더미',
+    deck: '조우 덱',
+    discard: '조우 버린 더미',
+    pile: '시나리오 더미',
+    collection: '보유 카드',
+    enemy: '판',
+  };
+
+  const MOVE_TO = {
+    hand: (table, code, seatId) => table.seats[seatId].hand.push(code) && table.seats[seatId].name + '의 손',
+    play: (table, code, seatId) => {
+      putInPlay(table, table.seats[seatId], playItem(table, code));
+      return table.seats[seatId].name + '의 플레이 영역';
+    },
+    threat: (table, code, seatId) => {
+      table.seats[seatId].threat.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
+      return table.seats[seatId].name + '의 위협 영역';
+    },
+    seatDeck: (table, code, seatId) => {
+      table.seats[seatId].deck = shuffle(table.seats[seatId].deck.concat(code));
+      return table.seats[seatId].name + '의 덱(섞음)';
+    },
+    seatDiscard: (table, code, seatId) => {
+      table.seats[seatId].discard.push(code);
+      return table.seats[seatId].name + '의 버린 더미';
+    },
+    deckTop: (table, code) => table.enc.deck.unshift(code) && '조우 덱 맨 위',
+    deckBottom: (table, code) => table.enc.deck.push(code) && '조우 덱 맨 밑',
+    deckShuffle: (table, code) => {
+      table.enc.deck = shuffle(table.enc.deck.concat(code));
+      return '조우 덱(섞음)';
+    },
+    discard: (table, code) => table.enc.discard.push(code) && '조우 버린 더미',
+    aside: (table, code) => table.aside.push(code) && '따로 둔 카드',
+    victory: (table, code) => table.victory.push(code) && '승점 더미',
+    gone: () => '게임 밖(빼기)',
+    spawn: (table, code, placeUid) => {
+      const place = placeOf(table, placeUid);
+      const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: placeUid, engaged: '' };
+      table.enemies.push(enemy);
+      engageIfAlone(table, enemy);
+      return '「' + nameOf(place.code) + '」(적으로 출현)';
+    },
+    attach: (table, code, placeUid) => {
+      const place = placeOf(table, placeUid);
+      place.attach = (place.attach || []).concat(code);
+      return '「' + nameOf(place.code) + '」에 부착';
+    },
+    board: (table, code, cell) => {
+      table.places.push(newPlace(table, code, cell[0], cell[1]));
+      settleBoard(table);
+      return '판(장소로)';
+    },
+  };
+
+  function moveCard(table, src, dest, arg) {
+    const code = MOVE_FROM[src.from](table, src);
+    if (!code) {
+      return;
+    }
+    const where = MOVE_TO[dest](table, code, arg);
+    moveLog(table, MOVE_FROM_WORDS[src.from] + '에서 「' + nameOf(code) + '」을(를) ' + where + '(으)로 옮겼어요.', code);
+  }
+
+  /* 주요사건 · 주요목적을 그 장으로 바로(「agenda 2a 로 곧바로 넘긴다(1b 는 처리하지 않는다)」 · 잘못 넘긴 것 고치기) — 뒷면 일은 하지 않는다. */
+  function jumpThread(table, deckName, at) {
+    const deck = table[deckName];
+    delete deck.done;
+    deck.at = Math.max(0, Math.min(deck.codes.length - 1, at));
+    deck.clues = 0;
+    deck.res = 0;
+    if (deckName === 'agenda') {
+      deck.doom = 0;
+    }
+    log(
+      table,
+      (deckName === 'agenda' ? '주요사건' : '주요목적') + '을 「' + nameOf(deck.codes[deck.at]) + '」(으)로 바로 옮겼어요(뒷면 일은 하지 않음).',
+    );
   }
 
   /* 12-17 05:16 팀원 제보 「조우 덱에 맨 위 카드 버리는 기능도 하나 넣죠?」: 조우 덱 맨 위 n장을 버린 더미로(무엇을 버렸는지 기록에). */
@@ -5686,6 +5808,8 @@ MKH.tablestate = (function () {
     enemyBonus,
     giveWeakness,
     discardEncounterTop,
+    moveCard,
+    jumpThread,
     ANY_TRAIT,
     defeatEnemy,
     attachCandidates,

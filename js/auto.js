@@ -416,9 +416,9 @@ MKH.auto = (function () {
     /* 12-17 05:16 팀원 제보 「지하 세계의 포식자 주요 사건 2a 『모든 적은 +1 전투와 +1 회피를 얻습니다』 반영이 안 됩니다」:
        판에 있는 동안 적에게 늘 붙는 수치. 「여기」면 이 장소(부착 카드는 부착된 장소)의 적만, 아니면 모든 적 — 주요사건 · 주요목적은 지금 장일 때만(room/state.js enemyBonus). */
     [
-      /^적 보정( 여기)?: (.+)$/,
+      /^적 보정( 여기)?(?: 특성 (\S+))?: (.+)$/,
       'enemyMod',
-      (found) => Object.assign({ here: Boolean(found[1]) }, enemyModParts(found[2])),
+      (found) => Object.assign({ here: Boolean(found[1]), trait: found[2] || '' }, enemyModParts(found[3])),
       ['적에게 늘 붙는 수치', '적 보정: 전투 +1; 회피 +1'],
     ],
     [/^부착된 장소 장막값: \+(\d+)$/, 'attachShroud', (found) => ({ by: Number(found[1]) }), ['부착된 장소의 장막값', '부착된 장소 장막값: +2']],
@@ -842,9 +842,11 @@ MKH.auto = (function () {
     [
       /^세팅: 장소 이어 놓기 (\S+)$/,
       'step',
-      (found) => ({ op: 'placeLinked', code: found[1] }),
-      ['따로 둔 장소를 이어진 곳 옆에', '세팅: 장소 이어 놓기 <장소>'],
+      (found) => ({ op: 'placeLinked', codes: found[1].split('|') }),
+      ['따로 둔 장소를 이어진 곳 옆에(판이 여럿이면 |)', '세팅: 장소 이어 놓기 <장소>'],
     ],
+    [/^세팅: 판의 적 모두 버리기$/, 'step', () => ({ op: 'discardAllEnemies' })],
+    [/^세팅: 모든 장소 공개$/, 'step', () => ({ op: 'revealAll' })],
     [/^세팅: 더미 (\S+)에 더하기 (\S+)$/, 'step', (found) => ({ op: 'pileAdd', name: found[1], codes: found[2].split('|') })],
     [/^세팅: 더미 (\S+) 적 모두 출현 @ (\S+)$/, 'step', (found) => ({ op: 'pileSpawn', name: found[1], code: found[2] })],
     /* 12-17 05:30 팀원 제보 · 05:40 망령 「특정 특성 범위의 약점을 무작위로 찾아서 플레이어 손에 집어넣는 (+ 이후 아예 시트에 있는 덱에 쳐넣는) 기능」. */

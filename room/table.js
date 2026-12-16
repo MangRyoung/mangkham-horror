@@ -815,6 +815,7 @@ MKH.table = (function () {
       primary: (agenda ? [] : [['payOpen', '단서 지불', { primary: true }]]).concat([nextStep(deck, deckName, agenda)]),
       secondary: findButtons([code], [deck.codes[deck.at - 1]])
         .concat([['zoomBack', '뒷면 보기 — 스포일러 주의', { id: code }]])
+        .concat([['threadJumpOpen', '다른 장으로 바로 가기', { id: deckName }]])
         .concat(
           MKH.auto.flipChoices(code).length && !(current.flipChosen || []).includes(code)
             ? [['flipOpen', '뒷면에서 고르기 — 스포일러 주의', { id: code }]]
@@ -1008,6 +1009,7 @@ MKH.table = (function () {
         ['enemyMoveOpen', '다른 장소로'],
         ['enemyRandomMove', '연결된 장소로 무작위 이동'],
         ['enemyDiscard', '조우 버린 더미로'],
+        ['enemyMoveAny', '옮기기… (따로 두기 · 승점 · 조우 덱 · 위협 영역 …)'],
       ]
         .concat(findButtons([enemy.code]))
         .concat(host().canSpeakAs() ? [['enemySpeak', '이 적으로 말하기']] : []),
@@ -1596,6 +1598,7 @@ MKH.table = (function () {
       takes: [
         ['encFindShow', '꺼내 공개'],
         ['encFindAside', '따로 두기'],
+        ['encFindMove', '옮기기…'],
       ],
       head: `<input type="search" class="encfind" data-encfind="1" value="${MKH.text.escape(query)}" placeholder="이름 · 특성으로 거르기" aria-label="조우 카드 찾기">`,
       note:
@@ -1656,6 +1659,105 @@ MKH.table = (function () {
   function runAct(index, targetUid) {
     changeSeat((seat, next) => rules().pressAct(next, seat, focusItem(next), index, targetUid));
     dialogs().close();
+  }
+
+  /* ── 카드 옮기기(12-17 06:57 망령 「조작 자유도도 대폭 개선하고. 수동처리 하려면 이거저거 할 수 있어야지」) ──
+     따로 둔 카드 · 승점 더미 · 조우 덱/버린 더미 찾기 · 시나리오 더미 · 판의 적 · 보유 카드 찾기에서 「옮기기…」 → 갈 곳(표 MOVE_DESTS) →
+     조사자 · 장소 · 칸이 필요한 곳이면 그것을 고른다(그림 타일 · 판 위). 실행은 state.js moveCard 한 벌. */
+  const MOVE_DESTS = [
+    ['hand', '조사자의 손', 'seat'],
+    ['play', '조사자의 플레이 영역', 'seat'],
+    ['threat', '조사자의 위협 영역', 'seat'],
+    ['seatDeck', '조사자의 덱에 섞기', 'seat'],
+    ['seatDiscard', '조사자의 버린 더미', 'seat'],
+    ['spawn', '적으로 판에 출현', 'place', 'enemy'],
+    ['attach', '장소에 부착', 'place'],
+    ['board', '판에 장소로 놓기', 'cell', 'location'],
+    ['deckTop', '조우 덱 맨 위'],
+    ['deckBottom', '조우 덱 맨 밑'],
+    ['deckShuffle', '조우 덱에 섞기'],
+    ['discard', '조우 버린 더미'],
+    ['aside', '따로 두기'],
+    ['victory', '승점 더미'],
+    ['gone', '게임에서 빼기'],
+  ];
+
+  function openMove(src) {
+    const code = src.code;
+    const type = cardOf(code).type_code;
+    ui.move = src;
+    choose(
+      '「' + cardOf(code).name + '」을(를) 어디로 옮길까요?',
+      'moveTo',
+      MOVE_DESTS.filter(([dest, , , only]) => (!only || only === type) && !(src.from === 'enemy' && dest === 'spawn')).map(([dest, label]) => [
+        dest,
+        label,
+      ]),
+      '카드 효과대로 손으로 옮길 때 써요. 옮긴 일은 기록 · 채팅에 남고, 되돌리기로 무를 수 있어요.',
+    );
+  }
+
+  function moveTo(dest) {
+    const src = ui.move;
+    const [, label, need] = MOVE_DESTS.find(([key]) => key === dest);
+    const name = cardOf(src.code).name;
+    const go = (arg) => change((next) => rules().moveCard(next, src, dest, arg));
+    if (need === 'seat') {
+      ui.moveDest = dest;
+      openTargets('moveSeat', src.code, whoTargets(rules().seatList(table())), { title: label + ' — 누구?' });
+    } else if (need === 'place') {
+      pickPlace(MKH.text.josa('「' + name + '」을(를) 둘 장소를 판에서 눌러 주세요.'), (next, placeUid) =>
+        rules().moveCard(next, src, dest, placeUid),
+      );
+    } else if (need === 'cell') {
+      pickSlot(MKH.text.josa('「' + name + '」을(를) 놓을 칸을 골라 주세요.'), (next, row, col) => rules().moveCard(next, src, dest, [row, col]));
+    } else {
+      dialogs().close();
+      go();
+    }
+  }
+
+  /* 보유 카드 찾기: 카드 자료 전체(조우 · 플레이어)에서 이름으로 — 「보유 게임에서 찾아 …」 효과 · 무엇이든 손으로 들일 때. */
+  const COLLECTION_MAX = 40;
+
+  function openCollection(query = '') {
+    const word = query.trim().toLowerCase();
+    const pool = word.length < 2 ? [] : (MKH.data.state.encounter || []).concat(MKH.data.deckPool());
+    const found = pool
+      .filter((card) =>
+        ((card.name || '') + ' ' + (card.name_en || '') + ' ' + (card.traits || '') + ' ' + (card.traits_en || '')).toLowerCase().includes(word),
+      )
+      .slice(0, COLLECTION_MAX);
+    ui.collection = found.map((card) => card.code);
+    openDialog('pile', {
+      title: '보유 카드에서 찾기' + (word ? ' (' + found.length + (found.length === COLLECTION_MAX ? '+' : '') + '장)' : ''),
+      codes: ui.collection,
+      takes: [['collectionMove', '옮기기…']],
+      head: `<input type="search" class="encfind" data-colfind="1" value="${MKH.text.escape(query)}" placeholder="카드 이름 · 특성(한국어 · 영어) 두 글자부터" aria-label="보유 카드 찾기">`,
+      note: '탁자에 없는 카드를 새로 들여요(「보유 게임에서 찾아 …」). 탁자에 이미 있는 카드는 그 자리에서 옮겨 주세요.',
+      big: found.length <= BIG_SEARCH,
+    });
+  }
+
+  function refilterCollection(input) {
+    openCollection(input.value);
+    const again = MKH.dom.byId('roomDialog').querySelector('[data-colfind]');
+    if (again) {
+      again.focus();
+      again.setSelectionRange(again.value.length, again.value.length);
+    }
+  }
+
+  /* 주요사건 · 주요목적을 그 장으로 바로(뒷면 일 없이). */
+  function openJump(deckName) {
+    const deck = table()[deckName];
+    ui.jumpDeck = deckName;
+    choose(
+      (deckName === 'agenda' ? '주요사건' : '주요목적') + ' — 어느 장으로 바로 갈까요?',
+      'threadJump',
+      deck.codes.map((code, at) => [String(at), at + 1 + '. ' + cardOf(code).name + (at === deck.at ? ' (지금)' : '')]),
+      '「agenda 2a 로 곧바로(1b 처리 없이)」 같은 글이나 잘못 넘긴 것을 고칠 때 — 뒷면 일 · 파멸 넘김은 하지 않아요.',
+    );
   }
 
   /* 12-17 05:40 망령 「특정 특성 범위의 약점을 무작위로 찾아서 플레이어 손에 집어넣는 (+ 이후 아예 시트에 있는 덱에 쳐넣는) 기능」:
@@ -2562,7 +2664,8 @@ MKH.table = (function () {
     draw: drawPile,
     explore: (name) => drawPile(name, 'explorePile'),
     shuffle: (name) => change((next) => rules().shufflePile(next, name)),
-    look: (name) => openPile('더미 「' + pileLabel(name) + '」 (맨 위부터)', table().piles.find((pile) => pile.name === name).codes),
+    look: (name) =>
+      openPile('더미 「' + pileLabel(name) + '」 (맨 위부터)', table().piles.find((pile) => pile.name === name).codes, [['pileMove', '옮기기…']]),
   };
 
   /* 12-09 09:09 망령 「살펴보기는 덱 맨 위에서 X 장을 보고 ~ 같은 식이 많으니」: 덱 살펴보기에서 고르는 장수(카드 효과에 흔한 수). 덱보다 많은 수는 빼고 「덱 전체」를 덧붙인다. */
@@ -2621,6 +2724,7 @@ MKH.table = (function () {
           ['asidePick', '판에 놓기'],
           ['asideToPileOpen', '더미로'],
           ['asideToDeck', '조우 덱에 섞기'],
+          ['asideMove', '옮기기…'],
         ],
         '장소는 놓을 칸을, 적은 나타날 장소를 골라요. 더미에서 뽑았다가 아닌 카드는 「더미로」 되돌려요.',
       ),
@@ -2635,7 +2739,33 @@ MKH.table = (function () {
     asideToPile: (data) => change((next) => rules().asideToPile(next, ui.focus.index, data.id)),
     asideToDeck: (data) => change((next) => rules().asideToDeck(next, Number(data.id))),
     asidePick: (data) => pickAside(Number(data.id)),
-    victoryOpen: () => openPile('승점 더미', table().victory),
+    victoryOpen: () => openPile('승점 더미', table().victory, [['victoryMove', '옮기기…']]),
+    asideMove: (data) => openMove({ from: 'aside', index: Number(data.id), code: table().aside[Number(data.id)] }),
+    victoryMove: (data) => openMove({ from: 'victory', index: Number(data.id), code: table().victory[Number(data.id)] }),
+    collectionMove: (data) => openMove({ from: 'collection', code: ui.collection[Number(data.id)] }),
+    collectionOpen: () => openCollection(''),
+    moveTo: (data) => moveTo(data.id),
+    moveSeat: (data) => {
+      dialogs().close();
+      change((next) => rules().moveCard(next, ui.move, ui.moveDest, data.id));
+    },
+    encFindMove: (data) => {
+      const entry = ui.encFind.entries[Number(data.id)];
+      openMove({ from: entry.pile, index: entry.index, code: entry.code });
+    },
+    pileMove: (data) => {
+      const name = ui.focus.pile;
+      openMove({ from: 'pile', name, index: Number(data.id), code: table().piles.find((pile) => pile.name === name).codes[Number(data.id)] });
+    },
+    enemyMoveAny: () => {
+      const enemy = focusEnemy(table());
+      openMove({ from: 'enemy', uid: enemy.uid, code: enemy.code });
+    },
+    threadJumpOpen: (data) => openJump(data.id),
+    threadJump: (data) => {
+      dialogs().close();
+      change((next) => rules().jumpThread(next, ui.jumpDeck, Number(data.id)));
+    },
     referenceOpen: () => openDialog('zoom', { code: table().ref }),
     finishOpen: openFinish,
     interludeList: openInterludeList,
@@ -3463,6 +3593,8 @@ MKH.table = (function () {
       /* 기록지의 칸이면 onSheetInput 이 다 했다. */
     } else if (event.target.dataset.encfind) {
       refilterEncounterSearch(event.target);
+    } else if (event.target.dataset.colfind) {
+      refilterCollection(event.target);
     } else if (event.target.id === 'setupQuery') {
       dialogs().filterScenarios(event.target.value);
     } else if (event.target.id === 'finishResolution') {
