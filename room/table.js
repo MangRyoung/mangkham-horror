@@ -2101,6 +2101,7 @@ MKH.table = (function () {
     seatOnePage: (data) => openDialog('onepage', { id: data.id }),
     zoomBack: (data) => openDialog('zoom', { code: data.id, back: true }),
     dialogClose: () => dialogs().close(),
+    dialogBack: () => dialogs().back(),
     setupOpen: () => openSetup(),
     setupRef: (data) => {
       Object.assign(dialogs().setupPick, { ref: data.id, answers: {} });
@@ -2866,6 +2867,7 @@ MKH.table = (function () {
     MKH.tabledrag.init(frame, onDrop);
     MKH.tablepeek.init(frame);
     MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));
+    MKH.dom.byId('roomDialog').addEventListener('cancel', (event) => dialogs().onCancel(event));
     frame.addEventListener('wheel', onWheel, { passive: false });
     frame.addEventListener('pointerdown', startPan);
     frame.addEventListener('keydown', onUndoKey);

@@ -8,6 +8,9 @@ MKH.roomdialogs = (function () {
   const box = () => MKH.dom.byId('roomDialog');
   const cardOf = (code) => MKH.data.card(code) || { name: code, code };
   let current = null;
+  /* 12-17 01:43 망령 「카드 확인하려고 눌러서 크게 보면 이제 다시 돌아갈 방법이 없고 닫기 누르면 그냥 1자원이랑 카드 날림 청년이 돼요」(연습이 완벽을 만든다 9장 찾기):
+     다른 창에서 카드를 크게 보면 그 창을 기억해 두고, 크게 보기의 「← 돌아가기」 · 닫기 · Esc 가 그 창으로 돌아간다. */
+  let previous = null;
   /* 시나리오 펴기 창에서 고르는 중인 값. */
   const setupPick = { query: '', ref: '', edition: 'base', answers: {}, difficulty: 'standard', run: '', sheets: null };
   /* 12-09 망령 「돌아온 시리즈로 하고 싶으면 돌아온으로 할 수 있게」: 「돌아온」 상자 자료가 있는 시나리오에서만 고르는 칸이 보인다. */
@@ -67,7 +70,8 @@ MKH.roomdialogs = (function () {
       face && hasBack
         ? `<div class="bar"><span class="sp"></span><button class="ghost mini" data-do="zoomBack" data-id="${escape(code)}">뒷면 보기 — 스포일러 주의</button></div>`
         : '';
-    return frame(card.name, MKH.cardview.render(card, { face }) + reveal);
+    const goBack = previous ? '<div class="bar"><button class="mini" data-do="dialogBack">← 돌아가기</button></div>' : '';
+    return frame(card.name, goBack + MKH.cardview.render(card, { face }) + reveal);
   }
 
   /* 카드에 적힌 글(팀 번역이 있으면 그것). 동작 창의 그림 옆에 읽기 좋게 풀어 둔다.
@@ -626,6 +630,11 @@ MKH.roomdialogs = (function () {
   }
 
   function open(kind, args = {}) {
+    if (kind !== 'zoom') {
+      previous = null;
+    } else if (current && current.kind !== 'zoom' && box().open) {
+      previous = current;
+    }
     current = { kind, args };
     box().classList.toggle('wide', kind === 'logsheet' || Boolean(args.sideways));
     box().classList.toggle('paper', kind === 'onepage');
@@ -636,9 +645,33 @@ MKH.roomdialogs = (function () {
   }
 
   function close() {
+    if (current && current.kind === 'zoom' && previous) {
+      back();
+      return;
+    }
     current = null;
+    previous = null;
     if (box().open) {
       box().close();
+    }
+  }
+
+  /* 크게 보기 전에 열려 있던 창으로 돌아간다(없으면 닫는다). */
+  function back() {
+    const before = previous;
+    previous = null;
+    if (before) {
+      open(before.kind, before.args);
+    } else {
+      close();
+    }
+  }
+
+  /* Esc 로 닫을 때도 같은 길로(크게 보기면 앞 창으로). */
+  function onCancel(event) {
+    if (current && current.kind === 'zoom' && previous) {
+      event.preventDefault();
+      back();
     }
   }
 
@@ -668,6 +701,8 @@ MKH.roomdialogs = (function () {
     cardText,
     open,
     close,
+    back,
+    onCancel,
     refresh,
     isOpen,
     openKind,
