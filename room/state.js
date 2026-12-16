@@ -1163,6 +1163,10 @@ MKH.tablestate = (function () {
     const card = MKH.data.card(code) || {};
     const effects = card.type_code === 'treachery' && card.subtype_code ? MKH.auto.reveal(code) : [];
     if (!effects.length || !autoOn(table)) {
+      /* 12-16 「조사자 약점 상당수가 폭로 효과 처리가 안 된 것 같습니다」: 읽지 못한 약점은 말없이 손에 남았다 — 무엇을 해야 하는지 알린다. */
+      if (card.type_code === 'treachery' && card.subtype_code) {
+        log(table, '알림 — ' + seat.name + ': 약점 「' + card.name + '」을(를) 뽑았어요(손에 있어요). 폭로 효과는 카드대로 손으로 처리해 주세요.');
+      }
       return;
     }
     if (table.test && effects.some((effect) => effect.op === 'test')) {
@@ -1464,14 +1468,128 @@ MKH.tablestate = (function () {
   }
 
   /* 공개한 줄의 카드(item.shown — 폭로)면 줄에서 옮기고, 플레이 · 위협 영역의 카드면 그 자리에서 옮긴다. */
-  function effectToThreat(table, seat, item) {
+  /* effect.tokens = 그 카드에 올려놓을 토큰(은폐 「단서 3개」 · 이성적인 사고 「공포 4개」 — 카드 위 토큰 칸 하나에), effect.agenda = 「현재 주요사건에 부착」하는 약점
+     (플레이어 카드라 조우 버린 더미로 가면 안 되므로 위협 영역에 두고 알린다 — 심판의 날 · 검은 바람에 맞서서). 손에서 놓은 카드는 item.entry 로 — 뒤따르는 「봉인」이 그 카드에 봉인한다. */
+  function effectToThreat(table, seat, item, effect = {}) {
     if (item.shown !== undefined) {
       shownTo(table, item.shown, 'threat', seat.id);
     } else if (item.fromHand && seat.hand.includes(item.code)) {
       seat.hand.splice(seat.hand.lastIndexOf(item.code), 1);
-      seat.threat.push({ uid: nextUid(table), code: item.code, exhausted: false, tokens: 0 });
-      log(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 위협 영역에 놓았어요.');
+      item.entry = { uid: nextUid(table), code: item.code, exhausted: false, tokens: effect.tokens || 0 };
+      seat.threat.push(item.entry);
+      log(
+        table,
+        seat.name +
+          ': 「' +
+          nameOf(item.code) +
+          '」을(를) 위협 영역에 놓았어요' +
+          (effect.tokens ? '(토큰 ' + effect.tokens + ')' : '') +
+          (effect.agenda ? ' — 현재 주요사건에 붙은 카드로 여겨 주세요.' : '.'),
+      );
     }
+  }
+
+  /* 손에서 꺼낸다(폭로한 약점) — 꺼냈으면 true. */
+  function takeFromHand(seat, item) {
+    if (!item.fromHand || !seat.hand.includes(item.code)) {
+      return false;
+    }
+    seat.hand.splice(seat.hand.lastIndexOf(item.code), 1);
+    return true;
+  }
+
+  /* 조사자 자리에서 가장 먼(where 'far') · 이어진(where 'next') 장소 — 하나로 정해질 때만, 아니면 null(확실할 때만 — 12-09 23:52). */
+  function placeFrom(table, seat, where) {
+    const from = placeOf(table, seat.at);
+    if (!from) {
+      return null;
+    }
+    if (where === 'next') {
+      const next = neighbors(table, from);
+      return next.length === 1 ? next[0] : null;
+    }
+    const seen = new Set([from.uid]);
+    let layer = [from];
+    let last = [];
+    while (layer.length) {
+      last = layer;
+      layer = Array.from(new Set(layer.flatMap((place) => neighbors(table, place)))).filter((place) => !seen.has(place.uid));
+      layer.forEach((place) => seen.add(place.uid));
+    }
+    return last.length === 1 && last[0] !== from ? last[0] : null;
+  }
+
+  /* 12-16 「조이는 적이 나올 때까지 덱을 한 장 씩 버려야 하는 데 그 기능이 없습니다」: 적이 나올 때까지 조우 덱 맨 위를 버리고, 그 적을 정한 장소에 출현시켜
+     이 카드(폭로한 약점)를 붙인다(악을 처단하라 · 대체 아빠는 어디 갔지?). 장소를 하나로 못 정하면 내 장소에 두고 알린다(교전은 걸지 않는다). */
+  function effectDigEnemy(table, seat, item, effect) {
+    const thrown = [];
+    let code = '';
+    while (!code && table.enc.deck.length) {
+      const top = table.enc.deck.shift();
+      if ((MKH.data.card(top) || {}).type_code === 'enemy') {
+        code = top;
+      } else {
+        table.enc.discard.push(top);
+        thrown.push(top);
+      }
+    }
+    const tossed = thrown.length ? '조우 덱에서 ' + thrown.map((card) => '「' + nameOf(card) + '」').join(' · ') + '을(를) 버리고 ' : '';
+    if (!code) {
+      log(table, '알림 — ' + tossed + '조우 덱에 적이 없어요. 「' + nameOf(item.code) + '」은(는) 카드대로 처리해 주세요.');
+      return;
+    }
+    const place = placeFrom(table, seat, effect.where);
+    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place ? place.uid : seat.at, engaged: '' };
+    if (takeFromHand(seat, item)) {
+      enemy.attached = [{ code: item.code, owner: seat.id }];
+    }
+    table.enemies.push(enemy);
+    autoLog(
+      table,
+      tossed +
+        '「' +
+        nameOf(code) +
+        '」이(가) ' +
+        (place ? '「' + nameOf(place.code) + '」에 ' : '') +
+        '출현 — 「' +
+        nameOf(item.code) +
+        '」을(를) 붙였어요.',
+    );
+    if (!place) {
+      log(
+        table,
+        '알림 — 「' +
+          nameOf(code) +
+          '」이(가) 나올 장소를 하나로 정하지 못해 ' +
+          seat.name +
+          '의 장소에 두었어요. 카드대로 옮겨 주세요(교전은 걸지 않았어요).',
+      );
+    }
+  }
+
+  /* 「당신의 위치에서 가장 먼 장소에 부착」(이자벨을 찾아서) — 하나로 못 정하면 위협 영역에 두고 알린다. */
+  function effectAttachFarthest(table, seat, item) {
+    const place = placeFrom(table, seat, 'far');
+    if (!place) {
+      effectToThreat(table, seat, item);
+      log(table, '알림 — 가장 먼 장소를 하나로 정하지 못했어요. 「' + nameOf(item.code) + '」을(를) 그 장소로 옮겨 주세요.');
+      return;
+    }
+    if (takeFromHand(seat, item)) {
+      place.attach = (place.attach || []).concat(item.code);
+      moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', item.code, { place });
+    }
+  }
+
+  function effectExhaustAssets(table, seat) {
+    seat.play.forEach((asset) => (asset.exhausted = true));
+    log(table, seat.name + ': 조종하는 자산을 모두 소진했어요.');
+  }
+
+  function effectHorrorPerDamage(table, seat, item, effect) {
+    const horror = Math.floor(seat.damage / effect.per);
+    seat.horror += horror;
+    log(table, seat.name + ': 피해 ' + seat.damage + ' → 공포 ' + horror + '.');
   }
 
   function effectAttachHere(table, seat, item) {
@@ -1630,7 +1748,15 @@ MKH.tablestate = (function () {
     failThreat: effectFailThreat,
     hitAttachedPlace: effectHitAttachedPlace,
     bagAdd: effectBagAdd,
-    sealOne: (table, seat, item, effect) => sealIfPossible(table, item, effect.token),
+    sealOne: (table, seat, item, effect) => sealIfPossible(table, item.entry || item, effect.token),
+    digEnemy: effectDigEnemy,
+    attachFarthest: effectAttachFarthest,
+    exhaustAssets: effectExhaustAssets,
+    horrorPerDamage: effectHorrorPerDamage,
+    dropResources: (table, seat) => {
+      log(table, seat.name + ': 자원 ' + seat.resources + '개를 모두 버렸어요.');
+      seat.resources = 0;
+    },
     sealPriority: effectSealPriority,
     releaseAll: effectReleaseAll,
     bagRemove: effectBagRemove,
