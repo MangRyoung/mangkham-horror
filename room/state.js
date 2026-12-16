@@ -3565,6 +3565,16 @@ MKH.tablestate = (function () {
      「이 카드를 다른 판과 바꾼다」(바꿔치기) 카드와 그 밖의 글은 알림으로 — 탁자는 뒷면 카드의 나머지 글을 하지 않는다. */
   const BACK_ENTERS = {
     enemy: (table, code, lead) => {
+      /* 「출현 — 시작 장소」 · 「낚싯배가 있는 장소」처럼 읽지 못한 출현은 대표 조사자 자리에 두지 않고 고르게 한다. */
+      const named = MKH.auto.spawnPlace(code);
+      const readable =
+        MKH.auto.spawnPick(code) || MKH.auto.spawnTrait(code) || (named && named.split(' or ').some((name) => placesNamed(table, name).length));
+      if (/<b>Spawn<\/b>/.test(englishText(code)) && !readable && table.places.length) {
+        table.enemies.push(
+          askSpawn(table, { uid: nextUid(table), code, damage: 0, exhausted: false, at: '', engaged: '' }, table.places, '카드의 출현 글대로'),
+        );
+        return '「' + nameOf(code) + '」이(가) 판 밖에서 출현 장소를 기다려요';
+      }
       const enemy = drawnEnemy(table, code, lead);
       table.enemies.push(enemy);
       return enemy.at ? '「' + nameOf(code) + '」이(가) 판에 나왔어요' : '「' + nameOf(code) + '」이(가) 판 밖에서 출현 장소를 기다려요';
