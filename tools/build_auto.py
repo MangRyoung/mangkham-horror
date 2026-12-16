@@ -12,6 +12,7 @@ SCED 코드를 옮기지 않는다 — 카드 · 시나리오에 달린 **자료
   scen    시나리오 참조 카드 번호 → 구문 줄들
 구문 줄의 꼴은 js/auto.js 의 표(SYNTAX)가 정한다. 여기서 쓰는 꼴을 바꾸면 그 표도 같이 고친다.
 """
+import difflib
 import glob
 import json
 import os
@@ -1614,6 +1615,118 @@ def merge_layouts(out):
     print('배치 그림을 얹은 시나리오', added)
 
 
+# 12-17 04:15 망령 「지하 세계의 포식자 세팅도 제대로 못 하네요」 · 「잊힌 시대 탐험이라던지 등등도」: SCED 자료에 처음 놓이는 장소가 배치 그림보다 적고
+# 손으로 적은 배치 줄도 없는 시나리오에 안내서 배치 그림(tools/layout_grids.json — build_guide.py layout_grid)을 얹는다.
+# 칸마다: 같은 이름의 장소가 그 칸 하나뿐이면 「장소 놓기 판1|판2 @ 줄,칸」(무작위 판 — 판에 있던 것이면 옮긴다), 같은 이름이 여러 칸이면
+# 그 이름의 카드를 더미 「배치_n」로 섞어 「더미 배치_n에서 놓기」(더미에 이미 있으면 그 더미에서). 맞는 카드를 못 찾은 칸이 있으면 그 시나리오는 싣지 않는다(보고).
+NAME_KEY = re.compile(r'[^a-z]')
+PILE_LINE = re.compile(r'^세팅: 더미 (\S+): (\S+)')
+
+
+def name_key(name):
+    return NAME_KEY.sub('', (name or '').lower())
+
+
+# 배치 그림에 있어도 준비 때 놓지 않는 칸: 은폐 카드 자리(흔적도 없이), 탐험으로 나올 자리(쓸쓸한 황야의 암굴 — 안내서가 따로 두라고 한다).
+GRID_SKIP_TOKENS = ('concealed_mini',)
+GRID_SKIP = {'10549': '암굴은 따로 둔다', '11553': '장소는 조우 덱에 섞는다(손으로 적은 진행 단추)'}
+
+
+def is_place_cell(token, cards):
+    """장소가 아닌 칸(헴록 베일의 운명 「우주에서 온 특사」 적 · 은폐 카드 자리)은 빼고 — 적 · 카드는 시나리오 줄이 따로 놓는다."""
+    card = cards.get(token.replace('_back', '')) or {'type_code': 'location'}
+    return token not in GRID_SKIP_TOKENS and card.get('type_code') == 'location'
+
+
+def grid_lines(reference, grid, lines, scene, cards):
+    piles = {found.group(1): found.group(2).split('|') for found in map(PILE_LINE.match, lines) if found}
+    reference_card = cards.get(reference) or {}
+    # 같은 번호의 사본(천 가지 무시무시한 형체 「아래층 문」 2장)도 장수대로 — SCED 의 따로 둔 카드 · 더미 · 카드 자료의 장수 가운데 많은 쪽.
+    copies = {}
+    for listed in ([spot[0] for spot in scene.get('start') or []], scene.get('aside') or [], *piles.values()):
+        for code in set(listed):
+            copies[code] = max(copies.get(code, 0), listed.count(code))
+    for code, card in cards.items():
+        if card.get('encounter_code') == reference_card.get('encounter_code'):
+            copies[code] = max(copies.get(code, 0), card.get('quantity') or 1)
+    by_name, by_back = {}, {}
+    for code in sorted(copies):
+        if (cards.get(code) or {}).get('type_code') == 'location':
+            by_name.setdefault(name_key(cards[code].get('name_en')), []).extend([code] * copies[code])
+            by_back.setdefault(cards[code].get('back_name') or code, []).extend([code] * copies[code])
+
+    def group_of(token):
+        # 「06179_back」= 공개 전 면(위층 문)이 같은 카드 가운데 무작위(천 가지 무시무시한 형체 — 서재 · 침실 · 다락방).
+        bare = token[: -len('_back')] if token.endswith('_back') else token
+        if bare != token and bare in cards and cards[bare].get('back_name'):
+            return by_back.get(cards[bare]['back_name']) or [bare]
+        if bare in cards:
+            return by_name.get(name_key(cards[bare].get('name_en'))) or [bare]
+        wanted = name_key(grid['names'].get(token) or token)
+        close = difflib.get_close_matches(wanted, list(by_name), n=1, cutoff=0.8)
+        return by_name.get(close[0]) if close else None
+
+    groups = [group_of(token) for _, _, token in grid['cells']]
+    # 이름이 아닌 자리 이름(가장 긴 밤 「atwood_farm」 — 농장의 여러 장소)은 아직 안 쓴 SCED 장소 더미 가운데 칸 수만큼 있는 것이 하나뿐이면 그 더미.
+    used = {code for group in groups if group for code in group}
+    for token in {token for (_, _, token), group in zip(grid['cells'], groups) if not group and token.replace('_back', '') not in cards}:
+        count = sum(1 for _, _, cell in grid['cells'] if cell == token)
+        fits = [codes for codes in piles.values() if len(codes) >= count and not set(codes) & used and all((cards.get(code) or {}).get('type_code') == 'location' for code in codes)]
+        if len(fits) == 1:
+            groups = [fits[0] if cell == token else group for (_, _, cell), group in zip(grid['cells'], groups)]
+            used |= set(fits[0])
+    if not all(groups):
+        return None
+    made, pile_of = [], {}
+    for (row, column, token), group in zip(grid['cells'], groups):
+        # 그 칸의 카드가 이름이 모두 같은 SCED 더미에 있으면(과거로부터의 메아리 — 층마다 더미) 그 더미에서.
+        same = [name for name, codes in piles.items() if token.replace('_back', '') in codes and all(code in group for code in codes)]
+        if same:
+            made.append('세팅: 더미 {}에서 놓기 @ {},{}'.format(same[0], row, column))
+            continue
+        key = tuple(group)
+        if groups.count(group) == 1:
+            made.append('세팅: 장소 놓기 {} @ {},{}'.format('|'.join(group), row, column))
+            continue
+        if key not in pile_of:
+            mine = [name for name, codes in piles.items() if set(group) <= set(codes)]
+            pile_of[key] = mine[0] if mine else '배치_{}'.format(len(pile_of) + 1)
+            made += [] if mine else ['세팅: 더미 {}: {}'.format(pile_of[key], '|'.join(group))]
+        made.append('세팅: 더미 {}에서 놓기 @ {},{}'.format(pile_of[key], row, column))
+    return made
+
+
+GRID_NOTE = '알림: 장소는 안내서의 배치 그림대로 놓았어요(무작위로 고르는 판 · 같은 이름의 장소는 섞어서).'
+PLACES_LAID = re.compile(r'(?:에서 (?:밑에서 )?놓기 @|옆에 놓기|섞어 놓기|무작위 장소 놓기)')
+
+
+def merge_grids(out):
+    here = os.path.dirname(os.path.abspath(__file__))
+    path = os.path.join(here, 'layout_grids.json')
+    scenes = load(os.path.join(here, '..', 'data', 'sced.json'))['scen']
+    cards = {card['code']: card for card in load(os.path.join(here, '..', 'data', 'encounter.json'))}
+    added, missed = [], []
+    made_before = out.pop('gridMade', {})
+    out['gridMade'] = {}
+    for reference, grid in (load(path) if os.path.exists(path) else {}).items():
+        grid = dict(grid, cells=[cell for cell in grid['cells'] if is_place_cell(cell[2], cards)])
+        lines = out['scen'].setdefault(reference, [])
+        before = made_before.get(reference) or []
+        lines[:] = [line for line in lines if line not in before and line != GRID_NOTE]
+        scene = scenes.get(reference) or {}
+        if reference in GRID_SKIP or not grid['cells'] or len(scene.get('start') or []) >= len(grid['cells']) or any(LAYS_OUT.search(line) or PLACES_LAID.search(line) for line in lines):
+            continue
+        made = grid_lines(reference, grid, lines, scene, cards)
+        if made is None:
+            missed.append(reference)
+            continue
+        at = max([index + 1 for index, line in enumerate(lines) if PILE_LINE.match(line)] or [0])
+        lines[at:at] = made + [GRID_NOTE]
+        out['gridMade'][reference] = made
+        added.append(reference)
+    print('배치 그림 칸을 얹은 시나리오', len(added), ' '.join(added), '· 못 맞춘', missed)
+
+
 def merge_starts(out):
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'starts.json')
     added = 0
@@ -1636,7 +1749,7 @@ def merge_questions(out):
     for reference, asked in (load(path) if os.path.exists(path) else {}).items():
         lines = out['scen'].setdefault(reference, [])
         lines[:] = [line for line in lines if not ASKED_KEY.match(line)]
-        if not any(line.startswith('질문 ') for line in lines):
+        if not any(line.startswith('질문 ') and not line.startswith('질문 선택') for line in lines):
             lines += asked
             added += 1
     print('펴기 전 질문을 얹은 시나리오', added)
@@ -1653,25 +1766,58 @@ def bag_line(line):
 
 
 def merge_bags(out):
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'setup_bags.json')
+    here = os.path.dirname(os.path.abspath(__file__))
+    path = os.path.join(here, 'setup_bags.json')
     made = (load(path) if os.path.exists(path) else {}).get('lines', {})
+    grids = load(os.path.join(here, 'layout_grids.json'))
+    scenes = load(os.path.join(here, '..', 'data', 'sced.json'))['scen']
+    cards = {card['code']: card for card in load(os.path.join(here, '..', 'data', 'encounter.json'))}
+    before = out.pop('bagMade', {})
+    out['bagMade'] = {}
     added = 0
     for reference, lines in made.items():
         have = out['scen'].setdefault(reference, [])
-        have[:] = [line for line in have if line not in lines and not line.startswith('질문 선택') and not line.startswith('[선택')]
-        if any(bag_line(line) for line in have):
+        have[:] = [line for line in have if line not in (before.get(reference) or []) and not line.startswith('질문 선택') and not line.startswith('[선택')]
+        expanded = expand_bag_lines(reference, lines, have, grids.get(reference) or {}, scenes.get(reference) or {}, cards)
+        if not any(not line.startswith('질문 ') for line in expanded):
             continue
         asked = {line.split(' = ')[0].split(': ', 1)[1]: line.split(':')[0][3:] for line in have if line.startswith('질문 ')}
-        keys = {}
-        for line in lines:
+        keys, mine = {}, []
+        for line in expanded:
             if line.startswith('질문 '):
                 key, text = line[3:].split(':')[0], line.split(' = ')[0].split(': ', 1)[1]
                 if text in asked:
                     keys[key] = asked[text]
                     continue
-            have.append(GUARD.sub(lambda found: '[' + keys.get(found.group(1), found.group(1)) + '=', line))
+            mine.append(GUARD.sub(lambda found: '[' + keys.get(found.group(1), found.group(1)) + '=', line))
+        # 배치 줄이 「조사자 이동」보다 앞에 오게 — 더미를 만든 줄 바로 뒤에.
+        at = max([index + 1 for index, line in enumerate(have) if PILE_LINE.match(line)] or [0])
+        have[at:at] = mine
+        out['bagMade'][reference] = mine
         added += 1
-    print('준비의 혼돈 주머니를 얹은 시나리오', added)
+    print('준비의 혼돈 주머니 · 갈리는 배치 그림을 얹은 시나리오', added)
+
+
+LAYOUT_MARK = re.compile(r'^((?:\[[^\]]+\] )*)배치 그림 (\S+)$')
+
+
+def expand_bag_lines(reference, lines, have, grid, scene, cards):
+    """setup_bags 의 줄을 그 시나리오에 맞춘다: 손으로 적은 주머니 줄이 있으면 주머니 줄은 빼고, 배치 줄이 이미 있으면 배치 그림 표시는 빼고,
+    배치 그림 표시(「[선택1=…] 배치 그림 <id>」)는 그 갈래의 장소 놓기 줄로 편다. 남은 줄이 쓰지 않는 질문은 뺀다."""
+    manual_bag = any(bag_line(line) for line in have)
+    placed = any(LAYS_OUT.search(line) or PLACES_LAID.search(line) for line in have)
+    out = []
+    for line in lines:
+        mark = LAYOUT_MARK.match(line)
+        if mark:
+            cells = [cell for cell in (grid.get('layouts') or {}).get(mark.group(2)) or [] if is_place_cell(cell[2], cards)]
+            enough = len(scene.get('start') or []) >= len(cells)
+            laid = None if placed or enough or not cells else grid_lines(reference, dict(grid, cells=cells), have, scene, cards)
+            out += [mark.group(1) + made for made in laid or []]
+        elif not (manual_bag and bag_line(line)):
+            out.append(line)
+    used = {key for line in out if not line.startswith('질문 ') for key in GUARD.findall(line)}
+    return [line for line in out if not line.startswith('질문 ') or line[3:].split(':')[0] in used]
 
 
 def main():
@@ -1684,6 +1830,7 @@ def main():
         out = {'assets': build_assets(sced), 'cards': build_cards(sced), 'scen': build_scenarios(downloads)}
     merge_manual(out, again)
     merge_layouts(out)
+    merge_grids(out)
     merge_starts(out)
     merge_questions(out)
     merge_bags(out)

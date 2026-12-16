@@ -1,0 +1,2313 @@
+{
+  "01120": {
+    "cells": [
+      [0, 0, "01134_back"],
+      [0, 1, "01131_back"],
+      [0, 2, "01132_back"],
+      [1, 0, "01129_back"],
+      [1, 1, "01125_back"],
+      [1, 2, "01133_back"],
+      [2, 0, "01128_back"],
+      [2, 1, "01126_back"],
+      [2, 2, "01124_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "01134_back"],
+        [0, 1, "01131_back"],
+        [0, 2, "01132_back"],
+        [1, 0, "01129_back"],
+        [1, 1, "01125_back"],
+        [1, 2, "01133_back"],
+        [2, 0, "01128_back"],
+        [2, 1, "01126_back"],
+        [2, 2, "01124_back"]
+      ]
+    }
+  },
+  "02041": {
+    "cells": [
+      [0, 0, "02050_back"],
+      [0, 1, "02048_back"],
+      [0, 2, "02056_back"],
+      [1, 0, "02049_back"],
+      [1, 1, "02051_back"],
+      [1, 2, "02053_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "02050_back"],
+        [0, 1, "02048_back"],
+        [0, 2, "02056_back"],
+        [1, 0, "02049_back"],
+        [1, 1, "02051_back"],
+        [1, 2, "02053_back"]
+      ]
+    }
+  },
+  "02062": {
+    "cells": [
+      [0, 3, "02073_back"],
+      [1, 0, "02070_back"],
+      [1, 2, "02071_back"],
+      [1, 4, "02072_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 3, "02073_back"],
+        [1, 0, "02070_back"],
+        [1, 2, "02071_back"],
+        [1, 4, "02072_back"]
+      ]
+    }
+  },
+  "02159": {
+    "cells": [
+      [0, 0, "02167_back"],
+      [0, 1, "02167_back"],
+      [0, 2, "02167_back"],
+      [0, 3, "02167_back"],
+      [0, 4, "02167_back"],
+      [0, 5, "02167_back"],
+      [0, 6, "02177_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "02167_back"],
+        [0, 1, "02167_back"],
+        [0, 2, "02167_back"],
+        [0, 3, "02167_back"],
+        [0, 4, "02167_back"],
+        [0, 5, "02167_back"],
+        [0, 6, "02177_back"]
+      ]
+    }
+  },
+  "02195": {
+    "cells": [
+      [0, 1, "02210_back"],
+      [0, 3, "02212_back"],
+      [1, 0, "02208_back"],
+      [1, 2, "02201_back"],
+      [1, 4, "02206_back"],
+      [2, 1, "02204_back"],
+      [2, 3, "02202_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "02210_back"],
+        [0, 3, "02212_back"],
+        [1, 0, "02208_back"],
+        [1, 2, "02201_back"],
+        [1, 4, "02206_back"],
+        [2, 1, "02204_back"],
+        [2, 3, "02202_back"]
+      ]
+    }
+  },
+  "02236": {
+    "cells": [
+      [0, 1, "02248_back"],
+      [0, 2, "02252_back"],
+      [2, 0, "02242_back"],
+      [2, 1, "02246_back"],
+      [3, 2, "02250_back"],
+      [4, 1, "02244_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "02248_back"],
+        [0, 2, "02252_back"],
+        [2, 0, "02242_back"],
+        [2, 1, "02246_back"],
+        [3, 2, "02250_back"],
+        [4, 1, "02244_back"]
+      ]
+    }
+  },
+  "03043": {
+    "cells": [
+      [0, 1, "03051_back"],
+      [1, 0, "03050_back"],
+      [1, 2, "03049_back"],
+      [1, 4, "03052_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "03051_back"],
+        [1, 0, "03050_back"],
+        [1, 2, "03049_back"],
+        [1, 4, "03052_back"]
+      ]
+    }
+  },
+  "03061": {
+    "cells": [
+      [0, 0, "03075_back"],
+      [0, 2, "03073_back"],
+      [1, 0, "03071_back"],
+      [1, 1, "03074_back"],
+      [1, 2, "03072_back"],
+      [2, 1, "03070_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "03075_back"],
+        [0, 2, "03073_back"],
+        [1, 0, "03071_back"],
+        [1, 1, "03074_back"],
+        [1, 2, "03072_back"],
+        [2, 1, "03070_back"]
+      ]
+    }
+  },
+  "03120": {
+    "cells": [
+      [0, 0, "03136_back"],
+      [0, 1, "03135_back"],
+      [0, 2, "03136_back"],
+      [1, 0, "03132_back"],
+      [1, 1, "03131_back"],
+      [1, 2, "03132_back"],
+      [2, 0, "03128_back"],
+      [2, 1, "03127_back"],
+      [2, 2, "03128_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "03136_back"],
+        [0, 1, "03135_back"],
+        [0, 2, "03136_back"],
+        [1, 0, "03132_back"],
+        [1, 1, "03131_back"],
+        [1, 2, "03132_back"],
+        [2, 0, "03128_back"],
+        [2, 1, "03127_back"],
+        [2, 2, "03128_back"]
+      ]
+    }
+  },
+  "03159": {
+    "cells": [
+      [0, 2, "03176_back"],
+      [1, 2, "03175_back"],
+      [2, 0, "03172_back"],
+      [2, 1, "03173_back"],
+      [2, 2, "03168_back"],
+      [2, 3, "03170_back"],
+      [2, 4, "03174_back"],
+      [3, 3, "03177_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 2, "03176_back"],
+        [1, 2, "03175_back"],
+        [2, 0, "03172_back"],
+        [2, 1, "03173_back"],
+        [2, 2, "03168_back"],
+        [2, 3, "03170_back"],
+        [2, 4, "03174_back"],
+        [3, 3, "03177_back"]
+      ]
+    }
+  },
+  "03200": {
+    "cells": [
+      [0, 0, "03211_back"],
+      [0, 2, "03216_back"],
+      [1, 1, "03209_back"],
+      [1, 3, "03215_back"],
+      [2, 0, "03212_back"],
+      [2, 2, "03217_back"],
+      [4, 0, "03214_back"],
+      [4, 1, "03220_back"],
+      [4, 2, "03219_back"],
+      [6, 1, "03208_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "03211_back"],
+        [0, 2, "03216_back"],
+        [1, 1, "03209_back"],
+        [1, 3, "03215_back"],
+        [2, 0, "03212_back"],
+        [2, 2, "03217_back"],
+        [4, 0, "03214_back"],
+        [4, 1, "03220_back"],
+        [4, 2, "03219_back"],
+        [6, 1, "03208_back"]
+      ]
+    }
+  },
+  "03274": {
+    "cells": [],
+    "names": {},
+    "many": 2,
+    "layouts": {
+      "location_layout": [
+        [0, 2, "03287_back"],
+        [1, 0, "03291_back"],
+        [1, 1, "03289_back"],
+        [1, 3, "03285_back"],
+        [2, 2, "03284_back"],
+        [3, 2, "03283_back"]
+      ],
+      "set_aside_location_layout": [
+        [0, 2, "03298_back"],
+        [1, 2, "03292_back"],
+        [2, 0, "03296_back"],
+        [2, 2, "03291_back"],
+        [3, 1, "03294_back"],
+        [3, 3, "03295_back"]
+      ]
+    }
+  },
+  "03316": {
+    "cells": [
+      [0, 1, "03330"],
+      [1, 1, "03329a"],
+      [2, 0, "03328a"],
+      [2, 1, "03331"],
+      [2, 2, "03327a"],
+      [3, 1, "03326a"],
+      [4, 1, "03325"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "03330"],
+        [1, 1, "03329a"],
+        [2, 0, "03328a"],
+        [2, 1, "03331"],
+        [2, 2, "03327a"],
+        [3, 1, "03326a"],
+        [4, 1, "03325"]
+      ]
+    }
+  },
+  "04113": {
+    "cells": [
+      [0, 0, "04142_back"],
+      [0, 2, "01134_back"],
+      [0, 4, "01130_back"],
+      [0, 6, "01132_back"],
+      [0, 8, "04141_back"],
+      [1, 3, "01129_back"],
+      [1, 5, "01125_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "04142_back"],
+        [0, 2, "01134_back"],
+        [0, 4, "01130_back"],
+        [0, 6, "01132_back"],
+        [0, 8, "04141_back"],
+        [1, 3, "01129_back"],
+        [1, 5, "01125_back"]
+      ]
+    }
+  },
+  "04161": {
+    "cells": [
+      [0, 3, "04168_back"],
+      [1, 0, "04170_back"],
+      [1, 2, "04173_back"],
+      [1, 4, "04171_back"],
+      [1, 6, "04169_back"],
+      [2, 3, "04172_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 3, "04168_back"],
+        [1, 0, "04170_back"],
+        [1, 2, "04173_back"],
+        [1, 4, "04171_back"],
+        [1, 6, "04169_back"],
+        [2, 3, "04172_back"]
+      ]
+    }
+  },
+  "04237": {
+    "cells": [
+      [0, 1, "04248_back"],
+      [0, 3, "04245_back"],
+      [1, 0, "04250_back"],
+      [1, 2, "04249_back"],
+      [1, 3, "04245_back"],
+      [2, 3, "04245_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "04248_back"],
+        [0, 3, "04245_back"],
+        [1, 0, "04250_back"],
+        [1, 2, "04249_back"],
+        [1, 3, "04245_back"],
+        [2, 3, "04245_back"]
+      ]
+    }
+  },
+  "05043": {
+    "cells": [
+      [0, 2, "05084_back"],
+      [1, 0, "05081_back"],
+      [1, 1, "05080_back"],
+      [1, 2, "05079_back"],
+      [1, 3, "05082_back"],
+      [1, 4, "05083_back"],
+      [2, 2, "05078_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 2, "05084_back"],
+        [1, 0, "05081_back"],
+        [1, 1, "05080_back"],
+        [1, 2, "05079_back"],
+        [1, 3, "05082_back"],
+        [1, 4, "05083_back"],
+        [2, 2, "05078_back"]
+      ]
+    }
+  },
+  "05065": {
+    "cells": [
+      [0, 2, "05077_back"],
+      [1, 0, "05074_back"],
+      [1, 1, "05073_back"],
+      [1, 2, "05072_back"],
+      [1, 3, "05075_back"],
+      [1, 4, "05076_back"],
+      [2, 2, "05071_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 2, "05077_back"],
+        [1, 0, "05074_back"],
+        [1, 1, "05073_back"],
+        [1, 2, "05072_back"],
+        [1, 3, "05075_back"],
+        [1, 4, "05076_back"],
+        [2, 2, "05071_back"]
+      ]
+    }
+  },
+  "05120": {
+    "cells": [
+      [0, 1, "05132_back"],
+      [1, 0, "05129_back"],
+      [1, 1, "05128_back"],
+      [1, 2, "05129_back"],
+      [2, 1, "05129_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "05132_back"],
+        [1, 0, "05129_back"],
+        [1, 1, "05128_back"],
+        [1, 2, "05129_back"],
+        [2, 1, "05129_back"]
+      ]
+    }
+  },
+  "05161": {
+    "cells": [
+      [0, 1, "05169"],
+      [0, 3, "05175"],
+      [1, 0, "05171"],
+      [1, 1, "05167"],
+      [1, 3, "05168"],
+      [1, 4, "05173"],
+      [2, 2, "05166"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "05169"],
+        [0, 3, "05175"],
+        [1, 0, "05171"],
+        [1, 1, "05167"],
+        [1, 3, "05168"],
+        [1, 4, "05173"],
+        [2, 2, "05166"]
+      ]
+    }
+  },
+  "05197": {
+    "cells": [],
+    "names": {},
+    "many": 2,
+    "layouts": {
+      "location_layout_lodge": [
+        [0, 1, "05204_back"],
+        [1, 0, "05206_back"],
+        [1, 2, "05208_back"],
+        [2, 0, "05210_back"],
+        [2, 2, "05213_back"]
+      ],
+      "location_layout_not_lodge": [
+        [0, 1, "05205_back"],
+        [1, 0, "05207_back"],
+        [1, 2, "05209_back"],
+        [2, 0, "05210_back"],
+        [2, 2, "05213_back"]
+      ]
+    }
+  },
+  "05238": {
+    "cells": [
+      [0, 1, "05249_back"],
+      [1, 1, "05250_back"],
+      [2, 0, "05251_back"],
+      [2, 2, "05251_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "05249_back"],
+        [1, 1, "05250_back"],
+        [2, 0, "05251_back"],
+        [2, 2, "05251_back"]
+      ]
+    }
+  },
+  "05284": {
+    "cells": [],
+    "names": {},
+    "many": 2,
+    "layouts": {
+      "location_layout_anette": [
+        [0, 3, "05300_back"],
+        [0, 5, "05292_back"],
+        [1, 0, "05302_back"],
+        [1, 2, "05296_back"],
+        [1, 4, "05294_back"],
+        [1, 6, "05290_back"],
+        [1, 8, "05303_back"],
+        [2, 4, "05298_back"]
+      ],
+      "location_layout_carl": [
+        [0, 3, "05300_back"],
+        [0, 5, "05292_back"],
+        [1, 0, "05304_back"],
+        [1, 2, "05296_back"],
+        [1, 4, "05294_back"],
+        [1, 6, "05290_back"],
+        [1, 8, "05305_back"],
+        [2, 4, "05298_back"]
+      ]
+    }
+  },
+  "05325": {
+    "cells": [],
+    "names": {},
+    "many": 3,
+    "layouts": {
+      "act_1_locations": [
+        [0, 0, "player_back"],
+        [0, 1, "player_back"],
+        [0, 2, "05339_back"],
+        [1, 0, "05332_back"],
+        [1, 1, "player_back"],
+        [1, 2, "player_back"],
+        [2, 0, "player_back"],
+        [2, 1, "player_back"],
+        [2, 2, "05339_back"]
+      ],
+      "act_2_locations": [
+        [0, 1, "05339_back"],
+        [1, 0, "player_back"],
+        [1, 1, "player_back"],
+        [1, 2, "player_back"],
+        [2, 0, "05333"],
+        [2, 1, "player_back"],
+        [2, 2, "05339_back"],
+        [3, 0, "player_back"],
+        [3, 1, "player_back"],
+        [3, 2, "player_back"],
+        [4, 1, "05339_back"]
+      ],
+      "act_3_locations": [
+        [0, 1, "05339_back"],
+        [1, 0, "player_back"],
+        [1, 1, "player_back"],
+        [1, 2, "player_back"],
+        [1, 3, "05339_back"],
+        [2, 0, "05140"],
+        [2, 1, "player_back"],
+        [2, 2, "player_back"],
+        [3, 0, "player_back"],
+        [3, 1, "player_back"],
+        [3, 2, "player_back"],
+        [3, 3, "05339_back"],
+        [4, 1, "05339_back"]
+      ]
+    }
+  },
+  "06063": {
+    "cells": [
+      [0, 1, "06073_back"],
+      [1, 1, "06070_back"],
+      [2, 0, "06071_back"],
+      [2, 2, "06072_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "06073_back"],
+        [1, 1, "06070_back"],
+        [2, 0, "06071_back"],
+        [2, 2, "06072_back"]
+      ]
+    }
+  },
+  "06168": {
+    "cells": [
+      [0, 0, "06179_back"],
+      [0, 2, "06179_back"],
+      [1, 1, "06178_back"],
+      [2, 0, "06176_back"],
+      [2, 1, "06175_back"],
+      [2, 2, "06176_back"],
+      [3, 1, "06174_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "06179_back"],
+        [0, 2, "06179_back"],
+        [1, 1, "06178_back"],
+        [2, 0, "06176_back"],
+        [2, 1, "06175_back"],
+        [2, 2, "06176_back"],
+        [3, 1, "06174_back"]
+      ]
+    }
+  },
+  "06286": {
+    "cells": [
+      [0, 1, "06295_back"],
+      [1, 0, "06297_back"],
+      [1, 1, "06296_back"],
+      [2, 1, "06298_back"],
+      [2, 2, "06299_back"]
+    ],
+    "names": {},
+    "many": 2,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "06295_back"],
+        [1, 0, "06297_back"],
+        [1, 1, "06296_back"],
+        [2, 1, "06298_back"],
+        [2, 2, "06299_back"]
+      ],
+      "forsaken_tower_locations": [
+        [0, 1, "06300_back"],
+        [1, 0, "06300_back"],
+        [1, 1, "06299"],
+        [1, 2, "06300_back"],
+        [2, 1, "06300_back"]
+      ]
+    }
+  },
+  "06333": {
+    "cells": [
+      [0, 0, "06347"],
+      [0, 2, "06348"],
+      [1, 1, "atlach"],
+      [2, 0, "06349"],
+      [2, 2, "06350"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "layout_atlach_nacha": [
+        [0, 0, "06347"],
+        [0, 2, "06348"],
+        [1, 1, "atlach"],
+        [2, 0, "06349"],
+        [2, 2, "06350"]
+      ]
+    }
+  },
+  "07041": {
+    "cells": [
+      [0, 0, "07052_back"],
+      [0, 1, "07047_back"],
+      [0, 2, "07052_back"],
+      [1, 1, "07052_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "07052_back"],
+        [0, 1, "07047_back"],
+        [0, 2, "07052_back"],
+        [1, 1, "07052_back"]
+      ]
+    }
+  },
+  "07056": {
+    "cells": [
+      [1, 1, "07067_back"],
+      [1, 3, "07063_back"],
+      [2, 0, "07069_back"],
+      [2, 2, "07065_back"],
+      [2, 4, "07066_back"],
+      [3, 1, "07064_back"],
+      [3, 3, "07068_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [1, 1, "07067_back"],
+        [1, 3, "07063_back"],
+        [2, 0, "07069_back"],
+        [2, 2, "07065_back"],
+        [2, 4, "07066_back"],
+        [3, 1, "07064_back"],
+        [3, 3, "07068_back"]
+      ]
+    }
+  },
+  "07123": {
+    "cells": [
+      [0, 0, "07142_back"],
+      [0, 1, "07129_back"],
+      [0, 2, "07134_back"],
+      [0, 3, "07141_back"],
+      [0, 4, "07132_back"],
+      [1, 0, "07135_back"],
+      [1, 1, "07137_back"],
+      [1, 2, "07139_back"],
+      [1, 3, "07136_back"],
+      [1, 4, "07138_back"],
+      [2, 0, "07130_back"],
+      [2, 1, "07140_back"],
+      [2, 2, "07133_back"],
+      [2, 3, "07131_back"],
+      [2, 4, "07143_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "07142_back"],
+        [0, 1, "07129_back"],
+        [0, 2, "07134_back"],
+        [0, 3, "07141_back"],
+        [0, 4, "07132_back"],
+        [1, 0, "07135_back"],
+        [1, 1, "07137_back"],
+        [1, 2, "07139_back"],
+        [1, 3, "07136_back"],
+        [1, 4, "07138_back"],
+        [2, 0, "07130_back"],
+        [2, 1, "07140_back"],
+        [2, 2, "07133_back"],
+        [2, 3, "07131_back"],
+        [2, 4, "07143_back"]
+      ]
+    }
+  },
+  "07163": {
+    "cells": [
+      [0, 4, "07169_back"],
+      [2, 0, "07169_back"],
+      [2, 8, "07169_back"],
+      [3, 4, "07168_back"],
+      [6, 0, "07169_back"],
+      [6, 8, "07169_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 4, "07169_back"],
+        [2, 0, "07169_back"],
+        [2, 8, "07169_back"],
+        [3, 4, "07168_back"],
+        [6, 0, "07169_back"],
+        [6, 8, "07169_back"]
+      ]
+    }
+  },
+  "07198": {
+    "cells": [
+      [0, 0, "07205a_back"],
+      [0, 1, "07205a_back"],
+      [0, 2, "07205a_back"],
+      [0, 3, "07205b_back"]
+    ],
+    "names": {
+      "07205b": "Old Innsmouth Road"
+    },
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "07205a_back"],
+        [0, 1, "07205a_back"],
+        [0, 2, "07205a_back"],
+        [0, 3, "07205b_back"]
+      ]
+    }
+  },
+  "07231": {
+    "cells": [],
+    "names": {},
+    "many": 2,
+    "layouts": {
+      "location_layout": [
+        [0, 2, "07241_back"],
+        [1, 0, "07239_back"],
+        [1, 1, "07242_back"],
+        [1, 2, "07240_back"],
+        [1, 3, "07243_back"]
+      ],
+      "location_layout_act_3": [
+        [0, 2, "07241_back"],
+        [1, 0, "07239_back"],
+        [1, 1, "07242_back"],
+        [1, 2, "07240_back"],
+        [1, 3, "07243_back"],
+        [2, 0, "07052_back"],
+        [2, 1, "07052_back"],
+        [2, 2, "07244_back"],
+        [2, 3, "07052_back"],
+        [3, 0, "07052_back"],
+        [3, 1, "07052_back"],
+        [3, 2, "07245_back"],
+        [3, 3, "07052_back"],
+        [4, 0, "07052_back"],
+        [4, 1, "07052_back"],
+        [4, 2, "07246_back"],
+        [4, 3, "07052_back"]
+      ]
+    }
+  },
+  "07274": {
+    "cells": [
+      [0, 1, "07289_back"],
+      [1, 0, "07287_back"],
+      [1, 1, "07286_back"],
+      [1, 2, "07287_back"],
+      [2, 0, "07284_back"],
+      [2, 1, "07283_back"],
+      [2, 2, "07284_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "07289_back"],
+        [1, 0, "07287_back"],
+        [1, 1, "07286_back"],
+        [1, 2, "07287_back"],
+        [2, 0, "07284_back"],
+        [2, 1, "07283_back"],
+        [2, 2, "07284_back"]
+      ]
+    }
+  },
+  "07311": {
+    "cells": [
+      [0, 0, "07052_back"],
+      [0, 1, "07052_back"],
+      [0, 2, "07052_back"],
+      [1, 0, "07052_back"],
+      [1, 1, "07320_back"],
+      [1, 2, "07052_back"],
+      [2, 0, "07052_back"],
+      [2, 1, "07052_back"],
+      [2, 2, "07052_back"]
+    ],
+    "names": {},
+    "many": 5,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "07052_back"],
+        [0, 1, "07052_back"],
+        [0, 2, "07052_back"],
+        [1, 0, "07052_back"],
+        [1, 1, "07320_back"],
+        [1, 2, "07052_back"],
+        [2, 0, "07052_back"],
+        [2, 1, "07052_back"],
+        [2, 2, "07052_back"]
+      ],
+      "location_layout_act_2_4P": [
+        [0, 3, "07320_back"],
+        [1, 0, "07324_back"],
+        [1, 1, "07321_back"],
+        [1, 2, "07321_back"],
+        [1, 3, "07321_back"],
+        [1, 4, "07321_back"],
+        [1, 5, "07321_back"],
+        [1, 6, "07324_back"],
+        [2, 1, "07324_back"],
+        [2, 3, "07321_back"],
+        [2, 5, "07324_back"],
+        [3, 2, "07329_back"],
+        [3, 3, "07321_back"],
+        [3, 4, "07328_back"]
+      ],
+      "location_layout_act_2_3P": [
+        [0, 3, "07320_back"],
+        [1, 0, "07324_back"],
+        [1, 1, "07321_back"],
+        [1, 2, "07321_back"],
+        [1, 3, "07321_back"],
+        [1, 4, "07321_back"],
+        [1, 5, "07321_back"],
+        [1, 6, "07324_back"],
+        [2, 1, "07324_back"],
+        [2, 2, "07329_back"],
+        [2, 3, "07321_back"],
+        [2, 4, "07328_back"],
+        [2, 5, "07324_back"]
+      ],
+      "location_layout_act_2_2P": [
+        [0, 2, "07320_back"],
+        [1, 0, "07324_back"],
+        [1, 1, "07321_back"],
+        [1, 2, "07321_back"],
+        [1, 3, "07321_back"],
+        [1, 4, "07324_back"],
+        [2, 1, "07324_back"],
+        [2, 2, "07321_back"],
+        [2, 3, "07324_back"],
+        [3, 1, "07329_back"],
+        [3, 2, "07321_back"],
+        [3, 3, "07328_back"]
+      ],
+      "location_layout_act_2_1P": [
+        [0, 2, "07320_backc"],
+        [1, 0, "07324_back"],
+        [1, 1, "07321_back"],
+        [1, 2, "07321_back"],
+        [1, 3, "07321_back"],
+        [1, 4, "07324_back"],
+        [2, 0, "07324_back"],
+        [2, 1, "07329_back"],
+        [2, 2, "07321_back"],
+        [2, 3, "07328_back"],
+        [2, 4, "07324_back"]
+      ]
+    }
+  },
+  "08596": {
+    "cells": [
+      [0, 5, "08607_back"],
+      [1, 4, "08600_back"],
+      [2, 3, "08600_back"],
+      [3, 2, "08600_back"],
+      [4, 1, "08600_back"],
+      [5, 0, "08600_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 5, "08607_back"],
+        [1, 4, "08600_back"],
+        [2, 3, "08600_back"],
+        [3, 2, "08600_back"],
+        [4, 1, "08600_back"],
+        [5, 0, "08600_back"]
+      ]
+    }
+  },
+  "08621": {
+    "cells": [],
+    "names": {},
+    "many": 3,
+    "layouts": {
+      "location_layout_v1": [
+        [0, 1, "08631_back"],
+        [0, 2, "08631_back"],
+        [1, 1, "08631_back"],
+        [1, 2, "08631_back"],
+        [1, 3, "08631_back"],
+        [1, 4, "08631_back"],
+        [2, 0, "08631_back"],
+        [2, 1, "08631_back"],
+        [2, 2, "08630_back"],
+        [2, 3, "08631_back"],
+        [2, 4, "08631_back"],
+        [3, 0, "08631_back"],
+        [3, 1, "08631_back"],
+        [3, 2, "08631_back"],
+        [3, 3, "08631_back"],
+        [4, 2, "08631_back"],
+        [4, 3, "08631_back"]
+      ],
+      "location_layout_v2": [
+        [0, 4, "08630_back"],
+        [1, 3, "08631_back"],
+        [1, 4, "08631_back"],
+        [1, 5, "08631_back"],
+        [2, 2, "08631_back"],
+        [2, 3, "08631_back"],
+        [2, 4, "08631_back"],
+        [2, 5, "08631_back"],
+        [2, 6, "08631_back"],
+        [3, 1, "08631_back"],
+        [3, 2, "08631_back"],
+        [3, 6, "08631_back"],
+        [3, 7, "08631_back"],
+        [4, 0, "08631_back"],
+        [4, 1, "08631_back"],
+        [4, 7, "08631_back"],
+        [4, 8, "08631_back"]
+      ],
+      "location_layout_v3": [
+        [0, 0, "08631_back"],
+        [0, 1, "08631_back"],
+        [1, 0, "08631_back"],
+        [1, 1, "08631_back"],
+        [1, 2, "08631_back"],
+        [1, 3, "08631_back"],
+        [2, 2, "08631_back"],
+        [2, 3, "08631_back"],
+        [2, 4, "08631_back"],
+        [2, 5, "08631_back"],
+        [3, 3, "08631_back"],
+        [3, 4, "08631_back"],
+        [3, 5, "08631_back"],
+        [3, 6, "08631_back"],
+        [4, 5, "08631_back"],
+        [4, 6, "08631_back"],
+        [4, 7, "08630_back"]
+      ]
+    }
+  },
+  "09545": {
+    "cells": [
+      [0, 2, "09551_back"],
+      [0, 4, "09550_back"],
+      [2, 0, "09552_back"],
+      [2, 6, "banco"],
+      [3, 3, "09549_back"],
+      [4, 0, "09553_back"],
+      [4, 6, "09554_back"],
+      [5, 3, "09556_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 2, "09551_back"],
+        [0, 4, "09550_back"],
+        [2, 0, "09552_back"],
+        [2, 6, "banco"],
+        [3, 3, "09549_back"],
+        [4, 0, "09553_back"],
+        [4, 6, "09554_back"],
+        [5, 3, "09556_back"]
+      ]
+    }
+  },
+  "09566": {
+    "cells": [
+      [0, 1, "09575_back"],
+      [1, 0, "09573_back"],
+      [1, 2, "09576_back"],
+      [2, 1, "09574_back"]
+    ],
+    "names": {},
+    "many": 6,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "09575_back"],
+        [1, 0, "09573_back"],
+        [1, 2, "09576_back"],
+        [2, 1, "09574_back"]
+      ],
+      "odd_location_layout": [
+        [0, 2, "09577_back"],
+        [1, 0, "09577_back"],
+        [1, 1, "09577_back"],
+        [1, 2, "09577_back"],
+        [1, 3, "09577_back"],
+        [2, 1, "09577_back"]
+      ],
+      "even_location_layout": [
+        [0, 1, "09577_back"],
+        [1, 0, "09577_back"],
+        [1, 1, "09577_back"],
+        [1, 2, "09577_back"],
+        [1, 3, "09577_back"],
+        [2, 3, "09577_back"]
+      ],
+      "spooky_location_layout": [
+        [0, 2, "09577_back"],
+        [1, 0, "09577_back"],
+        [1, 1, "09577_back"],
+        [1, 2, "09577_back"],
+        [2, 1, "09577_back"],
+        [2, 2, "09577_back"]
+      ],
+      "skull_location_layout": [
+        [0, 2, "09577_back"],
+        [0, 3, "09577_back"],
+        [1, 0, "09577_back"],
+        [1, 1, "09577_back"],
+        [1, 2, "09577_back"],
+        [1, 3, "09577_back"]
+      ],
+      "extreme_location_layout": [
+        [0, 3, "09577_back"],
+        [1, 3, "09577_back"],
+        [2, 0, "09577_back"],
+        [2, 1, "09577_back"],
+        [2, 2, "09577_back"],
+        [2, 3, "09577_back"]
+      ]
+    }
+  },
+  "09591": {
+    "cells": [],
+    "names": {},
+    "many": 2,
+    "layouts": {
+      "location_layout_v1": [
+        [0, 1, "09601_back"],
+        [0, 2, "09604_back"],
+        [1, 0, "09600b"],
+        [1, 3, "09605_back"],
+        [2, 1, "09602_back"],
+        [2, 2, "09603_back"]
+      ],
+      "location_layout_v2": [
+        [0, 1, "09601_back"],
+        [0, 2, "09604_back"],
+        [1, 0, "09600a"],
+        [1, 3, "hotel"],
+        [2, 1, "09602_back"],
+        [2, 2, "09603_back"]
+      ]
+    }
+  },
+  "09635": {
+    "cells": [],
+    "names": {},
+    "many": 3,
+    "layouts": {
+      "location_layout_v1": [
+        [0, 1, "09646_back"],
+        [0, 3, "09648_back"],
+        [1, 0, "09642_back"],
+        [1, 2, "09647_back"],
+        [1, 4, "09651_back"],
+        [2, 1, "09645_back"],
+        [2, 3, "09649_back"]
+      ],
+      "location_layout_v2": [
+        [0, 1, "09646_back"],
+        [0, 3, "09648_back"],
+        [1, 0, "09643_back"],
+        [1, 2, "09647_back"],
+        [1, 4, "09652_back"],
+        [2, 1, "09645_back"],
+        [2, 3, "09649_back"]
+      ],
+      "location_layout_v3": [
+        [0, 1, "09646_back"],
+        [0, 3, "09648_back"],
+        [1, 0, "09644_back"],
+        [1, 2, "09647_back"],
+        [1, 4, "09650_back"],
+        [2, 1, "09645_back"],
+        [2, 3, "09649_back"]
+      ]
+    }
+  },
+  "09681": {
+    "cells": [
+      [0, 1, "concealed_mini"],
+      [1, 0, "concealed_mini"],
+      [1, 1, "09688_back"],
+      [1, 2, "concealed_mini"],
+      [2, 1, "concealed_mini"]
+    ],
+    "names": {
+      "concealed_mini": "Concealed Card"
+    },
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "concealed_mini"],
+        [1, 0, "concealed_mini"],
+        [1, 1, "09688_back"],
+        [1, 2, "concealed_mini"],
+        [2, 1, "concealed_mini"]
+      ]
+    }
+  },
+  "10501": {
+    "cells": [
+      [0, 0, "cavern"],
+      [0, 1, "cavern"],
+      [0, 2, "cavern"],
+      [0, 3, "cavern"],
+      [0, 4, "control_station"]
+    ],
+    "names": {
+      "cavern": "Cavern",
+      "control_station": "Control Station",
+      "mine_cart": "Mine Cart",
+      "question": "Rail Tunnel",
+      "rail_tunnel": "Rail Tunnel",
+      "rail_exit": "Rail Exit",
+      "empty_space": "Empty Space"
+    },
+    "many": 2,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "cavern"],
+        [0, 1, "cavern"],
+        [0, 2, "cavern"],
+        [0, 3, "cavern"],
+        [0, 4, "control_station"]
+      ],
+      "act_2_location_layout": [
+        [0, 6, "rail_exit_RAIL_S"],
+        [1, 2, "question"],
+        [1, 3, "rail_tunnel_RAIL_ESW"],
+        [1, 4, "question"],
+        [1, 5, "rail_tunnel_RAIL_ES"],
+        [1, 6, "empty_space"],
+        [2, 2, "question"],
+        [2, 3, "empty_space"],
+        [2, 4, "rail_tunnel_RAIL_NESW"],
+        [2, 5, "empty_space"],
+        [2, 6, "rail_tunnel_RAIL_NS"],
+        [3, 2, "question"],
+        [3, 3, "rail_tunnel_RAIL_NESW"],
+        [3, 4, "empty_space"],
+        [3, 5, "rail_tunnel_RAIL_EW"],
+        [3, 6, "question"],
+        [4, 2, "control_station_RAIL_NE"],
+        [4, 3, "question"],
+        [4, 4, "empty_space"],
+        [4, 5, "question"],
+        [4, 6, "rail_tunnel_RAIL_NW"]
+      ]
+    }
+  },
+  "10502": {
+    "cells": [
+      [0, 0, "cavern"],
+      [0, 1, "cavern"],
+      [0, 2, "cavern"],
+      [0, 3, "cavern"],
+      [0, 4, "control_station"]
+    ],
+    "names": {
+      "cavern": "Cavern",
+      "control_station": "Control Station",
+      "mine_cart": "Mine Cart",
+      "question": "Rail Tunnel",
+      "rail_tunnel": "Rail Tunnel",
+      "rail_exit": "Rail Exit",
+      "empty_space": "Empty Space"
+    },
+    "many": 2,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "cavern"],
+        [0, 1, "cavern"],
+        [0, 2, "cavern"],
+        [0, 3, "cavern"],
+        [0, 4, "control_station"]
+      ],
+      "act_2_location_layout": [
+        [0, 6, "rail_exit_RAIL_S"],
+        [1, 2, "question"],
+        [1, 3, "rail_tunnel_RAIL_ESW"],
+        [1, 4, "question"],
+        [1, 5, "rail_tunnel_RAIL_ES"],
+        [1, 6, "empty_space"],
+        [2, 2, "question"],
+        [2, 3, "empty_space"],
+        [2, 4, "rail_tunnel_RAIL_NESW"],
+        [2, 5, "empty_space"],
+        [2, 6, "rail_tunnel_RAIL_NS"],
+        [3, 2, "question"],
+        [3, 3, "rail_tunnel_RAIL_NESW"],
+        [3, 4, "empty_space"],
+        [3, 5, "rail_tunnel_RAIL_EW"],
+        [3, 6, "question"],
+        [4, 2, "control_station_RAIL_NE"],
+        [4, 3, "question"],
+        [4, 4, "empty_space"],
+        [4, 5, "question"],
+        [4, 6, "rail_tunnel_RAIL_NW"]
+      ]
+    }
+  },
+  "10523": {
+    "cells": [
+      [1, 2, "bedroom"],
+      [2, 1, "bedroom_question"],
+      [2, 2, "library_question"],
+      [2, 3, "bedroom_question"],
+      [3, 1, "washroom_question"],
+      [3, 2, "bedroom_question"],
+      [3, 3, "washroom_question"],
+      [4, 1, "parlor"],
+      [4, 2, "foyer"],
+      [4, 3, "dining_room"]
+    ],
+    "names": {
+      "bedroom": "Bedroom",
+      "bedroom_question": "Bedroom",
+      "library_question": "Library",
+      "washroom_question": "Washroom",
+      "parlor": "Parlor",
+      "foyer": "Foyer",
+      "dining_room": "Dining Room"
+    },
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [1, 2, "bedroom"],
+        [2, 1, "bedroom_question"],
+        [2, 2, "library_question"],
+        [2, 3, "bedroom_question"],
+        [3, 1, "washroom_question"],
+        [3, 2, "bedroom_question"],
+        [3, 3, "washroom_question"],
+        [4, 1, "parlor"],
+        [4, 2, "foyer"],
+        [4, 3, "dining_room"]
+      ]
+    }
+  },
+  "10549": {
+    "cells": [
+      [0, 2, "pearl_estate_ruins"],
+      [0, 3, "cavern"],
+      [0, 4, "ashen_slope"],
+      [1, 2, "cavern"],
+      [1, 3, "crystal_grove"],
+      [1, 4, "cavern"],
+      [2, 3, "cavern"]
+    ],
+    "names": {
+      "pearl_estate_ruins": "Pearl Estate Ruins",
+      "ashen_slope": "Ashen Slope",
+      "crystal_grove": "Crystal Grove",
+      "cavern": "Cavern"
+    },
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 2, "pearl_estate_ruins"],
+        [0, 3, "cavern"],
+        [0, 4, "ashen_slope"],
+        [1, 2, "cavern"],
+        [1, 3, "crystal_grove"],
+        [1, 4, "cavern"],
+        [2, 3, "cavern"]
+      ]
+    }
+  },
+  "10588": {
+    "cells": [
+      [0, 0, "muddy_fern"],
+      [0, 1, "fetid_pool"],
+      [0, 2, "covered_bridge"],
+      [1, 0, "fetid_pool"],
+      [1, 1, "muddy_fern"],
+      [1, 2, "rotten_dock"],
+      [2, 0, "abandoned_shack"],
+      [2, 1, "flooded_path"],
+      [2, 2, "flooded_path"]
+    ],
+    "names": {
+      "covered_bridge": "Covered Bridge",
+      "abandoned_shack": "Abandoned Shack",
+      "rotten_dock": "Rotten Dock",
+      "fetid_pool": "Fetid Pool",
+      "flooded_path": "Flooded Path",
+      "muddy_fern": "Muddy Fern"
+    },
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "muddy_fern"],
+        [0, 1, "fetid_pool"],
+        [0, 2, "covered_bridge"],
+        [1, 0, "fetid_pool"],
+        [1, 1, "muddy_fern"],
+        [1, 2, "rotten_dock"],
+        [2, 0, "abandoned_shack"],
+        [2, 1, "flooded_path"],
+        [2, 2, "flooded_path"]
+      ]
+    }
+  },
+  "10605": {
+    "cells": [],
+    "names": {
+      "woods": "Western Woods",
+      "twisted_hollow": "The Twisted Hollow"
+    },
+    "many": 2,
+    "layouts": {
+      "location_layout_1_or_2": [
+        [0, 0, "woods"],
+        [0, 1, "woods"],
+        [0, 2, "woods"],
+        [0, 3, "woods"],
+        [0, 4, "woods"],
+        [1, 1, "woods"],
+        [1, 2, "twisted_hollow"],
+        [1, 3, "woods"],
+        [2, 0, "woods"],
+        [2, 1, "woods"],
+        [2, 2, "woods"],
+        [2, 3, "woods"],
+        [2, 4, "woods"]
+      ],
+      "location_layout_3_or_4": [
+        [0, 2, "woods"],
+        [1, 0, "woods"],
+        [1, 1, "woods"],
+        [1, 2, "woods"],
+        [1, 3, "woods"],
+        [1, 4, "woods"],
+        [2, 1, "woods"],
+        [2, 2, "twisted_hollow"],
+        [2, 3, "woods"],
+        [3, 0, "woods"],
+        [3, 1, "woods"],
+        [3, 2, "woods"],
+        [3, 3, "woods"],
+        [3, 4, "woods"]
+      ]
+    }
+  },
+  "10626": {
+    "cells": [
+      [0, 4, "outer_fields"],
+      [1, 4, "atwood_farm"],
+      [2, 1, "outer_fields"],
+      [2, 2, "atwood_farm"],
+      [2, 3, "atwood_farm"],
+      [2, 4, "the_farmhouse"],
+      [2, 5, "atwood_farm"],
+      [2, 6, "outer_fields"],
+      [3, 4, "atwood_farm"],
+      [4, 4, "outer_fields"]
+    ],
+    "names": {
+      "outer_fields": "Outer Fields",
+      "atwood_farm": "Atwood Farm",
+      "the_farmhouse": "The Farmouse"
+    },
+    "many": 1,
+    "layouts": {
+      "locations_layout": [
+        [0, 4, "outer_fields"],
+        [1, 4, "atwood_farm"],
+        [2, 1, "outer_fields"],
+        [2, 2, "atwood_farm"],
+        [2, 3, "atwood_farm"],
+        [2, 4, "the_farmhouse"],
+        [2, 5, "atwood_farm"],
+        [2, 6, "outer_fields"],
+        [3, 4, "atwood_farm"],
+        [4, 4, "outer_fields"]
+      ]
+    }
+  },
+  "10651": {
+    "cells": [
+      [1, 3, "mirror_nest"],
+      [1, 5, "the_abyss"],
+      [2, 3, "10662a"],
+      [3, 2, "10665a"],
+      [4, 2, "mirror_nest"]
+    ],
+    "names": {
+      "mirror_nest": "Mirror Nest",
+      "the_abyss": "The Abyss"
+    },
+    "many": 1,
+    "layouts": {
+      "cosmic_emissary_diagram": [
+        [1, 3, "mirror_nest"],
+        [1, 5, "the_abyss"],
+        [2, 3, "10662a"],
+        [3, 2, "10665a"],
+        [4, 2, "mirror_nest"]
+      ]
+    }
+  },
+  "11501": {
+    "cells": [
+      [0, 1, "01134_back"],
+      [0, 2, "01130_back"],
+      [0, 3, "01132_back"],
+      [1, 0, "shop"],
+      [1, 1, "01129_back"],
+      [1, 2, "01125_back"]
+    ],
+    "names": {
+      "shop": "Tillinghast Esoterica"
+    },
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "01134_back"],
+        [0, 2, "01130_back"],
+        [0, 3, "01132_back"],
+        [1, 0, "shop"],
+        [1, 1, "01129_back"],
+        [1, 2, "01125_back"]
+      ]
+    }
+  },
+  "11517": {
+    "cells": [],
+    "names": {
+      "western_wall": "Western Wall",
+      "walkway": "Treacherous Path",
+      "obsidian_foundations": "Obsidian Foundations"
+    },
+    "many": 2,
+    "layouts": {
+      "location_layout_v1": [
+        [0, 3, "western_wall"],
+        [1, 3, "walkway"],
+        [2, 2, "walkway"],
+        [2, 4, "walkway"],
+        [3, 1, "walkway"],
+        [3, 3, "walkway"],
+        [3, 5, "walkway"],
+        [4, 1, "walkway"],
+        [4, 3, "walkway"],
+        [4, 5, "walkway"]
+      ],
+      "location_layout_v2": [
+        [0, 1, "walkway"],
+        [0, 3, "walkway"],
+        [0, 5, "walkway"],
+        [1, 1, "walkway"],
+        [1, 3, "walkway"],
+        [1, 5, "walkway"],
+        [2, 2, "walkway"],
+        [2, 4, "walkway"],
+        [3, 3, "walkway"],
+        [4, 3, "obsidian_foundations"]
+      ]
+    }
+  },
+  "11536": {
+    "cells": [
+      [0, 0, "sea_floor"],
+      [0, 1, "sea_floor"],
+      [0, 2, "sea_floor"],
+      [1, 0, "sea_floor"],
+      [1, 1, "barrier_core"],
+      [1, 2, "sea_floor"],
+      [2, 0, "sea_floor"],
+      [2, 1, "sea_floor"],
+      [2, 2, "sea_floor"]
+    ],
+    "names": {
+      "sea_floor": "Sea Floor",
+      "barrier_core": "Barrier Core"
+    },
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "sea_floor"],
+        [0, 1, "sea_floor"],
+        [0, 2, "sea_floor"],
+        [1, 0, "sea_floor"],
+        [1, 1, "barrier_core"],
+        [1, 2, "sea_floor"],
+        [2, 0, "sea_floor"],
+        [2, 1, "sea_floor"],
+        [2, 2, "sea_floor"]
+      ]
+    }
+  },
+  "11553": {
+    "cells": [
+      [0, 3, "grasping_corridor"],
+      [3, 0, "starving_corridor"],
+      [3, 6, "apiary_entrance"],
+      [6, 3, "acidic_coelom"]
+    ],
+    "names": {
+      "grasping_corridor": "Grasping Corridor",
+      "starving_corridor": "Starving Corridor",
+      "central_chamber": "Central Chamber",
+      "acidic_coelom": "Acidic Coelom",
+      "apiary_entrance": "Apiary Entrance"
+    },
+    "many": 1,
+    "layouts": {
+      "hive_mind_location_layout": [
+        [0, 3, "grasping_corridor"],
+        [3, 0, "starving_corridor"],
+        [3, 6, "apiary_entrance"],
+        [6, 3, "acidic_coelom"]
+      ]
+    }
+  },
+  "11587": {
+    "cells": [
+      [0, 1, "vault_chamber"],
+      [0, 2, "vault_chamber"],
+      [0, 3, "vault_chamber"],
+      [1, 0, "the_great_stair"],
+      [1, 1, "moving_platform"],
+      [1, 2, "core_of_the_vault"],
+      [1, 3, "vault_chamber"],
+      [1, 4, "sealed_chamber"],
+      [2, 1, "vault_chamber"],
+      [2, 2, "vault_chamber"],
+      [2, 3, "vault_chamber"]
+    ],
+    "names": {
+      "vault_chamber": "Vault Chamber",
+      "sealed_chamber": "Sealed Chamber",
+      "the_great_stair": "The Great Stair",
+      "moving_platform": "Moving Platform",
+      "core_of_the_vault": "Core of the Vault"
+    },
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "vault_chamber"],
+        [0, 2, "vault_chamber"],
+        [0, 3, "vault_chamber"],
+        [1, 0, "the_great_stair"],
+        [1, 1, "moving_platform"],
+        [1, 2, "core_of_the_vault"],
+        [1, 3, "vault_chamber"],
+        [1, 4, "sealed_chamber"],
+        [2, 1, "vault_chamber"],
+        [2, 2, "vault_chamber"],
+        [2, 3, "vault_chamber"]
+      ]
+    }
+  },
+  "11612": {
+    "cells": [],
+    "names": {
+      "twisting_catwalks": "Twisting Catwalks",
+      "archives": "Crumbling Archives",
+      "west_antechamber": "West Antechamber",
+      "east_antechamber": "East Antechamber",
+      "great_lift": "Great Lift",
+      "altar": "Ancient Altar"
+    },
+    "many": 2,
+    "layouts": {
+      "location_layout_west": [
+        [1, 1, "twisting_catwalks"],
+        [1, 3, "archives"],
+        [2, 1, "archives"],
+        [2, 3, "archives"],
+        [3, 1, "archives"],
+        [3, 3, "archives"],
+        [4, 1, "west_antechamber"],
+        [4, 2, "great_lift"],
+        [4, 3, "east_antechamber"],
+        [4, 4, "altar"]
+      ],
+      "location_layout_east": [
+        [1, 1, "twisting_catwalks"],
+        [1, 2, "great_lift"],
+        [1, 3, "archives"],
+        [2, 1, "archives"],
+        [2, 3, "archives"],
+        [3, 1, "archives"],
+        [3, 3, "archives"],
+        [4, 1, "west_antechamber"],
+        [4, 3, "east_antechamber"],
+        [4, 4, "altar"]
+      ]
+    }
+  },
+  "11639": {
+    "cells": [],
+    "names": {
+      "question": " ",
+      "rlyeh_streets": "R'lyeh Streets",
+      "central_spire": "Central Spire",
+      "floating_spire": "Floating Spire"
+    },
+    "many": 3,
+    "layouts": {
+      "location_layout_act_1": [
+        [1, 1, "question"],
+        [1, 2, "encounter_back"],
+        [1, 3, "question"],
+        [1, 4, "question"],
+        [2, 1, "encounter_back"],
+        [2, 2, "question"],
+        [2, 3, "encounter_back"],
+        [2, 4, "question"],
+        [3, 1, "rlyeh_streets"],
+        [3, 2, "encounter_back"],
+        [3, 3, "question"],
+        [3, 4, "question"]
+      ],
+      "location_layout_act_2": [
+        [1, 1, "question"],
+        [1, 2, "encounter_back"],
+        [1, 3, "question"],
+        [1, 4, "question"],
+        [1, 5, "encounter_back"],
+        [2, 1, "central_spire"],
+        [2, 2, "question"],
+        [2, 3, "encounter_back"],
+        [2, 4, "question"],
+        [2, 5, "question"],
+        [3, 1, "encounter_back"],
+        [3, 2, "question"],
+        [3, 3, "question"],
+        [3, 4, "question"],
+        [3, 5, "encounter_back"]
+      ],
+      "location_layout_act_3": [
+        [1, 1, "floating_spire"],
+        [1, 2, "encounter_back"],
+        [1, 3, "question"],
+        [1, 4, "encounter_back"],
+        [1, 5, "question"],
+        [2, 1, "encounter_back"],
+        [2, 2, "question"],
+        [2, 3, "question"],
+        [2, 4, "question"],
+        [2, 5, "question"],
+        [3, 1, "question"],
+        [3, 2, "encounter_back"],
+        [3, 3, "question"],
+        [3, 4, "question"],
+        [3, 5, "question"],
+        [4, 1, "question"],
+        [4, 2, "question"],
+        [4, 3, "encounter_back"],
+        [4, 4, "question"],
+        [4, 5, "question"]
+      ]
+    }
+  },
+  "11682": {
+    "cells": [
+      [0, 0, "01134_back"],
+      [0, 1, "01130_back"],
+      [0, 2, "01132_back"],
+      [1, 0, "01129_back"],
+      [1, 1, "01125_back"],
+      [2, 0, "01128_back"],
+      [2, 1, "01126_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "01134_back"],
+        [0, 1, "01130_back"],
+        [0, 2, "01132_back"],
+        [1, 0, "01129_back"],
+        [1, 1, "01125_back"],
+        [2, 0, "01128_back"],
+        [2, 1, "01126_back"]
+      ]
+    }
+  },
+  "11688a": {
+    "cells": [],
+    "names": {
+      "western_rooftops": "Western Rooftops",
+      "eastern_rooftops": "Eastern Rooftops",
+      "rivertown_ruined": "Rivertown (Ruined)",
+      "right_hand": "Right hand",
+      "face": "Face",
+      "left_hand": "Left hand",
+      "deck": "Cthulhu Deck"
+    },
+    "many": 2,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "01134_back"],
+        [0, 2, "01130_back"],
+        [0, 3, "01132_back"],
+        [1, 0, "western_rooftops"],
+        [1, 1, "01129_back"],
+        [1, 2, "rivertown_ruined"],
+        [1, 3, "eastern_rooftops"],
+        [2, 1, "01128_back"],
+        [2, 2, "01126_back"]
+      ],
+      "cthulhu_diagram": [
+        [0, 0, "right_hand"],
+        [0, 1, "face"],
+        [0, 2, "left_hand"],
+        [0, 4, "deck"]
+      ]
+    }
+  },
+  "12133": {
+    "cells": [
+      [0, 0, "northside"],
+      [0, 3, "downtown"],
+      [0, 6, "easttown"],
+      [3, 0, "miskatonic_university"],
+      [3, 3, "merchant_district"],
+      [3, 6, "waterfront_district"],
+      [6, 0, "uptown"],
+      [6, 3, "southside"],
+      [6, 6, "french_hill"]
+    ],
+    "names": {
+      "northside": "Northside",
+      "downtown": "Downtown",
+      "easttown": "Easttown",
+      "miskatonic_university": "Miskatonic University",
+      "merchant_district": "Merchant District",
+      "waterfront_district": "Waterfront District",
+      "uptown": "Uptown",
+      "southside": "Southside",
+      "french_hill": "French Hill"
+    },
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "northside"],
+        [0, 3, "downtown"],
+        [0, 6, "easttown"],
+        [3, 0, "miskatonic_university"],
+        [3, 3, "merchant_district"],
+        [3, 6, "waterfront_district"],
+        [6, 0, "uptown"],
+        [6, 3, "southside"],
+        [6, 6, "french_hill"]
+      ]
+    }
+  },
+  "12168": {
+    "cells": [
+      [0, 2, "cistern"],
+      [1, 0, "sewer"],
+      [1, 1, "sewer"],
+      [1, 2, "sewer"],
+      [1, 3, "sewer"],
+      [1, 4, "sewer"],
+      [3, 2, "culvert"]
+    ],
+    "names": {
+      "cistern": "Underground Cistern",
+      "sewer": "Sewer Tunnels",
+      "culvert": "Sewer Culvert"
+    },
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 2, "cistern"],
+        [1, 0, "sewer"],
+        [1, 1, "sewer"],
+        [1, 2, "sewer"],
+        [1, 3, "sewer"],
+        [1, 4, "sewer"],
+        [3, 2, "culvert"]
+      ]
+    }
+  },
+  "13001": {
+    "cells": [],
+    "names": {},
+    "many": 2,
+    "layouts": {
+      "location_layout_dawn": [
+        [0, 1, "13020_back"],
+        [1, 0, "garrison"],
+        [1, 2, "13008_back"],
+        [3, 0, "13018_back"],
+        [3, 1, "13016_back"],
+        [5, 0, "docks"],
+        [5, 1, "13012_back"],
+        [5, 2, "13014_back"],
+        [6, 1, "13022_back"]
+      ],
+      "location_layout_dusk": [
+        [0, 1, "13021_back"],
+        [1, 0, "garrison"],
+        [1, 2, "13009_back"],
+        [3, 0, "13019_back"],
+        [3, 1, "13017_back"],
+        [5, 0, "docks"],
+        [5, 1, "13013_back"],
+        [5, 2, "13015_back"],
+        [6, 1, "13023_back"]
+      ]
+    }
+  },
+  "13031": {
+    "cells": [],
+    "names": {},
+    "many": 2,
+    "layouts": {
+      "location_layout_v1": [
+        [0, 1, "13039_back"],
+        [0, 3, "13040_back"],
+        [1, 0, "13041_back"],
+        [1, 2, "13042_back"],
+        [1, 4, "13043_back"]
+      ],
+      "location_layout_v2": [
+        [0, 1, "13044_back"],
+        [0, 3, "13045_back"],
+        [1, 0, "13046_back"],
+        [1, 2, "13047_back"],
+        [1, 4, "13048_back"]
+      ]
+    }
+  },
+  "13068": {
+    "cells": [
+      [0, 0, "13081_back"],
+      [0, 1, "13078_back"],
+      [0, 3, "13077_back"],
+      [0, 4, "13080_back"],
+      [1, 2, "13076_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "13081_back"],
+        [0, 1, "13078_back"],
+        [0, 3, "13077_back"],
+        [0, 4, "13080_back"],
+        [1, 2, "13076_back"]
+      ]
+    }
+  },
+  "71001": {
+    "cells": [
+      [0, 0, "71007_back"],
+      [0, 1, "71009_back"],
+      [0, 2, "71009_back"],
+      [0, 3, "71009_back"],
+      [1, 0, "71008_back"]
+    ],
+    "names": {
+      "71007_back": "Lobby",
+      "71009_back": "Ground-Floor Room",
+      "71008_back": "Lantern Chambers"
+    },
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "71007_back"],
+        [0, 1, "71009_back"],
+        [0, 2, "71009_back"],
+        [0, 3, "71009_back"],
+        [1, 0, "71008_back"]
+      ]
+    }
+  },
+  "72001": {
+    "cells": [],
+    "names": {},
+    "many": 3,
+    "layouts": {
+      "location_layout_cosmic": [
+        [0, 2, "72009_back"],
+        [3, 0, "72028_back"],
+        [3, 2, "72027_back"],
+        [3, 4, "72030_back"],
+        [6, 0, "72029_back"],
+        [6, 4, "72031_back"]
+      ],
+      "location_layout_forgotten": [
+        [0, 6, "72040_back"],
+        [3, 0, "72010_back"],
+        [3, 3, "72039_back"],
+        [3, 6, "72043_back"],
+        [3, 9, "72041_back"],
+        [6, 6, "72042_back"]
+      ],
+      "location_layout_contessa": [
+        [0, 2, "72054_back"],
+        [2, 0, "72053_back"],
+        [2, 4, "72052_back"],
+        [4, 2, "72011_back"],
+        [6, 0, "72050_back"],
+        [6, 4, "72051_back"]
+      ]
+    }
+  },
+  "83001": {
+    "cells": [
+      [0, 1, "83012_back"],
+      [1, 0, "83009_back"],
+      [1, 1, "83008_back"],
+      [1, 2, "83011_back"],
+      [1, 3, "83037_back"],
+      [2, 1, "83010_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "83012_back"],
+        [1, 0, "83009_back"],
+        [1, 1, "83008_back"],
+        [1, 2, "83011_back"],
+        [1, 3, "83037_back"],
+        [2, 1, "83010_back"]
+      ]
+    }
+  },
+  "84001": {
+    "cells": [
+      [0, 1, "84012_back"],
+      [0, 2, "84010_back"],
+      [0, 3, "84011_back"],
+      [1, 0, "84014_back"],
+      [2, 1, "84013_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "84012_back"],
+        [0, 2, "84010_back"],
+        [0, 3, "84011_back"],
+        [1, 0, "84014_back"],
+        [2, 1, "84013_back"]
+      ]
+    }
+  },
+  "85001": {
+    "cells": [
+      [0, 2, "85014"],
+      [1, 1, "85014"],
+      [1, 2, "85014"],
+      [1, 3, "85014"],
+      [2, 0, "85014"],
+      [2, 1, "85012_back"],
+      [2, 2, "85010_back"],
+      [2, 3, "85014"],
+      [2, 4, "85013_back"],
+      [3, 1, "85014"],
+      [3, 2, "85011_back"],
+      [3, 3, "85014"],
+      [4, 2, "85014"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 2, "85014"],
+        [1, 1, "85014"],
+        [1, 2, "85014"],
+        [1, 3, "85014"],
+        [2, 0, "85014"],
+        [2, 1, "85012_back"],
+        [2, 2, "85010_back"],
+        [2, 3, "85014"],
+        [2, 4, "85013_back"],
+        [3, 1, "85014"],
+        [3, 2, "85011_back"],
+        [3, 3, "85014"],
+        [4, 2, "85014"]
+      ]
+    }
+  },
+  "86001": {
+    "cells": [
+      [0, 3, "86019_back"],
+      [0, 5, "86020_back"],
+      [2, 4, "86018_back"],
+      [4, 4, "86014_back"],
+      [6, 2, "86021_back"],
+      [6, 6, "86015_back"],
+      [7, 0, "86022_back"],
+      [7, 8, "86016_back"],
+      [8, 2, "86023_back"],
+      [8, 6, "86017_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 3, "86019_back"],
+        [0, 5, "86020_back"],
+        [2, 4, "86018_back"],
+        [4, 4, "86014_back"],
+        [6, 2, "86021_back"],
+        [6, 6, "86015_back"],
+        [7, 0, "86022_back"],
+        [7, 8, "86016_back"],
+        [8, 2, "86023_back"],
+        [8, 6, "86017_back"]
+      ]
+    }
+  },
+  "87001": {
+    "cells": [],
+    "names": {},
+    "many": 4,
+    "layouts": {
+      "location_layout_past": [
+        [0, 1, "87007_back"],
+        [1, 0, "87009_back"],
+        [1, 1, "87005b"],
+        [1, 2, "87008_back"],
+        [2, 1, "87010_back"],
+        [3, 1, "87011_back"]
+      ],
+      "location_layout_present": [
+        [0, 1, "87016_back"],
+        [1, 0, "87018_back"],
+        [1, 1, "87005b"],
+        [1, 2, "87017_back"],
+        [2, 1, "87019_back"],
+        [3, 1, "87020_back"]
+      ],
+      "location_layout_future": [
+        [0, 1, "87025_back"],
+        [1, 0, "87027_back"],
+        [1, 1, "87005b"],
+        [1, 2, "87026_back"],
+        [2, 1, "87028_back"]
+      ],
+      "location_layout_sg": [
+        [0, 1, "87007_back"],
+        [0, 5, "87016_back"],
+        [0, 9, "87025_back"],
+        [1, 0, "87009_back"],
+        [1, 2, "87008_back"],
+        [1, 4, "87018_back"],
+        [1, 5, "87005a"],
+        [1, 6, "87017_back"],
+        [1, 8, "87027_back"],
+        [1, 10, "87026_back"],
+        [2, 1, "87010_back"],
+        [2, 5, "87019_back"],
+        [2, 9, "87028_back"],
+        [3, 1, "87011_back"],
+        [3, 5, "87020_back"]
+      ]
+    }
+  },
+  "90004": {
+    "cells": [
+      [0, 0, "02050_back"],
+      [0, 2, "02056_back"],
+      [1, 1, "02048_back"],
+      [2, 0, "02049_back"],
+      [2, 2, "02053_back"],
+      [2, 3, "02054_back"],
+      [3, 1, "02051_back"],
+      [5, 1, "02052_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "02050_back"],
+        [0, 2, "02056_back"],
+        [1, 1, "02048_back"],
+        [2, 0, "02049_back"],
+        [2, 2, "02053_back"],
+        [2, 3, "02054_back"],
+        [3, 1, "02051_back"],
+        [5, 1, "02052_back"]
+      ]
+    }
+  },
+  "90011": {
+    "cells": [
+      [0, 3, "02074_back"],
+      [1, 3, "02073_back"],
+      [2, 0, "02070_back"],
+      [2, 2, "02071_back"],
+      [2, 4, "02072_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 3, "02074_back"],
+        [1, 3, "02073_back"],
+        [2, 0, "02070_back"],
+        [2, 2, "02071_back"],
+        [2, 4, "02072_back"]
+      ]
+    }
+  },
+  "90020": {
+    "cells": [
+      [0, 4, "04143"],
+      [1, 0, "04142_back"],
+      [1, 2, "01134_back"],
+      [1, 4, "01130_back"],
+      [1, 6, "01132_back"],
+      [1, 8, "04141_back"],
+      [2, 3, "01129_back"],
+      [2, 5, "01125_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 4, "04143"],
+        [1, 0, "04142_back"],
+        [1, 2, "01134_back"],
+        [1, 4, "01130_back"],
+        [1, 6, "01132_back"],
+        [1, 8, "04141_back"],
+        [2, 3, "01129_back"],
+        [2, 5, "01125_back"]
+      ]
+    }
+  },
+  "90032": {
+    "cells": [
+      [0, 0, "01134_back"],
+      [0, 1, "01131_back"],
+      [0, 2, "90036_back"],
+      [1, 0, "01129_back"],
+      [1, 1, "01125_back"],
+      [1, 2, "01132_back"],
+      [2, 0, "01128_back"],
+      [2, 1, "01126_back"],
+      [2, 2, "01133_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 0, "01134_back"],
+        [0, 1, "01131_back"],
+        [0, 2, "90036_back"],
+        [1, 0, "01129_back"],
+        [1, 1, "01125_back"],
+        [1, 2, "01132_back"],
+        [2, 0, "01128_back"],
+        [2, 1, "01126_back"],
+        [2, 2, "01133_back"]
+      ]
+    }
+  },
+  "90041": {
+    "cells": [
+      [1, 1, "07067_back"],
+      [1, 3, "07063_back"],
+      [2, 0, "07069_back"],
+      [2, 2, "07065_back"],
+      [2, 4, "07066_back"],
+      [3, 1, "07064_back"],
+      [3, 3, "07068_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [1, 1, "07067_back"],
+        [1, 3, "07063_back"],
+        [2, 0, "07069_back"],
+        [2, 2, "07065_back"],
+        [2, 4, "07066_back"],
+        [3, 1, "07064_back"],
+        [3, 3, "07068_back"]
+      ]
+    }
+  },
+  "90054": {
+    "cells": [
+      [0, 1, "05169"],
+      [0, 3, "05175"],
+      [1, 0, "05171"],
+      [1, 1, "05167"],
+      [1, 3, "05168"],
+      [1, 4, "05173"],
+      [2, 2, "05166"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "05169"],
+        [0, 3, "05175"],
+        [1, 0, "05171"],
+        [1, 1, "05167"],
+        [1, 3, "05168"],
+        [1, 4, "05173"],
+        [2, 2, "05166"]
+      ]
+    }
+  },
+  "90094": {
+    "cells": [
+      [0, 1, "03051_back"],
+      [1, 0, "03050_back"],
+      [1, 2, "03049_back"],
+      [1, 4, "03052_back"]
+    ],
+    "names": {},
+    "many": 1,
+    "layouts": {
+      "location_layout": [
+        [0, 1, "03051_back"],
+        [1, 0, "03050_back"],
+        [1, 2, "03049_back"],
+        [1, 4, "03052_back"]
+      ]
+    }
+  }
+}

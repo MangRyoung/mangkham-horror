@@ -426,6 +426,7 @@ class SetupBags:
         self.by_id = {step.get('id'): step for step in scenario['steps']}
         self.words = words
         self.entries = entries
+        self.layouts = sum(1 for step in scenario['steps'] if step.get('type') == 'location_setup')
         self.lines, self.missed = [], []
 
     def ask_text(self, step):
@@ -439,7 +440,12 @@ class SetupBags:
 
     def has_bag(self, ids, depth=0):
         steps = [self.step_of(step_id) for step_id in ids]
-        return depth < MAX_DEPTH and any(bag_steps(step) or self.has_bag(self.inner_ids(step), depth + 1) for step in steps)
+        return depth < MAX_DEPTH and any(self.made(step) or self.has_bag(self.inner_ids(step), depth + 1) for step in steps)
+
+    def made(self, step):
+        """차례 하나가 싣는 줄: 토큰 효과의 세팅 일 · 배치 그림이 여럿인 시나리오의 배치 그림 표시(「배치 그림 <id>」 — build_auto.py 가 장소 놓기 줄로)."""
+        layout = ['배치 그림 ' + step['id']] if step.get('type') == 'location_setup' and self.layouts > 1 else []
+        return ['세팅: ' + line for line in bag_steps(step)] + layout
 
     def inner_ids(self, step):
         options = (step.get('condition') or {}).get('options') or []
@@ -451,7 +457,7 @@ class SetupBags:
         made = []
         for ids in branches:
             other = SetupBags.__new__(SetupBags)
-            other.by_id, other.words, other.entries, other.lines, other.missed = self.by_id, self.words, self.entries, [], []
+            other.by_id, other.words, other.entries, other.layouts, other.lines, other.missed = self.by_id, self.words, self.entries, self.layouts, [], []
             other.walk(ids, '', depth + 1)
             made.append(other.lines)
         if len(branches) > 1 and made[0] and all(lines == made[0] for lines in made):
@@ -462,7 +468,7 @@ class SetupBags:
     def walk(self, ids, guard='', depth=0):
         for step_id in ids:
             step = self.step_of(step_id)
-            self.lines += [guard + '세팅: ' + made for made in bag_steps(step)]
+            self.lines += [guard + made for made in self.made(step)]
             if depth >= MAX_DEPTH or not self.has_bag(self.inner_ids(step), depth + 1):
                 continue
             condition = step.get('condition') or {}
@@ -636,9 +642,27 @@ def layout_lines(scenario, places):
     return [PLACE_STEP.format(found.group(1), rows.index(row), columns.index(column)) for (row, column, _), found in zip(cells, codes)]
 
 
+# 12-17 04:15 망령 「지하 세계의 포식자 세팅도 제대로 못 하네요 — 아컴의 숲 6장 중 4장」 · 「잊힌 시대 탐험이라던지 등등도」:
+# SCED 자료에 처음 놓이는 장소가 없는 시나리오(TTS 가 스크립트로 무작위 배치)가 많았다 — 안내서의 배치 그림을 칸 그대로 옮긴다(무작위 판 · 같은 이름 여러 장 포함).
+# 칸 = [줄, 칸, 카드 번호(「_back」이면 공개 전 면 — 같은 뒷면의 카드 가운데 무작위) 또는 이름 자리(atwood_farm 등 — names 에 영어 이름)]. 배치 그림이 여럿이면 준비 차례에 늘 있는 것 하나만(없으면 싣지 않는다).
+# tools/build_auto.py merge_grids 가 그 시나리오의 더미 · 따로 둔 카드와 맞춰 「장소 놓기」 · 「더미 …에서 놓기」 줄로 바꾼다.
+def layout_grid(scenario):
+    always = set(scenario.get('setup') or [])
+    steps = [step for step in scenario['steps'] if step.get('type') == 'location_setup']
+    chosen = steps if len(steps) == 1 else [step for step in steps if step.get('id') in always]
+    if not steps:
+        return None
+    if len(chosen) != 1:
+        chosen = [dict(steps[0], locations=[])]
+    cells = [[row, column, cell] for row, line in enumerate(chosen[0]['locations']) for column, cell in enumerate(line) if cell not in EMPTY_CELLS]
+    every = {step['id']: [[row, column, cell] for row, line in enumerate(step['locations']) for column, cell in enumerate(line) if cell not in EMPTY_CELLS] for step in steps}
+    names = {item['code']: item.get('name') for step in steps for item in step.get('location_names') or []}
+    return {'cells': cells, 'names': names, 'many': len(steps), 'layouts': every}
+
+
 def write_places(source, cards, scenes, references, by_name):
     """시작 장소(tools/starts.json)와 배치 그림(tools/layouts.json)을 적는다."""
-    starts, missed, layouts = {}, [], {}
+    starts, missed, layouts, grids = {}, [], {}, {}
     place_codes = {card['code'] for card in cards if card.get('type_code') == 'location'}
     for folder in FOLDERS:
         for path in sorted(glob.glob(os.path.join(source, folder, '**', '*.json'), recursive=True)):
@@ -650,6 +674,9 @@ def write_places(source, cards, scenes, references, by_name):
                 continue
             # 돌아온 판의 배치 그림은 본편 배치에 더한 뒤의 모습(다 펼친 판)이라 준비 때의 배치가 아니다 — 본편 폴더의 것만 옮긴다.
             placed = layout_lines(scenario, place_codes) if folder == FOLDERS[0] else []
+            grid = layout_grid(scenario) if folder == FOLDERS[0] else None
+            for reference in references[key] if grid else []:
+                grids.setdefault(reference, grid)
             for reference in references[key] if placed else []:
                 layouts.setdefault(reference, placed)
             name = start_name(scenario)
@@ -672,7 +699,10 @@ def write_places(source, cards, scenes, references, by_name):
     with open(os.path.join(ROOT, 'tools', 'layouts.json'), 'w', encoding='utf-8') as handle:
         json.dump(dict(sorted(layouts.items())), handle, ensure_ascii=False, indent=2)
         handle.write('\n')
-    print('starts', len(starts), '· 장소를 못 찾음', len(missed), '· 배치 그림', len(layouts))
+    with open(os.path.join(ROOT, 'tools', 'layout_grids.json'), 'w', encoding='utf-8') as handle:
+        json.dump(dict(sorted(grids.items())), handle, ensure_ascii=False, indent=1)
+        handle.write('\n')
+    print('starts', len(starts), '· 장소를 못 찾음', len(missed), '· 배치 그림', len(layouts), '· 배치 칸(무작위 포함)', len(grids))
     for line in sorted(set(missed)):
         print('  ', line)
 
