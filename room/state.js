@@ -266,13 +266,13 @@ MKH.tablestate = (function () {
     const inHand = takeStarters(deck, ['startsInHand']);
     /* 12-15 16:27 망령 「기본 약점이 부채라면 시작할 때 자원 3개 들고 시작」: 덱(뽑은 약점 포함)의 구문 「시작 자원: ±n」을 더한다. */
     const startBonus = starters.concat(deck, inHand).reduce((sum, code) => sum + MKH.auto.startResources(code), 0);
-    return {
+    const seat = {
       id: sheet.id,
       code: investigator.code,
       name: sheet.name || investigator.name,
       portrait: sheet.portrait || investigator.portrait || '',
       deck,
-      hand: inHand.concat(openingHand(deck, OPENING_HAND - inHand.length)),
+      hand: inHand,
       discard: [],
       play: inPlay,
       threat: inThreat,
@@ -288,6 +288,216 @@ MKH.tablestate = (function () {
       at: '',
       done: false,
     };
+    startAttachments(table, seat);
+    if (!(seat.attachAsks || []).length) {
+      seat.hand = seat.hand.concat(openingHand(deck, OPENING_HAND - seat.hand.length));
+    }
+    return seat;
+  }
+
+  /* ── 카드 밑에 붙이는 카드 ──
+     12-17 03:21 팀원 제보 「계획 엄수 구문이 없이 그냥 깡통이네요 — 게임 시작할 때 전술/보급 이벤트 3장 부착하는 효과가 전혀 없어요」 · 망령 「암시장도 그렇고 tts 쪽에 이런거 자동화 되있을텐데 왜 참고도 안 했어」:
+     SCED 는 덱 불러오기(DeckImporter cardsWithAttachments — 계획 엄수 · 선조의 지식 · 밀거래 · 환혹 · 섬뜩한 낙인)와 AttachmentHelper(배낭 …)로 다룬다. 여기서는 구문으로:
+     「시작 붙이기: …」 카드가 있으면 시작 카드를 뽑기 전에 붙이고(무작위면 탁자가, 고르는 것이면 「고를 것이 있어요」 창 — 다 고를 때까지 첫 손을 미룬다), 붙은 카드는 item.attached([{ code, owner, hidden }]). */
+  function startAttachments(table, seat) {
+    seat.play.forEach((item) => {
+      const spec = MKH.auto.startAttach(item.code);
+      if (spec) {
+        addAttachAsk(seat, item, spec);
+      }
+    });
+    if ((seat.attachAsks || []).length) {
+      seat.openingLeft = OPENING_HAND - seat.hand.length;
+    }
+  }
+
+  /* 붙일 카드 물음을 건다. 무작위(선조의 지식)는 바로 붙이고 끝낸다. */
+  function addAttachAsk(seat, item, spec) {
+    if (!spec) {
+      return;
+    }
+    if (spec.random) {
+      shuffle(attachPool(seat, item, spec))
+        .slice(0, spec.count)
+        .forEach((code) => attachFromDeck(seat, item, code, spec));
+      shuffle(seat.deck);
+      return;
+    }
+    seat.attachAsks = (seat.attachAsks || []).filter((ask) => ask.uid !== item.uid).concat({ uid: item.uid, spec });
+  }
+
+  function hasTraitCode(code, trait) {
+    return hasTrait({ code }, trait);
+  }
+
+  /* 지금 붙일 수 있는 카드(덱 · 덱 위 n장에서 — 약점은 빼고, 「서로 다른」이면 이미 붙은 이름도 빼고 이름마다 한 장). */
+  function attachPool(seat, item, spec) {
+    const source = spec.top ? seat.deck.slice(0, spec.top) : seat.deck;
+    const taken = new Set((item.attached || []).map((entry) => nameOf(entry.code)));
+    const seen = new Set();
+    return source.filter((code) => {
+      const card = MKH.data.card(code) || {};
+      const fits =
+        !isWeakness(code) &&
+        (!spec.type || card.type_code === spec.type) &&
+        (!spec.traits.length || spec.traits.some((trait) => hasTraitCode(code, trait)));
+      const name = nameOf(code);
+      if (!fits || (spec.distinct && (taken.has(name) || seen.has(name)))) {
+        return false;
+      }
+      seen.add(name);
+      return true;
+    });
+  }
+
+  function attachFromDeck(seat, item, code, spec) {
+    seat.deck.splice(seat.deck.indexOf(code), 1);
+    item.attached = (item.attached || []).concat({ code, owner: seat.id, hidden: Boolean(spec.hidden) });
+  }
+
+  /* 고를 것: [{ seat, item, spec, pool }](플레이 영역에 남은 카드만). */
+  function attachAsks(table) {
+    return seatList(table).flatMap((seat) =>
+      (seat.attachAsks || [])
+        .map((ask) => Object.assign({ seat, item: seat.play.find((item) => item.uid === ask.uid) }, ask))
+        .filter((ask) => ask.item)
+        .map((ask) => Object.assign(ask, { pool: attachPool(ask.seat, ask.item, ask.spec) })),
+    );
+  }
+
+  /* 고른 카드 하나를 붙인다(「내기」면 비용을 내고 플레이 영역에 — 섬뜩한 낙인). 다 골랐으면 끝낸다. */
+  function attachPick(table, seatId, uid, index) {
+    const ask = attachAsks(table).find((entry) => entry.seat.id === seatId && entry.uid === uid);
+    const code = ask && ask.pool[index];
+    if (!code) {
+      return;
+    }
+    const { seat, item, spec } = ask;
+    if (spec.play) {
+      const cost = (MKH.data.card(code) || {}).cost || 0;
+      seat.deck.splice(seat.deck.indexOf(code), 1);
+      seat.resources = Math.max(0, seat.resources - cost);
+      putInPlay(table, seat, withCustomBonus(seat, playItem(table, code)));
+      moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」 — 덱에서 「' + nameOf(code) + '」을(를) 냈어요(자원 ' + cost + ').', code, {
+        seat,
+      });
+      attachDone(table, seatId, uid);
+      return;
+    }
+    attachFromDeck(seat, item, code, spec);
+    moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」에 「' + (spec.hidden ? '카드 한 장' : nameOf(code)) + '」을(를) 붙였어요.', code, {
+      seat,
+    });
+    if ((item.attached || []).length >= spec.count || !attachPool(seat, item, spec).length) {
+      attachDone(table, seatId, uid);
+    }
+  }
+
+  /* 고르기를 끝낸다: 덱을 섞고(밑에 쌓은 덱도), 고를 것이 더 없으면 미뤄 둔 첫 손을 뽑는다. */
+  function attachDone(table, seatId, uid) {
+    const seat = table.seats[seatId];
+    const item = seat.play.find((entry) => entry.uid === uid);
+    seat.attachAsks = (seat.attachAsks || []).filter((ask) => ask.uid !== uid);
+    shuffle(seat.deck);
+    if (item && (item.attached || []).some((entry) => entry.hidden)) {
+      shuffle(item.attached);
+    }
+    log(table, seat.name + ': 「' + nameOf(item ? item.code : '') + '」 붙이기를 마쳤어요(덱을 섞었어요).');
+    if (!seat.attachAsks.length) {
+      delete seat.attachAsks;
+      if (seat.openingLeft) {
+        seat.hand = seat.hand.concat(openingHand(seat.deck, seat.openingLeft));
+        delete seat.openingLeft;
+        log(table, seat.name + ': 시작 카드를 뽑았어요.');
+      }
+    }
+  }
+
+  /* 붙은 카드를 손처럼 낸다(계획 엄수 · 배낭): 손으로 옮기고(내는 창은 화면이 연다) 「소진」이면 붙인 카드를 소진. 손에서의 자리를 돌려준다. */
+  function takeAttachedToPlay(table, seatId, uid, index) {
+    const seat = table.seats[seatId];
+    const host = seat && seat.play.find((entry) => entry.uid === uid);
+    const rule = host && MKH.auto.attachedPlay(host.code);
+    const [attached] = host && rule ? (host.attached || []).splice(index, 1) : [];
+    if (!attached) {
+      return -1;
+    }
+    if (rule.exhaust) {
+      host.exhausted = true;
+    }
+    seat.hand.push(attached.code);
+    moveLog(
+      table,
+      seat.name + ': 「' + nameOf(host.code) + '」에 붙은 「' + nameOf(attached.code) + '」을(를) 내요' + (rule.exhaust ? '(소진).' : '.'),
+      attached.code,
+      { seat },
+    );
+    return seat.hand.length - 1;
+  }
+
+  /* 밀거래(시장 덱): 밑에 쌓은 덱 위 index 장을 자원 1 로 사서 손으로, 함께 펴 본 나머지는 밑으로. */
+  function marketBuy(table, seatId, uid, index, peeked) {
+    const seat = table.seats[seatId];
+    const host = seat && seat.play.find((entry) => entry.uid === uid);
+    if (!host) {
+      return;
+    }
+    const attached = host.attached || [];
+    const bought = index >= 0 && seat.resources >= 1 ? attached.splice(index, 1)[0] : null;
+    if (bought) {
+      seat.resources -= 1;
+      seat.hand.push(bought.code);
+      moveLog(table, seat.name + ': 「' + nameOf(host.code) + '」에서 「' + nameOf(bought.code) + '」을(를) 샀어요(자원 1).', bought.code, { seat });
+    }
+    const rest = attached.splice(0, Math.max(0, peeked - (bought ? 1 : 0)));
+    attached.push(...rest);
+    if (rest.length) {
+      log(table, seat.name + ': 「' + nameOf(host.code) + '」 — 나머지 ' + rest.length + '장을 시장 덱 밑으로.');
+    }
+  }
+
+  /* 암시장: 조사자 덱 위에서 한 장씩 table.blackMarket 에(누구나 낼 수 있는 자리). 다음 조사 단계가 시작되면 주인 덱에 섞는다. */
+  function blackMarketReveal(table, seatId) {
+    const ask = table.marketAsk;
+    const seat = table.seats[seatId];
+    if (!ask || !seat || !seat.deck.length) {
+      return;
+    }
+    const code = seat.deck.shift();
+    table.blackMarket = (table.blackMarket || []).concat({ code, owner: seat.id });
+    ask.left -= 1;
+    moveLog(table, '암시장: ' + seat.name + '의 덱 위 「' + nameOf(code) + '」을(를) 펴 두었어요.', code, { seat });
+    if (ask.left <= 0) {
+      delete table.marketAsk;
+    }
+  }
+
+  function blackMarketTake(table, seatId, index) {
+    const seat = table.seats[seatId];
+    const [entry] = seat ? (table.blackMarket || []).splice(index, 1) : [];
+    if (!entry) {
+      return -1;
+    }
+    seat.hand.push(entry.code);
+    moveLog(table, seat.name + ': 암시장의 「' + nameOf(entry.code) + '」을(를) 내요.', entry.code, { seat });
+    return seat.hand.length - 1;
+  }
+
+  function blackMarketReturn(table) {
+    const market = table.blackMarket || [];
+    if (!market.length || table.round <= (table.blackMarketRound || 0)) {
+      return;
+    }
+    market.forEach((entry) => {
+      const seat = table.seats[entry.owner];
+      if (seat) {
+        seat.deck.push(entry.code);
+      }
+    });
+    new Set(market.map((entry) => entry.owner)).forEach((owner) => table.seats[owner] && shuffle(table.seats[owner].deck));
+    log(table, '암시장: 남은 ' + market.length + '장을 주인의 덱에 섞었어요.');
+    delete table.blackMarket;
+    delete table.blackMarketRound;
   }
 
   function newPlace(table, code, row, col) {
@@ -1827,6 +2037,15 @@ MKH.tablestate = (function () {
     /* 「때 …」는 판정 띠에 단추를 띄울 자리만 정한다(WHEN_TESTS). 누를 때 하는 일은 없다. */
     when: () => {},
     anyHere: () => {},
+    attachAsk: (table, seat, item, effect) => seat && addAttachAsk(seat, item, effect.spec),
+    /* 붙은 카드 뽑기 · 시장 보기는 화면이 창을 연다(table.js runCardButton). */
+    drawAttached: () => {},
+    marketPeek: () => {},
+    blackMarket: (table, seat, item, effect) => {
+      table.marketAsk = { left: effect.count, seat: seat ? seat.id : '' };
+      table.blackMarketRound = table.round;
+      log(table, '암시장: 조사자들의 덱 위에서 ' + effect.count + '장을 펴 주세요(판 위 띠).');
+    },
     sigilSwap: effectSigilSwap,
     tell: (table, seat, item, effect) => log(table, '알림 — 「' + nameOf(item.code) + '」: ' + effect.text),
     /* 덱 검색은 화면이 한다(table.js openSearch — 그림으로 펴서 고른다). 여기서는 기록만. */
@@ -2490,6 +2709,8 @@ MKH.tablestate = (function () {
   }
 
   /* 다음 단계로. 정비에서 넘어가면 라운드가 오르고, 신화 단계에 들어서면 파멸 1 을 놓는다. */
+  const INVESTIGATION_PHASE = 1;
+
   function nextPhase(table) {
     seatList(table).forEach((seat) => delete seat.mulligan);
     if (table.phase === 0) {
@@ -2509,6 +2730,9 @@ MKH.tablestate = (function () {
       tellDoomFull(table);
     } else {
       log(table, PHASES[table.phase] + ' 단계가 됐어요.');
+    }
+    if (table.phase === INVESTIGATION_PHASE) {
+      blackMarketReturn(table);
     }
   }
 
@@ -4996,6 +5220,13 @@ MKH.tablestate = (function () {
     useSealed,
     pressButton,
     unmetWords,
+    attachAsks,
+    attachPick,
+    attachDone,
+    takeAttachedToPlay,
+    marketBuy,
+    blackMarketReveal,
+    blackMarketTake,
     buttonAsks,
     cardButtonsFor,
     pressSceneButton,

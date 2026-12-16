@@ -32,6 +32,18 @@ MKH.auto = (function () {
       () => ({ tokens: ['cultist', 'tablet', 'elder_thing'] }),
       ['뽑은 기호 토큰을 고른 토큰으로 바꾸기', '인장으로 바꾸기'],
     ],
+    /* 12-17 03:21 팀원 제보 「계획 엄수 구문이 없이 그냥 깡통」 · 망령 「암시장도 그렇고 tts 쪽에 이런거 자동화 되있을텐데」: 카드 밑에 붙이는 카드(SCED 덱 불러오기의 cardsWithAttachments ·
+       AttachmentHelper 와 같은 카드들). 「붙일 카드 고르기 <찾는 것>」 = 덱(이나 덱 위 n장)에서 골라 이 카드 밑에, 「붙은 카드 뽑기」 = 붙은 카드 하나를 손으로(창),
+       「시장 보기 n」 = 밑에 쌓은 덱의 위 n장을 펴고 자원 1 로 하나 사기, 「암시장 n」 = 조사자들 덱 위에서 n장을 펴서 누구나 내는 자리에(다음 조사 단계에 주인 덱으로). */
+    [
+      /^붙일 카드 고르기 (.+)$/,
+      'attachAsk',
+      (found) => ({ spec: attachSpec(found[1]) }),
+      ['덱에서 골라 이 카드 밑에', '붙일 카드 고르기 위 6 카드 Item|Supply 3장'],
+    ],
+    [/^붙은 카드 뽑기$/, 'drawAttached', () => ({}), ['붙은 카드 하나를 손으로(창)', '붙은 카드 뽑기']],
+    [/^시장 보기 (\d+)$/, 'marketPeek', (found) => ({ count: Number(found[1]) }), ['밑에 쌓은 덱 위 n장 펴기', '시장 보기 2']],
+    [/^암시장 (\d+)$/, 'blackMarket', (found) => ({ count: Number(found[1]) }), ['조사자 덱 위에서 n장 펴 두기', '암시장 5']],
     [/^고르기 창 (.+)$/, 'askButtons', (found) => ({ prefix: found[1] }), ['그 이름으로 시작하는 단추를 고르는 창 띄우기', '고르기 창 준거 고르기']],
     [
       /^필요 가설 (.+)$/,
@@ -167,6 +179,26 @@ MKH.auto = (function () {
     ],
     [/^단서 발견 (\d+)$/, 'discover', (found) => ({ count: Number(found[1]) }), ['내 장소에서 단서 발견', '단서 발견 1']],
   ];
+
+  /* 붙일 카드 찾는 법: 「덱|위 n」 「사건|기술|자산|카드」 「영어 특성|…」 「n장」 「 서로 다른」 「 무작위」 「 내기」(찾은 카드를 붙이지 않고 비용을 내고 플레이) 「 숨김」(밑에 쌓은 덱 — 시장). 못 읽으면 null. */
+  const ATTACH_SPEC = /^(덱|위 (\d+)) (사건|기술|자산|카드)(?: ([A-Za-z|]+))? (\d+)장( 서로 다른)?( 무작위)?( 내기)?( 숨김)?$/;
+  const ATTACH_TYPES = { 사건: 'event', 기술: 'skill', 자산: 'asset', 카드: '' };
+
+  function attachSpec(text) {
+    const found = ATTACH_SPEC.exec(text);
+    return found
+      ? {
+          top: found[2] ? Number(found[2]) : 0,
+          type: ATTACH_TYPES[found[3]],
+          traits: found[4] ? found[4].split('|') : [],
+          count: Number(found[5]),
+          distinct: Boolean(found[6]),
+          random: Boolean(found[7]),
+          play: Boolean(found[8]),
+          hidden: Boolean(found[9]),
+        }
+      : null;
+  }
 
   /* 「때 … 차이 2+」 = 2 이상, 「차이 1|3」 = 꼭 그 수. 차이가 없으면 null. */
   function whenMargin(found) {
@@ -321,11 +353,26 @@ MKH.auto = (function () {
       (found) => ({ tokens: found[1] === '아무거나' ? null : found[1].split('|'), except: found[2] ? found[2].split('|') : [] }),
       ['뽑은 토큰 무르기', '다시 뽑기: 아무거나 제외 auto_fail'],
     ],
+    /* 12-17 03:21 시작 카드를 뽑기 전에 덱에서 찾아 이 카드 밑에 붙인다(계획 엄수 · 환혹 · 선조의 지식 · 밀거래 · 섬뜩한 낙인), 붙은 카드를 손에 있는 것처럼 낸다(계획 엄수 · 배낭). */
+    [
+      /^시작 붙이기: (.+)$/,
+      'startAttach',
+      (found) => ({ spec: attachSpec(found[1]) }),
+      ['시작 카드 전에 덱에서 붙이기', '시작 붙이기: 덱 사건 Tactic|Supply 3장 서로 다른'],
+    ],
+    [
+      /^붙은 카드 내기(?:: (소진))?$/,
+      'attachedPlay',
+      (found) => ({ exhaust: Boolean(found[1]) }),
+      ['붙은 카드를 손처럼 내기', '붙은 카드 내기: 소진'],
+    ],
     /* 12-17 02:52 고른 능력(붉은 장갑을 낀 남자 「고른 둘의 기본값을 6 으로」 · 살아있는 잉크 「동그라미 친 능력 +1」): 이 카드에 고른 것(item.hypothesis)과
        시트 향상 칸의 「능력 고르기」에 적은 것을 능력으로 읽는다. 「기본」 = 그 능력의 기본값을 그 수로 올림, 「향상 n」 = 그 향상을 열었을 때만, 「나머지」 = 안 고른 능력에. */
     [
       /^능력치 고른 것( 기본)?(?: 향상 (\d+))?: ([+-]?\d+)(?: 나머지 ([+-]\d+))?$/,
       'choiceStat',
+      'startAttach',
+      'attachedPlay',
       (found) => ({
         base: Boolean(found[1]),
         upgrade: found[2] ? Number(found[2]) - 1 : -1,
@@ -823,6 +870,8 @@ MKH.auto = (function () {
     onEnter: '들어온 뒤',
     stat: '늘 붙는 능력치',
     choiceStat: '고른 능력의 수치',
+    startAttach: '시작 카드 전에 붙이기',
+    attachedPlay: '붙은 카드 내기',
     extraActions: '행동 수',
     attachShroud: '부착된 장소 장막값',
     forced: '강제 효과',
@@ -1048,6 +1097,17 @@ MKH.auto = (function () {
     return effects('cards', code, 'stat')
       .filter((line) => line.stat === stat && (!line.during || line.during === testKind))
       .reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* 시작 카드 전에 붙일 것(구문 「시작 붙이기: …」) — 없으면 null. */
+  function startAttach(code) {
+    const line = effects('cards', code, 'startAttach')[0];
+    return (line && line.spec) || null;
+  }
+
+  /* 붙은 카드를 손처럼 낼 수 있나(구문 「붙은 카드 내기」) — { exhaust } 또는 null. */
+  function attachedPlay(code) {
+    return effects('cards', code, 'attachedPlay')[0] || null;
   }
 
   /* 고른 능력에 붙는 수치 줄들(구문 「능력치 고른 것 …」). */
@@ -1341,6 +1401,8 @@ MKH.auto = (function () {
     onFlip,
     statBonus,
     choiceStats,
+    startAttach,
+    attachedPlay,
     extraActions,
     attachShroud,
     handSize,

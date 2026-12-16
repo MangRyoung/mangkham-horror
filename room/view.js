@@ -567,15 +567,31 @@ MKH.tableview = (function () {
 
   /* 12-17 02:39 라운드 시작에 고를 것(실험적 가설의 준거 — 구문 「고르기 창 …」)이 남아 있으면 판 위 띠에(창을 닫아도 여기서 다시 연다). */
   function buttonAskHtml(table) {
-    const asks = rules().buttonAsks(table);
-    if (!asks.length) {
-      return '';
-    }
-    const buttons = asks.map(
-      (ask) =>
-        `<button data-do="askOpen" data-id="${escape(ask.seat.id + '|' + ask.uid)}">${escape(ask.seat.name)} — 「${escape(cardOf(ask.item.code).name)}」 ${escape(ask.prefix)}</button>`,
-    );
-    return `<p class="startask"><b>고를 것이 있어요.</b> ${buttons.join('')}</p>`;
+    const asks = rules()
+      .buttonAsks(table)
+      .map(
+        (ask) =>
+          `<button data-do="askOpen" data-id="${escape(ask.seat.id + '|' + ask.uid)}">${escape(ask.seat.name)} — 「${escape(cardOf(ask.item.code).name)}」 ${escape(ask.prefix)}</button>`,
+      );
+    /* 12-17 03:21 붙일 카드 고르기(계획 엄수 …) · 암시장 펴기 · 펴 둔 암시장. */
+    const attaches = rules()
+      .attachAsks(table)
+      .map(
+        (ask) =>
+          `<button data-do="attachOpen" data-id="${escape(ask.seat.id + '|' + ask.uid)}">${escape(ask.seat.name)} — 「${escape(cardOf(ask.item.code).name)}」 ${ask.spec.play ? '덱에서 낼 카드 고르기' : '붙일 카드 고르기'}</button>`,
+      );
+    const market = table.marketAsk
+      ? [`<span>암시장 — 덱 위에서 펴기 (남은 ${table.marketAsk.left}장):</span>`].concat(
+          rules()
+            .seatList(table)
+            .map((seat) => `<button class="ghost mini" data-do="bmReveal" data-id="${escape(seat.id)}">${escape(seat.name)}의 덱</button>`),
+        )
+      : [];
+    const all = asks.concat(attaches, market);
+    const open = (table.blackMarket || []).length
+      ? `<p class="startask"><b>암시장 ${table.blackMarket.length}장</b> <button data-do="bmOpen">펴 둔 카드 보기 · 내기</button></p>`
+      : '';
+    return (all.length ? `<p class="startask"><b>고를 것이 있어요.</b> ${all.join('')}</p>` : '') + open;
   }
 
   function startAskHtml(table) {
@@ -1201,11 +1217,18 @@ MKH.tableview = (function () {
 
   /* 붙은 카드(item.attached — 12-15 16:13 「다른 카드에 부착」): 카드 밑에 이름 딱지 한 줄씩. 누르면 그 카드 창(떼어서 버리기 · 주인의 손으로), 마우스를 올리면 크게 보기. host = 대상 id. */
   function attachedChipsHtml(item, host) {
-    const chips = (item.attached || []).map(
-      (attached, index) =>
-        `<button class="attchip" data-do="cardAttachedOpen" data-id="${escape(host)}|${index}" data-code="${escape(attached.code)}" title="붙은 카드 — 눌러서 떼기">${escape(cardOf(attached.code).name)}</button>`,
-    );
-    return chips.length ? `<div class="attchips">${chips.join('')}</div>` : '';
+    const attached = item.attached || [];
+    const chips = attached
+      .map((entry, index) => ({ entry, index }))
+      .filter(({ entry }) => !entry.hidden)
+      .map(
+        ({ entry, index }) =>
+          `<button class="attchip" data-do="cardAttachedOpen" data-id="${escape(host)}|${index}" data-code="${escape(entry.code)}" title="붙은 카드 — 눌러서 내기 · 떼기">${escape(cardOf(entry.code).name)}</button>`,
+      );
+    /* 12-17 03:21 밑에 쌓은 덱(밀거래 시장 덱)은 장수만. */
+    const hidden = attached.filter((entry) => entry.hidden).length;
+    const pile = hidden ? `<span class="attchip">밑의 덱 ${hidden}장</span>` : '';
+    return chips.length || pile ? `<div class="attchips">${chips.join('')}${pile}</div>` : '';
   }
 
   function boardCardHtml(zone, item, canAct, owner = '') {

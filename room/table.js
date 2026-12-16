@@ -1139,12 +1139,84 @@ MKH.table = (function () {
       return;
     }
     ui.focus = { host, attached: Number(index) };
+    const playable = MKH.auto.attachedPlay(found.code);
+    const play = playable
+      ? [['cardAttachedPlay', '손에 있는 것처럼 내기' + (playable.exhaust ? ' (「' + cardOf(found.code).name + '」 소진)' : ''), { primary: true }]]
+      : [];
     openDialog('sheet', {
       title: cardOf(attached.code).name,
       code: attached.code,
       note: '「' + cardOf(found.code).name + '」에 붙어 있어요.',
-      primary: [['cardAttachedDiscard', '떼어서 버리기', { primary: true }]],
+      primary: play.concat([['cardAttachedDiscard', '떼어서 버리기', { primary: !playable }]]),
       secondary: (table().seats[attached.owner] ? [['attachedToHand', '주인의 손으로']] : []).concat([['zoom', '크게 보기', { id: attached.code }]]),
+    });
+  }
+
+  /* 12-17 03:21 붙은 카드를 손처럼 내기(계획 엄수 · 배낭): 손으로 옮긴 뒤 그 손 카드의 내기 창을 연다(그 조사자의 매트로). */
+  function playAttached() {
+    const [seatId, uid] = ui.focus.host.split(':');
+    let at = -1;
+    change((next) => {
+      at = rules().takeAttachedToPlay(next, seatId, uid, ui.focus.attached);
+    });
+    if (at >= 0) {
+      ui.shown = seatId;
+      openHandCard(at);
+    }
+  }
+
+  /* 붙은 카드 하나를 손으로(선조의 지식 · 환혹의 「붙은 카드 뽑기」): 붙은 카드를 그림으로 펴고 고른다. host = 「자리:uid」. */
+  function openAttachedList(host) {
+    const found = rules().cardHost(table(), host);
+    ui.focus = { host };
+    openDialog('pile', {
+      title: '「' + cardOf(found.code).name + '」 — 붙은 카드에서 손으로',
+      codes: (found.attached || []).map((entry) => entry.code),
+      takes: [['hostAttachedHand', '손으로']],
+      note: '하나를 골라 주세요.',
+    });
+  }
+
+  /* 밀거래 시장 덱 위 n장: 자원 1 로 하나 사거나, 그냥 모두 밑으로. */
+  function openMarket(host, count) {
+    const found = rules().cardHost(table(), host);
+    const shown = (found.attached || []).slice(0, count);
+    ui.focus = { host, peeked: shown.length };
+    openDialog('pile', {
+      title: '「' + cardOf(found.code).name + '」 — 시장 덱 위 ' + shown.length + '장',
+      codes: shown.map((entry) => entry.code),
+      takes: [['marketBuy', '자원 1 내고 손으로']],
+      note: '하나를 사면 나머지는 시장 덱 밑으로 가요.',
+      foot: '<button class="ghost" data-do="marketPass">사지 않기 — 모두 밑으로</button>',
+    });
+  }
+
+  /* 붙일 카드 고르기 창(계획 엄수 · 환혹 · 밀거래 · 섬뜩한 낙인 · 배낭). id = 「자리|uid」. */
+  function openAttachPick(id) {
+    const [seatId, uid] = id.split('|');
+    const ask = rules()
+      .attachAsks(table())
+      .find((entry) => entry.seat.id === seatId && entry.uid === uid);
+    if (!ask) {
+      dialogs().close();
+      return;
+    }
+    const got = (ask.item.attached || []).length;
+    ui.focus = { reopen: () => openAttachPick(id), attachAsk: id };
+    openDialog('pile', {
+      title:
+        ask.seat.name +
+        ' — 「' +
+        cardOf(ask.item.code).name +
+        '」 ' +
+        (ask.spec.play ? '덱에서 낼 카드' : '붙일 카드 (' + got + ' / ' + ask.spec.count + ')'),
+      codes: ask.pool,
+      takes: [['attachPick', ask.spec.play ? '비용 내고 내기' : '붙이기']],
+      note: ask.spec.play
+        ? '카드 글대로 고른 카드를 덱에서 찾아 내요.'
+        : '카드 글대로 골라 주세요. 다 고르면 덱을 섞고' + (ask.seat.openingLeft ? ' 시작 카드를 뽑아요.' : ' 끝나요.'),
+      foot: '<button class="ghost" data-do="attachDone">여기까지 — 덱 섞기</button>',
+      big: ask.pool.length <= BIG_SEARCH,
     });
   }
 
@@ -1325,9 +1397,16 @@ MKH.table = (function () {
     changeSeat((seat, next) => {
       ran = rules().pressButton(next, seat, focusItem(next), index, target);
     });
-    const search = MKH.auto.buttons(code)[index].effects.find((effect) => effect.op === 'searchDeck');
+    const effects = MKH.auto.buttons(code)[index].effects;
+    const search = effects.find((effect) => effect.op === 'searchDeck');
+    const peek = effects.find((effect) => effect.op === 'marketPeek');
+    const host = shownSeat(table()).id + ':' + ui.focus.uid;
     if (ran && search) {
       openSearch(code, search.count);
+    } else if (ran && peek) {
+      openMarket(host, peek.count);
+    } else if (ran && effects.some((effect) => effect.op === 'drawAttached')) {
+      openAttachedList(host);
     } else if (target) {
       dialogs().close();
     }
@@ -1633,6 +1712,14 @@ MKH.table = (function () {
     if (ask && !dialogs().isOpen()) {
       ui.asked.add(askKey(ask));
       openAsk(ask.seat.id + '|' + ask.uid);
+      return;
+    }
+    const attach = rules()
+      .attachAsks(current)
+      .find((item) => item.seat.id === mine && !ui.asked.has('붙이기|' + item.seat.id + '|' + item.uid));
+    if (attach && !dialogs().isOpen()) {
+      ui.asked.add('붙이기|' + attach.seat.id + '|' + attach.uid);
+      openAttachPick(attach.seat.id + '|' + attach.uid);
     }
   }
 
@@ -2351,6 +2438,45 @@ MKH.table = (function () {
     agendaDoom: (data) => change((next) => doomChange(next, next.agenda, data.by)),
     nextPhase: () => change(nextPhase),
     askOpen: (data) => openAsk(data.id),
+    attachOpen: (data) => openAttachPick(data.id),
+    attachPick: (data) => {
+      const [seatId, uid] = ui.focus.attachAsk.split('|');
+      change((next) => rules().attachPick(next, seatId, uid, Number(data.id)));
+      openAttachPick(ui.focus.attachAsk);
+    },
+    attachDone: () => {
+      const [seatId, uid] = ui.focus.attachAsk.split('|');
+      change((next) => rules().attachDone(next, seatId, uid));
+    },
+    cardAttachedPlay: playAttached,
+    hostAttachedHand: (data) => change((next) => rules().detachCard(next, ui.focus.host, Number(data.id), true)),
+    marketBuy: (data) => {
+      const [seatId, uid] = ui.focus.host.split(':');
+      change((next) => rules().marketBuy(next, seatId, uid, Number(data.id), ui.focus.peeked));
+    },
+    marketPass: () => {
+      const [seatId, uid] = ui.focus.host.split(':');
+      change((next) => rules().marketBuy(next, seatId, uid, -1, ui.focus.peeked));
+    },
+    bmReveal: (data) => change((next) => rules().blackMarketReveal(next, data.id)),
+    bmOpen: () =>
+      openDialog('pile', {
+        title: '암시장 — 누구나 손에 있는 것처럼 낼 수 있어요',
+        codes: (table().blackMarket || []).map((entry) => entry.code),
+        takes: [['bmTake', '내기']],
+        note: '다음 조사 단계가 시작되면 남은 카드는 주인의 덱에 섞여요. 내는 사람은 지금 매트에 보이는(또는 내) 조사자예요.',
+      }),
+    bmTake: (data) => {
+      const seat = actor(table());
+      let at = -1;
+      change((next) => {
+        at = rules().blackMarketTake(next, seat.id, Number(data.id));
+      });
+      if (at >= 0) {
+        ui.shown = seat.id;
+        openHandCard(at);
+      }
+    },
     askPress: (data) => {
       const [seatId, uid, index] = data.id.split('|');
       change((next) => rules().pressButton(next, next.seats[seatId], rules().zoneItem(next.seats[seatId], 'play', uid), Number(index)));
