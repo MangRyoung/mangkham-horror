@@ -3881,16 +3881,29 @@ MKH.tablestate = (function () {
   /* 12-09 「회합」 2인 시험: 브라니티가 피해 8/8 · 공포 7/6 이 됐는데 아무 표시가 없었다 — 체력이나 정신력이 다하면 쓰러짐으로 적고 알린다.
      규칙대로 교전 중인 적은 그 장소에 남아 교전이 풀리고, 가진 단서는 그 장소에 놓인다. 외상(시트) · 카드 정리는 손으로(알림에 적는다). 탁자를 바꿀 때마다(table.js change) 본다.
      12-15 16:21 망령 「체력/정신력 다 깎여도 쓰러지는 기능이 없네요」: 자동 처리를 꺼도 한다 — 카드 효과가 아니라 기본 규칙이다(틀리면 되돌리기). */
+  /* 12-16 23:59 팀원 제보 「한 번 쓰러지면 되돌리기로 되돌려도 계속 쓰러진 걸로 취급되서 턴이 안 와요」: 쓰러짐(후퇴 말고)은 피해 · 공포가 한도 밑으로 내려오면 푼다 —
+     − 단추 · 치유 · 기록 창의 되돌리기 어느 길로 내려와도. 장소에 놓인 단서 · 풀린 교전은 되돌리지 않는다(알림). */
   function checkDefeats(table) {
-    seatList(table)
-      .filter((seat) => !seat.defeated)
-      .forEach((seat) => {
-        const body = seat.damage >= seatStat(seat, 'health');
-        const mind = seat.horror >= seatStat(seat, 'sanity');
-        if (body || mind) {
-          defeatSeat(table, seat, body, mind);
-        }
-      });
+    seatList(table).forEach((seat) => {
+      const body = seat.damage >= seatStat(seat, 'health');
+      const mind = seat.horror >= seatStat(seat, 'sanity');
+      if (!seat.defeated && (body || mind)) {
+        defeatSeat(table, seat, body, mind);
+      } else if (DEFEAT_KINDS.includes(seat.defeated) && !body && !mind) {
+        standUp(table, seat);
+      }
+    });
+  }
+
+  const DEFEAT_KINDS = ['body', 'mind', 'both'];
+
+  function standUp(table, seat) {
+    delete seat.defeated;
+    log(
+      table,
+      seat.name +
+        ': 피해 · 공포가 한도 밑이라 쓰러짐을 풀었어요 — 다시 탁자에 돌아와요. 쓰러질 때 장소에 놓은 단서 · 풀린 교전은 손으로 맞춰 주세요.',
+    );
   }
 
   function defeatSeat(table, seat, body, mind) {
