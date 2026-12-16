@@ -730,6 +730,13 @@ MKH.auto = (function () {
     ],
     [/^세팅: 따로 둔 카드에서 조우 덱에 섞기 (\S+)$/, 'step', (found) => ({ op: 'asideIntoDeck', codes: found[1].split('|') })],
     [/^세팅: 주머니 최소 (\S+) (\d+)$/, 'step', (found) => ({ op: 'bagAtLeast', token: found[1], count: Number(found[2]) })],
+    /* 12-17 04:08 「혼돈 주머니에 … 추가」(이 시나리오만 — 심연의 공물 축복 · 저주 등): 이 탁자의 주머니만. */
+    [
+      /^세팅: 주머니 바꾸기 (\S+) ([+-]\d+)$/,
+      'step',
+      (found) => ({ op: 'bagShift', token: found[1], by: Number(found[2]) }),
+      ['주머니 바꾸기(이 탁자만)', '세팅: 주머니 바꾸기 bless +5'],
+    ],
     /* 12-17 03:51 「캠페인이 끝날 때까지 혼돈 주머니에 … 추가」(지하 세계의 포식자 옛 존재 등): 주머니에 넣고 진행에도 적는다(끝내기). */
     [
       /^세팅: 캠페인 주머니 (\S+) ([+-]\d+)$/,
@@ -832,10 +839,16 @@ MKH.auto = (function () {
     return { kind: 'unknown', line };
   }
 
-  /* 줄 앞의 「[질문=답] 」은 조건: 그 질문에 그 답을 골랐을 때만 하는 일이다. 답을 「|」로 이으면 그중 하나일 때. */
+  /* 줄 앞의 「[질문=답] 」은 조건: 그 질문에 그 답을 골랐을 때만 하는 일이다. 답을 「|」로 이으면 그중 하나일 때.
+     12-17 04:08 조건은 겹쳐 적을 수 있다 — 「[선택1=아니요] [선택2=예] 세팅: …」(갈림 안의 갈림 — 모두 맞을 때만, guards). 「난이도」는 탁자가 펴는 난이도(쉬움 · 보통 · 어려움 · 전문가). */
   function parse(line) {
     const found = line.match(/^\[(\S+?)=([^\]]+)\] (.+)$/);
-    return found ? Object.assign(parsePlain(found[3]), { line, when: { key: found[1], answer: found[2] } }) : parsePlain(line);
+    if (!found) {
+      return parsePlain(line);
+    }
+    const inner = parse(found[3]);
+    const guards = [{ key: found[1], answer: found[2] }].concat(inner.guards || []);
+    return Object.assign(inner, { line, when: guards[0], guards });
   }
 
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
@@ -1368,7 +1381,7 @@ MKH.auto = (function () {
   /* answers = { 질문: 고른 답 } — 안 고른 질문은 첫 답으로 친다. 조건이 붙은 줄은 답이 맞을 때만 남긴다. */
   function answered(referenceCode, answers) {
     const chosen = (key) => answers[key] || (questions(referenceCode).find((ask) => ask.key === key) || { answers: [] }).answers[0];
-    return (effect) => !effect.when || effect.when.answer.split('|').includes(chosen(effect.when.key));
+    return (effect) => (effect.guards || []).every((guard) => guard.answer.split('|').includes(chosen(guard.key)));
   }
 
   function setupSteps(referenceCode, answers = {}) {

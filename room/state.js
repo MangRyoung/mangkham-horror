@@ -244,6 +244,11 @@ MKH.tablestate = (function () {
     table.bag = withBagChanges(table.bag, { [token]: by });
   }
 
+  function stepBagShift(table, step) {
+    table.bag = withBagChanges(table.bag, { [step.token]: step.by });
+    log(table, '혼돈 주머니에 ' + step.token + ' ' + (step.by > 0 ? '+' : '') + step.by + ' (이 시나리오).');
+  }
+
   function stepCampaignBag(table, step) {
     campaignBagChange(table, step.token, step.by);
     log(table, '혼돈 주머니에 ' + step.token + ' ' + (step.by > 0 ? '+' : '') + step.by + ' (캠페인이 끝날 때까지).');
@@ -1312,6 +1317,7 @@ MKH.tablestate = (function () {
     asideIntoDeck: stepAsideIntoDeck,
     bagAtLeast: stepBagAtLeast,
     campaignBag: stepCampaignBag,
+    bagShift: stepBagShift,
     pileSpread: stepPileSpread,
     deckToPile: (table, step) => pileOf(table, step.name).push(...table.enc.deck.splice(0, step.count)),
     addAside: (table, step) => table.aside.push(...step.codes),

@@ -341,6 +341,186 @@ def setup_step(text, places):
     return ''
 
 
+# 12-17 04:08 망령 「지금 해」(캠페인 가이드의 혼돈 주머니 문장을 다 자동으로): 준비 차례의 토큰 효과(add_chaos_token · remove_chaos_token)를 세팅 일로.
+# 「for the remainder of the campaign」이면 「캠페인 주머니」(진행에 적혀 다음 시나리오로 이어진다), 아니면 「주머니 바꾸기」(이 탁자에서만).
+BAG_EFFECTS = {'add_chaos_token': 1, 'remove_chaos_token': -1}
+CAMPAIGN_LONG = re.compile(r'(?:remainder|rest) of the campaign', re.I)
+
+
+# 효과에 빠진 토큰이 있다(시간의 숲 「Remove 1 [elder_thing] … Add 1 [tablet] token.」의 효과에는 빼기만) — 영어 글에서도 읽어 효과에 없는 토큰만 더한다.
+TEXT_VERB = re.compile(r'\b(add|remove)\b', re.I)
+TEXT_TOKEN = re.compile(r'\b(\d+|an?|one|two|three) \[(\w+)\]', re.I)
+TEXT_NUMBERS = {'a': 1, 'an': 1, 'one': 1, 'two': 2, 'three': 3}
+
+
+def text_changes(text):
+    changes = {}
+    plain = re.sub(r'<[^>]+>', '', text or '')
+    if 'chaos bag' not in plain and not re.search(r'\. Add \d', plain):
+        return changes
+    verbs = list(TEXT_VERB.finditer(plain))
+    for found in TEXT_TOKEN.finditer(plain):
+        before = [verb for verb in verbs if verb.start() < found.start()]
+        if not before:
+            continue
+        count = TEXT_NUMBERS.get(found.group(1).lower()) or int(found.group(1))
+        sign = 1 if before[-1].group(1).lower() == 'add' else -1
+        changes[found.group(2)] = changes.get(found.group(2), 0) + sign * count
+    return changes
+
+
+def token_changes(step):
+    """효과에 적힌 토큰을 먼저, 글에만 있는 토큰(효과에 빠진 쪽)을 더한다."""
+    changes = {}
+    for effect in step.get('effects') or []:
+        for token in effect.get('tokens') or [] if effect.get('type') in BAG_EFFECTS else []:
+            changes[token] = changes.get(token, 0) + BAG_EFFECTS[effect['type']]
+    for token, by in text_changes(step.get('text')).items():
+        changes.setdefault(token, by)
+    return {token: by for token, by in changes.items() if by}
+
+
+# 주머니를 통째로 만드는 차례(단독 플레이의 주머니 · 72001 필름 파탈의 난이도별 주머니)는 SCED 주머니가 이미 맡는다 — 읽지 않는다.
+WHOLE_BAG = 8
+
+
+def bag_steps(step):
+    """차례 하나의 토큰 효과 → 세팅 일(앞의 「세팅: 」은 뺀 것)들. 앱이 효과로 적은 것(앱은 그것으로 캠페인 주머니를 바꾼다) · 「for the remainder of the campaign」은
+    「캠페인 주머니」(진행에 적혀 다음 시나리오로 이어진다), 글로만 적힌 것(심연의 공물 축복 · 저주 등)은 「주머니 바꾸기」(이 탁자에서만)."""
+    if any(len(effect.get('tokens') or []) >= WHOLE_BAG for effect in step.get('effects') or [] if effect.get('type') == 'add_chaos_token'):
+        return []
+    lasting = CAMPAIGN_LONG.search(step.get('text') or '') or any(effect.get('type') in BAG_EFFECTS for effect in step.get('effects') or [])
+    head = '캠페인 주머니' if lasting else '주머니 바꾸기'
+    return ['{} {} {:+d}'.format(head, token, by) for token, by in token_changes(step).items()]
+
+
+def only_bag(step):
+    """그 차례의 효과가 토큰뿐인가(그러면 알림 글 없이 일만)."""
+    return all(effect.get('type') in BAG_EFFECTS for effect in step.get('effects') or [])
+
+
+DIFFICULTY_WORDS = {'easy': '쉬움', 'standard': '보통', 'hard': '어려움', 'expert': '전문가'}
+CHOICE_KEY = '선택{}'
+CHOICE_LABEL = 40
+
+
+def choice_label(choice, words):
+    label = plain_words(korean(choice.get('text'), words) or choice.get('text') or '')
+    label = re.sub(r'[|\]\[=]', ' ', label).strip()
+    return label if len(label) <= CHOICE_LABEL else label[: CHOICE_LABEL - 1] + '…'
+
+
+def count_label(numbers, top):
+    """[0, 1, 2] → 「0~2」, 가장 큰 수의 묶음은 「8 이상」(앱은 그 수 이상을 맨 끝 선택지로 둔다)."""
+    if numbers[-1] == top:
+        return '{} 이상'.format(numbers[0])
+    return str(numbers[0]) if len(numbers) == 1 else '{}~{}'.format(numbers[0], numbers[-1])
+
+
+class SetupBags:
+    """준비 차례의 토큰 효과를 모두 세팅 일로 — 조건 없는 것 · 난이도 갈림([난이도=…] — 탁자가 펴는 난이도를 답으로 준다) · 예/아니요 갈림(기록지 · 수 비교 —
+    펴기 전 질문 「선택n」, 같은 글의 질문이 이미 있으면 build_auto.py merge_bags 가 그 키로 바꾼다) · 대표 조사자가 고르는 것(choose_one → 「선택n」).
+    갈림이 겹치면 조건을 이어 붙인다([선택1=아니요] [선택2=예] 세팅: …). 읽지 못한 갈림은 missed(보고용 — 「캠±」로 손으로)."""
+
+    def __init__(self, scenario, words, entries):
+        self.by_id = {step.get('id'): step for step in scenario['steps']}
+        self.words = words
+        self.entries = entries
+        self.lines, self.missed = [], []
+
+    def ask_text(self, step):
+        """물음 글: 그 차례의 한국어 글, 없으면 기록지 항목으로(setup_questions 와 같은 꼴 — 같은 글이면 merge_bags 가 한 질문으로 합친다)."""
+        condition = step.get('condition') or {}
+        entry = self.entries.get((condition.get('section'), condition.get('id'))) if condition.get('type') == 'campaign_log' else ''
+        return plain_words(korean(step.get('text'), self.words)) or (LOG_ASK.format(plain_words(entry)) if entry else '')
+
+    def step_of(self, step_id):
+        return self.by_id.get(step_id) or {} if isinstance(step_id, str) and not step_id.startswith('$') else {}
+
+    def has_bag(self, ids, depth=0):
+        steps = [self.step_of(step_id) for step_id in ids]
+        return depth < MAX_DEPTH and any(bag_steps(step) or self.has_bag(self.inner_ids(step), depth + 1) for step in steps)
+
+    def inner_ids(self, step):
+        options = (step.get('condition') or {}).get('options') or []
+        choices = (step.get('input') or {}).get('choices') or []
+        return [inner for option in options + choices for inner in option.get('steps') or []] + list(step.get('steps') or [])
+
+    def same_everywhere(self, branches, guard, depth):
+        """갈래마다 하는 일(물음까지)이 똑같으면(시간의 숲 15 — 시간이 20 미만이든 아니든 같은 고르기) 그 갈림은 묻지 않고 한 갈래만 읽는다."""
+        made = []
+        for ids in branches:
+            other = SetupBags.__new__(SetupBags)
+            other.by_id, other.words, other.entries, other.lines, other.missed = self.by_id, self.words, self.entries, [], []
+            other.walk(ids, '', depth + 1)
+            made.append(other.lines)
+        if len(branches) > 1 and made[0] and all(lines == made[0] for lines in made):
+            self.walk(branches[0], guard, depth + 1)
+            return True
+        return False
+
+    def walk(self, ids, guard='', depth=0):
+        for step_id in ids:
+            step = self.step_of(step_id)
+            self.lines += [guard + '세팅: ' + made for made in bag_steps(step)]
+            if depth >= MAX_DEPTH or not self.has_bag(self.inner_ids(step), depth + 1):
+                continue
+            condition = step.get('condition') or {}
+            options = condition.get('options') or []
+            ask = step.get('input') or {}
+            self.walk(step.get('steps') or [], guard, depth + 1)
+            branches = [option.get('steps') or [] for option in options + (ask.get('choices') or [])]
+            if not branches or self.same_everywhere(branches, guard, depth):
+                continue
+            if step.get('type') == 'branch' and condition.get('campaign_data') == 'difficulty':
+                for option in options:
+                    self.walk(option.get('steps') or [], guard + '[난이도={}] '.format(DIFFICULTY_WORDS.get(option.get('condition'), '?')), depth + 1)
+            elif step.get('type') == 'input' and ask.get('type') == 'choose_one':
+                self.choice(step, ask.get('choices') or [], guard, depth)
+            elif step.get('type') == 'branch' and options and all('boolCondition' in option for option in options):
+                self.yes_no(step, options, guard, depth)
+            elif step.get('type') == 'branch' and options and all('numCondition' in option for option in options):
+                self.how_many(step, condition, options, guard, depth)
+            else:
+                self.missed.append(step_id)
+
+    def question(self, step, labels, ask=''):
+        ask = (ask or self.ask_text(step)).replace('=', ' ')
+        if not ask or len(set(labels)) < len(labels) or not all(labels):
+            self.missed.append(step['id'])
+            return ''
+        made = ' {} = {}'.format(ask, '|'.join(labels))
+        # 같은 물음 · 같은 답이 두 갈래에 또 나오면(09635 — 시간에 따라 갈린 두 쪽의 같은 고르기) 한 질문으로.
+        same = [line for line in self.lines if line.startswith('질문 ') and line.endswith(made)]
+        if same:
+            return same[0][3:].split(':')[0]
+        key = CHOICE_KEY.format(sum(1 for line in self.lines if line.startswith('질문 ')) + 1)
+        self.lines.append('질문 ' + key + ':' + made)
+        return key
+
+    def choice(self, step, choices, guard, depth):
+        labels = [choice_label(choice, self.words) for choice in choices]
+        key = self.question(step, labels, '' if korean(step.get('text'), self.words) else PICK_ONE)
+        for choice, label in zip(choices, labels) if key else []:
+            self.walk(choice.get('steps') or [], guard + '[{}={}] '.format(key, label), depth + 1)
+
+    def how_many(self, step, condition, options, guard, depth):
+        """수에 따라 갈리는 것(심연의 공물 「되찾은 기억」 수): 같은 일을 하는 수끼리 묶어 「0~4 | 5~7 | 8 이상」."""
+        groups = {}
+        for option in sorted(options, key=lambda option: option['numCondition']):
+            groups.setdefault(tuple(option.get('steps') or []), []).append(option['numCondition'])
+        last = max(number for numbers in groups.values() for number in numbers)
+        labels = [count_label(numbers, last) for numbers in groups.values()]
+        key = self.question(step, labels)
+        for (steps, _), label in zip(groups.items(), labels) if key else []:
+            self.walk(list(steps), guard + '[{}={}] '.format(key, label), depth + 1)
+
+    def yes_no(self, step, options, guard, depth):
+        key = self.question(step, [NO, YES])
+        for option in options if key else []:
+            self.walk(option.get('steps') or [], guard + '[{}={}] '.format(key, YES if option['boolCondition'] else NO), depth + 1)
+
+
 def plain_words(text):
     for pattern, made in MARKS:
         text = pattern.sub(made, text)
@@ -627,7 +807,7 @@ def main():
         if card.get('type_code') == 'scenario':
             references.setdefault(card.get('encounter_code'), []).append(card['code'])
             by_name[(card.get('name_en') or '').lower()] = card.get('encounter_code')
-    out, campaign_entries, questions, guides = {}, {}, {}, {}
+    out, campaign_entries, questions, guides, bags, bag_missed = {}, {}, {}, {}, {}, {}
     set_words = load_po(os.path.join(source, 'i18n', 'ko', 'encounter_sets.po'))
     set_names = {item['code']: korean(item['name'], set_words) or item['name'] for item in load(os.path.join(source, 'encounter_sets.json'))}
     scenes = load(os.path.join(ROOT, 'data', 'sced.json'))['scen']
@@ -663,6 +843,12 @@ def main():
         asked = setup_questions(scenario, words, campaign_entries[folder], place_names(cards, key, (scenes.get(references[key][0]) or {}).get('aside') or ()))
         for reference in references[key] if asked else []:
             questions[reference] = asked
+        found = SetupBags(scenario, words, campaign_entries[folder])
+        found.walk(scenario.get('setup') or [])
+        for reference in references[key] if found.lines else []:
+            bags[reference] = found.lines
+        for reference in references[key] if found.missed else []:
+            bag_missed[reference] = found.missed
         if any(resolution['lines'] for resolution in made):
             for reference in references[key]:
                 out[reference] = made
@@ -673,6 +859,10 @@ def main():
     with open(os.path.join(ROOT, 'tools', 'setup_questions.json'), 'w', encoding='utf-8') as handle:
         json.dump(questions, handle, ensure_ascii=False, indent=2, sort_keys=True)
         handle.write('\n')
+    with open(os.path.join(ROOT, 'tools', 'setup_bags.json'), 'w', encoding='utf-8') as handle:
+        json.dump({'lines': bags, 'missed': bag_missed}, handle, ensure_ascii=False, indent=2, sort_keys=True)
+        handle.write('\n')
+    print('준비의 혼돈 주머니 줄', len(bags), '시나리오', sum(len(lines) for lines in bags.values()), '줄 · 못 읽은 갈림', bag_missed)
     print('펴기 전 질문', len(questions), '시나리오', sum(1 for lines in questions.values() for line in lines if line.startswith('질문 ')), '개')
     every = [resolution for made in out.values() for resolution in made]
     print('시나리오', len(out), '결말', len(every), '줄', sum(count_lines(r['lines']) for r in every), '물음', sum(count_lines(r['lines'], 'ask') for r in every))

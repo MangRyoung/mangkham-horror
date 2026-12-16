@@ -1642,6 +1642,38 @@ def merge_questions(out):
     print('펴기 전 질문을 얹은 시나리오', added)
 
 
+# 12-17 04:08 망령 「지금 해」(캠페인 가이드의 혼돈 주머니): tools/setup_bags.json(build_guide.py SetupBags — 준비 차례의 토큰 효과)을 얹는다.
+# 손으로 적은 주머니 줄(「캠페인 주머니」 · 「주머니 바꾸기」)이 있는 시나리오는 그대로 둔다. 같은 글의 질문이 이미 있으면(기록지 질문 「준비n」) 그 키로 바꾸고 질문은 하나만.
+BAG_HEADS = ('세팅: 캠페인 주머니 ', '세팅: 주머니 바꾸기 ')
+GUARD = re.compile(r'\[([^=\]]+)=')
+
+
+def bag_line(line):
+    return re.sub(r'^(?:\[[^\]]+\] )+', '', line).startswith(BAG_HEADS)
+
+
+def merge_bags(out):
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'setup_bags.json')
+    made = (load(path) if os.path.exists(path) else {}).get('lines', {})
+    added = 0
+    for reference, lines in made.items():
+        have = out['scen'].setdefault(reference, [])
+        have[:] = [line for line in have if line not in lines and not line.startswith('질문 선택') and not line.startswith('[선택')]
+        if any(bag_line(line) for line in have):
+            continue
+        asked = {line.split(' = ')[0].split(': ', 1)[1]: line.split(':')[0][3:] for line in have if line.startswith('질문 ')}
+        keys = {}
+        for line in lines:
+            if line.startswith('질문 '):
+                key, text = line[3:].split(':')[0], line.split(' = ')[0].split(': ', 1)[1]
+                if text in asked:
+                    keys[key] = asked[text]
+                    continue
+            have.append(GUARD.sub(lambda found: '[' + keys.get(found.group(1), found.group(1)) + '=', line))
+        added += 1
+    print('준비의 혼돈 주머니를 얹은 시나리오', added)
+
+
 def main():
     target = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'auto.json')
     again = sys.argv[1] == MANUAL_ONLY
@@ -1654,6 +1686,7 @@ def main():
     merge_layouts(out)
     merge_starts(out)
     merge_questions(out)
+    merge_bags(out)
     merge_text_lines(out)
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(out, handle, ensure_ascii=False, separators=(',', ':'))

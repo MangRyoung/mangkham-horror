@@ -1852,7 +1852,9 @@ MKH.table = (function () {
   /* ── 시나리오 펴기 ── */
   function setupGo() {
     const pick = dialogs().setupPick;
-    const chosen = MKH.roomscene.pick(pick.ref, pick.edition, dialogs().setupAnswers());
+    /* 12-17 04:08 「[난이도=…]」 조건(타오르는 혼돈의 여왕 등 난이도별 캠페인 토큰)은 펴는 난이도를 답으로. */
+    const level = (rules().DIFFICULTIES.find(([key]) => key === pick.difficulty) || [])[1];
+    const chosen = MKH.roomscene.pick(pick.ref, pick.edition, Object.assign({ 난이도: level }, dialogs().setupAnswers()));
     const sheets = MKH.store.list('sheets').filter((sheet) => (pick.sheets || []).includes(sheet.id));
     const made = rules().setup(
       Object.assign(chosen, { sheets, run: MKH.store.get('campaigns', pick.run), difficulty: pick.difficulty, manualBag: pick.manualBag }),
