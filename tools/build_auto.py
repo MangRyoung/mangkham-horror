@@ -1727,6 +1727,20 @@ def merge_grids(out):
     print('배치 그림 칸을 얹은 시나리오', len(added), ' '.join(added), '· 못 맞춘', missed)
 
 
+# 더미를 쓰는 줄(「더미 도시에서 놓기」)이 더미를 만드는 줄보다 앞에 있으면(손으로 적은 줄이 앞에 붙는다 — 옛것의 도시) 만드는 줄을 첫 쓰임 앞으로 올린다.
+def hoist_piles(out):
+    moved = 0
+    for lines in out['scen'].values():
+        for index, line in list(enumerate(lines)):
+            found = PILE_LINE.match(line)
+            first = next((at for at, other in enumerate(lines) if found and other != line and '더미 ' + found.group(1) + '에서' in other), None)
+            if found and first is not None and first < lines.index(line):
+                lines.remove(line)
+                lines.insert(first, line)
+                moved += 1
+    print('더미 만드는 줄을 앞으로', moved)
+
+
 def merge_starts(out):
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'starts.json')
     added = 0
@@ -1835,6 +1849,7 @@ def main():
     merge_questions(out)
     merge_bags(out)
     merge_text_lines(out)
+    hoist_piles(out)
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(out, handle, ensure_ascii=False, separators=(',', ':'))
     print('cards', len(out['cards']), 'scen', len(out['scen']), 'assets', len(out['assets']), 'chaos', len(out['assets']['chaos']))
