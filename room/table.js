@@ -498,6 +498,7 @@ MKH.table = (function () {
       view().topHtml(current) +
       view().autoHtml(current) +
       view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick), {
+        pickOnly: ui.placePick ? ui.placePick.only : null,
         shownId: seat ? seat.id : '',
         test: view().testHtml(
           current,
@@ -1253,20 +1254,17 @@ MKH.table = (function () {
     return seats.map((seat) => ({ id: seat.id, who: seat.id })).concat(extras.map(([id, plain]) => ({ id, plain })));
   }
 
-  /* 12-17 01:08: 고르는 출현 — 그 적이 설 수 있는 장소만 그림 타일로. */
+  /* 12-17 01:08: 고르는 출현 — 그 적이 설 수 있는 장소만 판 위에서 빛나게 하고 누른 곳에 놓는다(02:13 그림 타일 창에서 바꿈). */
   function openSpawnPick(uid) {
     const ask = (table().spawnAsk || []).find((item) => item.uid === uid);
     const enemy = table().enemies.find((item) => item.uid === uid);
     if (!ask || !enemy) {
       return;
     }
-    ui.pendingSpawn = uid;
-    openTargets(
-      'spawnPick',
-      enemy.code,
-      placeTargets(table()).filter((target) => ask.places.includes(target.id)),
-      { title: '「' + cardOf(enemy.code).name + '」 출현 장소 — ' + ask.how },
+    const hint = MKH.text.josa(
+      '「' + cardOf(enemy.code).name + '」이(가) 나타날 곳(' + ask.how + ')을 판에서 눌러 주세요 — 빛나는 장소만 고를 수 있어요.',
     );
+    pickPlace(hint, (next, placeUid) => rules().spawnAt(next, uid, placeUid), ask.places);
   }
 
   function placeTargets(current, extras = []) {
@@ -1508,14 +1506,19 @@ MKH.table = (function () {
   /* 빈 칸 고르기를 시작한다. done(next, row, col) 이 고른 칸으로 탁자를 고친다. */
   /* 12-09 09:22 망령 (장소 이름 목록 창) 「이런 건 이미지를 띄워주던지 아님 걍 보드 클릭해서 배치할 수 있게 하면 되잖아」:
      장소를 고르는 일은 이름 목록 대신 판에서 그 장소를 누른다. done(next, 장소 uid — 「판 밖」이면 빈 글). */
-  function pickPlace(hint, done) {
-    ui.placePick = { hint, done };
+  /* 12-17 02:13 망령 (출현 장소 그림 타일 창) 「맵 연결 구조를 알아먹을 수 없으니 … 이미 나와있는 맵에서 버튼 누르라고」: only 를 주면 그 장소들만 빛나고 그것만 눌린다(판 밖에 두기 없음). */
+  function pickPlace(hint, done, only = null) {
+    ui.placePick = { hint, done, only };
     dialogs().close();
     show();
     root().querySelector('.rboard').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   function finishPlacePick(placeUid) {
+    const only = ui.placePick.only;
+    if (only && !only.includes(placeUid)) {
+      return;
+    }
     const done = ui.placePick.done;
     ui.placePick = null;
     change((next) => done(next, placeUid));
@@ -2490,7 +2493,6 @@ MKH.table = (function () {
     startTurn: () => changeSeat((seat, next) => rules().startTurn(next, seat)),
     endTurn: () => changeSeat((seat, next) => endTurnLine(next, seat)),
     spawnOpen: (data) => openSpawnPick(data.id),
-    spawnPick: (data) => change((next) => rules().spawnAt(next, ui.pendingSpawn, data.id)),
     seatRevive: () => changeSeat((seat, next) => rules().reviveSeat(next, seat)),
     seatDefeat: () => changeSeat((seat, next) => rules().defeatByHand(next, seat)),
     testMenu: openTestMenu,

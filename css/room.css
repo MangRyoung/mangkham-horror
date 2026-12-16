@@ -3068,6 +3068,16 @@ img.gi {
   cursor: pointer;
   animation: fx-pulse 1.2s ease-in-out infinite;
 }
+/* 고를 수 있는 장소만 정해졌을 때(고르는 출현): 후보가 아닌 장소는 흐리게, 눌러도 아무 일 없다. */
+.rboard.pickplace .place[data-nopick] {
+  outline: none;
+  animation: none;
+  cursor: not-allowed;
+  filter: grayscale(0.7) brightness(0.55);
+}
+.rboard.pickplace .place[data-pick] {
+  outline-width: 4px;
+}
 /* 라운드 · 단계 칸 아래: 두 더미 + 자주 여는 단추. */
 .phasebtns {
   flex: 1;

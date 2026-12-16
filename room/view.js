@@ -531,12 +531,18 @@ MKH.tableview = (function () {
   }
 
   function boardHtml(table, picking, pickingPlace = false, extra = {}) {
-    const places = table.places.map((place) => Object.assign({}, place, { inner: placeInner(table, place), attrs: placeAttrs(place) }));
+    const only = extra.pickOnly;
+    const places = table.places.map((place) =>
+      Object.assign({}, place, {
+        inner: placeInner(table, place),
+        attrs: placeAttrs(place) + (only ? (only.includes(place.uid) ? ' data-pick="1"' : ' data-nopick="1"') : ''),
+      }),
+    );
     const strays = table.enemies.filter((enemy) => !enemy.at);
     const stray = strays.length
       ? `<div class="strays" data-drag="enemy"><small>판 밖의 적</small>${strays.map((enemy) => enemyHtml(table, enemy)).join('')}</div>`
       : '';
-    const outside = pickingPlace ? '<button class="ghost mini" data-do="pickOutside">판 밖에 두기</button>' : '';
+    const outside = pickingPlace && !only ? '<button class="ghost mini" data-do="pickOutside">판 밖에 두기</button>' : '';
     const hint = picking
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
@@ -546,7 +552,7 @@ MKH.tableview = (function () {
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:
      아직 장소에 서지 않은 조사자가 있으면 판 위에 띠 — 「모두의 시작 장소 고르기」와 조사자마다 따로 고르는 단추. 누르면 판에서 장소를 눌러 정한다. */
-  /* 12-17 01:08 고르는 출현: 출현 장소를 기다리는 적마다 「출현 장소 고르기」(누르면 그림 타일 창 — table.js openSpawnPick). */
+  /* 12-17 01:08 고르는 출현: 출현 장소를 기다리는 적마다 「출현 장소 고르기」(누르면 판 위에서 고르기 — table.js openSpawnPick). */
   function spawnAskHtml(table) {
     const asks = (table.spawnAsk || []).filter((ask) => table.enemies.some((enemy) => enemy.uid === ask.uid));
     if (!asks.length) {
