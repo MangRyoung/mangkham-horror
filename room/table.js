@@ -641,7 +641,9 @@ MKH.table = (function () {
      맵 칸은 첫 줄까지만 보고 맞추고, 나머지는 한 화면 아래로 내려간다(굴려서 본다). */
   function extraRows(mat) {
     const area = mat && mat.querySelector('.playarea');
-    const boxes = area ? Array.from(area.children) : [];
+    /* 12-16 「플레이 영역에 아무것도 없으면 아래에 창이 안 나타나던데」: 빈 슬롯 칸을 숨긴 뒤(16:35)로 숨은 칸(높이 0 · 윗변 0)이 첫 줄로 잡혀
+       보이는 칸 전부가 「둘째 줄」로 세어졌다 — 맵 칸이 그만큼 길어져 보드 칸이 화면 아래로 밀려났다. 보이는 칸만 센다. */
+    const boxes = area ? Array.from(area.children).filter((box) => box.getClientRects().length && box.getBoundingClientRect().height > 0) : [];
     if (!boxes.length) {
       return 0;
     }
