@@ -356,6 +356,11 @@ MKH.sheet = (function () {
       warnings.push('덱 규칙 밖 카드 ' + result.outside.length + '종: ' + result.outside.map((code) => MKH.data.card(code).name).join(', '));
     }
     result.overLimit.forEach((item) => warnings.push(MKH.deckrules.describe(item.option) + ' — 지금 ' + item.used + '장'));
+    /* 12-17 02:00 연구됨: 캠페인 기록지에서 연구한 뒤에만 덱에 넣을 수 있다. */
+    const researched = Object.keys(sheet.deck).filter(MKH.data.isResearched);
+    if (researched.length) {
+      warnings.push('연구됨 카드 — 기록지에서 연구했는지 확인: ' + researched.map((code) => MKH.data.card(code).name).join(', '));
+    }
     result.tabooOver.forEach((item) =>
       warnings.push(
         '금기 — ' + MKH.data.card(item.code).name + (item.limit ? ' 최대 ' + item.limit + '장(지금 ' + item.quantity + '장)' : ' 은(는) 금지예요'),

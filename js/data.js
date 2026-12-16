@@ -277,6 +277,29 @@ MKH.data = (function () {
     return parts.length ? parts.reduce(mergeTaboo, {}) : null;
   }
 
+  /* ── 플레이어 카드 키워드(12-17 02:00 망령 「응 넣어」 — 결속 · 연구됨 · 추방 · 위험) ── 영어 원문으로 본다(한국어는 문장 속이라 꼴이 고르지 않다). */
+  const englishOf = (code) => {
+    const found = card(code) || {};
+    return String(found.text_en || found.text || '');
+  };
+  const KEYWORD_LINE = (word) => new RegExp('(^|\\n|\\. |>)' + word + '\\.');
+
+  /* 낸 뒤 스스로를 추방하는 사건(조명탄 · 의지의 시험 · 끝내주는 운 · 운명인가 숙명인가 · 구명줄). */
+  function exilesItself(code) {
+    const found = card(code) || {};
+    const name = found.name_en || '';
+    return found.type_code === 'event' && Boolean(name) && englishOf(code).includes('Exile ' + name + '.');
+  }
+
+  const hasPeril = (code) => KEYWORD_LINE('Peril').test(englishOf(code));
+  const isResearched = (code) => KEYWORD_LINE('Researched').test(englishOf(code));
+
+  /* 결속: 덱(과 조사자)의 카드 이름에 묶인 카드들 — 장수는 그 카드의 한 벌 장수(자료 quantity). */
+  function bondedFor(codes) {
+    const names = new Set(codes.map((code) => (card(code) || {}).name_en).filter(Boolean));
+    return state.player.filter((item) => item.bonded_to && names.has(item.bonded_to)).flatMap((item) => Array(item.quantity || 1).fill(item.code));
+  }
+
   function mergeTaboo(sum, part) {
     const merged = Object.assign({}, sum, part);
     ['xp', 'cost'].forEach((key) => {
@@ -377,6 +400,10 @@ MKH.data = (function () {
     nameOf,
     tabooOf,
     setHouseTaboo: (cards) => (state.houseTaboo = cards || {}),
+    exilesItself,
+    hasPeril,
+    isResearched,
+    bondedFor,
     cycleOf,
     cycles,
     investigators,

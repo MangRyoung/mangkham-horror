@@ -1119,6 +1119,20 @@ MKH.tablestate = (function () {
     }
     table.active = table.active || sheet.id;
     log(table, table.seats[sheet.id].name + ': 자리에 앉았어요(손 ' + OPENING_HAND + '장 · 자원 ' + START_RESOURCES + ').');
+    setBondedAside(table, sheet);
+  }
+
+  /* 12-17 02:00 결속: 덱 · 조사자 카드에 묶인 결속 카드(신성한 거울 → 위로의 선율 3장 …)를 따로 둔 카드에 놓는다(이미 있는 장수만큼은 더 놓지 않는다).
+     부르는 카드가 시키면 따로 둔 카드에서 그 조사자에게 준다(따로 둔 카드 창의 「…에게 주기」). */
+  function setBondedAside(table, sheet) {
+    const bonded = MKH.data.bondedFor(Object.keys(sheet.deck || {}).concat(sheet.investigator || []));
+    const fresh = bonded.filter(
+      (code, index) => bonded.slice(0, index).filter((item) => item === code).length >= table.aside.filter((item) => item === code).length,
+    );
+    if (fresh.length) {
+      table.aside.push(...fresh);
+      log(table, '결속 카드 ' + fresh.length + '장을 따로 둔 카드에 놓았어요: ' + Array.from(new Set(fresh.map(nameOf))).join(', ') + '.');
+    }
   }
 
   function removeSeat(table, seatId) {
@@ -1216,6 +1230,10 @@ MKH.tablestate = (function () {
       seat.play.push(withCustomBonus(seat, playItem(table, code)));
     } else if (card.type_code === 'enemy' || card.type_code === 'treachery') {
       seat.threat.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
+    } else if (MKH.data.exilesItself(code)) {
+      /* 12-17 02:00 추방: 버린 더미가 아니라 게임에서 빼고(seat.exiled), 끝내기 창에 다시 살 카드로 보인다. */
+      seat.exiled = (seat.exiled || []).concat(code);
+      log(table, seat.name + ': 「' + card.name + '」을(를) 추방했어요 — 다음 시나리오 전에 경험치로 다시 사야 덱에 돌아와요.');
     } else {
       seat.discard.push(code);
     }
@@ -4078,6 +4096,11 @@ MKH.tablestate = (function () {
     const test = table.test;
     const seat = table.seats[seatId];
     const tester = table.seats[test.seat];
+    /* 12-17 02:00 위험(Peril): 위험 카드가 연 판정에는 다른 조사자가 카드를 올리지 못한다. */
+    if (test.source && MKH.data.hasPeril(test.source)) {
+      log(table, '알림 — 「' + nameOf(test.source) + '」은(는) 위험 카드라 다른 조사자가 판정에 카드를 올릴 수 없어요.');
+      return;
+    }
     const code = seat.hand.splice(handIndex, 1)[0];
     test.assist = (test.assist || []).concat([{ seat: seatId, code }]);
     log(table, seat.name + ': 「' + nameOf(code) + '」을(를) ' + tester.name + '의 판정에 올렸어요.');

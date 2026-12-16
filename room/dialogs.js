@@ -378,6 +378,12 @@ MKH.roomdialogs = (function () {
 
   /* 12-09 23:00 망령 「끝나면 경험치 정산하고 다음 시나리오 매끄럽게 넘어갈 수 있는지」: 자리마다 얻은 경험치 · 받은 외상을 적어 진행 기록에 남긴다(settle).
      시트에 넣는 것은 세션 노트의 조사자 시트에서(「정산 넣기」) — 탁자는 시트를 고치지 않는다(12-09 「만들고 고치는 곳은 세션 노트」). */
+  /* 12-17 02:00 추방한 카드: 덱에 다시 넣으려면 경험치로 다시 사야 한다(시트에서). */
+  function exiledHtml(seat) {
+    const names = (seat.exiled || []).map((code) => cardOf(code).name);
+    return names.length ? `<span class="hint">추방 — 다시 살 카드: ${escape(names.join(', '))}</span>` : '';
+  }
+
   function settleRowHtml(table, id) {
     const row = finishPick.seats[id];
     return (
@@ -385,6 +391,7 @@ MKH.roomdialogs = (function () {
       view().counter('finishSeatXp', row.xp, '경험치', 0, id) +
       view().counter('finishSeatBody', row.physical, '육체 외상', 0, id) +
       view().counter('finishSeatMind', row.mental, '정신 외상', 0, id) +
+      exiledHtml(table.seats[id]) +
       '</div>'
     );
   }
