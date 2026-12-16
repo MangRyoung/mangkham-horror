@@ -3158,6 +3158,7 @@ MKH.tablestate = (function () {
 
   /* 장소의 「들어오면: …」 줄(다락방의 공포 1 같은 강제 효과)을 들어온 조사자에게 건다. */
   function enterEffects(table, seat, place) {
+    checkObjective(table, { entered: place.code });
     const effects = MKH.auto.onEnter(place.code);
     if (!effects.length || !autoOn(table)) {
       return;
@@ -3228,6 +3229,72 @@ MKH.tablestate = (function () {
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
     (card.victory ? table.victory : table.enc.discard).push(enemy.code);
     log(table, '「' + card.name + '」을(를) 쓰러뜨렸어요.' + (card.victory ? ' 승점 ' + card.victory + '.' : ''));
+    checkObjective(table, { defeated: enemy.code });
+  }
+
+  /* ── 주요목적의 목표(구문 「목표: …」 — 12-17 00:17 망령 「단서 외의 주요 목적 진행도 검토」) ──
+     목표를 이루면 자동 처리가 켜진 동안 주요목적을 넘긴다(넘기면 구문 · 뒷면 고르기는 손으로 넘길 때와 같이). 마지막 장이면 알림만.
+     장소 이름은 판에 그 이름의 장소가 하나일 때만 본다(확실할 때만). 한 장의 목표는 한 번만(table.objectiveDone). */
+  function englishName(code) {
+    const card = MKH.data.card(code) || {};
+    return String(card.name_en || card.name || '')
+      .toLowerCase()
+      .replace(/^the /, '');
+  }
+
+  function namedPlaces(table, name) {
+    const wanted = name.toLowerCase().replace(/^the /, '');
+    return table.places.filter((place) => englishName(place.code) === wanted);
+  }
+
+  function onlyPlace(table, name) {
+    const found = namedPlaces(table, name);
+    return found.length === 1 ? found[0] : null;
+  }
+
+  const OBJECTIVE_MET = {
+    쓰러뜨리면: (table, goal, event) => Boolean(event.defeated) && englishName(event.defeated) === goal.name.toLowerCase().replace(/^the /, ''),
+    들어오면: (table, goal, event) => Boolean(event.entered) && englishName(event.entered) === goal.name.toLowerCase().replace(/^the /, ''),
+    '단서 없음': (table, goal) => {
+      const place = onlyPlace(table, goal.name);
+      return Boolean(place && place.revealed && !place.clues);
+    },
+    '모두 그 장소': (table, goal) => {
+      const place = onlyPlace(table, goal.name);
+      const standing = standingSeats(table);
+      return Boolean(place && standing.length && standing.every((seat) => seat.at === place.uid) && (!goal.noClues || !place.clues));
+    },
+    '모두 후퇴': (table) =>
+      seatList(table).length > 0 && seatList(table).every((seat) => seat.defeated) && seatList(table).some((seat) => seat.defeated === 'resign'),
+    '단서 모이면 바로': (table) =>
+      actNeed(table) > 0 && standingSeats(table).reduce((sum, seat) => sum + seat.clues, 0) + (table.act.clues || 0) >= actNeed(table),
+    '단서 낼 곳': () => false,
+  };
+
+  function checkObjective(table, event = {}) {
+    const act = table.act;
+    const code = act && act.codes[act.at];
+    const goal = code && MKH.auto.objective(code);
+    if (!goal || !autoOn(table) || table.objectiveDone === code || !OBJECTIVE_MET[goal.goal](table, goal, event)) {
+      return;
+    }
+    table.objectiveDone = code;
+    if (goal.goal === '단서 모이면 바로') {
+      payClues(table, payDefault(table));
+    }
+    advance(table, 'act');
+    autoLog(table, '주요목적 「' + nameOf(code) + '」의 목표를 이뤄(' + goal.goal + (goal.name ? ' ' + goal.name : '') + ') 다음 장으로 넘겼어요.');
+  }
+
+  /* 「단서 낼 곳」 목표가 있으면 그 장소(판에 하나일 때) — 그 장소의 조사자만 단서를 낸다. 없으면 null. */
+  function payPlace(table) {
+    const goal = MKH.auto.objective(table.act.codes[table.act.at]);
+    return goal && goal.goal === '단서 낼 곳' ? onlyPlace(table, goal.name) : null;
+  }
+
+  function canPay(table, seat) {
+    const place = payPlace(table);
+    return !place || seat.at === place.uid;
   }
 
   /* 주요사건 · 주요목적을 다음 장으로. 주요사건이 넘어가면 그 위의 파멸을 치운다. */
@@ -3240,14 +3307,16 @@ MKH.tablestate = (function () {
   /* 12-09 망령 「단서 지불 버튼 만들어서 ui 띄워야지」: 조사자마다 낼 만큼(pay — { 자리 id: 수 })을 덜어 주요목적에 올린다. 가진 것보다 많이는 못 낸다. */
   function payClues(table, pay) {
     const parts = [];
-    seatList(table).forEach((seat) => {
-      const paid = Math.min(seat.clues, Math.max(0, pay[seat.id] || 0));
-      if (paid) {
-        seat.clues -= paid;
-        table.act.clues = (table.act.clues || 0) + paid;
-        parts.push(seat.name + ' ' + paid);
-      }
-    });
+    seatList(table)
+      .filter((seat) => canPay(table, seat))
+      .forEach((seat) => {
+        const paid = Math.min(seat.clues, Math.max(0, pay[seat.id] || 0));
+        if (paid) {
+          seat.clues -= paid;
+          table.act.clues = (table.act.clues || 0) + paid;
+          parts.push(seat.name + ' ' + paid);
+        }
+      });
     log(
       table,
       '단서 지불: ' +
@@ -3263,24 +3332,50 @@ MKH.tablestate = (function () {
   function payDefault(table) {
     let left = Math.max(0, actNeed(table) - (table.act.clues || 0));
     const pay = {};
-    seatList(table).forEach((seat) => {
-      pay[seat.id] = Math.min(seat.clues, left);
-      left -= pay[seat.id];
-    });
+    seatList(table)
+      .filter((seat) => canPay(table, seat))
+      .forEach((seat) => {
+        pay[seat.id] = Math.min(seat.clues, left);
+        left -= pay[seat.id];
+      });
     return pay;
   }
 
   /* 잘못 넘긴 장을 되돌린다(앞 장으로). 파멸 · 낸 단서는 0 에서 다시 — 손으로 맞춘다. */
   function retreat(table, deckName) {
     const deck = table[deckName];
+    if (deck.done) {
+      delete deck.done;
+      log(
+        table,
+        (deckName === 'agenda' ? '주요사건' : '주요목적') + ' 마지막 장 「' + nameOf(deck.codes[deck.at]) + '」을(를) 다시 앞면으로 돌렸어요.',
+      );
+      return;
+    }
     if (deck.at > 0) {
       deck.at -= 1;
       log(table, (deckName === 'agenda' ? '주요사건' : '주요목적') + '을 앞 장 「' + nameOf(deck.codes[deck.at]) + '」(으)로 되돌렸어요.');
     }
   }
 
+  /* 12-17 00:19 망령 「마지막 장 넘기는 기능이 안 된 듯」 · 「다음 장 눌러도 아무 반응 없는 데」: 마지막 장은 넘길 다음 장이 없어 아무 일도 없었다 —
+     마지막 장은 뒤집는다(deck.done — 칸에 뒷면 그림, 넘기면 구문 · 뒷면 고르기는 같이). 결말은 「시나리오 끝내기」로. 「이전 장」이 먼저 다시 앞면으로. */
   function advance(table, deckName) {
     const deck = table[deckName];
+    if (deck.at >= deck.codes.length - 1 && !deck.done) {
+      const code = deck.codes[deck.at];
+      deck.done = true;
+      log(
+        table,
+        (deckName === 'agenda' ? '주요사건' : '주요목적') +
+          ' 마지막 장 「' +
+          nameOf(code) +
+          '」을(를) 뒤집었어요. 뒷면대로 처리하고 「시나리오 끝내기」로 결말을 적어 주세요.',
+      );
+      flipEffects(table, code);
+      askFlip(table, code);
+      return;
+    }
     if (deck.at < deck.codes.length - 1) {
       deck.at += 1;
       if (deckName === 'agenda') {
@@ -4106,6 +4201,9 @@ MKH.tablestate = (function () {
 
   return {
     isFast,
+    checkObjective,
+    canPay,
+    payPlace,
     reviveSeat,
     defeatByHand,
     roundStartForced,

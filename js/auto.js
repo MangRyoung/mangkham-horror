@@ -397,6 +397,21 @@ MKH.auto = (function () {
       (found) => ({ side: found[1], token: found[2], find: found[3] }),
       ['기호 토큰 — 실패하면 적 찾아 뽑기', '토큰 실패 앞 skull: 찾아 뽑기 Ghoul'],
     ],
+    /* 12-17 00:17 망령 「구울 사제를 쓰러뜨리는 게 주요 목적 진행 조건인데 단서 외의 주요 목적 진행도 검토」: 주요목적 카드의 「목표 –」 가운데 꼴이 정해진 것.
+       쓰러뜨리면 · 들어오면 <영어 이름> = 그 일이 일어나면, 단서 없음 <장소> · 모두 그 장소 <장소>( · 단서 없음) · 모두 후퇴 · 단서 모이면 바로 = 탁자가 그렇게 되면 넘긴다(room/state.js checkObjective).
+       단서 낼 곳 <장소> = 그 장소의 조사자만 단서를 낸다(지불 창). */
+    [
+      /^목표: (쓰러뜨리면|들어오면|단서 없음|모두 그 장소|단서 낼 곳) (.+?)( · 단서 없음)?$/,
+      'objective',
+      (found) => ({ goal: found[1], name: found[2], noClues: Boolean(found[3]) }),
+      ['주요목적 — 그 적을 쓰러뜨리면 넘김', '목표: 쓰러뜨리면 Ghoul Priest'],
+    ],
+    [
+      /^목표: (모두 후퇴|단서 모이면 바로)$/,
+      'objective',
+      (found) => ({ goal: found[1], name: '' }),
+      ['주요목적 — 모두 후퇴하면 넘김', '목표: 모두 후퇴'],
+    ],
     /* 12-16 22:36 망령 「추가 몬해?」: 조우 · 장소 · 주요사건 · 주요목적 · 이야기 · 적 카드 글의 「조우 덱과 버린 더미에서 X 를 찾아 …」 — 그 카드 창에 걸러진 찾기 단추
        (값은 특성 「Ghoul|Geist」 · 이름 「「Swarm of Rats」」 · 아무 적 「적」. 어디에 놓을지 · 몇 장인지는 글대로 사람이 — room/table.js findButtons). */
     [/^찾기( 뒷면)?: (.+)$/, 'find', (found) => ({ find: found[2], back: Boolean(found[1]) }), ['조우 덱 · 버린 더미에서 찾기 단추', '찾기: Ghoul']],
@@ -652,6 +667,7 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'objective',
     'uses',
     'elderSign',
     'handSize',
@@ -687,6 +703,7 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    objective: '주요목적의 목표',
     uses: '사용 횟수',
     elderSign: '고대 표식 보정',
     handSize: '손 크기',
@@ -934,6 +951,11 @@ MKH.auto = (function () {
   }
 
   /* 그 때(차례 끝 · 라운드 끝 · 조사 성공 뒤)에 하는 강제 효과(구문 「강제 <때>: …」): 줄마다 일 목록. */
+  /* 주요목적 카드의 목표(구문 「목표: …」) — 없으면 null. */
+  function objective(code) {
+    return effects('cards', code, 'objective')[0] || null;
+  }
+
   function forced(code, when) {
     return effects('cards', code, 'forced')
       .filter((line) => line.when === when)
@@ -1175,6 +1197,7 @@ MKH.auto = (function () {
     tokenFails,
     finds,
     findLabel,
+    objective,
     backLine,
     hasKeyword,
     spawnPlace,

@@ -329,6 +329,7 @@ MKH.table = (function () {
     }
     const line = made || quietLine(before, after);
     rules().checkDefeats(after);
+    rules().checkObjective(after);
     rules().trackUndo(before, after);
     stampWrite(before, after);
     if (!undoing) {
@@ -765,6 +766,15 @@ MKH.table = (function () {
     }
   }
 
+  /* 창의 「다음 장으로」 — 마지막 장이면 「마지막 장 뒤집기」, 뒤집은 뒤엔 「시나리오 끝내기」(12-17 00:19 망령 「다음 장 눌러도 아무 반응 없는 데」). */
+  function nextStep(deck, deckName, agenda) {
+    const last = deck.at >= deck.codes.length - 1;
+    if (last && deck.done) {
+      return ['finishOpen', '시나리오 끝내기', { primary: true }];
+    }
+    return ['advance', last ? '마지막 장 뒤집기' : '다음 장으로', { id: deckName, primary: agenda }];
+  }
+
   function openThread(deckName) {
     const current = table();
     const deck = current[deckName];
@@ -789,7 +799,7 @@ MKH.table = (function () {
         ? view().counter('agendaDoom', rules().totalDoom(current), '파멸', rules().doomLimit(current), '', 'doom')
         : view().counter('actClues', deck.clues || 0, '낸 단서', rules().actNeed(current), '', 'clue'),
       note: '카드 글이 한국어 자료에 없으면 그림에서 읽어 주세요(그림을 누르면 더 크게). 팀 번역을 적어 두면 여기에 떠요.',
-      primary: (agenda ? [] : [['payOpen', '단서 지불', { primary: true }]]).concat([['advance', '다음 장으로', { id: deckName, primary: agenda }]]),
+      primary: (agenda ? [] : [['payOpen', '단서 지불', { primary: true }]]).concat([nextStep(deck, deckName, agenda)]),
       secondary: findButtons([code], [deck.codes[deck.at - 1]])
         .concat([['zoomBack', '뒷면 보기 — 스포일러 주의', { id: code }]])
         .concat(

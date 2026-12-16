@@ -155,14 +155,24 @@ MKH.tableview = (function () {
         : counter('actClues', deck.clues || 0, '낸 단서', need, '', 'clue') +
           `<button class="mini" data-do="payOpen" title="조사자들이 가진 단서를 주요목적에 내요">단서 지불</button><span class="hint">가진 단서 ${held}</span>`;
     const last = deck.at >= deck.codes.length - 1;
+    /* 마지막 장은 「다음 장」 대신 「마지막 장 뒤집기」, 뒤집은 뒤엔 칸에 뒷면 그림과 「시나리오 끝내기」(12-17 00:19). */
+    const nextButton = !last
+      ? `<button class="ghost mini" data-do="advance" data-id="${deckName}">다음 장</button>`
+      : deck.done
+        ? `<button class="mini" data-do="finishOpen">시나리오 끝내기</button>`
+        : `<button class="ghost mini" data-do="advance" data-id="${deckName}">마지막 장 뒤집기</button>`;
+    const face = deck.done
+      ? `<button class="tcard sideways" data-do="zoomBack" data-id="${escape(code)}" data-wide="1">${MKH.locmap.sprite(code, { back: true })}</button>`
+      : sidewaysHtml(code, 'threadOpen', deckName);
     return (
-      `<div class="tpanel ${deckName}${deckName === 'agenda' && rules().doomFull(table) ? ' doomfull' : ''}">${sidewaysHtml(code, 'threadOpen', deckName)}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}</small>` +
+      `<div class="tpanel ${deckName}${deckName === 'agenda' && rules().doomFull(table) ? ' doomfull' : ''}">${face}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}${deck.done ? ' · 뒤집음' : ''}</small>` +
       `<b class="tname">${escape(card.name)}</b><div class="tmeter"${deckName === 'agenda' ? ` data-fx="doom:${rules().totalDoom(table)}"` : ''}>${meter}</div>` +
       /* 09:51 망령 「다음 장으로 옆에 뒷면 공개도 있어야 하고 … 잘못 넘기면 이전 장으로 돌아갈 방법이 없고」 */
       `<div class="bar"><button class="ghost mini" data-do="threadOpen" data-id="${deckName}">크게 보기</button>` +
       `<button class="ghost mini" data-do="zoomBack" data-id="${escape(code)}" title="스포일러 주의">뒷면 공개</button>` +
-      `<button class="ghost mini" data-do="retreat" data-id="${deckName}"${deck.at ? '' : ' disabled'}>이전 장</button>` +
-      `<button class="ghost mini" data-do="advance" data-id="${deckName}"${last ? ' disabled' : ''}>다음 장</button></div>` +
+      `<button class="ghost mini" data-do="retreat" data-id="${deckName}"${deck.at || deck.done ? '' : ' disabled'}>이전 장</button>` +
+      nextButton +
+      '</div>' +
       (deckName === 'agenda' ? agendaSideHtml(table) : '') +
       flipAskHtml(table, deckName) +
       `</div></div>`

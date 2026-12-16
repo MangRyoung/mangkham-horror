@@ -217,14 +217,17 @@ MKH.roomdialogs = (function () {
     const need = rules().actNeed(table);
     const already = table.act.clues || 0;
     const total = Object.values(pay).reduce((sum, count) => sum + count, 0);
+    /* 12-17 00:17 「단서 낼 곳」 목표(VIP 구역 · 휘틀리 유적 …): 그 장소에 없는 조사자는 낼 수 없다고 적는다. */
+    const place = rules().payPlace(table);
     const rows = rules()
       .seatList(table)
-      .map(
-        (seat) =>
-          `<div class="payrow">${view().faceHtml(seat)}<b class="payname">${escape(seat.name)}</b><span class="hint">가진 단서 ${seat.clues}</span>` +
-          `<span class="count"><button class="ghost mini" data-do="payBy" data-id="${escape(seat.id)}" data-by="-1">−</button>` +
-          `<b>${view().numberInput('payBy', pay[seat.id] || 0, seat.id)}</b>` +
-          `<button class="ghost mini" data-do="payBy" data-id="${escape(seat.id)}" data-by="1">+</button></span></div>`,
+      .map((seat) =>
+        rules().canPay(table, seat)
+          ? `<div class="payrow">${view().faceHtml(seat)}<b class="payname">${escape(seat.name)}</b><span class="hint">가진 단서 ${seat.clues}</span>` +
+            `<span class="count"><button class="ghost mini" data-do="payBy" data-id="${escape(seat.id)}" data-by="-1">−</button>` +
+            `<b>${view().numberInput('payBy', pay[seat.id] || 0, seat.id)}</b>` +
+            `<button class="ghost mini" data-do="payBy" data-id="${escape(seat.id)}" data-by="1">+</button></span></div>`
+          : `<div class="payrow off">${view().faceHtml(seat)}<b class="payname">${escape(seat.name)}</b><span class="hint">「${escape(cardOf(place.code).name)}」에 있어야 단서를 낼 수 있어요</span></div>`,
       );
     const enough = !need || already + total >= need;
     return frame(

@@ -873,6 +873,35 @@ def replenish_lines(text):
     return ['강제 라운드 시작: 토큰 보충 ' + (found.group(1) or '모두')] if found else []
 
 
+# 12-17 00:17 망령 「구울 사제를 쓰러뜨리는 게 주요 목적 진행 조건인데 단서 외의 주요 목적 진행도 검토」: 주요목적의 「목표 –」 문장 가운데 꼴이 정해진 것 → 「목표: …」
+# (room/state.js checkObjective). 이름에 괄호(부제)가 붙은 장소는 같은 이름이 여럿이라 읽지 않는다 — 확실할 때만.
+OBJECTIVE_LINE = re.compile(r'<b>Objective</b>\s*[–-]\s*([^\n]+)')
+NAME = r'(?:the )?([A-Z][^,()<]*?)'
+OBJECTIVE_GOALS = (
+    (re.compile(r'If ' + NAME + r' is [Dd]efeated, advance\.'), lambda found: '쓰러뜨리면 ' + found.group(1)),
+    (re.compile(r'(?:If|When) an investigator enters ' + NAME + r', (?:immediately )?advance\.'), lambda found: '들어오면 ' + found.group(1)),
+    (re.compile(r'If there are no clues (?:remaining )?(?:in|on) ' + NAME + r', (?:immediately )?advance\.'), lambda found: '단서 없음 ' + found.group(1)),
+    (re.compile(r'If each (?:undefeated |surviving )?investigator is at ' + NAME + r'(?: and there are no clues on (?:that location|it)|,? and no clues are on it)?, (?:immediately )?advance\.'),
+     lambda found: '모두 그 장소 ' + found.group(1) + (' · 단서 없음' if 'clues' in found.group(0) else '')),
+    (re.compile(r'If each undefeated investigator has resigned, advance\.'), lambda found: '모두 후퇴'),
+    (re.compile(r'When the investigators have collected the requisite number of clues, they must immediately spend them and advance\.'), lambda found: '단서 모이면 바로'),
+    (re.compile(r'Only investigators (?:at|in) ' + NAME + r' (?:may|can) spend the requisite number of clues, as a group, to advance\.'), lambda found: '단서 낼 곳 ' + found.group(1)),
+)
+
+
+def objective_lines(card, text):
+    if card.get('type_code') != 'act':
+        return []
+    found = OBJECTIVE_LINE.search(text)
+    if not found:
+        return []
+    for pattern, build in OBJECTIVE_GOALS:
+        hit = pattern.search(found.group(1))
+        if hit:
+            return ['목표: ' + build(hit).strip()]
+    return []
+
+
 def search_lines(card, text):
     if card.get('type_code') != 'asset':
         return []
@@ -1077,6 +1106,7 @@ def lines_from_text(card):
     out += search_lines(card, text)
     out += investigator_lines(card, text)
     out += replenish_lines(text)
+    out += objective_lines(card, text)
     out += event_test_lines(card, text)
     out += auto_evade_lines(card, text)
     targeted, loose = target_lines(card, text)
@@ -1105,7 +1135,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
