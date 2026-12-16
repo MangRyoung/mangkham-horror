@@ -927,6 +927,17 @@ MKH.table = (function () {
           ['placeInvestigate', '조사 판정', { primary: true }],
         ])
         .concat(place.clues > 0 ? [['placeFind', '단서 1 발견 (판정 없이)']] : [])
+        .concat(
+          place.revealed
+            ? MKH.auto
+                .placeTests(place.code)
+                .map((test, index) => [
+                  'placeTest',
+                  '장소 능력 — ' + test.label + ' 판정 (' + test.difficulty + ') · 행동 1',
+                  { id: String(index), primary: true },
+                ])
+            : [],
+        )
         /* 12-17 01:35 은폐: 장막값으로 전투 · 회피하거나 조사에 성공했으면 단서 · 피해 대신 그 장소의 은폐 카드 하나를 드러낸다. */
         .concat(
           rules().minisAt(table(), uid).length
@@ -3067,6 +3078,7 @@ MKH.table = (function () {
       ),
     placeStartAll: () => change((next) => unplaced(next).forEach((seat) => rules().moveSeat(next, seat, ui.focus.uid, false))),
     placeInvestigate: () => startTest('investigate', ui.focus.uid),
+    placeTest: (data) => changeActor((seat, next) => rules().startPlaceTest(next, seat, ui.focus.uid, Number(data.id))),
     placeReveal: () => change((next) => rules().toggleReveal(next, focusPlace(next))),
     placeClue: (data) => change((next) => (focusPlace(next).clues = step(focusPlace(next).clues, data.by))),
     placeFlood: (data) => change((next) => rules().setFlood(focusPlace(next), (focusPlace(next).flood || 0) + Number(data.by))),

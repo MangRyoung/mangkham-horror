@@ -561,6 +561,25 @@ def reveal_line(text):
     return '폭로: ' + '; '.join(parts) if parts else None
 
 
+# 12-17 07:59 망령 「더 자동화 할거 없나 검토」: 폭로가 판정으로 시작하는 재앙 139장이 뒤의 글 한 문장을 못 읽어 줄이 하나도 없었다 —
+# 판정을 여는 것은 늘 맞으므로 판정과 그 뒤로 이어 읽히는 문장까지만 줄로 만들고, 못 읽은 뒷일은 참고 줄(카드 창 · 공개한 카드 창에 보인다)로.
+REVEAL_REST = '참고: 폭로 판정 뒤의 일은 카드 글대로 손으로 해 주세요'
+
+
+def reveal_head_lines(text):
+    found = re.search(r'<b>Revelation</b> - ([^\n]+)', text)
+    parts = sentences(found.group(1)) if found else []
+    if not parts or not REVEAL_SENTENCES[0][0].match(parts[0]):
+        return []
+    done = []
+    for part in parts:
+        made = read_sentences([part], REVEAL_SENTENCES)
+        if made is None:
+            break
+        done += made
+    return ['폭로: ' + '; '.join(done), REVEAL_REST]
+
+
 HANGUL = re.compile('[가-힣]')
 
 
@@ -590,6 +609,9 @@ PLAY_SENTENCES = (
     (re.compile(r'^Draw (\d) cards?\.$'), lambda found: ['카드 뽑기 ' + found.group(1)]),
     (re.compile(r'^Discover (\d) clues? (?:at|in) your location\.$'), lambda found: ['단서 발견 ' + found.group(1)]),
     (re.compile(r'^Fast\.(?: Play only during your turn\.)?$'), lambda found: []),
+    # 12-17 07:59: 내는 때 · 덱 규칙만 적은 문장은 탁자가 할 일이 없다(내는 때는 사람이 본다) — 이것 때문에 한 줄짜리 사건이 통째로 빠지던 것.
+    (re.compile(r'^(?:Play only during your turn|Play during any \[fast\] window|This action does not provoke attacks of opportunity|Myriad|Max \d+ (?:per|committed per) [a-z ]+|[A-Z][\w.\' ]+ deck only)\.$'),
+     lambda found: []),
     # 12-16 23:39 망령 「요행 같은 게 플레이가 아예 안 될 것 같은데요」: 판정 중에 내는 사건 — 지금 판정의 보정(판정 띠의 합이 따라 바뀐다).
     # 「언제」 문장은 사람이 본다(내는 때를 탁자가 막지 않는다).
     (re.compile(r'^Play when you would (?:fail|succeed at) a skill test\.$'), lambda found: []),
@@ -1468,6 +1490,34 @@ def enemy_mod_lines(card, text):
     return out
 
 
+# 12-17 07:59 「더 자동화 할거 없나 검토」: 장소의 「[action]: Test [skill] (N). …」(35장) — 장소 창에 그 판정을 여는 단추(행동 1). 판정 뒤의 일은 카드 글대로.
+PLACE_TEST = re.compile(r'^\[action\]:? Test \[(willpower|intellect|combat|agility)\] \((\d+)\)\.')
+
+
+def place_test_lines(card, text):
+    if card.get('type_code') != 'location':
+        return []
+    return ['장소 판정: {} {}'.format(SKILL_WORDS[found.group(1)], found.group(2)) for found in map(PLACE_TEST.match, text.split('\n')) if found]
+
+
+# 12-17 07:59: 먹잇감(105장) — 같은 장소에 조사자가 여럿일 때 교전할 사람. 수로 견주는 꼴만(가장 높은/낮은 능력 · 많은/적은 단서 · 손 · 남은 체력/정신력 · 피해 · 공포).
+PREY_SKILL = re.compile(r'^(?:<b>)?Prey(?:</b>)? - (Highest|Lowest) \[(willpower|intellect|combat|agility)\]\.$')
+PREY_COUNT = re.compile(r'^(?:<b>)?Prey(?:</b>)? - (Most|Fewest|Least|Lowest) (clues|cards in hand|remaining health|remaining sanity|damage|horror)\.$')
+PREY_WORDS = {'clues': '단서', 'cards in hand': '손 카드', 'remaining health': '남은 체력', 'remaining sanity': '남은 정신력', 'damage': '피해', 'horror': '공포'}
+
+
+def prey_lines(card, text):
+    if card.get('type_code') != 'enemy':
+        return []
+    for part in (piece for line in text.split('\n') for piece in sentences(line)):
+        skill, count = PREY_SKILL.match(part), PREY_COUNT.match(part)
+        if skill:
+            return ['먹잇감: 가장 {} {}'.format('높은' if skill.group(1) == 'Highest' else '낮은', SKILL_WORDS[skill.group(2)])]
+        if count:
+            return ['먹잇감: 가장 {} {}'.format('많은' if count.group(1) == 'Most' else '적은', PREY_WORDS[count.group(2)])]
+    return []
+
+
 def lines_from_text(card):
     text = english_text(card)
     out, conditional, by_hand = [], False, False
@@ -1490,6 +1540,8 @@ def lines_from_text(card):
             by_hand = by_hand or made[2]
     out += attach_lines(card, text)
     out += enemy_mod_lines(card, text)
+    out += place_test_lines(card, text)
+    out += prey_lines(card, text)
     out += keyword_lines(card, text)
     out += enemy_spawn_lines(card, text)
     out += spawn_by_hand(card, text, out)
@@ -1518,6 +1570,8 @@ def lines_from_text(card):
         reveal = reveal_line(own_name(card, text))
         if reveal:
             out.append(reveal)
+        elif card.get('faction_code') == 'mythos' and reveal_head_lines(own_name(card, text)):
+            out += reveal_head_lines(own_name(card, text))
         elif card.get('faction_code') == 'mythos':
             out += choice_line(text)
         out += forced_lines(own_name(card, text))
@@ -1529,7 +1583,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('적 보정',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·

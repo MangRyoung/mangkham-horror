@@ -3378,13 +3378,38 @@ MKH.tablestate = (function () {
       return;
     }
     const here = standingSeats(table).filter((seat) => seat.at === enemy.at);
-    const target = here.length === 1 ? here[0] : here.find((seat) => seat === prefer);
+    const target = here.length === 1 ? here[0] : here.find((seat) => seat === prefer) || preyPick(enemy, here);
     if (target) {
       enemy.engaged = target.id;
       autoLog(table, '「' + nameOf(enemy.code) + '」이(가) ' + target.name + '과(와) 교전해요.');
     } else if (here.length) {
       log(table, '알림 — 「' + nameOf(enemy.code) + '」이(가) 조사자 여럿과 같은 장소에 있어요. 먹잇감을 보고 교전할 조사자를 정해 주세요.');
     }
+  }
+
+  /* 12-17 07:59: 먹잇감(구문 「먹잇감: 가장 높은 민첩」 …)으로 여럿 가운데 하나가 정해지면 그 조사자. 같은 값이 여럿이면 null(알림 — 사람이 정한다). */
+  const PREY_VALUES = {
+    의지: (seat) => seatStat(seat, 'willpower'),
+    지식: (seat) => seatStat(seat, 'intellect'),
+    힘: (seat) => seatStat(seat, 'combat'),
+    민첩: (seat) => seatStat(seat, 'agility'),
+    단서: (seat) => seat.clues || 0,
+    '손 카드': (seat) => seat.hand.length,
+    '남은 체력': (seat) => seatStat(seat, 'health') - (seat.damage || 0),
+    '남은 정신력': (seat) => seatStat(seat, 'sanity') - (seat.horror || 0),
+    피해: (seat) => seat.damage || 0,
+    공포: (seat) => seat.horror || 0,
+  };
+
+  function preyPick(enemy, here) {
+    const rule = MKH.auto.prey(enemy.code);
+    if (!rule || here.length < 2) {
+      return null;
+    }
+    const score = (seat) => PREY_VALUES[rule.what](seat) * (rule.most ? 1 : -1);
+    const best = Math.max(...here.map(score));
+    const top = here.filter((seat) => score(seat) === best);
+    return top.length === 1 ? top[0] : null;
   }
 
   function engageAt(table, placeUid) {
@@ -4983,6 +5008,29 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': ' + label + '을(를) 시작했어요' + (usesAction ? '(행동 1)' : '') + '.');
   }
 
+  /* 12-17 07:59: 장소 능력의 판정(「[action]: Test [willpower] (3)」) — 능력 판정을 행동 1로 열고 난이도를 그 수로. 판정 뒤의 일은 카드 글대로 손으로. */
+  function startPlaceTest(table, seat, placeUid, index) {
+    const place = placeOf(table, placeUid);
+    const test = MKH.auto.placeTests(place.code)[index];
+    startTest(table, seat, test.skill);
+    table.test.difficulty = test.difficulty;
+    table.test.source = place.code;
+    if (seat.actions > 0) {
+      seat.actions -= 1;
+    }
+    log(
+      table,
+      seat.name +
+        ': 「' +
+        nameOf(place.code) +
+        '」의 능력 — ' +
+        test.label +
+        ' 판정 (' +
+        test.difficulty +
+        ', 행동 1). 판정 뒤의 일은 카드 글대로 해 주세요.',
+    );
+  }
+
   /* 하던 판정의 종류만 바꾼다(올린 카드 · 보정은 그대로, 난이도는 새 종류에 맞게). 조사는 지금 있는 장소가 대상. 행동은 더 쓰지 않는다. */
   /* 전투 · 회피의 상대가 될 수 있는 적: 그 조사자와 교전한 적과 같은 장소의 적(판정 창 · 판정 칸의 대상 고르기가 같이 쓴다). */
   function testFoes(table, seat) {
@@ -5810,6 +5858,7 @@ MKH.tablestate = (function () {
     discardEncounterTop,
     moveCard,
     jumpThread,
+    startPlaceTest,
     ANY_TRAIT,
     defeatEnemy,
     attachCandidates,

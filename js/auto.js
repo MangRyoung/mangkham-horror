@@ -421,6 +421,20 @@ MKH.auto = (function () {
       (found) => Object.assign({ here: Boolean(found[1]), trait: found[2] || '' }, enemyModParts(found[3])),
       ['적에게 늘 붙는 수치', '적 보정: 전투 +1; 회피 +1'],
     ],
+    /* 12-17 07:59: 먹잇감 — 같은 장소에 조사자가 여럿일 때 교전할 사람(room/state.js preyPick). */
+    [
+      /^먹잇감: 가장 (높은|낮은|많은|적은) (의지|지식|힘|민첩|단서|손 카드|남은 체력|남은 정신력|피해|공포)$/,
+      'prey',
+      (found) => ({ most: ['높은', '많은'].includes(found[1]), what: found[2] }),
+      ['먹잇감(여럿일 때 교전할 조사자)', '먹잇감: 가장 높은 민첩'],
+    ],
+    /* 12-17 07:59: 장소의 「[action]: 능력 판정 (N)」 — 장소 창의 단추가 그 판정을 연다(행동 1). 판정 뒤의 일은 카드 글대로. */
+    [
+      /^장소 판정: (의지|지식|힘|민첩) (\d+)$/,
+      'placeTest',
+      (found) => ({ skill: SKILL_KEYS[found[1]], difficulty: Number(found[2]), label: found[1] }),
+      ['장소의 능력 판정 단추', '장소 판정: 의지 3'],
+    ],
     [/^부착된 장소 장막값: \+(\d+)$/, 'attachShroud', (found) => ({ by: Number(found[1]) }), ['부착된 장소의 장막값', '부착된 장소 장막값: +2']],
     /* 12-09 23:00 망령 「무기/주문 공격」: 카드의 [행동] 능력 — 누르면 비용을 치르고 그 꾸밈대로 조사 · 전투 · 회피 판정을 연다. */
     [
@@ -929,6 +943,8 @@ MKH.auto = (function () {
     'extraActions',
     'attachShroud',
     'enemyMod',
+    'placeTest',
+    'prey',
     'act',
     'reveal',
     'revealChoice',
@@ -1238,6 +1254,14 @@ MKH.auto = (function () {
     return read ? parts : { fight: 0, evade: 0, health: 0, bad: true };
   }
 
+  function prey(code) {
+    return effects('cards', code, 'prey')[0] || null;
+  }
+
+  function placeTests(code) {
+    return effects('cards', code, 'placeTest');
+  }
+
   function enemyMods(code) {
     return effects('cards', code, 'enemyMod').filter((line) => !line.bad);
   }
@@ -1523,6 +1547,8 @@ MKH.auto = (function () {
     onFlip,
     statBonus,
     enemyMods,
+    placeTests,
+    prey,
     choiceStats,
     startAttach,
     attachedPlay,
