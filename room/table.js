@@ -1312,7 +1312,15 @@ MKH.table = (function () {
   function openEncounterSearch(from, find = '', query = '') {
     const entries = encFindEntries(table(), from, find, query);
     ui.encFind = { from, find, entries };
-    const wanted = find ? ' — ' + (find.startsWith('「') ? find : find.split('|').join(' · ') + ' 적') : '';
+    const wanted = find
+      ? ' — ' +
+        (find.startsWith('「')
+          ? find
+          : find
+              .split('|')
+              .map((trait) => MKH.data.traitName(trait))
+              .join(' · ') + ' 적')
+      : '';
     openDialog('pile', {
       title: ENC_FIND_WHERE[from] + '에서 찾기' + wanted + ' (' + entries.length + '장)',
       codes: entries.map((entry) => entry.code),

@@ -642,7 +642,7 @@ MKH.tableview = (function () {
       ? find
       : find
           .split('|')
-          .map((trait) => '[' + trait + ']')
+          .map((trait) => '[' + MKH.data.traitName(trait) + ']')
           .join(' · ');
   }
 
