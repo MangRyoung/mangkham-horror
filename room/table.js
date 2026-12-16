@@ -1137,7 +1137,7 @@ MKH.table = (function () {
       title: cardOf(attached.code).name,
       code: attached.code,
       note: '「' + cardOf(found.code).name + '」에 붙어 있어요.',
-      primary: [['attachedDiscard', '떼어서 버리기', { primary: true }]],
+      primary: [['cardAttachedDiscard', '떼어서 버리기', { primary: true }]],
       secondary: (table().seats[attached.owner] ? [['attachedToHand', '주인의 손으로']] : []).concat([['zoom', '크게 보기', { id: attached.code }]]),
     });
   }
@@ -2551,8 +2551,10 @@ MKH.table = (function () {
       openAttachTargets('shownAttachTo', item.code, rules().attachCandidates(table(), seat, item.code));
     },
     shownAttachTo: (data) => change((next) => rules().shownToCard(next, ui.focus.index, data.id)),
-    attachedOpen: (data) => openAttachedCard(data.id),
-    attachedDiscard: () => change((next) => rules().detachCard(next, ui.focus.host, ui.focus.attached, false)),
+    /* 12-17 02:30: 카드에 붙은 카드의 동작 — 장소에 부착한 카드의 attachedOpen · attachedDiscard 와 같은 이름이라 뒤의 것이 앞의 것을 덮어
+       장소에 붙은 카드(잠긴 문 등)를 눌러도 아무 창이 안 떴다(12-15 부터). 이름을 따로 둔다. */
+    cardAttachedOpen: (data) => openAttachedCard(data.id),
+    cardAttachedDiscard: () => change((next) => rules().detachCard(next, ui.focus.host, ui.focus.attached, false)),
     attachedToHand: () => change((next) => rules().detachCard(next, ui.focus.host, ui.focus.attached, true)),
     handAct: (data) => pressHandAct(Number(data.by), Number(data.id || 0)),
     handActTarget: (data) => runHandAct(ui.pendingAct, data.id),

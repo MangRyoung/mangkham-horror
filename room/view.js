@@ -427,7 +427,7 @@ MKH.tableview = (function () {
     /* 09:31 망령 「교전은 … 작게 토큰 띄울 게 아니라 서로 교전 선으로 묶어줘」: 판 위의 적은 교전 상대와 선으로 잇는다(room/table.js drawEngagements). 판 밖의 적만 얼굴 딱지. */
     const massive = MKH.auto.hasKeyword(enemy.code, '거대');
     const stuck = (enemy.attached || []).length
-      ? `<span class="foeatt" data-do="attachedOpen" data-id="enemy:${escape(enemy.uid)}|0" title="붙은 카드: ${escape(enemy.attached.map((item) => cardOf(item.code).name).join(', '))} — 눌러서 떼기">붙음 ${enemy.attached.length}</span>`
+      ? `<span class="foeatt" data-do="cardAttachedOpen" data-id="enemy:${escape(enemy.uid)}|0" title="붙은 카드: ${escape(enemy.attached.map((item) => cardOf(item.code).name).join(', '))} — 눌러서 떼기">붙음 ${enemy.attached.length}</span>`
       : '';
     const badge =
       `<span class="foehp">${enemy.damage}/${health || '?'}</span>` + tokens + stuck + (engaged && !enemy.at ? faceHtml(engaged, 'tiny') : '');
@@ -1189,7 +1189,7 @@ MKH.tableview = (function () {
   function attachedChipsHtml(item, host) {
     const chips = (item.attached || []).map(
       (attached, index) =>
-        `<button class="attchip" data-do="attachedOpen" data-id="${escape(host)}|${index}" data-code="${escape(attached.code)}" title="붙은 카드 — 눌러서 떼기">${escape(cardOf(attached.code).name)}</button>`,
+        `<button class="attchip" data-do="cardAttachedOpen" data-id="${escape(host)}|${index}" data-code="${escape(attached.code)}" title="붙은 카드 — 눌러서 떼기">${escape(cardOf(attached.code).name)}</button>`,
     );
     return chips.length ? `<div class="attchips">${chips.join('')}</div>` : '';
   }
