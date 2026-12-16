@@ -584,6 +584,10 @@ PLAY_SENTENCES = (
     (re.compile(r'^Draw (\d) cards?\.$'), lambda found: ['카드 뽑기 ' + found.group(1)]),
     (re.compile(r'^Discover (\d) clues? (?:at|in) your location\.$'), lambda found: ['단서 발견 ' + found.group(1)]),
     (re.compile(r'^Fast\.(?: Play only during your turn\.)?$'), lambda found: []),
+    # 12-16 23:39 망령 「요행 같은 게 플레이가 아예 안 될 것 같은데요」: 판정 중에 내는 사건 — 지금 판정의 보정(판정 띠의 합이 따라 바뀐다).
+    # 「언제」 문장은 사람이 본다(내는 때를 탁자가 막지 않는다).
+    (re.compile(r'^Play when you would (?:fail|succeed at) a skill test\.$'), lambda found: []),
+    (re.compile(r'^(?:You get|Get) \+(\d) (?:to your )?skill value for (?:that|this) test\.$'), lambda found: ['판정 보정 +' + found.group(1)]),
 )
 
 

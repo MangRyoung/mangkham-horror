@@ -757,6 +757,14 @@ MKH.table = (function () {
     return finds.map((find) => ['encFindFor', '조우 덱 · 버린 더미에서 찾기 — ' + view().encounterFindLabel(table(), find), { id: find }]);
   }
 
+  /* 파멸을 올리고 내린다 — 올려서 한도에 닿으면 주요사건이 저절로 넘어간다(state.js tellDoomFull, 12-16 23:40). */
+  function doomChange(next, holder, by) {
+    holder.doom = step(holder.doom || 0, by);
+    if (Number(by) > 0) {
+      rules().tellDoomFull(next);
+    }
+  }
+
   function openThread(deckName) {
     const current = table();
     const deck = current[deckName];
@@ -2173,7 +2181,7 @@ MKH.table = (function () {
       });
       offerFlip();
     },
-    agendaDoom: (data) => change((next) => (next.agenda.doom = step(next.agenda.doom, data.by))),
+    agendaDoom: (data) => change((next) => doomChange(next, next.agenda, data.by)),
     nextPhase: () => change(nextPhase),
     encounterDraw: () => {
       change(drawEncounter);
@@ -2290,7 +2298,7 @@ MKH.table = (function () {
     placeClue: (data) => change((next) => (focusPlace(next).clues = step(focusPlace(next).clues, data.by))),
     placeFlood: (data) => change((next) => rules().setFlood(focusPlace(next), (focusPlace(next).flood || 0) + Number(data.by))),
     placeMark: (data) => change((next) => (focusPlace(next).marks = step(focusPlace(next).marks || 0, data.by))),
-    placeDoom: (data) => change((next) => (focusPlace(next).doom = step(focusPlace(next).doom, data.by))),
+    placeDoom: (data) => change((next) => doomChange(next, focusPlace(next), data.by)),
     placeShift: () => {
       const uid = ui.focus.uid;
       pickSlot('옮길 칸을 골라 주세요.', (next, row, col) => Object.assign(rules().placeOf(next, uid), { row, col }) && undefined);
@@ -2331,7 +2339,7 @@ MKH.table = (function () {
     enemyEvade: () => startTest('evade', ui.focus.uid),
     enemyDamage: (data) => change((next) => (focusEnemy(next).damage = step(focusEnemy(next).damage, data.by))),
     enemyClue: (data) => change((next) => (focusEnemy(next).clues = step(focusEnemy(next).clues || 0, data.by))),
-    enemyDoom: (data) => change((next) => (focusEnemy(next).doom = step(focusEnemy(next).doom || 0, data.by))),
+    enemyDoom: (data) => change((next) => doomChange(next, focusEnemy(next), data.by)),
     enemyRandomMove: () => change((next) => rules().moveEnemyRandom(next, focusEnemy(next))),
     boardZoom: (data) => stepZoom(Number(data.by)),
     boardZoomFit: zoomFit,

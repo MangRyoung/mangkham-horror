@@ -1732,7 +1732,13 @@ MKH.tablestate = (function () {
       log(table, seat.name + ': 덱 ' + (effect.count ? '맨 위 ' + effect.count + '장' : '전체') + '을(를) 살펴봐요.'),
     hitEnemy: effectHitEnemy,
     heal: effectHeal,
-    testMod: (table, seat, item, effect) => (table.test.mod += effect.by),
+    testMod: (table, seat, item, effect) => {
+      if (table.test) {
+        table.test.mod += effect.by;
+      } else {
+        log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 열린 판정이 없어 보정 ' + effect.by + ' 은(는) 손으로 해 주세요.');
+      }
+    },
     discover: effectDiscover,
     doom: effectDoom,
     test: effectTest,
@@ -2263,8 +2269,8 @@ MKH.tablestate = (function () {
     return table.agenda.doom + onBoard;
   }
 
-  function doomLimit(table) {
-    return (MKH.data.card(table.agenda.codes[table.agenda.at]) || {}).doom || 0;
+  function doomLimit(table, code = table.agenda.codes[table.agenda.at]) {
+    return (MKH.data.card(code) || {}).doom || 0;
   }
 
   /* 파멸이 주요사건의 한도에 닿았나(한도가 적히지 않은 주요사건은 아니다). */
@@ -2275,8 +2281,27 @@ MKH.tablestate = (function () {
 
   /* 12-09 「회합」 2인 시험: 신화 단계에 파멸이 한도(3)에 닿았는데 아무 말이 없어 그대로 조우 카드를 뽑을 뻔했다 —
      규칙대로 조우 카드보다 먼저 주요사건을 넘기라고 알린다(뒷면 처리는 카드마다 달라 손으로 · 탁자의 주요사건 칸도 빛난다). */
+  /* 12-16 23:40 망령 「주요 사건에 파멸 한계값까지 차면 아예 자동으로 뒷면으로 진행되게 하죠」: 자동 처리가 켜져 있으면 한도에 닿는 순간 주요사건을 넘긴다 —
+     규칙대로 판의 파멸(주요사건 · 장소 · 적)을 모두 치우고, 넘기면 구문 · 뒷면 고르기는 손으로 넘길 때와 같이(advance). 마지막 장은 넘길 곳이 없으니 알림만.
+     자동 처리 기록에 남아 「되돌리기」로 무를 수 있다. 자동 처리를 끄면 전처럼 알림만. */
   function tellDoomFull(table) {
-    if (doomFull(table)) {
+    const agenda = table.agenda;
+    if (doomFull(table) && autoOn(table) && agenda.at < agenda.codes.length - 1) {
+      const code = agenda.codes[agenda.at];
+      const cleared = totalDoom(table);
+      table.places.concat(table.enemies).forEach((item) => (item.doom = 0));
+      advance(table, 'agenda');
+      autoLog(
+        table,
+        '파멸이 「' +
+          nameOf(code) +
+          '」의 한도(' +
+          doomLimit(table, code) +
+          ')에 닿아 주요사건을 넘겼어요(판의 파멸 ' +
+          cleared +
+          ' 치움). 뒷면 글을 처리해 주세요.',
+      );
+    } else if (doomFull(table)) {
       log(
         table,
         '알림 — 파멸이 주요사건 「' +
@@ -3956,6 +3981,7 @@ MKH.tablestate = (function () {
 
   return {
     isFast,
+    tellDoomFull,
     mulligan,
     autoOn,
     failChoiceLeft,
