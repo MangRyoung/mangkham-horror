@@ -4519,6 +4519,15 @@ img.gi {
     overflow-y: auto;
     scrollbar-width: none;
   }
+  /* 12-17 02:13: 판에서 고르는 중의 안내 줄이 모서리 칸 · 판정 칸에 덮이지 않게 — 그동안은 둘을 안내 줄 아래로 내린다. */
+  .rboard.picking .bcorner,
+  .rboard.picking > .rtest {
+    top: 58px;
+  }
+  .rboard .pickhint {
+    position: relative;
+    z-index: 7;
+  }
   .rboard .bcorner .bpanel {
     width: auto;
     max-width: none;
