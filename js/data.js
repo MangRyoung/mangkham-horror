@@ -306,6 +306,33 @@ MKH.data = (function () {
   }
 
   /* 영어 특성의 한국어 이름. 목록에 없으면 받은 글 그대로. */
+  /* 12-17 00:31 「맞춤형 카드 향상기능 없데」: 맞춤형 카드(진홍 열쇠)의 향상 칸 — customization_options(칸마다 xp 개의 □)와 customization_text(칸마다 한 줄).
+     filled = 칸마다 칠한 □ 수(시트의 custom[카드]). 다 칠한 칸이 열린 향상 — 비용 · 체력 · 정신력 바뀜을 더해 준다(시트 · 탁자가 같이 쓴다). */
+  function customState(code, filled = []) {
+    const found = card(code) || {};
+    const lines = String(found.customization_text || '').split('\n');
+    const options = (found.customization_options || []).map((option, index) => ({
+      xp: option.xp || 0,
+      line: lines[index] || '',
+      choice: Boolean(option.choice),
+      open: (filled[index] || 0) >= (option.xp || 0),
+      filled: Math.min(filled[index] || 0, option.xp || 0),
+      option,
+    }));
+    const sum = (key) => options.filter((item) => item.open).reduce((total, item) => total + (item.option[key] || 0), 0);
+    return {
+      options,
+      spent: options.reduce((total, item) => total + item.filled, 0),
+      cost: sum('cost'),
+      health: sum('health'),
+      sanity: sum('sanity'),
+    };
+  }
+
+  function isCustomizable(code) {
+    return Boolean(((card(code) || {}).customization_options || []).length);
+  }
+
   function traitName(english) {
     const entry = traits().find((item) => item.en.toLowerCase() === String(english).toLowerCase());
     return entry ? entry.ko : english;
@@ -335,5 +362,7 @@ MKH.data = (function () {
     deckPool,
     traits,
     traitName,
+    customState,
+    isCustomizable,
   };
 })();

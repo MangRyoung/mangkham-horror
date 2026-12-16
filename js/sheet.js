@@ -384,7 +384,7 @@ MKH.sheet = (function () {
       ' / ' +
       result.need +
       '</b></span><span class="meter"><small>쓴 경험치</small><b>' +
-      result.xp +
+      (result.xp + customSpent(sheet)) +
       ' / ' +
       sheet.xp +
       '</b></span></div><div class="meters">' +
@@ -757,13 +757,56 @@ MKH.sheet = (function () {
     );
   }
 
+  /* ── 맞춤형 카드 향상(12-17 00:31 「맞춤형 카드 향상기능 없데」) ──
+     덱의 맞춤형 카드를 누르면 글 아래에 향상 칸: 칸마다 xp 개의 □ 를 눌러 칠하고(□ 하나 = 경험치 1 — 「쓴 경험치」에 더함), 다 칠한 칸이 열린다.
+     고르는 향상(특성 · 능력 하나 고르기)은 연 뒤에 적는 칸. 적은 값은 시트의 custom[카드] · customNote[카드][칸] — 탁자가 펼 때 받아 간다. */
+  function customSpent(sheet) {
+    return Object.entries(sheet.custom || {})
+      .filter(([code]) => sheet.deck[code])
+      .reduce((sum, [code, filled]) => sum + MKH.data.customState(code, filled).spent, 0);
+  }
+
+  function customPanelHtml(sheet, code) {
+    if (!sheet.deck[code] || !MKH.data.isCustomizable(code)) {
+      return '';
+    }
+    const state = MKH.data.customState(code, (sheet.custom || {})[code]);
+    const notes = (sheet.customNote || {})[code] || {};
+    const rows = state.options.map((item, index) => {
+      const boxes = Array.from(
+        { length: item.xp },
+        (unused, box) =>
+          `<button class="cbox${box < item.filled ? ' on' : ''}" data-custombox="${escape(code)}|${index}|${box + 1}" title="경험치 1">${box < item.filled ? '■' : '□'}</button>`,
+      ).join('');
+      const note =
+        item.choice && item.open
+          ? `<input class="customnote" data-customnote="${escape(code)}|${index}" value="${escape(notes[index] || '')}" placeholder="고른 것 (카드 글대로)">`
+          : '';
+      return `<div class="customrow${item.open ? ' open' : ''}"><span class="cboxes">${boxes}</span><span class="cline">${MKH.text.markup(item.line.replace(/^□+\s*/, ''))}</span>${note}</div>`;
+    });
+    return `<div class="custompanel"><h4>향상 <span class="hint">□ 하나에 경험치 1 · 이 카드에 ${state.spent}</span></h4>${rows.join('')}</div>`;
+  }
+
+  function peekHtml(sheet, code) {
+    return MKH.cardview.render(MKH.data.card(code)) + customPanelHtml(sheet, code);
+  }
+
+  /* □ 를 누르면 그 수까지 칠한다(칠한 마지막 □ 를 다시 누르면 하나 지운다). */
+  function setCustomBox(sheet, key) {
+    const [code, index, box] = key.split('|');
+    sheet.custom = sheet.custom || {};
+    const filled = (sheet.custom[code] || []).slice();
+    filled[Number(index)] = (filled[Number(index)] || 0) === Number(box) ? Number(box) - 1 : Number(box);
+    sheet.custom[code] = filled;
+  }
+
   function sidePaneHtml(sheet) {
     const peek = MKH.data.card(view.peek);
     return (
       '<aside class="sheetside"><div id="sheetStats">' +
       MKH.deckstats.html(sheet.deck) +
       '</div><div id="deckPeek" class="peek">' +
-      (peek && !view.poolOpen ? MKH.cardview.render(peek) : '<p class="hint">덱의 카드를 누르면 여기에서 글로 읽어요.</p>') +
+      (peek && !view.poolOpen ? peekHtml(sheet, view.peek) : '<p class="hint">덱의 카드를 누르면 여기에서 글로 읽어요.</p>') +
       '</div><label class="note"><span>메모</span><textarea id="sheetNotes" rows="4" placeholder="캠페인 기록, 약점, 이야기 자산 …">' +
       escape(sheet.notes) +
       '</textarea></label></aside>'
@@ -1004,6 +1047,12 @@ MKH.sheet = (function () {
       changeQuantity(sheet, data.qty, Number(data.by));
       redrawDeck();
       return;
+    } else if (data.custombox) {
+      setCustomBox(sheet, data.custombox);
+      MKH.store.put('sheets', sheet);
+      MKH.dom.byId('deckPeek').innerHTML = peekHtml(sheet, view.peek);
+      MKH.dom.byId('sheetSummary').innerHTML = summaryHtml(sheet, investigatorOf(sheet));
+      return;
     } else if (data.step) {
       sheet[data.step] = Math.max(0, sheet[data.step] + Number(data.by));
       MKH.store.put('sheets', sheet);
@@ -1018,7 +1067,11 @@ MKH.sheet = (function () {
     } else if (data.code) {
       view.peek = view.peek === data.code ? '' : data.code;
       const peek = MKH.dom.byId(view.poolOpen ? 'sheetPeek' : 'deckPeek');
-      peek.innerHTML = view.peek ? MKH.cardview.render(MKH.data.card(view.peek)) : '<p class="hint">카드를 누르면 여기에서 글로 읽어요.</p>';
+      peek.innerHTML = view.peek
+        ? view.poolOpen
+          ? MKH.cardview.render(MKH.data.card(view.peek))
+          : peekHtml(sheet, view.peek)
+        : '<p class="hint">카드를 누르면 여기에서 글로 읽어요.</p>';
       root()
         .querySelectorAll('.weakpick')
         .forEach((tile) => tile.classList.toggle('on', tile.dataset.weak === view.peek));
@@ -1049,6 +1102,11 @@ MKH.sheet = (function () {
       view.shown = 0;
       MKH.dom.byId('sheetPool').innerHTML = poolHtml(sheet, investigatorOf(sheet));
       MKH.dom.byId('poolSide').innerHTML = poolSideHtml(investigatorOf(sheet));
+    } else if (field.dataset.customnote) {
+      const [code, index] = field.dataset.customnote.split('|');
+      sheet.customNote = sheet.customNote || {};
+      sheet.customNote[code] = Object.assign({}, sheet.customNote[code], { [index]: field.value });
+      MKH.store.put('sheets', sheet);
     } else if (field.dataset.vername) {
       MKH.sheetver.rename(sheet, field.dataset.vername, field.value);
       MKH.store.put('sheets', sheet);

@@ -272,6 +272,9 @@ MKH.tablestate = (function () {
       resources: Math.max(0, START_RESOURCES + startBonus),
       damage: sheet.physical || 0,
       horror: sheet.mental || 0,
+      /* 12-17 00:31 맞춤형 카드 향상(시트의 custom · customNote) — 카드 창에 연 향상을 보이고, 비용 · 체력 · 정신력 바뀜을 탁자가 쓴다. */
+      custom: sheet.custom || {},
+      customNote: sheet.customNote || {},
       clues: 0,
       actions: ACTIONS_PER_TURN,
       at: '',
@@ -1194,7 +1197,7 @@ MKH.tablestate = (function () {
     seat.resources = Math.max(0, seat.resources - pay);
     spendAction(seat, !isFast(card));
     if (card.type_code === 'asset') {
-      seat.play.push(playItem(table, code));
+      seat.play.push(withCustomBonus(seat, playItem(table, code)));
     } else if (card.type_code === 'enemy' || card.type_code === 'treachery') {
       seat.threat.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
     } else {
@@ -2086,7 +2089,21 @@ MKH.tablestate = (function () {
   const SOAK_LIMITS = { damage: 'health', horror: 'sanity' };
 
   function soakLimit(item, kind) {
-    return (MKH.data.card(item.code) || {})[SOAK_LIMITS[kind]] || 0;
+    return ((MKH.data.card(item.code) || {})[SOAK_LIMITS[kind]] || 0) + ((item.bonus || {})[SOAK_LIMITS[kind]] || 0);
+  }
+
+  /* 맞춤형 카드의 연 향상: { cost, health, sanity, options }(시트에서 받은 seat.custom). */
+  function customOf(seat, code) {
+    return MKH.data.customState(code, ((seat && seat.custom) || {})[code]);
+  }
+
+  /* 플레이 영역에 들어올 때 연 향상의 체력 · 정신력(사냥꾼의 갑옷 「견고화」)을 그 카드에 적어 둔다. */
+  function withCustomBonus(seat, item) {
+    const state = customOf(seat, item.code);
+    if (state.health || state.sanity) {
+      item.bonus = { health: state.health, sanity: state.sanity };
+    }
+    return item;
   }
 
   function soakItems(seat) {
@@ -4201,6 +4218,7 @@ MKH.tablestate = (function () {
 
   return {
     isFast,
+    customOf,
     checkObjective,
     canPay,
     payPlace,

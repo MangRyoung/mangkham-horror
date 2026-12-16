@@ -3292,3 +3292,44 @@ button.danger {
     width: 44px;
   }
 }
+
+/* 맞춤형 카드 향상 칸(js/sheet.js customPanelHtml — 12-17 00:31). */
+.custompanel {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #8884);
+  border-radius: 8px;
+}
+.custompanel h4 {
+  margin: 0 0 6px;
+}
+.customrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 4px 0;
+  opacity: 0.75;
+}
+.customrow.open {
+  opacity: 1;
+}
+.customrow .cboxes {
+  display: inline-flex;
+  gap: 2px;
+  flex: none;
+}
+.customrow .cbox {
+  min-width: 26px;
+  padding: 0 4px;
+}
+.customrow .cbox.on {
+  font-weight: 700;
+}
+.customrow .cline {
+  flex: 1;
+  min-width: 180px;
+}
+.customrow .customnote {
+  width: 100%;
+}

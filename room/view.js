@@ -1630,7 +1630,25 @@ MKH.tableview = (function () {
     );
   }
 
+  /* 12-17 00:31 「맞춤형 카드 향상기능 없데」: 맞춤형 카드의 연 향상(세션 노트 시트에서 칠한 것)을 카드 창에 줄로 — 고른 것을 적었으면 같이. */
+  function upgradesHtml(seat, code) {
+    if (!MKH.data.isCustomizable(code)) {
+      return '';
+    }
+    const state = rules().customOf(seat, code);
+    const notes = ((seat && seat.customNote) || {})[code] || {};
+    const open = state.options.map((item, index) => [item, index]).filter(([item]) => item.open);
+    if (!open.length) {
+      return '<p class="hint">맞춤형 카드 — 연 향상이 없어요(세션 노트 시트에서 □ 를 칠해요).</p>';
+    }
+    const lines = open.map(
+      ([item, index]) => `<p>${MKH.text.markup(item.line.replace(/^□+\s*/, ''))}${notes[index] ? ' — <b>' + escape(notes[index]) + '</b>' : ''}</p>`,
+    );
+    return `<div class="upgrades"><small>연 향상</small>${lines.join('')}</div>`;
+  }
+
   return {
+    upgradesHtml,
     encounterFindLabel,
     tokenLabel,
     numberInput,

@@ -1053,7 +1053,8 @@ MKH.table = (function () {
     const current = table();
     const seat = shownSeat(current);
     const card = cardOf(seat.hand[index]);
-    const cost = Number(card.cost) || 0;
+    /* 맞춤형 카드의 연 향상이 비용을 바꾸면(가보 · 맞춤형 개조) 그 값으로. */
+    const cost = Math.max(0, (Number(card.cost) || 0) + rules().customOf(seat, card.code).cost);
     /* 12-15 16:16 망령 「'자원은 그대로 내기' 버튼은 '비용 없이 내기'로」: 자원을 안 쓰고 내는 단추(카드 효과로 비용이 없을 때). */
     const free = [['handPlay', '비용 없이 내기', { by: '0' }]];
     const test = current.test;
@@ -1064,7 +1065,8 @@ MKH.table = (function () {
     openDialog('sheet', {
       title: card.name,
       code: seat.hand[index],
-      stats: card.cost == null ? [] : [['비용', card.cost]],
+      stats: card.cost == null ? [] : [['비용', cost]],
+      body: view().upgradesHtml(seat, card.code),
       note: cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : '',
       primary: handActButtons(card, cost).concat([
         ['handPlay', cost ? '내기 — 자원 ' + cost : '내기', { primary: !MKH.auto.acts(card.code).length, by: String(cost) }],
@@ -1216,6 +1218,7 @@ MKH.table = (function () {
       code: item.code,
       body:
         view().counter('cardToken', item.tokens || 0, '토큰(탄약 · 충전 · 피해)', 0, id) +
+        view().upgradesHtml(shownSeat(table()), item.code) +
         (sealed.length ? `<div class="bar"><small>봉인한 토큰</small>${sealed.join('')}</div>` : ''),
       primary: acts.concat([['cardExhaust', item.exhausted ? '준비시키기' : '소진시키기(사용)', { primary: !acts.length, id }]], buttons),
       /* 영구 카드는 손으로 · 버리기를 안 단다(state.js isPermanent). */
