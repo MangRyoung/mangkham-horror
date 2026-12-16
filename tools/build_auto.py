@@ -1267,6 +1267,37 @@ def attach_lines(card, text):
     return []
 
 
+# 12-17 05:16 팀원 제보(지하 세계의 포식자 주요사건 2a 「모든 적은 +1 전투와 +1 회피」): 판의 카드가 적에게 늘 붙여 주는 수치 → 「적 보정( 여기): …」.
+ENEMY_MOD_ALL = re.compile(r'^Each enemy gets (.+)\.$')
+ENEMY_MOD_HERE = re.compile(r'^Each enemy (?:at|in) (?:the )?(.+?) gets (.+)\.$')
+ENEMY_MOD_PART = re.compile(r'^(?:and )?([+-]\d+) (fight|evade|health)$')
+ENEMY_MOD_WORDS = {'fight': '전투', 'evade': '회피', 'health': '체력'}
+
+
+def enemy_mod_parts(text):
+    parts = []
+    for piece in re.split(r',\s*|\s+and\s+', text):
+        found = ENEMY_MOD_PART.match(piece.strip())
+        if not found:
+            return ''
+        parts.append('%s %s' % (ENEMY_MOD_WORDS[found.group(2)], found.group(1)))
+    return '; '.join(parts)
+
+
+def enemy_mod_lines(card, text):
+    own = (card.get('name_en') or card.get('name') or '').lower()
+    out = []
+    for sentence in re.split(r'(?<=\.)\s+|\n', text):
+        sentence = sentence.strip()
+        whole = ENEMY_MOD_ALL.match(sentence)
+        here = ENEMY_MOD_HERE.match(sentence)
+        if whole and enemy_mod_parts(whole.group(1)):
+            out.append('적 보정: ' + enemy_mod_parts(whole.group(1)))
+        elif here and here.group(1).lower() in ('this location', 'attached location', own) and enemy_mod_parts(here.group(2)):
+            out.append('적 보정 여기: ' + enemy_mod_parts(here.group(2)))
+    return out
+
+
 def lines_from_text(card):
     text = english_text(card)
     out, conditional, by_hand = [], False, False
@@ -1288,6 +1319,7 @@ def lines_from_text(card):
             conditional = conditional or made[1]
             by_hand = by_hand or made[2]
     out += attach_lines(card, text)
+    out += enemy_mod_lines(card, text)
     out += keyword_lines(card, text)
     out += enemy_spawn_lines(card, text)
     out += spawn_by_hand(card, text, out)
@@ -1327,7 +1359,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('적 보정: ', '적 보정 여기: '), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·

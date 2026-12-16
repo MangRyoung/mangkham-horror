@@ -417,9 +417,19 @@ MKH.tableview = (function () {
 
   function enemyHtml(table, enemy) {
     const card = cardOf(enemy.code);
-    const health = rules().enemyHealth(table, card);
+    const health = rules().enemyHealth(table, card, enemy);
     const engaged = table.seats[enemy.engaged];
+    const bonus = rules().enemyBonus(table, enemy);
+    /* 12-17 05:16: 판의 카드가 붙여 주는 적 수치(주요사건 「모든 적은 +1 전투와 +1 회피」 등)는 적 위 딱지로. */
+    const boosted = [
+      ['전투', bonus.fight],
+      ['회피', bonus.evade],
+    ]
+      .filter(([, by]) => by)
+      .map(([label, by]) => label + (by > 0 ? '+' : '') + by)
+      .join(' ');
     const tokens =
+      (boosted ? `<span class="tok boost" title="판의 카드가 붙여 주는 수치">${escape(boosted)}</span>` : '') +
       (enemy.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${enemy.clues}</span>` : '') +
       (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '') +
       ((enemy.swarm || []).length ? `<span class="tok swarm" title="무리 카드 — 하나하나가 같은 수치의 적">무리 ${enemy.swarm.length}</span>` : '') +
@@ -830,7 +840,7 @@ MKH.tableview = (function () {
     const notes = [engaged ? '교전: ' + engaged.name : '교전 없음', enemy.exhausted ? '소진' : ''].filter(Boolean).join(' · ');
     return (
       `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}"><span class="targetart" data-code="${escape(enemy.code)}">${MKH.locmap.sprite(enemy.code)}</span>` +
-      `<b>${escape(card.name)}</b>${meterHtml('피해', enemy.damage, rules().enemyHealth(table, card), 'damage')}<small>${escape(notes)}</small></button>`
+      `<b>${escape(card.name)}</b>${meterHtml('피해', enemy.damage, rules().enemyHealth(table, card, enemy), 'damage')}<small>${escape(notes)}</small></button>`
     );
   }
 
@@ -1012,7 +1022,7 @@ MKH.tableview = (function () {
     const engaged = enemy.engaged === seat.id ? '<small class="testtag">교전 중</small>' : '';
     return (
       `<div class="testtile foe"><span class="testart" data-code="${escape(enemy.code)}">${MKH.locmap.sprite(enemy.code)}</span>` +
-      `<span class="testinfo"><b>${escape(card.name)}</b>${engaged}${meterHtml('피해', enemy.damage || 0, rules().enemyHealth(table, card), 'damage')}` +
+      `<span class="testinfo"><b>${escape(card.name)}</b>${engaged}${meterHtml('피해', enemy.damage || 0, rules().enemyHealth(table, card, enemy), 'damage')}` +
       `${go('fight', 'combat', '전투')}${go('evade', 'agility', '회피')}</span></div>`
     );
   }

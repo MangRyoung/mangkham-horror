@@ -413,6 +413,14 @@ MKH.auto = (function () {
     ],
     [/^행동: ([+-]\d+)$/, 'extraActions', (found) => ({ by: Number(found[1]) }), ['차례마다 행동 수', '행동: +1']],
     /* 12-14 (테스트 플레이): 장소에 부착된 동안 그 장소의 장막값을 올리는 카드(자욱한 안개 · 유물을 찾아라). 조사 난이도에 더한다(room/state.js testDifficulty). */
+    /* 12-17 05:16 팀원 제보 「지하 세계의 포식자 주요 사건 2a 『모든 적은 +1 전투와 +1 회피를 얻습니다』 반영이 안 됩니다」:
+       판에 있는 동안 적에게 늘 붙는 수치. 「여기」면 이 장소(부착 카드는 부착된 장소)의 적만, 아니면 모든 적 — 주요사건 · 주요목적은 지금 장일 때만(room/state.js enemyBonus). */
+    [
+      /^적 보정( 여기)?: (.+)$/,
+      'enemyMod',
+      (found) => Object.assign({ here: Boolean(found[1]) }, enemyModParts(found[2])),
+      ['적에게 늘 붙는 수치', '적 보정: 전투 +1; 회피 +1'],
+    ],
     [/^부착된 장소 장막값: \+(\d+)$/, 'attachShroud', (found) => ({ by: Number(found[1]) }), ['부착된 장소의 장막값', '부착된 장소 장막값: +2']],
     /* 12-09 23:00 망령 「무기/주문 공격」: 카드의 [행동] 능력 — 누르면 비용을 치르고 그 꾸밈대로 조사 · 전투 · 회피 판정을 연다. */
     [
@@ -809,6 +817,43 @@ MKH.auto = (function () {
     ],
     [/^세팅: 주머니에 넣기 (\S+) (\d+)$/, 'step', (found) => ({ op: 'bagAdd', token: found[1], count: Number(found[2]) })],
     [/^세팅: 특성 장소 표시 (\S+) (\d+)$/, 'step', (found) => ({ op: 'markTrait', trait: found[1], count: Number(found[2]) })],
+    /* 12-17 05:16 팀원 제보(지하 세계의 포식자): 「무작위로 조우 세트 4개 중 하나를 골라 조우 덱에 섞기」 — 따로 둔 카드 중 그 세트(조우 세트 번호)의 카드를 모두. */
+    [
+      /^세팅: 따로 둔 세트 중 무작위 하나 조우 덱에 섞기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'asideSetIntoDeck', sets: found[1].split('|') }),
+      ['따로 둔 조우 세트 중 무작위 하나를 조우 덱에', '세팅: 따로 둔 세트 중 무작위 하나 조우 덱에 섞기 agents_of_yog|agents_of_shub'],
+    ],
+    /* 「~ 적이 나올 때까지 조우 덱 맨 위를 버리고 그 적을 X 에 출현(대표 조사자가 뽑음)」 — 찾는 것 = 영어 특성 · 「적」, 「3인이상 m」이면 그때 m마리, 「파멸 n」이면 그 적에 파멸. */
+    [
+      /^세팅: 조우 덱 버려 적 찾기 (\S+) (\d+)(?: 3인이상 (\d+))? @ (\S+)(?: 파멸 (\d+))?$/,
+      'step',
+      (found) => ({
+        op: 'digEnemy',
+        find: found[1],
+        count: Number(found[2]),
+        many: found[3] ? Number(found[3]) : Number(found[2]),
+        where: found[4],
+        doom: Number(found[5] || 0),
+      }),
+      ['적이 나올 때까지 조우 덱 버리기', '세팅: 조우 덱 버려 적 찾기 Monster 1 @ <장소|대표> 파멸 1'],
+    ],
+    /* 따로 둔 장소를 이어진(연결 기호) 장소 옆 빈 칸에 — 이미 판에 있으면 그대로(「플레이 중이 아니면 따로 둔 의식 장소를 놓는다」). */
+    [
+      /^세팅: 장소 이어 놓기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'placeLinked', code: found[1] }),
+      ['따로 둔 장소를 이어진 곳 옆에', '세팅: 장소 이어 놓기 <장소>'],
+    ],
+    [/^세팅: 더미 (\S+)에 더하기 (\S+)$/, 'step', (found) => ({ op: 'pileAdd', name: found[1], codes: found[2].split('|') })],
+    [/^세팅: 더미 (\S+) 적 모두 출현 @ (\S+)$/, 'step', (found) => ({ op: 'pileSpawn', name: found[1], code: found[2] })],
+    /* 12-17 05:30 팀원 제보 · 05:40 망령 「특정 특성 범위의 약점을 무작위로 찾아서 플레이어 손에 집어넣는 (+ 이후 아예 시트에 있는 덱에 쳐넣는) 기능」. */
+    [
+      /^세팅: 약점 찾기 (\S+) (손|덱) (모두|대표)$/,
+      'step',
+      (found) => ({ op: 'weakness', trait: found[1], to: found[2] === '손' ? 'hand' : 'deck', who: found[3] }),
+      ['무작위 기본 약점 넣기', '세팅: 약점 찾기 Madness 손 대표'],
+    ],
     [/^세팅: 빼기 무작위 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropAside', count: Number(found[1]), codes: found[2].split('|') })],
     [/^알림: (.+)$/, 'step', (found) => ({ op: 'notice', text: found[1] }), ['알림 글', '알림: 조사자는 모두 서재에서 시작해요']],
     [
@@ -881,6 +926,7 @@ MKH.auto = (function () {
     'choiceStat',
     'extraActions',
     'attachShroud',
+    'enemyMod',
     'act',
     'reveal',
     'revealChoice',
@@ -1175,6 +1221,25 @@ MKH.auto = (function () {
   }
 
   /* 장소에 부착된 동안 그 장소에 더하는 장막값(구문 「부착된 장소 장막값: +N」). */
+  /* 「전투 +1; 회피 +1; 체력 +1」 → { fight, evade, health }. 못 읽는 조각이 있으면 빈 것(줄 전체를 모르는 구문으로). */
+  const ENEMY_MOD_KEYS = { 전투: 'fight', 회피: 'evade', 체력: 'health' };
+
+  function enemyModParts(text) {
+    const parts = { fight: 0, evade: 0, health: 0 };
+    const read = text.split('; ').every((part) => {
+      const found = /^(전투|회피|체력) ([+-]\d+)$/.exec(part);
+      if (found) {
+        parts[ENEMY_MOD_KEYS[found[1]]] += Number(found[2]);
+      }
+      return Boolean(found);
+    });
+    return read ? parts : { fight: 0, evade: 0, health: 0, bad: true };
+  }
+
+  function enemyMods(code) {
+    return effects('cards', code, 'enemyMod').filter((line) => !line.bad);
+  }
+
   function attachShroud(code) {
     return effects('cards', code, 'attachShroud').reduce((sum, line) => sum + line.by, 0);
   }
@@ -1396,11 +1461,17 @@ MKH.auto = (function () {
   /* 12-13 망령 「남은 일 해」(엑셀시어 주요목적 84004 뒷면 「단서 자산이 플레이 중이면 …」): 일 앞의 「[플레이 중 <카드>|<카드>] 」는 조건 —
      조사자 누구든 그 카드를 플레이 영역에 두고 있을 때만 한다(실행은 room/state.js stepApplies). */
   const IN_PLAY_GUARD = /^\[플레이 중 (\S+)\] (.+)$/;
+  /* 12-17 05:16 지하 세계의 포식자 주요사건 3 「주요목적 1이면 … / 2나 3이면 …」: 「[주요목적 1|2] 」는 지금 주요목적이 그 장일 때만(1부터). */
+  const ACT_GUARD = /^\[주요목적 ([\d|]+)\] (.+)$/;
 
   function sceneStep(text) {
     const guarded = text.match(IN_PLAY_GUARD);
-    const body = guarded ? guarded[2] : text;
+    const atAct = text.match(ACT_GUARD);
+    const body = guarded ? guarded[2] : atAct ? atAct[2] : text;
     const step = parsePlain(WHOLE_STEP_HEADS.some((head) => body.startsWith(head)) ? body : '세팅: ' + body);
+    if (atAct) {
+      return Object.assign(step, { line: text, actAt: atAct[1].split('|').map(Number) });
+    }
     return guarded ? Object.assign(step, { line: text, inPlay: guarded[1].split('|') }) : step;
   }
 
@@ -1449,6 +1520,7 @@ MKH.auto = (function () {
     onReveal,
     onFlip,
     statBonus,
+    enemyMods,
     choiceStats,
     startAttach,
     attachedPlay,

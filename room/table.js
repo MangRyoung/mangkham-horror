@@ -977,16 +977,18 @@ MKH.table = (function () {
     const current = table();
     const enemy = current.enemies.find((item) => item.uid === uid);
     const card = cardOf(enemy.code);
-    const health = rules().enemyHealth(current, card);
+    const health = rules().enemyHealth(current, card, enemy);
     const dead = Boolean(health) && enemy.damage >= health;
+    const bonus = rules().enemyBonus(current, enemy);
+    const withBonus = (base, by) => (base == null ? '—' : by ? base + by + ' (' + base + (by > 0 ? '+' : '') + by + ')' : base);
     ui.focus = { reopen: () => openEnemy(uid), uid };
     openDialog('sheet', {
       title: card.name,
       code: enemy.code,
       stats: [
-        ['전투', card.enemy_fight == null ? '—' : card.enemy_fight],
+        ['전투', withBonus(card.enemy_fight, bonus.fight)],
         ['체력', health || '—'],
-        ['회피', card.enemy_evade == null ? '—' : card.enemy_evade],
+        ['회피', withBonus(card.enemy_evade, bonus.evade)],
         ['공격', '피해 ' + (card.enemy_damage || 0) + ' · 공포 ' + (card.enemy_horror || 0)],
       ],
       body:
@@ -1656,6 +1658,29 @@ MKH.table = (function () {
     dialogs().close();
   }
 
+  /* 12-17 05:40 망령 「특정 특성 범위의 약점을 무작위로 찾아서 플레이어 손에 집어넣는 (+ 이후 아예 시트에 있는 덱에 쳐넣는) 기능」:
+     덱 메뉴 → 특성 → 손 · 덱. 기본 약점에 많은 특성만 표 WEAKNESS_TRAITS 로(영어 — 카드 자료의 특성과 맞춘다). */
+  const WEAKNESS_TRAITS = [
+    ['Madness', '정신 이상'],
+    ['Injury', '부상'],
+    ['Flaw', '결점'],
+    ['Pact', '계약'],
+    ['Curse', '저주'],
+    ['Monster', '괴물'],
+    ['Humanoid', '인간형'],
+    ['Omen', '징조'],
+  ];
+
+  function chooseWeaknessTrait() {
+    const known = new Map(MKH.data.traits().map((entry) => [entry.en, entry.ko]));
+    choose(
+      '어떤 특성의 기본 약점을 넣을까요?',
+      'weakTrait',
+      WEAKNESS_TRAITS.map(([en, ko]) => [en, (known.get(en) || ko) + ' (' + en + ')']).concat([[rules().ANY_TRAIT, '아무 기본 약점']]),
+      '조건이 붙은 약점(여럿이서만 등)과 이미 가진 약점은 빼고 무작위로 하나 — 넣은 약점은 끝내기 창의 「얻은 카드」에 들어가요.',
+    );
+  }
+
   function choose(title, action, items, note) {
     openDialog('choose', { title, action, items, note });
   }
@@ -1782,7 +1807,51 @@ MKH.table = (function () {
 
   /* 12-17 02:39 망령 「라운드 시작시에 강제로 가설 고르게 창 띄우기」: 아직 안 고른 고르기 창(state.js buttonAsks)이 있으면 그 카드 주인의 화면에 한 번 띄운다.
      그 창을 만든 조작을 한 화면에도(주인이 자리에 없을 때 — ui.askFresh). 닫으면 판 위 띠 「고를 것이 있어요」에서 다시 연다. */
+  /* 12-17 05:09 ~ 05:38 (팀원 제보 · 망령): 주요사건 · 주요목적을 넘기면(손으로든 파멸이 차서 저절로든) 모두의 화면에 넘긴 카드의 뒷면 창을 한 번 —
+     자동화한 일은 기록에, 못 한 일은 이 창의 글대로 손으로. 다른 창이 열려 있으면 그 창을 닫을 때(dialogClose → offerAsk). 본 것은 이 브라우저에 적어 둔다. */
+  const FLIP_SEEN_KEY = 'mkh.room.flipSeen';
+
+  function offerFlipShow(current) {
+    const shown = current.flipShow;
+    if (!shown || dialogs().isOpen() || localStorage.getItem(FLIP_SEEN_KEY) === shown.stamp) {
+      return false;
+    }
+    localStorage.setItem(FLIP_SEEN_KEY, shown.stamp);
+    openFlipShow();
+    return true;
+  }
+
+  function openFlipShow() {
+    const current = table();
+    const shown = current.flipShow;
+    if (!shown) {
+      return;
+    }
+    const agenda = shown.deck === 'agenda';
+    const deck = current[shown.deck];
+    const now = deck.done ? '' : deck.codes[deck.at];
+    const card = cardOf(shown.code);
+    const choosing = current.flipChoice === shown.code;
+    ui.focus = { reopen: openFlipShow };
+    openDialog('sheet', {
+      title: (agenda ? '주요사건' : '주요목적') + '을 넘겼어요 — 「' + card.name + '」 뒷면' + (card.back_name ? ' 「' + card.back_name + '」' : ''),
+      code: shown.code,
+      textSide: 'back',
+      art: `<div class="tcard sideways" data-wide="1" data-code="${MKH.text.escape(shown.code)}">${MKH.locmap.sprite(shown.code, { back: true, big: true })}</div>`,
+      note:
+        '탁자가 한 일은 기록 · 「자동 처리」 띠에 있어요. 글이 한국어 자료에 없으면 그림에서 읽어 주세요 — 자동으로 못 한 일은 뒷면 글대로 손으로 해요.' +
+        (now ? ' 새 ' + (agenda ? '주요사건' : '주요목적') + ': 「' + cardOf(now).name + '」.' : ''),
+      primary: (choosing ? [['flipOpen', '뒷면에서 고르기', { id: shown.code, primary: true }]] : []).concat(
+        now ? [['threadOpen', '새 ' + (agenda ? '주요사건' : '주요목적') + ' 보기', { id: shown.deck }]] : [],
+      ),
+      secondary: [['zoomBack', '뒷면 크게 보기', { id: shown.code }]],
+    });
+  }
+
   function offerAsk(current) {
+    if (offerFlipShow(current)) {
+      return;
+    }
     const mine = host().seatId();
     const ask = rules()
       .buttonAsks(current)
@@ -1949,7 +2018,8 @@ MKH.table = (function () {
       .seatList(table())
       .forEach((seat) => {
         const [physical, mental] = DEFEAT_TRAUMA[seat.defeated] || [0, 0];
-        seats[seat.id] = { xp, physical, mental };
+        /* 12-17 05:40: 게임 중에 받은 기본 약점(seat.gained)은 정산 칸의 얻은 카드로 — 시트의 「정산 넣기」가 덱에 넣는다. */
+        seats[seat.id] = { xp, physical, mental, cards: (seat.gained || []).slice() };
       });
     return seats;
   }
@@ -2765,9 +2835,15 @@ MKH.table = (function () {
         ['discard', '버린 더미 보기 · 찾기'],
         ['shuffle', '덱 섞기'],
         ['shuffleAll', '버린 더미까지 넣어 섞기'],
+        ['top1', '맨 위 1장 버리기'],
+        ['top2', '맨 위 2장 버리기'],
+        ['top3', '맨 위 3장 버리기'],
       ]),
     encounterDo: (data) => {
-      if (data.id === 'search' || data.id === 'discard' || data.id === 'both') {
+      const top = /^top(\d)$/.exec(data.id);
+      if (top) {
+        change((next) => rules().discardEncounterTop(next, Number(top[1])));
+      } else if (data.id === 'search' || data.id === 'discard' || data.id === 'both') {
         openEncounterSearch(data.id === 'search' ? 'deck' : data.id);
       } else {
         change((next) => rules().shuffleEncounter(next, data.id === 'shuffleAll'));
@@ -3088,10 +3164,13 @@ MKH.table = (function () {
         ['look', '덱 살펴보기(찾기 효과)'],
         ['shuffle', '덱 섞기'],
         ['shuffleAll', '버린 더미까지 넣어 섞기'],
+        ['weakness', '무작위 기본 약점 넣기 (특성 골라 — 끝낼 때 시트 덱에도)'],
       ]),
     deckDo: (data) => {
       const seat = shownSeat(table());
-      if (data.id === 'look' && canSeeHand(seat)) {
+      if (data.id === 'weakness') {
+        chooseWeaknessTrait();
+      } else if (data.id === 'look' && canSeeHand(seat)) {
         choose(
           '덱 맨 위에서 몇 장을 볼까요?',
           'deckLook',
@@ -3120,6 +3199,17 @@ MKH.table = (function () {
       );
     },
     deckTake: (data) => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'deck', Number(data.id))),
+    weakTrait: (data) => {
+      ui.weakTrait = data.id;
+      choose('약점을 어디에 넣을까요?', 'weakTo', [
+        ['hand', '손에'],
+        ['deck', '덱에 섞기'],
+      ]);
+    },
+    weakTo: (data) => {
+      dialogs().close();
+      changeSeat((seat, next) => rules().giveWeakness(next, seat, ui.weakTrait, data.id));
+    },
     discardMenu: () => {
       const seat = shownSeat(table());
       /* 12-15 15:58 망령 「버린 카드 더미 전체를 한 번에 덱에 넣고 섞기」: 창 아래 단추로도(덱 메뉴에도 같은 일). */

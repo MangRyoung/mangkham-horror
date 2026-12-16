@@ -284,6 +284,57 @@ MKH.tablestate = (function () {
     return pool.length ? shuffle(pool)[0].code : RANDOM_WEAKNESS;
   }
 
+  /* 12-17 05:30 팀원 제보 「보유게임에서 정신 이상 약점을 찾아서 손에 드는 효과」 · 05:40 망령 「특정 특성 범위의 약점을 무작위로 찾아서
+     플레이어 손에 집어넣는 (+ 이후 아예 시트에 있는 덱에 쳐넣는) 기능」: 그 특성(영어 — 「아무거나」면 아무것)의 기본 약점 하나를 무작위로 손 · 덱에.
+     받은 약점은 seat.gained 에 적어 끝내기 창이 그 조사자의 정산 칸 「얻은 카드」에 넣는다(시트의 「정산 넣기」가 덱에 넣는다). */
+  const ANY_TRAIT = '아무거나';
+
+  function weaknessPool(seat, trait) {
+    const owned = new Set(
+      seat.deck.concat(
+        seat.hand,
+        seat.discard || [],
+        (seat.play || []).map((item) => item.code),
+        seat.gained || [],
+      ),
+    );
+    return MKH.data
+      .deckPool()
+      .filter(
+        (card) =>
+          card.subtype_code === 'basicweakness' &&
+          card.code !== RANDOM_WEAKNESS &&
+          !card.restrictions &&
+          !owned.has(card.code) &&
+          (trait === ANY_TRAIT || hasTraitCode(card.code, trait)),
+      );
+  }
+
+  function giveWeakness(table, seat, trait, to) {
+    const pool = weaknessPool(seat, trait);
+    if (!pool.length) {
+      log(table, '알림 — ' + seat.name + '에게 줄 기본 약점(' + trait + ')을 찾지 못했어요.');
+      return '';
+    }
+    const code = shuffle(pool)[0].code;
+    if (to === 'deck') {
+      seat.deck = shuffle(seat.deck.concat(code));
+    } else {
+      seat.hand.push(code);
+    }
+    seat.gained = (seat.gained || []).concat(code);
+    log(
+      table,
+      seat.name +
+        ': 무작위 기본 약점 「' +
+        nameOf(code) +
+        '」을(를) ' +
+        (to === 'deck' ? '덱에 섞었어요' : '손에 넣었어요') +
+        ' — 끝낼 때 시트 덱에도 넣어요.',
+    );
+    return code;
+  }
+
   function withWeaknesses(table, sheet, codes) {
     return codes.map((code) => {
       if (code !== RANDOM_WEAKNESS) {
@@ -1202,6 +1253,114 @@ MKH.tablestate = (function () {
     table.enc.deck = shuffle(table.enc.deck.concat(taken));
   }
 
+  /* 12-17 05:16 팀원 제보 「지하 세계의 포식자를 시작할 때 무작위로 조우 세트 4개 중 하나를 골라서 조우 덱에 섞어넣는 과정이 생략」:
+     따로 둔 카드 가운데 적힌 세트들 중 무작위 하나의 카드를 모두 조우 덱에 섞는다. 나머지 세트는 따로 둔 채로. */
+  function stepAsideSetIntoDeck(table, step) {
+    const setOf = (code) => (MKH.data.card(code) || {}).encounter_code;
+    const present = step.sets.filter((set) => table.aside.some((code) => setOf(code) === set));
+    const chosen = shuffle(present.slice())[0];
+    if (!chosen) {
+      log(table, '알림 — 따로 둔 카드에 섞을 조우 세트(' + step.sets.join(' · ') + ')가 없어요. 손으로 골라 조우 덱에 섞어 주세요.');
+      return;
+    }
+    const taken = table.aside.filter((code) => setOf(code) === chosen);
+    table.aside = table.aside.filter((code) => setOf(code) !== chosen);
+    table.enc.deck = shuffle(table.enc.deck.concat(taken));
+    const name = ((MKH.data.state.meta || {}).encounters || {})[chosen];
+    log(table, '무작위로 고른 조우 세트 「' + ((name && name.name) || chosen) + '」 ' + taken.length + '장을 조우 덱에 섞었어요.');
+  }
+
+  /* 「~ 적이 나올 때까지 조우 덱 맨 위를 버린다. 그 적을 X 에 출현(대표 조사자가 뽑는다)」(아컴의 숲 · 구울이 나타나다 · 어둠 속으로 뒷면).
+     찾는 것은 영어 특성이나 「적」. where = 장소 번호면 거기에, 「대표」면 대표 조사자가 뽑은 것처럼(출현 글대로). 덱이 바닥나면 알림. */
+  function stepDigEnemy(table, step) {
+    const want = table.order.length >= 3 ? step.many : step.count;
+    const fits = (code) => (MKH.data.card(code) || {}).type_code === 'enemy' && (step.find === '적' || hasTraitCode(code, step.find));
+    const found = [];
+    const thrown = [];
+    while (found.length < want && table.enc.deck.length) {
+      const top = table.enc.deck.shift();
+      (fits(top) ? found : thrown).push(top);
+    }
+    table.enc.discard.push(...thrown);
+    const tossed = thrown.length ? '조우 덱에서 ' + thrown.map((code) => '「' + nameOf(code) + '」').join(' · ') + '을(를) 버렸어요' : '';
+    if (tossed) {
+      log(table, tossed + '.');
+    }
+    found.forEach((code) => digSpawn(table, code, step));
+    if (found.length < want) {
+      log(table, '알림 — 조우 덱이 바닥나 찾는 적(' + step.find + ')이 모자라요. 카드 글대로 손으로 해 주세요.');
+    }
+  }
+
+  function digSpawn(table, code, step) {
+    const lead = table.seats[table.order[0]];
+    if (step.where === '대표') {
+      const enemy = drawnEnemy(table, code, lead);
+      enemy.doom = (enemy.doom || 0) + step.doom;
+      table.enemies.push(enemy);
+      log(table, (lead ? lead.name + '이(가) ' : '') + '「' + nameOf(code) + '」을(를) 뽑았어요.');
+      return;
+    }
+    const place = placesWith(table, [step.where])[0];
+    const here = place && seatList(table).find((seat) => seat.at === place.uid);
+    const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => MKH.auto.hasKeyword(code, word));
+    table.enemies.push({
+      uid: nextUid(table),
+      code,
+      damage: 0,
+      exhausted: false,
+      at: place ? place.uid : lead ? lead.at : '',
+      engaged: here && !skip ? here.id : '',
+      doom: step.doom,
+    });
+    log(
+      table,
+      '「' +
+        nameOf(code) +
+        '」이(가) ' +
+        (place ? '「' + nameOf(place.code) + '」에 ' : '') +
+        '출현했어요' +
+        (step.doom ? ' — 파멸 ' + step.doom : '') +
+        '.',
+    );
+  }
+
+  /* 따로 둔 장소를 연결 기호로 이어진 장소 옆 빈 칸에 놓는다(이어진 곳을 모르면 빈 칸이 있는 첫 장소 옆). 이미 판에 있으면 그대로. */
+  function stepPlaceLinked(table, step) {
+    if (placesWith(table, [step.code]).length) {
+      return;
+    }
+    takeAside(table, step.code) || takeFromPiles(table, step.code);
+    const roomy = (place) => cellsNear(table, place).length > 0;
+    const near = table.places.find((place) => linkedPlaces(place.code, step.code) && roomy(place)) || table.places.find(roomy);
+    const [row, col] = near ? cellsNear(table, near)[0] : [0, Math.max(-1, ...table.places.map((place) => place.col)) + 1];
+    table.places.push(newPlace(table, step.code, row, col));
+    log(table, '장소 「' + nameOf(step.code) + '」을(를) ' + (near ? '「' + nameOf(near.code) + '」 옆에' : '판에') + ' 놓았어요.');
+  }
+
+  /* 더미에 더하기: 따로 둔 카드에서 꺼내 그 더미에(「도망친 추종자」처럼 준비 질문의 답으로 모아 두는 더미). */
+  function stepPileAdd(table, step) {
+    const pile = pileOf(table, step.name);
+    /* 앞뒤가 한 카드인 것(가면 쓴 사냥꾼 01121b — 따로 둔 카드에는 01121a 로)도 그 짝을 꺼낸다. */
+    const twin = (code) => code.replace(/b$/, 'a');
+    step.codes.filter((code) => takeAside(table, code) || takeAside(table, twin(code))).forEach((code) => pile.push(code));
+  }
+
+  /* 더미의 적을 모두 그 장소에 출현시킨다(적이 아닌 카드는 더미에 남긴다). */
+  function stepPileSpawn(table, step) {
+    const pile = pileOf(table, step.name);
+    const enemies = pile.filter((code) => (MKH.data.card(code) || {}).type_code === 'enemy');
+    enemies.forEach((code) => {
+      pile.splice(pile.indexOf(code), 1);
+      digSpawn(table, code, { where: step.code, doom: 0 });
+    });
+  }
+
+  function stepWeakness(table, step) {
+    const seats = step.who === '모두' ? seatList(table) : [table.seats[table.order[0]]].filter(Boolean);
+    seats.forEach((seat) => giveWeakness(table, seat, step.trait, step.to));
+  }
+
   /* 주머니 최소: 주머니에 그 토큰이 n개가 되도록 모자란 만큼 넣는다. */
   function stepBagAtLeast(table, step) {
     const have = table.bag.filter((token) => token === step.token).length;
@@ -1384,6 +1543,12 @@ MKH.tablestate = (function () {
     bagAdd: stepBagAdd,
     markTrait: stepMarkTrait,
     pileLinked: stepPileLinked,
+    asideSetIntoDeck: stepAsideSetIntoDeck,
+    digEnemy: stepDigEnemy,
+    placeLinked: stepPlaceLinked,
+    pileAdd: stepPileAdd,
+    pileSpawn: stepPileSpawn,
+    weakness: stepWeakness,
   };
 
   /* 장소 밑에 둔 카드를 꺼낸다: 따로 둔 카드로 보내고 무엇인지 알린다. */
@@ -4068,6 +4233,9 @@ MKH.tablestate = (function () {
 
   /* 12-13 망령 「남은 일 해」(엑셀시어 84004 뒷면): 「[플레이 중 <카드>] 」가 붙은 일은 조사자 누군가의 플레이 영역에 그 카드가 있을 때만 한다. */
   function stepApplies(table, step) {
+    if (step.actAt && !step.actAt.includes(table.act.at + 1)) {
+      return false;
+    }
     return !step.inPlay || seatList(table).some((seat) => seat.play.some((item) => step.inPlay.includes(item.code)));
   }
 
@@ -4134,15 +4302,44 @@ MKH.tablestate = (function () {
     words.forEach((word) => autoLog(table, seat.name + ': 「' + nameOf(place.code) + '」에 들어온 뒤 — ' + word));
   }
 
-  function enemyHealth(table, card) {
+  function enemyHealth(table, card, enemy) {
     const players = Math.max(1, table.order.length);
-    return (card.health || 0) * (card.health_per_investigator ? players : 1) + MKH.auto.perInvestigator(card.code, 'healthPer', players);
+    const bonus = enemy ? enemyBonus(table, enemy).health : 0;
+    return (card.health || 0) * (card.health_per_investigator ? players : 1) + MKH.auto.perInvestigator(card.code, 'healthPer', players) + bonus;
+  }
+
+  /* 12-17 05:16 팀원 제보(지하 세계의 포식자 주요사건 2a 「모든 적은 +1 전투와 +1 회피」): 판의 카드가 적에게 늘 붙여 주는 수치(구문 「적 보정( 여기): …」).
+     주요사건 · 주요목적은 지금 장(뒤집지 않은 것), 장소는 공개한 것(「여기」 = 그 장소의 적), 장소에 부착된 카드는 부착된 장소의 적, 위협 영역 카드는 모든 적. */
+  function enemyBonus(table, enemy) {
+    const sum = { fight: 0, evade: 0, health: 0 };
+    const add = (code, at) =>
+      MKH.auto.enemyMods(code).forEach((mod) => {
+        if (!mod.here || at === enemy.at) {
+          sum.fight += mod.fight;
+          sum.evade += mod.evade;
+          sum.health += mod.health;
+        }
+      });
+    ['agenda', 'act'].forEach((name) => {
+      const deck = table[name];
+      if (deck && deck.codes && !deck.done) {
+        add(deck.codes[deck.at], '');
+      }
+    });
+    table.places.forEach((place) => {
+      if (place.revealed) {
+        add(place.code, place.uid);
+      }
+      (place.attach || []).forEach((item) => add(item.code || item, place.uid));
+    });
+    seatList(table).forEach((seat) => (seat.threat || []).forEach((item) => add(item.code || item, '')));
+    return sum;
   }
 
   /* 12-09 「회합」을 끝까지 돌려 보니 피해가 체력에 닿아도 「쓰러뜨림」을 따로 눌러야 했다 — 판정으로 넣은 피해가 체력을 채우면 바로 쓰러뜨린다.
      체력이 적히지 않은 적(0)과 손으로 고친 피해는 그대로 둔다(손으로 「쓰러뜨림」). */
   function defeatIfDead(table, enemy) {
-    const health = enemyHealth(table, MKH.data.card(enemy.code) || {});
+    const health = enemyHealth(table, MKH.data.card(enemy.code) || {}, enemy);
     if (health > 0 && enemy.damage >= health && !swarmTakes(table, enemy, health)) {
       defeatEnemy(table, enemy.uid);
     }
@@ -4307,6 +4504,17 @@ MKH.tablestate = (function () {
     return pay;
   }
 
+  /* 12-17 05:16 팀원 제보 「조우 덱에 맨 위 카드 버리는 기능도 하나 넣죠?」: 조우 덱 맨 위 n장을 버린 더미로(무엇을 버렸는지 기록에). */
+  function discardEncounterTop(table, count) {
+    const thrown = table.enc.deck.splice(0, count);
+    table.enc.discard.push(...thrown);
+    return moveLog(
+      table,
+      thrown.length ? '조우 덱 맨 위 ' + thrown.map((code) => '「' + nameOf(code) + '」').join(' · ') + '을(를) 버렸어요.' : '조우 덱이 비었어요.',
+      thrown[0] || '',
+    );
+  }
+
   /* 잘못 넘긴 장을 되돌린다(앞 장으로). 파멸 · 낸 단서는 0 에서 다시 — 손으로 맞춘다. */
   function retreat(table, deckName) {
     const deck = table[deckName];
@@ -4338,6 +4546,7 @@ MKH.tablestate = (function () {
           nameOf(code) +
           '」을(를) 뒤집었어요. 뒷면대로 처리하고 「시나리오 끝내기」로 결말을 적어 주세요.',
       );
+      markFlipShow(table, code, deckName);
       enterBack(table, code);
       flipEffects(table, code);
       askFlip(table, code);
@@ -4351,10 +4560,17 @@ MKH.tablestate = (function () {
       deck.clues = 0;
       deck.res = 0;
       log(table, (deckName === 'agenda' ? '주요사건' : '주요목적') + '이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요.');
+      markFlipShow(table, deck.codes[deck.at - 1], deckName);
       enterBack(table, deck.codes[deck.at - 1]);
       flipEffects(table, deck.codes[deck.at - 1]);
       askFlip(table, deck.codes[deck.at - 1]);
     }
+  }
+
+  /* 12-17 05:09 · 05:16 팀원 제보 「주요 사건이 넘어갈 때 강제로 주요 사건 문구를 띄우는 과정이 있어야」 · 「지 맘대로 넘겨버리니까 진행했을 때 뭐인지 알 방법이 없어서」
+     · 05:38 망령 「자동화가 안 되면 수동으로 처리할 수 있게라도 뒷면 문구 창으로 띄워줘야」: 넘긴 카드를 적어 두면 모두의 화면이 그 뒷면 창을 한 번 연다(room/table.js offerFlipShow). */
+  function markFlipShow(table, code, deckName) {
+    table.flipShow = { code, deck: deckName, stamp: Date.now() + ':' + Math.random().toString(36).slice(2, 6) };
   }
 
   /* ── 뒷면이 다른 카드인 주요사건 · 주요목적(12-17 01:11 망령 「한밤의 가면에 매우 중대한 찐빠 — 주요사건 뒷면이 적 카드인 경우는 감우가 전혀 인식을 못 했어요 …
@@ -4623,7 +4839,7 @@ MKH.tablestate = (function () {
       return PLAIN_DIFFICULTY;
     }
     const card = MKH.data.card(enemy.code) || {};
-    return (kind === 'fight' ? card.enemy_fight : card.enemy_evade) || 0;
+    return ((kind === 'fight' ? card.enemy_fight : card.enemy_evade) || 0) + enemyBonus(table, enemy)[kind];
   }
 
   function startTest(table, seat, kind, targetUid) {
@@ -5467,6 +5683,10 @@ MKH.tablestate = (function () {
     moveEnemyTo,
     moveSeat,
     enemyHealth,
+    enemyBonus,
+    giveWeakness,
+    discardEncounterTop,
+    ANY_TRAIT,
     defeatEnemy,
     attachCandidates,
     playAttached,
