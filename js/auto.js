@@ -105,6 +105,8 @@ MKH.auto = (function () {
     [/^주요사건에 붙이기$/, 'toThreat', () => ({ agenda: true })],
     [/^자원 모두 버리기$/, 'dropResources', () => ({})],
     [/^자산 모두 소진$/, 'exhaustAssets', () => ({})],
+    /* 12-16 23:51 교활한 움직임 · 유인: 판정 없이 회피(같은 장소의 적 — 「1」은 엘리트가 아닌 적이 하나일 때만, 여럿이면 알림). */
+    [/^회피 자동 (모두|1)$/, 'autoEvade', (found) => ({ all: found[1] === '모두' }), ['같은 장소의 적을 판정 없이 회피', '회피 자동 모두']],
     [/^피해 (\d)마다 공포 1$/, 'horrorPerDamage', (found) => ({ per: Number(found[1]) })],
     /* 12-14 망령 「계속 할거 해」: 「주요사건 덱 옆에 놓는다」 재앙(시끄러운 군중 · 어둠 속 속삭임 등 20장) — 탁자의 주요사건 옆 자리(table.agendaSide)로. */
     [/^주요사건 옆에$/, 'toAgendaSide', () => ({}), ['이 카드를 주요사건 옆에', '주요사건 옆에']],
@@ -150,6 +152,10 @@ MKH.auto = (function () {
     [/^능력 더하기 (의지|지식|힘|민첩)$/, (found) => ({ addSkill: SKILL_KEYS[found[1]] })],
     [/^추가 (?:피해|단서) \+(\d+)$/, (found) => ({ extra: Number(found[1]) })],
     [/^기호면 (피해|공포) \+(\d+)$/, (found) => ({ onSymbol: { take: TAKE_KEYS[found[1]], count: Number(found[2]) } })],
+    /* 12-16 23:51 망령 「이런건 구현 못해?」(판정 단추가 없던 23장): [fast] 판정 능력(행동을 안 씀) · 자동 성공(맞대결 · 원 투 펀치) · 난이도가 카드대로인 사건(해석된 현실 · 유물 발굴). */
+    [/^신속$/, () => ({ fast: true })],
+    [/^자동 성공$/, () => ({ autoSuccess: true })],
+    [/^난이도 (손으로|가장 높은 장막)$/, (found) => ({ difficulty: found[1] })],
   ];
 
   /* 「올리면: …」의 조각: 그 판정 종류에서 성공했을 때 더 넣는 양(추가 피해 = 전투 · 추가 단서 = 조사)과 「성공하면 <일>」. */
@@ -179,7 +185,19 @@ MKH.auto = (function () {
   }
 
   function parseAct(label, text) {
-    const act = { label, kind: '', skill: '', addSkill: '', mod: 0, extra: 0, onSymbol: null, effects: [] };
+    const act = {
+      label,
+      kind: '',
+      skill: '',
+      addSkill: '',
+      mod: 0,
+      extra: 0,
+      onSymbol: null,
+      fast: false,
+      autoSuccess: false,
+      difficulty: '',
+      effects: [],
+    };
     text.split('; ').forEach((part) => {
       const known = actPart(part);
       if (known) {

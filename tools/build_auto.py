@@ -411,7 +411,7 @@ ATTACH_SHROUD = (
     re.compile(r'^Attached location gets \+(\d) shroud\.$'),
     re.compile(r'^While .+ is attached to a location, that location gets \+(\d) shroud\.$'),
 )
-ACT_LINE = re.compile(r'^\[action\](?: ([^:]+))?: <b>(Fight|Investigate|Evade)\.</b> ?(.*)$')
+ACT_LINE = re.compile(r'^\[(?:action|(fast))\](?: ([^:]+))?: <b>(Fight|Investigate|Evade)\.</b> ?(.*)$')
 # 「Exhaust X and spend 1 ammo」처럼 비용이 둘인 것은 읽지 않는다(하나만 치르는 단추가 되면 틀린다 — 12-10 순찰 경찰 2레벨에서 찾음).
 COST_LINES = (
     (re.compile(r'^Spend 1 (\w+)$'), lambda found: ['필요 토큰 > 0', '토큰 -1'], lambda found: found.group(1)),
@@ -436,6 +436,11 @@ ACT_SENTENCES = (
     # 자물쇠 따개 · 주의 돌리기: 「Add your [agility] value to your skill value for this investigation.」(사건은 event_test_lines 가 먼저 읽는다)
     (re.compile(r'^Add your \[(\w+)\](?: value)? to your skill value for this (?:attack|evasion attempt|investigation)\.$'),
      lambda found: ['능력 더하기 ' + SKILL_WORDS[found.group(1)]]),
+    # 12-16 23:51 망령 「이런건 구현 못해?」: 자동 성공(맞대결 · 원 투 펀치) · 카드대로 정하는 난이도(해석된 현실 · 유물 발굴)
+    (re.compile(r'^This attack deals \+(\d) damage and is automatically successful\.$'), lambda found: ['추가 피해 +' + found.group(1), '자동 성공']),
+    (re.compile(r'^You automatically succeed and deal \+(\d) damage for this attack\.$'), lambda found: ['추가 피해 +' + found.group(1), '자동 성공']),
+    (re.compile(r'^The difficulty of this skill test is equal to the highest shroud value among revealed locations in play\.$'), lambda found: ['난이도 가장 높은 장막']),
+    (re.compile(r'^The difficulty of this skill test is equal to .+\.$'), lambda found: ['난이도 손으로']),
     # 야근 · 쓸어버리자고 · 슬쩍 지나가다: 판정을 열 때 받는 자원(playAct 가 판정 앞에 한다)
     (re.compile(r'^When this action begins, gain (\d) resources\.$'), lambda found: ['자원 +' + found.group(1)]),
 )
@@ -525,13 +530,13 @@ def act_line(line):
     found = ACT_LINE.match(line)
     if not found:
         return None
-    cost, test, rest = found.group(1) or '', TEST_WORDS[found.group(2)], found.group(3)
-    effects, note = [], ''
+    fast, cost, test, rest = bool(found.group(1)), found.group(2) or '', TEST_WORDS[found.group(3)], found.group(4)
+    effects, note = (['신속'] if fast else []), ''
     for pattern, build, name in COST_LINES:
         matched = pattern.match(cost)
         if matched:
-            effects, note = build(matched), name(matched)
-    if cost and not effects:
+            effects, note = effects + build(matched), name(matched)
+    if cost and not note:
         note = COST_BY_HAND
     plain = PARENS.sub('', rest)
     every = sentences(plain)
@@ -692,7 +697,38 @@ EVENT_NOTE = '참고: 판정을 연 뒤의 효과(성공하면 … · 그런 다
 # 12-16 23:34 팀원 제보(망령 님이 옮김) 「탐구자 이벤트 '야근'이 내면 행동만 먹고 자원도 안 주고 조사를 시켜주지도 않아서」:
 # 못 읽는 문장이 하나라도 있으면 줄을 안 만들던 것을 — 판정을 여는 사건은 읽힌 조각만으로 줄을 만들고 나머지는 참고 줄(손으로).
 # 판정 없이 되는 것(Automatically …) · 난이도를 바꾸는 것(The difficulty of this skill test …)은 판정을 열면 틀리니 만들지 않는다.
-EVENT_NO_TEST = re.compile(r'[Aa]utomatically (?:evade|succeed)|difficulty of this skill test|is automatically successful')
+EVENT_NO_TEST = re.compile(r'^<b>Evade\.</b> Automatically evade', re.M)
+# 12-16 23:51: 판정 없이 회피하는 사건(교활한 움직임 · 유인) → 「내면: 회피 자동 모두|1」(state.js effectAutoEvade)
+AUTO_EVADE = re.compile(r'^<b>Evade\.</b> Automatically evade (all enemies|a non-\[\[Elite\]\] enemy) at your location\.$', re.M)
+# 「고르기」 사건(조명탄 · 미끼 던지기)의 판정 선택지 — 선택지마다 「행동 <판정> (선택지 n)」
+EITHER_HEAD = re.compile(r'^Either \(choose one\):$')
+EITHER_OPTION = re.compile(r'^- <b>(Fight|Investigate|Evade)\.</b> ?(.*)$')
+# 「<b>Engage.</b> <b>Fight.</b>」처럼 앞에 다른 굵은 행동이 붙은 사건
+EVENT_LEAD = re.compile(r'^(?:<b>(?:Engage|Move|Parley)\.</b> )+(?=<b>(?:Fight|Investigate|Evade)\.</b>)')
+
+
+def auto_evade_lines(card, text):
+    if card.get('type_code') != 'event':
+        return []
+    found = AUTO_EVADE.search(text)
+    if not found:
+        return []
+    others = [line for line in text.split('\n') if line and not AUTO_EVADE.match(line)]
+    return ['내면: 회피 자동 ' + ('모두' if found.group(1).startswith('all') else '1')] + ([EVENT_NOTE] if others else [])
+
+
+def either_test_lines(card, text):
+    lines = [line for line in text.split('\n') if line]
+    if card.get('type_code') != 'event' or not any(EITHER_HEAD.match(line) for line in lines):
+        return []
+    out = []
+    for line in lines:
+        found = EITHER_OPTION.match(line)
+        if found:
+            parts, _ = read_each([part for part in sentences(PARENS.sub('', found.group(2))) if not EVENT_LATER.match(part)], ACT_SENTENCES)
+            test = TEST_WORDS[found.group(1)]
+            out.append('행동 ' + test + ' (선택지 ' + str(len(out) + 1) + '): ' + '; '.join([test] + parts))
+    return out + [EVENT_NOTE] if out else []
 
 
 def read_each(parts, table):
@@ -710,10 +746,10 @@ def read_each(parts, table):
 def event_test_lines(card, text):
     if card.get('type_code') != 'event' or card.get('subtype_code') or EVENT_NO_TEST.search(text):
         return []
-    lines = [line for line in text.split('\n') if line]
+    lines = [EVENT_LEAD.sub('', line) for line in text.split('\n') if line]
     tests = [EVENT_TEST.match(line) for line in lines]
     if sum(1 for found in tests if found) != 1:
-        return []
+        return either_test_lines(card, text)
     others = any(not found and not EVENT_PLAIN.match(line) for line, found in zip(lines, tests))
     found = next(item for item in tests if item)
     every = sentences(PARENS.sub('', found.group(2)))
@@ -1031,6 +1067,7 @@ def lines_from_text(card):
     out += search_lines(card, text)
     out += investigator_lines(card, text)
     out += event_test_lines(card, text)
+    out += auto_evade_lines(card, text)
     targeted, loose = target_lines(card, text)
     out += targeted
     conditional = conditional or loose

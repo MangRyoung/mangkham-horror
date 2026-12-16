@@ -1581,6 +1581,28 @@ MKH.tablestate = (function () {
     }
   }
 
+  /* 판정 없이 회피(교활한 움직임 「같은 장소의 적 모두」 · 유인 「엘리트가 아닌 적 하나」 — 하나로 정해질 때만, 아니면 알림). */
+  function effectAutoEvade(table, seat, item, effect) {
+    const elite = (enemy) => /\bElite\b/.test(String((MKH.data.card(enemy.code) || {}).traits_en || ''));
+    const here = table.enemies.filter((enemy) => seat.at && enemy.at === seat.at && (effect.all || !elite(enemy)));
+    if (!effect.all && here.length > 1) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 회피할 적이 여럿이에요. 적 창에서 하나를 소진 · 교전 해제해 주세요.');
+      return;
+    }
+    here.forEach((enemy) => {
+      enemy.exhausted = true;
+      enemy.engaged = '';
+    });
+    log(
+      table,
+      seat.name +
+        ': 「' +
+        nameOf(item.code) +
+        '」 — ' +
+        (here.length ? here.map((enemy) => nameOf(enemy.code)).join(', ') + '을(를) 회피했어요(소진 · 교전 해제).' : '회피할 적이 없어요.'),
+    );
+  }
+
   function effectExhaustAssets(table, seat) {
     seat.play.forEach((asset) => (asset.exhausted = true));
     log(table, seat.name + ': 조종하는 자산을 모두 소진했어요.');
@@ -1758,6 +1780,7 @@ MKH.tablestate = (function () {
     digEnemy: effectDigEnemy,
     attachFarthest: effectAttachFarthest,
     exhaustAssets: effectExhaustAssets,
+    autoEvade: effectAutoEvade,
     horrorPerDamage: effectHorrorPerDamage,
     dropResources: (table, seat) => {
       log(table, seat.name + ': 자원 ' + seat.resources + '개를 모두 버렸어요.');
@@ -1940,7 +1963,12 @@ MKH.tablestate = (function () {
 
   /* 행동 능력의 꾸밈대로 판정을 연다(startTest 가 행동 1 을 쓴다). 「능력 더하기 민첩」은 그 능력치만큼 보정에 더한다. */
   function openActTest(table, seat, code, act, targetUid) {
+    const actions = seat.actions;
     startTest(table, seat, act.kind, targetUid);
+    /* 12-16 23:51: [fast] 판정 능력(교살용 와이어 · 루거)은 행동을 쓰지 않는다. */
+    if (act.fast) {
+      seat.actions = actions;
+    }
     const test = table.test;
     Object.assign(test, {
       skill: act.skill || test.skill,
@@ -1948,15 +1976,28 @@ MKH.tablestate = (function () {
       amount: 1 + act.extra,
       onSymbol: act.onSymbol,
       source: code,
+      autoSuccess: act.autoSuccess,
     });
-    log(table, seat.name + ': 「' + nameOf(code) + '」 — ' + act.label + '.');
+    setActDifficulty(table, act.difficulty);
+    log(table, seat.name + ': 「' + nameOf(code) + '」 — ' + act.label + (act.autoSuccess ? ' — 자동 성공(토큰을 뽑지 않아요).' : '.'));
+  }
+
+  /* 카드대로 정하는 난이도: 「가장 높은 장막」 = 공개한 장소 가운데 가장 높은 장막값(해석된 현실), 「손으로」 = 판정 띠에서 고치라고 알림(유물 발굴). */
+  function setActDifficulty(table, how) {
+    if (how === '가장 높은 장막') {
+      const shrouds = table.places.filter((place) => place.revealed).map((place) => Number((MKH.data.card(place.code) || {}).shroud) || 0);
+      table.test.difficulty = Math.max(0, ...shrouds);
+      log(table, '난이도 = 공개한 장소 가운데 가장 높은 장막값 ' + table.test.difficulty + '.');
+    } else if (how === '손으로') {
+      log(table, '알림 — 이 판정의 난이도는 카드 글대로 정해요. 판정 띠의 난이도를 고쳐 주세요.');
+    }
   }
 
   /* 12-10 00:35 망령 「응 계속 해」: 전투 · 회피 · 조사를 하는 사건(뒤통수치기 · 눈부신 빛)을 손에서 내며 그 판정을 연다.
      카드를 내는 것이 곧 그 행동이라 판정은 행동을 더 쓰지 않는다(「신속」 사건이면 행동이 들지 않는다 — playCard 가 정한 대로). */
-  function playAct(table, seat, handIndex, pay, targetUid) {
+  function playAct(table, seat, handIndex, pay, targetUid, actIndex = 0) {
     const code = seat.hand[handIndex];
-    const [act] = MKH.auto.acts(code);
+    const act = MKH.auto.acts(code)[actIndex];
     playCard(table, seat, handIndex, pay);
     /* 12-16 23:34 「야근」: 판정을 열 때 하는 일(「자원 +2」)은 판정 앞에. */
     runEffects(
@@ -3704,8 +3745,8 @@ MKH.tablestate = (function () {
       total,
       fail,
       unknown: tokens.some((item) => item.unknown),
-      drawn: tokens.length > 0,
-      success: !fail && total >= test.difficulty,
+      drawn: tokens.length > 0 || Boolean(test.autoSuccess),
+      success: Boolean(test.autoSuccess) || (!fail && total >= test.difficulty),
     };
   }
 

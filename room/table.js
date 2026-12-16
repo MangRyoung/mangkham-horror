@@ -1003,14 +1003,20 @@ MKH.table = (function () {
   }
 
   /* 12-10 00:35 망령 「응 계속 해」: 전투 · 회피 · 조사를 하는 사건은 「내고 판정」 단추가 먼저 뜬다(구문 「행동 …」이 적힌 사건). 대상이 여럿이면 고른다. */
+  /* 판정 사건의 「내고 판정」 — 「고르기」 사건(조명탄 · 미끼 던지기)은 선택지마다 하나. */
   function handActButtons(card, cost) {
-    const [act] = card.type_code === 'event' ? MKH.auto.acts(card.code) : [];
-    return act ? [['handAct', '내고 판정 — ' + act.label + (cost ? ' (자원 ' + cost + ')' : ''), { primary: true, by: String(cost) }]] : [];
+    const acts = card.type_code === 'event' ? MKH.auto.acts(card.code) : [];
+    return acts.map((act, index) => [
+      'handAct',
+      '내고 판정 — ' + act.label + (cost ? ' (자원 ' + cost + ')' : ''),
+      { primary: true, by: String(cost), id: String(index) },
+    ]);
   }
 
-  function pressHandAct(pay) {
+  function pressHandAct(pay, actIndex) {
     const seat = shownSeat(table());
-    const [act] = MKH.auto.acts(seat.hand[ui.focus.index]);
+    const act = MKH.auto.acts(seat.hand[ui.focus.index])[actIndex];
+    ui.focus.act = actIndex;
     const targets = rules().actTargets(table(), seat, act);
     if (!targets.length) {
       MKH.app.status(act.kind === 'investigate' ? '장소에 있어야 조사할 수 있어요.' : '교전 중이거나 같은 장소에 있는 적이 없어요.');
@@ -1027,7 +1033,7 @@ MKH.table = (function () {
   function runHandAct(pay, targetUid) {
     const code = shownSeat(table()).hand[ui.focus.index];
     changeSeat((seat, next) => {
-      rules().playAct(next, seat, ui.focus.index, pay, targetUid);
+      rules().playAct(next, seat, ui.focus.index, pay, targetUid, ui.focus.act || 0);
       return says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
     });
     dialogs().close();
@@ -2456,7 +2462,7 @@ MKH.table = (function () {
     attachedOpen: (data) => openAttachedCard(data.id),
     attachedDiscard: () => change((next) => rules().detachCard(next, ui.focus.host, ui.focus.attached, false)),
     attachedToHand: () => change((next) => rules().detachCard(next, ui.focus.host, ui.focus.attached, true)),
-    handAct: (data) => pressHandAct(Number(data.by)),
+    handAct: (data) => pressHandAct(Number(data.by), Number(data.id || 0)),
     handActTarget: (data) => runHandAct(ui.pendingAct, data.id),
     handDiscard: () => changeSeat((seat, next) => rules().discardFromHand(next, seat, ui.focus.index)),
     handAssist: () => commitFromHand(ui.focus.index),
