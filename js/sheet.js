@@ -528,9 +528,9 @@ MKH.sheet = (function () {
   }
 
   /* 덱 규칙 · 찾는 글까지만 거른 카드(종류 · 부위 · 직업 · 레벨 · 특성은 아직). */
-  /* 12-17 02:03 시나리오 카드(리타 챈들러 같은 이야기 자산): 이름으로 찾을 때만 같이 보인다(덱 규칙 · 레벨과 상관없이). */
+  /* 12-17 02:03 시나리오 카드(리타 챈들러 같은 이야기 자산): 이름으로 찾을 때, 또는 「시나리오 카드 보기」를 켰을 때 같이 보인다(덱 규칙 · 레벨과 상관없이 — 켜면 그것만). */
   function storyMatches() {
-    return view.query ? MKH.data.storyPool().filter((card) => MKH.ui.matchesQuery(card, view.query)) : [];
+    return view.query || view.story ? MKH.data.storyPool().filter((card) => MKH.ui.matchesQuery(card, view.query)) : [];
   }
 
   function poolBase(investigator) {
@@ -538,22 +538,19 @@ MKH.sheet = (function () {
     view.ownCodes = ownCodes(investigator);
     const story = storyMatches();
     story.forEach((card) => view.ownCodes.add(card.code));
-    return MKH.data
-      .deckPool()
-      .concat(customPool(), story)
-      .filter((card) => {
-        if (view.ownCodes.has(card.code)) {
-          return MKH.ui.matchesQuery(card, view.query);
-        }
-        const customWeakness = card.custom && Boolean(card.subtype_code);
-        if (!(MKH.deckrules.isChoosable(card) || customWeakness)) {
-          return false;
-        }
-        if (view.onlyLegal && !customWeakness && MKH.deckrules.optionIndex(card, options) < 0) {
-          return false;
-        }
+    return (view.story ? [] : MKH.data.deckPool().concat(customPool())).concat(story).filter((card) => {
+      if (view.ownCodes.has(card.code)) {
         return MKH.ui.matchesQuery(card, view.query);
-      });
+      }
+      const customWeakness = card.custom && Boolean(card.subtype_code);
+      if (!(MKH.deckrules.isChoosable(card) || customWeakness)) {
+        return false;
+      }
+      if (view.onlyLegal && !customWeakness && MKH.deckrules.optionIndex(card, options) < 0) {
+        return false;
+      }
+      return MKH.ui.matchesQuery(card, view.query);
+    });
   }
 
   /* 거르는 조건을 모두(skip 은 빼고) 통과하는가. */
@@ -650,7 +647,11 @@ MKH.sheet = (function () {
       '">' +
       '<label class="hint"><input type="checkbox" id="poolLegal"' +
       (view.onlyLegal ? ' checked' : '') +
-      '> 덱 규칙에 맞는 카드만</label></div>' +
+      '> 덱 규칙에 맞는 카드만</label>' +
+      /* 12-17 02:05 망령 「시트에서 카드 넣기 할 때 시나리오 카드 보기 체크 넣어서 수동으로도 넣을 수 있게」 */
+      '<label class="hint"><input type="checkbox" id="poolStory"' +
+      (view.story ? ' checked' : '') +
+      '> 시나리오 카드 보기</label></div>' +
       '<div class="bar tight">' +
       MKH.ui.chips(
         'psort',
@@ -1166,6 +1167,9 @@ MKH.sheet = (function () {
       draw();
     } else if (event.target.id === 'poolLegal') {
       view.onlyLegal = event.target.checked;
+      redrawDeck();
+    } else if (event.target.id === 'poolStory') {
+      view.story = event.target.checked;
       redrawDeck();
     }
   }
