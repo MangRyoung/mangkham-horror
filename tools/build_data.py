@@ -89,6 +89,14 @@ def latest_taboo(root):
     return {'code': newest['code'], 'date': newest['date_start'], 'cards': kept}
 
 
+# 12-17 01:44 망령 「DB에 금기 버전이랑 적용 되어있는지」 → 「바로 넣기」: 원본 자료(ArkhamDB taboos.json)에 아직 없는 금기 목록(그리무아르 1.2 — 2장 카드)은
+# tools/taboo_manual.json 에 적어 meta 의 tabooExtra 로 싣는다(공식 목록 taboo 와 따로 — 다루는 카드가 겹치지 않는다).
+# 원본 폴더 없이 이것만 다시 넣을 때: python -I tools/build_data.py --taboo
+def extra_taboo():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'taboo_manual.json')
+    return load(path) if os.path.exists(path) else None
+
+
 def dump(path, value):
     with open(path, 'w', encoding='utf-8') as handle:
         json.dump(value, handle, ensure_ascii=False, separators=(',', ':'))
@@ -96,8 +104,13 @@ def dump(path, value):
 
 
 def main():
-    root = sys.argv[1]
     out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data')
+    if sys.argv[1] == '--taboo':
+        meta = load(os.path.join(out, 'meta.json'))
+        meta['tabooExtra'] = extra_taboo()
+        dump(os.path.join(out, 'meta.json'), meta)
+        return
+    root = sys.argv[1]
     cards = read_packs(root)
     korean = read_korean(root)
     resolve_duplicates(cards)
@@ -108,6 +121,7 @@ def main():
     encounter = [card for card in ordered if card.get('encounter_code')]
     meta = {name: named_table(root, name + '.json') for name in ['packs', 'cycles', 'encounters', 'types', 'factions', 'subtypes']}
     meta['taboo'] = latest_taboo(root)
+    meta['tabooExtra'] = extra_taboo()
     meta['count'] = {'player': len(player), 'encounter': len(encounter), 'korean': sum(1 for card in ordered if card['ko']), 'english_text': sum(1 for card in ordered if not card['ko_text'])}
     dump(os.path.join(out, 'player.json'), player)
     dump(os.path.join(out, 'encounter.json'), encounter)

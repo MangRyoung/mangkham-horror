@@ -1,6 +1,6 @@
 /* 카드 데이터 읽기와 찾기. data/ 는 tools/build_data.py 가 ArkhamDB 원본에서 만든다. */
 MKH.data = (function () {
-  const state = { meta: null, player: [], encounter: null, sced: null, byCode: new Map(), tabooOn: false, traits: null };
+  const state = { meta: null, player: [], encounter: null, sced: null, byCode: new Map(), tabooOn: false, houseTaboo: {}, traits: null };
 
   /* 12-09 망령 「탁자는 매번 접속할 때마다 자료를 불러오는 중이 뜨는데 꼭 그래야 돼?」: 자료 파일(7MB 남짓)은 판 번호가 같으면 바뀌지 않는다 —
      이 브라우저의 보관함(Cache Storage)에 판 번호가 붙은 주소로 넣어 두고, 있으면 서버에 묻지 않고 그것을 쓴다. 판이 바뀌면 옛 판 것은 지운다. */
@@ -265,9 +265,29 @@ MKH.data = (function () {
     return row ? row.name : code || '';
   }
 
-  /* 금기 목록이 켜져 있을 때 그 카드의 바뀐 점. 꺼져 있거나 대상이 아니면 null. */
+  /* 금기: 공식 목록(meta.taboo)과 원본에 아직 없는 목록(meta.tabooExtra — 그리무아르 1.2)은 켜져 있을 때(state.tabooOn)만,
+     하우스 금기(state.houseTaboo — 파티 탭의 팀 문서, js/taboo.js)는 늘 얹는다(12-17 01:44 망령 「개인별 추가 금기 설정」 → 「캠페인(팀) 단위」).
+     겹치면 경험치 · 비용은 더하고, 글은 줄을 잇고, 장수 제한 · 금지 · 신속 · 아이콘은 뒤의 것(하우스)이 이긴다. 대상이 아니면 null. */
   function tabooOf(code) {
-    return state.tabooOn && state.meta.taboo ? state.meta.taboo.cards[code] || null : null;
+    const lists = state.tabooOn && state.meta ? [state.meta.taboo, state.meta.tabooExtra].filter(Boolean) : [];
+    const parts = lists.map((list) => list.cards[code]).filter(Boolean);
+    if (state.houseTaboo[code]) {
+      parts.push(Object.assign({ house: true }, state.houseTaboo[code]));
+    }
+    return parts.length ? parts.reduce(mergeTaboo, {}) : null;
+  }
+
+  function mergeTaboo(sum, part) {
+    const merged = Object.assign({}, sum, part);
+    ['xp', 'cost'].forEach((key) => {
+      merged[key] = (sum[key] || 0) + (part[key] || 0) || undefined;
+    });
+    merged.text = [sum.text, part.text].filter(Boolean).join('\n') || undefined;
+    merged.house = Boolean(sum.house || part.house);
+    if (part.forbidden) {
+      merged.deck_limit = 0;
+    }
+    return merged;
   }
 
   function cycleOf(cardItem) {
@@ -356,6 +376,7 @@ MKH.data = (function () {
     card,
     nameOf,
     tabooOf,
+    setHouseTaboo: (cards) => (state.houseTaboo = cards || {}),
     cycleOf,
     cycles,
     investigators,

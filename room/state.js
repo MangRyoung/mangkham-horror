@@ -1200,6 +1200,10 @@ MKH.tablestate = (function () {
      pay = 낼 자원(할인 효과가 많아서 누르는 쪽이 「비용만큼」 · 「그대로」를 고른다). */
   /* 「신속」 카드는 내는 데 행동이 들지 않는다. */
   function isFast(card) {
+    /* 12-17 금기로 신속이 빠진 카드(망원 관찰 — 그리무아르 1.2). */
+    if ((MKH.data.tabooOf(card.code) || {}).fast === false) {
+      return false;
+    }
     return /(^|\n|>)\s*(신속|Fast)\./.test(String(card.text || ''));
   }
 
@@ -4266,7 +4270,9 @@ MKH.tablestate = (function () {
   /* 올린 카드 한 장의 아이콘 수. 구문 「아이콘 빼기」 카드(꿈 기생충 · 심해로부터의 속삭임 · 오만함 …)는 그만큼 뺀다. */
   function iconsOf(code, skill) {
     const card = MKH.data.card(code) || {};
-    const count = (card['skill_' + skill] || 0) + (card.skill_wild || 0);
+    /* 12-17 금기로 빠진 아이콘(탈주의 와일드 — 그리무아르 1.2). */
+    const gone = (MKH.data.tabooOf(code) || {}).noIcons || [];
+    const count = (gone.includes(skill) ? 0 : card['skill_' + skill] || 0) + (gone.includes('wild') ? 0 : card.skill_wild || 0);
     return MKH.auto.has(code, 'negativeIcons') ? -count : count;
   }
 

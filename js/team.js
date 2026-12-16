@@ -16,7 +16,7 @@ MKH.team = (function () {
   function parties() {
     return MKH.store
       .list('parties')
-      .slice()
+      .filter((party) => !MKH.taboo.isTabooDoc(party))
       .sort((a, b) => (a.order || 0) - (b.order || 0));
   }
 
@@ -188,6 +188,8 @@ MKH.team = (function () {
     if (sheets) {
       body = sheets.length ? partiesHtml() + viewHtml() : '<p class="hint empty">아직 조사자를 정한 시트가 없어요. 시트를 만들면 여기에 보여요.</p>';
     }
+    MKH.taboo.apply();
+    body = MKH.taboo.html() + body;
     const addButton = canManage() && sheets && sheets.length ? '<button class="mini" data-partynew="1">파티 추가</button>' : '';
     root().innerHTML =
       '<section class="card"><div class="bar"><h2>팀 시트</h2><span class="hint">' +
@@ -212,6 +214,10 @@ MKH.team = (function () {
   }
 
   function onClick(event) {
+    if (MKH.taboo.handle(event, root())) {
+      draw();
+      return;
+    }
     const told = onePage ? MKH.sheetview.handle(event) : false;
     if (told) {
       onePage = told !== 'close';
@@ -255,6 +261,10 @@ MKH.team = (function () {
   }
 
   function onChange(event) {
+    if (MKH.taboo.handle(event, root())) {
+      draw();
+      return;
+    }
     const input = event.target.closest('[data-partyname]');
     if (input) {
       renameParty(input.dataset.partyname, input.value);

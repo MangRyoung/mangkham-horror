@@ -356,6 +356,11 @@ MKH.sheet = (function () {
       warnings.push('덱 규칙 밖 카드 ' + result.outside.length + '종: ' + result.outside.map((code) => MKH.data.card(code).name).join(', '));
     }
     result.overLimit.forEach((item) => warnings.push(MKH.deckrules.describe(item.option) + ' — 지금 ' + item.used + '장'));
+    result.tabooOver.forEach((item) =>
+      warnings.push(
+        '금기 — ' + MKH.data.card(item.code).name + (item.limit ? ' 최대 ' + item.limit + '장(지금 ' + item.quantity + '장)' : ' 은(는) 금지예요'),
+      ),
+    );
     if (result.missing.length) {
       warnings.push('필수 카드가 빠졌어요: ' + result.missing.map((code) => (MKH.data.card(code) || { name: code }).name).join(', '));
     }
@@ -368,14 +373,19 @@ MKH.sheet = (function () {
     const offer = view.weakOffer.length ? weaknessOfferHtml() : '';
     const sizeClass = result.size === result.need ? 'ok' : 'warn';
     const taboo = MKH.data.state.meta.taboo;
+    /* 12-17 팀이 공식 금기를 모두에게 켰으면(팀 시트 탭의 금기 칸) 시트의 칸은 켜진 채 잠근다. */
+    const teamOn = MKH.taboo.doc().official;
     const tabooCheck =
       '<label class="check tabooc"><input type="checkbox" id="sheetTaboo"' +
-      (sheet.taboo ? ' checked' : '') +
+      (sheet.taboo || teamOn ? ' checked' : '') +
+      (teamOn ? ' disabled' : '') +
       '> 금기 목록 적용 <span class="hint">' +
       taboo.date +
       ' · ' +
       Object.keys(taboo.cards).length +
-      '장</span></label>';
+      '장' +
+      (teamOn ? ' · 팀 전체' : '') +
+      '</span></label>';
     return (
       '<div class="meters"><span class="meter ' +
       sizeClass +
@@ -849,7 +859,7 @@ MKH.sheet = (function () {
     }
     const sheet = current();
     const investigator = investigatorOf(sheet);
-    MKH.data.state.tabooOn = Boolean(sheet && sheet.taboo);
+    MKH.taboo.apply(Boolean(sheet && sheet.taboo));
     const emptyHint = MKH.store.canCreate('sheets')
       ? '「새 시트」를 눌러 조사자를 만들어 보세요.'
       : '아직 앉은 자리가 없어요. GM 에게 자리를 받으면 여기에서 조사자를 만들 수 있어요.';
@@ -880,7 +890,8 @@ MKH.sheet = (function () {
 
   function changeQuantity(sheet, code, by) {
     const card = MKH.data.card(code);
-    const limit = card.deck_limit === undefined ? 2 : card.deck_limit;
+    const taboo = MKH.data.tabooOf(code) || {};
+    const limit = taboo.deck_limit !== undefined ? taboo.deck_limit : card.deck_limit === undefined ? 2 : card.deck_limit;
     const next = Math.max(0, Math.min(Math.max(limit, card.quantity || 1), (sheet.deck[code] || 0) + by));
     if (next) {
       sheet.deck[code] = next;

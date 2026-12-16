@@ -1657,6 +1657,19 @@ MKH.tableview = (function () {
   }
 
   /* 12-17 00:31 「맞춤형 카드 향상기능 없데」: 맞춤형 카드의 연 향상(세션 노트 시트에서 칠한 것)을 카드 창에 줄로 — 고른 것을 적었으면 같이. */
+  /* 12-17 금기(공식 · 하우스 — js/taboo.js)가 걸린 카드: 카드 창에 바뀐 점 한 칸(cardview 의 금기 칸과 같은 것). 자동화 단추는 원래 글 기준이라 알린다. */
+  function tabooNote(code) {
+    const taboo = MKH.data.tabooOf(code);
+    if (!taboo) {
+      return '';
+    }
+    const automated = MKH.auto.buttons(code).length || MKH.auto.acts(code).length;
+    return (
+      MKH.cardview.tabooHtml(cardOf(code)) +
+      (taboo.text && automated ? '<p class="hint">자동화 단추는 원래 글 기준이에요 — 바뀐 글대로 손으로 맞춰 주세요.</p>' : '')
+    );
+  }
+
   function upgradesHtml(seat, code) {
     if (!MKH.data.isCustomizable(code)) {
       return '';
@@ -1675,6 +1688,7 @@ MKH.tableview = (function () {
 
   return {
     upgradesHtml,
+    tabooNote,
     encounterFindLabel,
     tokenLabel,
     numberInput,

@@ -58,7 +58,7 @@ MKH.campaign = (function () {
     const known = new Set(sheets.map((sheet) => sheet.id));
     const buttons = MKH.store
       .list('parties')
-      .filter((party) => (party.members || []).some((id) => known.has(id)))
+      .filter((party) => !MKH.taboo.isTabooDoc(party) && (party.members || []).some((id) => known.has(id)))
       .sort((a, b) => (a.order || 0) - (b.order || 0))
       .map((party) => '<button class="ghost mini" data-partyload="' + escape(party.id) + '">' + escape(party.name || '파티') + '</button>');
     return buttons.length ? '<small class="pfrom">파티에서 불러오기</small>' + buttons.join('') : '';

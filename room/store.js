@@ -6,9 +6,10 @@
    고치는 것은 둘뿐: 팀 번역, 그리고 「시나리오 끝내기」가 캠페인 진행에 적는 기록(putRun).
    열 때 한 번, 그리고 「다시 받기」를 누를 때만 받는다(실시간 · 폴링 없음). 탁자 자체는 웹툴 방 상태에 있다(room/host.js). */
 MKH.store = (function () {
-  const NOTE_KINDS = ['pc', 'mkhi', 'mkhc', 'mkhr', 'mkhs'];
+  const NOTE_KINDS = ['pc', 'mkhi', 'mkhc', 'mkhr', 'mkhs', 'mkhp'];
   /* 방 문서로 하나씩 따로 있는 묶음 ← 세션 노트 kind */
-  const ROOM_KINDS = { investigators: 'mkhi', cards: 'mkhc', campaigns: 'mkhr', scenarios: 'mkhs' };
+  /* 12-17 파티(mkhp)는 하우스 금기 문서(js/taboo.js)를 읽으려고 받는다. */
+  const ROOM_KINDS = { investigators: 'mkhi', cards: 'mkhc', campaigns: 'mkhr', scenarios: 'mkhs', parties: 'mkhp' };
   const loaded = { camp: null, docs: [] };
 
   /* 세션 노트 비밀구가 없으면 웹툴 계정으로(노트도 같은 계정 · 캠페인 권한을 쓴다). */
@@ -25,6 +26,8 @@ MKH.store = (function () {
   async function load() {
     loaded.camp = await window.OM_NOTES.linked(true);
     loaded.docs = loaded.camp ? await window.OM_STORE.ntDocs(loaded.camp.id, noteSecret(loaded.camp.id), NOTE_KINDS) : [];
+    /* 12-17 받을 때마다 그 캠페인의 하우스 금기 · 「모두에게 공식 금기」를 탁자에 얹는다(js/taboo.js). */
+    MKH.taboo.apply();
   }
 
   function seatDocs() {

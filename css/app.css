@@ -1101,6 +1101,51 @@ input.title {
   font-size: 14px;
 }
 
+/* 12-17 팀 시트 탭의 금기 칸(js/taboo.js) */
+.tabooedit {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+.tabooedit summary {
+  cursor: pointer;
+}
+.taboorow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.tabooname {
+  min-width: 140px;
+  text-align: left;
+}
+.taboofield {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+.taboofield input[type='number'] {
+  width: 70px;
+}
+.taboofield.text {
+  flex: 1;
+  min-width: 200px;
+}
+.taboofield.text input {
+  width: 100%;
+}
+.tabooadd input {
+  flex: 1;
+  min-width: 220px;
+  max-width: 420px;
+}
+
 /* ── 서명 · 팀 시트 · 그림 칸 · 새 판 띠 ── */
 #signBtn {
   background: var(--head-ink);

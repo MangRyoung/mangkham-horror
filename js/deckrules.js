@@ -72,7 +72,16 @@ MKH.deckrules = (function () {
   function check(investigator, deck) {
     const options = investigator.deck_options || [];
     const requirements = parseRequirements(investigator.deck_requirements);
-    const summary = { size: 0, need: requirements.size, xp: 0, outside: [], overLimit: [], manual: options.some(isManual), missing: [] };
+    const summary = {
+      size: 0,
+      need: requirements.size,
+      xp: 0,
+      outside: [],
+      overLimit: [],
+      tabooOver: [],
+      manual: options.some(isManual),
+      missing: [],
+    };
     const used = options.map(() => 0);
     Object.entries(deck).forEach(([code, quantity]) => {
       const card = MKH.data.card(code);
@@ -81,6 +90,10 @@ MKH.deckrules = (function () {
       }
       const taboo = MKH.data.tabooOf(code) || {};
       summary.xp += ((card.xp || 0) + (taboo.xp || 0)) * quantity * (card.exceptional || taboo.exceptional ? 2 : 1);
+      /* 12-17 금기의 덱 최대 · 금지(공식 · 하우스 — js/taboo.js). */
+      if (taboo.deck_limit !== undefined && quantity > taboo.deck_limit) {
+        summary.tabooOver.push({ code, limit: taboo.deck_limit, quantity });
+      }
       if (countsTowardSize(card)) {
         summary.size += quantity;
       }

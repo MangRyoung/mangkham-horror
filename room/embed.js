@@ -23,6 +23,7 @@ MKH.room = (function () {
     'js/cardimg.js',
     'js/locmap.js',
     'js/deckrules.js',
+    'js/taboo.js',
     'js/deckstats.js',
     'js/sheetver.js',
     'js/sheetview.js',

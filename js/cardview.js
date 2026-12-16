@@ -169,14 +169,19 @@ MKH.cardview = (function () {
       parts.push('경험치 ' + (taboo.xp > 0 ? '+' : '') + taboo.xp);
     }
     if (taboo.deck_limit !== undefined) {
-      parts.push('덱에 최대 ' + taboo.deck_limit + '장');
+      parts.push(taboo.deck_limit ? '덱에 최대 ' + taboo.deck_limit + '장' : '덱에 넣을 수 없음(금지)');
     }
     if (taboo.exceptional) {
       parts.push('특출(경험치 2배 · 1장)');
     }
+    if (taboo.cost) {
+      parts.push('비용 ' + (taboo.cost > 0 ? '+' : '') + taboo.cost);
+    }
+    /* 12-17 하우스 금기(팀 — js/taboo.js)가 섞이면 제목에 같이 적는다. */
+    const title = taboo.house ? '금기(하우스 포함)' : '금기 목록 ' + MKH.data.state.meta.taboo.date;
     return (
-      '<div class="taboo"><b>금기 목록 ' +
-      escape(MKH.data.state.meta.taboo.date) +
+      '<div class="taboo"><b>' +
+      escape(title) +
       '</b> ' +
       escape(parts.join(' · ')) +
       (taboo.text ? '<div>' + markup(taboo.text) + '</div>' : '') +
@@ -425,5 +430,5 @@ MKH.cardview = (function () {
     );
   }
 
-  return { render, row, bindArt };
+  return { render, row, bindArt, tabooHtml };
 })();
