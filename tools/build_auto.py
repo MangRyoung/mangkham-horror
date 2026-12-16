@@ -468,6 +468,14 @@ REVEAL_SENTENCES = (
     (re.compile(r'^Attach THIS to that enemy and spawn it at the location farthest from you\.$'), lambda found: ['조우 덱에서 적 찾기 가장 먼 장소']),
     (re.compile(r'^Attach (?:"?THIS"?) to that enemy and spawn it at a connecting location, if able\.$'), lambda found: ['조우 덱에서 적 찾기 이어진 장소']),
     (re.compile(r'^Attach THIS to the location farthest from you\.$'), lambda found: ['가장 먼 장소에 붙이기']),
+    # 12-17 08:36 망령 「더더 해」: 가장 가까운 (같은 카드가 없는) 장소에 붙이기 · 조건 급증 · 자원 잃기 · 단서 내려놓기.
+    (re.compile(r'^Attach (?:THIS )?to the nearest location without (?:a copy of )?THIS attached\.$'), lambda found: ['가까운 장소에 붙이기']),
+    (re.compile(r'^If you have no clues, THIS gains surge\.$'), lambda found: ['급증 조건 단서 없음']),
+    (re.compile(r'^If your location is unflooded, THIS gains surge\.$'), lambda found: ['급증 조건 범람 없음']),
+    (re.compile(r'^If there are no enemies in the shadows, THIS gains surge\.$'), lambda found: ['급증 조건 그림자 적 없음']),
+    (re.compile(r'^If there are no \[\[(\w+)\]\] enemies in play, THIS gains surge\.$'), lambda found: ['급증 조건 특성 적 없음 ' + found.group(1)]),
+    (re.compile(r'^Lose (\d) resources?\.$'), lambda found: ['자원 -' + found.group(1)]),
+    (re.compile(r'^Place (\d) of your clues on your location\.$'), lambda found: ['단서 놓기 ' + found.group(1)]),
     (re.compile(r'^Attach THIS to the current agenda\.$'), lambda found: ['주요사건에 붙이기']),
     (re.compile(r'^Then, search the chaos bag for an \[(\w+)\] token and seal it on THIS\.$'), lambda found: ['봉인 ' + found.group(1)]),
     (re.compile(r'^Put THIS into play in your threat area, with (\d) (?:clues|horror|resources|doom) on it\.$'), lambda found: ['위협 영역에 토큰 ' + found.group(1)]),
@@ -553,6 +561,14 @@ def own_name(card, text):
     return text.replace(name, 'THIS') if name else text
 
 
+def surge_head_line(text):
+    """12-17 08:36: 「If …, THIS gains surge. Otherwise, …」 — 조건 급증만 읽고 아니면 손으로."""
+    found = re.search(r'<b>Revelation</b> - ([^\n]+)', text)
+    parts = sentences(found.group(1)) if found else []
+    made = parts and read_sentences(parts[:1], REVEAL_SENTENCES)
+    return '폭로: ' + made[0] + ' 아니면 손으로' if made and len(made) == 1 and made[0].startswith('급증 조건') and len(parts) > 1 else None
+
+
 def reveal_line(text):
     found = re.search(r'<b>Revelation</b> - ([^\n]+)', text)
     if not found:
@@ -615,6 +631,14 @@ PLAY_SENTENCES = (
     # 12-16 23:39 망령 「요행 같은 게 플레이가 아예 안 될 것 같은데요」: 판정 중에 내는 사건 — 지금 판정의 보정(판정 띠의 합이 따라 바뀐다).
     # 「언제」 문장은 사람이 본다(내는 때를 탁자가 막지 않는다).
     (re.compile(r'^Play when you would (?:fail|succeed at) a skill test\.$'), lambda found: []),
+    # 12-17 08:36 망령 「더더 해」: 내는 때 · 조건 문장(사람이 본다)과 자주 나오는 한 문장 일.
+    (re.compile(r'^Play (?:only )?(?:after|when|if|as|during|before) [^.]+\.$'), lambda found: []),
+    (re.compile(r'^Gain (\d+) resources? and draw (\d) cards?\.$'), lambda found: ['자원 +' + found.group(1), '카드 뽑기 ' + found.group(2)]),
+    (re.compile(r'^Draw (\d) cards? and gain (\d+) resources?\.$'), lambda found: ['카드 뽑기 ' + found.group(1), '자원 +' + found.group(2)]),
+    (re.compile(r'^Add (\d) \[(bless|curse)\] tokens? to the chaos bag\.$'), lambda found: ['주머니 +' + found.group(2)] * int(found.group(1))),
+    (re.compile(r'^Deal (\d) damage to (?:an?|1) (?:exhausted |non-\[\[Elite\]\] |ready )?enemy (?:not engaged with you )?at your location\.$'),
+     lambda found: ['적 피해 ' + found.group(1)]),
+    (re.compile(r'^Heal (\d) (damage|horror)\.$'), lambda found: [TAKE_WORDS[found.group(2)] + ' -' + found.group(1)]),
     (re.compile(r'^(?:You get|Get) \+(\d) (?:to your )?skill value for (?:that|this) test\.$'), lambda found: ['판정 보정 +' + found.group(1)]),
 )
 
@@ -762,7 +786,11 @@ def whole_text_line(card, text, kind, head, table):
     return ([head + '; '.join(parts)], plain != text) if parts else ([], False)
 
 
-TALENT_LINE = re.compile(r'^\[fast\] Spend (\d) resources?: You get \+(\d) \[(willpower|intellect|combat|agility)\] for this skill test\.$')
+TALENT_LINE = re.compile(
+    r'^\[fast\] Spend (\d) resources?: You get \+(\d) \[(willpower|intellect|combat|agility)\] for this skill test'
+    r'(?: \(\+(\d) \[\w+\] instead if this is an? (investigation|attack|evasion)(?: or (?:an? )?(investigation|attack|evasion|parley))?\))?\.$'
+)
+TALENT_KINDS = {'investigation': '조사', 'attack': '전투', 'evasion': '회피'}
 
 
 def talent_lines(card, text):
@@ -775,6 +803,12 @@ def talent_lines(card, text):
         if found:
             cost, plus, skill = found.group(1), found.group(2), SKILL_WORDS[found.group(3)]
             out.append('단추 %s +%s (자원 %s): 필요 판정 %s; 필요 자원 %s; 자원 -%s; 판정 보정 +%s' % (skill, plus, cost, skill, cost, cost, plus))
+            if found.group(4):
+                kinds = [TALENT_KINDS[kind] for kind in (found.group(5), found.group(6)) if kind in TALENT_KINDS]
+                out.append(
+                    '단추 %s +%s (자원 %s · %s 중): 필요 판정 %s %s; 필요 자원 %s; 자원 -%s; 판정 보정 +%s'
+                    % (skill, found.group(4), cost, ' · '.join(kinds), skill, '|'.join(kinds), cost, cost, found.group(4))
+                )
     return out
 
 
@@ -1411,6 +1445,69 @@ def flip_choice_lines(card):
     return [FLIP_CHOICE_HEAD + ' | '.join(flip_option(option) for option in options)] if len(options) > 1 else []
 
 
+# 12-17 08:36 망령 「더더 해」: 뒷면이 「(기록지를 보고) - 이면 (→R2) / - 아니면 (→R1)」뿐인 카드 → 「넘기면 갈림」(답을 누르면 그 결말).
+# 글은 한국어 덧붙임(data/kotext.json)이 있으면 그것으로 — 이야기 글이 섞인 뒷면은 안 읽는다(뒷면 창을 보고 손으로).
+BRANCH_HEAD = re.compile(r'^(?:Check (?:the )?Campaign Log\.?|캠페인 기록지를 확인(?:한다|합니다)\.?)$')
+BRANCH_LINE = re.compile(r'^-\s*(.+?)\s*(?:(?:,\s*)?(?:proceed to|go to)\s*)?\((?:→|->)(?:R|결)(\d+)\)\s*(?:로 진행한다|로 진행합니다|으로 진행한다)?\.?$')
+_kotext = {}
+
+
+def korean_back(code):
+    if not _kotext:
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'kotext.json')
+        _kotext.update(load(path) if os.path.exists(path) else {})
+        _kotext.setdefault('', {})
+    return (_kotext.get(code) or {}).get('back_text') or ''
+
+
+def branch_options(text):
+    lines = [re.sub(r'<[^>]+>', '', line).strip() for line in text.split('\n') if line.strip()]
+    if lines and BRANCH_HEAD.match(lines[0]):
+        lines = lines[1:]
+    options = [BRANCH_LINE.match(line) for line in lines]
+    if len(options) < 2 or not all(options):
+        return None
+    return [(re.sub(r'[,:]\s*$', '', found.group(1)).strip(), found.group(2)) for found in options]
+
+
+# 「If X: / (이야기 글) / (→R2) / Otherwise: / … / (→R1)」 — 조건 줄 다음의 이야기 글은 건너뛰고, 그 뒤 처음 나오는 결말을 그 답으로.
+BRANCH_COND = re.compile(r'^(?:-\s*)?((?:If|Otherwise)\b.*?|.*?(?:면|않으면|경우))\s*:$')
+BRANCH_ALONE = re.compile(r'\((?:→|->)(?:R|결)(\d+)\)\.?$')
+
+
+def branch_story_options(text):
+    lines = [re.sub(r'<[^>]+>', '', line).strip() for line in text.split('\n') if line.strip()]
+    options, label = [], None
+    for line in lines:
+        cond = BRANCH_COND.match(line)
+        if cond:
+            label = cond.group(1)
+            continue
+        end = BRANCH_ALONE.search(line)
+        if end and label:
+            options.append((label, end.group(1)))
+            label = None
+    return options if len(options) >= 2 else None
+
+
+def flip_branch_lines(card):
+    if card.get('type_code') not in ('agenda', 'act'):
+        return []
+    english = card.get('back_text_en') or ('' if HANGUL.search(card.get('back_text') or '') else card.get('back_text') or '')
+    korean = korean_back(card['code']) or (card.get('back_text') if HANGUL.search(card.get('back_text') or '') else '')
+    options = (
+        (korean and branch_options(korean))
+        or (english and branch_options(english))
+        or (korean and branch_story_options(korean))
+        or (english and branch_story_options(english))
+    )
+    if not options or len(set(at for _, at in options)) < 2:
+        return []
+    checks = 'Campaign Log' in english or '기록지' in korean
+    question = '기록지를 보고 골라요' if checks else '어느 쪽인가요?'
+    return ['넘기면 갈림: ' + question + ' | ' + ' | '.join('%s: 결말 R%s' % (label.replace('|', '/'), at) for label, at in options)]
+
+
 # 12-14 망령 「할 수 있는거 전부 다 해」: 뒷면의 「Choose an investigator to take control of the set-aside X asset.」 → 「넘기면 맡기기: <카드>」.
 # 그 문장만 읽는다(뒷면의 다른 일은 건드리지 않는다) — 탁자는 넘길 때 「누구에게 줄까요?」 창만 연다.
 FLIP_GIVE = re.compile(r'[Cc]hoose an investigator to take control of the set-aside (.+?) (?:story )?asset\.')
@@ -1566,12 +1663,15 @@ def lines_from_text(card):
         conditional = conditional or loose
     out += flip_lines(card)
     out += flip_choice_lines(card)
+    out += flip_branch_lines(card)
     out += flip_give_lines(card)
     out += find_lines(card)
     if card.get('type_code') == 'treachery':
         reveal = reveal_line(own_name(card, text))
         if reveal:
             out.append(reveal)
+        elif card.get('faction_code') == 'mythos' and surge_head_line(own_name(card, text)):
+            out.append(surge_head_line(own_name(card, text)))
         elif card.get('faction_code') == 'mythos' and reveal_head_lines(own_name(card, text)):
             out += reveal_head_lines(own_name(card, text))
         elif card.get('faction_code') == 'mythos':
@@ -1585,7 +1685,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·

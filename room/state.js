@@ -2251,6 +2251,51 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': 피해 ' + seat.damage + ' → 공포 ' + horror + '.');
   }
 
+  /* 12-17 08:36: 「같은 카드가 없는 가장 가까운 장소에 붙인다」 — 내 장소부터 거리 차례로, 그 거리의 후보가 하나일 때만(여럿이면 내 장소에 두지 않고 알림). */
+  function effectAttachNearest(table, seat, item) {
+    const from = seat && placeOf(table, seat.at);
+    if (item.shown === undefined || !from) {
+      return;
+    }
+    const free = (place) => !(place.attach || []).some((other) => (other.code || other) === item.code);
+    const seen = new Set([from.uid]);
+    let layer = [from];
+    while (layer.length) {
+      const hits = layer.filter(free);
+      if (hits.length === 1) {
+        shownTo(table, item.shown, 'place', hits[0].uid);
+        return;
+      }
+      if (hits.length > 1) {
+        log(
+          table,
+          '알림 — 「' + nameOf(item.code) + '」을(를) 붙일 가장 가까운 장소가 ' + hits.length + '곳이에요. 공개한 카드를 눌러 골라 붙여 주세요.',
+        );
+        return;
+      }
+      layer = Array.from(new Set(layer.flatMap((place) => neighbors(table, place)))).filter((place) => !seen.has(place.uid));
+      layer.forEach((place) => seen.add(place.uid));
+    }
+    log(table, '알림 — 「' + nameOf(item.code) + '」을(를) 붙일 장소가 없어요. 카드대로 처리해 주세요.');
+  }
+
+  /* 조건 급증: 맞으면 한 장 더 뽑는다(키워드 급증과 같은 길). */
+  const SURGE_CHECKS = {
+    '단서 없음': (table, seat) => !seat.clues,
+    '범람 없음': (table, seat) => !(placeOf(table, seat.at) || {}).flood,
+    '그림자 적 없음': (table) => !table.enemies.some((enemy) => enemy.shadow),
+    '특성 적 없음': (table, seat, effect) => !table.enemies.some((enemy) => hasTraitCode(enemy.code, effect.trait)),
+  };
+
+  function effectSurgeIf(table, seat, item, effect) {
+    if (seat && SURGE_CHECKS[effect.when](table, seat, effect)) {
+      autoLog(table, '「' + nameOf(item.code) + '」 — 급증(' + effect.when + (effect.trait ? ' ' + effect.trait : '') + '): 한 장 더 뽑아요.');
+      drawEncounter(table, seat, true);
+    } else if (seat && effect.elseByHand) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 급증 조건이 아니에요. 나머지 폭로는 카드대로 손으로 해 주세요.');
+    }
+  }
+
   function effectAttachHere(table, seat, item) {
     const place = placeOf(table, seat.at);
     if (item.shown === undefined || !place) {
@@ -2563,6 +2608,8 @@ MKH.tablestate = (function () {
     attachHere: effectAttachHere,
     discardSelf: effectDiscardSelf,
     drawEncounter: effectDrawEncounter,
+    attachNearest: effectAttachNearest,
+    surgeIf: effectSurgeIf,
     floodUp: (table, seat, item) => {
       const place = placeOf(table, item.place || item.uid) || (seat && placeOf(table, seat.at));
       if (place) {
@@ -2689,7 +2736,10 @@ MKH.tablestate = (function () {
     needHypothesis: (table, card, effect) => (effect.name === HYPOTHESIS_ANY ? Boolean(card.hypothesis) : card.hypothesis === effect.name),
     needUpgrade: (table, card, effect, seat) => Boolean((customOf(seat, card.code).options[effect.index] || {}).open),
     needResources: (table, card, effect, seat) => seat.resources >= effect.count,
-    needTest: (table, card, effect, seat) => Boolean(table.test && table.test.seat === seat.id && table.test.skill === effect.skill),
+    needTest: (table, card, effect, seat) =>
+      Boolean(
+        table.test && table.test.seat === seat.id && table.test.skill === effect.skill && (!effect.kinds || effect.kinds.includes(table.test.kind)),
+      ),
   };
 
   /* 고르기 창(구문 「고르기 창 …」)에 걸린 단추를 누르면 그 물음을 지운다. */
