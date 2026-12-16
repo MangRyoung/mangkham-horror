@@ -3297,7 +3297,7 @@ button.danger {
 .custompanel {
   margin-top: 10px;
   padding: 8px 10px;
-  border: 1px solid var(--line, #8884);
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 .custompanel h4 {
@@ -3325,6 +3325,12 @@ button.danger {
 }
 .customrow .cbox.on {
   font-weight: 700;
+  background: var(--seeker);
+  border-color: var(--seeker);
+  color: #fff;
+}
+.customrow.open .cline {
+  font-weight: 600;
 }
 .customrow .cline {
   flex: 1;

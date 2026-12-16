@@ -776,7 +776,7 @@ MKH.sheet = (function () {
       const boxes = Array.from(
         { length: item.xp },
         (unused, box) =>
-          `<button class="cbox${box < item.filled ? ' on' : ''}" data-custombox="${escape(code)}|${index}|${box + 1}" title="경험치 1">${box < item.filled ? '■' : '□'}</button>`,
+          `<button class="cbox${box < item.filled ? ' on' : ' ghost'}" data-custombox="${escape(code)}|${index}|${box + 1}" title="경험치 1">${box < item.filled ? '■' : '□'}</button>`,
       ).join('');
       const note =
         item.choice && item.open
