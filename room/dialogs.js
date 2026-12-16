@@ -671,7 +671,9 @@ MKH.roomdialogs = (function () {
     lines
       .filter((line) => line.kind === 'bag')
       .forEach((line) =>
-        Object.entries(line.bag || rules().bagChangesInText(line.text)).forEach(([token, by]) => words.push(token + ' ' + (by > 0 ? '+' : '') + by)),
+        Object.entries(line.bag || rules().bagChangesInText(line.text)).forEach(([token, by]) =>
+          words.push((MKH.text.ICONS[token] || token) + ' ' + (by > 0 ? '+' : '') + by),
+        ),
       );
     return words.join(' · ');
   }
