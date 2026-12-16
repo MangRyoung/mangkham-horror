@@ -411,7 +411,7 @@ ATTACH_SHROUD = (
     re.compile(r'^Attached location gets \+(\d) shroud\.$'),
     re.compile(r'^While .+ is attached to a location, that location gets \+(\d) shroud\.$'),
 )
-ACT_LINE = re.compile(r'^\[action\](?: (Spend 1 \w+|Exhaust [^:]+|Discard [^:]+))?: <b>(Fight|Investigate|Evade)\.</b> ?(.*)$')
+ACT_LINE = re.compile(r'^\[action\](?: ([^:]+))?: <b>(Fight|Investigate|Evade)\.</b> ?(.*)$')
 # 「Exhaust X and spend 1 ammo」처럼 비용이 둘인 것은 읽지 않는다(하나만 치르는 단추가 되면 틀린다 — 12-10 순찰 경찰 2레벨에서 찾음).
 COST_LINES = (
     (re.compile(r'^Spend 1 (\w+)$'), lambda found: ['필요 토큰 > 0', '토큰 -1'], lambda found: found.group(1)),
@@ -433,6 +433,9 @@ ACT_SENTENCES = (
     (re.compile(r'^If you succeed,? (?:you )?discover (\d) additional clues? at (?:your|that|this) location\.$'),
      lambda found: ['추가 단서 +' + found.group(1)]),
     (SYMBOL_SENTENCE, lambda found: ['기호면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+    # 자물쇠 따개 · 주의 돌리기: 「Add your [agility] value to your skill value for this investigation.」(사건은 event_test_lines 가 먼저 읽는다)
+    (re.compile(r'^Add your \[(\w+)\](?: value)? to your skill value for this (?:attack|evasion attempt|investigation)\.$'),
+     lambda found: ['능력 더하기 ' + SKILL_WORDS[found.group(1)]]),
     # 야근 · 쓸어버리자고 · 슬쩍 지나가다: 판정을 열 때 받는 자원(playAct 가 판정 앞에 한다)
     (re.compile(r'^When this action begins, gain (\d) resources\.$'), lambda found: ['자원 +' + found.group(1)]),
 )
@@ -511,7 +514,14 @@ def stat_lines(line):
     return out
 
 
+# 12-16 23:37 망령 「텍스트 정돈 읽을 수 있으면 굵은 글씨로 전투/조사/회피 이런 거 적으면 그 판정 실행시켜주는 건 가능하지 않을까요?」:
+# 굵은 Fight. · Investigate. · Evade. 가 있는 능력은 다 판정 단추를 단다 — 읽힌 조각(보정 · 능력 바꾸기 · 덤 피해)만 꾸미고, 못 읽은 문장은 참고 줄(손으로).
+# 못 읽는 비용(둘인 비용 · 「1-5 ammo」 · 조건)은 반만 치르면 틀리니(12-10 순찰 경찰) 치르지 않고 단추 이름에 「비용은 손으로」.
+COST_BY_HAND = '비용은 손으로'
+
+
 def act_line(line):
+    """(줄, 조건이 붙은 덤이 있나, 못 읽은 문장이 있나) — 꼴이 아니면 None."""
     found = ACT_LINE.match(line)
     if not found:
         return None
@@ -522,15 +532,13 @@ def act_line(line):
         if matched:
             effects, note = build(matched), name(matched)
     if cost and not effects:
-        return None
+        note = COST_BY_HAND
     plain = PARENS.sub('', rest)
     every = sentences(plain)
     firm = [part for part in every if not ACT_SOFT.match(part)]
-    parts = read_sentences(firm, ACT_SENTENCES)
-    if parts is None:
-        return None
+    parts, missed = read_each(firm, ACT_SENTENCES)
     label = test + (' (' + COST_NAMES.get(note, note) + ')' if note else '')
-    return '행동 ' + label + ': ' + '; '.join([test] + effects + parts), plain != rest or len(firm) < len(every)
+    return '행동 ' + label + ': ' + '; '.join([test] + effects + parts), plain != rest or len(firm) < len(every), bool(missed or note == COST_BY_HAND)
 
 
 def own_name(card, text):
@@ -944,7 +952,7 @@ def attach_lines(card, text):
 
 def lines_from_text(card):
     text = english_text(card)
-    out, conditional = [], False
+    out, conditional, by_hand = [], False, False
     for line in text.split('\n'):
         out += stat_lines(line)
         if line == EXTRA_ACTION:
@@ -961,6 +969,7 @@ def lines_from_text(card):
         if made:
             out.append(made[0])
             conditional = conditional or made[1]
+            by_hand = by_hand or made[2]
     out += attach_lines(card, text)
     out += keyword_lines(card, text)
     out += talent_lines(card, text)
@@ -987,6 +996,8 @@ def lines_from_text(card):
         out += forced_lines(own_name(card, text))
     if conditional:
         out.append('참고: 조건이 붙은 보정 · 덤 피해는 조건이 맞으면 판정 띠에서 고쳐 주세요')
+    if by_hand and EVENT_NOTE not in out:
+        out.append(EVENT_NOTE)
     return out
 
 
