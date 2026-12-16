@@ -777,6 +777,56 @@ def reaction_lines(card, text):
     return out
 
 
+# 12-16 23:42 망령 「혹시 조사자 능력 정도는 자동화 되나요?」: 조사자 카드의 반응 · [fast] 능력 가운데 하는 일이 꼴이 정해진 것(단서 · 자원 · 카드 · 적 피해 1 · 축복 · 추가 행동)만
+# 매트의 조사자 단추로. 언제 터지는지는 사람이 본다(「때 …」를 읽은 것만 판정 띠에도). 「라운드 · 차례당 1회」는 라운드 1회 단추, 단계 · 판정 · 게임당은 이름에만 적는다.
+# 「추가 행동(…에만)」은 누르는 추가 행동 단추(라운드 1회 — 무엇에 쓰는지는 카드대로).
+INV_ABILITY = re.compile(r'^\[(reaction|fast)\] ?(.*?): (.+?)(?: \(Limit once per (round|phase|turn|test|game)[^)]*\))?$')
+INV_DOES = (
+    (re.compile(r'^Discover (\d) clues? at your location\.$'), lambda found: (['단서 발견 ' + found.group(1)], '단서 ' + found.group(1))),
+    (re.compile(r'^Gain (\d) resources?\.$'), lambda found: (['자원 +' + found.group(1)], '자원 ' + found.group(1))),
+    (re.compile(r'^Draw (\d) cards?\.$'), lambda found: (['카드 뽑기 ' + found.group(1)], '카드 ' + found.group(1) + '장')),
+    (re.compile(r'^Draw 1 card and gain 1 resource\.$'), lambda found: (['카드 뽑기 1', '자원 +1'], '카드 1장 · 자원 1')),
+    (re.compile(r'^Deal 1 damage to an enemy at your location\.$'), lambda found: (['적 피해 1'], '적 피해 1')),
+    (re.compile(r'^Add 1 \[(bless|curse)\] token to the chaos bag\.$'), lambda found: (['주머니 +' + found.group(1)], '주머니 +' + found.group(1))),
+    (re.compile(r'^You may take an additional action this turn\.$'), lambda found: (['행동 +1'], '추가 행동')),
+)
+INV_FAST_COST = re.compile(r'^During your turn, spend (\d) resources$')
+INV_LIMIT_WORDS = {'phase': '단계', 'test': '판정', 'game': '게임'}
+INV_EXTRA_ACTION = re.compile(r'^(?:While .+?, )?You may take an additional action during your turn, which (?:can|may) only be used .+\.$')
+
+
+def investigator_lines(card, text):
+    if card.get('type_code') != 'investigator':
+        return []
+    out = []
+    for line in text.split('\n'):
+        if INV_EXTRA_ACTION.match(line):
+            out.append('단추 추가 행동 — 카드 글의 그 일에만 (라운드 1회): 행동 +1')
+            continue
+        found = INV_ABILITY.match(line)
+        if not found:
+            continue
+        kind, trigger, does, limit = found.groups()
+        made = next((build(hit) for pattern, build in INV_DOES for hit in [pattern.match(does)] if hit), None)
+        if not made:
+            continue
+        effects, name = made
+        if kind == 'fast':
+            cost = INV_FAST_COST.match(trigger)
+            if trigger and not cost:
+                continue
+            effects = (['필요 자원 ' + cost.group(1), '자원 -' + cost.group(1)] if cost else []) + effects
+            label = name + (' (자원 ' + cost.group(1) + ')' if cost else '')
+        else:
+            if REACTION_COST.search(', ' + trigger.split(', ', 1)[1]) if ', ' in trigger else False:
+                continue
+            effects = reaction_when(trigger) + effects
+            label = '반응 — ' + name
+        label += ' · ' + INV_LIMIT_WORDS[limit] + ' 1회' if limit in INV_LIMIT_WORDS else ''
+        out.append('단추 ' + label + (' (라운드 1회)' if limit in ('round', 'turn') else '') + ': ' + '; '.join(effects))
+    return out
+
+
 def search_lines(card, text):
     if card.get('type_code') != 'asset':
         return []
@@ -979,6 +1029,7 @@ def lines_from_text(card):
     out += talent_lines(card, text)
     out += reaction_lines(card, text)
     out += search_lines(card, text)
+    out += investigator_lines(card, text)
     out += event_test_lines(card, text)
     targeted, loose = target_lines(card, text)
     out += targeted

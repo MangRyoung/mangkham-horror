@@ -1080,7 +1080,6 @@ MKH.table = (function () {
     const search = MKH.auto.onPlay(code).find((effect) => effect.op === 'searchDeck');
     if (search) {
       openSearch(code, search.count);
-      ui.opened = true;
     }
   }
 
@@ -1243,6 +1242,20 @@ MKH.table = (function () {
     } else {
       ui.pendingButton = index;
       openTargets('cardButtonTarget', focusItem(table()).code, targets);
+    }
+  }
+
+  /* 12-16 23:42 조사자 능력 단추(애그니스 「적 피해 1」): 대상을 골라야 하면 카드 단추처럼 그림 타일로 묻는다. */
+  function pressSeatButton(index) {
+    const seat = shownSeat(table());
+    const targets = rules().buttonTargets(table(), seat, null, index);
+    if (!targets) {
+      changeSeat((mine, next) => rules().pressButton(next, mine, null, index));
+    } else if (!targets.length) {
+      MKH.app.status('고를 대상이 없어요(같은 장소의 적 · 치유할 피해나 공포).');
+    } else {
+      ui.pendingButton = index;
+      openTargets('seatButtonTarget', seat.code, targets);
     }
   }
 
@@ -1947,7 +1960,13 @@ MKH.table = (function () {
     return rules().zoneItem(shownSeat(next), ui.focus.zone, ui.focus.uid);
   }
 
+  const SEAT_CARD = 'seat';
+
+  /* id 'seat' = 조사자 카드(판정 띠의 조사자 능력 단추 — item 없이 누른다). */
   function itemOfSeat(seat, id) {
+    if (id === SEAT_CARD) {
+      return null;
+    }
     const [zone, uid] = id.split(':');
     return rules().zoneItem(seat, zone, uid);
   }
@@ -2485,7 +2504,8 @@ MKH.table = (function () {
       dialogs().close();
     },
     cardActTarget: (data) => runAct(ui.pendingAct, data.id),
-    seatButton: (data) => changeSeat((seat, next) => rules().pressButton(next, seat, null, Number(data.id))),
+    seatButton: (data) => pressSeatButton(Number(data.id)),
+    seatButtonTarget: (data) => changeSeat((seat, next) => rules().pressButton(next, seat, null, ui.pendingButton, data.id)),
     tokenRedraw: (data) => change((next) => rules().redrawToken(next, data.id)),
     cardRelease: (data) => changeSeat((seat, next) => rules().releaseToken(next, seat, focusItem(next), Number(data.id))),
     zoneDiscard: () => changeSeat((seat, next) => rules().leaveZone(next, seat, ui.focus.zone, ui.focus.uid, false)),

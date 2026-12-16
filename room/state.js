@@ -1707,7 +1707,7 @@ MKH.tablestate = (function () {
 
   /* 그 단추가 대상을 골라야 하면 후보 [{ id, enemy(uid) } | { id, seat, take, count }], 아니면 null(대상 창 — dialogs.js targetHtml 이 그림과 함께 보여 준다). 적 = 같은 장소의 적, 치유 = 같은 장소의 조사자가 받은 피해 · 공포(0 인 것은 빼고). */
   function buttonTargets(table, seat, item, index) {
-    const button = MKH.auto.buttons(item.code)[index];
+    const button = MKH.auto.buttons((item || { code: seat.code }).code)[index];
     const effect = button.effects.find((other) => other.target);
     if (!effect) {
       return null;
@@ -2120,13 +2120,15 @@ MKH.tablestate = (function () {
     if (!seat) {
       return [];
     }
-    return seat.play.flatMap((item) =>
+    /* 12-16 23:42 조사자 능력(로랜드 「적을 쓰러뜨린 뒤: 단서 1」 · 조 다이아몬드)도 — 조사자 카드는 id 'seat'(table.js itemOfSeat). */
+    const sources = [{ code: seat.code, id: 'seat' }].concat(seat.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid })));
+    return sources.flatMap((item) =>
       MKH.auto
         .buttons(item.code)
         .map((button, index) => ({ button, index }))
         .filter(({ button }) => forThisTest(table, item, button, seat))
         .map(({ button, index }) => ({
-          id: 'play:' + item.uid,
+          id: item.id,
           index,
           name: nameOf(item.code),
           label: button.label,
