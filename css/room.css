@@ -1983,6 +1983,15 @@ img.gi {
   font-size: 10px;
 }
 
+/* 12-17 01:35 무리 · 은폐 딱지 */
+.tok.mini,
+.tok.swarm,
+.tok.shadow {
+  background: rgba(40, 20, 60, 0.75);
+  color: #e6d6ff;
+  font-size: 10px;
+}
+
 /* 카드 위에 봉인한 혼돈 토큰 */
 .bcard {
   position: relative;

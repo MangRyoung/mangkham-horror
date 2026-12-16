@@ -905,6 +905,12 @@ MKH.table = (function () {
           ['placeInvestigate', '조사 판정', { primary: true }],
         ])
         .concat(place.clues > 0 ? [['placeFind', '단서 1 발견 (판정 없이)']] : [])
+        /* 12-17 01:35 은폐: 장막값으로 전투 · 회피하거나 조사에 성공했으면 단서 · 피해 대신 그 장소의 은폐 카드 하나를 드러낸다. */
+        .concat(
+          rules().minisAt(table(), uid).length
+            ? [['placeExpose', '은폐 카드 드러내기 (' + rules().minisAt(table(), uid).length + '장) — 장막값 판정에 성공했을 때', { primary: true }]]
+            : [],
+        )
         .concat(resignOffer(place)),
       /* 12-09 「회합」 2인 시험: 질풍각의 [자유] 이동 · 도피 · 지름길처럼 카드로 옮길 때 행동이 빠졌다 — 행동 없이 옮기는 단추(들어온 뒤 효과는 그대로 걸린다). */
       secondary: findButtons(place.revealed ? [place.code] : [])
@@ -2353,6 +2359,8 @@ MKH.table = (function () {
     placeClue: (data) => change((next) => (focusPlace(next).clues = step(focusPlace(next).clues, data.by))),
     placeFlood: (data) => change((next) => rules().setFlood(focusPlace(next), (focusPlace(next).flood || 0) + Number(data.by))),
     placeMark: (data) => change((next) => (focusPlace(next).marks = step(focusPlace(next).marks || 0, data.by))),
+    threadRes: (data) => change((next) => (next[data.id].res = step(next[data.id].res || 0, data.by))),
+    placeExpose: () => change((next) => rules().exposeMini(next, ui.focus.uid, actor(next))),
     placeDoom: (data) => change((next) => doomChange(next, focusPlace(next), data.by)),
     placeShift: () => {
       const uid = ui.focus.uid;

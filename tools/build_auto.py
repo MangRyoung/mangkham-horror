@@ -571,7 +571,7 @@ def english_text(card):
 
 # 12-09 23:45 망령 「더 공통 자동화 할만한 것들이 있는지 검토하고 넣어봐」: 글에서 세어 보니 많이 걸리는 꼴 — 적 · 재앙의 키워드(사냥꾼 304 · 냉담 111 · 급증 34),
 # 적의 출현 장소(이름이 적힌 것), 기술 카드의 「성공하면 …」, 한 줄짜리 사건(자원 · 카드 · 단서), 덱에서 뽑는 약점의 폭로(폭로 줄은 위에서 이미 만든다).
-KEYWORDS = {'Hunter': '사냥꾼', 'Aloof': '냉담', 'Surge': '급증', 'Massive': '거대'}
+KEYWORDS = {'Hunter': '사냥꾼', 'Aloof': '냉담', 'Surge': '급증', 'Massive': '거대', 'Relentless': '끈질김', 'Elusive': '달아남'}
 SPAWN_LINE = re.compile(r'^<b>Spawn</b> - ((?:St\. )?[A-Z][^.\[]*)\.$')
 SPAWN_SKIP = re.compile(r'^(Any|Engaged|Nearest|Location|The |Farthest|Your location|Connecting|Same)')
 COMMIT_SENTENCES = (
@@ -679,6 +679,32 @@ def per_investigator_lines(card, text):
             out.append('체력 조사자마다: +' + health.group(1))
         if doom:
             out.append('파멸 한도 조사자마다: +' + doom.group(1))
+    return out
+
+
+# 12-17 01:35 망령 「은폐랑 무리떼 자동화는?」 · 「몹 키워드 자동화는 전체적으로 검토해」: 무리 n(14장 — X 2장은 손으로) · 은폐 n(조사자마다도 15장) · 순찰(장소 이름 ·
+# 단서 있는 가장 가까운 곳 · 가장 가까운 빈 곳 — 그 밖의 기준은 「손으로」로 적고 탁자가 적 단계에 알린다). 끈질김 · 달아남은 위 KEYWORDS.
+SWARM = re.compile(r'(?:^|\. |\n)Swarming (\d)( \[per_investigator\])?\b')
+CONCEAL = re.compile(r'(?:^|\. |\n)Concealed (\d)( \[per_investigator\])?\b')
+PATROL = re.compile(r'(?:^|\. |\n)Patrol \(([^)]*?)\s*\)')
+PATROL_WORDS = {'nearest location with clues': '단서 있는 곳', 'nearest empty location': '빈 장소'}
+
+
+def mob_keyword_lines(card, text):
+    if card.get('type_code') != 'enemy':
+        return []
+    out = []
+    swarm = SWARM.search(text)
+    if swarm:
+        out.append('무리: ' + swarm.group(1) + (' 인원' if swarm.group(2) else ''))
+    conceal = CONCEAL.search(text)
+    if conceal:
+        out.append('은폐: ' + conceal.group(1) + (' 인원' if conceal.group(2) else ''))
+    patrol = PATROL.search(text)
+    if patrol:
+        goal = patrol.group(1).strip()
+        named = re.match(r'^(?:the )?([A-Z][^\[\]’\']*)$', goal) and not goal.startswith(('Nearest', 'Mother'))
+        out.append('순찰: ' + (PATROL_WORDS.get(goal) or ('장소 ' + goal if named and goal not in ('clockwise', 'counterclockwise') else '손으로')))
     return out
 
 
@@ -1265,6 +1291,7 @@ def lines_from_text(card):
     out += enemy_spawn_lines(card, text)
     out += spawn_by_hand(card, text, out)
     out += per_investigator_lines(card, text)
+    out += mob_keyword_lines(card, text)
     out += talent_lines(card, text)
     out += reaction_lines(card, text)
     out += search_lines(card, text)
@@ -1299,7 +1326,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·

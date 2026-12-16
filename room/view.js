@@ -154,6 +154,8 @@ MKH.tableview = (function () {
         ? counter('agendaDoom', rules().totalDoom(table), '파멸', rules().doomLimit(table), '', 'doom') + doomPips(table)
         : counter('actClues', deck.clues || 0, '낸 단서', need, '', 'clue') +
           `<button class="mini" data-do="payOpen" title="조사자들이 가진 단서를 주요목적에 내요">단서 지불</button><span class="hint">가진 단서 ${held}</span>`;
+    /* 12-17 01:34 망령 「주요 목적이나 위협 영역에 자원을 올려둘 수 있게 해둘까? 특정 카운터 카운팅 용」: 지금 장에 얹는 자원(장을 넘기면 0 — deck.res). */
+    const res = counter('threadRes', deck.res || 0, '자원', 0, deckName, 'resource');
     const last = deck.at >= deck.codes.length - 1;
     /* 마지막 장은 「다음 장」 대신 「마지막 장 뒤집기」, 뒤집은 뒤엔 칸에 뒷면 그림과 「시나리오 끝내기」(12-17 00:19). */
     const nextButton = !last
@@ -166,7 +168,7 @@ MKH.tableview = (function () {
       : sidewaysHtml(code, 'threadOpen', deckName);
     return (
       `<div class="tpanel ${deckName}${deckName === 'agenda' && rules().doomFull(table) ? ' doomfull' : ''}">${face}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}${deck.done ? ' · 뒤집음' : ''}</small>` +
-      `<b class="tname">${escape(card.name)}</b><div class="tmeter"${deckName === 'agenda' ? ` data-fx="doom:${rules().totalDoom(table)}"` : ''}>${meter}</div>` +
+      `<b class="tname">${escape(card.name)}</b><div class="tmeter"${deckName === 'agenda' ? ` data-fx="doom:${rules().totalDoom(table)}"` : ''}>${meter}${res}</div>` +
       /* 09:51 망령 「다음 장으로 옆에 뒷면 공개도 있어야 하고 … 잘못 넘기면 이전 장으로 돌아갈 방법이 없고」 */
       `<div class="bar"><button class="ghost mini" data-do="threadOpen" data-id="${deckName}">크게 보기</button>` +
       `<button class="ghost mini" data-do="zoomBack" data-id="${escape(code)}" title="스포일러 주의">뒷면 공개</button>` +
@@ -419,7 +421,9 @@ MKH.tableview = (function () {
     const engaged = table.seats[enemy.engaged];
     const tokens =
       (enemy.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${enemy.clues}</span>` : '') +
-      (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '');
+      (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '') +
+      ((enemy.swarm || []).length ? `<span class="tok swarm" title="무리 카드 — 하나하나가 같은 수치의 적">무리 ${enemy.swarm.length}</span>` : '') +
+      (enemy.shadow ? '<span class="tok shadow" title="은폐 — 그림자 속(장소의 은폐 카드를 드러내면 나와요)">그림자 속</span>' : '');
     /* 09:31 망령 「교전은 … 작게 토큰 띄울 게 아니라 서로 교전 선으로 묶어줘」: 판 위의 적은 교전 상대와 선으로 잇는다(room/table.js drawEngagements). 판 밖의 적만 얼굴 딱지. */
     const massive = MKH.auto.hasKeyword(enemy.code, '거대');
     const stuck = (enemy.attached || []).length
@@ -462,13 +466,22 @@ MKH.tableview = (function () {
       (place.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${place.doom}</span>` : '') +
       (place.flood ? `<span class="tok flood" title="범람">${FLOOD_WORDS[place.flood]}</span>` : '') +
       (place.marks ? `<span class="tok mark" title="표시 토큰">${glyph('resource')}${place.marks}</span>` : '') +
-      ((place.under || []).length ? `<span class="tok under" title="밑에 뒤집힌 카드">밑 ${place.under.length}</span>` : '');
+      ((place.under || []).length ? `<span class="tok under" title="밑에 뒤집힌 카드">밑 ${place.under.length}</span>` : '') +
+      minisHtml(table, place);
     return (
       `<div class="toks">${tokens}</div>` +
       `<div class="standees${here.length > 2 ? ' crowd' : ''}">${here.map((seat) => standeeHtml(table, seat)).join('')}</div>` +
       `<div class="foes" data-drag="enemy" style="--step:${foeStep(foes.length)}px">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>` +
       `<div class="attached" data-drag="attached">${(place.attach || []).map((item, index) => cardHtml(item.code || item, { action: 'attachedOpen', id: place.uid + ':' + index })).join('')}</div>`
     );
+  }
+
+  /* 12-17 01:35 은폐: 그 장소의 은폐 카드 수(뒷면이라 적인지 미끼인지는 안 보인다). 누르면 장소 창 — 「은폐 카드 드러내기」. */
+  function minisHtml(table, place) {
+    const count = rules().minisAt(table, place.uid).length;
+    return count
+      ? `<span class="tok mini" title="은폐 카드 — 장막값으로 전투 · 회피하거나 조사에 성공하면 드러내요(장소 창)">은폐 ${count}</span>`
+      : '';
   }
 
   /* 장소를 놓거나 옮길 때 고르는 빈 칸들: 지금 판을 한 칸씩 넓힌 범위의 빈 자리. */

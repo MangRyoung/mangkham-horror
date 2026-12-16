@@ -312,7 +312,31 @@ MKH.auto = (function () {
       ['조사 · 전투 · 회피 능력', '행동 전투 (충전): 전투; 필요 토큰 > 0; 토큰 -1; 능력 의지; 추가 피해 +1; 기호면 공포 +1'],
     ],
     /* 12-09 23:45 망령 「더 공통 자동화 할만한 것들이 있는지 검토하고 넣어봐」: 적 · 재앙의 키워드, 적의 출현 장소, 판정에 올린 기술 카드, 손에서 낸 사건. */
-    [/^키워드: (급증|냉담|사냥꾼|거대)$/, 'keyword', (found) => ({ word: found[1] }), ['키워드(급증 · 냉담 · 사냥꾼 · 거대)', '키워드: 사냥꾼']],
+    [
+      /^키워드: (급증|냉담|사냥꾼|거대|끈질김|달아남)$/,
+      'keyword',
+      (found) => ({ word: found[1] }),
+      ['키워드(급증 · 냉담 · 사냥꾼 · 거대 · 끈질김 · 달아남)', '키워드: 사냥꾼'],
+    ],
+    /* 12-17 01:35 망령 「은폐랑 무리떼 자동화는?」 · 「몹 키워드 자동화는 전체적으로 검토해」: 무리 n · 은폐 n(인원 = 조사자마다) · 순찰(갈 곳). room/state.js 가 출현 · 적 단계에 쓴다. */
+    [
+      /^무리: (\d+)( 인원)?$/,
+      'swarm',
+      (found) => ({ count: Number(found[1]), perInvestigator: Boolean(found[2]) }),
+      ['무리 n(조사자 덱 위에서 무리 카드)', '무리: 2'],
+    ],
+    [
+      /^은폐: (\d+)( 인원)?$/,
+      'conceal',
+      (found) => ({ count: Number(found[1]), perInvestigator: Boolean(found[2]) }),
+      ['은폐 n(미끼 n장과 숨음)', '은폐: 2'],
+    ],
+    [
+      /^순찰: (장소 .+|단서 있는 곳|빈 장소|손으로)$/,
+      'patrol',
+      (found) => ({ goal: found[1].replace(/^장소 /, ''), named: found[1].startsWith('장소 ') }),
+      ['순찰(적 단계에 그곳으로 한 걸음)', '순찰: 장소 The Farmhouse'],
+    ],
     /* 12-10 엑셀시어 2인 시험: 「출현 — 가장 가까운 [[복도]] 장소」가 뽑은 조사자 자리에 나왔다 — 특성으로 정하는 출현(영어 특성 이름). 가장 가까운 곳이 하나일 때만 놓는다(state.js nearestWithTrait). */
     [/^출현 특성: (.+)$/, 'spawnTrait', (found) => ({ trait: found[1] }), ['출현 — 가장 가까운 그 특성의 장소', '출현 특성: Hall']],
     /* 12-17 01:08 망령 「적의 출현 키워드랑 폭로 키워드는 하나도 반영을 안 한 듯? 한밤에 가면에 나온 사교도들은 조사자가 없는 곳에 출현시키라고 선택지를 주지도 않고
@@ -700,6 +724,9 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'swarm',
+    'conceal',
+    'patrol',
     'healthPer',
     'doomPer',
     'spawnPick',
@@ -767,6 +794,9 @@ MKH.auto = (function () {
     spawnPick: '출현 장소(고르기)',
     spawnClues: '나타날 때 단서',
     healthPer: '조사자마다 체력',
+    swarm: '무리',
+    conceal: '은폐',
+    patrol: '순찰',
     doomPer: '조사자마다 파멸 한도',
     spawnDoom: '나타날 때 파멸',
     spawnTrait: '출현 장소(특성)',
@@ -1063,6 +1093,17 @@ MKH.auto = (function () {
     return effects('cards', code, kind).reduce((sum, line) => sum + line.count, 0) * players;
   }
 
+  /* 무리 · 은폐의 수(조사자마다면 곱해서). 없으면 0. */
+  function mobCount(code, kind, players) {
+    const [line] = effects('cards', code, kind);
+    return line ? line.count * (line.perInvestigator ? players : 1) : 0;
+  }
+
+  /* 순찰 갈 곳 { goal, named } 또는 null. */
+  function patrol(code) {
+    return effects('cards', code, 'patrol')[0] || null;
+  }
+
   /* 파멸을 더 얹을지 고르는 적인가(「출현 파멸: 1 또는 2」). */
   function spawnDoomMore(code) {
     return effects('cards', code, 'spawnDoom').some((line) => line.more);
@@ -1270,6 +1311,8 @@ MKH.auto = (function () {
     spawnDoomMore,
     spawnClues,
     perInvestigator,
+    mobCount,
+    patrol,
     objective,
     backLine,
     hasKeyword,

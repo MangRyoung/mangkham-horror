@@ -2455,6 +2455,117 @@ MKH.tablestate = (function () {
   const KEYWORD_SURGE = '급증';
   const KEYWORD_ALOOF = '냉담';
   const KEYWORD_HUNTER = '사냥꾼';
+  const KEYWORD_RELENTLESS = '끈질김';
+  const KEYWORD_ELUSIVE = '달아남';
+
+  /* ── 달아남(Elusive — 12-17 01:35): 준비된 채로 공격하거나 공격받은 뒤 모든 교전을 풀고 이어진 장소(조사자가 없는 곳 먼저)로 가서 소진한다.
+     갈 곳이 하나면 탁자가 옮기고, 여럿이면 판 밖에서 「출현 장소 고르기」와 같은 띠로 고르게 한다. */
+  function flee(table, enemy) {
+    const here = placeOf(table, enemy.at);
+    if (!autoOn(table) || !here || !MKH.auto.hasKeyword(enemy.code, KEYWORD_ELUSIVE)) {
+      return;
+    }
+    const near = neighbors(table, here);
+    const empty = near.filter((place) => !standingSeats(table).some((seat) => seat.at === place.uid));
+    const choices = empty.length ? empty : near;
+    Object.assign(enemy, { engaged: '', exhausted: true });
+    if (choices.length === 1) {
+      enemy.at = choices[0].uid;
+      autoLog(table, '달아남 — 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(choices[0].code) + '」(으)로 달아나 소진했어요.');
+    } else if (choices.length) {
+      enemy.at = '';
+      askSpawn(table, enemy, choices, '달아남 — 이어진 장소');
+    }
+  }
+
+  /* ── 무리(Swarming — 12-17 01:35 망령 「은폐랑 무리떼 자동화는?」) ──
+     나올 때 조사자(교전한 · 차례인 · 대표 조사자 순) 덱 위 n장을 뒷면으로 밑에 깐다(enemy.swarm — [{ code, owner }]). 무리 카드는 같은 수치의 적 한 장씩:
+     적 단계에 한 번씩 따로 공격하고, 피해는 무리 카드부터 체력만큼 채우면 하나씩 쓰러뜨려 주인 덱 맨 밑으로(넘친 피해는 다음 장으로), 무리 카드가 남아 있는 동안 본체는 쓰러지지 않는다.
+     본체가 다른 길로 판을 떠나면 무리 카드도 주인 덱 맨 밑으로. */
+  function addSwarm(table, enemy) {
+    const count = MKH.auto.mobCount(enemy.code, 'swarm', Math.max(1, table.order.length));
+    const seat = table.seats[enemy.engaged] || table.seats[table.active] || table.seats[table.order[0]];
+    if (!count || !seat) {
+      return;
+    }
+    enemy.swarm = seat.deck.splice(0, count).map((code) => ({ code, owner: seat.id }));
+    autoLog(table, '무리 — 「' + nameOf(enemy.code) + '」 밑에 ' + seat.name + '의 덱 위 ' + enemy.swarm.length + '장을 무리 카드로 깔았어요.');
+  }
+
+  function swarmHome(table, card) {
+    const seat = table.seats[card.owner];
+    if (seat) {
+      seat.deck.push(card.code);
+    }
+  }
+
+  function shedSwarm(table, enemy) {
+    (enemy.swarm || []).forEach((card) => swarmHome(table, card));
+    enemy.swarm = [];
+  }
+
+  /* 피해가 체력에 닿은 만큼 무리 카드를 쓰러뜨린다. 무리 카드가 남았으면 true(본체는 그대로). */
+  function swarmTakes(table, enemy, health) {
+    while ((enemy.swarm || []).length && enemy.damage >= health) {
+      swarmHome(table, enemy.swarm.pop());
+      enemy.damage -= health;
+      autoLog(table, '무리 — 「' + nameOf(enemy.code) + '」의 무리 카드 하나를 쓰러뜨렸어요(남은 무리 ' + enemy.swarm.length + ').');
+    }
+    return (enemy.swarm || []).length > 0;
+  }
+
+  /* ── 은폐(Concealed — 12-17 01:35) ──
+     나오면 적은 그림자 속(판 밖 · enemy.shadow)에 두고, 그 적의 카드 하나 + 미끼 n장을 섞어 뽑은 조사자에게서 가까운 장소부터 고르게 하나씩 놓는다(table.minis — [{ id, uid(적 · 미끼는 빈 글), at }]).
+     드러내기(장소 창 — 그 장소 장막값으로 전투 · 회피하거나 조사에 성공했을 때, 단서 · 피해 대신)는 그 장소의 카드 하나를 무작위로 뒤집는다: 미끼는 치우고, 적이면 그 장소에 나와 드러낸 조사자와 교전.
+     그림자 속 적이 남지 않으면 남은 카드를 모두 치운다. */
+  function conceal(table, enemy, seat) {
+    const count = MKH.auto.mobCount(enemy.code, 'conceal', Math.max(1, table.order.length));
+    const order = placesByDistance(table, placeOf(table, seat && seat.at) || table.places[0]);
+    if (!count || !order.length) {
+      return;
+    }
+    table.spawnAsk = (table.spawnAsk || []).filter((ask) => ask.uid !== enemy.uid);
+    Object.assign(enemy, { at: '', engaged: '', shadow: true });
+    const cards = shuffle([enemy.uid].concat(Array.from({ length: count }, () => '')));
+    table.minis = (table.minis || []).concat(cards.map((uid, index) => ({ id: nextUid(table), uid, at: order[index % order.length].uid })));
+    autoLog(table, '은폐 — 「' + nameOf(enemy.code) + '」이(가) 그림자 속으로 숨었어요(은폐 카드 ' + cards.length + '장을 가까운 장소부터 놓음).');
+  }
+
+  function placesByDistance(table, from) {
+    if (!from) {
+      return [];
+    }
+    const far = distancesFrom(table, [from]);
+    return table.places.slice().sort((left, right) => (far.has(left.uid) ? far.get(left.uid) : 99) - (far.has(right.uid) ? far.get(right.uid) : 99));
+  }
+
+  function minisAt(table, placeUid) {
+    return (table.minis || []).filter((mini) => mini.at === placeUid);
+  }
+
+  function exposeMini(table, placeUid, seat) {
+    const here = minisAt(table, placeUid);
+    if (!here.length) {
+      return;
+    }
+    const mini = here[Math.floor(Math.random() * here.length)];
+    table.minis = table.minis.filter((item) => item !== mini);
+    const enemy = mini.uid && table.enemies.find((item) => item.uid === mini.uid);
+    const place = placeOf(table, placeUid);
+    if (!enemy) {
+      log(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(place.code) + '」의 은폐 카드를 드러냈어요 — 미끼였어요.');
+      return;
+    }
+    Object.assign(enemy, { at: placeUid, shadow: false, engaged: seat && seat.at === placeUid ? seat.id : '' });
+    log(
+      table,
+      (seat ? seat.name + ': ' : '') + '은폐 카드를 드러냈어요 — 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(place.code) + '」에 나왔어요.',
+    );
+    if (!table.enemies.some((item) => item.shadow)) {
+      table.minis = [];
+      autoLog(table, '그림자 속에 남은 적이 없어 남은 은폐 카드를 모두 치웠어요.');
+    }
+  }
 
   const KEYWORD_MASSIVE = '거대';
 
@@ -2641,6 +2752,11 @@ MKH.tablestate = (function () {
     }
     const old = new Set(((before && before.enemies) || []).map((enemy) => enemy.uid));
     const fresh = after.enemies.filter((enemy) => !old.has(enemy.uid));
+    const drawer = after.seats[after.active] || after.seats[after.order[0]];
+    fresh.forEach((enemy) => {
+      addSwarm(after, enemy);
+      conceal(after, enemy, after.seats[enemy.engaged] || drawer);
+    });
     fresh.forEach((enemy) => {
       const clues = MKH.auto.spawnClues(enemy.code, Math.max(1, after.order.length));
       if (clues) {
@@ -2745,6 +2861,45 @@ MKH.tablestate = (function () {
         hunterMoves(table, enemy, goals);
         engageIfAlone(table, enemy, null);
       });
+    table.enemies
+      .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && MKH.auto.patrol(enemy.code))
+      .filter((enemy) => !MKH.auto.hasKeyword(enemy.code, KEYWORD_HUNTER))
+      .forEach((enemy) => patrolMoves(table, enemy));
+  }
+
+  /* ── 순찰(12-17 01:35 망령 「몹 키워드 자동화는 전체적으로 검토해」) ── 적 단계에 준비된 · 교전하지 않은 순찰 적이 갈 곳 쪽으로 한 걸음(사냥꾼과 같은 때).
+     갈 곳: 적힌 장소 이름 · 단서가 있는 가장 가까운 곳 · 가장 가까운 빈 곳. 첫 걸음이 하나일 때만 — 그 밖의 기준(시계 방향 · 특정 적 쪽)은 알림. */
+  const PATROL_GOALS = {
+    '단서 있는 곳': (table) => table.places.filter((place) => place.clues > 0),
+    '빈 장소': (table) => SPAWN_PICKS['빈 장소'](table),
+  };
+
+  function patrolGoals(table, rule) {
+    if (rule.named) {
+      return placesNamed(table, rule.goal);
+    }
+    return PATROL_GOALS[rule.goal] ? PATROL_GOALS[rule.goal](table) : null;
+  }
+
+  function patrolMoves(table, enemy) {
+    const goals = patrolGoals(table, MKH.auto.patrol(enemy.code));
+    const here = placeOf(table, enemy.at);
+    if (!goals || !here) {
+      log(table, '알림 — 순찰 「' + nameOf(enemy.code) + '」: 카드에 적힌 곳 쪽으로 손으로 옮겨 주세요.');
+      return;
+    }
+    const uids = goals.map((place) => place.uid);
+    if (!uids.length || uids.includes(here.uid)) {
+      return;
+    }
+    const steps = stepsToward(table, here, uids);
+    if (steps.length !== 1) {
+      log(table, '알림 — 순찰 「' + nameOf(enemy.code) + '」: 갈 길이 ' + (steps.length ? '여럿이에요' : '없어요') + '. 손으로 옮겨 주세요.');
+      return;
+    }
+    enemy.at = steps[0].uid;
+    autoLog(table, '순찰 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(steps[0].code) + '」(으)로 이동했어요.');
+    engageIfAlone(table, enemy, null);
   }
 
   /* 방금 공개한 조우 카드들: [{ code, seat(뽑은 자리) }]. 첫 판 탁자는 카드 하나를 글로 적어 두었으므로 그것도 읽는다. */
@@ -3370,7 +3525,7 @@ MKH.tablestate = (function () {
      체력이 적히지 않은 적(0)과 손으로 고친 피해는 그대로 둔다(손으로 「쓰러뜨림」). */
   function defeatIfDead(table, enemy) {
     const health = enemyHealth(table, MKH.data.card(enemy.code) || {});
-    if (health > 0 && enemy.damage >= health) {
+    if (health > 0 && enemy.damage >= health && !swarmTakes(table, enemy, health)) {
       defeatEnemy(table, enemy.uid);
     }
   }
@@ -3391,6 +3546,7 @@ MKH.tablestate = (function () {
     }
     rememberSpot(table, enemy);
     shedAttached(table, enemy);
+    shedSwarm(table, enemy);
     table.enemies = table.enemies.filter((item) => item !== enemy);
     table.enc.discard.push(enemy.code);
     const shownAt = shownList(table).findIndex((item) => !item.held && item.code === enemy.code);
@@ -3417,6 +3573,7 @@ MKH.tablestate = (function () {
     const [enemy] = table.enemies.splice(index, 1);
     rememberSpot(table, enemy);
     shedAttached(table, enemy);
+    shedSwarm(table, enemy);
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
     (card.victory ? table.victory : table.enc.discard).push(enemy.code);
     log(table, '「' + card.name + '」을(를) 쓰러뜨렸어요.' + (card.victory ? ' 승점 ' + card.victory + '.' : ''));
@@ -3574,6 +3731,7 @@ MKH.tablestate = (function () {
         deck.doom = 0;
       }
       deck.clues = 0;
+      deck.res = 0;
       log(table, (deckName === 'agenda' ? '주요사건' : '주요목적') + '이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요.');
       enterBack(table, deck.codes[deck.at - 1]);
       flipEffects(table, deck.codes[deck.at - 1]);
@@ -4216,6 +4374,10 @@ MKH.tablestate = (function () {
       discardOnSuccess(table);
       investigatedForced(table);
     }
+    const attacked = table.test.kind === 'fight' && table.enemies.find((enemy) => enemy.uid === table.test.target);
+    if (attacked && result.drawn && !attacked.exhausted) {
+      flee(table, attacked);
+    }
     returnTokens(table);
     delete table.test;
   }
@@ -4373,8 +4535,11 @@ MKH.tablestate = (function () {
     huntersMove(table);
     const attackers = table.enemies.filter((enemy) => !enemy.exhausted && table.seats[enemy.engaged]);
     attackers.forEach((enemy) => {
-      enemyHits(table, enemy, table.seats[enemy.engaged]);
-      enemy.exhausted = true;
+      const seat = table.seats[enemy.engaged];
+      /* 무리: 무리 카드도 한 번씩 따로 공격한다 · 끈질김: 공격한 뒤 소진하지 않는다 · 달아남: 공격한 뒤 달아난다(12-17 01:35). */
+      Array.from({ length: 1 + (enemy.swarm || []).length }).forEach(() => enemyHits(table, enemy, seat));
+      enemy.exhausted = !MKH.auto.hasKeyword(enemy.code, KEYWORD_RELENTLESS);
+      flee(table, enemy);
     });
     if (!attackers.length) {
       log(table, '공격할 적이 없어요.');
@@ -4386,6 +4551,9 @@ MKH.tablestate = (function () {
   function enemyAttackNow(table, enemy, seatIds) {
     const seats = seatIds.map((seatId) => table.seats[seatId]).filter(Boolean);
     seats.forEach((seat) => enemyHits(table, enemy, seat));
+    if (seats.length && !enemy.exhausted) {
+      flee(table, enemy);
+    }
     return seats.length;
   }
 
@@ -4484,6 +4652,8 @@ MKH.tablestate = (function () {
 
   return {
     isFast,
+    exposeMini,
+    minisAt,
     spawnAt,
     enemiesEntered,
     customOf,
