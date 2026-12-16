@@ -2094,6 +2094,13 @@ img.gi {
   background: #6b5a1e;
   color: #fff3c4;
 }
+.tok.vehicle {
+  background: #23506b;
+  color: #e3f3ff;
+  border: 1px solid #7fb8dc;
+  cursor: pointer;
+  font: inherit;
+}
 .tok.tag {
   background: #3d4a3a;
   color: #e6f2e0;

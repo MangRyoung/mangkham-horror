@@ -1693,6 +1693,72 @@ MKH.table = (function () {
   /* ── 카드 옮기기(12-17 06:57 망령 「조작 자유도도 대폭 개선하고. 수동처리 하려면 이거저거 할 수 있어야지」) ──
      따로 둔 카드 · 승점 더미 · 조우 덱/버린 더미 찾기 · 시나리오 더미 · 판의 적 · 보유 카드 찾기에서 「옮기기…」 → 갈 곳(표 MOVE_DESTS) →
      조사자 · 장소 · 칸이 필요한 곳이면 그것을 고른다(그림 타일 · 판 위). 실행은 state.js moveCard 한 벌. */
+  /* 12-17 08:54 탑승물 창: 카드 그림 · 탄 사람 · 운전자, 타기 / 내리기(지금 조작하는 조사자), 옮기기(판 위에서 — 갈 수 있는 곳만 빛남), 시동, 운전자 바꾸기, 치우기. */
+  function openVehicle(uid) {
+    const current = table();
+    const vehicle = rules().vehicleByUid(current, uid);
+    if (!vehicle) {
+      return;
+    }
+    const rule = rules().vehicleRule(vehicle);
+    const me = actor(current);
+    const riding = me && vehicle.riders.includes(me.id);
+    const names = vehicle.riders.map((id) => current.seats[id].name + (id === vehicle.driver ? '(운전자)' : ''));
+    ui.focus = { reopen: () => openVehicle(uid), vehicle: uid };
+    openDialog('sheet', {
+      title: '탑승물 — ' + cardOf(vehicle.code).name,
+      code: vehicle.code,
+      stats: [
+        ['탄 사람', vehicle.riders.length + (rule.limit ? ' / ' + rule.limit : '')],
+        ['상태', rule.locked ? '달림' : rule.flip ? '멈춤' : '—'],
+      ],
+      note:
+        (names.length ? '탄 사람: ' + names.join(' · ') + '. ' : '아무도 안 탔어요. ') +
+        '탄 조사자는 탑승물의 장소에 있고 스스로 움직이지 못해요(타고 내리기는 라운드에 한 번).',
+      primary: (me ? [riding ? ['vehicleLeave', '내리기', { primary: true }] : ['vehicleBoard', '타기', { primary: true }]] : [])
+        .concat(
+          rule.move
+            ? [
+                [
+                  'vehicleMove',
+                  '옮기기 — 이어진 ' +
+                    (rule.move.trait ? MKH.data.traitName(rule.move.trait) || rule.move.trait : '') +
+                    ' 장소로 (행동 1' +
+                    (rule.move.drawFirst ? ' · 먼저 조우 카드' : '') +
+                    (rule.move.oncePerRound ? ' · 라운드에 한 번' : '') +
+                    (rule.move.driver ? ' · 운전자' : '') +
+                    ')',
+                  { primary: true },
+                ],
+              ]
+            : [],
+        )
+        .concat(rule.flip ? [['vehicleFlip', rule.locked ? '시동 끄기 (행동 1 · 운전자)' : '시동 켜기 (행동 1 · 운전자)', { primary: true }]] : []),
+      secondary: vehicle.riders
+        .filter((id) => id !== vehicle.driver)
+        .map((id) => ['vehicleDriver', current.seats[id].name + '을(를) 운전자로', { id }])
+        .concat([
+          ['vehicleMoveFree', '손으로 옮기기 (카드 효과)'],
+          ['vehicleRemove', '판에서 치우기'],
+        ]),
+    });
+  }
+
+  function pickVehiclePlace(byHand) {
+    const uid = ui.focus.vehicle;
+    const vehicle = rules().vehicleByUid(table(), uid);
+    const only = byHand
+      ? null
+      : rules()
+          .vehicleTargets(table(), vehicle)
+          .map((place) => place.uid);
+    pickPlace(
+      MKH.text.josa('「' + cardOf(vehicle.code).name + '」을(를) 옮길 장소를 판에서 눌러 주세요.'),
+      (next, placeUid) => rules().moveVehicle(next, actor(next) || {}, uid, placeUid, byHand),
+      only,
+    );
+  }
+
   const MOVE_DESTS = [
     ['hand', '조사자의 손', 'seat'],
     ['play', '조사자의 플레이 영역', 'seat'],
@@ -1701,6 +1767,7 @@ MKH.table = (function () {
     ['seatDiscard', '조사자의 버린 더미', 'seat'],
     ['spawn', '적으로 판에 출현', 'place', 'enemy'],
     ['attach', '장소에 부착', 'place'],
+    ['vehicle', '판에 탑승물로 놓기', 'place', 'asset'],
     ['board', '판에 장소로 놓기', 'cell', 'location'],
     ['deckTop', '조우 덱 맨 위'],
     ['deckBottom', '조우 덱 맨 밑'],
@@ -3214,6 +3281,17 @@ MKH.table = (function () {
       );
     },
     placeUnder: () => change((next) => rules().revealUnder(next, focusPlace(next))),
+    vehicleOpen: (data) => openVehicle(data.id),
+    vehicleBoard: () => changeActor((seat, next) => rules().boardVehicle(next, seat, ui.focus.vehicle)),
+    vehicleLeave: () => changeActor((seat, next) => rules().leaveVehicle(next, seat, ui.focus.vehicle)),
+    vehicleDriver: (data) => change((next) => rules().setDriver(next, ui.focus.vehicle, data.id)),
+    vehicleFlip: () => changeActor((seat, next) => rules().flipVehicle(next, seat, ui.focus.vehicle)),
+    vehicleMove: () => pickVehiclePlace(false),
+    vehicleMoveFree: () => pickVehiclePlace(true),
+    vehicleRemove: () => {
+      change((next) => rules().removeVehicle(next, ui.focus.vehicle));
+      dialogs().close();
+    },
     placeVeil: () => {
       const uid = ui.focus.uid;
       let lifted = false;
@@ -3493,6 +3571,10 @@ MKH.table = (function () {
   };
   /* 창을 닫지 않고 같은 대상의 창을 다시 여는 동작(수치를 연달아 누르는 것). */
   const REOPEN = [
+    'vehicleBoard',
+    'vehicleLeave',
+    'vehicleDriver',
+    'vehicleFlip',
     'agendaDoom',
     'actClues',
     'placeClue',

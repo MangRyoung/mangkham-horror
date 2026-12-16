@@ -483,6 +483,14 @@ MKH.tableview = (function () {
       (place.flood ? `<span class="tok flood" title="범람">${FLOOD_WORDS[place.flood]}</span>` : '') +
       (place.marks ? `<span class="tok mark" title="표시 토큰">${glyph('resource')}${place.marks}</span>` : '') +
       (place.keys || []).map((key) => `<span class="tok key" title="열쇠">열쇠 ${escape(key)}</span>`).join('') +
+      (table.vehicles || [])
+        .filter((vehicle) => vehicle.at === place.uid)
+        .map(
+          (vehicle) =>
+            `<button class="tok vehicle" data-do="vehicleOpen" data-id="${escape(vehicle.uid)}" title="탑승물 — 누르면 타기 · 옮기기">` +
+            `${escape(cardOf(vehicle.code).name)}${vehicle.riders.length ? ' · ' + vehicle.riders.length + '명' : ''}</button>`,
+        )
+        .join('') +
       MKH.auto
         .placeTags(place.code)
         .map((tag) => `<span class="tok tag" title="장소 표시">${escape(tag)}</span>`)

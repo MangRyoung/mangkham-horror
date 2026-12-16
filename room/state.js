@@ -1567,7 +1567,174 @@ MKH.tablestate = (function () {
     revealAll: (table) => table.places.filter((place) => !place.revealed).forEach((place) => toggleReveal(table, place)),
     keyPut: stepKeyPut,
     collectionSpawn: stepCollectionSpawn,
+    vehiclePut: stepVehiclePut,
   };
+
+  /* ── 탑승물(12-17 08:54 망령 「탈 것은 배라던가 비슷한 계통이 꽤 있어서」) ──
+     table.vehicles = [{ uid, code, at(장소 uid), riders[자리 id], driver, movedRound }]. 탄 조사자는 탑승물의 장소에 있고 스스로 움직이지 못한다(moveSeat 가 막는다),
+     탑승물이 이어진 장소로 옮기면 탄 사람도 같이 들어간다(들어온 뒤 효과 그대로). 타고 내리기는 조사자마다 라운드에 한 번(seat.vehicleRound). 첫 탑승자가 운전자. */
+  function vehicleOf(table, seat) {
+    return (table.vehicles || []).find((vehicle) => vehicle.riders.includes(seat.id));
+  }
+
+  function vehicleByUid(table, uid) {
+    return (table.vehicles || []).find((vehicle) => vehicle.uid === uid);
+  }
+
+  function putVehicle(table, code, placeUid) {
+    const made = { uid: nextUid(table), code, at: placeUid, riders: [], driver: '', movedRound: 0 };
+    table.vehicles = (table.vehicles || []).concat(made);
+    return made;
+  }
+
+  /* 맞는 장소가 여럿이면 가장 앞(오른쪽 — 고속 추격전의 「맨 앞 도로」). */
+  function stepVehiclePut(table, step) {
+    const place = placesWith(table, step.places).sort((left, right) => right.col - left.col)[0];
+    if (!place) {
+      log(table, '알림 — 탑승물 「' + nameOf(step.code) + '」을(를) 놓을 장소가 판에 없어요. 「옮기기 → 판에 탑승물로」로 놓아 주세요.');
+      return;
+    }
+    takeAside(table, step.code);
+    const made = putVehicle(table, step.code, place.uid);
+    if (step.boardAll) {
+      seatList(table).forEach((seat) => {
+        seat.at = place.uid;
+        made.riders.push(seat.id);
+      });
+      made.driver = made.riders[0] || '';
+    }
+  }
+
+  function vehicleRule(vehicle) {
+    return MKH.auto.vehicle(vehicle.code) || { limit: 0, move: null, flip: false, locked: false, dry: false };
+  }
+
+  /* 타기 · 내리기: 같은 장소 · 달리는 동안 잠김 · 자리 수 · 라운드에 한 번. 안 되면 까닭을 기록에. */
+  function boardVehicle(table, seat, uid) {
+    const vehicle = vehicleByUid(table, uid);
+    const rule = vehicle && vehicleRule(vehicle);
+    const why = !vehicle
+      ? '탑승물이 없어요'
+      : vehicleOf(table, seat)
+        ? '이미 다른 탑승물에 타 있어요'
+        : seat.at !== vehicle.at
+          ? '탑승물과 같은 장소에 있어야 해요'
+          : rule.locked
+            ? '달리는 중이라 타고 내릴 수 없어요'
+            : rule.limit && vehicle.riders.length >= rule.limit
+              ? '자리가 다 찼어요(최대 ' + rule.limit + '명)'
+              : seat.vehicleRound === table.round
+                ? '이번 라운드에 이미 타고 내렸어요'
+                : '';
+    if (why) {
+      log(table, '알림 — ' + seat.name + ': ' + why + '.');
+      return;
+    }
+    vehicle.riders.push(seat.id);
+    vehicle.driver = vehicle.driver || seat.id;
+    seat.vehicleRound = table.round;
+    if (seat.air && (airRuleNow(table) || {}).vehicle) {
+      seat.air.breathed = true;
+    }
+    log(table, seat.name + ': 「' + nameOf(vehicle.code) + '」에 탔어요' + (vehicle.driver === seat.id ? '(운전자)' : '') + '.');
+  }
+
+  function leaveVehicle(table, seat, uid) {
+    const vehicle = vehicleByUid(table, uid);
+    if (!vehicle || !vehicle.riders.includes(seat.id)) {
+      return;
+    }
+    if (vehicleRule(vehicle).locked) {
+      log(table, '알림 — 「' + nameOf(vehicle.code) + '」은(는) 달리는 중이라 내릴 수 없어요.');
+      return;
+    }
+    if (seat.vehicleRound === table.round) {
+      log(table, '알림 — ' + seat.name + ': 이번 라운드에 이미 타고 내렸어요.');
+      return;
+    }
+    dropRider(vehicle, seat.id);
+    seat.vehicleRound = table.round;
+    log(table, seat.name + ': 「' + nameOf(vehicle.code) + '」에서 내렸어요.');
+  }
+
+  /* 카드 효과로 내릴 때(밀항자 · 끌려 들어가다 · 쓰러짐)도 같은 길 — 운전자가 내리면 남은 사람 중 첫째가 운전자. */
+  function dropRider(vehicle, seatId) {
+    vehicle.riders = vehicle.riders.filter((id) => id !== seatId);
+    vehicle.driver = vehicle.driver === seatId ? vehicle.riders[0] || '' : vehicle.driver;
+  }
+
+  function setDriver(table, uid, seatId) {
+    const vehicle = vehicleByUid(table, uid);
+    if (vehicle && vehicle.riders.includes(seatId)) {
+      vehicle.driver = seatId;
+      log(table, '「' + nameOf(vehicle.code) + '」 운전자: ' + table.seats[seatId].name + '.');
+    }
+  }
+
+  /* 탑승물이 갈 수 있는 곳: 이어진 장소 중 적힌 특성(Road · Ocean)인 곳. */
+  function vehicleTargets(table, vehicle) {
+    const here = placeOf(table, vehicle.at);
+    const rule = vehicleRule(vehicle);
+    const trait = rule.move && rule.move.trait;
+    return here ? neighbors(table, here).filter((place) => !trait || hasTraitCode(place.code, trait)) : [];
+  }
+
+  /* [행동] 탑승물 옮기기(by = 누른 조사자): 운전자만 · 라운드에 한 번 · 먼저 조우 카드(달리는 차). 손으로 옮길 때(byHand)는 조건 없이 옮기기만. */
+  function moveVehicle(table, seat, uid, placeUid, byHand) {
+    const vehicle = vehicleByUid(table, uid);
+    const place = placeOf(table, placeUid);
+    if (!vehicle || !place) {
+      return;
+    }
+    const move = vehicleRule(vehicle).move;
+    if (!byHand) {
+      const why = !move
+        ? '이 탑승물은 스스로 옮기는 능력이 없어요'
+        : move.driver && vehicle.driver !== seat.id
+          ? '운전자만 옮길 수 있어요'
+          : move.oncePerRound && vehicle.movedRound === table.round
+            ? '이번 라운드에 이미 옮겼어요'
+            : !vehicleTargets(table, vehicle).includes(place)
+              ? '그 장소로는 갈 수 없어요(이어진 ' + (move.trait ? MKH.data.traitName(move.trait) || move.trait : '') + ' 장소만)'
+              : '';
+      if (why) {
+        log(table, '알림 — ' + why + '.');
+        return;
+      }
+      spendAction(seat, true);
+      vehicle.movedRound = table.round;
+      if (move.drawFirst) {
+        drawEncounter(table, seat, true);
+      }
+    }
+    vehicle.at = place.uid;
+    log(table, '「' + nameOf(vehicle.code) + '」이(가) 「' + nameOf(place.code) + '」(으)로 갔어요.');
+    vehicle.riders.forEach((id) => moveSeat(table, table.seats[id], place.uid, false, true));
+  }
+
+  /* 시동 켜고 끄기: 운전자가 a ↔ b 면을 뒤집는다(달림 · 멈춤). */
+  function flipVehicle(table, seat, uid) {
+    const vehicle = vehicleByUid(table, uid);
+    const twin = vehicle && vehicle.code.replace(/[ab]$/, (side) => (side === 'a' ? 'b' : 'a'));
+    if (!vehicle || twin === vehicle.code || !MKH.data.card(twin)) {
+      return;
+    }
+    if (vehicle.driver && vehicle.driver !== seat.id) {
+      log(table, '알림 — 시동은 운전자만 켜고 꺼요.');
+      return;
+    }
+    spendAction(seat, true);
+    vehicle.code = twin;
+    log(table, '「' + nameOf(twin) + '」 — ' + (vehicleRule(vehicle).locked ? '시동을 켰어요(달림).' : '시동을 껐어요(멈춤).'));
+  }
+
+  function removeVehicle(table, uid) {
+    const vehicle = vehicleByUid(table, uid);
+    if (vehicle) {
+      table.vehicles = table.vehicles.filter((item) => item !== vehicle);
+      log(table, '탑승물 「' + nameOf(vehicle.code) + '」을(를) 판에서 치웠어요(탄 사람은 그 장소에 남아요).');
+    }
+  }
 
   /* 보유에서 꺼낸 적을 그 장소에(「대표」 = 대표 조사자 자리). 장소가 판에 없으면 알린다. */
   function stepCollectionSpawn(table, step) {
@@ -2628,6 +2795,13 @@ MKH.tablestate = (function () {
     attachHere: effectAttachHere,
     discardSelf: effectDiscardSelf,
     drawEncounter: effectDrawEncounter,
+    leaveVehicle: (table, seat) => {
+      const ride = seat && vehicleOf(table, seat);
+      if (ride) {
+        dropRider(ride, seat.id);
+        log(table, seat.name + ': 「' + nameOf(ride.code) + '」에서 내렸어요(카드 효과).');
+      }
+    },
     attachNearest: effectAttachNearest,
     surgeIf: effectSurgeIf,
     floodUp: (table, seat, item) => {
@@ -4364,6 +4538,7 @@ MKH.tablestate = (function () {
   /* 12-14 망령 「2 다 하고」(자동 처리 기록 줄을 사람 말로): 12-13 에 새로 넣은 세팅 일은 구문이 그대로 보였다 — 일(op)마다 읽히는 말로. 표에 없는 일은 아래 stepLine 그대로.
      토큰 이름은 글 기호 표(MKH.text.ICONS), 특성은 data.traitName. */
   const STEP_WORDS = {
+    vehiclePut: (step) => `탑승물 「${nameOf(step.code)}」을(를) 놓았어요${step.boardAll ? ' — 모두 태움' : ''}`,
     collectionSpawn: (step) => `「${nameOf(step.code)}」을(를) 보유에서 꺼내 출현시켰어요`,
     keyPut: (step) => `「${nameOf(step.code)}」에 열쇠(${step.key})를 놓았어요`,
     pickThread: (step) =>
@@ -4581,8 +4756,13 @@ MKH.tablestate = (function () {
   }
 
   /* 조사자를 옮긴다. 교전 중인 적이 따라오고, 공개 전 장소면 공개한다. asAction 이면 행동 1(처음 자리 잡기는 행동이 아니다). */
-  function moveSeat(table, seat, placeUid, asAction) {
+  function moveSeat(table, seat, placeUid, asAction, withVehicle) {
     const place = placeOf(table, placeUid);
+    const riding = !withVehicle && vehicleOf(table, seat);
+    if (riding && riding.at !== placeUid) {
+      log(table, '알림 — ' + seat.name + '은(는) 「' + nameOf(riding.code) + '」에 타 있어 스스로 움직이지 못해요. 내리거나 탑승물을 옮겨 주세요.');
+      return;
+    }
     const from = seat.at;
     spendAction(seat, asAction && Boolean(seat.at));
     seat.at = placeUid;
@@ -4892,6 +5072,10 @@ MKH.tablestate = (function () {
       table.enemies.push(enemy);
       engageIfAlone(table, enemy);
       return '「' + nameOf(place.code) + '」(적으로 출현)';
+    },
+    vehicle: (table, code, placeUid) => {
+      putVehicle(table, code, placeUid);
+      return '「' + nameOf(placeOf(table, placeUid).code) + '」(탑승물로)';
     },
     attach: (table, code, placeUid) => {
       const place = placeOf(table, placeUid);
@@ -5998,7 +6182,8 @@ MKH.tablestate = (function () {
     }
     delete seat.air;
     const place = placeOf(table, seat.at);
-    if (!autoOn(table) || !airRuleNow(table) || !place || (place.flood || 0) < FLOOD_MAX) {
+    const ride = vehicleOf(table, seat);
+    if (!autoOn(table) || !airRuleNow(table) || !place || (place.flood || 0) < FLOOD_MAX || (ride && vehicleRule(ride).dry)) {
       return;
     }
     seat.air = { at: place.uid };
@@ -6129,6 +6314,17 @@ MKH.tablestate = (function () {
   }
 
   return {
+    vehicleOf,
+    vehicleByUid,
+    vehicleRule,
+    vehicleTargets,
+    putVehicle,
+    boardVehicle,
+    leaveVehicle,
+    setDriver,
+    moveVehicle,
+    flipVehicle,
+    removeVehicle,
     takeKey,
     dropKey,
     flipBranchRun,

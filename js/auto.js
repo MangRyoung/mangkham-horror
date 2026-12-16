@@ -197,6 +197,7 @@ MKH.auto = (function () {
     ],
     [/^단서 발견 (\d+)$/, 'discover', (found) => ({ count: Number(found[1]) }), ['내 장소에서 단서 발견', '단서 발견 1']],
     /* 12-17 08:19 망령 「자동화 할만한건 하자」: 장소의 강제 효과 — 들어오면 조우 카드(급류 등 7장) · 차례 끝에 범람 올리기 · 기회주의자(차이 n 이상이면 손으로). */
+    [/^탑승물에서 내리기$/, 'leaveVehicle', () => ({}), ['타 있는 탑승물에서 내리기(카드 효과 — 라운드 제한 없음)', '탑승물에서 내리기']],
     [/^가까운 장소에 붙이기$/, 'attachNearest', () => ({}), ['가장 가까운, 같은 카드가 없는 장소에 부착', '가까운 장소에 붙이기']],
     [
       /^급증 조건 (단서 없음|범람 없음|그림자 적 없음|특성 적 없음 (\S+))( 아니면 손으로)?$/,
@@ -613,6 +614,24 @@ MKH.auto = (function () {
       ['주요사건 · 목적 뒷면 — 기록지를 보고 답하기', '넘기면 갈림: 「…」가 기록돼 있나요? | 예: 결말 R2 | 아니요: 결말 R1'],
     ],
     /* 침수 시나리오 주요사건(20장)의 「숨이 막힌다」: 차례를 완전 범람 장소에서 시작해 차례 동안 덜 범람한 곳에 들어가지 못하면 직접 피해 n. */
+    /* 12-17 08:54 망령 「탈 것은 배라던가 비슷한 계통이 꽤 있어서 해두는게 나을 것 같은데」: 탑승물(어선 · 토머스 도슨/엘리나 하퍼의 차 · 장갑차 · 로켓선 · 광차).
+       「탑승물( 최대 n)」 = 판에 탑승물로 놓이는 카드, 「탑승물 이동: <영어 특성|아무>( 운전자)( 조우 카드 먼저)( 라운드에 한 번)」 = [행동] 이어진 장소로 옮기기,
+       「탑승물 시동」 = 달림 · 멈춤 면 뒤집기(운전자), 「탑승물 잠김」 = 달리는 동안 타고 내리지 못함, 「탑승물 안 범람 없음」 = 탄 동안 범람하지 않은 곳으로 친다. */
+    [/^탑승물(?: 최대 (\d+))?$/, 'vehicle', (found) => ({ limit: Number(found[1]) || 0 }), ['판에 탑승물로 놓이는 카드', '탑승물 최대 2']],
+    [
+      /^탑승물 이동: (\S+)( 운전자)?( 조우 카드 먼저)?( 라운드에 한 번)?$/,
+      'vehicleMove',
+      (found) => ({
+        trait: found[1] === '아무' ? '' : found[1],
+        driver: Boolean(found[2]),
+        drawFirst: Boolean(found[3]),
+        oncePerRound: Boolean(found[4]),
+      }),
+      ['[행동] 탑승물을 이어진 장소로', '탑승물 이동: Road 운전자 조우 카드 먼저 라운드에 한 번'],
+    ],
+    [/^탑승물 시동$/, 'vehicleFlip', () => ({}), ['[행동] 운전자가 시동을 켜고 끔(뒤집기)', '탑승물 시동']],
+    [/^탑승물 잠김$/, 'vehicleLocked', () => ({}), ['달리는 동안 타고 내리지 못함', '탑승물 잠김']],
+    [/^탑승물 안 범람 없음$/, 'vehicleDry', () => ({}), ['탄 동안 범람하지 않은 곳으로 침', '탑승물 안 범람 없음']],
     /* 12-17 08:47 「시나리오 고유 키워드」: 장막(카다스를 찾아서 · 돌아올 수 없는 지점 — 단서 없는 장막 장소에 선 조사자가 뒤집어 뒷면 이야기를 읽는다),
        좌우 연결(던위치 열차 칸 — 기호 대신 판의 왼쪽 · 오른쪽 칸과 이어짐), 장소 표시(대피소 n · 길 n — 장소 칩). */
     [/^장막$/, 'veiled', () => ({}), ['장막 — 단서가 없으면 뒤집어 뒷면 읽기', '장막']],
@@ -944,6 +963,12 @@ MKH.auto = (function () {
     /* 12-17 08:19 (기록지 갈림 — 「VIP 살해」에 없으면 보유 카드에서 찾아 출현): 덱 · 따로 둔 곳에 없는 카드를 보유에서 꺼내 그 장소에 적으로. 「대표」 = 대표 조사자의 장소. */
     [/^세팅: 보유에서 적 출현 (\S+) @ (\S+)$/, 'step', (found) => ({ op: 'collectionSpawn', code: found[1], places: found[2].split('|') })],
     /* 12-17 08:19 (인스머스 열쇠 15장): 「따로 둔 열쇠를 이 장소에」 — 색 이름이나 「숨김」(무작위 뒷면 열쇠 — 앞면은 손으로 확인). @ 여기 = 방금 공개한 장소. */
+    /* 12-17 08:54 탑승물: 「탑승물 놓기 <카드> @ <장소>( 모두 태우기)」(악마의 암초 — 모든 조사자는 어선에서 시작). */
+    [
+      /^세팅: 탑승물 놓기 (\S+) @ (\S+)( 모두 태우기)?$/,
+      'step',
+      (found) => ({ op: 'vehiclePut', code: found[1], places: found[2].split('|'), boardAll: Boolean(found[3]) }),
+    ],
     [/^세팅: 열쇠 놓기 (\S+) @ (\S+)$/, 'step', (found) => ({ op: 'keyPut', key: found[1], code: found[2] })],
     [/^세팅: 더미 (\S+)에 더하기 (\S+)$/, 'step', (found) => ({ op: 'pileAdd', name: found[1], codes: found[2].split('|') })],
     [/^세팅: 더미 (\S+) 적 모두 출현 @ (\S+)$/, 'step', (found) => ({ op: 'pileSpawn', name: found[1], code: found[2] })],
@@ -999,6 +1024,11 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'vehicle',
+    'vehicleMove',
+    'vehicleFlip',
+    'vehicleLocked',
+    'vehicleDry',
     'veiled',
     'sideLinks',
     'placeTag',
@@ -1055,6 +1085,11 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    vehicle: '탑승물',
+    vehicleMove: '탑승물 옮기기',
+    vehicleFlip: '탑승물 시동',
+    vehicleLocked: '탑승물 잠김',
+    vehicleDry: '탑승물 안 범람 없음',
     veiled: '장막',
     sideLinks: '좌우 연결',
     placeTag: '장소 표시',
@@ -1309,6 +1344,21 @@ MKH.auto = (function () {
   /* 넘기면 갈림: [{ question, options: [{ label, does }] }] */
   function flipBranches(code) {
     return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
+  }
+
+  /* 탑승물: { limit, move: { trait, driver, drawFirst, oncePerRound } | null, flip, locked, dry } 또는 null */
+  function vehicle(code) {
+    const base = effects('cards', code, 'vehicle')[0];
+    if (!base) {
+      return null;
+    }
+    return {
+      limit: base.limit,
+      move: effects('cards', code, 'vehicleMove')[0] || null,
+      flip: effects('cards', code, 'vehicleFlip').length > 0,
+      locked: effects('cards', code, 'vehicleLocked').length > 0,
+      dry: effects('cards', code, 'vehicleDry').length > 0,
+    };
   }
 
   function veiled(code) {
@@ -1695,6 +1745,7 @@ MKH.auto = (function () {
     guard,
     underDraw,
     veiled,
+    vehicle,
     sideLinks,
     placeTags,
     statBonus,

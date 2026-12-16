@@ -1643,6 +1643,7 @@ def lines_from_text(card):
     out += place_forced_lines(card, text)
     out += thread_forced_lines(card, text)
     out += guard_lines(card, text)
+    out += vehicle_lines(card, text)
     out += keyword_lines(card, text)
     out += enemy_spawn_lines(card, text)
     out += spawn_by_hand(card, text, out)
@@ -1687,7 +1688,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -1792,6 +1793,33 @@ def place_forced_lines(card, text):
         steps = reveal and place_reveal_steps(card, sentences(reveal.group(1)))
         if steps:
             out.append('공개하면: ' + '; '.join(steps))
+    return out
+
+
+# 12-17 08:54 탑승물(특성 Vehicle 자산): 자리 수 · 옮기기 능력 · 시동 · 잠김 · 범람 없음.
+VEHICLE_MOVE = re.compile(r'^\[action\](?: If you are this vehicle\'s driver)?: (?:(Draw the top card of the encounter deck)\. Then, m|M)ove (?:THIS|this vehicle) to a connecting (?:\[\[(\w+)\]\] )?location\.( \(Max once per round\.\))?$')
+
+
+def vehicle_lines(card, text):
+    if card.get('type_code') != 'asset' or 'Vehicle' not in (card.get('traits_en') or card.get('traits') or ''):
+        return []
+    bare = [re.sub(r'<[^>]+>', '', line).strip() for line in own_name(card, text).split('\n')]
+    limit = next((found.group(1) for found in (re.search(r'Limit (\d) investigators in this vehicle', line) for line in bare) if found), '')
+    out = ['탑승물' + (' 최대 ' + limit if limit else '')]
+    for line in bare:
+        move = VEHICLE_MOVE.match(line)
+        if move:
+            out.append(
+                '탑승물 이동: ' + (move.group(2) or '아무') + (' 운전자' if 'driver' in line else '') + (' 조우 카드 먼저' if move.group(1) else '') + (' 라운드에 한 번' if move.group(3) else '')
+            )
+        if 'Flip this vehicle over' in line:
+            out.append('탑승물 시동')
+        if 'Investigators cannot enter or leave it' in line:
+            out.append('탑승물 잠김')
+        if 'treat your location as if it were unflooded' in line:
+            out.append('탑승물 안 범람 없음')
+        if re.search(r'may spend 1 \[per_investigator\] actions, as a group, to move THIS to a connecting location', line):
+            out.append('탑승물 이동: 아무')
     return out
 
 
