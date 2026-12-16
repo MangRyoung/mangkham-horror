@@ -331,6 +331,9 @@ MKH.auto = (function () {
       (found) => ({ count: Number(found[1]), more: Boolean(found[2]) }),
       ['나타날 때 이 적에 파멸', '출현 파멸: 1'],
     ],
+    /* 12-17 01:27 망령 「조사자마다 스케일링 되는 것들」: 글로만 적힌 「조사자마다 체력 +N」(적) · 「조사자마다 파멸 한도 +N」(주요사건) — 탁자의 체력 · 파멸 한도에 더한다. */
+    [/^체력 조사자마다: \+(\d+)$/, 'healthPer', (found) => ({ count: Number(found[1]) }), ['조사자마다 체력 +N', '체력 조사자마다: +2']],
+    [/^파멸 한도 조사자마다: \+(\d+)$/, 'doomPer', (found) => ({ count: Number(found[1]) }), ['조사자마다 파멸 한도 +N', '파멸 한도 조사자마다: +1']],
     [
       /^출현 단서: (\d+)( 인원)?$/,
       'spawnClues',
@@ -697,6 +700,8 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'healthPer',
+    'doomPer',
     'spawnPick',
     'spawnClues',
     'spawnDoom',
@@ -761,6 +766,8 @@ MKH.auto = (function () {
     spawn: '출현 장소',
     spawnPick: '출현 장소(고르기)',
     spawnClues: '나타날 때 단서',
+    healthPer: '조사자마다 체력',
+    doomPer: '조사자마다 파멸 한도',
     spawnDoom: '나타날 때 파멸',
     spawnTrait: '출현 장소(특성)',
     onReveal: '공개할 때',
@@ -1051,6 +1058,11 @@ MKH.auto = (function () {
     return effects('cards', code, 'spawnDoom').reduce((sum, line) => sum + line.count, 0);
   }
 
+  /* 조사자마다 더하는 체력 · 파멸 한도(구문 「체력 조사자마다: +N」 · 「파멸 한도 조사자마다: +N」)에 조사자 수를 곱한 값. */
+  function perInvestigator(code, kind, players) {
+    return effects('cards', code, kind).reduce((sum, line) => sum + line.count, 0) * players;
+  }
+
   /* 파멸을 더 얹을지 고르는 적인가(「출현 파멸: 1 또는 2」). */
   function spawnDoomMore(code) {
     return effects('cards', code, 'spawnDoom').some((line) => line.more);
@@ -1257,6 +1269,7 @@ MKH.auto = (function () {
     spawnDoom,
     spawnDoomMore,
     spawnClues,
+    perInvestigator,
     objective,
     backLine,
     hasKeyword,

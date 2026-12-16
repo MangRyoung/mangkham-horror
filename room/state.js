@@ -2358,7 +2358,8 @@ MKH.tablestate = (function () {
   }
 
   function doomLimit(table, code = table.agenda.codes[table.agenda.at]) {
-    return (MKH.data.card(code) || {}).doom || 0;
+    const base = (MKH.data.card(code) || {}).doom || 0;
+    return base ? base + MKH.auto.perInvestigator(code, 'doomPer', Math.max(1, table.order.length)) : 0;
   }
 
   /* 파멸이 주요사건의 한도에 닿았나(한도가 적히지 않은 주요사건은 아니다). */
@@ -3361,7 +3362,8 @@ MKH.tablestate = (function () {
   }
 
   function enemyHealth(table, card) {
-    return (card.health || 0) * (card.health_per_investigator ? Math.max(1, table.order.length) : 1);
+    const players = Math.max(1, table.order.length);
+    return (card.health || 0) * (card.health_per_investigator ? players : 1) + MKH.auto.perInvestigator(card.code, 'healthPer', players);
   }
 
   /* 12-09 「회합」을 끝까지 돌려 보니 피해가 체력에 닿아도 「쓰러뜨림」을 따로 눌러야 했다 — 판정으로 넣은 피해가 체력을 채우면 바로 쓰러뜨린다.

@@ -664,6 +664,24 @@ def enemy_spawn_lines(card, text):
     return out
 
 
+# 12-17 01:27 망령 「(스포일러)는 조사자당 +2 체력을 얻습니다. 처럼 조사자마다 스케일링 되는 것들」: 적의 글 「THIS gets +N [per_investigator] health」(70장쯤 —
+# 자료의 health 칸에 조사자마다 표시가 없는 것)와 주요사건의 「This agenda gets +N [per_investigator] doom threshold」(7장).
+PER_HEALTH = re.compile(r'^THIS gets \+(\d+) (?:\[per_investigator\] health|health per investigator)\b')
+PER_DOOM = re.compile(r'^\*?This agenda gets \+(\d+) \[per_investigator\] doom threshold\.$')
+
+
+def per_investigator_lines(card, text):
+    out = []
+    for part in re.split(r'(?<=\.)\s+|\n', own_name(card, text)):
+        health = card.get('type_code') == 'enemy' and PER_HEALTH.match(part)
+        doom = card.get('type_code') == 'agenda' and PER_DOOM.match(part)
+        if health:
+            out.append('체력 조사자마다: +' + health.group(1))
+        if doom:
+            out.append('파멸 한도 조사자마다: +' + doom.group(1))
+    return out
+
+
 def spawn_by_hand(card, text, made):
     """출현 글이 있는데 읽은 출현 줄이 없는 적 — 「출현 고르기: 손으로」(판의 장소 가운데 사람이 고른다). 뽑은 자리에 두고 교전하지 않게."""
     spawns = card.get('type_code') == 'enemy' and '<b>Spawn</b> -' in text
@@ -1246,6 +1264,7 @@ def lines_from_text(card):
     out += keyword_lines(card, text)
     out += enemy_spawn_lines(card, text)
     out += spawn_by_hand(card, text, out)
+    out += per_investigator_lines(card, text)
     out += talent_lines(card, text)
     out += reaction_lines(card, text)
     out += search_lines(card, text)
@@ -1280,7 +1299,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
