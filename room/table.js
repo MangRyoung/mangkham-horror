@@ -1277,6 +1277,41 @@ MKH.table = (function () {
     dialogs().close();
   }
 
+  /* 12-16 22:27 「조우 덱에서 카드를 찾는 기능이 필요해보여요」: 조우 덱(from 'deck') · 조우 버린 더미('discard')를 그림으로 펴서 한 장을 꺼낸다 —
+     「공개」는 뽑은 것처럼(적 출현 · 폭로), 「따로 두기」는 따로 둔 카드로. 덱은 꺼낸 뒤 섞는다(state.js takeEncounter). 덱 차례가 드러나므로 펴기 전 경고는 창 머리 글로. */
+  function openEncounterSearch(from) {
+    const current = table();
+    const deck = from === 'deck';
+    const pile = deck ? current.enc.deck : current.enc.discard;
+    /* 덱은 이름 차례로 펴서 덱 차례를 드러내지 않는다, 버린 더미는 맨 위(가장 최근)부터. ui.encFind.order = 보이는 차례 → 실제 자리. */
+    const order = pile.map((code, index) => index);
+    if (deck) {
+      order.sort((left, right) => cardOf(pile[left]).name.localeCompare(cardOf(pile[right]).name, 'ko'));
+    } else {
+      order.reverse();
+    }
+    ui.encFind = { from, order };
+    openDialog('pile', {
+      title: deck ? '조우 덱에서 찾기 (' + pile.length + '장)' : '조우 버린 더미 (' + pile.length + '장)',
+      codes: order.map((index) => pile[index]),
+      takes: [
+        ['encFindShow', '꺼내 공개'],
+        ['encFindAside', '따로 두기'],
+      ],
+      note: deck
+        ? '이름 차례로 보여요(덱 차례는 그대로 숨김). 「꺼내 공개」는 뽑은 것처럼(적은 출현 · 재앙은 폭로), 「따로 두기」는 따로 둔 카드로 — 어느 쪽이든 남은 덱은 섞어요.'
+        : '맨 위(가장 최근에 버린 것)부터예요. 「꺼내 공개」는 뽑은 것처럼, 「따로 두기」는 따로 둔 카드로.',
+      foot: deck ? '<button class="ghost" data-do="encounterDo" data-id="shuffle">못 찾았어요 — 덱만 섞기</button>' : '',
+      big: pile.length <= BIG_SEARCH,
+    });
+  }
+
+  function takeEncounterCard(shownIndex, where) {
+    const { from, order } = ui.encFind;
+    dialogs().close();
+    change((next) => rules().takeEncounter(next, actor(next), from, order[shownIndex], where));
+  }
+
   function finishSearch(index) {
     changeSeat((seat, next) => {
       if (index >= 0) {
@@ -2090,13 +2125,14 @@ MKH.table = (function () {
     pileDo: (data) => PILE_DOES[data.id](ui.focus.pile),
     encounterMenu: () =>
       choose('조우 덱', 'encounterDo', [
-        ['discard', '버린 더미 보기'],
+        ['search', '덱에서 카드 찾기'],
+        ['discard', '버린 더미 보기 · 찾기'],
         ['shuffle', '덱 섞기'],
         ['shuffleAll', '버린 더미까지 넣어 섞기'],
       ]),
     encounterDo: (data) => {
-      if (data.id === 'discard') {
-        openPile('조우 버린 더미', table().enc.discard);
+      if (data.id === 'search' || data.id === 'discard') {
+        openEncounterSearch(data.id === 'search' ? 'deck' : 'discard');
       } else {
         change((next) => rules().shuffleEncounter(next, data.id === 'shuffleAll'));
       }
@@ -2342,6 +2378,8 @@ MKH.table = (function () {
     cardButton: (data) => pressCardButton(Number(data.id)),
     cardButtonTarget: (data) => runCardButton(ui.pendingButton, data.id),
     searchTake: (data) => finishSearch(Number(data.id)),
+    encFindShow: (data) => takeEncounterCard(Number(data.id), 'draw'),
+    encFindAside: (data) => takeEncounterCard(Number(data.id), 'aside'),
     searchNone: () => finishSearch(-1),
     soakOpen: () => openSoak(shownSeat(table()).id),
     soakMove: (data) => {

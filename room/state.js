@@ -2742,6 +2742,35 @@ MKH.tablestate = (function () {
     log(table, '조우 덱을 섞었어요' + (withDiscard ? '(버린 더미 포함).' : '.'));
   }
 
+  /* 12-16 22:27 「조우 덱에서 카드를 찾는 기능이 필요해보여요 지금은 눌렀을 때 뽑는 기능 밖에 없음」: 조우 덱 · 조우 버린 더미에서 카드 한 장을 꺼낸다.
+     where 'draw' = 뽑은 것처럼 공개(적은 출현 · 재앙은 폭로 — drawEncounter 와 한 길), 'aside' = 따로 둔 카드로. 덱에서 꺼냈으면 남은 덱을 섞는다(카드 글의 「찾은 뒤 섞는다」). */
+  function takeEncounter(table, seat, from, index, where) {
+    const pile = from === 'discard' ? table.enc.discard : table.enc.deck;
+    const [code] = pile.splice(index, 1);
+    if (!code) {
+      return;
+    }
+    if (from === 'deck') {
+      shuffle(table.enc.deck);
+    }
+    const whence = from === 'discard' ? '조우 버린 더미' : '조우 덱';
+    if (where === 'aside') {
+      table.aside.push(code);
+      moveLog(
+        table,
+        (seat ? seat.name + ': ' : '') + whence + '에서 「' + nameOf(code) + '」을(를) 찾아 따로 두었어요' + (from === 'deck' ? '(덱은 섞음).' : '.'),
+        code,
+      );
+      return;
+    }
+    log(
+      table,
+      (seat ? seat.name + ': ' : '') + whence + '에서 「' + nameOf(code) + '」을(를) 찾아 공개해요' + (from === 'deck' ? '(덱은 섞음).' : '.'),
+    );
+    table.enc.deck.unshift(code);
+    drawEncounter(table, seat, true);
+  }
+
   function clueCount(table, card) {
     return (card.clues || 0) * (card.clues_fixed ? 1 : Math.max(1, table.order.length));
   }
@@ -4003,6 +4032,7 @@ MKH.tablestate = (function () {
     dismissShown,
     gainResource,
     shuffleEncounter,
+    takeEncounter,
     placeAside,
     spawnAside,
     placeOf,
