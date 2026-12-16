@@ -368,7 +368,7 @@ MKH.roomdialogs = (function () {
     const manualFilled = Object.values((run && run.bag) || {}).some((count) => count > 0);
     const manual = manualFilled && setupPick.manualBag;
     const bag = rules().bagOf(run, setupPick.difficulty, setupPick.ref, setupPick.ref, manual);
-    const changes = Object.entries(rules().campaignBagChanges(run, setupPick.ref)).filter(([, by]) => by);
+    const changes = Object.entries(MKH.campaign.bagChanges(run, setupPick.ref)).filter(([, by]) => by);
     const from = manual
       ? '진행에 손으로 적은 주머니 그대로'
       : '난이도 주머니' +

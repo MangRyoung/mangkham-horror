@@ -164,11 +164,58 @@ MKH.campaign = (function () {
     MKH.logsheet.apply(run.sheets[run.sheet], target);
   }
 
+  /* 12-17 03:51 망령 「난이도에 따라 혼돈 주머니를 안 바꿔요」 · 04:03 「응」(쌓인 캠페인 토큰을 진행 화면에도): 진행의 캠페인 주머니 변화 { 토큰: ±n } —
+     끝낸 시나리오의 log[시나리오].bag(탁자의 준비 · 「캠±」 · 결말 줄) + 손으로 더한 것 run.bagExtra. skip = 다시 펴는 그 시나리오(그 시나리오의 것은 준비에서 다시 넣는다).
+     탁자(room/state.js bagOf)가 난이도 주머니에 더한다. */
+  function bagChanges(run, skip = '') {
+    const changes = {};
+    const add = (bag) => Object.entries(bag || {}).forEach(([token, by]) => (changes[token] = (changes[token] || 0) + Number(by || 0)));
+    Object.entries((run && run.log) || {})
+      .filter(([key, entry]) => key !== skip && entry && entry.done)
+      .forEach(([, entry]) => add(entry.bag));
+    add(run && run.bagExtra);
+    Object.keys(changes)
+      .filter((token) => !changes[token])
+      .forEach((token) => delete changes[token]);
+    return changes;
+  }
+
+  function changeWords(bag) {
+    const label = (token) => (TOKENS.find(([key]) => key === token) || [token, token])[1];
+    return Object.entries(bag || {})
+      .filter(([, by]) => by)
+      .map(([token, by]) => label(token) + ' ' + (by > 0 ? '+' : '−') + Math.abs(by))
+      .join(' · ');
+  }
+
+  /* 쌓인 캠페인 토큰: 합계 · 시나리오마다 · 손으로 더하기(탁자 없이 끝낸 시나리오 · 이야기 선택으로 넣은 것). */
+  function campaignBagHtml(run) {
+    const rows = Object.entries(run.log || {})
+      .filter(([, entry]) => entry && entry.done && changeWords(entry.bag))
+      .map(([code, entry]) => `<li>${escape(entry.name || code)} — ${escape(changeWords(entry.bag))}</li>`);
+    const extra = changeWords(run.bagExtra);
+    const adders = TOKENS.map(
+      ([key, label]) =>
+        `<span class="bagx"><button class="ghost mini" data-bagx="${escape(key)}" data-by="-1">−</button>${label}<button class="ghost mini" data-bagx="${escape(key)}" data-by="1">+</button></span>`,
+    );
+    return (
+      '<h4>캠페인 동안 쌓인 토큰</h4>' +
+      `<p><b>${escape(changeWords(bagChanges(run)) || '아직 없어요')}</b></p>` +
+      (rows.length || extra ? `<ul class="baglog">${rows.join('')}${extra ? `<li>손으로 더한 것 — ${escape(extra)}</li>` : ''}</ul>` : '') +
+      '<p class="hint">탁자는 펼 때 그 시나리오 · 난이도의 주머니에 이 토큰들을 더해요. 시나리오 준비 · 결말의 「캠페인이 끝날 때까지」 토큰과 탁자 주머니 창의 「캠±」가 끝낼 때 여기에 쌓여요.</p>' +
+      `<details><summary>손으로 더하기 · 빼기</summary><div class="chips adders">${adders.join('')}</div></details>`
+    );
+  }
+
   function bagHtml() {
     const run = current();
     if (!run) {
       return '<p class="hint">혼돈 주머니는 캠페인 진행에 저장돼요. 위에서 「진행 추가」을 눌러 주세요.</p>';
     }
+    return campaignBagHtml(run) + '<h4>손으로 적는 주머니</h4>' + manualBagHtml(run);
+  }
+
+  function manualBagHtml(run) {
     const total = Object.values(run.bag).reduce((sum, count) => sum + count, 0);
     const faces = TOKENS.flatMap(([key, label]) =>
       Array.from(
@@ -190,7 +237,7 @@ MKH.campaign = (function () {
       '</div>' +
       '<p class="hint">토큰 ' +
       total +
-      '개 · 주머니의 토큰을 누르면 빠져요 · 시나리오를 넘어가도 그대로 이어져요.</p><div class="chips adders"><small>넣기</small>' +
+      '개 · 주머니의 토큰을 누르면 빠져요 · 탁자는 펴기 창에서 「진행에 적은 주머니 그대로」를 켰을 때만 이 주머니를 통째로 써요.</p><div class="chips adders"><small>넣기</small>' +
       adders.join('') +
       '</div>'
     );
@@ -262,6 +309,9 @@ MKH.campaign = (function () {
       run.party = run.party.includes(data.party) ? run.party.filter((id) => id !== data.party) : run.party.concat(data.party);
     } else if (run && data.partyload) {
       run.party = ((MKH.store.get('parties', data.partyload) || {}).members || []).slice();
+    } else if (run && data.bagx) {
+      run.bagExtra = Object.assign({}, run.bagExtra);
+      run.bagExtra[data.bagx] = (run.bagExtra[data.bagx] || 0) + Number(data.by);
     } else if (run && data.bag) {
       run.bag[data.bag] = Math.max(0, (run.bag[data.bag] || 0) + Number(data.by));
     } else if (run && data.step === 'log.xp') {
@@ -312,5 +362,5 @@ MKH.campaign = (function () {
     }
   }
 
-  return { TOKENS, barHtml, logHtml, sheetHtml, bagHtml, isDone, settleKey, onClick, onInput, onChange };
+  return { TOKENS, barHtml, logHtml, sheetHtml, bagHtml, bagChanges, isDone, settleKey, onClick, onInput, onChange };
 })();

@@ -190,7 +190,7 @@ MKH.tablestate = (function () {
 
   /* 혼돈 주머니. 12-17 03:51 망령 「난이도에 따라 혼돈 주머니를 안 바꿔요 … 참조카드는 어려움인데 혼돈 주머니는 보통껄」 · 「3시나에서 옛걸 추가로 들어가야 하는 데」:
      전에는 진행에 적은 주머니가 있으면 난이도와 상관없이 그것을 썼다(12-14 펴기 창이 그 진행을 미리 골라 둔다).
-     이제 = 그 시나리오 · 난이도의 주머니(구문 DB → 기본) + 진행의 캠페인 변화(끝낸 시나리오의 log[시나리오].bag — 준비 · 결말의 「캠페인이 끝날 때까지 토큰 추가」).
+     이제 = 그 시나리오 · 난이도의 주머니(구문 DB → 기본) + 진행의 캠페인 변화(js/campaign.js bagChanges — 끝낸 시나리오의 log[시나리오].bag · 손으로 더한 것).
      세션 노트에서 손으로 적은 진행의 주머니는 펴기 창의 「진행에 적은 주머니 그대로」를 켰을 때만(manual). */
   function bagOf(run, difficulty, referenceCode, scen = '', manual = false) {
     const fromRun = manual ? expand(run && run.bag) : [];
@@ -198,16 +198,7 @@ MKH.tablestate = (function () {
       return fromRun;
     }
     const base = MKH.auto.bag(referenceCode, difficulty) || DEFAULT_BAGS[difficulty].concat(SPECIAL_TOKENS);
-    return withBagChanges(base, campaignBagChanges(run, scen));
-  }
-
-  /* 진행의 캠페인 주머니 변화 { 토큰: ±n } — 끝낸 시나리오들의 것을 더한다(같은 시나리오를 다시 펴면 그 시나리오의 것은 빼고 — 준비에서 다시 넣으니까). */
-  function campaignBagChanges(run, scen = '') {
-    const changes = {};
-    Object.entries((run && run.log) || {})
-      .filter(([key, entry]) => key !== scen && entry && entry.done && entry.bag)
-      .forEach(([, entry]) => Object.entries(entry.bag).forEach(([token, by]) => (changes[token] = (changes[token] || 0) + Number(by || 0))));
-    return changes;
+    return withBagChanges(base, MKH.campaign.bagChanges(run, scen));
   }
 
   function withBagChanges(bag, changes) {
@@ -5312,7 +5303,6 @@ MKH.tablestate = (function () {
 
   return {
     bagOf,
-    campaignBagChanges,
     bagChangesInText,
     campaignBagChange,
     isFast,

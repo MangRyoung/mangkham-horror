@@ -3384,3 +3384,15 @@ button.danger {
 .customrow .customnote {
   width: 100%;
 }
+/* 12-17 04:03 진행 화면의 캠페인 동안 쌓인 토큰. */
+.baglog {
+  margin: 4px 0;
+  padding-left: 18px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.bagx {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
