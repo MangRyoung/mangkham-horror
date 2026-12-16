@@ -1756,6 +1756,63 @@ def hoist_piles(out):
     print('더미 만드는 줄을 앞으로', moved)
 
 
+# 12-17 04:34 망령 「해」(가이드가 시작 장소를 정해 두었는데도 판 위에서 고르라고 묻던 시나리오): 캠페인 안내(data/guide — 한국어 · 영어)의
+# 「모든 조사자는 ‘X’에서 시작합니다」 · 「Each investigator begins play at X.」가 한 장소로만 나오면(갈래마다 같은 곳이어도) 「세팅: 조사자 이동」을 얹는다.
+# 갈래마다 다른 곳(서부 장벽 · 비통의 그늘 …) · 「원하는 곳」 · 「가장 왼쪽」처럼 이름이 없는 것은 전처럼 판 위 띠에서 고른다.
+START_KO = re.compile(r'모든 조사자는 ‘([^’]+)’에서 시작합니다')
+START_EN = re.compile(r'[Ee]ach investigator begins play (?:at|in) (?:the )?([A-Z][^.,(<]*?)\.')
+
+
+def guide_texts(here):
+    texts = {}
+    for path in glob.glob(os.path.join(here, '..', 'data', 'guide', '*.json')):
+        for key, nodes in load(path).items():
+            if isinstance(nodes, list) and '#' not in key:
+                texts[key] = [re.sub(r'<[^>]+>', '', node.get('s') or '') for node in nodes if node.get('k') in ('text', 'bullet')]
+    return texts
+
+
+def start_code(name, english, codes, cards):
+    """안내의 장소 이름 → 그 시나리오 카드 번호(한국어 이름 · 「이름(부제)」 · 영어 이름)."""
+    base, _, sub = name.partition('(')
+    for code in codes:
+        card = cards.get(code) or {}
+        if card.get('type_code') != 'location':
+            continue
+        if english and name_key(card.get('name_en')) == name_key(name):
+            return code
+        if not english and card.get('name') == base.strip() and (not sub or sub.rstrip(')') in (card.get('subname') or card.get('name') or '')):
+            return code
+    return ''
+
+
+def merge_guide_starts(out):
+    here = os.path.dirname(os.path.abspath(__file__))
+    scenes = load(os.path.join(here, '..', 'data', 'sced.json'))['scen']
+    cards = {card['code']: card for card in load(os.path.join(here, '..', 'data', 'encounter.json'))}
+    added, missed = [], []
+    for reference, texts in sorted(guide_texts(here).items()):
+        lines = out['scen'].get(reference)
+        if lines is None or any('조사자 이동' in line for line in lines):
+            continue
+        names = {found for text in texts for found in START_KO.findall(text)}
+        english = {found.strip() for text in texts for found in START_EN.findall(text)}
+        if len(names) + len(english) != 1:
+            continue
+        scene = scenes.get(reference) or {}
+        listed = [spot[0] for spot in scene.get('start') or []] + list(scene.get('aside') or [])
+        listed += [code for line in lines for code in re.findall(r'\b\d{5}[a-z]?\b', line)]
+        listed += [code for code, card in cards.items() if card.get('encounter_code') == (cards.get(reference) or {}).get('encounter_code')]
+        name = (names or english).pop()
+        code = start_code(name, bool(english), listed, cards)
+        if code:
+            lines.append(START_STEP + code)
+            added.append(reference)
+        else:
+            missed.append(reference + ' ' + name)
+    print('안내의 시작 장소 줄', len(added), ' '.join(added), '· 못 찾은 장소', missed)
+
+
 def merge_starts(out):
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'starts.json')
     added = 0
@@ -1864,6 +1921,7 @@ def main():
     merge_questions(out)
     merge_bags(out)
     merge_text_lines(out)
+    merge_guide_starts(out)
     hoist_piles(out)
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(out, handle, ensure_ascii=False, separators=(',', ':'))

@@ -93,6 +93,15 @@ def effect_lines(step, effect, words):
         return ([{'kind': 'xp', 'who': who, 'by': effect['bonus']}], False) if who else ([{'kind': 'text', 'text': text}] if text else [], not text)
     if kind == 'trauma' and any(effect.get(key) for key in TRAUMA_KEYS) and who and not effect.get('killed') and not effect.get('insane'):
         return [dict({'kind': 'trauma', 'who': who}, **{key: effect[key] for key in TRAUMA_KEYS if effect.get(key)})], False
+    # 12-17 04:33 망령 「막간 진행 시켜」: 주머니 효과는 토큰을 구조로도 싣는다(bag — 끝내기 · 막간 창이 진행에 적는다). 한국어 글이 없으면 영어 글로.
+    if kind in BAG_EFFECTS:
+        sign = BAG_EFFECTS[kind]
+        changes = {}
+        for token in effect.get('tokens') or []:
+            changes[token] = changes.get(token, 0) + sign
+        for token, by in text_changes(step.get('text')).items():
+            changes.setdefault(token, by)
+        return [{'kind': 'bag', 'text': text or plain_words(step.get('text') or ''), 'bag': changes}], False
     if kind == 'trauma' or kind in TEXT_KINDS:
         return ([{'kind': TEXT_KINDS.get(kind, 'text'), 'text': text}] if text else [], not text)
     return [], False
@@ -837,7 +846,7 @@ def main():
         if card.get('type_code') == 'scenario':
             references.setdefault(card.get('encounter_code'), []).append(card['code'])
             by_name[(card.get('name_en') or '').lower()] = card.get('encounter_code')
-    out, campaign_entries, questions, guides, bags, bag_missed = {}, {}, {}, {}, {}, {}
+    out, campaign_entries, questions, guides, bags, bag_missed, ids_to_refs = {}, {}, {}, {}, {}, {}, {}
     set_words = load_po(os.path.join(source, 'i18n', 'ko', 'encounter_sets.po'))
     set_names = {item['code']: korean(item['name'], set_words) or item['name'] for item in load(os.path.join(source, 'encounter_sets.json'))}
     scenes = load(os.path.join(ROOT, 'data', 'sced.json'))['scen']
@@ -869,6 +878,7 @@ def main():
             told += [node for node in guide.walk([step for step in resolution.get('steps') or [] if isinstance(step, str)]) if node['k'] == 'story']
             for reference in references[key] if told else []:
                 guides.setdefault(os.path.basename(folder), {}).setdefault(reference + '#' + resolution['id'], told)
+        ids_to_refs.setdefault(folder, {})[scenario.get('id')] = references[key]
         made = scenario_resolutions(scenario, words, campaign_entries[folder], names)
         asked = setup_questions(scenario, words, campaign_entries[folder], place_names(cards, key, (scenes.get(references[key][0]) or {}).get('aside') or ()))
         for reference in references[key] if asked else []:
@@ -882,6 +892,7 @@ def main():
         if any(resolution['lines'] for resolution in made):
             for reference in references[key]:
                 out[reference] = made
+    write_interludes(source, ids_to_refs, names, set_names, campaign_entries, guides)
     write_guides(guides)
     target = os.path.join(ROOT, 'data', 'resolutions.json')
     with open(target, 'w', encoding='utf-8') as handle:
@@ -897,6 +908,49 @@ def main():
     every = [resolution for made in out.values() for resolution in made]
     print('시나리오', len(out), '결말', len(every), '줄', sum(count_lines(r['lines']) for r in every), '물음', sum(count_lines(r['lines'], 'ask') for r in every))
     print('마저 봐야 하는 결말(맨 위 줄에서)', sum(1 for r in every if r['more']))
+
+
+# 12-17 04:33 망령 「막간 진행 시켜」: 캠페인의 막간(type interlude)을 끝내기 창과 같은 꼴로 — 할 일 줄(물음 · 보너스 경험치 · 외상 · 기록지 · 주머니 · 카드)과 글.
+# 자리는 캠페인 목록(campaign.json scenarios)에서 바로 앞 시나리오의 참조 카드(after) · 바로 뒤(before). 막간 하나는 그 캠페인 안내 파일(data/guide/<폴더>.json)의
+# 「막간#<id>」(커서 탁자가 열 때만 받는다), 목록은 data/guide/interludes.json = { 캠페인 폴더: [{ id, name, after, before }] }.
+def write_interludes(source, ids_to_refs, names, set_names, campaign_entries, guides):
+    made, count = {}, 0
+    for path in sorted(glob.glob(os.path.join(source, 'campaigns', '*', 'campaign.json'))):
+        folder = os.path.relpath(os.path.dirname(path), source)
+        order = (load(path).get('campaign') or load(path)).get('scenarios') or []
+        refs = ids_to_refs.get(folder, {})
+        words = {}
+        for shared in sorted(glob.glob(os.path.join(source, 'i18n', 'ko', folder, '*.po'))):
+            words.update(load_po(shared))
+        for other in sorted(glob.glob(os.path.join(os.path.dirname(path), '*.json'))):
+            scenario = load(other)
+            if not isinstance(scenario, dict) or scenario.get('type') != 'interlude':
+                continue
+            # 캠페인 목록에 없는 막간(길 잃은 영혼 · 회의론자의 보상처럼 갈래마다 다른 판)은 맨 뒤에 — 앞뒤 시나리오는 모른다.
+            at = order.index(scenario['id']) if scenario['id'] in order else len(order)
+            before = next((refs[item] for item in reversed(order[:at]) if item in refs), [])
+            after = next((refs[item] for item in order[at + 1 :] if item in refs), [])
+            mine = dict(words, **load_po(os.path.join(source, 'i18n', 'ko', os.path.relpath(other, source)[:-5] + '.po')))
+            entries = campaign_entries.get(folder) or {}
+            reader = Reader(scenario, mine, entries, names)
+            lines, more = reader.walk(list(scenario.get('setup') or []), set())
+            lines, missed = tidy(lines)
+            story = Guide(scenario, mine, entries, names, set_names).walk(scenario.get('setup') or [])
+            name = korean(scenario.get('full_name'), mine) or korean(scenario.get('scenario_name'), mine) or scenario.get('full_name') or scenario['id']
+            made.setdefault(os.path.basename(folder), []).append(
+                {'id': scenario['id'], 'name': name, 'after': before, 'before': after, 'lines': lines, 'more': more or missed, 'story': story, 'at': at}
+            )
+            count += 1
+    listed = {}
+    for folder, items in made.items():
+        items.sort(key=lambda item: item.pop('at'))
+        for item in items:
+            guides.setdefault(folder, {})['막간#' + item['id']] = item
+        listed[folder] = [{key: item[key] for key in ('id', 'name', 'after', 'before')} for item in items]
+    os.makedirs(os.path.join(ROOT, 'data', 'guide'), exist_ok=True)
+    with open(os.path.join(ROOT, 'data', 'guide', 'interludes.json'), 'w', encoding='utf-8') as handle:
+        json.dump(listed, handle, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    print('막간', count, '개 ·', len(made), '캠페인')
 
 
 def count_lines(lines, kind=''):

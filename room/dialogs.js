@@ -273,6 +273,7 @@ MKH.roomdialogs = (function () {
       button('victoryOpen', '승점 더미 ' + table.victory.length + '장') +
       button('referenceOpen', '시나리오 참조 카드') +
       button('finishOpen', '시나리오 끝내기 — 진행에 기록') +
+      button('interludeList', '막간 진행 — 이야기 · 고르기 · 경험치 · 주머니를 진행에 기록') +
       button('sheetOpen', '캠페인 기록지') +
       button('seatAddOpen', '조사자 불러오기 · 다시 받기') +
       button('seatRemoveOpen', '조사자 내리기') +
@@ -452,7 +453,8 @@ MKH.roomdialogs = (function () {
       `<b>${[line.physical ? '육체 외상 +' + line.physical : '', line.mental ? '정신 외상 +' + line.mental : ''].filter(Boolean).join(' · ')}</b> (${WHO_WORDS[line.who]})${SETTLED}`,
     log: (line) => `<b>기록지</b> ${escape(line.text)}`,
     card: (line) => MKH.text.markup(line.text) + storyCardPickHtml(line),
-    bag: (line) => MKH.text.markup(line.text) + (Object.keys(rules().bagChangesInText(line.text)).length ? ' <em>— 진행에 적어요</em>' : ''),
+    bag: (line) =>
+      MKH.text.markup(line.text) + (Object.keys(line.bag || rules().bagChangesInText(line.text)).length ? ' <em>— 진행에 적어요</em>' : ''),
     text: (line) => MKH.text.markup(line.text),
   };
   const MORE_HINT = '이 결말에는 조건 · 선택에 따라 갈리는 일이 더 있어요 — 안내서의 결말을 마저 봐 주세요.';
@@ -532,17 +534,26 @@ MKH.roomdialogs = (function () {
       '시나리오 끝내기',
       `<p>${MKH.text.josa('「' + escape(table.name) + '」을(를)')} 진행 「${escape(run.name)}」에 적었어요.</p>` +
         '<p class="hint">세션 노트의 조사자 시트마다 「정산 넣기」가 떠요 — 누르면 경험치 · 외상이 시트에 들어가요. 그다음 덱을 고치고 여기서 다음 시나리오를 펴면, 펼 때 시트를 다시 받아 고친 덱 · 외상으로 앉아요.</p>' +
-        `<div class="bar"><button class="ghost" data-do="setupOpen">다른 시나리오 고르기</button><span class="sp"></span>${nextButton}</div>`,
+        `<div class="bar"><button class="ghost" data-do="setupOpen">다른 시나리오 고르기</button><span class="sp"></span>${interludeButton()}${nextButton}</div>`,
     );
+  }
+
+  /* 이 시나리오 바로 뒤의 막간이 있으면(table.js 가 받아 finishPick.nextInterlude 에) 「막간 진행」 단추. */
+  function interludeButton() {
+    const next = finishPick.nextInterlude;
+    return next ? `<button data-do="interludeOpen" data-id="${escape(next.id)}">막간 「${escape(next.name)}」 진행</button>` : '';
   }
 
   function finishHtml({ table }) {
     const runs = MKH.store.list('campaigns');
     if (!runs.length) {
-      return frame('시나리오 끝내기', `<p class="hint">${NO_RUN_HINT}</p>`);
+      return frame(finishPick.interlude ? '막간' : '시나리오 끝내기', `<p class="hint">${NO_RUN_HINT}</p>`);
     }
     if (finishPick.done) {
-      return finishDoneHtml(table);
+      return finishPick.interlude ? interludeDoneHtml() : finishDoneHtml(table);
+    }
+    if (finishPick.interlude) {
+      return interludeHtml(table, runs);
     }
     finishPick.run = runs.some((run) => run.id === finishPick.run) ? finishPick.run : runs[0].id;
     const runChips = MKH.ui.chips(
@@ -568,6 +579,52 @@ MKH.roomdialogs = (function () {
       '<div class="bar"><button class="ghost" data-do="finishDiscard" title="진행에 아무것도 적지 않고 탁자를 비워요">기록 없이 탁자 비우기</button>' +
       '<span class="sp"></span><button data-do="finishGo">진행에 적기</button></div>';
     return frame('시나리오 끝내기', body);
+  }
+
+  /* 12-17 04:33 망령 「막간 진행 시켜」: 막간 창 — 끝내기 창과 같은 칸(적을 진행 · 조사자마다 정산 · 할 일 줄의 물음과 답 · 진행 기록)에 막간 글을 펴 둔다.
+     막간의 결과는 진행 기록의 「막간:<id>」에 적힌다(보너스 경험치 · 외상은 정산 넣기로, 주머니 변화는 다음 시나리오를 펼 때). */
+  function interludeHtml(table, runs) {
+    finishPick.run = runs.some((run) => run.id === finishPick.run) ? finishPick.run : runs[0].id;
+    const runChips = MKH.ui.chips(
+      'finish-run',
+      runs.map((run) => [run.id, run.name]),
+      finishPick.run,
+    );
+    const story = (finishPick.story || []).length
+      ? `<details class="resstory" open><summary>막간 글 읽기</summary><div class="guide">${finishPick.story.map(guideLine).join('')}</div></details>`
+      : '';
+    const found = (finishPick.options || [])[0] || { lines: [] };
+    const body =
+      `<p class="hint">막간을 읽고 고를 것을 고른 뒤 「진행에 적기」를 눌러요. 고른 답에 따른 기록지 · 경험치 · 외상 · 혼돈 주머니가 진행에 들어가요.</p>` +
+      `<small>적을 진행</small>${runChips}` +
+      story +
+      `<div class="resolution"><small>막간에서 할 일</small>${linesHtml(found.lines) || '<p class="hint">탁자가 읽은 할 일이 없어요 — 글대로 해 주세요.</p>'}` +
+      (found.more ? `<p class="hint">${MORE_HINT}</p>` : '') +
+      '</div>' +
+      finishBagHtml() +
+      '<small>정산 — 조사자마다</small>' +
+      Object.keys(finishPick.seats)
+        .filter((id) => table.seats[id])
+        .map((id) => settleRowHtml(table, id))
+        .join('') +
+      `<textarea id="finishNotes" rows="4" placeholder="진행 기록: 고른 것, 기록지에 적을 것 …" aria-label="진행 기록">${escape(finishPick.notes)}</textarea>` +
+      '<div class="bar"><span class="sp"></span><button data-do="finishGo">진행에 적기</button></div>';
+    return frame('막간 — ' + finishPick.interlude.name, body);
+  }
+
+  function interludeDoneHtml() {
+    const run = MKH.store.get('campaigns', finishPick.run) || { name: '' };
+    const next = (finishPick.interlude.before || [])[0];
+    const nextCard = next ? MKH.data.card(next) : null;
+    const nextButton = nextCard
+      ? `<button data-do="finishNext" data-id="${escape(next)}">다음 시나리오 「${escape(nextCard.name)}」 펴기</button>`
+      : '<span class="hint">다음 시나리오는 펴기 창에서 골라 주세요.</span>';
+    return frame(
+      '막간 — ' + finishPick.interlude.name,
+      `<p>${MKH.text.josa('「' + escape(finishPick.interlude.name) + '」을(를)')} 진행 「${escape(run.name)}」에 적었어요.</p>` +
+        '<p class="hint">경험치 · 외상은 세션 노트 조사자 시트의 「정산 넣기」로, 혼돈 주머니 변화는 다음 시나리오를 펼 때 들어가요.</p>' +
+        `<div class="bar"><button class="ghost" data-do="setupOpen">다른 시나리오 고르기</button><span class="sp"></span>${nextButton}</div>`,
+    );
   }
 
   /* ── 캠페인 기록지: 진행마다 기록지 하나를 골라 두고(run.sheet), 그림 위의 칸에 적는다(js/logsheet.js) ── */
