@@ -744,8 +744,16 @@ MKH.table = (function () {
      주요사건 · 주요목적의 창 — 왼쪽에 큰 가로 그림(앞면만 — 뒷면은 「뒷면 보기」), 오른쪽에 지금 파멸 / 단서 수치와 − + , 단추, 카드 글. */
   /* 12-16 22:36 망령 「추가 몬해?」: 카드 글에 「조우 덱 · 버린 더미에서 X 를 찾아 …」가 있으면(구문 「찾기: …」) 그 카드 창에 걸러진 찾기 단추.
      어디에 놓을지(출현 장소 · 교전 · 뽑기) · 몇 장인지는 글대로 사람이 — 찾기 창의 「꺼내 공개」 · 「따로 두기」로. */
-  function findButtons(codes) {
-    const finds = [...new Set(codes.filter(Boolean).flatMap((code) => MKH.auto.finds(code)))];
+  /* codes = 앞면 글을 볼 카드들, backs = 뒷면 글을 볼 카드들(넘긴 주요사건 · 목적 — 아직 안 넘긴 카드의 뒷면은 스포일러라 안 본다). */
+  function findButtons(codes, backs = []) {
+    const finds = [
+      ...new Set(
+        codes
+          .filter(Boolean)
+          .flatMap((code) => MKH.auto.finds(code))
+          .concat(backs.filter(Boolean).flatMap((code) => MKH.auto.finds(code, true))),
+      ),
+    ];
     return finds.map((find) => ['encFindFor', '조우 덱 · 버린 더미에서 찾기 — ' + view().encounterFindLabel(table(), find), { id: find }]);
   }
 
@@ -774,7 +782,7 @@ MKH.table = (function () {
         : view().counter('actClues', deck.clues || 0, '낸 단서', rules().actNeed(current), '', 'clue'),
       note: '카드 글이 한국어 자료에 없으면 그림에서 읽어 주세요(그림을 누르면 더 크게). 팀 번역을 적어 두면 여기에 떠요.',
       primary: (agenda ? [] : [['payOpen', '단서 지불', { primary: true }]]).concat([['advance', '다음 장으로', { id: deckName, primary: agenda }]]),
-      secondary: findButtons([code, deck.codes[deck.at - 1]])
+      secondary: findButtons([code], [deck.codes[deck.at - 1]])
         .concat([['zoomBack', '뒷면 보기 — 스포일러 주의', { id: code }]])
         .concat(
           MKH.auto.flipChoices(code).length && !(current.flipChosen || []).includes(code)
@@ -1017,7 +1025,7 @@ MKH.table = (function () {
     dialogs().close();
   }
 
-  function openHandCard(index) {
+  function openHandCard(index, commitToo = false) {
     const current = table();
     const seat = shownSeat(current);
     const card = cardOf(seat.hand[index]);
@@ -1027,6 +1035,7 @@ MKH.table = (function () {
     const test = current.test;
     const assist =
       test && test.seat !== seat.id && current.seats[test.seat] ? [['handAssist', current.seats[test.seat].name + '의 판정에 올리기']] : [];
+    const commit = commitToo ? [['handCommit', '판정에 올리기 (아이콘)']] : [];
     ui.focus = { index };
     openDialog('sheet', {
       title: card.name,
@@ -1036,7 +1045,7 @@ MKH.table = (function () {
       primary: handActButtons(card, cost).concat([
         ['handPlay', cost ? '내기 — 자원 ' + cost : '내기', { primary: !MKH.auto.acts(card.code).length, by: String(cost) }],
       ]),
-      secondary: assist.concat(cost ? free : [], [
+      secondary: commit.concat(assist, cost ? free : [], [
         ['handDiscard', '버리기'],
         ['handToDeck', '덱 위로', { id: 'top' }],
         ['handToDeck', '덱 밑으로', { id: 'bottom' }],
@@ -1051,10 +1060,20 @@ MKH.table = (function () {
     const code = seat.hand[ui.focus.index];
     if (!MKH.auto.attachTarget(code)) {
       changeSeat((mine, next) => playCard(next, mine, pay));
+      searchOnPlay(code);
       return;
     }
     ui.pendingAttach = { index: ui.focus.index, pay };
     openAttachTargets('handAttachTo', code, rules().attachCandidates(table(), seat, code));
+  }
+
+  /* 12-16 23:34 「연습이 완벽을 만든다」: 낼 때 덱을 찾는 사건(구문 「내면: 덱 검색 9」)은 내고 나서 그 장수를 그림으로 편다(고르면 손으로 — 판정 중이면 거기서 올린다). */
+  function searchOnPlay(code) {
+    const search = MKH.auto.onPlay(code).find((effect) => effect.op === 'searchDeck');
+    if (search) {
+      openSearch(code, search.count);
+      ui.opened = true;
+    }
   }
 
   function openAttachTargets(action, code, items) {
@@ -1147,10 +1166,13 @@ MKH.table = (function () {
     const current = table();
     const test = current.test;
     const committing = test && test.seat === shownSeat(current).id && (!current.drawn.length || test.committed.includes(index));
-    if (committing) {
+    /* 12-16 23:34 팀원 제보 「'연습이 완벽을 만든다'를 테스트 도중에 사용하려고 해도 무조건 커밋으로만 쓰이고 내는 기능이 없습니다」:
+       판정 중이라도 「신속」 카드(아직 안 올린 것)는 카드 창을 연다 — 「판정에 올리기」와 「내기」 중에 고른다. */
+    const fast = committing && !test.committed.includes(index) && rules().isFast(cardOf(shownSeat(current).hand[index]));
+    if (committing && !fast) {
       change((next) => rules().toggleCommit(next, index));
     } else {
-      openHandCard(index);
+      openHandCard(index, fast);
     }
   }
 
@@ -1870,7 +1892,7 @@ MKH.table = (function () {
       title: cardOf(item.code).name,
       code: item.code,
       note: choices.length ? '하나를 골라 주세요. 단추가 없는 선택지는 「다른 선택지 — 손으로」를 누르고 카드 글대로 해요.' : '',
-      primary: choices.concat(reveal, toCard, toThreat, findButtons([item.code])),
+      primary: choices.concat(reveal, toCard, toThreat, findButtons([item.code], cardOf(item.code).type_code === 'story' ? [item.code] : [])),
       secondary: toSide.concat([['zoom', '크게 보기', { id: item.code }]]),
     });
   }
@@ -2395,6 +2417,7 @@ MKH.table = (function () {
     placeFind: () => change((next) => findClue(next)),
     failChoose: (data) => change((next) => rules().chooseFail(next, Number(data.id))),
     handCard: (data) => pressHandCard(Number(data.id)),
+    handCommit: () => change((next) => rules().toggleCommit(next, ui.focus.index)),
     handPlay: (data) => playOrAttach(Number(data.by)),
     handAttachTo: (data) => changeSeat((seat, next) => rules().playAttached(next, seat, ui.pendingAttach.index, ui.pendingAttach.pay, data.id)),
     shownAttachOpen: () => {

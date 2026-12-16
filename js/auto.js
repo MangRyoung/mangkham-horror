@@ -375,7 +375,7 @@ MKH.auto = (function () {
     ],
     /* 12-16 22:36 망령 「추가 몬해?」: 조우 · 장소 · 주요사건 · 주요목적 · 이야기 · 적 카드 글의 「조우 덱과 버린 더미에서 X 를 찾아 …」 — 그 카드 창에 걸러진 찾기 단추
        (값은 특성 「Ghoul|Geist」 · 이름 「「Swarm of Rats」」 · 아무 적 「적」. 어디에 놓을지 · 몇 장인지는 글대로 사람이 — room/table.js findButtons). */
-    [/^찾기: (.+)$/, 'find', (found) => ({ find: found[1] }), ['조우 덱 · 버린 더미에서 찾기 단추', '찾기: Ghoul']],
+    [/^찾기( 뒷면)?: (.+)$/, 'find', (found) => ({ find: found[2], back: Boolean(found[1]) }), ['조우 덱 · 버린 더미에서 찾기 단추', '찾기: Ghoul']],
     [
       /^토큰 실패 (앞|뒤) (\S+): 단서 놓기 (\d+)$/,
       'tokenFail',
@@ -940,9 +940,11 @@ MKH.auto = (function () {
     return effects('scen', referenceCode, 'tokenFail').filter((effect) => effect.side === SIDE_WORDS[side] && effect.token === token);
   }
 
-  /* 카드 글의 「조우 덱 · 버린 더미에서 찾기」 값들(구문 「찾기: …」). */
-  function finds(code) {
-    return effects('cards', code, 'find').map((effect) => effect.find);
+  /* 카드 글의 「조우 덱 · 버린 더미에서 찾기」 값들(구문 「찾기: …」 · 뒷면 글이면 「찾기 뒷면: …」 — back 이면 뒷면 것만, 아니면 앞면 것만). */
+  function finds(code, back = false) {
+    return effects('cards', code, 'find')
+      .filter((effect) => effect.back === back)
+      .map((effect) => effect.find);
   }
 
   /* 찾을 것의 글: 아무 적 · [특성] 적 · 「이름」(영어 이름이면 codes 가운데 같은 영어 이름 카드의 한국어 이름으로). */

@@ -1952,6 +1952,13 @@ MKH.tablestate = (function () {
     const code = seat.hand[handIndex];
     const [act] = MKH.auto.acts(code);
     playCard(table, seat, handIndex, pay);
+    /* 12-16 23:34 「야근」: 판정을 열 때 하는 일(「자원 +2」)은 판정 앞에. */
+    runEffects(
+      table,
+      seat,
+      { code },
+      act.effects.filter((effect) => !NEEDS[effect.op]),
+    );
     const actions = seat.actions;
     openActTest(table, seat, code, act, targetUid);
     seat.actions = actions;
@@ -3948,6 +3955,7 @@ MKH.tablestate = (function () {
   }
 
   return {
+    isFast,
     mulligan,
     autoOn,
     failChoiceLeft,

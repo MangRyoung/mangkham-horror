@@ -433,6 +433,8 @@ ACT_SENTENCES = (
     (re.compile(r'^If you succeed,? (?:you )?discover (\d) additional clues? at (?:your|that|this) location\.$'),
      lambda found: ['추가 단서 +' + found.group(1)]),
     (SYMBOL_SENTENCE, lambda found: ['기호면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+    # 야근 · 쓸어버리자고 · 슬쩍 지나가다: 판정을 열 때 받는 자원(playAct 가 판정 앞에 한다)
+    (re.compile(r'^When this action begins, gain (\d) resources\.$'), lambda found: ['자원 +' + found.group(1)]),
 )
 # 조건이 붙은 덤(「If you succeed by 2 or more, this attack deals +1 damage.」 같은 것): 줄은 만들되 덤은 빼고 참고 줄을 단다.
 ACT_SOFT = re.compile(r'^If (?:you succeed by|the attacked enemy is|you have no resources).*deals? \+\d damage\.$')
@@ -675,23 +677,40 @@ EVENT_PLAIN = re.compile(r'^(Fast\.|Play only during your turn\.|Myriad\.)$')
 EVENT_NOTE = '참고: 판정을 연 뒤의 효과(성공하면 … · 그런 다음 …)는 카드를 보고 손으로 해 주세요'
 
 
+# 12-16 23:34 팀원 제보(망령 님이 옮김) 「탐구자 이벤트 '야근'이 내면 행동만 먹고 자원도 안 주고 조사를 시켜주지도 않아서」:
+# 못 읽는 문장이 하나라도 있으면 줄을 안 만들던 것을 — 판정을 여는 사건은 읽힌 조각만으로 줄을 만들고 나머지는 참고 줄(손으로).
+# 판정 없이 되는 것(Automatically …) · 난이도를 바꾸는 것(The difficulty of this skill test …)은 판정을 열면 틀리니 만들지 않는다.
+EVENT_NO_TEST = re.compile(r'[Aa]utomatically (?:evade|succeed)|difficulty of this skill test|is automatically successful')
+
+
+def read_each(parts, table):
+    """문장마다 표로 읽는다 — (읽힌 조각들, 못 읽은 문장 수)."""
+    out, missed = [], 0
+    for part in parts:
+        made = read_sentences([part], table)
+        if made is None:
+            missed += 1
+        else:
+            out += made
+    return out, missed
+
+
 def event_test_lines(card, text):
-    if card.get('type_code') != 'event' or card.get('subtype_code'):
+    if card.get('type_code') != 'event' or card.get('subtype_code') or EVENT_NO_TEST.search(text):
         return []
     lines = [line for line in text.split('\n') if line]
     tests = [EVENT_TEST.match(line) for line in lines]
-    if sum(1 for found in tests if found) != 1 or any(not found and not EVENT_PLAIN.match(line) for line, found in zip(lines, tests)):
+    if sum(1 for found in tests if found) != 1:
         return []
+    others = any(not found and not EVENT_PLAIN.match(line) for line, found in zip(lines, tests))
     found = next(item for item in tests if item)
     every = sentences(PARENS.sub('', found.group(2)))
     adds = [EVENT_ADD.match(part) for part in every]
     firm = [part for part, add in zip(every, adds) if not add and not EVENT_LATER.match(part)]
-    parts = read_sentences(firm, ACT_SENTENCES)
-    if parts is None:
-        return []
+    parts, missed = read_each(firm, ACT_SENTENCES)
     test = TEST_WORDS[found.group(1)]
     added = ['능력 더하기 ' + SKILL_WORDS[add.group(1)] for add in adds if add]
-    loose = len(firm) + len(added) < len(every) or '(' in found.group(2)
+    loose = missed or others or len(firm) + len(added) < len(every) or '(' in found.group(2)
     return ['행동 ' + test + ': ' + '; '.join([test] + added + parts)] + ([EVENT_NOTE] if loose else [])
 
 
@@ -972,7 +991,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('찾기: ',), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -1124,13 +1143,14 @@ def find_lines(card):
         text = card.get(field) or ''
         if HANGUL.search(text) or 'remove' in text and 'from the game' in text and not CARD_FIND.search(text.split('remove')[0]):
             continue
+        head = FIND_HEAD.replace(':', ' 뒷면:') if field.startswith('back') else FIND_HEAD
         for found in CARD_FIND.finditer(text):
             rest = text[found.end() : found.end() + 40]
             if re.match(r'^ ?(?:and )?remove', rest) or 'from the game' in rest:
                 continue
             word = find_target(found.group(2).strip())
-            if word and FIND_HEAD + word not in out:
-                out.append(FIND_HEAD + word)
+            if word and head + word not in out:
+                out.append(head + word)
     return out
 
 
