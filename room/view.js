@@ -1449,11 +1449,24 @@ MKH.tableview = (function () {
     return rules().isPermanent(item.code);
   }
 
+  /* 12-17 03:51 망령 「붙인 카드를 플레이 할 방법이 안 보이는 데요?」: 영구 카드(계획 엄수 · 섬뜩한 낙인 …)는 보드 칸 머리의 작은 칸이라 붙은 카드 딱지가 없었다 —
+     카드 밑에 「붙음 n」 딱지, 누르면 붙은 카드 그림 창(내기 · 보기). */
+  function attachedCountHtml(seat, item) {
+    const shown = (item.attached || []).filter((entry) => !entry.hidden).length;
+    return shown
+      ? `<button class="attchip permatt" data-do="attachedCards" data-id="${escape(seat.id + ':' + item.uid)}" title="붙은 카드 — 눌러서 내기 · 보기">붙음 ${shown}</button>`
+      : '';
+  }
+
   function permanentsHtml(seat) {
     const items = ['play', 'threat'].flatMap((zone) =>
       seat[zone]
         .filter(isPermanentItem)
-        .map((item) => cardHtml(item.code, { action: 'zoneCard', id: zone + ':' + item.uid, tilt: item.exhausted, badge: tokenBadge(item) })),
+        .map(
+          (item) =>
+            cardHtml(item.code, { action: 'zoneCard', id: zone + ':' + item.uid, tilt: item.exhausted, badge: tokenBadge(item) }) +
+            attachedCountHtml(seat, item),
+        ),
     );
     return items.length ? `<div class="permrow" title="영구 카드 — 판을 떠나지 않아요"><small>영구</small>${items.join('')}</div>` : '';
   }

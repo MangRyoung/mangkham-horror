@@ -12,7 +12,7 @@ MKH.roomdialogs = (function () {
      다른 창에서 카드를 크게 보면 그 창을 기억해 두고, 크게 보기의 「← 돌아가기」 · 닫기 · Esc 가 그 창으로 돌아간다. */
   let previous = null;
   /* 시나리오 펴기 창에서 고르는 중인 값. */
-  const setupPick = { query: '', ref: '', edition: 'base', answers: {}, difficulty: 'standard', run: '', sheets: null };
+  const setupPick = { query: '', ref: '', edition: 'base', answers: {}, difficulty: 'standard', run: '', manualBag: false, sheets: null };
   /* 12-09 망령 「돌아온 시리즈로 하고 싶으면 돌아온으로 할 수 있게」: 「돌아온」 상자 자료가 있는 시나리오에서만 고르는 칸이 보인다. */
   const EDITIONS = [
     ['base', '본편'],
@@ -250,14 +250,19 @@ MKH.roomdialogs = (function () {
   function bagHtml({ table }) {
     const rows = MKH.campaign.TOKENS.map(([token]) => {
       const count = table.bag.filter((item) => item === token).length;
+      const kept = (table.campaignBag || {})[token] || 0;
       return (
         `<span class="bagrow">${view().tokenChip(token)}<button class="ghost mini" data-do="bagChange" data-id="${escape(token)}" data-by="-1">−</button>` +
-        `<b>${count}</b><button class="ghost mini" data-do="bagChange" data-id="${escape(token)}" data-by="1">+</button></span>`
+        `<b>${count}</b><button class="ghost mini" data-do="bagChange" data-id="${escape(token)}" data-by="1">+</button>` +
+        `<button class="ghost mini camp" data-do="campaignBagChange" data-id="${escape(token)}" data-by="-1" title="캠페인 내내 빼기">캠−</button>` +
+        `<i class="campby">${kept ? (kept > 0 ? '+' : '') + kept : ''}</i>` +
+        `<button class="ghost mini camp" data-do="campaignBagChange" data-id="${escape(token)}" data-by="1" title="캠페인이 끝날 때까지 넣기">캠+</button></span>`
       );
     });
     return frame(
       '혼돈 주머니',
-      `<p class="hint">지금 주머니에 든 토큰이에요. 이 탁자에서만 바뀌어요(캠페인 진행의 주머니는 세션 노트에서).</p><div class="baggrid">${rows.join('')}</div>`,
+      '<p class="hint">지금 주머니에 든 토큰이에요. − + 는 이 탁자에서만, 「캠− · 캠+」는 「캠페인이 끝날 때까지」 넣고 빼는 것 — 시나리오를 끝낼 때 진행에 적혀 다음 시나리오 주머니에도 들어가요.</p>' +
+        `<div class="baggrid">${rows.join('')}</div>`,
     );
   }
 
@@ -356,8 +361,29 @@ MKH.roomdialogs = (function () {
       .join('');
   }
 
+  /* 12-17 03:51 망령 「난이도에 따라 혼돈 주머니를 안 바꿔요」: 펼 주머니를 미리 보여 준다 — 그 시나리오 · 난이도의 주머니 + 진행의 캠페인 변화.
+     세션 노트에서 손으로 적은 진행의 주머니가 있으면 「그대로 쓰기」 단추(켜면 난이도 · 캠페인 변화와 상관없이 그것). */
+  function setupBagHtml() {
+    const run = setupPick.run ? MKH.store.get('campaigns', setupPick.run) : null;
+    const manualFilled = Object.values((run && run.bag) || {}).some((count) => count > 0);
+    const manual = manualFilled && setupPick.manualBag;
+    const bag = rules().bagOf(run, setupPick.difficulty, setupPick.ref, setupPick.ref, manual);
+    const changes = Object.entries(rules().campaignBagChanges(run, setupPick.ref)).filter(([, by]) => by);
+    const from = manual
+      ? '진행에 손으로 적은 주머니 그대로'
+      : '난이도 주머니' +
+        (changes.length ? ' + 캠페인 변화 ' + changes.map(([token, by]) => token + ' ' + (by > 0 ? '+' : '') + by).join(' · ') : '');
+    const toggle = manualFilled
+      ? `<button class="pick${manual ? ' on' : ''}" data-do="setupManualBag" title="세션 노트 「시나리오 · 진행」에서 손으로 적은 주머니">진행에 적은 주머니 그대로</button>`
+      : '';
+    return (
+      `<div class="chips bagpreview"><small>${escape(from)} — ${bag.length}개</small>${bag.map((token) => view().tokenChip(token)).join('')}${toggle}</div>` +
+      '<p class="hint">시나리오 준비에서 「캠페인이 끝날 때까지」 넣는 토큰은 펼 때 더해요.</p>'
+    );
+  }
+
   function setupHtml() {
-    const runs = [['', '기본 주머니']].concat(MKH.store.list('campaigns').map((run) => [run.id, run.name + ' 의 주머니']));
+    const runs = [['', '진행 없이 (한 판)']].concat(MKH.store.list('campaigns').map((run) => [run.id, run.name]));
     const body =
       `<input id="setupQuery" placeholder="시나리오 이름으로 찾기" value="${escape(setupPick.query)}" aria-label="시나리오 찾기">` +
       `<div class="scenlist">${scenarioListHtml()}</div>` +
@@ -365,8 +391,9 @@ MKH.roomdialogs = (function () {
       questionsHtml() +
       '<small>난이도</small>' +
       MKH.ui.chips('setup-difficulty', rules().DIFFICULTIES, setupPick.difficulty) +
-      '<small>혼돈 주머니</small>' +
+      '<small>캠페인 진행 (혼돈 주머니)</small>' +
       MKH.ui.chips('setup-run', runs, setupPick.run) +
+      setupBagHtml() +
       `<small>앉힐 조사자</small><div class="chips">${sheetPicksHtml()}</div>` +
       `<div class="bar"><span class="sp"></span><button data-do="setupGo"${setupPick.ref ? '' : ' disabled'}>탁자 펴기</button></div>`;
     return frame('시나리오 펴기', body);
@@ -425,7 +452,7 @@ MKH.roomdialogs = (function () {
       `<b>${[line.physical ? '육체 외상 +' + line.physical : '', line.mental ? '정신 외상 +' + line.mental : ''].filter(Boolean).join(' · ')}</b> (${WHO_WORDS[line.who]})${SETTLED}`,
     log: (line) => `<b>기록지</b> ${escape(line.text)}`,
     card: (line) => MKH.text.markup(line.text) + storyCardPickHtml(line),
-    bag: (line) => MKH.text.markup(line.text),
+    bag: (line) => MKH.text.markup(line.text) + (Object.keys(rules().bagChangesInText(line.text)).length ? ' <em>— 진행에 적어요</em>' : ''),
     text: (line) => MKH.text.markup(line.text),
   };
   const MORE_HINT = '이 결말에는 조건 · 선택에 따라 갈리는 일이 더 있어요 — 안내서의 결말을 마저 봐 주세요.';
@@ -485,6 +512,16 @@ MKH.roomdialogs = (function () {
     return '<div class="chips"><small>결말</small>' + chips.join('') + '</div>';
   }
 
+  /* 12-17 03:51 진행에 적을 캠페인 주머니 변화(준비 · 주머니 창의 「캠±」 · 결말의 주머니 줄) — 다음 시나리오를 펼 때 난이도 주머니에 더해진다. */
+  function finishBagHtml() {
+    const changes = Object.entries(finishPick.bag || {});
+    return changes.length
+      ? `<div class="chips bagpreview"><small>캠페인 주머니 — 진행에 적어 다음 시나리오에도</small>${changes
+          .map(([token, by]) => `${view().tokenChip(token)}<b>${by > 0 ? '+' : ''}${by}</b>`)
+          .join(' ')}</div>`
+      : '';
+  }
+
   function finishDoneHtml(table) {
     const run = MKH.store.get('campaigns', finishPick.run) || { name: '' };
     const next = MKH.roomscene.nextOf(table.scen);
@@ -524,6 +561,7 @@ MKH.roomdialogs = (function () {
         .join('') +
       resolutionChips() +
       resolutionLinesHtml() +
+      finishBagHtml() +
       `<input id="finishResolution" placeholder="결말 — 위에서 고르거나 적어요 (예: 결말 1 — 라이타를 살림)" value="${escape(finishPick.resolution)}" aria-label="결말">` +
       `<textarea id="finishNotes" rows="5" placeholder="진행 기록: 기록지에 적을 것, 죽거나 미친 조사자, 얻은 이야기 자산 …" aria-label="진행 기록">${escape(finishPick.notes)}</textarea>` +
       /* 12-15 16:26 망령 「시나리오 끝내기에 아예 그냥 기록 날리고 비우는 기능도 추가」: 진행에 적지 않고 탁자만 비우는 단추(한 번 더 묻는다 — finishDiscard). */

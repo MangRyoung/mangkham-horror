@@ -1170,6 +1170,26 @@ MKH.table = (function () {
     }
   }
 
+  /* 12-17 03:51 망령 「붙인 카드를 플레이 할 방법이 안 보이는 데요?」: 붙은 카드를 그림으로 펴서 「손에 있는 것처럼 내기」(계획 엄수 · 배낭) · 「보기 · 떼기」.
+     영구 카드의 「붙음 n」 딱지와 카드 창의 단추가 연다. host = 「자리:uid」. */
+  function openAttachedCards(host) {
+    const found = rules().cardHost(table(), host);
+    const shown = ((found && found.attached) || []).map((entry, index) => ({ entry, index })).filter(({ entry }) => !entry.hidden);
+    if (!shown.length) {
+      return;
+    }
+    const playable = MKH.auto.attachedPlay(found.code);
+    ui.focus = { host, indexes: shown.map(({ index }) => index) };
+    openDialog('pile', {
+      title: '「' + cardOf(found.code).name + '」에 붙은 카드 ' + shown.length + '장',
+      codes: shown.map(({ entry }) => entry.code),
+      takes: (playable ? [['attachedPlayAt', '손에 있는 것처럼 내기' + (playable.exhaust ? ' (소진)' : '')]] : []).concat([
+        ['attachedCardAt', '보기 · 떼기'],
+      ]),
+      note: playable ? '낼 카드의 「손에 있는 것처럼 내기」를 눌러 주세요 — 손으로 옮기고 내기 창이 열려요.' : '',
+    });
+  }
+
   /* 붙은 카드 하나를 손으로(선조의 지식 · 환혹의 「붙은 카드 뽑기」): 붙은 카드를 그림으로 펴고 고른다. host = 「자리:uid」. */
   function openAttachedList(host) {
     const found = rules().cardHost(table(), host);
@@ -1314,6 +1334,12 @@ MKH.table = (function () {
     }
   }
 
+  /* 카드 창의 「붙은 카드 n장 — 내기 · 보기」(12-17 03:51). */
+  function attachedButton(item) {
+    const shown = (item.attached || []).filter((entry) => !entry.hidden).length;
+    return shown ? [['attachedCards', '붙은 카드 ' + shown + '장 — 내기 · 보기', { primary: true, id: shownSeat(table()).id + ':' + item.uid }]] : [];
+  }
+
   function openZoneCard(id) {
     const [zone, uid] = id.split(':');
     const item = rules().zoneItem(shownSeat(table()), zone, uid);
@@ -1336,7 +1362,11 @@ MKH.table = (function () {
         view().upgradesHtml(shownSeat(table()), item.code) +
         view().tabooNote(item.code) +
         (sealed.length ? `<div class="bar"><small>봉인한 토큰</small>${sealed.join('')}</div>` : ''),
-      primary: acts.concat([['cardExhaust', item.exhausted ? '준비시키기' : '소진시키기(사용)', { primary: !acts.length, id }]], buttons),
+      primary: acts.concat(
+        [['cardExhaust', item.exhausted ? '준비시키기' : '소진시키기(사용)', { primary: !acts.length, id }]],
+        attachedButton(item),
+        buttons,
+      ),
       /* 영구 카드는 손으로 · 버리기를 안 단다(state.js isPermanent). */
       secondary: (rules().isPermanent(item.code)
         ? []
@@ -1749,11 +1779,17 @@ MKH.table = (function () {
     }
     const attach = rules()
       .attachAsks(current)
-      .find((item) => item.seat.id === mine && !ui.asked.has('붙이기|' + item.seat.id + '|' + item.uid));
+      .find((item) => (item.seat.id === mine || openedHere(current)) && !ui.asked.has('붙이기|' + item.seat.id + '|' + item.uid));
     if (attach && !dialogs().isOpen()) {
       ui.asked.add('붙이기|' + attach.seat.id + '|' + attach.uid);
       openAttachPick(attach.seat.id + '|' + attach.uid);
     }
+  }
+
+  /* 12-17 03:51 망령 「카드 고르는 기능 어디갔어」: 시작에 붙일 카드 고르기 창은 그 조사자 주인의 화면에만 떴다 — 한 사람이 펴고 여럿을 맡거나
+     주인이 아직 자리에 앉지 않았으면 아무 데도 안 떴다. 탁자를 편 화면에도 띄운다(띠의 「고를 것이 있어요」는 누구나 누른다). */
+  function openedHere(current) {
+    return Boolean(current.opened) && ui.openedHere === current.opened;
   }
 
   function freshAsks(before, after) {
@@ -1818,8 +1854,11 @@ MKH.table = (function () {
     const pick = dialogs().setupPick;
     const chosen = MKH.roomscene.pick(pick.ref, pick.edition, dialogs().setupAnswers());
     const sheets = MKH.store.list('sheets').filter((sheet) => (pick.sheets || []).includes(sheet.id));
-    const made = rules().setup(Object.assign(chosen, { sheets, run: MKH.store.get('campaigns', pick.run), difficulty: pick.difficulty }));
+    const made = rules().setup(
+      Object.assign(chosen, { sheets, run: MKH.store.get('campaigns', pick.run), difficulty: pick.difficulty, manualBag: pick.manualBag }),
+    );
     made.opened = Date.now();
+    ui.openedHere = made.opened;
     host().write(table(), made);
     host().putSpeakers(sheets);
     sayLine(says().line('아컴호러', '「' + chosen.name + '」 탁자를 폈어요.'));
@@ -1938,6 +1977,7 @@ MKH.table = (function () {
           .forEach(([, row]) => SETTLE_LINES[line.kind](row, line)),
       );
     giveStoryCards(pick, lines, lead);
+    pick.bag = finishBag(lines);
     const logged = lines.filter((line) => line.kind === 'log').map((line) => line.text);
     pick.logged = logged;
     const made = [pick.chosen ? '고른 것: ' + pick.chosen : '', logged.length ? '기록지: ' + logged.join(' · ') : ''].filter(Boolean).join('\n');
@@ -1945,6 +1985,19 @@ MKH.table = (function () {
       pick.notes = made;
     }
     pick.autoNotes = made;
+  }
+
+  /* 12-17 03:51 캠페인 주머니 변화: 이 탁자에서 「캠페인이 끝날 때까지」 넣고 뺀 것(준비 · 주머니 창 — table.campaignBag) + 결말의 주머니 줄 →
+     진행 기록 log[시나리오].bag. 다음 시나리오를 펼 때 난이도 주머니에 더한다(state.js bagOf). */
+  function finishBag(lines) {
+    const changes = Object.assign({}, table().campaignBag || {});
+    lines
+      .filter((line) => line.kind === 'bag')
+      .forEach((line) => Object.entries(rules().bagChangesInText(line.text)).forEach(([token, by]) => (changes[token] = (changes[token] || 0) + by)));
+    Object.keys(changes)
+      .filter((token) => !changes[token])
+      .forEach((token) => delete changes[token]);
+    return changes;
   }
 
   /* 12-17 02:03 팀원 제보 「시나리오에서 덱에 카드 넣어주는 게 구현이 안 된 듯? … 리타 챈들러」: 결말의 「‘…’ 카드를 얻습니다」 줄의 카드를
@@ -2051,6 +2104,7 @@ MKH.table = (function () {
       resolution: pick.resolution,
       notes: pick.notes,
       logged: pick.logged || [],
+      bag: pick.bag || {},
       settle,
     };
     ui.opened = true;
@@ -2321,7 +2375,13 @@ MKH.table = (function () {
     zoom: (data) => openDialog('zoom', { code: data.id }),
     seatOnePage: (data) => openDialog('onepage', { id: data.id }),
     zoomBack: (data) => openDialog('zoom', { code: data.id, back: true }),
-    dialogClose: () => dialogs().close(),
+    /* 닫으면 미뤄 둔 고르기 창(캠페인 안내 뒤의 붙일 카드 고르기 등)을 바로 띄운다 — 12-17 03:51. */
+    dialogClose: () => {
+      dialogs().close();
+      if (table()) {
+        offerAsk(table());
+      }
+    },
     dialogBack: () => {
       dialogs().back();
       ui.opened = dialogs().isOpen();
@@ -2496,6 +2556,12 @@ MKH.table = (function () {
       change((next) => rules().attachDone(next, seatId, uid));
     },
     cardAttachedPlay: playAttached,
+    attachedCards: (data) => openAttachedCards(data.id),
+    attachedPlayAt: (data) => {
+      ui.focus.attached = ui.focus.indexes[Number(data.id)];
+      playAttached();
+    },
+    attachedCardAt: (data) => openAttachedCard(ui.focus.host + '|' + ui.focus.indexes[Number(data.id)]),
     hostAttachedHand: (data) => change((next) => rules().detachCard(next, ui.focus.host, Number(data.id), true)),
     marketBuy: (data) => {
       const [seatId, uid] = ui.focus.host.split(':');
@@ -2619,6 +2685,15 @@ MKH.table = (function () {
     mulliganPick: (data) => pickMulligan(Number(data.id)),
     mulliganGo: () => finishMulligan(ui.mulliganPicks),
     mulliganKeep: () => finishMulligan([]),
+    setupManualBag: () => {
+      dialogs().setupPick.manualBag = !dialogs().setupPick.manualBag;
+      openDialog('setup');
+    },
+    /* 12-17 03:51 주머니 창의 「캠페인 ±」: 이 탁자의 주머니와 끝낼 때 진행에 적을 캠페인 변화(table.campaignBag)를 같이. */
+    campaignBagChange: (data) => {
+      ui.opened = true;
+      change((next) => rules().campaignBagChange(next, data.id, Number(data.by)));
+    },
     bagChange: (data) => {
       ui.opened = true;
       change((next) => rules().changeBag(next, data.id, Number(data.by)));

@@ -730,6 +730,13 @@ MKH.auto = (function () {
     ],
     [/^세팅: 따로 둔 카드에서 조우 덱에 섞기 (\S+)$/, 'step', (found) => ({ op: 'asideIntoDeck', codes: found[1].split('|') })],
     [/^세팅: 주머니 최소 (\S+) (\d+)$/, 'step', (found) => ({ op: 'bagAtLeast', token: found[1], count: Number(found[2]) })],
+    /* 12-17 03:51 「캠페인이 끝날 때까지 혼돈 주머니에 … 추가」(지하 세계의 포식자 옛 존재 등): 주머니에 넣고 진행에도 적는다(끝내기). */
+    [
+      /^세팅: 캠페인 주머니 (\S+) ([+-]\d+)$/,
+      'step',
+      (found) => ({ op: 'campaignBag', token: found[1], by: Number(found[2]) }),
+      ['캠페인 주머니 바꾸기', '세팅: 캠페인 주머니 elder_thing +1'],
+    ],
     [/^세팅: 더미 (\S+)에서 장소에 놓기 @ (\S+)$/, 'step', (found) => ({ op: 'pileSpread', name: found[1], codes: found[2].split('|') })],
     [/^세팅: 더미 (\S+)에 조우 덱 (\d+)$/, 'step', (found) => ({ op: 'deckToPile', name: found[1], count: Number(found[2]) })],
     [/^세팅: 주요목적 다음$/, 'step', () => ({ op: 'advanceThread', thread: 'act' })],

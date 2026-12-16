@@ -1919,8 +1919,23 @@ img.gi {
 }
 .baggrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 6px;
+}
+/* 12-17 03:51 캠페인 내내 넣고 빼는 단추 · 진행에 적을 변화. */
+.bagrow .camp {
+  color: var(--sub);
+  font-size: 11px;
+}
+.bagrow .campby {
+  min-width: 18px;
+  color: var(--gold);
+  font-style: normal;
+  font-size: 12px;
+  text-align: center;
+}
+.bagpreview {
+  align-items: center;
 }
 .bagrow {
   display: flex;
@@ -5062,4 +5077,9 @@ img.gi {
 }
 .upgrades p {
   margin: 2px 0;
+}
+/* 영구 카드 밑의 「붙음 n」(12-17 03:51). */
+.permrow .permatt {
+  flex: none;
+  width: auto;
 }

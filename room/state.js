@@ -188,10 +188,74 @@ MKH.tablestate = (function () {
     return seatList(table).filter((seat) => !seat.defeated);
   }
 
-  /* 혼돈 주머니: 캠페인 진행에 적어 둔 주머니 → 구문 DB 의 그 시나리오 · 난이도 주머니 → 기본 주머니. */
-  function bagOf(run, difficulty, referenceCode) {
-    const fromRun = expand(run && run.bag);
-    return fromRun.length ? fromRun : MKH.auto.bag(referenceCode, difficulty) || DEFAULT_BAGS[difficulty].concat(SPECIAL_TOKENS);
+  /* 혼돈 주머니. 12-17 03:51 망령 「난이도에 따라 혼돈 주머니를 안 바꿔요 … 참조카드는 어려움인데 혼돈 주머니는 보통껄」 · 「3시나에서 옛걸 추가로 들어가야 하는 데」:
+     전에는 진행에 적은 주머니가 있으면 난이도와 상관없이 그것을 썼다(12-14 펴기 창이 그 진행을 미리 골라 둔다).
+     이제 = 그 시나리오 · 난이도의 주머니(구문 DB → 기본) + 진행의 캠페인 변화(끝낸 시나리오의 log[시나리오].bag — 준비 · 결말의 「캠페인이 끝날 때까지 토큰 추가」).
+     세션 노트에서 손으로 적은 진행의 주머니는 펴기 창의 「진행에 적은 주머니 그대로」를 켰을 때만(manual). */
+  function bagOf(run, difficulty, referenceCode, scen = '', manual = false) {
+    const fromRun = manual ? expand(run && run.bag) : [];
+    if (fromRun.length) {
+      return fromRun;
+    }
+    const base = MKH.auto.bag(referenceCode, difficulty) || DEFAULT_BAGS[difficulty].concat(SPECIAL_TOKENS);
+    return withBagChanges(base, campaignBagChanges(run, scen));
+  }
+
+  /* 진행의 캠페인 주머니 변화 { 토큰: ±n } — 끝낸 시나리오들의 것을 더한다(같은 시나리오를 다시 펴면 그 시나리오의 것은 빼고 — 준비에서 다시 넣으니까). */
+  function campaignBagChanges(run, scen = '') {
+    const changes = {};
+    Object.entries((run && run.log) || {})
+      .filter(([key, entry]) => key !== scen && entry && entry.done && entry.bag)
+      .forEach(([, entry]) => Object.entries(entry.bag).forEach(([token, by]) => (changes[token] = (changes[token] || 0) + Number(by || 0))));
+    return changes;
+  }
+
+  function withBagChanges(bag, changes) {
+    const next = bag.slice();
+    Object.entries(changes).forEach(([token, by]) => {
+      for (let left = by; left > 0; left -= 1) {
+        next.push(token);
+      }
+      for (let left = by; left < 0 && next.includes(token); left += 1) {
+        next.splice(next.indexOf(token), 1);
+      }
+    });
+    return next;
+  }
+
+  /* 결말 · 준비 글의 「혼돈 주머니에 [elder_thing] 토큰을 1개 추가」 · 「… 1개 제거하고 [tablet] 토큰을 1개 추가」 · 「Add 1 [cultist] token to the chaos bag」 → { 토큰: ±n }. */
+  const BAG_TEXT_KO = /\[(\w+)\] (?:혼돈 )?토큰(?:을|를)? ?(\d+)개/g;
+  const BAG_TEXT_EN = /(Add|Remove) (\d+) \[(\w+)\](?: chaos)? tokens?/g;
+  function bagChangesInText(text) {
+    const plain = String(text || '').replace(/<[^>]+>/g, '');
+    const changes = {};
+    if (!/혼돈 주머니|chaos bag/.test(plain)) {
+      return changes;
+    }
+    const add = (token, by) => (changes[token] = (changes[token] || 0) + by);
+    for (const found of plain.matchAll(BAG_TEXT_KO)) {
+      const verb = plain.slice(found.index + found[0].length).match(/추가|제거|넣/);
+      add(found[1], (verb && verb[0] === '제거' ? -1 : 1) * Number(found[2]));
+    }
+    for (const found of plain.matchAll(BAG_TEXT_EN)) {
+      add(found[3], (found[1] === 'Remove' ? -1 : 1) * Number(found[2]));
+    }
+    return changes;
+  }
+
+  /* 캠페인이 끝날 때까지 주머니에 넣고 뺀다(구문 「세팅: 캠페인 주머니 <토큰> ±n」 · 주머니 창의 「캠페인」 ± ) — 지금 주머니와 table.campaignBag(끝낼 때 진행에 적는다) 둘 다. */
+  function campaignBagChange(table, token, by) {
+    table.campaignBag = table.campaignBag || {};
+    table.campaignBag[token] = (table.campaignBag[token] || 0) + by;
+    if (!table.campaignBag[token]) {
+      delete table.campaignBag[token];
+    }
+    table.bag = withBagChanges(table.bag, { [token]: by });
+  }
+
+  function stepCampaignBag(table, step) {
+    campaignBagChange(table, step.token, step.by);
+    log(table, '혼돈 주머니에 ' + step.token + ' ' + (step.by > 0 ? '+' : '') + step.by + ' (캠페인이 끝날 때까지).');
   }
 
   /* 플레이 영역에 들인다 — 카드의 「강제 들어올 때: …」(은코시 마바티 · 붉은 장갑을 낀 남자의 고르기 창)를 같이 한다(12-17 02:52). */
@@ -1256,6 +1320,7 @@ MKH.tablestate = (function () {
     pileNear: stepPileNear,
     asideIntoDeck: stepAsideIntoDeck,
     bagAtLeast: stepBagAtLeast,
+    campaignBag: stepCampaignBag,
     pileSpread: stepPileSpread,
     deckToPile: (table, step) => pileOf(table, step.name).push(...table.enc.deck.splice(0, step.count)),
     addAside: (table, step) => table.aside.push(...step.codes),
@@ -1340,7 +1405,7 @@ MKH.tablestate = (function () {
   }
 
   /* 탁자를 편다. scene = MKH.data.sceneOf(참조 카드) — 조우 덱 구성 · 주요사건 · 주요목적 · 처음 놓이는 장소 · 따로 둔 카드. */
-  function setup({ id, name, reference, scene, steps, buttons, sheets, run, difficulty }) {
+  function setup({ id, name, reference, scene, steps, buttons, sheets, run, difficulty, manualBag }) {
     const table = {
       name,
       scen: id,
@@ -1349,7 +1414,8 @@ MKH.tablestate = (function () {
       round: 1,
       phase: 1,
       seq: 0,
-      bag: bagOf(run, difficulty, reference.code),
+      bag: bagOf(run, difficulty, reference.code, id, manualBag),
+      campaignBag: {},
       drawn: [],
       agenda: { codes: threadCodes(scene, 'agenda'), at: 0, doom: 0 },
       act: { codes: threadCodes(scene, 'act'), at: 0 },
@@ -5245,6 +5311,10 @@ MKH.tablestate = (function () {
   }
 
   return {
+    bagOf,
+    campaignBagChanges,
+    bagChangesInText,
+    campaignBagChange,
     isFast,
     exposeMini,
     minisAt,
