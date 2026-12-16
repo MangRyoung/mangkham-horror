@@ -964,6 +964,10 @@ MKH.tablestate = (function () {
     clearBoard: stepClearBoard,
     purge: stepPurge,
     seatCluesClear: (table) => seatList(table).forEach((seat) => (seat.clues = 0)),
+    resolution: (table, step) => {
+      table.resolution = '결말 ' + step.at;
+      log(table, '결말 ' + step.at + '(으)로 가요 — 「시나리오 끝내기」에 미리 골라 두었어요.');
+    },
     seatsTo: stepSeatsTo,
     spendClues: stepSpendClues,
     spendCluesAt: stepSpendCluesAt,

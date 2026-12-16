@@ -982,6 +982,8 @@ FLIP_SENTENCES = (
     (re.compile(r'^Shuffle the encounter discard pile into the encounter deck\.$'), '조우 덱 버린 더미와 섞기'),
     (re.compile(r'^(?:Each investigator loses (?:all|each) of (?:their|his or her) clues|Discard all clues controlled by the investigators)\.$'), '조사자 단서 비우기'),
 )
+# 12-17 01:11 망령 「주요 사건 뒷면에 무언가 효과나 변환있는 것들 전체적 검토」: 뒷면이 「(→R1)」뿐인 카드 — 그 결말을 적어 둔다(끝내기 창이 미리 고른다).
+FLIP_GO = re.compile(r'^\(→R(\d+)\)\.?$')
 FLIP_LEFT = '알림: 「{}」 뒷면의 나머지 일은 카드 뒷면을 보고 손으로 해 주세요.'
 _pack_names = {}
 
@@ -1008,6 +1010,9 @@ def flip_lines(card):
     if card.get('type_code') not in ('agenda', 'act'):
         return []
     text = card.get('back_text_en') or card.get('back_text') or ''
+    only = FLIP_GO.match(FLIP_TAGS.sub('', text).strip())
+    if only:
+        return ['넘기면: 결말 R' + only.group(1)]
     if not text or HANGUL.search(text) or FLIP_SKIP.search(text):
         return []
     done, left = [], False

@@ -564,6 +564,8 @@ MKH.auto = (function () {
     [/^세팅: 판 치우기$/, 'step', () => ({ op: 'clearBoard' })],
     [/^세팅: 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purge', codes: found[1].split('|') })],
     [/^세팅: 조사자 단서 비우기$/, 'step', () => ({ op: 'seatCluesClear' })],
+    /* 12-17 01:11 주요사건 · 목적 뒷면 「(→R1)」: 그 결말을 적어 둔다(끝내기 창이 미리 고른다 — 탁자는 시나리오를 끝내지 않는다). */
+    [/^세팅: 결말 R(\d+)$/, 'step', (found) => ({ op: 'resolution', at: 'R' + found[1] })],
     [/^세팅: 조사자 이동 (\S+)$/, 'step', (found) => ({ op: 'seatsTo', code: found[1] })],
     [
       /^세팅: 더미 (\S+)에서 (\d+)장 (\S+) 옆에 놓기$/,
