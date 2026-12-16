@@ -572,7 +572,7 @@ def english_text(card):
 # 12-09 23:45 망령 「더 공통 자동화 할만한 것들이 있는지 검토하고 넣어봐」: 글에서 세어 보니 많이 걸리는 꼴 — 적 · 재앙의 키워드(사냥꾼 304 · 냉담 111 · 급증 34),
 # 적의 출현 장소(이름이 적힌 것), 기술 카드의 「성공하면 …」, 한 줄짜리 사건(자원 · 카드 · 단서), 덱에서 뽑는 약점의 폭로(폭로 줄은 위에서 이미 만든다).
 KEYWORDS = {'Hunter': '사냥꾼', 'Aloof': '냉담', 'Surge': '급증', 'Massive': '거대'}
-SPAWN_LINE = re.compile(r'^<b>Spawn</b> - ([A-Z][^.\[]*)\.$')
+SPAWN_LINE = re.compile(r'^<b>Spawn</b> - ((?:St\. )?[A-Z][^.\[]*)\.$')
 SPAWN_SKIP = re.compile(r'^(Any|Engaged|Nearest|Location|The |Farthest|Your location|Connecting|Same)')
 COMMIT_SENTENCES = (
     (re.compile(r'^If this (?:skill )?test is successful, (?:the performing investigator draws|draw) (\d) cards?\.$'),
@@ -607,6 +607,50 @@ def keyword_words(line):
     if not parts or not all(KEYWORD_SENTENCE.match(part) for part in parts):
         return []
     return ['키워드: ' + KEYWORDS[part] for part in parts if part in KEYWORDS]
+
+
+# 12-17 01:08 망령 「적의 출현 키워드랑 폭로 키워드는 하나도 반영을 안 한 듯? … 적들 전체적으로 검토」: 고르는 출현(빈 장소 · 그 특성의 장소 · 가장 먼 곳 · 이어진 곳 ·
+# 단서 가장 많은 곳 — 후보가 하나면 탁자가 놓고 여럿이면 판 위 띠에서 고른다)과 들어올 때 얹는 파멸. 가장 뒤쪽 · 먹잇감과 교전 · 가장 먼 빈 장소처럼 기준이 갈리는 것은 안 읽는다.
+SPAWN_PICKS = (
+    (re.compile(r'^<b>Spawn</b> - Any (?:empty location|location \(empty, if able\))\.$'), lambda found: '빈 장소'),
+    (re.compile(r'^<b>Spawn</b> - Any empty \[\[([A-Za-z\' -]+)\]\] location\.$'), lambda found: '빈 특성 ' + found.group(1)),
+    (re.compile(r'^<b>Spawn</b> - Any \[\[([A-Za-z\' -]+)\]\] location\.$'), lambda found: '특성 ' + found.group(1)),
+    (re.compile(r'^<b>Spawn</b> - (?:Location farthest from you|Farthest location from you)\.$'), lambda found: '가장 먼 장소'),
+    (re.compile(r'^<b>Spawn</b> - Location farthest from all investigators\.$'), lambda found: '모두에게서 가장 먼 장소'),
+    (re.compile(r'^<b>Spawn</b> - (?:Any location connected to yours|Connecting location|Any connecting location)\.$'), lambda found: '이어진 장소'),
+    (re.compile(r'^<b>Spawn</b> - (?:Location with the most clues|The location with the most clues)\.$'), lambda found: '단서 가장 많은 장소'),
+)
+SPAWN_DOOM = (
+    re.compile(r'^<b>Forced</b> - After THIS enters play: Place (\d) doom (?:on (?:it|him|her)|and 1 random set-aside key on it)\.$'),
+    re.compile(r'^THIS enters play with (\d) doom on it\.$'),
+)
+ENEMY_FORCED = (
+    (re.compile(r'^<b>Forced</b> - (?:At the end of the mythos phase|When the mythos phase ends): Place (\d) doom on THIS\.$'),
+     lambda found: '강제 신화 끝: 이 적에 파멸 +' + found.group(1)),
+    (re.compile(r'^<b>Forced</b> - At the end of the round, if THIS is ready and there is no doom on it: Place (\d) doom on it\.$'),
+     lambda found: '강제 라운드 끝: 이 적에 파멸 +' + found.group(1) + ' (준비됐고 파멸이 없으면)'),
+)
+
+
+def enemy_spawn_lines(card, text):
+    if card.get('type_code') != 'enemy':
+        return []
+    out = []
+    if '<b>Spawn</b> - Engaged with Prey.' in text and '<b>Prey</b> - Most clues.' in text:
+        out.append('출현 고르기: 단서 가장 많은 조사자')
+    for line in own_name(card, text).replace('this enemy', 'THIS').split('\n'):
+        for pattern, word in SPAWN_PICKS:
+            found = pattern.match(line)
+            if found:
+                out.append('출현 고르기: ' + word(found))
+        doom = next((found for found in (pattern.match(line) for pattern in SPAWN_DOOM) if found), None)
+        if doom:
+            out.append('출현 파멸: ' + doom.group(1))
+        for pattern, made in ENEMY_FORCED:
+            found = pattern.match(line)
+            if found:
+                out.append(made(found))
+    return out
 
 
 def keyword_lines(card, text):
@@ -1101,6 +1145,7 @@ def lines_from_text(card):
             by_hand = by_hand or made[2]
     out += attach_lines(card, text)
     out += keyword_lines(card, text)
+    out += enemy_spawn_lines(card, text)
     out += talent_lines(card, text)
     out += reaction_lines(card, text)
     out += search_lines(card, text)
@@ -1135,7 +1180,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('출현 고르기: ',), ('출현 파멸: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·

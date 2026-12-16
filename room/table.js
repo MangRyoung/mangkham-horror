@@ -328,6 +328,7 @@ MKH.table = (function () {
       return;
     }
     const line = made || quietLine(before, after);
+    rules().enemiesEntered(before, after);
     rules().checkDefeats(after);
     rules().checkObjective(after);
     rules().trackUndo(before, after);
@@ -1242,6 +1243,22 @@ MKH.table = (function () {
   /* 조사자 · 장소를 고르는 후보(그림 타일). extras: 글만 있는 후보 [[값, 글]](「교전 해제」 · 「판 밖」). */
   function whoTargets(seats, extras = []) {
     return seats.map((seat) => ({ id: seat.id, who: seat.id })).concat(extras.map(([id, plain]) => ({ id, plain })));
+  }
+
+  /* 12-17 01:08: 고르는 출현 — 그 적이 설 수 있는 장소만 그림 타일로. */
+  function openSpawnPick(uid) {
+    const ask = (table().spawnAsk || []).find((item) => item.uid === uid);
+    const enemy = table().enemies.find((item) => item.uid === uid);
+    if (!ask || !enemy) {
+      return;
+    }
+    ui.pendingSpawn = uid;
+    openTargets(
+      'spawnPick',
+      enemy.code,
+      placeTargets(table()).filter((target) => ask.places.includes(target.id)),
+      { title: '「' + cardOf(enemy.code).name + '」 출현 장소 — ' + ask.how },
+    );
   }
 
   function placeTargets(current, extras = []) {
@@ -2430,6 +2447,8 @@ MKH.table = (function () {
     seatGain: () => changeSeat((seat, next) => rules().gainResource(next, seat)),
     startTurn: () => changeSeat((seat, next) => rules().startTurn(next, seat)),
     endTurn: () => changeSeat((seat, next) => endTurnLine(next, seat)),
+    spawnOpen: (data) => openSpawnPick(data.id),
+    spawnPick: (data) => change((next) => rules().spawnAt(next, ui.pendingSpawn, data.id)),
     seatRevive: () => changeSeat((seat, next) => rules().reviveSeat(next, seat)),
     seatDefeat: () => changeSeat((seat, next) => rules().defeatByHand(next, seat)),
     testMenu: openTestMenu,

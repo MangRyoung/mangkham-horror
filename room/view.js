@@ -528,11 +528,24 @@ MKH.tableview = (function () {
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table)}${zoomBarHtml(places)}${cornersHtml(table, extra)}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + spawnAskHtml(table)}${zoomBarHtml(places)}${cornersHtml(table, extra)}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:
      아직 장소에 서지 않은 조사자가 있으면 판 위에 띠 — 「모두의 시작 장소 고르기」와 조사자마다 따로 고르는 단추. 누르면 판에서 장소를 눌러 정한다. */
+  /* 12-17 01:08 고르는 출현: 출현 장소를 기다리는 적마다 「출현 장소 고르기」(누르면 그림 타일 창 — table.js openSpawnPick). */
+  function spawnAskHtml(table) {
+    const asks = (table.spawnAsk || []).filter((ask) => table.enemies.some((enemy) => enemy.uid === ask.uid));
+    if (!asks.length) {
+      return '';
+    }
+    const buttons = asks.map((ask) => {
+      const enemy = table.enemies.find((item) => item.uid === ask.uid);
+      return `<button data-do="spawnOpen" data-id="${escape(ask.uid)}">「${escape(cardOf(enemy.code).name)}」 출현 장소 고르기 (${escape(ask.how)})</button>`;
+    });
+    return `<p class="startask"><b>출현할 곳을 골라 주세요.</b> ${buttons.join('')}</p>`;
+  }
+
   function startAskHtml(table) {
     const waiting = rules()
       .seatList(table)

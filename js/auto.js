@@ -132,6 +132,12 @@ MKH.auto = (function () {
       (found) => ({ take: TAKE_KEYS[found[1]], count: Number(found[2]) }),
       ['부착된 장소의 조사자마다 받기', '부착된 장소의 조사자마다 공포 +1'],
     ],
+    [
+      /^이 적에 파멸 \+(\d+)( \(준비됐고 파멸이 없으면\))?$/,
+      'selfDoom',
+      (found) => ({ count: Number(found[1]), onlyIfClear: Boolean(found[2]) }),
+      ['이 적에 파멸(강제 — 신화 끝 · 라운드 끝)', '이 적에 파멸 +1'],
+    ],
     [/^단서 발견 (\d+)$/, 'discover', (found) => ({ count: Number(found[1]) }), ['내 장소에서 단서 발견', '단서 발견 1']],
   ];
 
@@ -309,6 +315,16 @@ MKH.auto = (function () {
     [/^키워드: (급증|냉담|사냥꾼|거대)$/, 'keyword', (found) => ({ word: found[1] }), ['키워드(급증 · 냉담 · 사냥꾼 · 거대)', '키워드: 사냥꾼']],
     /* 12-10 엑셀시어 2인 시험: 「출현 — 가장 가까운 [[복도]] 장소」가 뽑은 조사자 자리에 나왔다 — 특성으로 정하는 출현(영어 특성 이름). 가장 가까운 곳이 하나일 때만 놓는다(state.js nearestWithTrait). */
     [/^출현 특성: (.+)$/, 'spawnTrait', (found) => ({ trait: found[1] }), ['출현 — 가장 가까운 그 특성의 장소', '출현 특성: Hall']],
+    /* 12-17 01:08 망령 「적의 출현 키워드랑 폭로 키워드는 하나도 반영을 안 한 듯? 한밤에 가면에 나온 사교도들은 조사자가 없는 곳에 출현시키라고 선택지를 주지도 않고
+       파멸이 놓인 채로 들어오지도 않아요 … 적들 전체적으로 검토」: 고르는 출현(빈 장소 · 이어진 장소 · 가장 먼 장소 · 단서 가장 많은 장소 · 그 특성의 장소) —
+       후보가 하나면 탁자가 놓고, 여럿이면 판 위 띠에서 고른다(room/state.js spawnCandidates). 나타날 때 이 적에 놓는 파멸은 「출현 파멸: n」(enemiesEntered). */
+    [
+      /^출현 고르기: (빈 장소|이어진 장소|가장 먼 장소|모두에게서 가장 먼 장소|단서 가장 많은 장소|단서 가장 많은 조사자|특성 (.+)|빈 특성 (.+))$/,
+      'spawnPick',
+      (found) => ({ pick: found[2] ? '특성' : found[3] ? '빈 특성' : found[1], trait: found[2] || found[3] || '' }),
+      ['출현 — 후보 중에서(하나면 저절로)', '출현 고르기: 빈 장소'],
+    ],
+    [/^출현 파멸: (\d+)$/, 'spawnDoom', (found) => ({ count: Number(found[1]) }), ['나타날 때 이 적에 파멸', '출현 파멸: 1']],
     [/^출현: (.+)$/, 'spawn', (found) => ({ place: found[1] }), ['출현 장소(장소 이름)', '출현: 다락방']],
     [/^올리면: (.+)$/, 'commit', (found) => ({ commit: parseCommit(found[1]) }), ['판정에 올렸을 때', '올리면: 성공하면 카드 뽑기 1']],
     [/^내면: (.+)$/, 'onPlay', (found) => ({ effects: parseEffects(found[1]) }), ['손에서 냈을 때', '내면: 자원 +3']],
@@ -350,7 +366,7 @@ MKH.auto = (function () {
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
        때는 차례 끝(그 카드를 가진 조사자) · 라운드 끝(정비 단계를 마칠 때) · 조사 성공 뒤(부착된 장소를 조사에 성공했을 때). */
     [
-      /^강제 (차례 끝|라운드 시작|라운드 끝|조사 성공 뒤): (.+)$/,
+      /^강제 (차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤): (.+)$/,
       'forced',
       (found) => ({ when: found[1], effects: parseEffects(found[2]) }),
       ['강제 효과(차례 끝 · 라운드 끝 · 부착된 장소 조사 성공 뒤)', '강제 차례 끝: 판정 의지 3; 성공하면 이 카드 버리기'],
@@ -667,6 +683,8 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'spawnPick',
+    'spawnDoom',
     'objective',
     'uses',
     'elderSign',
@@ -726,6 +744,8 @@ MKH.auto = (function () {
     flipGive: '뒷면 — 맡길 조사자 고르기',
     keyword: '키워드',
     spawn: '출현 장소',
+    spawnPick: '출현 장소(고르기)',
+    spawnDoom: '나타날 때 파멸',
     spawnTrait: '출현 장소(특성)',
     onReveal: '공개할 때',
     onFlip: '넘길 때',
@@ -1005,6 +1025,16 @@ MKH.auto = (function () {
   }
 
   /* 출현 장소의 특성(구문 「출현 특성: …」, 영어 특성 이름). 없으면 ''. */
+  /* 고르는 출현(구문 「출현 고르기: …」) — { pick, trait } 또는 null. */
+  function spawnPick(code) {
+    return effects('cards', code, 'spawnPick')[0] || null;
+  }
+
+  /* 나타날 때 이 적에 놓는 파멸(구문 「출현 파멸: n」). 없으면 0. */
+  function spawnDoom(code) {
+    return effects('cards', code, 'spawnDoom').reduce((sum, line) => sum + line.count, 0);
+  }
+
   function spawnTrait(code) {
     const [line] = effects('cards', code, 'spawnTrait');
     return line ? line.trait : '';
@@ -1197,6 +1227,8 @@ MKH.auto = (function () {
     tokenFails,
     finds,
     findLabel,
+    spawnPick,
+    spawnDoom,
     objective,
     backLine,
     hasKeyword,
