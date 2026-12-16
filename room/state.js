@@ -2506,7 +2506,7 @@ MKH.tablestate = (function () {
       autoLog(table, '「' + nameOf(code) + '」 — 「' + nameOf(place.code) + '」에 출현했어요.');
     } else if ((spawn || trait) && table.places.length) {
       /* 12-17 01:22: 판에서 하나로 정하지 못한 출현(「낚싯배가 있는 장소」 · 「가장 뒤쪽 장소」 · 같은 특성 둘) — 판 밖에 두고 장소를 고르게 한다. */
-      return askSpawn(table, enemy, table.places, '카드의 출현 글대로');
+      return askSpawn(table, Object.assign(enemy, { at: '' }), table.places, '카드의 출현 글대로');
     } else if (spawn || trait) {
       /* 12-14 (전부 검토 — 시나리오 117개 끝까지 돌려 보기): 출현 장소를 못 정한 적을 뽑은 조사자 자리에 놓고 교전까지 걸었다 —
          출현 장소가 적힌 적은 그 조사자와 저절로 교전하지 않는다(카드대로 손으로 옮긴 뒤 교전은 적 창에서). 알림에 영어 원문이 그대로 뜨던 것도 뺀다. */
