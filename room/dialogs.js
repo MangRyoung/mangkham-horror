@@ -594,12 +594,14 @@ MKH.roomdialogs = (function () {
       ? `<details class="resstory" open><summary>막간 글 읽기</summary><div class="guide">${finishPick.story.map(guideLine).join('')}</div></details>`
       : '';
     const found = (finishPick.options || [])[0] || { lines: [] };
+    /* 글만 있는 줄은 위의 막간 글에 이미 있다 — 할 일 칸에는 물음 · 경험치 · 외상 · 기록지 · 주머니 · 카드만. */
+    const doing = found.lines.filter((line) => line.kind !== 'text');
     const body =
       `<p class="hint">막간을 읽고 고를 것을 고른 뒤 「진행에 적기」를 눌러요. 고른 답에 따른 기록지 · 경험치 · 외상 · 혼돈 주머니가 진행에 들어가요.</p>` +
       `<small>적을 진행</small>${runChips}` +
       story +
-      `<div class="resolution"><small>막간에서 할 일</small>${linesHtml(found.lines) || '<p class="hint">탁자가 읽은 할 일이 없어요 — 글대로 해 주세요.</p>'}` +
-      (found.more ? `<p class="hint">${MORE_HINT}</p>` : '') +
+      `<div class="resolution"><small>막간에서 할 일</small>${linesHtml(doing) || '<p class="hint">탁자가 읽은 할 일이 없어요 — 위의 글대로 해 주세요.</p>'}` +
+      (found.more ? '<p class="hint">조건 · 선택에 따라 갈리는 일이 더 있어요 — 위의 막간 글을 마저 봐 주세요.</p>' : '') +
       '</div>' +
       finishBagHtml() +
       '<small>정산 — 조사자마다</small>' +

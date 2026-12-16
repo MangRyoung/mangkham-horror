@@ -2164,6 +2164,8 @@ MKH.table = (function () {
     const settle = {};
     Object.entries(pick.seats)
       .filter(([id]) => current.seats[id])
+      /* 막간은 받은 것이 있는 조사자만(경험치 +0 정산이 세션 노트에 쌓이지 않게). */
+      .filter(([, row]) => !pick.interlude || row.xp || row.physical || row.mental || (row.cards || []).length)
       .forEach(([id, row]) => (settle[id] = Object.assign({ name: current.seats[id].name }, row)));
     const entry = {
       done: true,
@@ -2186,7 +2188,7 @@ MKH.table = (function () {
       const result = pick.interlude
         ? '막간 「' + pick.interlude.name + '」'
         : '「' + current.name + '」 — 경험치 ' + pick.xp + (pick.resolution ? ' · ' + pick.resolution : '');
-      sayLine(says().line('시나리오 끝', result + ' (진행 「' + run.name + '」에 적음)'));
+      sayLine(says().line(pick.interlude ? '막간' : '시나리오 끝', result + ' (진행 「' + run.name + '」에 적음)'));
       dialogs().finishPick.done = true;
       openDialog('finish', { table: current });
     } catch (error) {

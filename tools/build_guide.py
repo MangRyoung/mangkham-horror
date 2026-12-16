@@ -913,6 +913,9 @@ def main():
 # 12-17 04:33 망령 「막간 진행 시켜」: 캠페인의 막간(type interlude)을 끝내기 창과 같은 꼴로 — 할 일 줄(물음 · 보너스 경험치 · 외상 · 기록지 · 주머니 · 카드)과 글.
 # 자리는 캠페인 목록(campaign.json scenarios)에서 바로 앞 시나리오의 참조 카드(after) · 바로 뒤(before). 막간 하나는 그 캠페인 안내 파일(data/guide/<폴더>.json)의
 # 「막간#<id>」(커서 탁자가 열 때만 받는다), 목록은 data/guide/interludes.json = { 캠페인 폴더: [{ id, name, after, before }] }.
+INTERLUDE_WORDS = {'Prologue': '서막', 'Epilogue': '에필로그'}
+
+
 def write_interludes(source, ids_to_refs, names, set_names, campaign_entries, guides):
     made, count = {}, 0
     for path in sorted(glob.glob(os.path.join(source, 'campaigns', '*', 'campaign.json'))):
@@ -937,6 +940,7 @@ def write_interludes(source, ids_to_refs, names, set_names, campaign_entries, gu
             lines, missed = tidy(lines)
             story = Guide(scenario, mine, entries, names, set_names).walk(scenario.get('setup') or [])
             name = korean(scenario.get('full_name'), mine) or korean(scenario.get('scenario_name'), mine) or scenario.get('full_name') or scenario['id']
+            name = INTERLUDE_WORDS.get(name, name)
             made.setdefault(os.path.basename(folder), []).append(
                 {'id': scenario['id'], 'name': name, 'after': before, 'before': after, 'lines': lines, 'more': more or missed, 'story': story, 'at': at}
             )

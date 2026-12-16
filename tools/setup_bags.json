@@ -1,7 +1,12 @@
 {
   "lines": {
-    "01142": ["세팅: 캠페인 주머니 elder_thing +1"],
-    "03274": ["배치 그림 location_layout", "배치 그림 set_aside_location_layout"],
+    "01142": [
+      "세팅: 캠페인 주머니 elder_thing +1"
+    ],
+    "03274": [
+      "배치 그림 location_layout",
+      "배치 그림 set_aside_location_layout"
+    ],
     "04113": [
       "질문 선택1: 하나를 골라 주세요. = “무슨 일이 벌어지고 있는지 말할 때까진 아무데도 못 가.|“좋으실 대로.”",
       "[선택1=“무슨 일이 벌어지고 있는지 말할 때까진 아무데도 못 가.] 세팅: 캠페인 주머니 cultist +1"
@@ -10,7 +15,9 @@
       "질문 선택1: 기록지 — 「조사자들이 자신만의 방법을 찾아 나섰다」(이)라고 적혀 있나요? = 아니요|예",
       "[선택1=예] 세팅: 캠페인 주머니 elder_thing +1"
     ],
-    "04344": ["세팅: 캠페인 주머니 elder_thing +1"],
+    "04344": [
+      "세팅: 캠페인 주머니 elder_thing +1"
+    ],
     "05050": [
       "질문 선택1: 하나를 골라 주세요. = “어떻게 해야 이 운명을 피할 수 있습니까?”|“이건 뭐 다 헛소리군요.”",
       "[선택1=“어떻게 해야 이 운명을 피할 수 있습니까?”] 세팅: 캠페인 주머니 tablet +2",
@@ -32,16 +39,27 @@
       "질문 선택2: 기록지 — 「칼 샌포드가 우주의 비밀을 손에 넣었다」(이)라고 적혀 있나요? = 아니요|예",
       "[선택1=아니요] [선택2=예] 배치 그림 location_layout_carl"
     ],
-    "05325": ["배치 그림 act_1_locations", "배치 그림 act_2_locations", "배치 그림 act_3_locations"],
-    "06286": ["배치 그림 location_layout"],
-    "07231": ["배치 그림 location_layout", "배치 그림 location_layout_act_3"],
+    "05325": [
+      "배치 그림 act_1_locations",
+      "배치 그림 act_2_locations",
+      "배치 그림 act_3_locations"
+    ],
+    "06286": [
+      "배치 그림 location_layout"
+    ],
+    "07231": [
+      "배치 그림 location_layout",
+      "배치 그림 location_layout_act_3"
+    ],
     "07274": [
       "질문 선택1: 캠페인 기록지의 “되찾은 기억” 항목을 확인합니다. = 0~4|5~7|8 이상",
       "[선택1=0~4] 세팅: 주머니 바꾸기 bless +5",
       "[선택1=5~7] 세팅: 주머니 바꾸기 curse +2",
       "[선택1=8 이상] 세팅: 주머니 바꾸기 curse +5"
     ],
-    "07311": ["배치 그림 location_layout"],
+    "07311": [
+      "배치 그림 location_layout"
+    ],
     "08596": [
       "질문 선택1: ‘엘리야 애쉬버크’가 살아있고 “수복한 물자” 아래에 나무 썰매가 기록되어 있습니까? = 아니요|예",
       "[선택1=아니요] 세팅: 주머니 바꾸기 frost +1",
@@ -89,8 +107,12 @@
       "[선택1=아니요] [선택2=거절합니다.] 세팅: 캠페인 주머니 elder_thing +1",
       "[선택1=아니요] 배치 그림 location_layout_v3"
     ],
-    "10501": ["배치 그림 location_layout"],
-    "10502": ["배치 그림 location_layout"],
+    "10501": [
+      "배치 그림 location_layout"
+    ],
+    "10502": [
+      "배치 그림 location_layout"
+    ],
     "10605": [
       "질문 선택1: 하나를 골라 주세요. = 사실대로 말합니다.|거짓으로 답합니다.",
       "[선택1=사실대로 말합니다.] 세팅: 캠페인 주머니 cultist +1",
@@ -119,7 +141,9 @@
       "질문 선택2: 탐사대가 동쪽으로 향했다면: = 아니요|예",
       "[선택1=아니요] [선택2=예] 세팅: 캠페인 주머니 tablet +1"
     ],
-    "11587": ["세팅: 캠페인 주머니 elder_thing +1"],
+    "11587": [
+      "세팅: 캠페인 주머니 elder_thing +1"
+    ],
     "11612": [
       "질문 선택1: 탐사대가 서쪽으로 향했다면: = 아니요|예",
       "[선택1=예] 세팅: 캠페인 주머니 cultist +1",
@@ -139,8 +163,14 @@
       "[선택1=아니요] [선택2=예] 배치 그림 location_layout_act_2",
       "[선택1=아니요] [선택2=예] 배치 그림 location_layout_act_3"
     ],
-    "11688a": ["세팅: 캠페인 주머니 elder_thing +1", "배치 그림 location_layout", "배치 그림 cthulhu_diagram"],
-    "12133": ["세팅: 캠페인 주머니 cultist +2"],
+    "11688a": [
+      "세팅: 캠페인 주머니 elder_thing +1",
+      "배치 그림 location_layout",
+      "배치 그림 cthulhu_diagram"
+    ],
+    "12133": [
+      "세팅: 캠페인 주머니 cultist +2"
+    ],
     "12168": [
       "[난이도=쉬움] 세팅: 캠페인 주머니 elder_thing +1",
       "[난이도=보통] 세팅: 캠페인 주머니 elder_thing +1",
@@ -165,12 +195,22 @@
       "[선택1=Search during the day] 배치 그림 location_layout_v1",
       "[선택1=Search after dark] 배치 그림 location_layout_v2"
     ],
-    "13068": ["세팅: 캠페인 주머니 cultist +1"]
+    "13068": [
+      "세팅: 캠페인 주머니 cultist +1"
+    ]
   },
   "missed": {
-    "08621": ["check_group_one"],
-    "10605": ["location_layout"],
-    "11673": ["actually_check_artifacts_1"],
-    "87001": ["do_setup"]
+    "08621": [
+      "check_group_one"
+    ],
+    "10605": [
+      "location_layout"
+    ],
+    "11673": [
+      "actually_check_artifacts_1"
+    ],
+    "87001": [
+      "do_setup"
+    ]
   }
 }
