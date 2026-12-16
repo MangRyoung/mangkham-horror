@@ -587,7 +587,15 @@ MKH.tableview = (function () {
             .map((seat) => `<button class="ghost mini" data-do="bmReveal" data-id="${escape(seat.id)}">${escape(seat.name)}의 덱</button>`),
         )
       : [];
-    const all = asks.concat(attaches, market);
+    /* 12-17 03:31 따로 덱에서 펴 둔 카드(조 다이아몬드 직감 덱). */
+    const shown = rules()
+      .seatList(table)
+      .filter((seat) => seat.sideShown)
+      .map(
+        (seat) =>
+          `<button data-do="sideTake" data-id="${escape(seat.id)}" data-code="${escape(seat.sideShown.code)}">${escape(seat.name)} — ${escape(seat.sideShown.name)} 「${escape(cardOf(seat.sideShown.code).name)}」 내기 (비용 −${seat.sideShown.cut})</button>`,
+      );
+    const all = asks.concat(attaches, market, shown);
     const open = (table.blackMarket || []).length
       ? `<p class="startask"><b>암시장 ${table.blackMarket.length}장</b> <button data-do="bmOpen">펴 둔 카드 보기 · 내기</button></p>`
       : '';
@@ -1184,8 +1192,15 @@ MKH.tableview = (function () {
       `<span class="scbars">${miniBarHtml('hp', 'damage', '피해', seat.damage, rules().seatStat(seat, 'health'))}${miniBarHtml('san', 'horror', '공포', seat.horror, rules().seatStat(seat, 'sanity'))}</span>` +
       `<span class="scstats">${miniStatHtml('res', 'resource', '자원', seat.resources)}${miniStatHtml('clu', 'clue', '단서', seat.clues)}` +
       `<span class="ministat act"><small>행동</small><span class="mpips">${actionPips.join('')}</span></span>` +
-      `<span class="ministat cards"><small>손</small><b>${seat.hand.length}</b><small>덱</small><b>${seat.deck.length}</b></span></span></button>`
+      `<span class="ministat cards"><small>손</small><b>${seat.hand.length}</b><small>덱</small><b>${seat.deck.length}</b>${sideCountsHtml(seat)}</span></span></button>`
     );
+  }
+
+  /* 12-17 03:31 따로 덱(직감 덱 · 영혼 덱)의 장수. */
+  function sideCountsHtml(seat) {
+    return Object.entries(seat.sideDecks || {})
+      .map(([name, codes]) => `<small>${escape(name)}</small><b>${codes.length}</b>`)
+      .join('');
   }
 
   /* 피격 움직임의 열쇠(room/fx.js): 피해 · 공포 수치가 오르면 그 자리 카드가 흔들리고 숫자가 뜬다. */

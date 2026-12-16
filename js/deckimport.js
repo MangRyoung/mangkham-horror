@@ -41,6 +41,28 @@ MKH.deckimport = (function () {
     throw new Error('덱을 불러오지 못했어요. 공개된 덱인지 확인해 주세요.');
   }
 
+  /* 12-17 03:31 ArkhamDB 덱 정보(meta — JSON 글): 붙일 카드 고른 것(attachments_<번호> — 계획 엄수 · 조 다이아몬드 …)과 따로 덱(extra_deck — 평행 짐 컬버 영혼 덱).
+     탁자가 앉을 때 묻지 않고 그대로 쓴다(SCED DeckImporter 와 같게). */
+  function deckMetaParts(raw) {
+    let meta = {};
+    try {
+      meta = typeof raw === 'string' ? JSON.parse(raw || '{}') : raw || {};
+    } catch (error) {
+      meta = {};
+    }
+    const list = (text) =>
+      String(text || '')
+        .split(',')
+        .filter((code) => MKH.data.card(code));
+    const attachments = {};
+    Object.keys(meta)
+      .filter((key) => key.startsWith('attachments_'))
+      .forEach((key) => (attachments[key.slice('attachments_'.length)] = list(meta[key])));
+    const side = {};
+    list(meta.extra_deck).forEach((code) => (side[code] = (side[code] || 0) + 1));
+    return Object.assign(Object.keys(attachments).length ? { attachments } : {}, Object.keys(side).length ? { side } : {});
+  }
+
   /* 가져온 덱을 시트 문서로. 우리 데이터에 없는 카드는 빼고 그 수를 알려 준다. */
   function toSheet(deck) {
     const known = {};
@@ -63,6 +85,7 @@ MKH.deckimport = (function () {
       notes: '',
       taboo: Boolean(deck.taboo_id),
     };
+    Object.assign(sheet, deckMetaParts(deck.meta));
     return { sheet, unknown };
   }
 

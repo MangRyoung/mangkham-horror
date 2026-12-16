@@ -288,7 +288,8 @@ MKH.tablestate = (function () {
       at: '',
       done: false,
     };
-    startAttachments(table, seat);
+    buildSideDecks(table, seat, sheet);
+    startAttachments(table, seat, sheet);
     if (!(seat.attachAsks || []).length) {
       seat.hand = seat.hand.concat(openingHand(deck, OPENING_HAND - seat.hand.length));
     }
@@ -299,16 +300,79 @@ MKH.tablestate = (function () {
      12-17 03:21 팀원 제보 「계획 엄수 구문이 없이 그냥 깡통이네요 — 게임 시작할 때 전술/보급 이벤트 3장 부착하는 효과가 전혀 없어요」 · 망령 「암시장도 그렇고 tts 쪽에 이런거 자동화 되있을텐데 왜 참고도 안 했어」:
      SCED 는 덱 불러오기(DeckImporter cardsWithAttachments — 계획 엄수 · 선조의 지식 · 밀거래 · 환혹 · 섬뜩한 낙인)와 AttachmentHelper(배낭 …)로 다룬다. 여기서는 구문으로:
      「시작 붙이기: …」 카드가 있으면 시작 카드를 뽑기 전에 붙이고(무작위면 탁자가, 고르는 것이면 「고를 것이 있어요」 창 — 다 고를 때까지 첫 손을 미룬다), 붙은 카드는 item.attached([{ code, owner, hidden }]). */
-  function startAttachments(table, seat) {
+  function startAttachments(table, seat, sheet = {}) {
     seat.play.forEach((item) => {
       const spec = MKH.auto.startAttach(item.code);
-      if (spec) {
+      /* ArkhamDB 덱에 고른 붙일 카드가 적혀 있으면(덱 정보 attachments_<번호> — 시트 attachments) 묻지 않고 그대로 붙인다(SCED handleAttachment 와 같게). */
+      const chosen = ((sheet.attachments || {})[item.code] || []).filter((code) => seat.deck.includes(code));
+      if (spec && chosen.length && !spec.play) {
+        chosen.forEach((code) => attachFromDeck(seat, item, code, spec));
+        shuffle(seat.deck);
+      } else if (spec) {
         addAttachAsk(seat, item, spec);
       }
     });
     if ((seat.attachAsks || []).length) {
       seat.openingLeft = OPENING_HAND - seat.hand.length;
     }
+  }
+
+  /* 따로 덱(구문 「시작 따로 덱: <이름> = <찾는 것>( 더하기 <번호>)」 — 조사자 카드 · 시작 플레이 영역 카드): 시트의 따로 덱(ArkhamDB extra_deck — sheet.side)이 있으면 그것을,
+     없으면 덱에서 찾는 것에 맞는 카드를 모두 옮겨 섞는다(SCED handleHunchDeck · handleSpiritDeck 와 같게). 장수가 다르면 알린다. */
+  function buildSideDecks(table, seat, sheet = {}) {
+    const lines = [seat.code]
+      .concat(seat.play.map((item) => item.code))
+      .flatMap((owner) => MKH.auto.sideDecks(owner).map((line) => Object.assign({ owner }, line)));
+    lines.forEach((line) => {
+      /* 덱 안에서 고른 것(ArkhamDB attachments_05002 — 직감 덱) → 덱 밖의 따로 덱(extra_deck) → 덱에서 찾는 것에 맞는 카드 모두. */
+      const chosen = ((sheet.attachments || {})[line.owner] || []).filter((code) => seat.deck.includes(code));
+      const outside = expand(sheet.side || {});
+      const matching = (code) =>
+        line.plus.includes(code) ||
+        (line.spec && attachPool(seat, { attached: [] }, Object.assign({}, line.spec, { distinct: false })).includes(code));
+      const picked = chosen.length ? chosen : outside.length ? outside : seat.deck.filter(matching);
+      if (picked !== outside) {
+        picked.forEach((code) => seat.deck.splice(seat.deck.indexOf(code), 1));
+      }
+      seat.sideDecks = Object.assign({}, seat.sideDecks, { [line.name]: shuffle(picked.slice()) });
+      const want = line.spec ? line.spec.count + line.plus.length : 0;
+      log(
+        table,
+        seat.name +
+          ': ' +
+          line.name +
+          ' ' +
+          picked.length +
+          '장을 따로 두었어요' +
+          (want && picked.length !== want ? ' — 카드 글대로면 ' + want + '장이에요(덱을 확인해 주세요).' : '.'),
+      );
+    });
+  }
+
+  /* 펴 둔 따로 덱 카드를 손으로(손처럼 내기 — 비용 할인은 seat.costCut, 내기 창이 쓴다). 손에서의 자리를 돌려준다. */
+  function sideTake(table, seatId) {
+    const seat = table.seats[seatId];
+    const shown = seat && seat.sideShown;
+    if (!shown) {
+      return -1;
+    }
+    seat.hand.push(shown.code);
+    seat.costCut = { code: shown.code, by: shown.cut };
+    seat.sideTaken = { name: shown.name, code: shown.code };
+    delete seat.sideShown;
+    moveLog(table, seat.name + ': ' + shown.name + '의 「' + nameOf(shown.code) + '」을(를) 내요(비용 −' + shown.cut + ').', shown.code, { seat });
+    return seat.hand.length - 1;
+  }
+
+  /* 버린 더미의 카드 하나를 따로 덱 맨 밑에(조 다이아몬드 고대 표식). */
+  function sideBury(table, seatId, name, discardIndex) {
+    const seat = table.seats[seatId];
+    const [code] = seat ? seat.discard.splice(discardIndex, 1) : [];
+    if (!code) {
+      return;
+    }
+    seat.sideDecks = Object.assign({}, seat.sideDecks, { [name]: ((seat.sideDecks || {})[name] || []).concat(code) });
+    moveLog(table, seat.name + ': 버린 더미의 「' + nameOf(code) + '」을(를) ' + name + ' 맨 밑에 넣었어요.', code, { seat });
   }
 
   /* 붙일 카드 물음을 건다. 무작위(선조의 지식)는 바로 붙이고 끝낸다. */
@@ -1441,6 +1505,10 @@ MKH.tablestate = (function () {
 
   function playCard(table, seat, handIndex, pay = 0) {
     const [code] = seat.hand.splice(handIndex, 1);
+    if (seat.costCut && seat.costCut.code === code) {
+      delete seat.costCut;
+      delete seat.sideTaken;
+    }
     const card = MKH.data.card(code) || { name: code };
     seat.resources = Math.max(0, seat.resources - pay);
     spendAction(seat, !isFast(card));
@@ -2038,6 +2106,62 @@ MKH.tablestate = (function () {
     when: () => {},
     anyHere: () => {},
     attachAsk: (table, seat, item, effect) => seat && addAttachAsk(seat, item, effect.spec),
+    sideReveal: (table, seat, item, effect) => {
+      const deck = seat && (seat.sideDecks || {})[effect.name];
+      if (!deck || !deck.length) {
+        log(table, '알림 — ' + (seat ? seat.name + ': ' : '') + effect.name + '이(가) 비었어요.');
+        return;
+      }
+      seat.sideShown = { name: effect.name, code: deck.shift(), cut: effect.cut };
+      log(
+        table,
+        seat.name +
+          ': ' +
+          effect.name +
+          ' 위 「' +
+          nameOf(seat.sideShown.code) +
+          '」을(를) 펴 두었어요 — 이번 단계 동안 비용 −' +
+          effect.cut +
+          ' 로 낼 수 있어요.',
+      );
+    },
+    sideReturn: (table, seat, item, effect) => {
+      const shown = seat && (seat.sideShown || seat.sideTaken);
+      if (!shown || shown.name !== effect.name) {
+        return;
+      }
+      const inHand = !seat.sideShown && seat.hand.lastIndexOf(shown.code);
+      if (seat.sideShown || inHand >= 0) {
+        if (!seat.sideShown) {
+          seat.hand.splice(inHand, 1);
+        }
+        seat.sideDecks[effect.name].push(shown.code);
+        shuffle(seat.sideDecks[effect.name]);
+        log(table, seat.name + ': 내지 않은 「' + nameOf(shown.code) + '」을(를) ' + effect.name + '에 되돌려 섞었어요.');
+      }
+      delete seat.sideShown;
+      delete seat.sideTaken;
+      delete seat.costCut;
+    },
+    sideAttach: (table, seat, item, effect) => {
+      const deck = seat && (seat.sideDecks || {})[effect.name];
+      if (!deck || !deck.length) {
+        log(table, '알림 — ' + (seat ? seat.name + ': ' : '') + effect.name + '이(가) 비었어요.');
+        return;
+      }
+      const code = deck.shift();
+      const shade = (item.attached || []).some((entry) => entry.code === VENGEFUL_SHADE);
+      item.attached = (item.attached || []).concat({ code, owner: seat.id });
+      moveLog(table, seat.name + ': ' + effect.name + ' 위 「' + nameOf(code) + '」을(를) 「' + nameOf(item.code) + '」에 붙였어요.', code, { seat });
+      if (shade || code === VENGEFUL_SHADE) {
+        log(table, '알림 — 「' + nameOf(VENGEFUL_SHADE) + '」이(가) ' + seat.name + '을(를) 공격해요(피해 · 공포는 카드대로 손으로).');
+      }
+      if (item.attached.length >= 4) {
+        log(table, '알림 — 「' + nameOf(item.code) + '」에 영혼이 ' + item.attached.length + '장이에요. 카드를 뒤집고 뒷면 글을 처리해 주세요.');
+      }
+    },
+    /* 따로 덱 넣기는 화면이 버린 더미 창을 연다(table.js pressSeatButton). */
+    sideBury: () => {},
     /* 붙은 카드 뽑기 · 시장 보기는 화면이 창을 연다(table.js runCardButton). */
     drawAttached: () => {},
     marketPeek: () => {},
@@ -2152,6 +2276,9 @@ MKH.tablestate = (function () {
   function needCount(table, card, word) {
     return word === CARD_TOKENS ? card.tokens || 0 : bagCount(table, word);
   }
+
+  /* 평행 짐 컬버의 복수심에 불타는 암령 — 저편에 영혼이 붙을 때마다 공격(카드 글). */
+  const VENGEFUL_SHADE = '90053';
 
   /* 「필요 가설 있음」 = 이번 라운드 준거를 아무거나 골랐으면. */
   const HYPOTHESIS_ANY = '있음';
@@ -2716,6 +2843,9 @@ MKH.tablestate = (function () {
     if (table.phase === 0) {
       mythosEndForced(table);
     }
+    if (table.phase === INVESTIGATION_PHASE) {
+      seatPhaseForced(table, '조사 끝');
+    }
     if (table.phase === 3) {
       upkeep(table);
       roundEndForced(table);
@@ -2733,7 +2863,16 @@ MKH.tablestate = (function () {
     }
     if (table.phase === INVESTIGATION_PHASE) {
       blackMarketReturn(table);
+      seatPhaseForced(table, '조사 시작');
     }
+  }
+
+  /* 조사 단계가 시작 · 끝날 때 조사자 카드 · 플레이 영역 카드의 「강제 조사 시작|조사 끝: …」(조 다이아몬드 직감 덱 — 12-17 03:31). */
+  function seatPhaseForced(table, when) {
+    if (!autoOn(table)) {
+      return;
+    }
+    seatList(table).forEach((seat) => [{ code: seat.code }].concat(seat.play.slice()).forEach((item) => runForced(table, seat, item, when)));
   }
 
   /* 지금까지 번 승점: 승점 더미의 카드 + 공개했고 단서가 남지 않은 장소의 승점. 「시나리오 끝내기」가 경험치의 처음 값으로 쓴다. */
@@ -5221,6 +5360,8 @@ MKH.tablestate = (function () {
     pressButton,
     unmetWords,
     attachAsks,
+    sideTake,
+    sideBury,
     attachPick,
     attachDone,
     takeAttachedToPlay,

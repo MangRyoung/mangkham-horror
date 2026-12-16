@@ -1069,7 +1069,12 @@ MKH.table = (function () {
     const card = cardOf(seat.hand[index]);
     /* 맞춤형 카드의 연 향상이 비용을 바꾸면(가보 · 맞춤형 개조) 그 값으로. */
     /* 12-17 금기(하우스 · 공식)의 비용 ±도. */
-    const cost = Math.max(0, (Number(card.cost) || 0) + rules().customOf(seat, card.code).cost + ((MKH.data.tabooOf(card.code) || {}).cost || 0));
+    /* 12-17 03:31 따로 덱에서 펴 둔 카드(조 다이아몬드 직감 덱 — 비용 −2)는 seat.costCut 만큼 깎는다. */
+    const cut = seat.costCut && seat.costCut.code === card.code ? seat.costCut.by : 0;
+    const cost = Math.max(
+      0,
+      (Number(card.cost) || 0) + rules().customOf(seat, card.code).cost + ((MKH.data.tabooOf(card.code) || {}).cost || 0) - cut,
+    );
     /* 12-15 16:16 망령 「'자원은 그대로 내기' 버튼은 '비용 없이 내기'로」: 자원을 안 쓰고 내는 단추(카드 효과로 비용이 없을 때). */
     const free = [['handPlay', '비용 없이 내기', { by: '0' }]];
     const test = current.test;
@@ -1188,6 +1193,27 @@ MKH.table = (function () {
       takes: [['marketBuy', '자원 1 내고 손으로']],
       note: '하나를 사면 나머지는 시장 덱 밑으로 가요.',
       foot: '<button class="ghost" data-do="marketPass">사지 않기 — 모두 밑으로</button>',
+    });
+  }
+
+  /* 버린 더미에서 따로 덱 밑으로 넣을 카드 고르기(조 다이아몬드 고대 표식 — 구문 「따로 덱 넣기 …」). */
+  function openSideBury(seatId, effect) {
+    const seat = table().seats[seatId];
+    const fits = (code) => {
+      const card = cardOf(code);
+      const traits = String(card.traits_en || '').split(/\.\s*/);
+      return (
+        (!effect.spec.type || card.type_code === effect.spec.type) &&
+        (!effect.spec.traits.length || effect.spec.traits.some((trait) => traits.includes(trait)))
+      );
+    };
+    const indexes = seat.discard.map((code, index) => [code, index]).filter(([code]) => fits(code));
+    ui.focus = { sideBury: { seatId, name: effect.name, indexes: indexes.map(([, index]) => index) } };
+    openDialog('pile', {
+      title: seat.name + ' — 버린 더미에서 ' + effect.name + ' 밑으로',
+      codes: indexes.map(([code]) => code),
+      takes: [['sideBuryPick', effect.name + ' 밑으로']],
+      note: '넣지 않으려면 닫아 주세요.',
     });
   }
 
@@ -1373,7 +1399,14 @@ MKH.table = (function () {
     const targets = rules().buttonTargets(table(), seat, null, index);
     if (!targets) {
       tellUnmet(seat, null, index);
-      changeSeat((mine, next) => rules().pressButton(next, mine, null, index));
+      let ran = false;
+      changeSeat((mine, next) => {
+        ran = rules().pressButton(next, mine, null, index);
+      });
+      const bury = MKH.auto.buttons(seat.code)[index].effects.find((effect) => effect.op === 'sideBury');
+      if (ran && bury) {
+        openSideBury(seat.id, bury);
+      }
     } else if (!targets.length) {
       MKH.app.status('고를 대상이 없어요(같은 장소의 적 · 치유할 피해나 공포).');
     } else {
@@ -2439,6 +2472,20 @@ MKH.table = (function () {
     nextPhase: () => change(nextPhase),
     askOpen: (data) => openAsk(data.id),
     attachOpen: (data) => openAttachPick(data.id),
+    sideTake: (data) => {
+      let at = -1;
+      change((next) => {
+        at = rules().sideTake(next, data.id);
+      });
+      if (at >= 0) {
+        ui.shown = data.id;
+        openHandCard(at);
+      }
+    },
+    sideBuryPick: (data) => {
+      const pick = ui.focus.sideBury;
+      change((next) => rules().sideBury(next, pick.seatId, pick.name, pick.indexes[Number(data.id)]));
+    },
     attachPick: (data) => {
       const [seatId, uid] = ui.focus.attachAsk.split('|');
       change((next) => rules().attachPick(next, seatId, uid, Number(data.id)));

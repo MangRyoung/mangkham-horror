@@ -44,6 +44,23 @@ MKH.auto = (function () {
     [/^붙은 카드 뽑기$/, 'drawAttached', () => ({}), ['붙은 카드 하나를 손으로(창)', '붙은 카드 뽑기']],
     [/^시장 보기 (\d+)$/, 'marketPeek', (found) => ({ count: Number(found[1]) }), ['밑에 쌓은 덱 위 n장 펴기', '시장 보기 2']],
     [/^암시장 (\d+)$/, 'blackMarket', (found) => ({ count: Number(found[1]) }), ['조사자 덱 위에서 n장 펴 두기', '암시장 5']],
+    /* 12-17 03:31 망령 「응」(덱 불러오기 쪽 남은 것 — 조 다이아몬드 직감 덱 · 평행 짐 컬버 영혼 덱): 따로 덱(seat.sideDecks[이름])을 다루는 일.
+       「따로 덱 공개 <이름> 비용 -n」 = 위 한 장을 펴 두기(손처럼 내기 — 비용 −n), 「따로 덱 되돌리기 <이름>」 = 펴 둔 채 남은 것을 되돌려 섞기, 「따로 덱 붙이기 <이름>」 = 위 한 장을 이 카드 밑에,
+       「따로 덱 넣기 <이름> <찾는 것>」 = 버린 더미에서 골라 그 덱 맨 밑에(창). */
+    [
+      /^따로 덱 공개 (\S+ \S+) 비용 -(\d+)$/,
+      'sideReveal',
+      (found) => ({ name: found[1], cut: Number(found[2]) }),
+      ['따로 덱 위 한 장 펴 두기', '따로 덱 공개 직감 덱 비용 -2'],
+    ],
+    [/^따로 덱 되돌리기 (.+)$/, 'sideReturn', (found) => ({ name: found[1] }), ['펴 둔 카드 되돌려 섞기', '따로 덱 되돌리기 직감 덱']],
+    [/^따로 덱 붙이기 (.+)$/, 'sideAttach', (found) => ({ name: found[1] }), ['따로 덱 위 한 장을 이 카드 밑에', '따로 덱 붙이기 영혼 덱']],
+    [
+      /^따로 덱 넣기 (\S+ \S+) (.+)$/,
+      'sideBury',
+      (found) => ({ name: found[1], spec: attachSpec('덱 ' + found[2] + ' 1장') }),
+      ['버린 더미에서 골라 그 덱 밑에', '따로 덱 넣기 직감 덱 사건 Insight'],
+    ],
     [/^고르기 창 (.+)$/, 'askButtons', (found) => ({ prefix: found[1] }), ['그 이름으로 시작하는 단추를 고르는 창 띄우기', '고르기 창 준거 고르기']],
     [
       /^필요 가설 (.+)$/,
@@ -361,6 +378,12 @@ MKH.auto = (function () {
       ['시작 카드 전에 덱에서 붙이기', '시작 붙이기: 덱 사건 Tactic|Supply 3장 서로 다른'],
     ],
     [
+      /^시작 따로 덱: (.+?) = (.+?)(?: 더하기 (\S+))?$/,
+      'sideDeck',
+      (found) => ({ name: found[1], spec: attachSpec(found[2]), plus: found[3] ? found[3].split('|') : [] }),
+      ['시작 때 덱에서 따로 덱 만들기', '시작 따로 덱: 직감 덱 = 덱 사건 Insight 11장'],
+    ],
+    [
       /^붙은 카드 내기(?:: (소진))?$/,
       'attachedPlay',
       (found) => ({ exhaust: Boolean(found[1]) }),
@@ -492,7 +515,7 @@ MKH.auto = (function () {
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
        때는 차례 끝(그 카드를 가진 조사자) · 라운드 끝(정비 단계를 마칠 때) · 조사 성공 뒤(부착된 장소를 조사에 성공했을 때). */
     [
-      /^강제 (차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|들어올 때): (.+)$/,
+      /^강제 (차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|들어올 때|조사 시작|조사 끝): (.+)$/,
       'forced',
       (found) => ({ when: found[1], effects: parseEffects(found[2]) }),
       ['강제 효과(차례 끝 · 라운드 끝 · 부착된 장소 조사 성공 뒤)', '강제 차례 끝: 판정 의지 3; 성공하면 이 카드 버리기'],
@@ -872,6 +895,7 @@ MKH.auto = (function () {
     choiceStat: '고른 능력의 수치',
     startAttach: '시작 카드 전에 붙이기',
     attachedPlay: '붙은 카드 내기',
+    sideDeck: '시작 때 따로 덱',
     extraActions: '행동 수',
     attachShroud: '부착된 장소 장막값',
     forced: '강제 효과',
@@ -1103,6 +1127,11 @@ MKH.auto = (function () {
   function startAttach(code) {
     const line = effects('cards', code, 'startAttach')[0];
     return (line && line.spec) || null;
+  }
+
+  /* 시작 때 만들 따로 덱(구문 「시작 따로 덱: …」) — [{ name, spec, plus }]. */
+  function sideDecks(code) {
+    return effects('cards', code, 'sideDeck');
   }
 
   /* 붙은 카드를 손처럼 낼 수 있나(구문 「붙은 카드 내기」) — { exhaust } 또는 null. */
@@ -1403,6 +1432,7 @@ MKH.auto = (function () {
     choiceStats,
     startAttach,
     attachedPlay,
+    sideDecks,
     extraActions,
     attachShroud,
     handSize,
