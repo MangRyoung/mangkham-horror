@@ -223,8 +223,15 @@ MKH.cardview = (function () {
   }
 
   /* 자동화 구문(구문 DB — js/auto.js): 탁자가 이 카드 · 시나리오에서 읽어 움직이는 줄들. 12-09 망령 「구문 DB 에 넣어둬」. */
-  function autoHtml(card) {
-    const lines = MKH.auto.linesOf(card.type_code === 'scenario' ? 'scen' : 'cards', card.code);
+  /* 12-16 23:34 팀원 제보 「장소가 공개되지 않았는 데 장소의 자동화 구문을 그냥 보여줘서 스포일러」: 탁자의 크게 보기가 공개 전 면이면 구문을 안 보이고,
+     앞면만 보이는 주요사건 · 주요목적(face 'front')은 뒷면 일을 뺀다. */
+  function autoHtml(card, face) {
+    if (face === 'unrevealed') {
+      return '';
+    }
+    const lines = MKH.auto
+      .linesOf(card.type_code === 'scenario' ? 'scen' : 'cards', card.code)
+      .filter((line) => face !== 'front' || !MKH.auto.backLine(line));
     if (!lines.length) {
       return '';
     }
@@ -284,7 +291,7 @@ MKH.cardview = (function () {
       (isInvestigator ? '' : commitIcons(card)) +
       tabooHtml(card) +
       (options.face ? '' : backFace(card)) +
-      autoHtml(card) +
+      autoHtml(card, options.face) +
       originalHtml(source, options.face) +
       footer(source, options) +
       '<div class="art" hidden></div><div class="tredit" hidden></div></article>'

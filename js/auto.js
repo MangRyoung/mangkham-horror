@@ -940,6 +940,11 @@ MKH.auto = (function () {
     return effects('scen', referenceCode, 'tokenFail').filter((effect) => effect.side === SIDE_WORDS[side] && effect.token === token);
   }
 
+  /* 12-16 23:34 팀원 제보(공개 전 장소의 구문이 스포일러): 주요사건 · 주요목적의 뒷면 일(넘기면 … · 찾기 뒷면) — 앞면만 보이는 자리에서는 뺀다. */
+  function backLine(line) {
+    return /^(넘기면|찾기 뒷면)/.test(line);
+  }
+
   /* 카드 글의 「조우 덱 · 버린 더미에서 찾기」 값들(구문 「찾기: …」 · 뒷면 글이면 「찾기 뒷면: …」 — back 이면 뒷면 것만, 아니면 앞면 것만). */
   function finds(code, back = false) {
     return effects('cards', code, 'find')
@@ -1059,6 +1064,7 @@ MKH.auto = (function () {
     tokenFails,
     finds,
     findLabel,
+    backLine,
     hasKeyword,
     spawnPlace,
     spawnTrait,

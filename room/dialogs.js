@@ -86,8 +86,6 @@ MKH.roomdialogs = (function () {
 
   /* 12-16 23:34 팀원 제보 「장소가 공개되지 않았는 데 장소의 자동화 구문을 그냥 보여줘서 스포일러를 합니다(예시: 회합의 다락방)」:
      공개 전 면을 보이는 창(textSide 'back')은 구문을 안 보이고, 주요사건 · 주요목적(sideways)은 뒷면 일(넘기면 … · 찾기 뒷면)을 뺀다. */
-  const BACK_LINES = /^(넘기면|찾기 뒷면)/;
-
   /* 이 카드의 자동화 구문(구문 DB — js/auto.js). 탁자가 이 줄대로 움직인다는 것을 보여 준다. */
   function autoHtml(code, textSide, sideways) {
     if (textSide === 'back') {
@@ -95,7 +93,7 @@ MKH.roomdialogs = (function () {
     }
     const lines = MKH.auto
       .linesOf(cardOf(code).type_code === 'scenario' ? 'scen' : 'cards', code)
-      .filter((line) => !sideways || !BACK_LINES.test(line));
+      .filter((line) => !sideways || !MKH.auto.backLine(line));
     return lines.length
       ? `<div class="autolines"><small>자동화 구문</small>${lines.map((line) => `<code>${escape(line)}</code>`).join('')}</div>`
       : '';
