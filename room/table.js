@@ -2412,17 +2412,26 @@ MKH.table = (function () {
     attachedThreat: (data) => change((next) => rules().takeAttached(next, next.seats[data.id], focusPlace(next), ui.focus.attached, 'threat')),
     attachedVictory: () => change((next) => rules().moveAttached(next, focusPlace(next), ui.focus.attached, 'victory')),
     attachedDiscard: () => change((next) => rules().moveAttached(next, focusPlace(next), ui.focus.attached, 'discard')),
-    attachedMoveOpen: () =>
-      openTargets(
-        'attachedMove',
-        '',
-        placeTargets(table()).filter((target) => target.id !== ui.focus.uid),
-        {
-          title: '어느 장소로?',
-          hint: '이 카드를 옮겨 붙일 장소를 눌러 주세요.',
-        },
-      ),
-    attachedMove: (data) => change((next) => rules().moveAttached(next, focusPlace(next), ui.focus.attached, data.id)),
+    /* 12-17 02:25 망령 「출현 말고 이동도 뭐 비슷하게」: 옮겨 붙일 장소도 그림 타일 창 대신 판 위에서(지금 장소 말고 모두 빛남). */
+    attachedMoveOpen: () => {
+      const from = ui.focus.uid;
+      const index = ui.focus.attached;
+      const item = (focusPlace(table()).attach || [])[index] || {};
+      const code = item.code || item;
+      pickPlace(
+        MKH.text.josa('「' + cardOf(code).name + '」을(를) 옮겨 붙일 장소를 판에서 눌러 주세요.'),
+        (next, placeUid) =>
+          rules().moveAttached(
+            next,
+            next.places.find((place) => place.uid === from),
+            index,
+            placeUid,
+          ),
+        table()
+          .places.map((place) => place.uid)
+          .filter((uid) => uid !== from),
+      );
+    },
     placeUnder: () => change((next) => rules().revealUnder(next, focusPlace(next))),
     slot: (data) => {
       const done = ui.pick.done;
@@ -2457,12 +2466,17 @@ MKH.table = (function () {
         enemy.engaged = data.id;
         enemy.at = data.id ? next.seats[data.id].at : enemy.at;
       }),
-    enemyMoveOpen: () =>
-      openTargets('enemyMove', focusEnemy(table()).code, placeTargets(table(), [['', '판 밖']]), {
-        title: '어느 장소로?',
-        hint: '이 적을 옮길 장소를 눌러 주세요.',
-      }),
-    enemyMove: (data) => change((next) => rules().moveEnemyTo(next, focusEnemy(next), data.id)),
+    /* 12-17 02:25: 적 옮기기도 판 위에서 장소를 누른다(「판 밖에 두기」 단추도 그 띠에). */
+    enemyMoveOpen: () => {
+      const uid = ui.focus.uid;
+      pickPlace(MKH.text.josa('「' + cardOf(focusEnemy(table()).code).name + '」을(를) 옮길 장소를 판에서 눌러 주세요.'), (next, placeUid) =>
+        rules().moveEnemyTo(
+          next,
+          next.enemies.find((enemy) => enemy.uid === uid),
+          placeUid,
+        ),
+      );
+    },
     enemyDefeat: () => change(defeatEnemy),
     /* 12-13 망령 「GM 으로 진행할 때 화자 변경 좀 편했으면」: 적 창에서 바로 그 적을 채팅 화자로(웹툴 화자 줄에도 판 위의 적이 선다). */
     enemySpeak: () => {

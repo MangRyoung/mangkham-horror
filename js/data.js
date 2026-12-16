@@ -206,6 +206,20 @@ MKH.data = (function () {
     return twins.get(code);
   }
 
+  function sideSpot(code, back) {
+    return code ? (back ? backSpotOf(code) : spotOf(code)) : null;
+  }
+
+  /* 12-17 02:25 망령 「빈 65장 검토해보고」: 그림이 없던 65장은 모두 ArkhamDB 와 TTS 의 번호 끝 글자가 엇갈린 것 —
+     ArkhamDB 「04117a」 ↔ TTS 「04117」, ArkhamDB 「09557」 ↔ TTS 「09557a」. 앞 글자 a 를 떼거나 붙인 번호를 한 번 더 찾는다. */
+  function letterTwinOf(code) {
+    const plain = /^(\d+)a$/.exec(code);
+    if (plain) {
+      return plain[1];
+    }
+    return /^\d+$/.test(code) ? code + 'a' : '';
+  }
+
   /* 12-17 02:12 망령 「한밤의 가면 보스 이미지가 안 나와요」: 주요사건 · 목적 · 장소의 뒷면에 인쇄된 카드(가면 쓴 사냥꾼 01121b 등)는 TTS 자료에 제 번호가 없다 —
      그 면을 뒷면으로 가진 카드(back_link 로 가리키는 카드, 없으면 같은 번호의 앞 글자 판)의 뒷면 그림을 쓴다. */
   let backOwners = null;
@@ -216,7 +230,7 @@ MKH.data = (function () {
       state.byCode.forEach((card) => card.back_link && backOwners.set(card.back_link, card.code));
     }
     const owner = backOwners.get(code);
-    if (owner && spotOf(owner)) {
+    if (owner && (spotOf(owner) || spotOf(letterTwinOf(owner)))) {
       return owner;
     }
     const split = /^(\d+)([b-z])$/.exec(code);
@@ -233,7 +247,7 @@ MKH.data = (function () {
     const code = fix ? fix[0] : cardCode;
     const back = fix ? Boolean(wantBack) !== fix[1] : wantBack;
     const sced = state.sced;
-    const spot = (back ? backSpotOf(code) : spotOf(code)) || spotOf(twinOf(code));
+    const spot = sideSpot(code, back) || sideSpot(letterTwinOf(code), back) || spotOf(twinOf(code));
     if (!spot) {
       const owner = back ? '' : backOwnerOf(code);
       return owner ? imageOf(owner, true) : null;
