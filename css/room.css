@@ -4047,6 +4047,7 @@ img.gi {
   }
 }
 /* 12-14 끝내기 창: 고른 결말에서 할 일. */
+.interboard .resolution,
 .roomdialog .resolution {
   margin: 6px 0;
   padding: 8px 10px;
@@ -4054,6 +4055,7 @@ img.gi {
   border-radius: 8px;
   background: rgba(226, 184, 102, 0.07);
 }
+.interboard .resolution,
 .roomdialog .resolution ul {
   margin: 4px 0 0;
   padding-left: 18px;
@@ -4062,25 +4064,30 @@ img.gi {
   font-size: 13px;
   line-height: 1.5;
 }
+.interboard .resolution,
 .roomdialog .resolution em {
   font-style: normal;
   opacity: 0.7;
   font-size: 12px;
 }
 /* 12-14 끝내기 창: 결말의 물음(갈림 · 고르기)과 답 단추, 고른 답 아래의 줄. */
+.interboard .resolution,
 .roomdialog .resolution .res-ask > span:first-child {
   font-weight: 700;
 }
+.interboard .resolution,
 .roomdialog .resolution .res-ask .chips {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin: 3px 0;
 }
+.interboard .resolution,
 .roomdialog .resolution .res-ask .pick {
   white-space: normal;
   text-align: left;
 }
+.interboard .resolution,
 .roomdialog .resolution ul ul {
   padding-left: 14px;
   border-left: 2px solid rgba(226, 184, 102, 0.35);
@@ -5082,4 +5089,44 @@ img.gi {
 .permrow .permatt {
   flex: none;
   width: auto;
+}
+
+/* 12-17 04:45 망령 「막간 진행은 다 같이 볼 수 있어야 해. 탁자 보드에 ui를 띄워 둬」: 판 위 막간 칸(모두의 화면 — table.interlude). */
+.interboard {
+  position: relative;
+  z-index: 6;
+  margin: 0 0 10px;
+  padding: 12px 14px;
+  max-height: 70vh;
+  overflow: auto;
+  background: linear-gradient(180deg, #2a2418, #1d1a12);
+  border: 2px solid var(--gold);
+  border-radius: 14px;
+  box-shadow: 0 0 18px rgba(217, 184, 106, 0.2);
+  color: var(--ink);
+}
+.interboard header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.interboard header b {
+  color: var(--gold);
+  font-size: 17px;
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', serif;
+}
+.interboard .sp {
+  flex: 1;
+}
+.interboard .bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.interboard .guide {
+  max-height: 34vh;
+  overflow: auto;
+  margin-bottom: 8px;
 }

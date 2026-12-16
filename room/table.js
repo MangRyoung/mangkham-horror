@@ -11,6 +11,7 @@ MKH.table = (function () {
   const cardOf = (code) => MKH.data.card(code) || { name: code, code };
   /* 이 브라우저에서만 쓰는 화면 상태: 매트를 보고 있는 자리 · 빈 칸을 고르는 중인 일 · 창이 다루는 대상. */
   const ui = {
+    interludeItems: {},
     shown: '',
     pick: null,
     focus: null,
@@ -514,6 +515,7 @@ MKH.table = (function () {
         ),
         testFolded: testFolded(current),
         seatsFolded: switchOn('seatsFold'),
+        interlude: interludeBoard(current),
       }) +
       view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
       view().logHtml(current) +
@@ -2039,11 +2041,52 @@ MKH.table = (function () {
     });
   }
 
-  async function openInterlude(id) {
+  /* 12-17 04:45 망령 「막간 진행은 다 같이 볼 수 있어야 해. 탁자 보드에 ui를 띄워 둬」: 막간을 열면 탁자에 적는다(table.interlude = { id, name, run, answers, done })
+     — 모두의 판 위에 막간 칸(dialogs.js interludeBoardHtml), 답 · 진행 · 그만두기도 탁자에. 막간 글은 화면마다 한 번 받아 둔다(ui.interludeItems). */
+  async function interludeItem(id) {
     const { folder } = await interludesHere().catch(() => ({}));
-    const item = folder ? (await guideFile(folder))['막간#' + id] : null;
+    return folder ? (await guideFile(folder))['막간#' + id] || null : null;
+  }
+
+  function interludeBoard(current) {
+    const asked = current.interlude;
+    if (!asked) {
+      return '';
+    }
+    const item = ui.interludeItems[asked.id];
+    if (item === undefined) {
+      ui.interludeItems[asked.id] = null;
+      interludeItem(asked.id).then((found) => {
+        ui.interludeItems[asked.id] = found || false;
+        show();
+      });
+    }
+    return item
+      ? dialogs().interludeBoardHtml(current, item, Boolean(ui.interludeFold))
+      : `<section class="interboard"><header><b>막간 — ${MKH.text.escape(asked.name)}</b></header><p class="hint">${item === false ? '막간 자료를 받지 못했어요.' : '막간 글을 받는 중…'}</p></section>`;
+  }
+
+  async function openInterlude(id) {
+    const item = await interludeItem(id);
     if (!item) {
       MKH.app.status('막간 자료를 받지 못했어요.');
+      return;
+    }
+    ui.interludeItems[id] = item;
+    ui.interludeFold = false;
+    dialogs().close();
+    const run = dialogs().finishPick.run || defaultRun() || (MKH.store.list('campaigns')[0] || {}).id || '';
+    change((next) => {
+      next.interlude = { id, name: item.name, run, answers: {}, done: false };
+    });
+    sayLine(says().line('막간', '「' + item.name + '」을(를) 판 위에 폈어요 — 다 같이 읽고 골라요.'));
+  }
+
+  /* 판 위 막간 칸의 「진행에 적기」: 끝내기 창과 같은 길(정산 · 기록지 · 주머니 → 진행 기록 「막간:<id>」)로 적고, 탁자에 「적었다」를 남긴다. */
+  async function writeInterlude() {
+    const asked = table().interlude;
+    const item = asked && ui.interludeItems[asked.id];
+    if (!item) {
       return;
     }
     Object.assign(dialogs().finishPick, {
@@ -2054,14 +2097,21 @@ MKH.table = (function () {
       notes: '',
       autoNotes: '',
       logged: [],
-      answers: {},
+      answers: Object.assign({}, asked.answers),
       resolution: '',
       done: false,
+      run: asked.run,
       interlude: item,
-      story: item.story || [],
+      story: [],
     });
     pickResolution(item.name);
-    openDialog('finish', { table: table() });
+    await finishGo();
+    dialogs().close();
+    if (dialogs().finishPick.done) {
+      change((next) => {
+        next.interlude = Object.assign({}, next.interlude, { done: true });
+      });
+    }
   }
 
   /* 12-17 02:03 팀원 제보 「시나리오에서 덱에 카드 넣어주는 게 구현이 안 된 듯? … 리타 챈들러」: 결말의 「‘…’ 카드를 얻습니다」 줄의 카드를
@@ -2516,6 +2566,19 @@ MKH.table = (function () {
     finishOpen: openFinish,
     interludeList: openInterludeList,
     interludeOpen: (data) => openInterlude(data.id),
+    interludeAnswer: (data) =>
+      change((next) => {
+        const answers = Object.assign({}, next.interlude.answers);
+        answers[data.id] = answers[data.id] === Number(data.option) ? undefined : Number(data.option);
+        next.interlude = Object.assign({}, next.interlude, { answers: JSON.parse(JSON.stringify(answers)) });
+      }),
+    interludeRun: (data) => change((next) => (next.interlude = Object.assign({}, next.interlude, { run: data.id }))),
+    interludeFold: () => {
+      ui.interludeFold = !ui.interludeFold;
+      show();
+    },
+    interludeClose: () => change((next) => delete next.interlude),
+    interludeWrite: writeInterlude,
     sheetOpen: openSheet,
     sheetPickLog: (data) => editRun((run) => (run.sheet = data.id)),
     sheetChange: () => editRun((run) => (run.sheet = '')),
