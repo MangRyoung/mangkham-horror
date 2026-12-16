@@ -1793,6 +1793,7 @@ MKH.tablestate = (function () {
     },
     /* 「때 …」는 판정 띠에 단추를 띄울 자리만 정한다(WHEN_TESTS). 누를 때 하는 일은 없다. */
     when: () => {},
+    tell: (table, seat, item, effect) => log(table, '알림 — 「' + nameOf(item.code) + '」: ' + effect.text),
     /* 덱 검색은 화면이 한다(table.js openSearch — 그림으로 펴서 고른다). 여기서는 기록만. */
     searchDeck: (table, seat, item, effect) =>
       log(table, seat.name + ': 덱 ' + (effect.count ? '맨 위 ' + effect.count + '장' : '전체') + '을(를) 살펴봐요.'),
@@ -1856,7 +1857,14 @@ MKH.tablestate = (function () {
     },
     hypothesisClear: (table, seat, item) => {
       item.hypothesis = '';
-      log(table, '알림 — ' + (seat ? seat.name + ': ' : '') + '「' + nameOf(item.code) + '」 이번 라운드 준거를 카드 단추로 골라 주세요.');
+      log(table, '알림 — ' + (seat ? seat.name + ': ' : '') + '「' + nameOf(item.code) + '」 이번 라운드 준거를 골라 주세요.');
+    },
+    askButtons: (table, seat, item, effect) => {
+      if (seat && item.uid) {
+        seat.askButtons = (seat.askButtons || [])
+          .filter((ask) => ask.uid !== item.uid)
+          .concat({ uid: item.uid, prefix: effect.prefix, round: table.round || 0 });
+      }
     },
     refill: (table, seat, item, effect) => (item.tokens = Math.max(item.tokens || 0, effect.count)),
     /* 「토큰 보충 1」 = 처음 수(사용 n)를 넘지 않게 1 더, 「토큰 보충 모두」 = 처음 수까지. */
@@ -1891,6 +1899,26 @@ MKH.tablestate = (function () {
     return word === CARD_TOKENS ? card.tokens || 0 : bagCount(table, word);
   }
 
+  /* 「필요 가설 있음」 = 이번 라운드 준거를 아무거나 골랐으면. */
+  const HYPOTHESIS_ANY = '있음';
+
+  /* 단추가 지금 안 되는 까닭(누른 사람에게 알리는 말 — 12-17 02:34 실험적 가설: 준거를 안 고른 채 반응을 누르면 아무 말 없이 꺼져 보였다). */
+  const NEED_WORDS = {
+    need: '카드의 토큰(증거 · 탄약 …)이나 주머니의 수가 모자라요',
+    needReady: '카드가 소진돼 있어요',
+    needHypothesis: '이번 라운드 준거를 먼저 골라야 해요(카드의 「준거 고르기」 단추) — 고른 준거가 다르면 그 반응은 못 써요',
+    needResources: '자원이 모자라요',
+    needTest: '그 능력으로 판정 중일 때만 써요',
+    needUpgrade: '시트에서 그 향상을 열어야 써요',
+  };
+
+  function unmetWords(table, seat, item, index) {
+    const card = item || { code: seat.code };
+    const button = MKH.auto.buttons(card.code)[index];
+    const unmet = button ? button.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, card, effect, seat)) : [];
+    return Array.from(new Set(unmet.map((effect) => NEED_WORDS[effect.op])));
+  }
+
   const NEEDS = {
     need: (table, card, effect) => {
       const left = needCount(table, card, effect.left);
@@ -1898,10 +1926,30 @@ MKH.tablestate = (function () {
       return effect.more ? left > right : left >= right;
     },
     needReady: (table, card) => !card.exhausted,
-    needHypothesis: (table, card, effect) => card.hypothesis === effect.name,
+    needHypothesis: (table, card, effect) => (effect.name === HYPOTHESIS_ANY ? Boolean(card.hypothesis) : card.hypothesis === effect.name),
+    needUpgrade: (table, card, effect, seat) => Boolean((customOf(seat, card.code).options[effect.index] || {}).open),
     needResources: (table, card, effect, seat) => seat.resources >= effect.count,
     needTest: (table, card, effect, seat) => Boolean(table.test && table.test.seat === seat.id && table.test.skill === effect.skill),
   };
+
+  /* 고르기 창(구문 「고르기 창 …」)에 걸린 단추를 누르면 그 물음을 지운다. */
+  function answerAsk(seat, card, button) {
+    const left = (seat.askButtons || []).filter((ask) => !(ask.uid === card.uid && button.label.startsWith(ask.prefix)));
+    if (left.length) {
+      seat.askButtons = left;
+    } else {
+      delete seat.askButtons;
+    }
+  }
+
+  /* 아직 답하지 않은 고르기 창: [{ seat, item, prefix, round }](카드가 플레이 영역에 남아 있는 것만). */
+  function buttonAsks(table) {
+    return seatList(table).flatMap((seat) =>
+      (seat.askButtons || [])
+        .map((ask) => Object.assign({ seat, item: seat.play.find((item) => item.uid === ask.uid) }, ask))
+        .filter((ask) => ask.item),
+    );
+  }
 
   /* 카드의 단추를 누른다. item 이 없으면 조사자 카드의 단추. 「(라운드 1회)」 단추는 누른 것을 자리에 적어 두고 정비 때 지운다. */
   function pressButton(table, seat, item, index, target = '') {
@@ -1915,7 +1963,17 @@ MKH.tablestate = (function () {
     }
     const unmet = button.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, card, effect, seat));
     if (unmet.length) {
-      log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 지금 쓸 수 없어요(조건이 안 맞아요).');
+      log(
+        table,
+        seat.name +
+          ': 「' +
+          nameOf(card.code) +
+          '」 — ' +
+          button.label +
+          '은(는) 지금 쓸 수 없어요 — ' +
+          unmetWords(table, seat, item, index).join(' · ') +
+          '.',
+      );
       return;
     }
     if (button.effects.some((effect) => effect.target) && !target) {
@@ -1923,6 +1981,7 @@ MKH.tablestate = (function () {
       return;
     }
     seat.pressed.push(key);
+    answerAsk(seat, card, button);
     log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '.');
     table.target = target;
     runEffects(
@@ -2197,7 +2256,24 @@ MKH.tablestate = (function () {
   function forThisTest(table, item, button, seat) {
     const talent = button.effects.some((effect) => effect.op === 'needTest' && NEEDS.needTest(table, item, effect, seat));
     const whens = button.effects.filter((effect) => effect.op === 'when');
-    return talent || (whens.length > 0 && whens.every((effect) => whenNow(table, effect)));
+    return (talent || (whens.length > 0 && whens.every((effect) => whenNow(table, effect)))) && fitsChoice(table, item, button, seat);
+  }
+
+  /* 12-17 02:38 망령 「반응은 내가 준거를 골랐든 안 골랐든 무조건 띄우고 고른 가설에 해당되는 반응만 눌러도 작동」: 고른 것 · 연 향상에 달린 단추는
+     그것이 맞을 때만 띄운다(자원 · 소진처럼 잠깐 모자란 것은 흐리게 띄우고 까닭을 적는다). */
+  const CHOICE_NEEDS = ['needHypothesis', 'needUpgrade'];
+
+  function fitsChoice(table, item, button, seat) {
+    return button.effects.every((effect) => !CHOICE_NEEDS.includes(effect.op) || NEEDS[effect.op](table, item, effect, seat));
+  }
+
+  /* 카드 창에 띄울 단추: 열지 않은 향상의 단추는 뺀다. [{ button, index }] */
+  function cardButtonsFor(seat, item) {
+    const card = item || { code: seat.code };
+    return MKH.auto
+      .buttons(card.code)
+      .map((button, index) => ({ button, index }))
+      .filter(({ button }) => button.effects.every((effect) => effect.op !== 'needUpgrade' || NEEDS.needUpgrade(null, card, effect, seat)));
   }
 
   /* 「때 …」 → [토큰을 뽑아야 아는가, 지금 판정이 그런가(table, 결과)]. 성공 · 실패는 뽑은 뒤에만 안다. */
@@ -2248,6 +2324,7 @@ MKH.tablestate = (function () {
           name: nameOf(item.code),
           label: button.label,
           ready: button.effects.every((effect) => !NEEDS[effect.op] || NEEDS[effect.op](table, item, effect, seat)),
+          why: unmetWords(table, seat, item.id === 'seat' ? null : item, index).join(' · '),
         })),
     );
   }
@@ -2698,7 +2775,8 @@ MKH.tablestate = (function () {
   }
 
   const SPAWN_PICKS = {
-    '빈 장소': (table) => table.places.filter((place) => !standingSeats(table).some((seat) => seat.at === place.uid)),
+    /* 12-17 02:38 망령 「'텅 빈 장소'의 의미를 잘 못 알고 있어요 — 조사자도 적도 없는 장소」: 빈 장소 = 선 조사자도, 판 위 적도 없는 곳. */
+    '빈 장소': (table) => table.places.filter((place) => isEmptyPlace(table, place)),
     '이어진 장소': (table, seat) => {
       const here = seat && placeOf(table, seat.at);
       return here ? neighbors(table, here) : [];
@@ -2726,6 +2804,10 @@ MKH.tablestate = (function () {
     특성: (table, seat, trait) => table.places.filter((place) => hasTrait(place, trait)),
     '빈 특성': (table, seat, trait) => SPAWN_PICKS['빈 장소'](table).filter((place) => hasTrait(place, trait)),
   };
+
+  function isEmptyPlace(table, place) {
+    return !standingSeats(table).some((seat) => seat.at === place.uid) && !table.enemies.some((enemy) => enemy.at === place.uid);
+  }
 
   function preyByClues(table) {
     const seats = standingSeats(table).filter((item) => item.at);
@@ -4804,6 +4886,9 @@ MKH.tablestate = (function () {
     releaseToken,
     useSealed,
     pressButton,
+    unmetWords,
+    buttonAsks,
+    cardButtonsFor,
     pressSceneButton,
     setFlood,
     redrawSources,

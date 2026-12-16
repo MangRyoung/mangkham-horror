@@ -25,6 +25,9 @@ MKH.table = (function () {
     drawnPick: -1,
     pay: {},
     placePick: null,
+    /* 이 화면에서 이미 띄운 고르기 창(자리|카드|라운드) — 다시 그릴 때마다 띄우지 않게. */
+    asked: new Set(),
+    askAll: false,
     pressedOutside: false,
   };
 
@@ -490,6 +493,7 @@ MKH.table = (function () {
     }
     noticeCollision(current);
     offerGuide(current);
+    offerAsk(current);
     const seat = shownSeat(current);
     const scroll = root().querySelector('.felt');
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
@@ -1218,7 +1222,9 @@ MKH.table = (function () {
         `<button class="ghost mini" data-do="cardRelease" data-id="${index}" title="봉인 풀기">${view().tokenChip(token)} 풀기</button>` +
         (MKH.auto.sealUse(item.code) ? `<button class="ghost mini" data-do="cardSealUse" data-id="${index}">판정에 쓰기</button>` : ''),
     );
-    const buttons = MKH.auto.buttons(item.code).map((button, index) => ['cardButton', button.label, { id: String(index) }]);
+    const buttons = rules()
+      .cardButtonsFor(shownSeat(table()), item)
+      .map(({ button, index }) => ['cardButton', button.label, { id: String(index) }]);
     const acts = MKH.auto.acts(item.code).map((act, index) => ['cardAct', '행동: ' + act.label, { id: String(index) }]);
     const canSeal = rules().sealable(table(), item).length > 0;
     ui.focus = { reopen: () => openZoneCard(id), zone, uid };
@@ -1292,6 +1298,7 @@ MKH.table = (function () {
     const seat = shownSeat(table());
     const targets = rules().buttonTargets(table(), seat, null, index);
     if (!targets) {
+      tellUnmet(seat, null, index);
       changeSeat((mine, next) => rules().pressButton(next, mine, null, index));
     } else if (!targets.length) {
       MKH.app.status('고를 대상이 없어요(같은 장소의 적 · 치유할 피해나 공포).');
@@ -1301,8 +1308,17 @@ MKH.table = (function () {
     }
   }
 
+  /* 12-17 02:34: 조건이 안 맞아 아무 일도 안 한 단추는 까닭을 바로 알린다(기록 줄만으로는 안 눌린 것처럼 보였다). */
+  function tellUnmet(seat, item, index) {
+    const words = rules().unmetWords(table(), seat, item, index);
+    if (words.length) {
+      MKH.app.status(words.join(' · '));
+    }
+  }
+
   function runCardButton(index, target) {
     const code = focusItem(table()).code;
+    tellUnmet(shownSeat(table()), focusItem(table()), index);
     let ran = false;
     changeSeat((seat, next) => {
       ran = rules().pressButton(next, seat, focusItem(next), index, target);
@@ -1603,6 +1619,47 @@ MKH.table = (function () {
     } else if (!quiet) {
       MKH.app.status('이 시나리오는 캠페인 안내 자료가 없어요(자료에 없는 묶음 — 오리지널이면 제작 화면 「④ 도입 · 결말」에 적어요).');
     }
+  }
+
+  /* 12-17 02:39 망령 「라운드 시작시에 강제로 가설 고르게 창 띄우기」: 아직 안 고른 고르기 창(state.js buttonAsks)이 있으면 그 카드 주인의 화면에 한 번 띄운다.
+     라운드를 넘긴 사람의 화면에도(주인이 자리에 없을 때 — ui.askAll). 닫으면 판 위 띠 「고를 것이 있어요」에서 다시 연다. */
+  function offerAsk(current) {
+    const mine = host().seatId();
+    const ask = rules()
+      .buttonAsks(current)
+      .find((item) => (item.seat.id === mine || ui.askAll) && !ui.asked.has(askKey(item)));
+    if (ask && !dialogs().isOpen()) {
+      ui.asked.add(askKey(ask));
+      openAsk(ask.seat.id + '|' + ask.uid);
+    }
+  }
+
+  function askKey(ask) {
+    return ask.seat.id + '|' + ask.uid + '|' + ask.round;
+  }
+
+  function openAsk(id) {
+    const [seatId, uid] = id.split('|');
+    const ask = rules()
+      .buttonAsks(table())
+      .find((item) => item.seat.id === seatId && item.uid === uid);
+    if (!ask) {
+      return;
+    }
+    const choices = rules()
+      .cardButtonsFor(ask.seat, ask.item)
+      .filter(({ button }) => button.label.startsWith(ask.prefix));
+    openDialog('sheet', {
+      title: cardOf(ask.item.code).name + ' — ' + ask.prefix,
+      code: ask.item.code,
+      note: ask.seat.name + '의 카드예요. 이번 라운드에 쓸 것을 하나 골라 주세요. 고른 것에 맞는 반응 단추만 판정 띠에 떠요.',
+      primary: choices.map(({ button, index }) => [
+        'askPress',
+        button.label.slice(ask.prefix.length).replace(/^\s*—\s*/, ''),
+        { id: id + '|' + index, primary: true },
+      ]),
+      secondary: [['dialogClose', '나중에']],
+    });
   }
 
   function offerGuide(current) {
@@ -2280,7 +2337,16 @@ MKH.table = (function () {
       offerFlip();
     },
     agendaDoom: (data) => change((next) => doomChange(next, next.agenda, data.by)),
-    nextPhase: () => change(nextPhase),
+    nextPhase: () => {
+      ui.askAll = true;
+      change(nextPhase);
+      ui.askAll = false;
+    },
+    askOpen: (data) => openAsk(data.id),
+    askPress: (data) => {
+      const [seatId, uid, index] = data.id.split('|');
+      change((next) => rules().pressButton(next, next.seats[seatId], rules().zoneItem(next.seats[seatId], 'play', uid), Number(index)));
+    },
     encounterDraw: () => {
       change(drawEncounter);
       offerChoice();

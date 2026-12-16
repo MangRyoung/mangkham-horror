@@ -3068,6 +3068,12 @@ img.gi {
   cursor: pointer;
   animation: fx-pulse 1.2s ease-in-out infinite;
 }
+/* 판정 띠의 흐린 카드 단추 옆: 지금 못 쓰는 까닭. */
+.boosts .why {
+  flex-basis: 100%;
+  color: var(--muted, #b9ad92);
+  font-size: 11px;
+}
 /* 고를 수 있는 장소만 정해졌을 때(고르는 출현): 후보가 아닌 장소는 흐리게, 눌러도 아무 일 없다. */
 .rboard.pickplace .place[data-nopick] {
   outline: none;

@@ -547,7 +547,7 @@ MKH.tableview = (function () {
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + spawnAskHtml(table)}${zoomBarHtml(places)}${cornersHtml(table, extra)}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + spawnAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places)}${cornersHtml(table, extra)}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:
@@ -563,6 +563,19 @@ MKH.tableview = (function () {
       return `<button data-do="spawnOpen" data-id="${escape(ask.uid)}">「${escape(cardOf(enemy.code).name)}」 출현 장소 고르기 (${escape(ask.how)})</button>`;
     });
     return `<p class="startask"><b>출현할 곳을 골라 주세요.</b> ${buttons.join('')}</p>`;
+  }
+
+  /* 12-17 02:39 라운드 시작에 고를 것(실험적 가설의 준거 — 구문 「고르기 창 …」)이 남아 있으면 판 위 띠에(창을 닫아도 여기서 다시 연다). */
+  function buttonAskHtml(table) {
+    const asks = rules().buttonAsks(table);
+    if (!asks.length) {
+      return '';
+    }
+    const buttons = asks.map(
+      (ask) =>
+        `<button data-do="askOpen" data-id="${escape(ask.seat.id + '|' + ask.uid)}">${escape(ask.seat.name)} — 「${escape(cardOf(ask.item.code).name)}」 ${escape(ask.prefix)}</button>`,
+    );
+    return `<p class="startask"><b>고를 것이 있어요.</b> ${buttons.join('')}</p>`;
   }
 
   function startAskHtml(table) {
@@ -993,13 +1006,14 @@ MKH.tableview = (function () {
     );
   }
 
-  /* 지금 판정에 쓸 수 있는 카드 단추(재능 카드의 「자원 1: +1」)를 판정 띠에서 바로 누르게. 조건(자원)이 모자라면 흐리게. */
+  /* 지금 판정에 쓸 수 있는 카드 단추(재능 카드의 「자원 1: +1」)를 판정 띠에서 바로 누르게. 조건(자원)이 모자라면 흐리게 — 까닭을 옆에 적는다(12-17 02:34). */
   function boostButtonsHtml(table) {
     const buttons = rules()
       .testButtons(table)
       .map(
         (item) =>
-          `<button class="ghost mini" data-do="bandButton" data-id="${escape(item.id)}" data-by="${item.index}"${item.ready ? '' : ' disabled'}>${escape(item.name)} — ${escape(item.label)}</button>`,
+          `<button class="ghost mini" data-do="bandButton" data-id="${escape(item.id)}" data-by="${item.index}"${item.ready ? '' : ` disabled title="${escape(item.why)}"`}>${escape(item.name)} — ${escape(item.label)}</button>` +
+          (item.ready ? '' : `<small class="why">${escape(item.why)}</small>`),
       );
     return buttons.length ? `<div class="bar boosts"><small>카드 능력</small>${buttons.join('')}</div>` : '';
   }
