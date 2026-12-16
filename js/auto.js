@@ -1188,7 +1188,13 @@ MKH.auto = (function () {
     if (!CARD_KINDS.includes(parsed.kind)) {
       return { ok: false, note: '시나리오 구문이라 카드에서는 읽지 않아요.' };
     }
-    const optionEffects = (parsed.options || []).flatMap((option) => option.effects);
+    if (parsed.kind === 'flipBranch') {
+      const wrong = parsed.options.flatMap((option) => (option.does ? sceneSteps(option.does) : [])).filter((step) => step.kind !== 'step');
+      return wrong.length
+        ? { ok: false, note: '모르는 일: ' + wrong.map((step) => step.line).join(' / ') }
+        : { ok: true, note: KIND_WORDS.flipBranch };
+    }
+    const optionEffects = (parsed.options || []).flatMap((option) => option.effects || []);
     const effects = parsed.act
       ? parsed.act.effects
       : parsed.commit
