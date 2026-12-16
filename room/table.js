@@ -27,7 +27,8 @@ MKH.table = (function () {
     placePick: null,
     /* 이 화면에서 이미 띄운 고르기 창(자리|카드|라운드) — 다시 그릴 때마다 띄우지 않게. */
     asked: new Set(),
-    askAll: false,
+    /* 이 화면의 조작이 방금 만든 고르기 창 — 카드 주인이 자리에 없어도 누른 사람에게 띄운다. */
+    askFresh: new Set(),
     pressedOutside: false,
   };
 
@@ -341,6 +342,7 @@ MKH.table = (function () {
     }
     const autoCard = autoCardOf(before, after);
     const soakSeat = hurtSeatWithSoak(before, after);
+    ui.askFresh = freshAsks(before, after);
     host().write(before, after);
     if (line && line.text) {
       host().say(line.text, line.mkh);
@@ -1622,16 +1624,26 @@ MKH.table = (function () {
   }
 
   /* 12-17 02:39 망령 「라운드 시작시에 강제로 가설 고르게 창 띄우기」: 아직 안 고른 고르기 창(state.js buttonAsks)이 있으면 그 카드 주인의 화면에 한 번 띄운다.
-     라운드를 넘긴 사람의 화면에도(주인이 자리에 없을 때 — ui.askAll). 닫으면 판 위 띠 「고를 것이 있어요」에서 다시 연다. */
+     그 창을 만든 조작을 한 화면에도(주인이 자리에 없을 때 — ui.askFresh). 닫으면 판 위 띠 「고를 것이 있어요」에서 다시 연다. */
   function offerAsk(current) {
     const mine = host().seatId();
     const ask = rules()
       .buttonAsks(current)
-      .find((item) => (item.seat.id === mine || ui.askAll) && !ui.asked.has(askKey(item)));
+      .find((item) => (item.seat.id === mine || ui.askFresh.has(askKey(item))) && !ui.asked.has(askKey(item)));
     if (ask && !dialogs().isOpen()) {
       ui.asked.add(askKey(ask));
       openAsk(ask.seat.id + '|' + ask.uid);
     }
+  }
+
+  function freshAsks(before, after) {
+    const old = new Set(rules().buttonAsks(before).map(askKey));
+    return new Set(
+      rules()
+        .buttonAsks(after)
+        .map(askKey)
+        .filter((key) => !old.has(key)),
+    );
   }
 
   function askKey(ask) {
@@ -2337,11 +2349,7 @@ MKH.table = (function () {
       offerFlip();
     },
     agendaDoom: (data) => change((next) => doomChange(next, next.agenda, data.by)),
-    nextPhase: () => {
-      ui.askAll = true;
-      change(nextPhase);
-      ui.askAll = false;
-    },
+    nextPhase: () => change(nextPhase),
     askOpen: (data) => openAsk(data.id),
     askPress: (data) => {
       const [seatId, uid, index] = data.id.split('|');
@@ -2661,8 +2669,12 @@ MKH.table = (function () {
       openSoak();
     },
     cardAct: (data) => pressAct(Number(data.id)),
+    /* 판정 띠의 카드 단추: 같은 장소의 다른 조사자 카드(구문 「같은 장소 누구나」 — 은코시 마바티)면 data.seat 가 그 주인. */
     bandButton: (data) =>
-      change((next) => rules().pressButton(next, next.seats[next.test.seat], itemOfSeat(next.seats[next.test.seat], data.id), Number(data.by))),
+      change((next) => {
+        const owner = next.seats[data.seat || next.test.seat];
+        return rules().pressButton(next, owner, itemOfSeat(owner, data.id), Number(data.by));
+      }),
     undoAuto: () => change((next) => says().line('되돌림', '자동 처리 — ' + rules().undoAuto(next).join(' / '))),
     undoDismiss: () => change((next) => rules().dismissUndo(next)),
     autoToggle: () => {

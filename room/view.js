@@ -1012,7 +1012,7 @@ MKH.tableview = (function () {
       .testButtons(table)
       .map(
         (item) =>
-          `<button class="ghost mini" data-do="bandButton" data-id="${escape(item.id)}" data-by="${item.index}"${item.ready ? '' : ` disabled title="${escape(item.why)}"`}>${escape(item.name)} — ${escape(item.label)}</button>` +
+          `<button class="ghost mini" data-do="bandButton" data-id="${escape(item.id)}" data-seat="${escape(item.seat)}" data-by="${item.index}"${item.ready ? '' : ` disabled title="${escape(item.why)}"`}>${escape(item.name)} — ${escape(item.label)}</button>` +
           (item.ready ? '' : `<small class="why">${escape(item.why)}</small>`),
       );
     return buttons.length ? `<div class="bar boosts"><small>카드 능력</small>${buttons.join('')}</div>` : '';

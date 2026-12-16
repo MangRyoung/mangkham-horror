@@ -797,6 +797,20 @@ MKH.sheet = (function () {
       .reduce((sum, [code, filled]) => sum + MKH.data.customState(code, filled).spent, 0);
   }
 
+  /* 향상 칸의 「고른 것」: 능력을 고르는 칸(choose_skill — 살아있는 잉크)은 넷 중에서, 그 밖은 글로. 탁자는 이 글에서 능력 이름을 읽는다(12-17 02:52). */
+  const SKILL_CHOICES = ['의지', '지식', '힘', '민첩'];
+
+  function customNoteHtml(code, index, choice, value) {
+    const key = `data-customnote="${escape(code)}|${index}"`;
+    if (choice === 'choose_skill') {
+      const options = ['']
+        .concat(SKILL_CHOICES)
+        .map((skill) => `<option value="${skill}"${skill === value ? ' selected' : ''}>${skill || '능력 고르기'}</option>`);
+      return `<select class="customnote" ${key}>${options.join('')}</select>`;
+    }
+    return `<input class="customnote" ${key} value="${escape(value)}" placeholder="고른 것 (카드 글대로)">`;
+  }
+
   function customPanelHtml(sheet, code) {
     if (!sheet.deck[code] || !MKH.data.isCustomizable(code)) {
       return '';
@@ -809,10 +823,7 @@ MKH.sheet = (function () {
         (unused, box) =>
           `<button class="cbox${box < item.filled ? ' on' : ' ghost'}" data-custombox="${escape(code)}|${index}|${box + 1}" title="경험치 1">${box < item.filled ? '■' : '□'}</button>`,
       ).join('');
-      const note =
-        item.choice && item.open
-          ? `<input class="customnote" data-customnote="${escape(code)}|${index}" value="${escape(notes[index] || '')}" placeholder="고른 것 (카드 글대로)">`
-          : '';
+      const note = item.choice && item.open ? customNoteHtml(code, index, item.option.choice, notes[index] || '') : '';
       return `<div class="customrow${item.open ? ' open' : ''}"><span class="cboxes">${boxes}</span><span class="cline">${MKH.text.markup(item.line.replace(/^□+\s*/, ''))}</span>${note}</div>`;
     });
     return `<div class="custompanel"><h4>향상 <span class="hint">□ 하나에 경험치 1 · 이 카드에 ${state.spent}</span></h4>${rows.join('')}</div>`;

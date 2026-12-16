@@ -194,6 +194,14 @@ MKH.tablestate = (function () {
     return fromRun.length ? fromRun : MKH.auto.bag(referenceCode, difficulty) || DEFAULT_BAGS[difficulty].concat(SPECIAL_TOKENS);
   }
 
+  /* 플레이 영역에 들인다 — 카드의 「강제 들어올 때: …」(은코시 마바티 · 붉은 장갑을 낀 남자의 고르기 창)를 같이 한다(12-17 02:52). */
+  function putInPlay(table, seat, item) {
+    seat.play.push(item);
+    if (autoOn(table)) {
+      runForced(table, seat, item, '들어올 때');
+    }
+  }
+
   function playItem(table, code) {
     return { uid: nextUid(table), code, exhausted: false, tokens: MKH.auto.startingUses(code, Math.max(1, table.order.length)) };
   }
@@ -1227,7 +1235,7 @@ MKH.tablestate = (function () {
     seat.resources = Math.max(0, seat.resources - pay);
     spendAction(seat, !isFast(card));
     if (card.type_code === 'asset') {
-      seat.play.push(withCustomBonus(seat, playItem(table, code)));
+      putInPlay(table, seat, withCustomBonus(seat, playItem(table, code)));
     } else if (card.type_code === 'enemy' || card.type_code === 'treachery') {
       seat.threat.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
     } else if (MKH.data.exilesItself(code)) {
@@ -1783,6 +1791,31 @@ MKH.tablestate = (function () {
       );
   }
 
+  /* 고른 것을 읽히는 말로: 토큰 이름(skull → 해골)은 기호 표로. */
+  function choiceWords(name) {
+    return MKH.text.ICONS[name] || name;
+  }
+
+  /* 12-17 02:52 은코시 마바티: 방금 뽑은 추종자 · 석판 · 옛 존재 하나를 주머니에 되돌리고, 고른 인장 토큰을 주머니에서 꺼내 대신 공개한다. */
+  function effectSigilSwap(table, seat, item, effect) {
+    const at = table.drawn.findLastIndex((token) => effect.tokens.includes(token));
+    const sigil = table.bag.indexOf(item.hypothesis);
+    if (at < 0 || sigil < 0) {
+      log(
+        table,
+        '알림 — 「' +
+          nameOf(item.code) +
+          '」: ' +
+          (at < 0 ? '바꿀 기호 토큰이 없어요' : '주머니에 인장(' + choiceWords(item.hypothesis) + ')이 없어요') +
+          '.',
+      );
+      return;
+    }
+    const [returned] = table.drawn.splice(at, 1, table.bag.splice(sigil, 1)[0]);
+    table.bag.push(returned);
+    log(table, '「' + nameOf(item.code) + '」: ' + choiceWords(returned) + ' 대신 인장 ' + choiceWords(item.hypothesis) + '을(를) 공개해요.');
+  }
+
   const CARD_EFFECTS = {
     /* 12-17 01:08: 적의 강제 「신화 단계 끝에 / 라운드 끝에 이 적에 파멸」(마법사 교단 · 다곤의 사제) — 「준비됐고 파멸이 없으면」은 그때만. */
     selfDoom: (table, seat, item, effect) => {
@@ -1793,6 +1826,8 @@ MKH.tablestate = (function () {
     },
     /* 「때 …」는 판정 띠에 단추를 띄울 자리만 정한다(WHEN_TESTS). 누를 때 하는 일은 없다. */
     when: () => {},
+    anyHere: () => {},
+    sigilSwap: effectSigilSwap,
     tell: (table, seat, item, effect) => log(table, '알림 — 「' + nameOf(item.code) + '」: ' + effect.text),
     /* 덱 검색은 화면이 한다(table.js openSearch — 그림으로 펴서 고른다). 여기서는 기록만. */
     searchDeck: (table, seat, item, effect) =>
@@ -1853,7 +1888,7 @@ MKH.tablestate = (function () {
     tokens: (table, seat, item, effect) => (item.tokens = Math.max(0, (item.tokens || 0) + effect.by)),
     hypothesis: (table, seat, item, effect) => {
       item.hypothesis = effect.name;
-      log(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(item.code) + '」 이번 라운드 준거 — ' + effect.name + '.');
+      log(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(item.code) + '」 고른 것 — ' + choiceWords(effect.name) + '.');
     },
     hypothesisClear: (table, seat, item) => {
       item.hypothesis = '';
@@ -2276,6 +2311,9 @@ MKH.tablestate = (function () {
       .filter(({ button }) => button.effects.every((effect) => effect.op !== 'needUpgrade' || NEEDS.needUpgrade(null, card, effect, seat)));
   }
 
+  /* 「때 토큰 cultist|tablet」 = 지금 판정에서 그 토큰 가운데 하나가 나왔을 때(은코시 마바티). */
+  const WHEN_TOKEN = '토큰 ';
+
   /* 「때 …」 → [토큰을 뽑아야 아는가, 지금 판정이 그런가(table, 결과)]. 성공 · 실패는 뽑은 뒤에만 안다. */
   const WHEN_TESTS = {
     '조사 성공': [true, (table, result) => table.test.kind === 'investigate' && result.success],
@@ -2287,6 +2325,10 @@ MKH.tablestate = (function () {
   };
 
   function whenNow(table, effect) {
+    if (effect.when.startsWith(WHEN_TOKEN)) {
+      const tokens = effect.when.slice(WHEN_TOKEN.length).split('|');
+      return table.drawn.some((token) => tokens.includes(token));
+    }
     const [afterDraw, check] = WHEN_TESTS[effect.when];
     if (afterDraw && !table.drawn.length) {
       return false;
@@ -2306,25 +2348,39 @@ MKH.tablestate = (function () {
     return margin.min !== undefined ? by >= margin.min : margin.exact.includes(by);
   }
 
+  /* 판정하는 조사자와 같은 장소에 선 다른 조사자들(구문 「같은 장소 누구나」 단추의 주인 후보). */
+  function neighborsHere(table, seat) {
+    return seat.at ? standingSeats(table).filter((other) => other.id !== seat.id && other.at === seat.at) : [];
+  }
+
   function testButtons(table) {
     const seat = table.test && table.seats[table.test.seat];
     if (!seat) {
       return [];
     }
     /* 12-16 23:42 조사자 능력(로랜드 「적을 쓰러뜨린 뒤: 단서 1」 · 조 다이아몬드)도 — 조사자 카드는 id 'seat'(table.js itemOfSeat). */
-    const sources = [{ code: seat.code, id: 'seat' }].concat(seat.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid })));
+    const sources = [{ code: seat.code, id: 'seat', owner: seat }]
+      .concat(seat.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid, owner: seat })))
+      .concat(
+        neighborsHere(table, seat).flatMap((other) =>
+          other.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid, owner: other, here: true })),
+        ),
+      );
     return sources.flatMap((item) =>
       MKH.auto
         .buttons(item.code)
         .map((button, index) => ({ button, index }))
-        .filter(({ button }) => forThisTest(table, item, button, seat))
+        .filter(
+          ({ button }) => (!item.here || button.effects.some((effect) => effect.op === 'anyHere')) && forThisTest(table, item, button, item.owner),
+        )
         .map(({ button, index }) => ({
           id: item.id,
+          seat: item.owner.id,
           index,
-          name: nameOf(item.code),
+          name: nameOf(item.code) + (item.here ? ' (' + item.owner.name + ')' : ''),
           label: button.label,
-          ready: button.effects.every((effect) => !NEEDS[effect.op] || NEEDS[effect.op](table, item, effect, seat)),
-          why: unmetWords(table, seat, item.id === 'seat' ? null : item, index).join(' · '),
+          ready: button.effects.every((effect) => !NEEDS[effect.op] || NEEDS[effect.op](table, item, effect, item.owner)),
+          why: unmetWords(table, item.owner, item.id === 'seat' ? null : item, index).join(' · '),
         })),
     );
   }
@@ -3336,7 +3392,7 @@ MKH.tablestate = (function () {
     const seat = table.seats[seatId];
     const toPlay = (MKH.data.card(code) || {}).type_code === 'asset';
     if (toPlay) {
-      seat.play.push(playItem(table, code));
+      putInPlay(table, seat, playItem(table, code));
     } else {
       seat.hand.push(code);
     }
@@ -3895,7 +3951,7 @@ MKH.tablestate = (function () {
         table.aside.push(code);
         return '「' + nameOf(code) + '」을(를) 따로 둔 카드에 두었어요';
       }
-      lead.play.push(playItem(table, code));
+      putInPlay(table, lead, playItem(table, code));
       return '「' + nameOf(code) + '」을(를) ' + lead.name + '의 플레이 영역에 놓았어요';
     },
   };
@@ -4316,8 +4372,59 @@ MKH.tablestate = (function () {
 
   /* 보정 · 카드를 더한 지금 수치(0 아래로는 안 내려간다). */
   function seatStat(seat, key, testKind = '') {
-    const base = (MKH.data.card(seat.code) || {})[SEAT_STATS[key]] || 0;
-    return Math.max(0, base + seatMod(seat, key) + cardStatBonus(seat, key, testKind));
+    const printed = (MKH.data.card(seat.code) || {})[SEAT_STATS[key]] || 0;
+    const base = Math.max(printed, chosenBase(seat, key));
+    return Math.max(0, base + seatMod(seat, key) + cardStatBonus(seat, key, testKind) + chosenBonus(seat, key));
+  }
+
+  /* 12-17 02:52 고른 능력(구문 「능력치 고른 것 …」): 그 카드에 고른 것(item.hypothesis — 「의지 · 지식」)과 시트 향상 칸 「능력 고르기」에 적은 것. */
+  const SKILL_WORDS = {
+    의지: 'willpower',
+    지식: 'intellect',
+    힘: 'combat',
+    민첩: 'agility',
+    willpower: 'willpower',
+    intellect: 'intellect',
+    combat: 'combat',
+    agility: 'agility',
+  };
+
+  function chosenSkills(seat, item) {
+    const state = customOf(seat, item.code);
+    const notes = (seat.customNote || {})[item.code] || {};
+    const written = state.options
+      .map((option, index) => (option.option.choice === 'choose_skill' && option.open ? notes[index] || '' : ''))
+      .concat(item.hypothesis || '')
+      .join(' ');
+    return Object.keys(SKILL_WORDS)
+      .filter((word) => written.toLowerCase().includes(word))
+      .map((word) => SKILL_WORDS[word]);
+  }
+
+  /* 그 줄이 지금 쓰이나(「향상 n」이면 그 향상을 열었을 때만). */
+  function choiceLines(seat, item) {
+    return MKH.auto
+      .choiceStats(item.code)
+      .filter((line) => line.upgrade < 0 || Boolean((customOf(seat, item.code).options[line.upgrade] || {}).open));
+  }
+
+  function chosenBase(seat, key) {
+    return seat.play.reduce((high, item) => {
+      const lines = choiceLines(seat, item).filter((line) => line.base);
+      return lines.length && chosenSkills(seat, item).includes(key) ? Math.max(high, ...lines.map((line) => line.by)) : high;
+    }, 0);
+  }
+
+  function chosenBonus(seat, key) {
+    return seat.play.reduce((sum, item) => {
+      const chosen = chosenSkills(seat, item).includes(key);
+      return (
+        sum +
+        choiceLines(seat, item)
+          .filter((line) => !line.base)
+          .reduce((add, line) => add + (chosen ? line.by : line.others), 0)
+      );
+    }, 0);
   }
 
   /* 차례마다 얻는 행동 수: 3 + 카드의 「행동: +1」(레오 데 루카). */
@@ -4759,6 +4866,8 @@ MKH.tablestate = (function () {
       return;
     }
     table.enemies.slice().forEach((enemy) => runForced(table, null, { code: enemy.code, uid: enemy.uid }, '신화 끝'));
+    /* 12-17 02:52 붉은 장갑을 낀 남자 「신화 단계 끝에 버린다」: 조사자의 플레이 영역 카드도. */
+    seatList(table).forEach((seat) => seat.play.slice().forEach((item) => runForced(table, seat, item, '신화 끝')));
     tellDoomFull(table);
   }
 
