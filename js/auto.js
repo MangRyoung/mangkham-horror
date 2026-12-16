@@ -373,6 +373,9 @@ MKH.auto = (function () {
       (found) => ({ side: found[1], token: found[2], find: found[3] }),
       ['기호 토큰 — 실패하면 적 찾아 뽑기', '토큰 실패 앞 skull: 찾아 뽑기 Ghoul'],
     ],
+    /* 12-16 22:36 망령 「추가 몬해?」: 조우 · 장소 · 주요사건 · 주요목적 · 이야기 · 적 카드 글의 「조우 덱과 버린 더미에서 X 를 찾아 …」 — 그 카드 창에 걸러진 찾기 단추
+       (값은 특성 「Ghoul|Geist」 · 이름 「「Swarm of Rats」」 · 아무 적 「적」. 어디에 놓을지 · 몇 장인지는 글대로 사람이 — room/table.js findButtons). */
+    [/^찾기: (.+)$/, 'find', (found) => ({ find: found[1] }), ['조우 덱 · 버린 더미에서 찾기 단추', '찾기: Ghoul']],
     [
       /^토큰 실패 (앞|뒤) (\S+): 단서 놓기 (\d+)$/,
       'tokenFail',
@@ -937,6 +940,29 @@ MKH.auto = (function () {
     return effects('scen', referenceCode, 'tokenFail').filter((effect) => effect.side === SIDE_WORDS[side] && effect.token === token);
   }
 
+  /* 카드 글의 「조우 덱 · 버린 더미에서 찾기」 값들(구문 「찾기: …」). */
+  function finds(code) {
+    return effects('cards', code, 'find').map((effect) => effect.find);
+  }
+
+  /* 찾을 것의 글: 아무 적 · [특성] 적 · 「이름」(영어 이름이면 codes 가운데 같은 영어 이름 카드의 한국어 이름으로). */
+  function findLabel(find, codes = []) {
+    if (find === '적') {
+      return '아무 적';
+    }
+    if (!find.startsWith('「')) {
+      return (
+        find
+          .split('|')
+          .map((trait) => '[' + MKH.data.traitName(trait) + ']')
+          .join(' · ') + ' 적'
+      );
+    }
+    const english = find.slice(1, -1).toLowerCase();
+    const same = codes.map((code) => MKH.data.card(code)).find((card) => card && String(card.name_en || '').toLowerCase() === english);
+    return '「' + (same ? same.name : find.slice(1, -1)) + '」';
+  }
+
   /* 시나리오의 세팅 동작들(「세팅: …」 · 「시작 적: …」 · 「알림: …」)을 적힌 차례대로. */
   /* 펴기 전에 묻는 것(기록지를 봐야 하는 갈림): [{ key, text, answers }] */
   function questions(referenceCode) {
@@ -1029,6 +1055,8 @@ MKH.auto = (function () {
     flipGives,
     failChoice,
     tokenFails,
+    finds,
+    findLabel,
     hasKeyword,
     spawnPlace,
     spawnTrait,

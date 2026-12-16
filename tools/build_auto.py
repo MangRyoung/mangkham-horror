@@ -958,6 +958,7 @@ def lines_from_text(card):
     out += flip_lines(card)
     out += flip_choice_lines(card)
     out += flip_give_lines(card)
+    out += find_lines(card)
     if card.get('type_code') == 'treachery':
         reveal = reveal_line(own_name(card, text))
         if reveal:
@@ -971,7 +972,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('찾기: ',), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ',), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -1088,6 +1089,49 @@ TRAIT_MARK = re.compile(r'\[\[([^\]]+)\]\]')
 def find_word(target):
     traits = TRAIT_MARK.findall(target)
     return '|'.join(traits) if traits and TRAIT_MARK.sub('', target).replace(' or ', '').strip() == '' else '「' + target + '」'
+
+
+# 12-16 22:36 망령 「추가 몬해?」: 조우 · 장소 · 주요사건 · 주요목적 · 이야기 · 적 카드의 「조우 덱과 버린 더미에서 X 를 찾아 (뽑는다 | 출현시킨다 | 놓는다)」 —
+# 그 카드 창에 걸러진 찾기 단추(구문 「찾기: Ghoul|Geist」 · 「찾기: 「Swarm of Rats」」 · 「찾기: 적」). 어디에 · 몇 장 · 조건은 사람이 글을 보고 — 단추는 찾기 창만 연다.
+# 게임에서 제거하는 글(remove … from the game)은 꺼내는 일이 아니라 뺀다.
+CARD_FIND = re.compile(
+    r'[Ss]earch the encounter deck(?:,| and) (?:the |encounter )?discard pile(?:,? and (?:the void|victory display|all (?:out-of-play|play) areas))?'
+    r' for (1 copy of |a copy of |each copy of |1 \[per_investigator\] copies of |an? |1 |one )?(.+?)(?:,? and (?:draw|spawn|put|place)|, (?:draw|spawn)|\.)'
+)
+FIND_ENEMY = re.compile(r'^(.+?) enem(?:y|ies)$')
+FIND_SKIP = re.compile(r'\b(?:him|her|both|following)\b|concealed|\bthe \d')
+FIND_HEAD = '찾기: '
+
+
+def find_target(target):
+    """찾을 것의 글 → 구문 값(특성은 Ghoul|Geist, 아무 적은 「적」, 그 밖은 「이름」). 못 읽으면 빈 글."""
+    if FIND_SKIP.search(target):
+        return ''
+    if target == 'enemy':
+        return '적'
+    enemy = FIND_ENEMY.match(target)
+    name = enemy.group(1) if enemy else target
+    if TRAIT_MARK.search(name):
+        return find_word(name) if not TRAIT_MARK.sub('', name).replace(' or ', '').strip() else ''
+    return '「' + name.strip() + '」' if re.match(r'^[A-Z][\w\'!-]*(?: [\w\'!-]+){0,4}$', name.strip()) else ''
+
+
+def find_lines(card):
+    if card.get('type_code') == 'scenario':
+        return []
+    out = []
+    for field in ('text_en', 'text', 'back_text_en', 'back_text'):
+        text = card.get(field) or ''
+        if HANGUL.search(text) or 'remove' in text and 'from the game' in text and not CARD_FIND.search(text.split('remove')[0]):
+            continue
+        for found in CARD_FIND.finditer(text):
+            rest = text[found.end() : found.end() + 40]
+            if re.match(r'^ ?(?:and )?remove', rest) or 'from the game' in rest:
+                continue
+            word = find_target(found.group(2).strip())
+            if word and FIND_HEAD + word not in out:
+                out.append(FIND_HEAD + word)
+    return out
 
 
 def token_fail_lines(card):

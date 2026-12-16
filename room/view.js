@@ -627,7 +627,10 @@ MKH.tableview = (function () {
     );
     const finds = tokenRules
       .filter((rule) => rule.find)
-      .map((rule) => `<button data-do="encFindFor" data-id="${escape(rule.find)}">기호 토큰 — ${escape(findLabel(rule.find))} 적 찾아 뽑기</button>`)
+      .map(
+        (rule) =>
+          `<button data-do="encFindFor" data-id="${escape(rule.find)}">기호 토큰 — ${escape(encounterFindLabel(table, rule.find))} 찾아 뽑기</button>`,
+      )
       .join('');
     if (!parts.length) {
       return finds;
@@ -636,14 +639,9 @@ MKH.tableview = (function () {
     return `<button data-do="outcome" data-id="failEffects"${test.failTaken ? ' disabled' : ''}>${label}</button>` + finds;
   }
 
-  /* 찾아 뽑기의 대상 글: 「이름」은 그대로, 특성(Ghoul|Geist)은 [특성] 꼴로. */
-  function findLabel(find) {
-    return find.startsWith('「')
-      ? find
-      : find
-          .split('|')
-          .map((trait) => '[' + MKH.data.traitName(trait) + ']')
-          .join(' · ');
+  /* 찾아 뽑기의 대상 글(이름은 조우 덱 · 버린 더미에 있는 카드의 한국어 이름으로). */
+  function encounterFindLabel(table, find) {
+    return MKH.auto.findLabel(find, table.enc.deck.concat(table.enc.discard));
   }
 
   /* 12-14 망령 「테스트 플레이 진행하면서 … 불편한 점 없는지」: 조사에 성공하고 「단서 1 발견」 대신 머리의 「판정 끝내기」를 누르면 단서 없이 조용히 끝났다 —
@@ -1614,6 +1612,7 @@ MKH.tableview = (function () {
   }
 
   return {
+    encounterFindLabel,
     tokenLabel,
     numberInput,
     sidewaysHtml,

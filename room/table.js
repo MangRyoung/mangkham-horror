@@ -742,6 +742,13 @@ MKH.table = (function () {
   /* ── 창을 여는 동작들 ── */
   /* 12-09 09:06 망령 「주요 사건, 목적은 크게 보기가 크게 보기 답지가 않은데. 이미지 더 키우고 옆에 텍스트도 적어줘야 … 현재 파멸/단서 갯수 같은 것도 보여주고」:
      주요사건 · 주요목적의 창 — 왼쪽에 큰 가로 그림(앞면만 — 뒷면은 「뒷면 보기」), 오른쪽에 지금 파멸 / 단서 수치와 − + , 단추, 카드 글. */
+  /* 12-16 22:36 망령 「추가 몬해?」: 카드 글에 「조우 덱 · 버린 더미에서 X 를 찾아 …」가 있으면(구문 「찾기: …」) 그 카드 창에 걸러진 찾기 단추.
+     어디에 놓을지(출현 장소 · 교전 · 뽑기) · 몇 장인지는 글대로 사람이 — 찾기 창의 「꺼내 공개」 · 「따로 두기」로. */
+  function findButtons(codes) {
+    const finds = [...new Set(codes.filter(Boolean).flatMap((code) => MKH.auto.finds(code)))];
+    return finds.map((find) => ['encFindFor', '조우 덱 · 버린 더미에서 찾기 — ' + view().encounterFindLabel(table(), find), { id: find }]);
+  }
+
   function openThread(deckName) {
     const current = table();
     const deck = current[deckName];
@@ -767,11 +774,13 @@ MKH.table = (function () {
         : view().counter('actClues', deck.clues || 0, '낸 단서', rules().actNeed(current), '', 'clue'),
       note: '카드 글이 한국어 자료에 없으면 그림에서 읽어 주세요(그림을 누르면 더 크게). 팀 번역을 적어 두면 여기에 떠요.',
       primary: (agenda ? [] : [['payOpen', '단서 지불', { primary: true }]]).concat([['advance', '다음 장으로', { id: deckName, primary: agenda }]]),
-      secondary: [['zoomBack', '뒷면 보기 — 스포일러 주의', { id: code }]].concat(
-        MKH.auto.flipChoices(code).length && !(current.flipChosen || []).includes(code)
-          ? [['flipOpen', '뒷면에서 고르기 — 스포일러 주의', { id: code }]]
-          : [],
-      ),
+      secondary: findButtons([code, deck.codes[deck.at - 1]])
+        .concat([['zoomBack', '뒷면 보기 — 스포일러 주의', { id: code }]])
+        .concat(
+          MKH.auto.flipChoices(code).length && !(current.flipChosen || []).includes(code)
+            ? [['flipOpen', '뒷면에서 고르기 — 스포일러 주의', { id: code }]]
+            : [],
+        ),
     });
   }
 
@@ -871,8 +880,10 @@ MKH.table = (function () {
         .concat(place.clues > 0 ? [['placeFind', '단서 1 발견 (판정 없이)']] : [])
         .concat(resignOffer(place)),
       /* 12-09 「회합」 2인 시험: 질풍각의 [자유] 이동 · 도피 · 지름길처럼 카드로 옮길 때 행동이 빠졌다 — 행동 없이 옮기는 단추(들어온 뒤 효과는 그대로 걸린다). */
-      secondary: (place.attach || [])
-        .map((item, index) => ['placeTake', '「' + cardOf(item.code || item).name + '」 가져오기', { id: String(index) }])
+      secondary: findButtons(place.revealed ? [place.code] : [])
+        .concat(
+          (place.attach || []).map((item, index) => ['placeTake', '「' + cardOf(item.code || item).name + '」 가져오기', { id: String(index) }]),
+        )
         .concat((place.attach || []).length ? [['placeDetach', '부착한 카드 ' + place.attach.length + '장 버리기']] : [])
         .concat([
           ['placeMoveFree', '행동 없이 이동 (카드 효과)'],
@@ -940,7 +951,9 @@ MKH.table = (function () {
         ['enemyMoveOpen', '다른 장소로'],
         ['enemyRandomMove', '연결된 장소로 무작위 이동'],
         ['enemyDiscard', '조우 버린 더미로'],
-      ].concat(host().canSpeakAs() ? [['enemySpeak', '이 적으로 말하기']] : []),
+      ]
+        .concat(findButtons([enemy.code]))
+        .concat(host().canSpeakAs() ? [['enemySpeak', '이 적으로 말하기']] : []),
     });
   }
 
@@ -1284,11 +1297,13 @@ MKH.table = (function () {
 
   function encFindFits(entry, find, word) {
     const card = cardOf(entry.code);
-    const traits = find && !find.startsWith('「') ? find.split('|') : [];
+    const anyEnemy = find === '적';
+    const traits = find && !anyEnemy && !find.startsWith('「') ? find.split('|') : [];
     const named = find && find.startsWith('「') ? find.slice(1, -1).toLowerCase() : '';
     const traitList = String(card.traits_en || '').split(/\.\s*/);
     const names = (card.name + ' ' + (card.name_en || '') + ' ' + (card.traits || '') + ' ' + (card.traits_en || '')).toLowerCase();
     return (
+      (!anyEnemy || card.type_code === 'enemy') &&
       (!traits.length || (card.type_code === 'enemy' && traits.some((trait) => traitList.includes(trait)))) &&
       (!named || names.includes(named)) &&
       (!word || names.includes(word))
@@ -1312,15 +1327,7 @@ MKH.table = (function () {
   function openEncounterSearch(from, find = '', query = '') {
     const entries = encFindEntries(table(), from, find, query);
     ui.encFind = { from, find, entries };
-    const wanted = find
-      ? ' — ' +
-        (find.startsWith('「')
-          ? find
-          : find
-              .split('|')
-              .map((trait) => MKH.data.traitName(trait))
-              .join(' · ') + ' 적')
-      : '';
+    const wanted = find ? ' — ' + view().encounterFindLabel(table(), find) : '';
     openDialog('pile', {
       title: ENC_FIND_WHERE[from] + '에서 찾기' + wanted + ' (' + entries.length + '장)',
       codes: entries.map((entry) => entry.code),
@@ -1863,7 +1870,7 @@ MKH.table = (function () {
       title: cardOf(item.code).name,
       code: item.code,
       note: choices.length ? '하나를 골라 주세요. 단추가 없는 선택지는 「다른 선택지 — 손으로」를 누르고 카드 글대로 해요.' : '',
-      primary: choices.concat(reveal, toCard, toThreat),
+      primary: choices.concat(reveal, toCard, toThreat, findButtons([item.code])),
       secondary: toSide.concat([['zoom', '크게 보기', { id: item.code }]]),
     });
   }
