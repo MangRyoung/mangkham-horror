@@ -386,7 +386,7 @@ MKH.table = (function () {
       .find((seat) => {
         const was = before.seats[seat.id];
         const took = was && (seat.damage > was.damage || seat.horror > was.horror);
-        return took && rules().soakItems(seat).length > 0;
+        return took && rules().soakItems(seat, after).length > 0;
       });
     return hurt ? hurt.id : '';
   }
@@ -966,6 +966,16 @@ MKH.table = (function () {
           ['placeShift', '다른 칸으로 옮기기'],
           ['placeRemove', '판에서 치우기'],
         ])
+        .concat(
+          MKH.auto.veiled(place.code) && !place.veilDone
+            ? [['placeVeil', '장막 걷기 — 뒤집어 뒷면 이야기 읽기 (여기 서 있고 단서가 없을 때)', { primary: true }]]
+            : [],
+        )
+        .concat(
+          under && MKH.auto.underDraw(place.code)
+            ? [['placeUnderDraw', '밑의 조우 카드 뽑기 (단서가 없을 때 · 모두 합쳐 라운드에 한 번)', { primary: true }]]
+            : [],
+        )
         .concat(under ? [['placeUnder', '밑의 카드 꺼내기']] : []),
     });
   }
@@ -3204,6 +3214,25 @@ MKH.table = (function () {
       );
     },
     placeUnder: () => change((next) => rules().revealUnder(next, focusPlace(next))),
+    placeVeil: () => {
+      const uid = ui.focus.uid;
+      let lifted = false;
+      changeActor((seat, next) => {
+        lifted = rules().liftVeil(next, seat, rules().placeOf(next, uid));
+      });
+      const place = rules().placeOf(table(), uid);
+      if (lifted && place) {
+        openDialog('sheet', {
+          title: '「' + cardOf(place.code).name + '」 장막 — 뒷면',
+          code: place.code,
+          textSide: 'back',
+          artBack: true,
+          note: '뒷면 글대로 해 주세요(신의 징표 같은 표시는 참조 카드의 자원 칸 · 장소 표시 토큰으로).',
+          secondary: [['zoomBack', '뒷면 크게 보기', { id: place.code }]],
+        });
+      }
+    },
+    placeUnderDraw: () => changeActor((seat, next) => rules().drawUnder(next, seat, focusPlace(next))),
     slot: (data) => {
       const done = ui.pick.done;
       ui.pick = null;
@@ -3362,7 +3391,13 @@ MKH.table = (function () {
       openSoak();
     },
     soakDiscard: (data) => {
-      changeSoakSeat((seat, next) => rules().leaveZone(next, seat, 'play', data.id, false));
+      /* 남의 「대신 받기」 자산이 쓰러졌으면 그 주인의 플레이 영역에서 버린다. */
+      changeSoakSeat((seat, next) => {
+        const owner = rules()
+          .seatList(next)
+          .find((other) => other.play.some((item) => item.uid === data.id));
+        return rules().leaveZone(next, owner || seat, 'play', data.id, false);
+      });
       openSoak();
     },
     cardAct: (data) => pressAct(Number(data.id)),

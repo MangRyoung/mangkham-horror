@@ -613,6 +613,20 @@ MKH.auto = (function () {
       ['주요사건 · 목적 뒷면 — 기록지를 보고 답하기', '넘기면 갈림: 「…」가 기록돼 있나요? | 예: 결말 R2 | 아니요: 결말 R1'],
     ],
     /* 침수 시나리오 주요사건(20장)의 「숨이 막힌다」: 차례를 완전 범람 장소에서 시작해 차례 동안 덜 범람한 곳에 들어가지 못하면 직접 피해 n. */
+    /* 12-17 08:47 「시나리오 고유 키워드」: 장막(카다스를 찾아서 · 돌아올 수 없는 지점 — 단서 없는 장막 장소에 선 조사자가 뒤집어 뒷면 이야기를 읽는다),
+       좌우 연결(던위치 열차 칸 — 기호 대신 판의 왼쪽 · 오른쪽 칸과 이어짐), 장소 표시(대피소 n · 길 n — 장소 칩). */
+    [/^장막$/, 'veiled', () => ({}), ['장막 — 단서가 없으면 뒤집어 뒷면 읽기', '장막']],
+    [/^연결: 좌우$/, 'sideLinks', () => ({}), ['판의 왼쪽 · 오른쪽 장소와 연결', '연결: 좌우']],
+    [/^표시: (.+)$/, 'placeTag', (found) => ({ text: found[1] }), ['장소 칩에 보이는 표시', '표시: 대피소 2']],
+    /* 12-17 08:47 망령 「세개 다 해」(제단 위의 피 · 돌아온 던위치): 「[fast] 단서가 없으면 이 장소 밑의 조우 카드를 뽑는다(모두 합쳐 라운드에 한 번)」. */
+    [/^밑 카드 뽑기$/, 'underDraw', () => ({}), ['단서가 없을 때 장소 밑의 조우 카드 뽑기', '밑 카드 뽑기']],
+    /* 12-17 08:47 망령 「세개 다 해」: 「다른 조사자에게 가는 피해 · 공포를 대신 받을 수 있다」(경호원 · 신참 경찰 · 자비에 수사 …) — 피해 나누기 창에 같은 장소 조사자의 이 자산도. */
+    [
+      /^대신 받기: 같은 장소( 이어진 장소)?( 피해만| 공포만)?$/,
+      'guard',
+      (found) => ({ linked: Boolean(found[1]), kinds: found[2] ? [found[2].includes('피해') ? 'damage' : 'horror'] : ['damage', 'horror'] }),
+      ['같은 장소 다른 조사자의 피해 · 공포를 대신 받음', '대신 받기: 같은 장소'],
+    ],
     /* 12-17 08:43: 「이 주요사건이 넘어갈 때 그 위의 파멸을 다음 주요사건으로 옮긴다」(5장). */
     [/^넘길 때 파멸 이어 가기$/, 'doomCarry', () => ({}), ['넘길 때 파멸을 다음 주요사건으로', '넘길 때 파멸 이어 가기']],
     [
@@ -985,6 +999,11 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'veiled',
+    'sideLinks',
+    'placeTag',
+    'underDraw',
+    'guard',
     'doomCarry',
     'flipBranch',
     'air',
@@ -1036,6 +1055,11 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    veiled: '장막',
+    sideLinks: '좌우 연결',
+    placeTag: '장소 표시',
+    underDraw: '장소 밑의 조우 카드 뽑기',
+    guard: '다른 조사자 피해 대신 받기',
     doomCarry: '넘길 때 파멸 이어 가기',
     flipBranch: '뒷면 — 기록지를 보고 답하기',
     air: '숨이 막힘(완전 범람)',
@@ -1285,6 +1309,26 @@ MKH.auto = (function () {
   /* 넘기면 갈림: [{ question, options: [{ label, does }] }] */
   function flipBranches(code) {
     return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
+  }
+
+  function veiled(code) {
+    return effects('cards', code, 'veiled').length > 0;
+  }
+
+  function sideLinks(code) {
+    return effects('cards', code, 'sideLinks').length > 0;
+  }
+
+  function placeTags(code) {
+    return effects('cards', code, 'placeTag').map((line) => line.text);
+  }
+
+  function underDraw(code) {
+    return effects('cards', code, 'underDraw').length > 0;
+  }
+
+  function guard(code) {
+    return effects('cards', code, 'guard')[0] || null;
   }
 
   function doomCarry(code) {
@@ -1648,6 +1692,11 @@ MKH.auto = (function () {
     flipBranches,
     airRule,
     doomCarry,
+    guard,
+    underDraw,
+    veiled,
+    sideLinks,
+    placeTags,
     statBonus,
     enemyMods,
     placeTests,

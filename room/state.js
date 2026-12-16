@@ -1616,6 +1616,26 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': 열쇠(' + key + ')를 「' + nameOf(place.code) + '」에 내려놓았어요.');
   }
 
+  /* 12-17 08:47 (제단 위의 피): 장소에 단서가 없으면 그 밑의 조우 카드를 이 조사자가 뽑는다 — 조우 덱 맨 위에 얹고 뽑기와 같은 길(적 출현 · 폭로 · 급증).
+     모두 합쳐 라운드에 한 번(table.underRound). 막히면 까닭을 기록에. */
+  function drawUnder(table, seat, place) {
+    if (!place || !(place.under || []).length) {
+      return;
+    }
+    if (place.clues > 0) {
+      log(table, '알림 — 「' + nameOf(place.code) + '」에 단서가 남아 있어 밑의 카드를 뽑을 수 없어요.');
+      return;
+    }
+    if (table.underRound === table.round) {
+      log(table, '알림 — 장소 밑의 카드는 모두 합쳐 라운드에 한 번만 뽑아요.');
+      return;
+    }
+    table.underRound = table.round;
+    table.enc.deck.unshift(place.under.shift());
+    log(table, seat.name + ': 「' + nameOf(place.code) + '」 밑의 조우 카드를 뽑아요.');
+    drawEncounter(table, seat, true);
+  }
+
   /* 장소 밑에 둔 카드를 꺼낸다: 따로 둔 카드로 보내고 무엇인지 알린다. */
   function revealUnder(table, place) {
     (place.under || []).forEach((code) => {
@@ -3025,8 +3045,44 @@ MKH.tablestate = (function () {
     return item;
   }
 
-  function soakItems(seat) {
-    return seat.play.filter((item) => soakLimit(item, 'damage') > 0 || soakLimit(item, 'horror') > 0);
+  /* table 을 주면 같은 장소(「이어진 장소」면 이웃도) 다른 조사자의 「대신 받기」 자산도 — 그 자산은 item.guardKinds 의 것만 받는다(12-17 08:47). */
+  function soakItems(seat, table) {
+    const own = seat.play.filter((item) => soakLimit(item, 'damage') > 0 || soakLimit(item, 'horror') > 0);
+    return table ? own.concat(guardItems(table, seat).map((entry) => entry.item)) : own;
+  }
+
+  function guardReach(table, seat, other, rule) {
+    if (!seat.at || !other.at) {
+      return false;
+    }
+    if (seat.at === other.at) {
+      return true;
+    }
+    const here = placeOf(table, seat.at);
+    return rule.linked && Boolean(here) && neighbors(table, here).some((place) => place.uid === other.at);
+  }
+
+  function guardItems(table, seat) {
+    return seatList(table)
+      .filter((other) => other.id !== seat.id && !other.defeated)
+      .flatMap((other) =>
+        other.play
+          .filter((item) => MKH.auto.guard(item.code) && guardReach(table, seat, other, MKH.auto.guard(item.code)))
+          .map((item) => ({ owner: other, item })),
+      );
+  }
+
+  /* 그 자산이 이 피해(kind)를 받을 수 있나 — 내 자산은 늘, 남의 자산은 「대신 받기」에 적힌 것만. */
+  function soakAllows(table, seat, item, kind) {
+    if (seat.play.includes(item)) {
+      return true;
+    }
+    const rule = MKH.auto.guard(item.code);
+    return Boolean(rule && rule.kinds.includes(kind));
+  }
+
+  function soakItemOf(table, seat, uid) {
+    return zoneItem(seat, 'play', uid) || (guardItems(table, seat).find((entry) => entry.item.uid === uid) || {}).item;
   }
 
   /* 그 자산이 쓰러졌나(체력이나 정신력이 다 찼다). */
@@ -3036,9 +3092,12 @@ MKH.tablestate = (function () {
 
   /* 조사자의 피해 · 공포 1 을 자산으로(by 1), 또는 자산의 것을 조사자에게 되돌린다(by -1). 옮길 것이 없거나 한도를 넘으면 그대로 둔다. */
   function moveSoak(table, seat, uid, kind, by) {
-    const item = zoneItem(seat, 'play', uid);
+    const item = soakItemOf(table, seat, uid);
+    if (!item) {
+      return;
+    }
     const held = item[kind] || 0;
-    const fits = by > 0 ? seat[kind] > 0 && held < soakLimit(item, kind) : held > 0;
+    const fits = by > 0 ? seat[kind] > 0 && held < soakLimit(item, kind) && soakAllows(table, seat, item, kind) : held > 0;
     if (!fits) {
       return;
     }
@@ -3795,17 +3854,39 @@ MKH.tablestate = (function () {
   }
 
   /* 장소에서 한 걸음에 갈 수 있는 장소들(지금 보이는 면의 연결 기호로). 연결 자료가 없으면 빈 배열. */
+  /* 12-17 08:47: 「연결: 좌우」 장소(열차 칸)는 같은 줄의 바로 왼쪽 · 오른쪽 칸과 이어진다(어느 한쪽에 그 줄이 있으면). */
+  function sideBySide(place, other) {
+    return place.row === other.row && Math.abs(place.col - other.col) === 1 && (MKH.auto.sideLinks(place.code) || MKH.auto.sideLinks(other.code));
+  }
+
   function neighbors(table, place) {
     const side = (links) => links && links[place.revealed ? 1 : 0];
     const mine = side(MKH.data.locationLinks(place.code));
-    if (!mine) {
-      return [];
-    }
     return table.places.filter((other) => {
+      if (other === place) {
+        return false;
+      }
+      if (sideBySide(place, other)) {
+        return true;
+      }
       const links = MKH.data.locationLinks(other.code);
       const theirs = links && links[other.revealed ? 1 : 0];
-      return other !== place && theirs && mine.connections.includes(theirs.icon);
+      return Boolean(mine && theirs && mine.connections.includes(theirs.icon));
     });
+  }
+
+  /* 12-17 08:47 장막: 그 장소에 선 조사자가, 단서가 없을 때 뒤집어 뒷면(이야기)을 읽는다 — 한 번만(place.veilDone). 뒷면 글의 일은 사람이. */
+  function liftVeil(table, seat, place) {
+    if (!place || place.veilDone) {
+      return false;
+    }
+    if (seat.at !== place.uid || place.clues > 0) {
+      log(table, '알림 — 장막은 그 장소에 서 있고 단서가 없을 때 뒤집어요.');
+      return false;
+    }
+    place.veilDone = true;
+    log(table, seat.name + ': 「' + nameOf(place.code) + '」의 장막을 걷었어요 — 뒷면 이야기대로 해 주세요.');
+    return true;
   }
 
   /* 조사자가 있는 가장 가까운 장소로 가는 첫 걸음들(너비 우선 — 같은 거리의 길이 여럿이면 여럿). 갈 길이 없으면 빈 배열. */
@@ -5764,7 +5845,10 @@ MKH.tablestate = (function () {
 
   /* 남은 자산의 자리(체력 · 정신력 한도 − 쌓인 것)에 나눠도 버틸 수 없을 때만 쓰러뜨린다. */
   function holdOrDefeat(table, seat, body, mind) {
-    const room = (kind) => soakItems(seat).reduce((sum, item) => sum + Math.max(0, soakLimit(item, kind) - (item[kind] || 0)), 0);
+    const room = (kind) =>
+      soakItems(seat, table)
+        .filter((item) => soakAllows(table, seat, item, kind))
+        .reduce((sum, item) => sum + Math.max(0, soakLimit(item, kind) - (item[kind] || 0)), 0);
     const survives = seat.damage - room('damage') < seatStat(seat, 'health') && seat.horror - room('horror') < seatStat(seat, 'sanity');
     if (!survives) {
       delete seat.atRisk;
@@ -6077,6 +6161,8 @@ MKH.tablestate = (function () {
     seatMod,
     revealShown,
     soakItems,
+    soakAllows,
+    guardItems,
     soakLimit,
     soakFull,
     moveSoak,
@@ -6182,6 +6268,8 @@ MKH.tablestate = (function () {
     redrawToken,
     shufflePile,
     revealUnder,
+    drawUnder,
+    liftVeil,
     moveEnemyRandom,
     moveEnemyTo,
     moveSeat,

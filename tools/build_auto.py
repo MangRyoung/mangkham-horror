@@ -1642,6 +1642,7 @@ def lines_from_text(card):
     out += prey_lines(card, text)
     out += place_forced_lines(card, text)
     out += thread_forced_lines(card, text)
+    out += guard_lines(card, text)
     out += keyword_lines(card, text)
     out += enemy_spawn_lines(card, text)
     out += spawn_by_hand(card, text, out)
@@ -1686,7 +1687,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -1777,11 +1778,36 @@ def place_forced_lines(card, text):
             parts = found and read_sentences(sentences(found.group(1)), PLACE_EFFECTS)
             if parts:
                 out.append(head + '; '.join(parts))
+        bare = re.sub(r'<[^>]+>', '', line).strip()
+        if bare == 'Veiled.':
+            out.append('장막')
+        if bare == 'THIS is connected to the locations to the left and right of it.':
+            out.append('연결: 좌우')
+        tag = re.match(r'^(?:.*\. )?(Shelter|Road) (\d+)\.$', bare)
+        if tag:
+            out.append('표시: ' + {'Shelter': '대피소', 'Road': '길'}[tag.group(1)] + ' ' + tag.group(2))
+        if re.match(r'^\[fast\] If there are no clues here: Draw the encounter card underneath THIS\.', re.sub(r'<[^>]+>', '', line)):
+            out.append('밑 카드 뽑기')
         reveal = PLACE_REVEAL.match(line)
         steps = reveal and place_reveal_steps(card, sentences(reveal.group(1)))
         if steps:
             out.append('공개하면: ' + '; '.join(steps))
     return out
+
+
+# 12-17 08:47 「다른 조사자에게 가는 피해 · 공포를 대신 받을 수 있다」 → 「대신 받기: 같은 장소( 이어진 장소)( 피해만|공포만)」.
+GUARD_LINE = re.compile(r'^THIS may be assigned (damage and/or horror|damage|horror) dealt to other investigators at your location( and connecting locations)?\.$')
+
+
+def guard_lines(card, text):
+    if card.get('type_code') != 'asset':
+        return []
+    for line in own_name(card, text).split('\n'):
+        found = GUARD_LINE.match(re.sub(r'<[^>]+>', '', line).strip())
+        if found:
+            only = {'damage': ' 피해만', 'horror': ' 공포만'}.get(found.group(1), '')
+            return ['대신 받기: 같은 장소' + (' 이어진 장소' if found.group(2) else '') + only]
+    return []
 
 
 # 주요사건 · 목적 앞면의 때 맞춘 강제 — 적 단계 시작 · 끝, 라운드 끝. 특성 적이 그 장소 쪽으로 한 걸음 · 그 장소들의 특성 적마다 파멸.

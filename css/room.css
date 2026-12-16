@@ -2094,6 +2094,10 @@ img.gi {
   background: #6b5a1e;
   color: #fff3c4;
 }
+.tok.tag {
+  background: #3d4a3a;
+  color: #e6f2e0;
+}
 .tok.key {
   background: #4b2e6b;
   color: #f1e4ff;

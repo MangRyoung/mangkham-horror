@@ -483,6 +483,13 @@ MKH.tableview = (function () {
       (place.flood ? `<span class="tok flood" title="범람">${FLOOD_WORDS[place.flood]}</span>` : '') +
       (place.marks ? `<span class="tok mark" title="표시 토큰">${glyph('resource')}${place.marks}</span>` : '') +
       (place.keys || []).map((key) => `<span class="tok key" title="열쇠">열쇠 ${escape(key)}</span>`).join('') +
+      MKH.auto
+        .placeTags(place.code)
+        .map((tag) => `<span class="tok tag" title="장소 표시">${escape(tag)}</span>`)
+        .join('') +
+      (MKH.auto.veiled(place.code) && !place.veilDone
+        ? '<span class="tok tag" title="단서가 없으면 그 장소의 조사자가 뒤집어 읽어요">장막</span>'
+        : '') +
       ((place.under || []).length ? `<span class="tok under" title="밑에 뒤집힌 카드">밑 ${place.under.length}</span>` : '') +
       minisHtml(table, place);
     return (
@@ -896,9 +903,9 @@ MKH.tableview = (function () {
 
   /* 12-10 00:58 망령 「자산이 대신 받는 피해 나누기」: 피해 나누기 창 — 왼쪽에 조사자(지금 피해 · 공포), 오른쪽에 체력 · 정신력이 있는 자산 타일.
      자산마다 「피해 1 받기」 · 「공포 1 받기」(받을 수 없으면 흐림)와 되돌리는 − 단추. 다 찬 자산은 「쓰러짐」 딱지와 「버리기」. */
-  function soakPickHtml(seat, item, kind) {
+  function soakPickHtml(table, seat, item, kind) {
     const limit = rules().soakLimit(item, kind);
-    if (!limit) {
+    if (!limit || !rules().soakAllows(table, seat, item, kind)) {
       return '';
     }
     const held = item[kind] || 0;
@@ -911,11 +918,15 @@ MKH.tableview = (function () {
     );
   }
 
-  function soakTileHtml(seat, item) {
+  function soakTileHtml(table, seat, item) {
     const full = rules().soakFull(item);
+    const owner = rules()
+      .seatList(table)
+      .find((other) => other.play.includes(item));
+    const whose = owner && owner.id !== seat.id ? `<small>${escape(owner.name)}의 자산 — 대신 받기</small>` : '';
     return (
       `<div class="targettile seat soak${full ? ' full' : ''}"><span class="targetart" data-code="${escape(item.code)}">${MKH.locmap.sprite(item.code)}</span>` +
-      `<b>${escape(cardOf(item.code).name)}</b>${soakPickHtml(seat, item, 'damage')}${soakPickHtml(seat, item, 'horror')}` +
+      `<b>${escape(cardOf(item.code).name)}</b>${whose}${soakPickHtml(table, seat, item, 'damage')}${soakPickHtml(table, seat, item, 'horror')}` +
       (full ? `<button class="soakdrop" data-do="soakDiscard" data-id="${escape(item.uid)}">쓰러짐 — 버리기</button>` : '') +
       '</div>'
     );
@@ -928,8 +939,8 @@ MKH.tableview = (function () {
       meterHtml('공포', seat.horror, rules().seatStat(seat, 'sanity'), 'horror') +
       '<small>여기 쌓인 것을 자산이 대신 받아요</small></div>';
     const tiles = rules()
-      .soakItems(seat)
-      .map((item) => soakTileHtml(seat, item));
+      .soakItems(seat, table)
+      .map((item) => soakTileHtml(table, seat, item));
     return `<div class="targetgrid">${who}${tiles.join('')}</div>`;
   }
 
@@ -1446,13 +1457,13 @@ MKH.tableview = (function () {
     );
   }
 
-  function matHead(seat, canAct) {
+  function matHead(table, seat, canAct) {
     const card = cardOf(seat.code);
     return (
       `<header class="mathead"><div class="matmain"><button class="whois" data-do="zoom" data-id="${escape(seat.code)}" title="조사자 카드 보기">${faceHtml(seat, 'big')}` +
       `<span class="matname"><b>${escape(seat.name)}</b><small>${escape(card.name)}${card.subname ? ' · ' + escape(card.subname) : ''}</small></span></button>` +
       `<button class="ghost mini onepagebtn" data-do="seatOnePage" data-id="${escape(seat.id)}" title="조사자 카드 · 덱을 한눈에">한 장 보기</button>` +
-      (rules().soakItems(seat).length
+      (rules().soakItems(seat, table).length
         ? '<button class="ghost mini onepagebtn" data-do="soakOpen" title="조력자 · 방호구가 피해 · 공포를 대신 받아요">피해 나누기</button>'
         : '') +
       `<div class="skills">${skillsHtml(seat, canAct)}</div>` +
@@ -1573,7 +1584,7 @@ MKH.tableview = (function () {
     const classes =
       'rmat f-' + escape(cardOf(seat.code).faction_code || 'neutral') + (seat.done ? ' done' : '') + (seat.id === table.active ? ' turn' : '');
     return (
-      `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(seat, canAct)}${canAct ? matActionsHtml(seat, seat.id === table.active && !seat.done) + moodBarHtml(seat) : ''}` +
+      `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(table, seat, canAct)}${canAct ? matActionsHtml(seat, seat.id === table.active && !seat.done) + moodBarHtml(seat) : ''}` +
       `<div class="matbody">${playAreaHtml(seat, canAct, threatHtml(seat, canAct))}</div>` +
       '</section>'
     );

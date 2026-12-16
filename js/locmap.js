@@ -81,6 +81,13 @@ MKH.locmap = (function () {
       places.forEach((to, toIndex) => {
         const fromLinks = linksOf(from);
         const toLinks = linksOf(to);
+        /* 12-17 08:47 「연결: 좌우」(열차 칸): 같은 줄 바로 옆 칸과 길을 긋는다. */
+        const side =
+          MKH.auto && from.row === to.row && Math.abs(from.col - to.col) === 1 && (MKH.auto.sideLinks(from.code) || MKH.auto.sideLinks(to.code));
+        if (side && fromIndex < toIndex) {
+          lines.push({ from, to, mutual: true });
+          return;
+        }
         if (fromIndex === toIndex || !fromLinks || !toLinks || !fromLinks.connections.includes(toLinks.icon)) {
           return;
         }
