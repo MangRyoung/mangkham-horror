@@ -2133,8 +2133,26 @@ MKH.table = (function () {
     return true;
   }
 
+  /* 12-17 09:27 쓰러지면 뒤집는 적: 다른 면 카드 창을 모두에게 한 번(이 브라우저에 본 것을 적어 둔다). */
+  const BACK_SEEN_KEY = 'mkh.room.backSeen';
+
+  function offerBackShow(current) {
+    const shown = current.backShow;
+    if (!shown || dialogs().isOpen() || localStorage.getItem(BACK_SEEN_KEY) === shown.stamp) {
+      return false;
+    }
+    localStorage.setItem(BACK_SEEN_KEY, shown.stamp);
+    openDialog('sheet', {
+      title: '「' + cardOf(shown.from).name + '」을(를) 쓰러뜨렸어요 — 다른 면 「' + cardOf(shown.code).name + '」',
+      code: shown.code,
+      note: '다른 면의 글대로 해 주세요. 탁자는 이 글을 대신 하지 않아요.',
+      secondary: [['zoom', '크게 보기', { id: shown.code }]],
+    });
+    return true;
+  }
+
   function offerAsk(current) {
-    if (offerFlipShow(current) || offerFlipBranch(current)) {
+    if (offerFlipShow(current) || offerFlipBranch(current) || offerBackShow(current)) {
       return;
     }
     const mine = host().seatId();

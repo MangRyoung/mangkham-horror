@@ -628,6 +628,8 @@ MKH.auto = (function () {
       ['주요사건 · 목적 뒷면 — 기록지를 보고 답하기', '넘기면 갈림: 「…」가 기록돼 있나요? | 예: 결말 R2 | 아니요: 결말 R1'],
     ],
     /* 침수 시나리오 주요사건(20장)의 「숨이 막힌다」: 차례를 완전 범람 장소에서 시작해 차례 동안 덜 범람한 곳에 들어가지 못하면 직접 피해 n. */
+    /* 12-17 09:27 망령 「다른 자동화는?」: 쓰러지면 뒤집어 다른 면 글을 하는 적(이단자 · 기억 · 기묘한 그림자 …) — 쓰러뜨리면 모두의 화면에 뒷면 창. */
+    [/^쓰러지면 뒤집기$/, 'flipOnDefeat', () => ({}), ['쓰러지면 뒤집어 다른 면 글대로', '쓰러지면 뒤집기']],
     /* 12-17 08:54 망령 「장소류들은 자동화 할만한거 좀 해봐」: 뽑히면 판에 들어오는 조우 덱 장소(「Revelation - Put into play」) · 범람 한도 ·
        글로 적힌 연결(위아래 · 왼쪽 · 같은 이름끼리 · 같은 특성끼리). 「자산류도」: 첫 손에 있으면 게임 시작에 내는 카드(타로 등). */
     /* 주요사건 · 목적이 거는 판 전체 연결(「같은 줄의 장소끼리」 · 「이웃 칸끼리」)과 「신화 단계에 조우 카드를 뽑지 않는다」. */
@@ -1082,6 +1084,7 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'flipOnDefeat',
     'vehicleToll',
     'vehicleLaunch',
     'mineCart',
@@ -1154,6 +1157,7 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    flipOnDefeat: '쓰러지면 뒤집기',
     vehicleToll: '탑승물이 떠날 때 단서',
     vehicleLaunch: '탑승물 발사',
     mineCart: '광차',
@@ -1424,6 +1428,10 @@ MKH.auto = (function () {
   /* 넘기면 갈림: [{ question, options: [{ label, does }] }] */
   function flipBranches(code) {
     return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
+  }
+
+  function flipOnDefeat(code) {
+    return effects('cards', code, 'flipOnDefeat').length > 0;
   }
 
   function vehicleToll(code) {
@@ -1900,6 +1908,7 @@ MKH.auto = (function () {
     enterBoard,
     boardLink,
     vehicleToll,
+    flipOnDefeat,
     vehicleLaunch,
     mineCart,
     oceanToll,

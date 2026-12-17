@@ -5197,6 +5197,11 @@ MKH.tablestate = (function () {
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
     (card.victory ? table.victory : table.enc.discard).push(enemy.code);
     log(table, '「' + card.name + '」을(를) 쓰러뜨렸어요.' + (card.victory ? ' 승점 ' + card.victory + '.' : ''));
+    /* 12-17 09:27 「쓰러지면 뒤집기」: 다른 면(back_link)의 글을 모두에게 창으로 보여 준다 — 그 글의 일은 사람이. */
+    if (card.back_link && MKH.auto.flipOnDefeat(enemy.code)) {
+      table.backShow = { code: card.back_link, from: enemy.code, stamp: Date.now() + ':' + Math.random().toString(36).slice(2, 6) };
+      log(table, '알림 — 「' + card.name + '」을(를) 뒤집었어요. 다른 면 「' + nameOf(card.back_link) + '」의 글대로 해 주세요.');
+    }
     checkObjective(table, { defeated: enemy.code });
   }
 

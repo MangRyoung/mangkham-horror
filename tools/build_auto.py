@@ -1645,6 +1645,8 @@ def lines_from_text(card):
     out += guard_lines(card, text)
     out += vehicle_lines(card, text)
     out += asset_extra_lines(card, text)
+    out += treachery_action_lines(card, text)
+    out += flip_defeat_lines(card, text)
     out += keyword_lines(card, text)
     out += enemy_spawn_lines(card, text)
     out += spawn_by_hand(card, text, out)
@@ -1689,7 +1691,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('광차',), ('바다 이동 행동',), ('판 연결: ',), ('신화 조우 없음',), ('판에 들어옴',), ('범람 최대 ',), ('시작 손에 있으면 내기',), ('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('쓰러지면 뒤집기',), ('광차',), ('바다 이동 행동',), ('판 연결: ',), ('신화 조우 없음',), ('판에 들어옴',), ('범람 최대 ',), ('시작 손에 있으면 내기',), ('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -1828,6 +1830,37 @@ def place_forced_lines(card, text):
         steps = reveal and place_reveal_steps(card, sentences(reveal.group(1)))
         if steps:
             out.append('공개하면: ' + '; '.join(steps))
+    return out
+
+
+# 12-17 09:27 망령 「다른 자동화는?」: 위협 영역 재앙의 [행동] 능력 — 「[action][action]: Discard THIS.」(38) · 「[action]: Test [능력] (N). If you succeed, discard THIS.」(능력 둘 · 「to …」 꼴 포함).
+TREACHERY_DISCARD = re.compile(r'^\[action\]\[action\]: Discard THIS\.$')
+TREACHERY_TEST = re.compile(
+    r'^\[action\]: Test \[(\w+)\](?: \((\d)\)(?: to [^.]+?)?)?(?: or \[(\w+)\])? \((\d)\)(?: to [^.]+?)?\. If you succeed, discard (?:THIS|this card)\.'
+)
+
+
+def flip_defeat_lines(card, text):
+    if card.get('type_code') == 'enemy' and 'Flip it over and resolve the text on its other side' in text and card.get('back_link'):
+        return ['쓰러지면 뒤집기']
+    return []
+
+
+def treachery_action_lines(card, text):
+    if card.get('type_code') != 'treachery':
+        return []
+    out = []
+    for line in own_name(card, text).split('\n'):
+        bare = re.sub(r'<[^>]+>', '', line).strip()
+        if TREACHERY_DISCARD.match(bare):
+            out.append('단추 버리기 (행동 2): 행동 -2; 이 카드 버리기')
+        found = TREACHERY_TEST.match(bare)
+        if found:
+            first, first_n, second, last_n = found.group(1), found.group(2), found.group(3), found.group(4)
+            for skill, level in ((first, first_n or last_n), (second, last_n)):
+                if skill in SKILL_WORDS:
+                    word = SKILL_WORDS[skill]
+                    out.append('단추 %s 판정 (%s) — 성공하면 버리기 (행동 1): 행동 -1; 판정 %s %s; 성공하면 이 카드 버리기' % (word, level, word, level))
     return out
 
 
