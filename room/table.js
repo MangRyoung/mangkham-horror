@@ -1153,6 +1153,11 @@ MKH.table = (function () {
   function playOrAttach(pay) {
     const seat = shownSeat(table());
     const code = seat.hand[ui.focus.index];
+    const targets = rules().playTargets(table(), seat, code);
+    if (targets) {
+      askPlayTarget(code, targets, pay);
+      return;
+    }
     if (!MKH.auto.attachTarget(code)) {
       changeSeat((mine, next) => playCard(next, mine, pay));
       searchOnPlay(code);
@@ -1160,6 +1165,16 @@ MKH.table = (function () {
     }
     ui.pendingAttach = { index: ui.focus.index, pay };
     openAttachTargets('handAttachTo', code, rules().attachCandidates(table(), seat, code));
+  }
+
+  /* 12-17 09:44 망령 「다른 조사자를 고르거나 효과를 바꾸는 카드 … 검토해보자」: 낼 때 대상(조사자 · 치유 · 적)을 골라야 하는 카드는 그림 타일로 묻고 고르면 낸다. */
+  function askPlayTarget(code, targets, pay) {
+    if (!targets.length) {
+      MKH.app.status('「' + cardOf(code).name + '」 — 고를 대상이 없어요(같은 장소의 조사자 · 적, 치유할 피해나 공포).');
+      return;
+    }
+    ui.pendingPlay = { index: ui.focus.index, pay };
+    openTargets('handPlayTarget', code, targets, { title: '누구에게 할까요?', hint: '「' + cardOf(code).name + '」을(를) 받을 대상을 눌러 주세요.' });
   }
 
   /* 12-16 23:34 「연습이 완벽을 만든다」: 낼 때 덱을 찾는 사건(구문 「내면: 덱 검색 9」)은 내고 나서 그 장수를 그림으로 편다(고르면 손으로 — 판정 중이면 거기서 올린다). */
@@ -2748,9 +2763,9 @@ MKH.table = (function () {
   }
 
   /* 손에서 내고 채팅에 알린다. */
-  function playCard(next, seat, pay) {
-    const code = seat.hand[ui.focus.index];
-    rules().playCard(next, seat, ui.focus.index, pay);
+  function playCard(next, seat, pay, target = '', index = ui.focus.index) {
+    const code = seat.hand[index];
+    rules().playCard(next, seat, index, pay, target);
     return says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
   }
 
@@ -3482,6 +3497,10 @@ MKH.table = (function () {
     handCard: (data) => pressHandCard(Number(data.id)),
     handCommit: () => change((next) => rules().toggleCommit(next, ui.focus.index)),
     handPlay: (data) => playOrAttach(Number(data.by)),
+    handPlayTarget: (data) => {
+      const { index, pay } = ui.pendingPlay;
+      changeSeat((seat, next) => playCard(next, seat, pay, data.id, index));
+    },
     handAttachTo: (data) => changeSeat((seat, next) => rules().playAttached(next, seat, ui.pendingAttach.index, ui.pendingAttach.pay, data.id)),
     shownAttachOpen: () => {
       const item = rules().shownList(table())[ui.focus.index];

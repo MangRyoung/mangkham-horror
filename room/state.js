@@ -2185,7 +2185,7 @@ MKH.tablestate = (function () {
     return /(^|\n|>)\s*(신속|Fast)\./.test(String(card.text || ''));
   }
 
-  function playCard(table, seat, handIndex, pay = 0) {
+  function playCard(table, seat, handIndex, pay = 0, target = '') {
     const [code] = seat.hand.splice(handIndex, 1);
     if (seat.costCut && seat.costCut.code === code) {
       delete seat.costCut;
@@ -2209,7 +2209,9 @@ MKH.tablestate = (function () {
     const effects = MKH.auto.onPlay(code);
     if (effects.length && autoOn(table)) {
       autoLog(table, seat.name + ': 「' + card.name + '」 — 낸 효과를 받았어요.');
+      table.target = target;
       runEffects(table, seat, { code }, effects);
+      delete table.target;
     }
   }
 
@@ -2791,15 +2793,27 @@ MKH.tablestate = (function () {
     }
   }
 
-  /* 그 단추가 대상을 골라야 하면 후보 [{ id, enemy(uid) } | { id, seat, take, count }], 아니면 null(대상 창 — dialogs.js targetHtml 이 그림과 함께 보여 준다). 적 = 같은 장소의 적, 치유 = 같은 장소의 조사자가 받은 피해 · 공포(0 인 것은 빼고). */
+  /* 그 단추가 대상을 골라야 하면 후보 [{ id, enemy(uid) } | { id, seat, take, count } | { id, who }], 아니면 null(대상 창 — dialogs.js targetHtml 이 그림과 함께 보여 준다). 적 = 같은 장소의 적, 치유 = 같은 장소의 조사자가 받은 피해 · 공포(0 인 것은 빼고). */
   function buttonTargets(table, seat, item, index) {
     const button = MKH.auto.buttons((item || { code: seat.code }).code)[index];
-    const effect = button.effects.find((other) => other.target);
+    return effectTargets(table, seat, button.effects);
+  }
+
+  /* 12-17 09:44: 손에서 낼 때 대상을 골라야 하는 카드(「내면: 조사자 고르기; 카드 뽑기 3」 · 「내면: 치유 피해 2」)의 후보 — 단추와 같은 길. */
+  function playTargets(table, seat, code) {
+    return effectTargets(table, seat, MKH.auto.onPlay(code));
+  }
+
+  function effectTargets(table, seat, effects) {
+    const effect = effects.find((other) => other.target);
     if (!effect) {
       return null;
     }
     if (effect.target === 'enemy') {
       return table.enemies.filter((enemy) => seat.at && enemy.at === seat.at).map((enemy) => ({ id: enemy.uid, enemy: enemy.uid }));
+    }
+    if (effect.target === 'seat') {
+      return seatChoices(table, seat, effect).map((other) => ({ id: other.id, who: other.id }));
     }
     return standingSeats(table)
       .filter((other) => seat.at && other.at === seat.at)
@@ -2808,6 +2822,18 @@ MKH.tablestate = (function () {
           .filter((kind) => other[kind] > 0)
           .map((kind) => ({ id: other.id + ':' + kind, seat: other.id, take: kind, count: Math.min(effect.count, other[kind]) })),
       );
+  }
+
+  /* 「조사자 고르기」의 후보: 같은 장소(기본) · 이어진 곳까지 · 아무나, 「다른」이면 나는 빼고. */
+  function seatChoices(table, seat, effect) {
+    const here = placeOf(table, seat.at);
+    const near = here ? neighbors(table, here).map((place) => place.uid) : [];
+    const reaches = {
+      '같은 장소': (other) => seat.at && other.at === seat.at,
+      '이어진 곳까지': (other) => seat.at && (other.at === seat.at || near.includes(other.at)),
+      아무나: () => true,
+    };
+    return standingSeats(table).filter((other) => reaches[effect.reach](other) && !(effect.other && other.id === seat.id));
   }
 
   /* 고른 것을 읽히는 말로: 토큰 이름(skull → 해골)은 기호 표로. */
@@ -2848,14 +2874,15 @@ MKH.tablestate = (function () {
   /* 12-17 09:34 「그 공격을 취소한다」: 가장 최근 적의 공격(table.lastAttack)으로 받은 피해 · 공포를 되돌린다(같은 장소의 공격만 — 카드 글대로 사람이 본다). */
   function effectCancelAttack(table, seat, item) {
     const attack = table.lastAttack;
-    const target = attack && table.seats[attack.seat];
+    const target = attack && !attack.cancelled && table.seats[attack.seat];
     if (!target) {
       log(table, '알림 — 「' + nameOf(item.code) + '」: 무를 공격이 없어요. 피해 · 공포를 손으로 되돌려 주세요.');
       return;
     }
     target.damage = Math.max(0, target.damage - attack.damage);
     target.horror = Math.max(0, target.horror - attack.horror);
-    delete table.lastAttack;
+    /* 12-17 09:44: 기록은 남겨 둔다 — 뒤의 일(「공격한 적 피해 1」 · 「공격받은 조사자」)이 같은 공격을 읽는다. 두 번 무르지는 않는다. */
+    attack.cancelled = true;
     autoLog(
       table,
       '「' + nameOf(item.code) + '」 — ' + target.name + '이(가) 받은 공격(피해 ' + attack.damage + ' · 공포 ' + attack.horror + ')을 취소했어요.',
@@ -2865,7 +2892,9 @@ MKH.tablestate = (function () {
   /* 「그 카드의 폭로 효과를 취소한다」: 이 조사자가 가장 최근에 뽑은 재앙을 버린다(위협 영역 · 장소 · 주요사건 옆 · 공개한 줄에서). 폭로로 이미 생긴 일은 되돌리기로. */
   function effectCancelReveal(table, seat, item) {
     const last = table.lastReveal;
-    if (!last || last.seat !== seat.id) {
+    const drawer = last && table.seats[last.seat];
+    /* 12-17 09:44: 「당신의 장소에 있는 조사자가 재앙을 뽑았을 때」 — 같은 장소의 다른 조사자가 뽑은 재앙도 취소한다. */
+    if (!drawer || !(drawer.id === seat.id || (seat.at && drawer.at === seat.at))) {
       log(table, '알림 — 「' + nameOf(item.code) + '」: 취소할 재앙을 찾지 못했어요. 카드대로 손으로 해 주세요.');
       return;
     }
@@ -2873,13 +2902,13 @@ MKH.tablestate = (function () {
     const code = last.code;
     const shown = shownList(table);
     const shownAt = shown.map((entry) => entry.code).lastIndexOf(code);
-    const threatAt = seat.threat.map((other) => other.code).lastIndexOf(code);
+    const threatAt = drawer.threat.map((other) => other.code).lastIndexOf(code);
     const place = table.places.find((other) => (other.attach || []).some((entry) => (entry.code || entry) === code));
     const side = (table.agendaSide || []).find((entry) => entry.code === code);
     if (shownAt >= 0) {
       table.enc.shown = shown.filter((entry, index) => index !== shownAt);
     } else if (threatAt >= 0) {
-      seat.threat.splice(threatAt, 1);
+      drawer.threat.splice(threatAt, 1);
     } else if (place) {
       place.attach = place.attach.filter((entry) => (entry.code || entry) !== code);
     } else if (side) {
@@ -2890,6 +2919,130 @@ MKH.tablestate = (function () {
     }
     table.enc.discard.push(code);
     autoLog(table, '「' + nameOf(item.code) + '」 — 「' + nameOf(code) + '」의 폭로를 취소하고 버렸어요(폭로로 이미 생긴 일은 되돌리기 · − + 로).');
+  }
+
+  /* 12-17 09:44 망령 「다른 조사자를 고르거나 효과를 바꾸는 카드 … 검토해보자」: 방금 공격(table.lastAttack)을 읽는 일 —
+     공격한 적에게 피해(반격 · 영웅적인 구출), 내가 대신 받기(응징 · 영웅적인 구출), 그 적과 교전, 적의 피해 + 공포만큼 축복(운명의 손). */
+  function lastAttacker(table, item) {
+    const attack = table.lastAttack;
+    const enemy = attack && table.enemies.find((other) => other.uid === attack.enemy);
+    if (!enemy) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 방금 공격한 적이 판에 없어요. 카드대로 손으로 해 주세요.');
+    }
+    return enemy;
+  }
+
+  function effectHitAttacker(table, seat, item, effect) {
+    const enemy = lastAttacker(table, item);
+    if (enemy && enemyImmune(table, enemy)) {
+      log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요.');
+    } else if (enemy) {
+      enemy.damage += effect.count;
+      autoLog(table, '「' + nameOf(item.code) + '」 — 공격한 「' + nameOf(enemy.code) + '」에게 피해 ' + effect.count + '.');
+      defeatIfDead(table, enemy);
+    }
+  }
+
+  function effectEngageAttacker(table, seat, item) {
+    const enemy = lastAttacker(table, item);
+    if (enemy) {
+      enemy.engaged = seat.id;
+      autoLog(table, '「' + nameOf(item.code) + '」 — ' + seat.name + '이(가) 「' + nameOf(enemy.code) + '」와(과) 교전해요.');
+    }
+  }
+
+  function effectTakeAttack(table, seat, item) {
+    const attack = table.lastAttack;
+    const from = attack && !attack.cancelled && table.seats[attack.seat];
+    if (!from || from.id === seat.id) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 대신 받을 공격이 없어요(다른 조사자가 방금 받은 공격만). 손으로 옮겨 주세요.');
+      return;
+    }
+    from.damage = Math.max(0, from.damage - attack.damage);
+    from.horror = Math.max(0, from.horror - attack.horror);
+    seat.damage += attack.damage;
+    seat.horror += attack.horror;
+    attack.seat = seat.id;
+    autoLog(
+      table,
+      '「' +
+        nameOf(item.code) +
+        '」 — ' +
+        seat.name +
+        '이(가) ' +
+        from.name +
+        ' 대신 공격(피해 ' +
+        attack.damage +
+        ' · 공포 ' +
+        attack.horror +
+        ')을 받았어요.',
+    );
+  }
+
+  function effectBlessByAttack(table, seat, item) {
+    const attack = table.lastAttack;
+    if (!attack) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 방금 공격이 없어요. 축복 토큰을 손으로 넣어 주세요.');
+      return;
+    }
+    const before = table.bag.length;
+    for (let left = attack.damage + attack.horror; left > 0; left -= 1) {
+      effectBagAdd(table, seat, item, { token: 'bless' });
+    }
+    autoLog(table, '「' + nameOf(item.code) + '」 — 주머니에 축복 토큰 ' + (table.bag.length - before) + '개.');
+  }
+
+  /* 최면을 거는 시선: 주머니에서 무작위 토큰 하나를 보고(주머니에 그대로), 기호 토큰이면 공격한 적에게 그 적의 피해(「피해 또는 공포」면 큰 쪽). */
+  function effectGazeToken(table, seat, item, effect) {
+    const enemy = lastAttacker(table, item);
+    if (!enemy || !table.bag.length) {
+      return;
+    }
+    const token = table.bag[Math.floor(Math.random() * table.bag.length)];
+    const card = MKH.data.card(enemy.code) || {};
+    const amount = effect.either ? Math.max(card.enemy_damage || 0, card.enemy_horror || 0) : card.enemy_damage || 0;
+    autoLog(table, '「' + nameOf(item.code) + '」 — 주머니에서 ' + choiceWords(token) + '이(가) 나왔어요.');
+    if (SYMBOL_TOKENS.includes(token)) {
+      effectHitAttacker(table, seat, item, { count: amount });
+    }
+  }
+
+  /* 방금 뽑은 조우 카드(table.lastReveal)를 이 조사자가 뽑은 것으로(「내가 처리할게!」 · 「이건 네가 처리해!」 · 순교자의 팔보호대):
+     위협 영역의 카드와 공개 줄의 주인을 옮기고, 그 카드의 폭로가 연 판정이 열려 있으면 판정하는 조사자를 바꾼다. 폭로로 이미 받은 피해 · 공포는 손으로. */
+  function effectTakeReveal(table, seat, item) {
+    const last = table.lastReveal;
+    const from = last && table.seats[last.seat];
+    if (!from || from.id === seat.id) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 넘겨받을 조우 카드가 없어요. 카드대로 손으로 해 주세요.');
+      return;
+    }
+    const threatAt = from.threat.map((other) => other.code).lastIndexOf(last.code);
+    if (threatAt >= 0) {
+      seat.threat.push(from.threat.splice(threatAt, 1)[0]);
+    }
+    shownList(table)
+      .filter((entry) => entry.code === last.code && entry.seat === from.id)
+      .forEach((entry) => (entry.seat = seat.id));
+    const test = table.test;
+    const moved = test && test.seat === from.id && test.source === last.code;
+    if (moved) {
+      test.seat = seat.id;
+    }
+    last.seat = seat.id;
+    autoLog(
+      table,
+      '「' +
+        nameOf(item.code) +
+        '」 — 「' +
+        nameOf(last.code) +
+        '」을(를) ' +
+        seat.name +
+        '이(가) 뽑은 것으로' +
+        (moved ? '(판정도 ' + seat.name + '이(가))' : '') +
+        '. ' +
+        from.name +
+        '이(가) 폭로로 이미 받은 것은 손으로 옮겨 주세요.',
+    );
   }
 
   /* 12-17 09:34 경보 수치(달의 어두운 면 · 카지노): 조사자마다 seat.alarm. */
@@ -3106,6 +3259,16 @@ MKH.tablestate = (function () {
     bondedFetch: effectBondedFetch,
     cancelAttack: effectCancelAttack,
     cancelReveal: effectCancelReveal,
+    pickSeat: () => {},
+    testSeat: () => {},
+    attackedSeat: () => {},
+    backToMe: () => {},
+    hitAttacker: effectHitAttacker,
+    engageAttacker: effectEngageAttacker,
+    takeAttack: effectTakeAttack,
+    blessByAttack: effectBlessByAttack,
+    gazeToken: effectGazeToken,
+    takeReveal: effectTakeReveal,
     alarm: (table, seat, item, effect) => seat && raiseAlarm(table, seat, effect.by),
     alarmNearTrait: (table, seat, item, effect) =>
       standingSeats(table)
@@ -3220,8 +3383,24 @@ MKH.tablestate = (function () {
   };
 
   function runEffects(table, seat, item, effects) {
-    effects.forEach((effect) => CARD_EFFECTS[effect.op](table, seat, item, effect));
+    let doer = seat;
+    effects.forEach((effect) => {
+      const next = SEAT_SWITCHES[effect.op] ? SEAT_SWITCHES[effect.op](table, seat) : doer;
+      if (next !== doer && next) {
+        log(table, '「' + nameOf(item.code) + '」 — 뒤의 일은 ' + next.name + '에게.');
+      }
+      doer = next || doer;
+      CARD_EFFECTS[effect.op](table, doer, item, effect);
+    });
   }
+
+  /* 12-17 09:44: 뒤의 일을 받을 조사자를 바꾸는 일 — 고른 조사자(table.target) · 판정하는 조사자 · 방금 공격받은 조사자 · 다시 나. */
+  const SEAT_SWITCHES = {
+    pickSeat: (table) => table.seats[table.target],
+    testSeat: (table) => table.test && table.seats[table.test.seat],
+    attackedSeat: (table) => table.lastAttack && table.seats[table.lastAttack.seat],
+    backToMe: (table, seat) => seat,
+  };
 
   /* 단추의 조건(구문 「필요 …」): 하나라도 안 맞으면 그 단추는 아무 일도 하지 않는다. 수는 주머니에 든 그 토큰의 수(숫자를 적으면 그 수). */
   function bagCount(table, word) {
@@ -6785,6 +6964,7 @@ MKH.tablestate = (function () {
     soakFull,
     moveSoak,
     buttonTargets,
+    playTargets,
     testButtons,
     trackUndo,
     undoAuto,
