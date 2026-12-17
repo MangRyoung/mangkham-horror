@@ -1809,6 +1809,8 @@ def place_forced_lines(card, text):
         tag = re.match(r'^(?:.*\. )?(Shelter|Road) (\d+)\.$', bare)
         if tag:
             out.append('표시: ' + {'Shelter': '대피소', 'Road': '길'}[tag.group(1)] + ' ' + tag.group(2))
+            if tag.group(1) == 'Road':
+                out.append('연결: 앞뒤 열')
         if re.match(r'^\[fast\] If there are no clues here: Draw the encounter card underneath THIS\.', re.sub(r'<[^>]+>', '', line)):
             out.append('밑 카드 뽑기')
         reveal = PLACE_REVEAL.match(line)

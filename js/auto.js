@@ -629,7 +629,7 @@ MKH.auto = (function () {
     [/^판에 들어옴$/, 'enterBoard', () => ({}), ['조우 덱에서 뽑히면 판에 들어오는 장소', '판에 들어옴']],
     [/^범람 최대 (\d)$/, 'floodCap', (found) => ({ max: Number(found[1]) }), ['이 장소의 범람 한도(0 = 범람 안 함)', '범람 최대 1']],
     [
-      /^연결: (위아래|왼쪽|오른쪽|같은 이름|특성 (\S+))$/,
+      /^연결: (위아래|왼쪽|오른쪽|앞뒤 열|같은 이름|특성 (\S+))$/,
       'linkRule',
       (found) => ({ how: found[2] ? '특성' : found[1], trait: found[2] || '' }),
       ['글로 적힌 연결', '연결: 위아래'],
@@ -1407,6 +1407,8 @@ MKH.auto = (function () {
     위아래: (place, other) => place.col === other.col && Math.abs(place.row - other.row) === 1,
     왼쪽: (place, other) => place.row === other.row && other.col === place.col - 1,
     오른쪽: (place, other) => place.row === other.row && other.col === place.col + 1,
+    /* 고속 추격전의 길 n: 바로 뒤 · 앞 열의 장소와 이어지고 같은 열끼리는 안 이어진다(규칙서 「Road X」). */
+    '앞뒤 열': (place, other) => Math.abs(place.col - other.col) === 1,
     '같은 이름': (place, other) => (MKH.data.card(place.code) || {}).name === (MKH.data.card(other.code) || {}).name,
     특성: (place, other, rule) =>
       String((MKH.data.card(other.code) || {}).traits_en || '')
