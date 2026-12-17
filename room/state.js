@@ -1460,8 +1460,10 @@ MKH.tablestate = (function () {
   const FLOOD_MAX = 2;
   const FLOOD_LEVELS = { 부분: 1, 완전: 2 };
 
+  /* 12-17 08:54: 「범람 최대 n」 장소(완전 범람하지 않는 곳 9 · 범람하지 않는 곳 6)는 그 위로 올리지 않는다. */
   function setFlood(place, level) {
-    place.flood = Math.max(0, Math.min(FLOOD_MAX, level));
+    const cap = MKH.auto.floodCap(place.code);
+    place.flood = Math.max(0, Math.min(cap === null ? FLOOD_MAX : cap, level));
   }
 
   /* 장소 범람 · 칸 범람: 적힌 장소(「모두」면 판 전체) 또는 적힌 칸의 장소를 그 단계로(「올리기」면 한 단계 위로). */
@@ -2650,6 +2652,55 @@ MKH.tablestate = (function () {
     }
   }
 
+  /* 12-17 08:54 결속 카드 찾기: 따로 둔 카드(앉을 때 결속 카드를 둔 곳)에서 그 번호를 손으로 n장 · 덱에 m장(섞기). 모자라면 알림. */
+  function effectBondedFetch(table, seat, item, effect) {
+    if (!seat) {
+      return;
+    }
+    const take = (count) => {
+      const got = [];
+      while (got.length < count && table.aside.includes(effect.code)) {
+        table.aside.splice(table.aside.indexOf(effect.code), 1);
+        got.push(effect.code);
+      }
+      return got;
+    };
+    const toHand = take(effect.hand);
+    const toDeck = take(effect.deck);
+    seat.hand.push(...toHand);
+    if (toDeck.length) {
+      seat.deck = shuffle(seat.deck.concat(toDeck));
+    }
+    autoLog(
+      table,
+      seat.name +
+        ': 결속 카드 「' +
+        nameOf(effect.code) +
+        '」 — 손 ' +
+        toHand.length +
+        '장' +
+        (effect.deck ? ' · 덱에 ' + toDeck.length + '장' : '') +
+        '.',
+    );
+    if (toHand.length + toDeck.length < effect.hand + effect.deck) {
+      log(table, '알림 — 따로 둔 결속 카드 「' + nameOf(effect.code) + '」이(가) 모자라요. 카드대로 손으로 맞춰 주세요.');
+    }
+  }
+
+  /* 12-17 08:54 「게임이 시작될 때 첫 손에 있으면 플레이」(타로 등): 멀리건을 마칠 때(또는 첫 단계로 넘어갈 때) 첫 손의 그 카드를 플레이 영역에. */
+  function gameBeginsHand(table, seat) {
+    if (!autoOn(table)) {
+      return;
+    }
+    seat.hand
+      .filter((code) => MKH.auto.openingPlay(code))
+      .forEach((code) => {
+        seat.hand.splice(seat.hand.indexOf(code), 1);
+        putInPlay(table, seat, playItem(table, code));
+        autoLog(table, seat.name + ': 「' + nameOf(code) + '」 — 첫 손에 있어 게임 시작에 냈어요.');
+      });
+  }
+
   /* 기회주의자: 판정이 끝나 버린 더미로 간 이 카드를 손으로. */
   function effectReturnToHand(table, seat, item) {
     const at = seat ? seat.discard.lastIndexOf(item.code) : -1;
@@ -2795,6 +2846,7 @@ MKH.tablestate = (function () {
     attachHere: effectAttachHere,
     discardSelf: effectDiscardSelf,
     drawEncounter: effectDrawEncounter,
+    bondedFetch: effectBondedFetch,
     leaveVehicle: (table, seat) => {
       const ride = seat && vehicleOf(table, seat);
       if (ride) {
@@ -3469,6 +3521,7 @@ MKH.tablestate = (function () {
       shuffle(seat.deck);
     }
     delete seat.mulligan;
+    gameBeginsHand(table, seat);
     log(table, seat.name + (aside.length ? ': 멀리건 — 첫 손 ' + aside.length + '장을 바꿨어요.' : ': 첫 손 그대로 시작해요.'));
     return aside.length;
   }
@@ -3502,7 +3555,12 @@ MKH.tablestate = (function () {
   const ENEMY_PHASE = 2;
 
   function nextPhase(table) {
-    seatList(table).forEach((seat) => delete seat.mulligan);
+    seatList(table).forEach((seat) => {
+      if (seat.mulligan) {
+        gameBeginsHand(table, seat);
+      }
+      delete seat.mulligan;
+    });
     if (table.phase === 0) {
       mythosEndForced(table);
     }
@@ -3624,6 +3682,14 @@ MKH.tablestate = (function () {
     table.enc.shown = shownList(table).concat({ code, seat: seat ? seat.id : '', held });
     if (card.type_code === 'enemy' && !secret) {
       table.enemies.push(drawnEnemy(table, code, seat));
+    } else if (card.type_code === 'location' && autoOn(table) && MKH.auto.enterBoard(code) && seat && placeOf(table, seat.at)) {
+      const [cell] = cellsNear(table, placeOf(table, seat.at));
+      if (cell) {
+        table.places.push(newPlace(table, code, cell[0], cell[1]));
+        autoLog(table, '「' + card.name + '」 — 뽑은 조사자의 장소 옆 빈 칸에 놓았어요(폭로: 판에 들어옴).');
+      } else {
+        table.aside.push(code);
+      }
     } else if (card.type_code === 'location') {
       table.aside.push(code);
     }
@@ -4028,9 +4094,24 @@ MKH.tablestate = (function () {
   }
 
   /* 장소에서 한 걸음에 갈 수 있는 장소들(지금 보이는 면의 연결 기호로). 연결 자료가 없으면 빈 배열. */
-  /* 12-17 08:47: 「연결: 좌우」 장소(열차 칸)는 같은 줄의 바로 왼쪽 · 오른쪽 칸과 이어진다(어느 한쪽에 그 줄이 있으면). */
-  function sideBySide(place, other) {
-    return place.row === other.row && Math.abs(place.col - other.col) === 1 && (MKH.auto.sideLinks(place.code) || MKH.auto.sideLinks(other.code));
+  /* 지금 주요사건 · 목적의 「판 연결」: 같은 줄끼리(잊혀진 섬) · 상하좌우 이웃 칸끼리(유령 같은 진실 · 카르코사 …). */
+  const BOARD_LINKS = {
+    '같은 줄': (place, other) => place.row === other.row,
+    '이웃 칸': (place, other) => Math.abs(place.row - other.row) + Math.abs(place.col - other.col) === 1,
+  };
+
+  function currentThreadCodes(table) {
+    return ['agenda', 'act']
+      .map((name) => table[name])
+      .filter((deck) => deck && !deck.done && (deck.codes || [])[deck.at])
+      .map((deck) => deck.codes[deck.at]);
+  }
+
+  function boardLinked(table, place, other) {
+    return currentThreadCodes(table).some((code) => {
+      const how = MKH.auto.boardLink(code);
+      return Boolean(how) && BOARD_LINKS[how](place, other);
+    });
   }
 
   function neighbors(table, place) {
@@ -4040,7 +4121,7 @@ MKH.tablestate = (function () {
       if (other === place) {
         return false;
       }
-      if (sideBySide(place, other)) {
+      if (MKH.auto.textLinked(place, other) || boardLinked(table, place, other)) {
         return true;
       }
       const links = MKH.data.locationLinks(other.code);
@@ -4161,6 +4242,11 @@ MKH.tablestate = (function () {
 
   /* 신화 단계: 조사자 모두가 차례로 조우 카드를 한 장씩 뽑는다(뽑은 카드를 나란히 보여 준다). */
   function drawEncounterForAll(table) {
+    const blocked = currentThreadCodes(table).find((code) => MKH.auto.noMythosDraw(code));
+    if (blocked) {
+      log(table, '알림 — 「' + nameOf(blocked) + '」: 신화 단계에 조우 카드를 뽑지 않아요.');
+      return [];
+    }
     clearShown(table);
     return standingSeats(table).flatMap((seat) => drawEncounter(table, seat, true));
   }
@@ -5874,6 +5960,10 @@ MKH.tablestate = (function () {
       place.clues -= found;
       seat.clues += found;
       noteLog(table, seat.name + ': 단서 ' + found + '개를 발견했어요.');
+      /* 12-17 08:54: 「이 장소의 마지막 단서를 발견한 뒤」 강제(카르코사 폐허 · 어둑한 거리 …). */
+      if (!place.clues && autoOn(table)) {
+        runForced(table, seat, { code: place.code, place: place.uid }, '마지막 단서');
+      }
     } else if (outcome === 'hit' && enemy) {
       enemy.damage += amount;
       noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + amount + '.');

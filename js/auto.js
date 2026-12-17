@@ -197,6 +197,13 @@ MKH.auto = (function () {
     ],
     [/^단서 발견 (\d+)$/, 'discover', (found) => ({ count: Number(found[1]) }), ['내 장소에서 단서 발견', '단서 발견 1']],
     /* 12-17 08:19 망령 「자동화 할만한건 하자」: 장소의 강제 효과 — 들어오면 조우 카드(급류 등 7장) · 차례 끝에 범람 올리기 · 기회주의자(차이 n 이상이면 손으로). */
+    /* 결속 카드 찾기(신성한 거울 · 비술 전서 · 꿈 일기 · 게걸스러운 균사체): 따로 둔 결속 카드에서 그 카드를 손으로 n장, 덱에 m장 섞기. */
+    [
+      /^결속에서 (\S+) 손 (\d+)(?: 덱 (\d+))?$/,
+      'bondedFetch',
+      (found) => ({ code: found[1], hand: Number(found[2]), deck: Number(found[3]) || 0 }),
+      ['결속 카드를 손 · 덱으로', '결속에서 05314 손 1 덱 2'],
+    ],
     [/^탑승물에서 내리기$/, 'leaveVehicle', () => ({}), ['타 있는 탑승물에서 내리기(카드 효과 — 라운드 제한 없음)', '탑승물에서 내리기']],
     [/^가까운 장소에 붙이기$/, 'attachNearest', () => ({}), ['가장 가까운, 같은 카드가 없는 장소에 부착', '가까운 장소에 붙이기']],
     [
@@ -588,7 +595,7 @@ MKH.auto = (function () {
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
        때는 차례 끝(그 카드를 가진 조사자) · 라운드 끝(정비 단계를 마칠 때) · 조사 성공 뒤(부착된 장소를 조사에 성공했을 때). */
     [
-      /^강제 (차례 끝 여기|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|들어올 때|조사 시작|조사 끝|적 시작|적 끝): (.+)$/,
+      /^강제 (차례 끝 여기|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|마지막 단서|들어올 때|조사 시작|조사 끝|적 시작|적 끝): (.+)$/,
       'forced',
       (found) => ({ when: found[1], effects: parseEffects(found[2]) }),
       ['강제 효과(차례 끝 · 라운드 끝 · 부착된 장소 조사 성공 뒤)', '강제 차례 끝: 판정 의지 3; 성공하면 이 카드 버리기'],
@@ -614,6 +621,20 @@ MKH.auto = (function () {
       ['주요사건 · 목적 뒷면 — 기록지를 보고 답하기', '넘기면 갈림: 「…」가 기록돼 있나요? | 예: 결말 R2 | 아니요: 결말 R1'],
     ],
     /* 침수 시나리오 주요사건(20장)의 「숨이 막힌다」: 차례를 완전 범람 장소에서 시작해 차례 동안 덜 범람한 곳에 들어가지 못하면 직접 피해 n. */
+    /* 12-17 08:54 망령 「장소류들은 자동화 할만한거 좀 해봐」: 뽑히면 판에 들어오는 조우 덱 장소(「Revelation - Put into play」) · 범람 한도 ·
+       글로 적힌 연결(위아래 · 왼쪽 · 같은 이름끼리 · 같은 특성끼리). 「자산류도」: 첫 손에 있으면 게임 시작에 내는 카드(타로 등). */
+    /* 주요사건 · 목적이 거는 판 전체 연결(「같은 줄의 장소끼리」 · 「이웃 칸끼리」)과 「신화 단계에 조우 카드를 뽑지 않는다」. */
+    [/^판 연결: (같은 줄|이웃 칸)$/, 'boardLink', (found) => ({ how: found[1] }), ['지금 장이 거는 판 전체 연결', '판 연결: 이웃 칸']],
+    [/^신화 조우 없음$/, 'noMythosDraw', () => ({}), ['신화 단계에 조우 카드를 뽑지 않음', '신화 조우 없음']],
+    [/^판에 들어옴$/, 'enterBoard', () => ({}), ['조우 덱에서 뽑히면 판에 들어오는 장소', '판에 들어옴']],
+    [/^범람 최대 (\d)$/, 'floodCap', (found) => ({ max: Number(found[1]) }), ['이 장소의 범람 한도(0 = 범람 안 함)', '범람 최대 1']],
+    [
+      /^연결: (위아래|왼쪽|오른쪽|같은 이름|특성 (\S+))$/,
+      'linkRule',
+      (found) => ({ how: found[2] ? '특성' : found[1], trait: found[2] || '' }),
+      ['글로 적힌 연결', '연결: 위아래'],
+    ],
+    [/^시작 손에 있으면 내기$/, 'openingPlay', () => ({}), ['게임이 시작될 때 첫 손에 있으면 플레이', '시작 손에 있으면 내기']],
     /* 12-17 08:54 망령 「탈 것은 배라던가 비슷한 계통이 꽤 있어서 해두는게 나을 것 같은데」: 탑승물(어선 · 토머스 도슨/엘리나 하퍼의 차 · 장갑차 · 로켓선 · 광차).
        「탑승물( 최대 n)」 = 판에 탑승물로 놓이는 카드, 「탑승물 이동: <영어 특성|아무>( 운전자)( 조우 카드 먼저)( 라운드에 한 번)」 = [행동] 이어진 장소로 옮기기,
        「탑승물 시동」 = 달림 · 멈춤 면 뒤집기(운전자), 「탑승물 잠김」 = 달리는 동안 타고 내리지 못함, 「탑승물 안 범람 없음」 = 탄 동안 범람하지 않은 곳으로 친다. */
@@ -1024,6 +1045,12 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'boardLink',
+    'noMythosDraw',
+    'enterBoard',
+    'floodCap',
+    'linkRule',
+    'openingPlay',
     'vehicle',
     'vehicleMove',
     'vehicleFlip',
@@ -1085,6 +1112,12 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    boardLink: '판 전체 연결',
+    noMythosDraw: '신화 단계 조우 카드 없음',
+    enterBoard: '뽑히면 판에 들어옴',
+    floodCap: '범람 한도',
+    linkRule: '글로 적힌 연결',
+    openingPlay: '첫 손에 있으면 게임 시작에 냄',
     vehicle: '탑승물',
     vehicleMove: '탑승물 옮기기',
     vehicleFlip: '탑승물 시동',
@@ -1344,6 +1377,54 @@ MKH.auto = (function () {
   /* 넘기면 갈림: [{ question, options: [{ label, does }] }] */
   function flipBranches(code) {
     return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
+  }
+
+  function boardLink(code) {
+    const line = effects('cards', code, 'boardLink')[0];
+    return line ? line.how : '';
+  }
+
+  function noMythosDraw(code) {
+    return effects('cards', code, 'noMythosDraw').length > 0;
+  }
+
+  function enterBoard(code) {
+    return effects('cards', code, 'enterBoard').length > 0;
+  }
+
+  function floodCap(code) {
+    const line = effects('cards', code, 'floodCap')[0];
+    return line ? line.max : null;
+  }
+
+  function linkRules(code) {
+    return effects('cards', code, 'linkRule');
+  }
+
+  /* 글로 적힌 연결(「연결: 좌우 · 위아래 · 왼쪽 · 오른쪽 · 같은 이름 · 특성 X」) — 두 장소 { code, row, col } 중 한쪽에 있으면 이어진 것으로.
+     탁자(room/state.js neighbors)와 판의 길 선(js/locmap.js)이 같이 쓴다. */
+  const TEXT_LINKS = {
+    위아래: (place, other) => place.col === other.col && Math.abs(place.row - other.row) === 1,
+    왼쪽: (place, other) => place.row === other.row && other.col === place.col - 1,
+    오른쪽: (place, other) => place.row === other.row && other.col === place.col + 1,
+    '같은 이름': (place, other) => (MKH.data.card(place.code) || {}).name === (MKH.data.card(other.code) || {}).name,
+    특성: (place, other, rule) =>
+      String((MKH.data.card(other.code) || {}).traits_en || '')
+        .split(/\.\s*/)
+        .includes(rule.trait),
+  };
+
+  function oneWayLinked(place, other) {
+    const side = sideLinks(place.code) && place.row === other.row && Math.abs(place.col - other.col) === 1;
+    return side || linkRules(place.code).some((rule) => TEXT_LINKS[rule.how](place, other, rule));
+  }
+
+  function textLinked(place, other) {
+    return oneWayLinked(place, other) || oneWayLinked(other, place);
+  }
+
+  function openingPlay(code) {
+    return effects('cards', code, 'openingPlay').length > 0;
   }
 
   /* 탑승물: { limit, move: { trait, driver, drawFirst, oncePerRound } | null, flip, locked, dry } 또는 null */
@@ -1746,6 +1827,13 @@ MKH.auto = (function () {
     underDraw,
     veiled,
     vehicle,
+    enterBoard,
+    boardLink,
+    noMythosDraw,
+    floodCap,
+    linkRules,
+    textLinked,
+    openingPlay,
     sideLinks,
     placeTags,
     statBonus,

@@ -1644,6 +1644,7 @@ def lines_from_text(card):
     out += thread_forced_lines(card, text)
     out += guard_lines(card, text)
     out += vehicle_lines(card, text)
+    out += asset_extra_lines(card, text)
     out += keyword_lines(card, text)
     out += enemy_spawn_lines(card, text)
     out += spawn_by_hand(card, text, out)
@@ -1688,7 +1689,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('판 연결: ',), ('신화 조우 없음',), ('판에 들어옴',), ('범람 최대 ',), ('시작 손에 있으면 내기',), ('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -1729,6 +1730,7 @@ PLACE_FORCED = (
     (re.compile(r'^<b>Forced</b> - After you (?:move into|enter) (?:THIS|this location): (.+)$'), '들어오면: '),
     (re.compile(r'^<b>Forced</b> - (?:At the end of your turn, if you are (?:in|at) THIS|After you end your turn at THIS): (.+)$'), '강제 차례 끝 여기: '),
     (re.compile(r'^<b>Forced</b> - After you fail a skill test while investigating (?:THIS|this location): (.+)$'), '강제 조사 실패: '),
+    (re.compile(r'^<b>Forced</b> - After you discover the last remaining clue on (?:THIS|this location): (.+)$'), '강제 마지막 단서: '),
 )
 PLACE_EFFECTS = (
     (re.compile(r'^Draw the top card of the encounter deck\.$'), lambda found: ['조우 카드 뽑기 1']),
@@ -1780,6 +1782,26 @@ def place_forced_lines(card, text):
             if parts:
                 out.append(head + '; '.join(parts))
         bare = re.sub(r'<[^>]+>', '', line).strip()
+        if bare == '<b>Revelation</b> - Put THIS into play.' or bare == 'Revelation - Put THIS into play.':
+            out.append('판에 들어옴')
+        if bare == 'THIS cannot be fully flooded.':
+            out.append('범람 최대 1')
+        if bare == 'THIS cannot be flooded.':
+            out.append('범람 최대 0')
+        link = {
+            'THIS is connected to the locations above and below it.': '위아래',
+            'THIS is connected to the location to the left of it.': '왼쪽',
+            'THIS is connected to the location to the right of it.': '오른쪽',
+            'THIS is connected to the locations to its left and right.': '좌우',
+            'THIS is connected to each copy of THIS.': '같은 이름',
+        }.get(bare)
+        trait_link = re.match(r'^THIS is connected to each other \[\[(\w+)\]\] location\.$', bare)
+        if link == '좌우':
+            out.append('연결: 좌우')
+        elif link:
+            out.append('연결: ' + link)
+        elif trait_link:
+            out.append('연결: 특성 ' + trait_link.group(1))
         if bare == 'Veiled.':
             out.append('장막')
         if bare == 'THIS is connected to the locations to the left and right of it.':
@@ -1793,6 +1815,46 @@ def place_forced_lines(card, text):
         steps = reveal and place_reveal_steps(card, sentences(reveal.group(1)))
         if steps:
             out.append('공개하면: ' + '; '.join(steps))
+    return out
+
+
+# 12-17 08:54 「자산류도」: 게임 시작 때 첫 손에 있으면 플레이 · 결속 카드 찾기(들어올 때 · 단추).
+_player_names = {}
+
+
+_player_korean = {}
+
+
+def player_code(name):
+    if not _player_names:
+        data = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'player.json')
+        for card in load(data):
+            key = (card.get('name_en') or card.get('name') or '').lower()
+            _player_names.setdefault(key, card['code'])
+            _player_korean.setdefault(card['code'], card.get('name') or '')
+    return _player_names.get(name.strip().lower())
+
+
+BONDED_ENTER = re.compile(r'^<b>Forced</b> - After THIS enters play: Search your bonded cards for (\d) copies of (.+?)\. Add 1 to your hand and shuffle the other (\d) into your deck\.')
+BONDED_ACTION = re.compile(r'^(\[action\]|\[fast\]|\[reaction\] When your turn begins): Search your bonded cards for (.+?) and add it to your hand\.( \(Limit once per round\.\))?$')
+
+
+def asset_extra_lines(card, text):
+    if card.get('type_code') != 'asset':
+        return []
+    out = []
+    for line in own_name(card, text).split('\n'):
+        if re.search(r'When the game begins, if THIS is in your opening hand: Put it into play\.', line):
+            out.append('시작 손에 있으면 내기')
+        enter = BONDED_ENTER.match(line)
+        if enter and player_code(enter.group(2)):
+            out.append('강제 들어올 때: 결속에서 %s 손 1 덱 %s' % (player_code(enter.group(2)), enter.group(3)))
+        fetch = BONDED_ACTION.match(re.sub(r'</?b>', '', line))
+        if fetch and player_code(fetch.group(2)):
+            code = player_code(fetch.group(2))
+            action = fetch.group(1) == '[action]'
+            label = _player_korean.get(code) or fetch.group(2)
+            out.append('단추 결속에서 「%s」 손으로%s: 결속에서 %s 손 1%s' % (label, ' (행동 1)' if action else '', code, '; 행동 -1' if action else ''))
     return out
 
 
@@ -1849,6 +1911,12 @@ def thread_forced_lines(card, text):
     if card.get('type_code') not in ('agenda', 'act'):
         return []
     out = []
+    if 'Locations on the same row are connected to one another.' in text:
+        out.append('판 연결: 같은 줄')
+    if 'Each location is connected to each location adjacent to it' in text:
+        out.append('판 연결: 이웃 칸')
+    if 'Do not draw cards from the encounter deck during the mythos phase.' in text:
+        out.append('신화 조우 없음')
     if 'When this agenda advances: Move all doom on it to the next agenda.' in text:
         out.append('넘길 때 파멸 이어 가기')
     if STRUGGLE in text:
