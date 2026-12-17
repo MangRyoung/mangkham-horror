@@ -830,6 +830,14 @@ MKH.table = (function () {
   }
 
   /* 「후퇴」가 적힌 장소에 그 조사자가 서 있으면 후퇴 단추(행동 1 — 판에서 빠진다). */
+  /* 12-17 11:30 적-장소(헴록 저택): 뒤집을 수 있는 장소면 「적-장소 면으로 뒤집기」, 이미 적이면 「장소 면으로 되돌리기」. 어느 장소를 뒤집을지(약탈 판정 · 가장 가까운 휴면 장소)는 사람이 고른다. */
+  function enemyLocationOffer(place) {
+    if (rules().bodyOf(table(), place)) {
+      return [['placeLocationFlip', '장소 면으로 되돌리기 (적-장소 → 장소)']];
+    }
+    return rules().enemyFaceOf(place.code) || rules().isEnemyLocation(place.code) ? [['placeEnemyFlip', '적-장소 면으로 뒤집기']] : [];
+  }
+
   function resignOffer(place) {
     const seat = actor(table());
     return seat && seat.at === place.uid && rules().canResignAt(table(), place.uid)
@@ -961,6 +969,7 @@ MKH.table = (function () {
             { id: String(index) },
           ]),
         )
+        .concat(enemyLocationOffer(place))
         .concat([
           ['placeMoveFree', '행동 없이 이동 (카드 효과)'],
           ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
@@ -3393,6 +3402,14 @@ MKH.table = (function () {
           secondary: [['zoomBack', '뒷면 크게 보기', { id: place.code }]],
         });
       }
+    },
+    placeEnemyFlip: () => {
+      change((next) => rules().flipToEnemy(next, focusPlace(next)));
+      dialogs().close();
+    },
+    placeLocationFlip: () => {
+      change((next) => rules().flipToLocation(next, focusPlace(next)));
+      dialogs().close();
     },
     placeUnderDraw: () => changeActor((seat, next) => rules().drawUnder(next, seat, focusPlace(next))),
     slot: (data) => {

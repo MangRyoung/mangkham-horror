@@ -112,6 +112,13 @@ MKH.auto = (function () {
     [/^행동 ([+-]\d+)$/, 'actions', (found) => ({ by: Number(found[1]) }), ['행동', '행동 +1']],
     [/^피해 ([+-]\d+)$/, 'damage', (found) => ({ by: Number(found[1]) }), ['피해(− 는 치유)', '피해 -1']],
     [/^공포 ([+-]\d+)$/, 'horror', (found) => ({ by: Number(found[1]) }), ['공포(− 는 치유)', '공포 +1']],
+    [
+      /^카드 뽑기 차이만큼 최대 (\d+)$/,
+      'drawByMargin',
+      (found) => ({ max: Number(found[1]) }),
+      ['성공한 차이만큼 카드 뽑기(최대 n)', '카드 뽑기 차이만큼 최대 5'],
+    ],
+    [/^판정한 적 회피$/, 'evadeTested', () => ({}), ['방금 공격한 적을 저절로 회피(소진 · 교전 풀기)', '판정한 적 회피']],
     [/^카드 뽑기 (\d+)$/, 'draw', (found) => ({ count: Number(found[1]) }), ['카드 뽑기', '카드 뽑기 1']],
     [/^덱 버리기 (\d+)$/, 'mill', (found) => ({ count: Number(found[1]) }), ['덱 위에서 버리기', '덱 버리기 3']],
     [/^소진$/, 'exhaust', () => ({}), ['이 카드 소진', '소진']],
@@ -176,6 +183,7 @@ MKH.auto = (function () {
     [/^실패하면 위협 영역에$/, 'failThreat', () => ({}), ['판정에 실패하면 이 카드를 위협 영역에', '실패하면 위협 영역에']],
     /* 12-10 커튼콜 2인 시험: 「숨김」 재앙(머릿속의 속삭임 등 30장)의 「비밀리에 당신의 손에 넣는다」 — 공개한 카드를 뽑은 조사자의 손으로. */
     [/^손에 넣기$/, 'toHand', () => ({}), ['이 카드를 뽑은 조사자의 손에', '손에 넣기']],
+    [/^내 장소에 붙이기$/, 'attachPlayedHere', () => ({}), ['낸 이 사건을 내 장소에 부착(바리케이드 · 함정 …)', '내 장소에 붙이기']],
     [/^장소에 붙이기$/, 'attachHere', () => ({}), ['이 카드를 내 장소에 부착', '장소에 붙이기']],
     [/^이 카드 버리기$/, 'discardSelf', () => ({}), ['이 카드 버리기', '이 카드 버리기']],
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 강제 효과(「강제 <때>: …」)가 쓰는 일 — 차례 끝 판정에 성공하면 버리기(공포에 얼어붙다),
@@ -232,6 +240,7 @@ MKH.auto = (function () {
     ],
     [/^나에게$/, 'backToMe', () => ({}), ['뒤의 일은 다시 나에게', '나에게']],
     [/^공격한 적 피해 (\d+)$/, 'hitAttacker', (found) => ({ count: Number(found[1]) }), ['방금 공격한 적에게 피해', '공격한 적 피해 1']],
+    [/^이 장소 적의 공격$/, 'placeBodyAttack', () => ({}), ['이 조사자가 선 적-장소가 그 조사자를 공격', '이 장소 적의 공격']],
     [/^공격한 적과 교전$/, 'engageAttacker', () => ({}), ['방금 공격한 적과 내가 교전', '공격한 적과 교전']],
     [/^공격 대신 받기$/, 'takeAttack', () => ({}), ['방금 공격의 피해 · 공포를 내가 대신 받음', '공격 대신 받기']],
     [
@@ -336,6 +345,31 @@ MKH.auto = (function () {
     [/^올릴 때 /, 'onCommit'],
     [/^성공하면 /, 'success'],
   ];
+
+  /* 「아이콘: …」의 조건 글 → { kind: 'test' | 'at' | 'per' | 'equal', … }. 못 읽으면 null(그 줄은 아이콘을 안 더한다). */
+  const ICON_CONDITIONS = [
+    [
+      /^판정 (기본 )?((?:전투|조사|회피)(?:\|(?:전투|조사|회피))*)$/,
+      (found) => ({ kind: 'test', basic: Boolean(found[1]), tests: found[2].split('|').map((word) => ACT_KINDS[word]) }),
+    ],
+    [/^(.+) (이상|이하) (\d+)$/, (found) => ({ kind: 'at', count: found[1], more: found[2] === '이상', value: Number(found[3]) })],
+    [
+      /^(.+) (\d+)마다( 올림)?(?: 최대 (\d+))?$/,
+      (found) => ({ kind: 'per', count: found[1], unit: Number(found[2]), up: Boolean(found[3]), max: Number(found[4]) || 0 }),
+    ],
+    [/^(.+)만큼(?: 최대 (\d+))?$/, (found) => ({ kind: 'per', count: found[1], unit: 1, up: false, max: Number(found[2]) || 0 })],
+  ];
+
+  const COMMIT_WORDS = { '내 판정': { kind: 'mine' }, '올린 카드 없음': { kind: 'alone' } };
+
+  function commitCondition(text) {
+    return COMMIT_WORDS[text] || iconCondition(text) || { kind: 'unknown', text };
+  }
+
+  function iconCondition(text) {
+    const hit = ICON_CONDITIONS.map(([pattern, make]) => [text.match(pattern), make]).find(([found]) => found);
+    return hit ? hit[1](hit[0]) : null;
+  }
 
   function commitPart(into, part) {
     const extra = part.match(/^추가 (피해|단서) \+(\d+)$/);
@@ -676,12 +710,35 @@ MKH.auto = (function () {
     /* 12-17 09:27 망령 「다른 자동화는?」: 쓰러지면 뒤집어 다른 면 글을 하는 적(이단자 · 기억 · 기묘한 그림자 …) — 쓰러뜨리면 모두의 화면에 뒷면 창. */
     /* 12-17 09:34 망령 「할 거 해」: 피해를 받지 않는 적(요그 소토스의 새끼) · 주요사건 · 목적이 막는 적(「[[Silver Twilight]] 적은 피해를 받지 않는다」),
        경보 수치(달의 어두운 면 · 카지노 — 조사자마다 seat.alarm), 쓰러지면 알림(기록지에서 이름 지우기). */
+    /* 12-17 11:30 망령 「응」(조건 따라 붙는 아이콘 — 굳건함 · 호기심 · 완력 · 방어적인 태세 …): 「아이콘: <조건> = <아이콘들>( 빼기)」. 조건은 셋 꼴 —
+       「판정 (기본 )전투|조사|회피」(그 판정일 때) · 「<셈> 이상|이하 n」(맞으면 — 같은 카드의 줄 가운데 맞는 줄의 아이콘이 가장 많은 것 하나) ·
+       「<셈> n마다( 올림)( 최대 m)」 · 「<셈>만큼( 최대 m)」(그 수만큼 아이콘을 곱함). 셈은 room/state.js 표 ICON_COUNTS. */
+    [
+      /^아이콘: (.+?) = ((?:의지|지식|힘|민첩|와일드)(?: (?:의지|지식|힘|민첩|와일드))*)( 빼기)?$/,
+      'iconRule',
+      (found) => ({ cond: iconCondition(found[1]), icons: found[2].split(' ').map((word) => SKILL_KEYS[word] || 'wild'), minus: Boolean(found[3]) }),
+      ['조건에 따라 판정에 올린 이 카드에 더 붙는 아이콘', '아이콘: 손 카드 이상 4 = 의지 지식'],
+    ],
+    /* 12-17 11:30: 판정에 올릴 수 있는 때 — 「내 판정」 · 「올린 카드 없음」 · 「판정 (기본 )전투|조사|회피」 · 「<셈> 이상|이하 n」을 「; 」로. 안 맞으면 탁자가 막고 까닭을 알린다. */
+    [
+      /^올리기 조건: (.+)$/,
+      'commitRule',
+      (found) => ({ parts: found[1].split('; ').map(commitCondition) }),
+      ['판정에 올릴 수 있는 때', '올리기 조건: 남은 정신력 이하 3'],
+    ],
     /* 12-17 10:03 지도력: 다른 조사자의 판정에 올렸을 때 더 붙는 아이콘. */
     [
       /^남의 판정 아이콘: ((?:의지|지식|힘|민첩|와일드)(?: (?:의지|지식|힘|민첩|와일드))*)$/,
       'assistIcons',
       (found) => ({ icons: found[1].split(' ').map((word) => SKILL_KEYS[word] || 'wild') }),
       ['남의 판정에 올렸을 때 더 붙는 아이콘', '남의 판정 아이콘: 의지 와일드'],
+    ],
+    /* 12-17 11:30 망령 「응」(적-장소 — 헴록 저택): 장소가 적-장소 면으로 뒤집힐 때 그 장소(· 이어진 장소)의 조사자마다 하는 일. 일이 알림뿐이면 한 번만. */
+    [
+      /^뒤집히면( 이어진 곳까지)?( 단서 있으면)?: (.+)$/,
+      'onFlipEnemy',
+      (found) => ({ near: Boolean(found[1]), needClues: Boolean(found[2]), effects: parseEffects(found[3]) }),
+      ['적-장소 면으로 뒤집힐 때 그 장소의 조사자마다', '뒤집히면: 이 장소 적의 공격'],
     ],
     [/^피해 안 받음$/, 'noDamage', () => ({}), ['이 적은 피해를 받지 않음(카드 효과로만)', '피해 안 받음']],
     [
@@ -1156,6 +1213,9 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'commitRule',
+    'iconRule',
+    'onFlipEnemy',
     'assistIcons',
     'noDamage',
     'shieldEnemies',
@@ -1235,6 +1295,9 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    commitRule: '올리기 조건',
+    iconRule: '조건 아이콘',
+    onFlipEnemy: '적-장소로 뒤집히면',
     assistIcons: '남의 판정 아이콘',
     noDamage: '피해 안 받음',
     shieldEnemies: '적 피해 막기',
@@ -1512,6 +1575,18 @@ MKH.auto = (function () {
   /* 넘기면 갈림: [{ question, options: [{ label, does }] }] */
   function flipBranches(code) {
     return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
+  }
+
+  function commitRules(code) {
+    return effects('cards', code, 'commitRule').flatMap((line) => line.parts);
+  }
+
+  function iconRules(code) {
+    return effects('cards', code, 'iconRule').filter((line) => line.cond);
+  }
+
+  function enemyFlipLines(code) {
+    return effects('cards', code, 'onFlipEnemy');
   }
 
   function assistIcons(code) {
@@ -2024,6 +2099,9 @@ MKH.auto = (function () {
     flipOnDefeat,
     noDamage,
     assistIcons,
+    enemyFlipLines,
+    iconRules,
+    commitRules,
     alarmTokens,
     shieldEnemies,
     defeatNotes,
