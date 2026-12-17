@@ -634,6 +634,9 @@ PLAY_SENTENCES = (
     (re.compile(r'^As an additional cost to play [^,]+, spend (an|\d) actions?\.$'), lambda found: ['행동 -' + ('1' if found.group(1) == 'an' else found.group(1))]),
     # 12-17 08:36 망령 「더더 해」: 내는 때 · 조건 문장(사람이 본다)과 자주 나오는 한 문장 일.
     (re.compile(r'^Play (?:only )?(?:after|when|if|as|during|before) [^.]+\.$'), lambda found: []),
+    (re.compile(r'^Cancel that attack\.$'), lambda found: ['공격 취소']),
+    (re.compile(r'^Cancel that card\'s revelation effect\.$'), lambda found: ['폭로 취소']),
+    (re.compile(r'^Then,? take (\d) (damage|horror)\.$'), lambda found: [TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
     (re.compile(r'^Gain (\d+) resources? and draw (\d) cards?\.$'), lambda found: ['자원 +' + found.group(1), '카드 뽑기 ' + found.group(2)]),
     (re.compile(r'^Draw (\d) cards? and gain (\d+) resources?\.$'), lambda found: ['카드 뽑기 ' + found.group(1), '자원 +' + found.group(2)]),
     (re.compile(r'^Add (\d) \[(bless|curse)\] tokens? to the chaos bag\.$'), lambda found: ['주머니 +' + found.group(2)] * int(found.group(1))),
@@ -1681,7 +1684,7 @@ def lines_from_text(card):
         elif card.get('faction_code') == 'mythos' and reveal_head_lines(own_name(card, text)):
             out += reveal_head_lines(own_name(card, text))
         elif card.get('faction_code') == 'mythos':
-            out += choice_line(text)
+            out += choice_line(own_name(card, text))
         out += forced_lines(own_name(card, text))
     if conditional:
         out.append('참고: 조건이 붙은 보정 · 덤 피해는 조건이 맞으면 판정 띠에서 고쳐 주세요')
@@ -1691,7 +1694,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('쓰러지면 뒤집기',), ('광차',), ('바다 이동 행동',), ('판 연결: ',), ('신화 조우 없음',), ('판에 들어옴',), ('범람 최대 ',), ('시작 손에 있으면 내기',), ('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('쓰러지면 뒤집기',), ('쓰러지면 알림: ',), ('적 피해 막기: ',), ('쓰러뜨린 특성 적 경보',), ('토큰 X ',), ('광차',), ('바다 이동 행동',), ('판 연결: ',), ('신화 조우 없음',), ('판에 들어옴',), ('범람 최대 ',), ('시작 손에 있으면 내기',), ('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -1841,9 +1844,23 @@ TREACHERY_TEST = re.compile(
 
 
 def flip_defeat_lines(card, text):
+    out = []
     if card.get('type_code') == 'enemy' and 'Flip it over and resolve the text on its other side' in text and card.get('back_link'):
-        return ['쓰러지면 뒤집기']
-    return []
+        out.append('쓰러지면 뒤집기')
+    cross = re.search(r'Forced - If .+? is defeated: Cross (?:his|her|its|their) name off in (.+?)\.', re.sub(r'<[^>]+>', '', text))
+    if card.get('type_code') == 'enemy' and cross:
+        where = cross.group(1)
+        out.append('쓰러지면 알림: 캠페인 기록지' + ('' if 'Campaign Log' in where else ' 「' + where + '」') + '에서 이 이름을 지워요')
+    shield = re.search(r'\[\[(\w[\w ]*?)\]\] enemies cannot be damaged', text)
+    if card.get('type_code') in ('agenda', 'act') and shield and ' ' not in shield.group(1):
+        out.append('적 피해 막기: ' + shield.group(1))
+    casino = re.search(r'Each investigator who is at the same location as a ready \[\[(\w+)\]\] enemy raises their alarm level by (\d)', text)
+    if card.get('type_code') == 'agenda' and casino:
+        out.append('강제 적 시작: 특성 적과 같은 장소 경보 +%s %s' % (casino.group(2), casino.group(1)))
+    killed = re.search(r'After an investigator defeats an? \[\[(\w+)\]\] enemy: Raise that investigator\'s alarm level by (\d)', text)
+    if card.get('type_code') == 'agenda' and killed:
+        out.append('쓰러뜨린 특성 적 경보 +%s %s' % (killed.group(2), killed.group(1)))
+    return out
 
 
 def treachery_action_lines(card, text):
@@ -2027,7 +2044,21 @@ def option_line(text):
         found = pattern.match(plain)
         if found:
             return ('모두: ' if each else '') + '; '.join(build(found))
+    # 12-17 09:34 망령 「할 거 해」: 선택지가 문장 여럿이면 폭로 표로 한 문장씩(판정 + 실패하면 …) — 하나라도 못 읽으면 손으로.
+    if not each:
+        parts = read_sentences(sentences(text.strip()), REVEAL_SENTENCES + OPTION_EXTRA)
+        if parts:
+            return '; '.join(parts)
     return '손으로'
+
+
+OPTION_EXTRA = (
+    (re.compile(r'^Increase the flood level of your current location\.$'), lambda found: ['범람 올리기']),
+    (re.compile(r'^Take (\d) (damage|horror) and THIS gains surge\.$'), lambda found: [TAKE_WORDS[found.group(2)] + ' +' + found.group(1), '조우 카드 뽑기 1']),
+    (re.compile(r'^If you fail,? take (\d) (?:direct )?(damage|horror)(?: and (\d) (?:direct )?(damage|horror))?\.$'),
+     lambda found: ['실패하면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]
+     + (['실패하면 ' + TAKE_WORDS[found.group(4)] + ' +' + found.group(3)] if found.group(3) else [])),
+)
 
 
 # 12-14 망령 「할 수 있는거 전부 다 해」: 폭로가 연 판정의 「실패하면(실패한 만큼) A 또는 B 를 고른다」 — 선택지 둘을 위 표로 읽어
@@ -2058,12 +2089,15 @@ def choice_line(text):
     start = next((index for index, line in enumerate(lines) if CHOICE_START.match(line)), -1)
     options = choice_options(lines[start:]) if start >= 0 else None
     made = [option_line(option) for option in options or []]
-    return ['폭로 고르기: ' + ' | '.join(made)] if any(option != '손으로' for option in made) else []
+    # 12-17 09:34: 다 못 읽어도 선택지가 둘 이상 읽히면 고르기 창은 띄운다(단추는 「손으로」 — 고른 것을 기록에 남긴다).
+    return ['폭로 고르기: ' + ' | '.join(made)] if len(made) >= 2 else []
 
 
 # 12-14: 참조 카드의 기호 토큰 줄에 붙은 실패 효과 — 「If you fail, take 1 horror.」 · 「If you fail, place 1 of your clues on your location.」만.
 TOKEN_FAIL = re.compile(r'^\[(skull|cultist|tablet|elder_thing)\]:? ?(?:-?(?:\d+|X)\.|Reveal another (?:chaos )?token\.) If you fail, (?:take (\d) (damage|horror)|place (\d) of your clues on your location)\.$')
 TOKEN_FAIL_HEAD = '토큰 실패 '
+# 12-17 09:34 경보 수치: 「If you fail, raise your alarm level by n.」(달의 어두운 면 · 한탕과 허탕).
+TOKEN_ALARM = re.compile(r'^\[(skull|cultist|tablet|elder_thing)\]:? ?(?:-?(?:\d+|X)\.|Reveal another (?:chaos )?token\.) If you fail, raise your alarm level by (\d)\.$')
 # 12-16 22:29 망령 「이런류가 꽤 많으니까」: 「실패하면, (이번 능력 테스트를 한 후) 조우 덱과 버린 조우 카드 더미에서 [[구울]] 적을 하나 찾아 그 카드를 뽑습니다(. 조우 덱을 섞습니다)」
 TOKEN_FIND = re.compile(r'^\[(skull|cultist|tablet|elder_thing)\]:? ?(?:-?(?:\d+|X)\.|Reveal another (?:chaos )?token\.) If you fail, (?:after this skill test, )?search the encounter deck and discard pile for an? (.+?) enemy,? and draw it(?:, ignoring its surge keyword)?\.(?: Shuffle the encounter deck\.)?$')
 TRAIT_MARK = re.compile(r'\[\[([^\]]+)\]\]')
@@ -2130,6 +2164,11 @@ def token_fail_lines(card):
             if found:
                 what = TAKE_WORDS[found.group(3)] + ' +' + found.group(2) if found.group(2) else '단서 놓기 ' + found.group(4)
                 out.append(TOKEN_FAIL_HEAD + side + ' ' + found.group(1) + ': ' + what)
+            alarm = TOKEN_ALARM.match(re.sub(r'<[^>]+>', '', line))
+            if alarm:
+                out.append(TOKEN_FAIL_HEAD + side + ' ' + alarm.group(1) + ': 경보 +' + alarm.group(2))
+            if re.match(r'^\[(skull)\]:? ?-X\. X is half your alarm level \(rounded up\)\.$', re.sub(r'<[^>]+>', '', line)):
+                out.append('토큰 X skull: 경보 절반')
     return out
 
 
@@ -2200,7 +2239,7 @@ def merge_text_lines(out):
             added += len(mine)
         elif mine and kept is not None:
             # 찾아 뽑기 줄은 다른 토큰 실패 줄이 이미 있는 참조 카드에도 얹는다(12-16 회합 어려움의 「구울 적을 찾아 뽑기」).
-            finds = [line for line in mine if ': 찾아 뽑기 ' in line and line not in kept]
+            finds = [line for line in mine if (': 찾아 뽑기 ' in line or ': 경보 +' in line or line.startswith('토큰 X ')) and line not in kept]
             kept += finds
             added += len(finds)
     print('글에서 만든 줄', added)

@@ -212,6 +212,15 @@ MKH.auto = (function () {
       ['탑승물에 탔으면 내리기, 아니면 자원 잃기', '탑승물이면 내리기 아니면 자원 -2'],
     ],
     [/^탑승물에서 내리기$/, 'leaveVehicle', () => ({}), ['타 있는 탑승물에서 내리기(카드 효과 — 라운드 제한 없음)', '탑승물에서 내리기']],
+    [/^공격 취소$/, 'cancelAttack', () => ({}), ['방금 받은 적의 공격을 무름', '공격 취소']],
+    [/^폭로 취소$/, 'cancelReveal', () => ({}), ['방금 뽑은 재앙의 폭로를 무름(카드를 버림)', '폭로 취소']],
+    [/^경보 ([+-]\d+)$/, 'alarm', (found) => ({ by: Number(found[1]) }), ['내 경보 수치', '경보 +1']],
+    [
+      /^특성 적과 같은 장소 경보 \+(\d+) (\S+)$/,
+      'alarmNearTrait',
+      (found) => ({ count: Number(found[1]), trait: found[2] }),
+      ['준비된 그 특성 적과 같은 장소의 조사자마다 경보 +n', '특성 적과 같은 장소 경보 +1 Casino'],
+    ],
     [/^가까운 장소에 붙이기$/, 'attachNearest', () => ({}), ['가장 가까운, 같은 카드가 없는 장소에 부착', '가까운 장소에 붙이기']],
     [
       /^급증 조건 (단서 없음|범람 없음|그림자 적 없음|특성 적 없음 (\S+))( 아니면 손으로)?$/,
@@ -629,6 +638,23 @@ MKH.auto = (function () {
     ],
     /* 침수 시나리오 주요사건(20장)의 「숨이 막힌다」: 차례를 완전 범람 장소에서 시작해 차례 동안 덜 범람한 곳에 들어가지 못하면 직접 피해 n. */
     /* 12-17 09:27 망령 「다른 자동화는?」: 쓰러지면 뒤집어 다른 면 글을 하는 적(이단자 · 기억 · 기묘한 그림자 …) — 쓰러뜨리면 모두의 화면에 뒷면 창. */
+    /* 12-17 09:34 망령 「할 거 해」: 피해를 받지 않는 적(요그 소토스의 새끼) · 주요사건 · 목적이 막는 적(「[[Silver Twilight]] 적은 피해를 받지 않는다」),
+       경보 수치(달의 어두운 면 · 카지노 — 조사자마다 seat.alarm), 쓰러지면 알림(기록지에서 이름 지우기). */
+    [/^피해 안 받음$/, 'noDamage', () => ({}), ['이 적은 피해를 받지 않음(카드 효과로만)', '피해 안 받음']],
+    [
+      /^적 피해 막기: (\S+)$/,
+      'shieldEnemies',
+      (found) => ({ who: found[1] }),
+      ['지금 장 동안 그 특성(또는 카드)의 적은 피해 없음', '적 피해 막기: Silver Twilight'],
+    ],
+    [/^쓰러지면 알림: (.+)$/, 'defeatNote', (found) => ({ text: found[1] }), ['쓰러지면 할 일 알림', '쓰러지면 알림: 기록지에서 이름 지우기']],
+    [/^경보 쓰기$/, 'alarmOn', () => ({}), ['조사자마다 경보 수치를 씀', '경보 쓰기']],
+    [
+      /^쓰러뜨린 특성 적 경보 \+(\d+) (\S+)$/,
+      'alarmOnDefeat',
+      (found) => ({ count: Number(found[1]), trait: found[2] }),
+      ['그 특성 적을 쓰러뜨린 조사자 경보 +n', '쓰러뜨린 특성 적 경보 +1 Casino'],
+    ],
     [/^쓰러지면 뒤집기$/, 'flipOnDefeat', () => ({}), ['쓰러지면 뒤집어 다른 면 글대로', '쓰러지면 뒤집기']],
     /* 12-17 08:54 망령 「장소류들은 자동화 할만한거 좀 해봐」: 뽑히면 판에 들어오는 조우 덱 장소(「Revelation - Put into play」) · 범람 한도 ·
        글로 적힌 연결(위아래 · 왼쪽 · 같은 이름끼리 · 같은 특성끼리). 「자산류도」: 첫 손에 있으면 게임 시작에 내는 카드(타로 등). */
@@ -1020,6 +1046,9 @@ MKH.auto = (function () {
     ],
     [/^세팅: 판의 적 모두 버리기$/, 'step', () => ({ op: 'discardAllEnemies' })],
     [/^세팅: 모든 장소 공개$/, 'step', () => ({ op: 'revealAll' })],
+    /* 12-17 09:34 「경보 수치를 쓰는 시나리오」(달의 어두운 면 · 카지노): 탁자에 경보 칸을 켠다. 참조 카드 토큰 X = 경보 절반(올림)은 「토큰 X <토큰>: 경보 절반」. */
+    [/^세팅: 경보 쓰기$/, 'step', () => ({ op: 'alarmOn' })],
+    [/^토큰 X (\S+): 경보 절반$/, 'tokenAlarm', (found) => ({ token: found[1] })],
     /* 12-17 08:19 (기록지 갈림 — 「VIP 살해」에 없으면 보유 카드에서 찾아 출현): 덱 · 따로 둔 곳에 없는 카드를 보유에서 꺼내 그 장소에 적으로. 「대표」 = 대표 조사자의 장소. */
     [/^세팅: 보유에서 적 출현 (\S+) @ (\S+)$/, 'step', (found) => ({ op: 'collectionSpawn', code: found[1], places: found[2].split('|') })],
     /* 12-17 08:19 (인스머스 열쇠 15장): 「따로 둔 열쇠를 이 장소에」 — 색 이름이나 「숨김」(무작위 뒷면 열쇠 — 앞면은 손으로 확인). @ 여기 = 방금 공개한 장소. */
@@ -1084,6 +1113,11 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'noDamage',
+    'shieldEnemies',
+    'defeatNote',
+    'alarmOn',
+    'alarmOnDefeat',
     'flipOnDefeat',
     'vehicleToll',
     'vehicleLaunch',
@@ -1157,6 +1191,11 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    noDamage: '피해 안 받음',
+    shieldEnemies: '적 피해 막기',
+    defeatNote: '쓰러지면 알림',
+    alarmOn: '경보 수치 씀',
+    alarmOnDefeat: '쓰러뜨리면 경보',
     flipOnDefeat: '쓰러지면 뒤집기',
     vehicleToll: '탑승물이 떠날 때 단서',
     vehicleLaunch: '탑승물 발사',
@@ -1428,6 +1467,26 @@ MKH.auto = (function () {
   /* 넘기면 갈림: [{ question, options: [{ label, does }] }] */
   function flipBranches(code) {
     return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
+  }
+
+  function noDamage(code) {
+    return effects('cards', code, 'noDamage').length > 0;
+  }
+
+  function shieldEnemies(code) {
+    return effects('cards', code, 'shieldEnemies').map((line) => line.who);
+  }
+
+  function defeatNotes(code) {
+    return effects('cards', code, 'defeatNote').map((line) => line.text);
+  }
+
+  function alarmOn(code) {
+    return effects('cards', code, 'alarmOn').length > 0;
+  }
+
+  function alarmOnDefeat(code) {
+    return effects('cards', code, 'alarmOnDefeat');
   }
 
   function flipOnDefeat(code) {
@@ -1813,6 +1872,11 @@ MKH.auto = (function () {
 
   /* 시나리오의 세팅 동작들(「세팅: …」 · 「시작 적: …」 · 「알림: …」)을 적힌 차례대로. */
   /* 펴기 전에 묻는 것(기록지를 봐야 하는 갈림): [{ key, text, answers }] */
+  /* 「토큰 X <토큰>: 경보 절반」 — 그 토큰의 X 가 판정하는 조사자 경보의 절반(올림)인 토큰들. */
+  function alarmTokens(referenceCode) {
+    return effects('scen', referenceCode, 'tokenAlarm').map((line) => line.token);
+  }
+
   function questions(referenceCode) {
     return effects('scen', referenceCode, 'ask');
   }
@@ -1909,6 +1973,12 @@ MKH.auto = (function () {
     boardLink,
     vehicleToll,
     flipOnDefeat,
+    noDamage,
+    alarmTokens,
+    shieldEnemies,
+    defeatNotes,
+    alarmOn,
+    alarmOnDefeat,
     vehicleLaunch,
     mineCart,
     oceanToll,

@@ -1476,7 +1476,9 @@ MKH.tableview = (function () {
         : '') +
       `<div class="skills">${skillsHtml(seat, canAct)}</div>` +
       vitalsHtml(seat, canAct) +
-      `<div class="pools">${poolHtml('res', 'resource', 'seatResources', '자원', seat.resources)}${poolHtml('clu', 'clue', 'seatClues', '단서', seat.clues)}</div>` +
+      `<div class="pools">${poolHtml('res', 'resource', 'seatResources', '자원', seat.resources)}${poolHtml('clu', 'clue', 'seatClues', '단서', seat.clues)}` +
+      (table.alarmOn || seat.alarm ? poolHtml('alarm', 'doom', 'seatAlarm', '경보', seat.alarm || 0) : '') +
+      '</div>' +
       `${actionPipsHtml(seat)}${marksHtml(seat)}</div>${permanentsHtml(seat)}</header>`
     );
   }

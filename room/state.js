@@ -1570,6 +1570,9 @@ MKH.tablestate = (function () {
     keyPut: stepKeyPut,
     collectionSpawn: stepCollectionSpawn,
     vehiclePut: stepVehiclePut,
+    alarmOn: (table) => {
+      table.alarmOn = true;
+    },
   };
 
   /* ── 탑승물(12-17 08:54 망령 「탈 것은 배라던가 비슷한 계통이 꽤 있어서」) ──
@@ -2756,9 +2759,23 @@ MKH.tablestate = (function () {
 
   /* 12-10 00:35 망령 「응 계속 해」: 대상을 고르는 일(구문 「적 피해 1」 · 「치유 피해|공포 1」). 고른 대상은 누르는 동안 table.target 에 있다.
      적은 uid, 치유는 「자리:damage」 · 「자리:horror」. */
+  /* 12-17 09:34 피해를 받지 않는 적: 그 적의 「피해 안 받음」, 또는 지금 주요사건 · 목적의 「적 피해 막기: <특성|카드>」. */
+  function enemyImmune(table, enemy) {
+    if (MKH.auto.noDamage(enemy.code)) {
+      return true;
+    }
+    return currentThreadCodes(table).some((code) =>
+      MKH.auto
+        .shieldEnemies(code)
+        .some((who) => who === enemy.code || hasTraitCode(enemy.code, who) || englishName(enemy.code) === who.toLowerCase()),
+    );
+  }
+
   function effectHitEnemy(table, seat, item, effect) {
     const enemy = table.enemies.find((other) => other.uid === table.target);
-    if (enemy) {
+    if (enemy && enemyImmune(table, enemy)) {
+      log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요.');
+    } else if (enemy) {
       enemy.damage += effect.count;
       log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + effect.count + '.');
       defeatIfDead(table, enemy);
@@ -2826,6 +2843,61 @@ MKH.tablestate = (function () {
     for (let left = effect.count; left > 0; left -= 1) {
       drawEncounter(table, seat, true);
     }
+  }
+
+  /* 12-17 09:34 「그 공격을 취소한다」: 가장 최근 적의 공격(table.lastAttack)으로 받은 피해 · 공포를 되돌린다(같은 장소의 공격만 — 카드 글대로 사람이 본다). */
+  function effectCancelAttack(table, seat, item) {
+    const attack = table.lastAttack;
+    const target = attack && table.seats[attack.seat];
+    if (!target) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 무를 공격이 없어요. 피해 · 공포를 손으로 되돌려 주세요.');
+      return;
+    }
+    target.damage = Math.max(0, target.damage - attack.damage);
+    target.horror = Math.max(0, target.horror - attack.horror);
+    delete table.lastAttack;
+    autoLog(
+      table,
+      '「' + nameOf(item.code) + '」 — ' + target.name + '이(가) 받은 공격(피해 ' + attack.damage + ' · 공포 ' + attack.horror + ')을 취소했어요.',
+    );
+  }
+
+  /* 「그 카드의 폭로 효과를 취소한다」: 이 조사자가 가장 최근에 뽑은 재앙을 버린다(위협 영역 · 장소 · 주요사건 옆 · 공개한 줄에서). 폭로로 이미 생긴 일은 되돌리기로. */
+  function effectCancelReveal(table, seat, item) {
+    const shown = shownList(table);
+    const at = shown
+      .map((entry, index) => [entry, index])
+      .reverse()
+      .find(([entry]) => entry.seat === seat.id && (MKH.data.card(entry.code) || {}).type_code === 'treachery');
+    if (!at) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 취소할 재앙이 공개한 줄에 없어요. 카드대로 손으로 해 주세요.');
+      return;
+    }
+    const code = at[0].code;
+    const inThreat = seat.threat.findIndex((other) => other.code === code);
+    if (inThreat >= 0) {
+      seat.threat.splice(inThreat, 1);
+    }
+    table.enc.shown = shown.filter((entry, index) => index !== at[1]);
+    table.enc.discard.push(code);
+    autoLog(table, '「' + nameOf(item.code) + '」 — 「' + nameOf(code) + '」의 폭로를 취소하고 버렸어요(폭로로 이미 생긴 일은 되돌리기 · − + 로).');
+  }
+
+  /* 12-17 09:34 경보 수치(달의 어두운 면 · 카지노): 조사자마다 seat.alarm. */
+  function raiseAlarm(table, seat, by) {
+    seat.alarm = Math.max(0, (seat.alarm || 0) + by);
+    autoLog(table, seat.name + ': 경보 ' + (by > 0 ? '+' : '') + by + ' → ' + seat.alarm + '.');
+  }
+
+  /* 지금 주요사건 · 목적의 「쓰러뜨린 특성 적 경보 +n」: 그 적을 쓰러뜨린 조사자(판정 중이면 판정한 사람, 아니면 차례인 사람). */
+  function alarmOnDefeat(table, enemy) {
+    const killer = table.seats[(table.test && table.test.seat) || table.active];
+    currentThreadCodes(table).forEach((code) =>
+      MKH.auto
+        .alarmOnDefeat(code)
+        .filter((rule) => hasTraitCode(enemy.code, rule.trait))
+        .forEach((rule) => killer && raiseAlarm(table, killer, rule.count)),
+    );
   }
 
   /* 12-17 08:54 결속 카드 찾기: 따로 둔 카드(앉을 때 결속 카드를 둔 곳)에서 그 번호를 손으로 n장 · 덱에 m장(섞기). 모자라면 알림. */
@@ -3023,6 +3095,13 @@ MKH.tablestate = (function () {
     discardSelf: effectDiscardSelf,
     drawEncounter: effectDrawEncounter,
     bondedFetch: effectBondedFetch,
+    cancelAttack: effectCancelAttack,
+    cancelReveal: effectCancelReveal,
+    alarm: (table, seat, item, effect) => seat && raiseAlarm(table, seat, effect.by),
+    alarmNearTrait: (table, seat, item, effect) =>
+      standingSeats(table)
+        .filter((other) => table.enemies.some((enemy) => !enemy.exhausted && enemy.at === other.at && hasTraitCode(enemy.code, effect.trait)))
+        .forEach((other) => raiseAlarm(table, other, effect.count)),
     surgeNoRiders: (table, seat, item) => {
       const riding = (table.vehicles || []).some((vehicle) => vehicle.riders.length);
       if (!riding && seat) {
@@ -5197,6 +5276,8 @@ MKH.tablestate = (function () {
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
     (card.victory ? table.victory : table.enc.discard).push(enemy.code);
     log(table, '「' + card.name + '」을(를) 쓰러뜨렸어요.' + (card.victory ? ' 승점 ' + card.victory + '.' : ''));
+    MKH.auto.defeatNotes(enemy.code).forEach((text) => log(table, '알림 — 「' + card.name + '」: ' + text));
+    alarmOnDefeat(table, enemy);
     /* 12-17 09:27 「쓰러지면 뒤집기」: 다른 면(back_link)의 글을 모두에게 창으로 보여 준다 — 그 글의 일은 사람이. */
     if (card.back_link && MKH.auto.flipOnDefeat(enemy.code)) {
       table.backShow = { code: card.back_link, from: enemy.code, stamp: Date.now() + ':' + Math.random().toString(36).slice(2, 6) };
@@ -5995,6 +6076,10 @@ MKH.tablestate = (function () {
       return { value: FIXED_TOKEN_VALUES[token] };
     }
     const known = knownModifier(table, token);
+    if (known === null && MKH.auto.alarmTokens(table.ref).includes(token)) {
+      const seat = table.seats[table.test ? table.test.seat : table.active] || {};
+      return { value: -Math.ceil((seat.alarm || 0) / 2) };
+    }
     if (known !== undefined) {
       return known === null ? { value: 0, unknown: true } : { value: known };
     }
@@ -6188,6 +6273,8 @@ MKH.tablestate = (function () {
       if (!place.clues && autoOn(table)) {
         runForced(table, seat, { code: place.code, place: place.uid }, '마지막 단서');
       }
+    } else if (outcome === 'hit' && enemy && enemyImmune(table, enemy)) {
+      log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요(카드 효과로 줄 때는 적 창의 − + 로).');
     } else if (outcome === 'hit' && enemy) {
       enemy.damage += amount;
       noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + amount + '.');
@@ -6312,6 +6399,8 @@ MKH.tablestate = (function () {
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
     seat.damage += card.enemy_damage || 0;
     seat.horror += card.enemy_horror || 0;
+    /* 12-17 09:34 「공격을 취소한다」 사건(포위 · 몸으로 막기 …)이 무르도록 가장 최근 공격을 적어 둔다. */
+    table.lastAttack = { seat: seat.id, enemy: enemy.uid, damage: card.enemy_damage || 0, horror: card.enemy_horror || 0, logN: table.logN || 0 };
     log(
       table,
       '「' + card.name + '」이(가) ' + seat.name + '을(를) 공격: 피해 ' + (card.enemy_damage || 0) + ' · 공포 ' + (card.enemy_horror || 0) + '.',
@@ -6628,6 +6717,7 @@ MKH.tablestate = (function () {
   }
 
   return {
+    raiseAlarm,
     forceLeave,
     launchVehicle,
     launchTargets,
