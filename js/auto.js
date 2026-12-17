@@ -538,8 +538,6 @@ MKH.auto = (function () {
     [
       /^능력치 고른 것( 기본)?(?: 향상 (\d+))?: ([+-]?\d+)(?: 나머지 ([+-]\d+))?$/,
       'choiceStat',
-      'startAttach',
-      'attachedPlay',
       (found) => ({
         base: Boolean(found[1]),
         upgrade: found[2] ? Number(found[2]) - 1 : -1,
