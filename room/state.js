@@ -2864,21 +2864,30 @@ MKH.tablestate = (function () {
 
   /* 「그 카드의 폭로 효과를 취소한다」: 이 조사자가 가장 최근에 뽑은 재앙을 버린다(위협 영역 · 장소 · 주요사건 옆 · 공개한 줄에서). 폭로로 이미 생긴 일은 되돌리기로. */
   function effectCancelReveal(table, seat, item) {
-    const shown = shownList(table);
-    const at = shown
-      .map((entry, index) => [entry, index])
-      .reverse()
-      .find(([entry]) => entry.seat === seat.id && (MKH.data.card(entry.code) || {}).type_code === 'treachery');
-    if (!at) {
-      log(table, '알림 — 「' + nameOf(item.code) + '」: 취소할 재앙이 공개한 줄에 없어요. 카드대로 손으로 해 주세요.');
+    const last = table.lastReveal;
+    if (!last || last.seat !== seat.id) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 취소할 재앙을 찾지 못했어요. 카드대로 손으로 해 주세요.');
       return;
     }
-    const code = at[0].code;
-    const inThreat = seat.threat.findIndex((other) => other.code === code);
-    if (inThreat >= 0) {
-      seat.threat.splice(inThreat, 1);
+    delete table.lastReveal;
+    const code = last.code;
+    const shown = shownList(table);
+    const shownAt = shown.map((entry) => entry.code).lastIndexOf(code);
+    const threatAt = seat.threat.map((other) => other.code).lastIndexOf(code);
+    const place = table.places.find((other) => (other.attach || []).some((entry) => (entry.code || entry) === code));
+    const side = (table.agendaSide || []).find((entry) => entry.code === code);
+    if (shownAt >= 0) {
+      table.enc.shown = shown.filter((entry, index) => index !== shownAt);
+    } else if (threatAt >= 0) {
+      seat.threat.splice(threatAt, 1);
+    } else if (place) {
+      place.attach = place.attach.filter((entry) => (entry.code || entry) !== code);
+    } else if (side) {
+      table.agendaSide = table.agendaSide.filter((entry) => entry !== side);
+    } else {
+      log(table, '알림 — 「' + nameOf(code) + '」이(가) 판에 없어요. 폭로로 생긴 일만 손으로 되돌려 주세요.');
+      return;
     }
-    table.enc.shown = shown.filter((entry, index) => index !== at[1]);
     table.enc.discard.push(code);
     autoLog(table, '「' + nameOf(item.code) + '」 — 「' + nameOf(code) + '」의 폭로를 취소하고 버렸어요(폭로로 이미 생긴 일은 되돌리기 · − + 로).');
   }
@@ -3980,6 +3989,9 @@ MKH.tablestate = (function () {
         '」' +
         (card.type_code === 'location' ? ' — 장소예요. 따로 둔 카드에서 판에 놓아 주세요.' : ''),
     );
+    if (card.type_code === 'treachery' && seat) {
+      table.lastReveal = { seat: seat.id, code };
+    }
     if ((card.type_code === 'treachery' || secret) && autoOn(table)) {
       revealShown(table, shownList(table).length - 1);
     }
