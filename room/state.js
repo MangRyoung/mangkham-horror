@@ -2943,6 +2943,68 @@ MKH.tablestate = (function () {
     autoLog(table, '「' + nameOf(item.code) + '」 — 「' + nameOf(code) + '」의 폭로를 취소하고 버렸어요(폭로로 이미 생긴 일은 되돌리기 · − + 로).');
   }
 
+  /* ── 이야기 카드(12-17 11:43 망령 「해」) ──
+     뒷면 이야기 창의 「뒷면 글대로 처리」: 이야기 카드 줄(「이야기: …」)의 일을 앞면 카드에 한다 — ctx = { story: 이야기 카드, place: 장소 uid(장소 뒷면), front: 앞면 카드 }.
+     「주요목적 넘길 수 있음」은 고르는 일이라 창의 단추로만(여기서는 하지 않는다). */
+  const STORY_STEPS = [
+    [/^모두 옮기기 (.+)$/, storyMoveAll],
+    [/^붙은 카드 버리기$/, storyDiscardAttached],
+    [/^승점 더미로$/, storyToVictory],
+  ];
+
+  function storyResolve(table, ctx) {
+    MKH.auto.storySteps(ctx.story).forEach((step) => {
+      const hit = STORY_STEPS.map(([pattern, run]) => [step.match(pattern), run]).find(([found]) => found);
+      if (hit) {
+        hit[1](table, ctx, hit[0]);
+      }
+    });
+    autoLog(table, '「' + nameOf(ctx.story) + '」 — 뒷면 글대로 처리했어요.');
+  }
+
+  function storyMoveAll(table, ctx, found) {
+    const target = table.places.find((place) => place.code === found[1] || sameLocation(place.code, found[1]));
+    if (!target || !ctx.place) {
+      log(table, '알림 — 「' + nameOf(found[1]) + '」이(가) 판에 없어요. 조사자 · 적을 손으로 옮겨 주세요.');
+      return;
+    }
+    const here = (item) => item.at === ctx.place;
+    seatList(table)
+      .filter(here)
+      .forEach((seat) => (seat.at = target.uid));
+    table.enemies.filter(here).forEach((enemy) => (enemy.at = target.uid));
+  }
+
+  function storyDiscardAttached(table, ctx) {
+    const place = placeOf(table, ctx.place);
+    while (place && (place.attach || []).length) {
+      moveAttached(table, place, 0, 'discard');
+    }
+  }
+
+  /* 앞면 카드를 승점 더미로: 장소면 판에서 빼고(남은 조사자 · 적은 자리를 비움), 버린 더미 · 따로 둔 곳 · 위협 영역에 있으면 거기서. */
+  function storyToVictory(table, ctx) {
+    const place = placeOf(table, ctx.place);
+    if (place) {
+      table.places = table.places.filter((other) => other !== place);
+      seatList(table)
+        .filter((seat) => seat.at === place.uid)
+        .forEach((seat) => (seat.at = ''));
+      table.enemies.filter((enemy) => enemy.at === place.uid).forEach((enemy) => (enemy.at = ''));
+    } else {
+      [table.enc.discard, table.aside].concat(seatList(table).map((seat) => seat.discard)).forEach((pile) => {
+        const at = pile.indexOf(ctx.front);
+        if (at >= 0) {
+          pile.splice(at, 1);
+        }
+      });
+      seatList(table).forEach((seat) => (seat.threat = seat.threat.filter((item) => item.code !== ctx.front)));
+    }
+    if (!table.victory.includes(ctx.front)) {
+      table.victory.push(ctx.front);
+    }
+  }
+
   /* ── 적-장소(12-17 11:30 망령 「응」 — 헴록 저택 13장) ──
      규칙(헴록 골짜기 캠페인 규칙서): 적-장소는 적이면서 장소이고, 그 적은 그 장소에 있다. 조사 · 전투 · 회피가 다 되고, 뒤집혀도 조사자 · 적 · 붙은 카드 · 토큰은 그대로.
      쓰러뜨리면 승점 더미로 가고 빈 자리가 남는다 — 그 위층 장소들이 한 층씩 내려오고, 있던 조사자 · 적은 내려온 장소로(위가 비었으면 이웃 장소를 사람이 고른다).
@@ -7325,6 +7387,7 @@ MKH.tablestate = (function () {
     enemyFaceOf,
     bodyOf,
     flipToEnemy,
+    storyResolve,
     flipToLocation,
     toggleReveal,
     removePlace,

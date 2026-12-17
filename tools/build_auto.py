@@ -1650,6 +1650,7 @@ def lines_from_text(card):
     out += asset_extra_lines(card, text)
     out += treachery_action_lines(card, text)
     out += flip_defeat_lines(card, text)
+    out += story_lines(card, text)
     out += keyword_lines(card, text)
     out += enemy_spawn_lines(card, text)
     out += spawn_by_hand(card, text, out)
@@ -1694,7 +1695,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('쓰러지면 뒤집기',), ('쓰러지면 알림: ',), ('적 피해 막기: ',), ('쓰러뜨린 특성 적 경보',), ('토큰 X ',), ('광차',), ('바다 이동 행동',), ('판 연결: ',), ('신화 조우 없음',), ('판에 들어옴',), ('범람 최대 ',), ('시작 손에 있으면 내기',), ('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('이야기: ',), ('쓰러지면 뒤집기',), ('쓰러지면 알림: ',), ('적 피해 막기: ',), ('쓰러뜨린 특성 적 경보',), ('토큰 X ',), ('광차',), ('바다 이동 행동',), ('판 연결: ',), ('신화 조우 없음',), ('판에 들어옴',), ('범람 최대 ',), ('시작 손에 있으면 내기',), ('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -1861,6 +1862,32 @@ def flip_defeat_lines(card, text):
     if card.get('type_code') == 'agenda' and killed:
         out.append('쓰러뜨린 특성 적 경보 +%s %s' % (killed.group(2), killed.group(1)))
     return out
+
+
+# 12-17 11:43 망령 「해」(이야기 카드): 뒷면 이야기 글 가운데 꼴이 정해진 문장 → 「이야기: <일>; <일>」. 뒷면 창의 단추가 앞면 카드(장소 · 적 · 재앙)에 한다.
+STORY_SENTENCES = (
+    (re.compile(r'^Add this (?:story )?card to the victory display\.$'), lambda card, found: '승점 더미로'),
+    (re.compile(r'^Discard each card attached to this location\.$'), lambda card, found: '붙은 카드 버리기'),
+    (re.compile(r'^The investigators may advance the current act or continue playing\.$'), lambda card, found: '주요목적 넘길 수 있음'),
+    (
+        re.compile(r'^Move each investigator and enemy at this location to (.+?)\.$'),
+        lambda card, found: ('모두 옮기기 ' + pack_code_of(card, ('location',), found.group(1))) if pack_code_of(card, ('location',), found.group(1)) else None,
+    ),
+)
+
+
+def story_lines(card, text):
+    if card.get('type_code') != 'story':
+        return []
+    bare = re.sub(r'<blockquote>.*?</blockquote>', '', text, flags=re.S)
+    steps = []
+    for sentence in re.split(r'(?<=[.!])\s+|\n', re.sub(r'<[^>]+>', '', bare)):
+        for pattern, make in STORY_SENTENCES:
+            found = pattern.match(sentence.strip())
+            step = found and make(card, found)
+            if step and step not in steps:
+                steps.append(step)
+    return ['이야기: ' + '; '.join(steps)] if steps else []
 
 
 def treachery_action_lines(card, text):

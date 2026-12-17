@@ -731,6 +731,13 @@ MKH.auto = (function () {
       (found) => ({ icons: found[1].split(' ').map((word) => SKILL_KEYS[word] || 'wild') }),
       ['남의 판정에 올렸을 때 더 붙는 아이콘', '남의 판정 아이콘: 의지 와일드'],
     ],
+    /* 12-17 11:43 망령 「해」(이야기 카드): 뒷면 이야기 글의 꼴이 정해진 일 — 승점 더미로 · 붙은 카드 버리기 · 모두 옮기기 <장소> · 주요목적 넘길 수 있음(고르는 일이라 단추만). */
+    [
+      /^이야기: (.+)$/,
+      'story',
+      (found) => ({ steps: found[1].split('; ') }),
+      ['뒷면 이야기의 일(뒷면 창 단추가 앞면 카드에 한다)', '이야기: 승점 더미로'],
+    ],
     /* 12-17 11:30 망령 「응」(적-장소 — 헴록 저택): 장소가 적-장소 면으로 뒤집힐 때 그 장소(· 이어진 장소)의 조사자마다 하는 일. 일이 알림뿐이면 한 번만. */
     [
       /^뒤집히면( 이어진 곳까지)?( 단서 있으면)?: (.+)$/,
@@ -1211,6 +1218,7 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'story',
     'commitRule',
     'iconRule',
     'onFlipEnemy',
@@ -1293,6 +1301,7 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    story: '이야기 카드의 일',
     commitRule: '올리기 조건',
     iconRule: '조건 아이콘',
     onFlipEnemy: '적-장소로 뒤집히면',
@@ -1573,6 +1582,10 @@ MKH.auto = (function () {
   /* 넘기면 갈림: [{ question, options: [{ label, does }] }] */
   function flipBranches(code) {
     return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
+  }
+
+  function storySteps(code) {
+    return effects('cards', code, 'story').flatMap((line) => line.steps);
   }
 
   function commitRules(code) {
@@ -2100,6 +2113,7 @@ MKH.auto = (function () {
     enemyFlipLines,
     iconRules,
     commitRules,
+    storySteps,
     alarmTokens,
     shieldEnemies,
     defeatNotes,

@@ -970,6 +970,7 @@ MKH.table = (function () {
           ]),
         )
         .concat(enemyLocationOffer(place))
+        .concat(placeStory(place) && !MKH.auto.veiled(place.code) ? [['placeStoryRead', '뒷면 이야기 읽기 · 처리']] : [])
         .concat([
           ['placeMoveFree', '행동 없이 이동 (카드 효과)'],
           ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
@@ -2170,6 +2171,37 @@ MKH.table = (function () {
   /* 12-17 09:27 쓰러지면 뒤집는 적: 다른 면 카드 창을 모두에게 한 번(이 브라우저에 본 것을 적어 둔다). */
   const BACK_SEEN_KEY = 'mkh.room.backSeen';
 
+  /* 12-17 11:43 망령 「해」(이야기 카드): 뒷면 창에 그 이야기 카드 줄의 일을 하는 단추 — 「뒷면 글대로 처리」 + 고르는 「주요목적 넘기기」. ctx 는 ui.story 에. */
+  const STORY_WORDS = { '승점 더미로': '승점 더미로', '붙은 카드 버리기': '붙은 카드 버리기', '모두 옮기기': '모두 옮기기' };
+
+  function storyButtons(ctx) {
+    const steps = MKH.auto.storySteps(ctx.story);
+    ui.story = ctx;
+    const doing = steps.filter((step) => step !== '주요목적 넘길 수 있음').map((step) => STORY_WORDS[step.split(' ').slice(0, 2).join(' ')] || step);
+    return (doing.length ? [['storyDo', '뒷면 글대로 처리 — ' + doing.join(' · '), { primary: true }]] : []).concat(
+      steps.includes('주요목적 넘길 수 있음') ? [['advance', '주요목적 넘기기 (넘기기로 했다면)', { id: 'act' }]] : [],
+    );
+  }
+
+  /* 장소 카드의 뒷면이 이야기 카드면 그 번호(장막이 아닌 것 — 장막은 「장막 걷기」로). */
+  function placeStory(place) {
+    const back = cardOf(place.code).back_link;
+    return back && cardOf(back).type_code === 'story' ? back : '';
+  }
+
+  function openPlaceStory(uid) {
+    const place = rules().placeOf(table(), uid);
+    const story = placeStory(place);
+    openDialog('sheet', {
+      title: '「' + cardOf(place.code).name + '」 뒷면 — 「' + cardOf(story).name + '」',
+      code: place.code,
+      textSide: 'back',
+      artBack: true,
+      note: '뒷면 글대로 해 주세요. 단추는 꼴이 정해진 일만 해요.',
+      secondary: storyButtons({ story, place: uid, front: place.code }).concat([['zoomBack', '뒷면 크게 보기', { id: place.code }]]),
+    });
+  }
+
   function offerBackShow(current) {
     const shown = current.backShow;
     if (!shown || dialogs().isOpen() || localStorage.getItem(BACK_SEEN_KEY) === shown.stamp) {
@@ -2180,8 +2212,8 @@ MKH.table = (function () {
       title: '「' + cardOf(shown.from).name + '」을(를) 쓰러뜨렸어요 — 다른 면 「' + cardOf(shown.code).name + '」',
       code: shown.code,
       art: `<div class="tcard" data-code="${MKH.text.escape(shown.code)}">${MKH.locmap.sprite(shown.from, { back: true, big: true })}</div>`,
-      note: '다른 면의 글대로 해 주세요. 탁자는 이 글을 대신 하지 않아요.',
-      secondary: [['zoom', '크게 보기', { id: shown.code }]],
+      note: '다른 면의 글대로 해 주세요. 단추는 꼴이 정해진 일만 해요.',
+      secondary: storyButtons({ story: shown.code, front: shown.from }).concat([['zoom', '크게 보기', { id: shown.code }]]),
     });
     return true;
   }
@@ -3399,9 +3431,16 @@ MKH.table = (function () {
           textSide: 'back',
           artBack: true,
           note: '뒷면 글대로 해 주세요(신의 징표 같은 표시는 참조 카드의 자원 칸 · 장소 표시 토큰으로).',
-          secondary: [['zoomBack', '뒷면 크게 보기', { id: place.code }]],
+          secondary: storyButtons({ story: placeStory(place), place: uid, front: place.code }).concat([
+            ['zoomBack', '뒷면 크게 보기', { id: place.code }],
+          ]),
         });
       }
+    },
+    placeStoryRead: () => openPlaceStory(ui.focus.uid),
+    storyDo: () => {
+      change((next) => rules().storyResolve(next, ui.story));
+      dialogs().close();
     },
     placeEnemyFlip: () => {
       change((next) => rules().flipToEnemy(next, focusPlace(next)));
