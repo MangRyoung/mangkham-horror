@@ -2145,6 +2145,7 @@ MKH.table = (function () {
     openDialog('sheet', {
       title: '「' + cardOf(shown.from).name + '」을(를) 쓰러뜨렸어요 — 다른 면 「' + cardOf(shown.code).name + '」',
       code: shown.code,
+      art: `<div class="tcard" data-code="${MKH.text.escape(shown.code)}">${MKH.locmap.sprite(shown.from, { back: true, big: true })}</div>`,
       note: '다른 면의 글대로 해 주세요. 탁자는 이 글을 대신 하지 않아요.',
       secondary: [['zoom', '크게 보기', { id: shown.code }]],
     });
