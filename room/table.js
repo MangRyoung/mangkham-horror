@@ -334,6 +334,7 @@ MKH.table = (function () {
     }
     const line = made || quietLine(before, after);
     rules().enemiesEntered(before, after);
+    rules().engagedForced(before, after);
     rules().checkDefeats(after);
     rules().checkObjective(after);
     rules().trackUndo(before, after);
@@ -1733,10 +1734,29 @@ MKH.table = (function () {
               ]
             : [],
         )
-        .concat(rule.flip ? [['vehicleFlip', rule.locked ? '시동 끄기 (행동 1 · 운전자)' : '시동 켜기 (행동 1 · 운전자)', { primary: true }]] : []),
+        .concat(rule.flip ? [['vehicleFlip', rule.locked ? '시동 끄기 (행동 1 · 운전자)' : '시동 켜기 (행동 1 · 운전자)', { primary: true }]] : [])
+        .concat(
+          MKH.auto.vehicleLaunch(vehicle.code)
+            ? [
+                [
+                  'vehicleLaunch',
+                  '발사! — 단서 ' + MKH.auto.vehicleLaunch(vehicle.code).per * current.order.length + ' (모두 모아서) · 신속',
+                  { primary: true },
+                ],
+              ]
+            : [],
+        )
+        .concat(
+          MKH.auto.mineCart(vehicle.code)
+            ? [['vehicleCartStep', '광차 한 칸 (바라보는 쪽: ' + (vehicle.facing || '오른쪽') + ')', { primary: true }]].concat(
+                ['위', '아래', '왼쪽', '오른쪽'].map((facing) => ['vehicleFacing', '→ ' + facing, { id: facing }]),
+              )
+            : [],
+        ),
       secondary: vehicle.riders
         .filter((id) => id !== vehicle.driver)
         .map((id) => ['vehicleDriver', MKH.text.josa(current.seats[id].name + '을(를) 운전자로'), { id }])
+        .concat(riding ? [['vehicleForceLeave', '카드 효과로 내리기 (밀항자 · 끌려 들어가다 — 이번 라운드 다시 못 탐)']] : [])
         .concat([
           ['vehicleMoveFree', '손으로 옮기기 (카드 효과)'],
           ['vehicleRemove', '판에서 치우기'],
@@ -3287,6 +3307,26 @@ MKH.table = (function () {
     vehicleDriver: (data) => change((next) => rules().setDriver(next, ui.focus.vehicle, data.id)),
     vehicleFlip: () => changeActor((seat, next) => rules().flipVehicle(next, seat, ui.focus.vehicle)),
     vehicleMove: () => pickVehiclePlace(false),
+    vehicleLaunch: () => {
+      const uid = ui.focus.vehicle;
+      const vehicle = rules().vehicleByUid(table(), uid);
+      pickPlace(
+        '로켓선이 갈 장소를 판에서 눌러 주세요.',
+        (next, placeUid) => rules().launchVehicle(next, actor(next) || {}, uid, placeUid),
+        rules()
+          .launchTargets(table(), vehicle)
+          .map((place) => place.uid),
+      );
+    },
+    vehicleCartStep: () => change((next) => rules().stepMineCart(next, ui.focus.vehicle)),
+    vehicleFacing: (data) => change((next) => rules().setFacing(next, ui.focus.vehicle, data.id)),
+    vehicleForceLeave: () =>
+      changeActor((seat, next) => {
+        const ride = rules().vehicleOf(next, seat);
+        if (ride) {
+          rules().forceLeave(next, seat, ride);
+        }
+      }),
     vehicleMoveFree: () => pickVehiclePlace(true),
     vehicleRemove: () => {
       change((next) => rules().removeVehicle(next, ui.focus.vehicle));
@@ -3571,6 +3611,9 @@ MKH.table = (function () {
   };
   /* 창을 닫지 않고 같은 대상의 창을 다시 여는 동작(수치를 연달아 누르는 것). */
   const REOPEN = [
+    'vehicleCartStep',
+    'vehicleFacing',
+    'vehicleForceLeave',
     'vehicleBoard',
     'vehicleLeave',
     'vehicleDriver',

@@ -204,6 +204,13 @@ MKH.auto = (function () {
       (found) => ({ code: found[1], hand: Number(found[2]), deck: Number(found[3]) || 0 }),
       ['결속 카드를 손 · 덱으로', '결속에서 05314 손 1 덱 2'],
     ],
+    [/^탑승물 아무도 없으면 급증$/, 'surgeNoRiders', () => ({}), ['탄 조사자가 없으면 급증', '탑승물 아무도 없으면 급증']],
+    [
+      /^탑승물이면 내리기 아니면 자원 -(\d+)$/,
+      'leaveOrLose',
+      (found) => ({ count: Number(found[1]) }),
+      ['탑승물에 탔으면 내리기, 아니면 자원 잃기', '탑승물이면 내리기 아니면 자원 -2'],
+    ],
     [/^탑승물에서 내리기$/, 'leaveVehicle', () => ({}), ['타 있는 탑승물에서 내리기(카드 효과 — 라운드 제한 없음)', '탑승물에서 내리기']],
     [/^가까운 장소에 붙이기$/, 'attachNearest', () => ({}), ['가장 가까운, 같은 카드가 없는 장소에 부착', '가까운 장소에 붙이기']],
     [
@@ -595,7 +602,7 @@ MKH.auto = (function () {
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
        때는 차례 끝(그 카드를 가진 조사자) · 라운드 끝(정비 단계를 마칠 때) · 조사 성공 뒤(부착된 장소를 조사에 성공했을 때). */
     [
-      /^강제 (차례 끝 여기|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|마지막 단서|들어올 때|조사 시작|조사 끝|적 시작|적 끝): (.+)$/,
+      /^강제 (차례 끝 여기|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|마지막 단서|들어올 때|교전하면|조사 시작|조사 끝|적 시작|적 끝): (.+)$/,
       'forced',
       (found) => ({ when: found[1], effects: parseEffects(found[2]) }),
       ['강제 효과(차례 끝 · 라운드 끝 · 부착된 장소 조사 성공 뒤)', '강제 차례 끝: 판정 의지 3; 성공하면 이 카드 버리기'],
@@ -650,6 +657,36 @@ MKH.auto = (function () {
       }),
       ['[행동] 탑승물을 이어진 장소로', '탑승물 이동: Road 운전자 조우 카드 먼저 라운드에 한 번'],
     ],
+    /* 12-17 09:10 망령 「자동화 할거 해둬」(탑승물 남은 것):
+       「탑승물 떠날 때: 단서 n 사람마다; 모자라면 <피해|공포> m 나눠 | 판정 | <세팅 일>」(고속 추격전 도로 — 게임에 한 번 탑승물마다),
+       「탑승물 발사: <특성> 단서 n 인원」(로켓선 — 모두 단서를 내고 그 특성 장소로, 토큰이 기호면 모두 내리고 뒷면 적으로),
+       「광차」(적 단계 끝 바라보는 쪽으로 한 칸 — 레일에서 벗어나면 알림), 「바다 이동 행동 2」(탑승물 없이 해양 ↔ 해양), 「교전 중 탑승 막기」. */
+    [
+      /^탑승물 떠날 때: 단서 (\d+) 사람마다; 모자라면 (?:(피해|공포) (\d+) 나눠|(판정)|(.+))$/,
+      'vehicleToll',
+      (found) => ({
+        per: Number(found[1]),
+        take: found[2] ? TAKE_KEYS[found[2]] : '',
+        amount: Number(found[3]) || 0,
+        test: Boolean(found[4]),
+        does: found[5] || '',
+      }),
+      ['탑승물이 이 장소를 떠날 때 단서 내기', '탑승물 떠날 때: 단서 2 사람마다; 모자라면 공포 2 나눠'],
+    ],
+    [
+      /^탑승물 발사: (\S+) 단서 (\d+) 인원$/,
+      'vehicleLaunch',
+      (found) => ({ trait: found[1], per: Number(found[2]) }),
+      ['[신속] 모두 단서를 내고 그 특성 장소로 발사', '탑승물 발사: Cosmos 단서 1 인원'],
+    ],
+    [/^광차$/, 'mineCart', () => ({}), ['적 단계 끝에 바라보는 쪽으로 한 칸', '광차']],
+    [
+      /^바다 이동 행동 (\d+)$/,
+      'oceanToll',
+      (found) => ({ actions: Number(found[1]) }),
+      ['탑승물 없이 해양 ↔ 해양 이동에 행동 더', '바다 이동 행동 2'],
+    ],
+    [/^교전 중 탑승 막기$/, 'noBoardEngaged', () => ({}), ['이 적과 교전한 조사자는 탑승물에 못 탐', '교전 중 탑승 막기']],
     [/^탑승물 시동$/, 'vehicleFlip', () => ({}), ['[행동] 운전자가 시동을 켜고 끔(뒤집기)', '탑승물 시동']],
     [/^탑승물 잠김$/, 'vehicleLocked', () => ({}), ['달리는 동안 타고 내리지 못함', '탑승물 잠김']],
     [/^탑승물 안 범람 없음$/, 'vehicleDry', () => ({}), ['탄 동안 범람하지 않은 곳으로 침', '탑승물 안 범람 없음']],
@@ -1045,6 +1082,11 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'vehicleToll',
+    'vehicleLaunch',
+    'mineCart',
+    'oceanToll',
+    'noBoardEngaged',
     'boardLink',
     'noMythosDraw',
     'enterBoard',
@@ -1112,6 +1154,11 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    vehicleToll: '탑승물이 떠날 때 단서',
+    vehicleLaunch: '탑승물 발사',
+    mineCart: '광차',
+    oceanToll: '바다 이동 행동',
+    noBoardEngaged: '교전 중 탑승 막기',
     boardLink: '판 전체 연결',
     noMythosDraw: '신화 단계 조우 카드 없음',
     enterBoard: '뽑히면 판에 들어옴',
@@ -1377,6 +1424,27 @@ MKH.auto = (function () {
   /* 넘기면 갈림: [{ question, options: [{ label, does }] }] */
   function flipBranches(code) {
     return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
+  }
+
+  function vehicleToll(code) {
+    return effects('cards', code, 'vehicleToll')[0] || null;
+  }
+
+  function vehicleLaunch(code) {
+    return effects('cards', code, 'vehicleLaunch')[0] || null;
+  }
+
+  function mineCart(code) {
+    return effects('cards', code, 'mineCart').length > 0;
+  }
+
+  function oceanToll(code) {
+    const line = effects('cards', code, 'oceanToll')[0];
+    return line ? line.actions : 0;
+  }
+
+  function noBoardEngaged(code) {
+    return effects('cards', code, 'noBoardEngaged').length > 0;
   }
 
   function boardLink(code) {
@@ -1831,6 +1899,11 @@ MKH.auto = (function () {
     vehicle,
     enterBoard,
     boardLink,
+    vehicleToll,
+    vehicleLaunch,
+    mineCart,
+    oceanToll,
+    noBoardEngaged,
     noMythosDraw,
     floodCap,
     linkRules,

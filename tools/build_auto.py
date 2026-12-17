@@ -1689,7 +1689,7 @@ def lines_from_text(card):
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('판 연결: ',), ('신화 조우 없음',), ('판에 들어옴',), ('범람 최대 ',), ('시작 손에 있으면 내기',), ('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('광차',), ('바다 이동 행동',), ('판 연결: ',), ('신화 조우 없음',), ('판에 들어옴',), ('범람 최대 ',), ('시작 손에 있으면 내기',), ('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -1807,6 +1807,17 @@ def place_forced_lines(card, text):
         if bare == 'THIS is connected to the locations to the left and right of it.':
             out.append('연결: 좌우')
         tag = re.match(r'^(?:.*\. )?(Shelter|Road) (\d+)\.$', bare)
+        toll = re.match(r'^Forced - When a vehicle leaves this location: Investigators at this location, as a group, must spend (\d) clues? for each investigator in that vehicle\. (.+)$', bare)
+        if toll:
+            rest = toll.group(2)
+            hurt = re.match(r'^For each clue they could not spend, an investigator in that vehicle takes (\d) (damage|horror)\.', rest)
+            dig = re.search(r'discard cards from the top of the encounter deck until a \[\[Vehicle\]\] enemy is discarded and spawn that enemy at THIS', rest)
+            if hurt:
+                out.append('탑승물 떠날 때: 단서 %s 사람마다; 모자라면 %s %s 나눠' % (toll.group(1), TAKE_WORDS[hurt.group(2)], hurt.group(1)))
+            elif dig:
+                out.append('탑승물 떠날 때: 단서 %s 사람마다; 모자라면 조우 덱 버려 적 찾기 Vehicle 1 @ %s' % (toll.group(1), card['code']))
+            elif 'tests [willpower] (X) or [agility] (X)' in rest:
+                out.append('탑승물 떠날 때: 단서 %s 사람마다; 모자라면 판정' % toll.group(1))
         if tag:
             out.append('표시: ' + {'Shelter': '대피소', 'Road': '길'}[tag.group(1)] + ' ' + tag.group(2))
             if tag.group(1) == 'Road':
@@ -1876,6 +1887,10 @@ def vehicle_lines(card, text):
             out.append(
                 '탑승물 이동: ' + (move.group(2) or '아무') + (' 운전자' if 'driver' in line else '') + (' 조우 카드 먼저' if move.group(1) else '') + (' 라운드에 한 번' if move.group(3) else '')
             )
+        if re.search(r'Spend 1 \[per_investigator\] clues, as a group: Blast off! Move THIS to a \[\[(\w+)\]\] location', line):
+            out.append('탑승물 발사: ' + re.search(r'to a \[\[(\w+)\]\] location', line).group(1) + ' 단서 1 인원')
+        if re.search(r'Forced - At the end of the enemy phase: Move THIS once\.', line):
+            out.append('광차')
         if 'Flip this vehicle over' in line:
             out.append('탑승물 시동')
         if 'Investigators cannot enter or leave it' in line:
@@ -1917,6 +1932,9 @@ def thread_forced_lines(card, text):
         out.append('판 연결: 같은 줄')
     if 'Each location is connected to each location adjacent to it' in text:
         out.append('판 연결: 이웃 칸')
+    ocean = re.search(r'As an additional cost for you to move from one \[\[Ocean\]\] location to another while not in a vehicle, you must spend (\d) actions', text)
+    if ocean:
+        out.append('바다 이동 행동 ' + ocean.group(1))
     if 'Do not draw cards from the encounter deck during the mythos phase.' in text:
         out.append('신화 조우 없음')
     if 'When this agenda advances: Move all doom on it to the next agenda.' in text:

@@ -1621,13 +1621,15 @@ MKH.tablestate = (function () {
         ? '이미 다른 탑승물에 타 있어요'
         : seat.at !== vehicle.at
           ? '탑승물과 같은 장소에 있어야 해요'
-          : rule.locked
-            ? '달리는 중이라 타고 내릴 수 없어요'
-            : rule.limit && vehicle.riders.length >= rule.limit
-              ? '자리가 다 찼어요(최대 ' + rule.limit + '명)'
-              : seat.vehicleRound === table.round
-                ? '이번 라운드에 이미 타고 내렸어요'
-                : '';
+          : table.enemies.some((enemy) => enemy.engaged === seat.id && MKH.auto.noBoardEngaged(enemy.code))
+            ? '교전 중인 적 때문에 탑승물에 탈 수 없어요'
+            : rule.locked
+              ? '달리는 중이라 타고 내릴 수 없어요'
+              : rule.limit && vehicle.riders.length >= rule.limit
+                ? '자리가 다 찼어요(최대 ' + rule.limit + '명)'
+                : seat.vehicleRound === table.round
+                  ? '이번 라운드에 이미 타고 내렸어요'
+                  : '';
     if (why) {
       log(table, '알림 — ' + seat.name + ': ' + why + '.');
       return;
@@ -1663,6 +1665,13 @@ MKH.tablestate = (function () {
   function dropRider(vehicle, seatId) {
     vehicle.riders = vehicle.riders.filter((id) => id !== seatId);
     vehicle.driver = vehicle.driver === seatId ? vehicle.riders[0] || '' : vehicle.driver;
+  }
+
+  /* 카드 효과로 내리기: 라운드 제한 없이 내리고, 이번 라운드에 다시 타지 못하게(seat.vehicleRound). */
+  function forceLeave(table, seat, vehicle) {
+    dropRider(vehicle, seat.id);
+    seat.vehicleRound = table.round;
+    log(table, seat.name + ': 「' + nameOf(vehicle.code) + '」에서 내렸어요(카드 효과 — 이번 라운드 다시 못 탐).');
   }
 
   function setDriver(table, uid, seatId) {
@@ -1709,9 +1718,176 @@ MKH.tablestate = (function () {
         drawEncounter(table, seat, true);
       }
     }
+    vehicleToll(table, vehicle, placeOf(table, vehicle.at));
     vehicle.at = place.uid;
     log(table, '「' + nameOf(vehicle.code) + '」이(가) 「' + nameOf(place.code) + '」(으)로 갔어요.');
     vehicle.riders.forEach((id) => moveSeat(table, table.seats[id], place.uid, false, true));
+  }
+
+  /* 12-17 09:10 「탑승물 떠날 때」(고속 추격전 도로 10장): 그 장소의 조사자들이 탄 사람마다 n 단서를 모아 낸다(많이 가진 사람부터 — 강제라 저절로).
+     모자라면 카드대로 — 피해 · 공포는 탄 사람에게 나눌 양을 알리고, 판정(절벽 도로)은 판정할 수(X)를 알리고, 세팅 일(호젓한 도로 — 탑승물 적 찾기)은 한다.
+     탑승물마다 게임에 한 번(place.tolled). */
+  function vehicleToll(table, vehicle, from) {
+    const rule = from && MKH.auto.vehicleToll(from.code);
+    if (!rule || !vehicle.riders.length || (from.tolled || []).includes(vehicle.uid) || !autoOn(table)) {
+      return;
+    }
+    from.tolled = (from.tolled || []).concat(vehicle.uid);
+    const need = rule.per * vehicle.riders.length;
+    const paid = groupPay(table, from.uid, need);
+    const short = need - paid;
+    autoLog(table, '「' + nameOf(from.code) + '」 — 탑승물이 떠나며 단서 ' + paid + ' / ' + need + '을(를) 냈어요.');
+    if (!short) {
+      return;
+    }
+    if (rule.take) {
+      log(
+        table,
+        '알림 — 모자란 단서 ' +
+          short +
+          ': 탄 사람이 ' +
+          TAKE_WORDS[rule.take] +
+          ' ' +
+          short * rule.amount +
+          '을(를) 나눠 받아요(한 단서에 ' +
+          rule.amount +
+          '씩).',
+      );
+    } else if (rule.test) {
+      log(
+        table,
+        '알림 — 모자란 단서 ' + short + ': 운전자가 의지 또는 민첩 (' + short + ') 판정 — 실패하면 탑승물을 게임에서 빼고 탄 사람마다 피해 10.',
+      );
+    } else {
+      const steps = MKH.auto.sceneSteps(rule.does).filter((step) => step.kind === 'step');
+      steps.forEach((step) => SETUP_STEPS[step.op](table, step));
+      autoSteps(table, '「' + nameOf(from.code) + '」 — 단서가 모자라', steps);
+    }
+  }
+
+  /* 그 장소의 조사자들이 함께 단서를 낸다(많이 가진 사람부터). 낸 만큼을 돌려준다. */
+  function groupPay(table, placeUid, need) {
+    let paid = 0;
+    standingSeats(table)
+      .filter((seat) => seat.at === placeUid)
+      .sort((left, right) => right.clues - left.clues)
+      .forEach((seat) => {
+        const give = Math.min(seat.clues, need - paid);
+        seat.clues -= give;
+        paid += give;
+      });
+    return paid;
+  }
+
+  /* 12-17 09:10 로켓선: 그 장소의 조사자들이 인원마다 n 단서를 모아 내고 그 특성 장소(판 위에서 고름)로, 토큰 하나를 공개해 기호면 모두 내리고, 카드를 뒤집어(b — 적) 그 장소에 둔다. */
+  const LAUNCH_SYMBOLS = ['skull', 'cultist', 'tablet', 'elder_thing'];
+
+  function launchVehicle(table, seat, uid, placeUid) {
+    const vehicle = vehicleByUid(table, uid);
+    const rule = vehicle && MKH.auto.vehicleLaunch(vehicle.code);
+    const place = placeOf(table, placeUid);
+    if (!rule || !place) {
+      return;
+    }
+    const need = rule.per * table.order.length;
+    const pool = standingSeats(table)
+      .filter((other) => other.at === vehicle.at)
+      .reduce((sum, other) => sum + other.clues, 0);
+    if (pool < need) {
+      log(table, '알림 — 발사에 단서 ' + need + '이(가) 필요해요(같은 장소의 조사자들이 모아서).');
+      return;
+    }
+    groupPay(table, vehicle.at, need);
+    vehicle.at = place.uid;
+    vehicle.riders.forEach((id) => moveSeat(table, table.seats[id], place.uid, false, true));
+    const token = table.bag.length ? table.bag[Math.floor(Math.random() * table.bag.length)] : '';
+    log(
+      table,
+      '「' +
+        nameOf(vehicle.code) +
+        '」 발사! 단서 ' +
+        need +
+        ' — 「' +
+        nameOf(place.code) +
+        '」(으)로. 토큰: ' +
+        (MKH.text.ICONS[token] || token || '없음') +
+        '.',
+    );
+    if (LAUNCH_SYMBOLS.includes(token)) {
+      vehicle.riders = [];
+      vehicle.driver = '';
+      log(table, '기호 토큰 — 모두 로켓선에서 내렸어요.');
+    }
+    const back = vehicle.code + 'b';
+    if (MKH.data.card(back)) {
+      table.vehicles = table.vehicles.filter((item) => item !== vehicle);
+      table.enemies.push({ uid: nextUid(table), code: back, damage: 0, exhausted: false, at: place.uid, engaged: '' });
+      log(table, '로켓선을 뒤집었어요 — 「' + nameOf(back) + '」.');
+    }
+  }
+
+  function launchTargets(table, vehicle) {
+    const rule = MKH.auto.vehicleLaunch(vehicle.code);
+    return rule ? table.places.filter((place) => place.uid !== vehicle.at && hasTraitCode(place.code, rule.trait)) : [];
+  }
+
+  /* 12-17 09:10 광차: 바라보는 쪽(vehicle.facing — 위 · 아래 · 왼쪽 · 오른쪽) 바로 옆 칸의 장소로 한 칸. 그 칸에 장소가 없으면 레일을 벗어나는 것 — 탁자는 옮기지 않고 알린다. */
+  const FACING_STEPS = { 위: [-1, 0], 아래: [1, 0], 왼쪽: [0, -1], 오른쪽: [0, 1] };
+  const DEFAULT_FACING = '오른쪽';
+
+  function stepMineCart(table, uid) {
+    const vehicle = vehicleByUid(table, uid);
+    const here = vehicle && placeOf(table, vehicle.at);
+    const facing = (vehicle && vehicle.facing) || DEFAULT_FACING;
+    if (!here) {
+      return;
+    }
+    const [rowStep, colStep] = FACING_STEPS[facing];
+    const next = table.places.find((place) => place.row === here.row + rowStep && place.col === here.col + colStep);
+    if (!next) {
+      log(
+        table,
+        '알림 — 광차가 바라보는 쪽(' + facing + ')에 장소가 없어요 — 레일을 벗어나요. 카드대로(모든 조사자 쓰러짐 · 육체적 외상 1) 해 주세요.',
+      );
+      return;
+    }
+    vehicle.at = next.uid;
+    log(table, '광차가 「' + nameOf(next.code) + '」(으)로 한 칸 갔어요(' + facing + ').');
+    vehicle.riders.forEach((id) => moveSeat(table, table.seats[id], next.uid, false, true));
+    if (hasTraitCode(next.code, 'Rail') && /회전/.test(nameOf(next.code))) {
+      log(table, '알림 — 회전 선로예요. 광차가 바라보는 쪽을 탑승물 창에서 맞춰 주세요.');
+    }
+  }
+
+  function setFacing(table, uid, facing) {
+    const vehicle = vehicleByUid(table, uid);
+    if (vehicle && FACING_STEPS[facing]) {
+      vehicle.facing = facing;
+      log(table, '「' + nameOf(vehicle.code) + '」 — 바라보는 쪽: ' + facing + '.');
+    }
+  }
+
+  function mineCartsMove(table) {
+    if (!autoOn(table)) {
+      return;
+    }
+    (table.vehicles || [])
+      .filter((vehicle) => MKH.auto.mineCart(vehicle.code))
+      .forEach((vehicle) => {
+        autoLog(table, '광차 — 적 단계 끝에 한 번 움직여요.');
+        stepMineCart(table, vehicle.uid);
+      });
+  }
+
+  /* 12-17 09:10 「교전하면」 강제(심해인 추적자 — 탑승물이면 내리기, 아니면 자원 2): 이번 조작으로 새로 교전한 적마다. */
+  function engagedForced(before, after) {
+    if (!autoOn(after)) {
+      return;
+    }
+    const was = new Map(((before && before.enemies) || []).map((enemy) => [enemy.uid, enemy.engaged]));
+    after.enemies
+      .filter((enemy) => enemy.engaged && after.seats[enemy.engaged] && was.get(enemy.uid) !== enemy.engaged)
+      .forEach((enemy) => runForced(after, after.seats[enemy.engaged], { code: enemy.code, uid: enemy.uid }, '교전하면'));
   }
 
   /* 시동 켜고 끄기: 운전자가 a ↔ b 면을 뒤집는다(달림 · 멈춤). */
@@ -2847,6 +3023,29 @@ MKH.tablestate = (function () {
     discardSelf: effectDiscardSelf,
     drawEncounter: effectDrawEncounter,
     bondedFetch: effectBondedFetch,
+    surgeNoRiders: (table, seat, item) => {
+      const riding = (table.vehicles || []).some((vehicle) => vehicle.riders.length);
+      if (!riding && seat) {
+        autoLog(table, '「' + nameOf(item.code) + '」 — 탑승물에 탄 조사자가 없어 급증: 한 장 더 뽑아요.');
+        drawEncounter(table, seat, true);
+      } else if (riding) {
+        log(
+          table,
+          '알림 — 「' +
+            nameOf(item.code) +
+            '」: 탄 조사자는 각자 피해 1 · 공포 1 또는 내리기(탑승물 창 「카드 효과로 내리기」 — 이번 라운드 다시 못 탐).',
+        );
+      }
+    },
+    leaveOrLose: (table, seat, item, effect) => {
+      const ride = seat && vehicleOf(table, seat);
+      if (ride) {
+        forceLeave(table, seat, ride);
+      } else if (seat) {
+        seat.resources = Math.max(0, seat.resources - effect.count);
+        log(table, seat.name + ': 자원 ' + effect.count + '을(를) 잃었어요(「' + nameOf(item.code) + '」).');
+      }
+    },
     leaveVehicle: (table, seat) => {
       const ride = seat && vehicleOf(table, seat);
       if (ride) {
@@ -3569,6 +3768,7 @@ MKH.tablestate = (function () {
     }
     if (table.phase === ENEMY_PHASE) {
       threadForced(table, '적 끝');
+      mineCartsMove(table);
     }
     if (table.phase === 3) {
       upkeep(table);
@@ -4849,6 +5049,9 @@ MKH.tablestate = (function () {
       log(table, '알림 — ' + seat.name + '은(는) 「' + nameOf(riding.code) + '」에 타 있어 스스로 움직이지 못해요. 내리거나 탑승물을 옮겨 주세요.');
       return;
     }
+    if (asAction && !oceanTollPaid(table, seat, place)) {
+      return;
+    }
     const from = seat.at;
     spendAction(seat, asAction && Boolean(seat.at));
     seat.at = placeUid;
@@ -4864,6 +5067,22 @@ MKH.tablestate = (function () {
       enterEffects(table, seat, place);
     }
     engageAt(table, placeUid);
+  }
+
+  /* 12-17 09:10 「바다 이동 행동 2」(악마의 암초 주요사건): 탑승물 없이 해양 장소에서 해양 장소로 옮기려면 행동을 더 낸다 — 모자라면 막는다. */
+  function oceanTollPaid(table, seat, place) {
+    const from = placeOf(table, seat.at);
+    const toll = currentThreadCodes(table).reduce((most, code) => Math.max(most, MKH.auto.oceanToll(code)), 0);
+    if (!toll || !from || !place || vehicleOf(table, seat) || !hasTraitCode(from.code, 'Ocean') || !hasTraitCode(place.code, 'Ocean')) {
+      return true;
+    }
+    if (seat.actions < toll + 1) {
+      log(table, '알림 — 탑승물 없이 해양에서 해양으로 가려면 행동 ' + (toll + 1) + '이(가) 들어요(남은 행동 ' + seat.actions + ').');
+      return false;
+    }
+    seat.actions -= toll;
+    autoLog(table, seat.name + ': 탑승물 없이 해양 → 해양 — 행동 ' + toll + '을(를) 더 냈어요.');
+    return true;
   }
 
   /* 기록에는 구문 줄의 일 부분을 그대로 적는다(「들어오면: 공포 +1」 → 「공포 +1」). */
@@ -6404,6 +6623,12 @@ MKH.tablestate = (function () {
   }
 
   return {
+    forceLeave,
+    launchVehicle,
+    launchTargets,
+    stepMineCart,
+    setFacing,
+    engagedForced,
     vehicleOf,
     vehicleByUid,
     vehicleRule,
