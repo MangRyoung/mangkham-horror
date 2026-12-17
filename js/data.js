@@ -414,9 +414,29 @@ MKH.data = (function () {
     return Boolean(((card(code) || {}).customization_options || []).length);
   }
 
+  /* 12-17 08:54 탑승물 창에 「Ocean」이 그대로 떴다 — 플레이어 카드에 없는 특성(바다 · 도로 …)은 조우 자료의 한국어 특성에서 찾는다(받은 뒤에만). */
+  function encounterTraitName(english) {
+    if (!state.encounterTraits && (state.encounter || []).length) {
+      state.encounterTraits = new Map();
+      state.encounter.forEach((item) => {
+        const korean = String(item.traits || '').split('.');
+        String(item.traits_en || '')
+          .split('.')
+          .forEach((word, position) => {
+            const key = word.trim().toLowerCase();
+            const ko = (korean[position] || '').trim();
+            if (key && ko && !/[A-Za-z]/.test(ko) && !state.encounterTraits.has(key)) {
+              state.encounterTraits.set(key, ko);
+            }
+          });
+      });
+    }
+    return state.encounterTraits ? state.encounterTraits.get(String(english).toLowerCase()) : '';
+  }
+
   function traitName(english) {
     const entry = traits().find((item) => item.en.toLowerCase() === String(english).toLowerCase());
-    return entry ? entry.ko : english;
+    return entry ? entry.ko : encounterTraitName(english) || english;
   }
 
   /* 덱에 넣을 수 있는 카드: 조사자 · 숨은 뒷면 · 중복 재판을 뺀 플레이어 카드. */

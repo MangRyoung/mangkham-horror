@@ -1736,7 +1736,7 @@ MKH.table = (function () {
         .concat(rule.flip ? [['vehicleFlip', rule.locked ? '시동 끄기 (행동 1 · 운전자)' : '시동 켜기 (행동 1 · 운전자)', { primary: true }]] : []),
       secondary: vehicle.riders
         .filter((id) => id !== vehicle.driver)
-        .map((id) => ['vehicleDriver', current.seats[id].name + '을(를) 운전자로', { id }])
+        .map((id) => ['vehicleDriver', MKH.text.josa(current.seats[id].name + '을(를) 운전자로'), { id }])
         .concat([
           ['vehicleMoveFree', '손으로 옮기기 (카드 효과)'],
           ['vehicleRemove', '판에서 치우기'],
