@@ -3263,6 +3263,7 @@ MKH.tablestate = (function () {
     testSeat: () => {},
     attackedSeat: () => {},
     backToMe: () => {},
+    testerIfOther: () => {},
     hitAttacker: effectHitAttacker,
     engageAttacker: effectEngageAttacker,
     takeAttack: effectTakeAttack,
@@ -3384,13 +3385,17 @@ MKH.tablestate = (function () {
 
   function runEffects(table, seat, item, effects) {
     let doer = seat;
-    effects.forEach((effect) => {
+    effects.every((effect) => {
+      if (effect.op === 'testerIfOther' && !(table.test && table.test.seat !== seat.id)) {
+        return false;
+      }
       const next = SEAT_SWITCHES[effect.op] ? SEAT_SWITCHES[effect.op](table, seat) : doer;
       if (next !== doer && next) {
         log(table, '「' + nameOf(item.code) + '」 — 뒤의 일은 ' + next.name + '에게.');
       }
       doer = next || doer;
       CARD_EFFECTS[effect.op](table, doer, item, effect);
+      return true;
     });
   }
 
@@ -3398,6 +3403,7 @@ MKH.tablestate = (function () {
   const SEAT_SWITCHES = {
     pickSeat: (table) => table.seats[table.target],
     testSeat: (table) => table.test && table.seats[table.test.seat],
+    testerIfOther: (table) => table.test && table.seats[table.test.seat],
     attackedSeat: (table) => table.lastAttack && table.seats[table.lastAttack.seat],
     backToMe: (table, seat) => seat,
   };
@@ -6140,6 +6146,8 @@ MKH.tablestate = (function () {
       table.test.committed.splice(index, 1);
     } else {
       table.test.committed.push(handIndex);
+      const seat = table.seats[table.test.seat];
+      commitNowEffects(table, seat, seat.hand[handIndex]);
     }
   }
 
@@ -6158,6 +6166,7 @@ MKH.tablestate = (function () {
     const code = seat.hand.splice(handIndex, 1)[0];
     test.assist = (test.assist || []).concat([{ seat: seatId, code }]);
     log(table, seat.name + ': 「' + nameOf(code) + '」을(를) ' + tester.name + '의 판정에 올렸어요.');
+    commitNowEffects(table, seat, code);
     if (seat.at !== tester.at) {
       noteLog(table, '규칙상 다른 조사자의 판정에는 같은 장소에 있어야 카드를 올릴 수 있어요(' + seat.name + '은(는) 다른 장소).');
     } else if (test.assist.filter((item) => item.seat === seatId).length > 1) {
@@ -6217,6 +6226,26 @@ MKH.tablestate = (function () {
     const test = table.test;
     const margin = testMargin(table, testResult(table));
     return (test.amount || 1) + committedCards(table).reduce((sum, [, code]) => sum + commitExtra(code, test.kind, margin), 0);
+  }
+
+  /* 12-17 10:03: 판정에 실패했을 때 올린 카드의 「실패하면 …」(「분부대로」 · 문밖으로) — 카드의 주인이 받는다. */
+  function commitFailEffects(table, cards) {
+    cards.forEach(([seat, code]) => {
+      const effects = MKH.auto.commits(code).flatMap((commit) => commit.fail || []);
+      if (effects.length && seat) {
+        autoLog(table, seat.name + ': 「' + nameOf(code) + '」 — 판정에 실패해 카드의 효과를 받았어요.');
+        runEffects(table, seat, { code }, effects);
+      }
+    });
+  }
+
+  /* 올린 그 자리에서 하는 일(「올릴 때 …」 — 문밖으로의 자원 · 자기 희생 알림). 내렸다 다시 올려도 다시 하니 그때는 손으로 되돌린다. */
+  function commitNowEffects(table, seat, code) {
+    const effects = MKH.auto.commits(code).flatMap((commit) => commit.onCommit || []);
+    if (effects.length && autoOn(table)) {
+      autoLog(table, seat.name + ': 「' + nameOf(code) + '」 — 올린 효과를 받았어요.');
+      runEffects(table, seat, { code }, effects);
+    }
   }
 
   /* cards = [[자리, 카드]] — 카드의 효과는 그 카드의 주인이 받는다(남이 올린 카드도). */
@@ -6424,11 +6453,17 @@ MKH.tablestate = (function () {
     return MKH.auto.has(code, 'negativeIcons') ? -count : count;
   }
 
+  /* 12-17 10:03 지도력: 다른 조사자의 판정에 올렸으면 구문 「남의 판정 아이콘: 의지 와일드」의 아이콘을 더한다. */
+  function assistBonus(owner, code, test) {
+    const extra = owner && owner.id !== test.seat ? MKH.auto.assistIcons(code) : [];
+    return extra.filter((icon) => icon === 'wild' || icon === test.skill).length;
+  }
+
   function testResult(table) {
     const test = table.test;
     const seat = table.seats[test.seat];
     const base = seatStat(seat, test.skill, test.kind);
-    const icons = committedCards(table).reduce((sum, [, code]) => sum + iconsOf(code, test.skill), 0);
+    const icons = committedCards(table).reduce((sum, [owner, code]) => sum + iconsOf(code, test.skill) + assistBonus(owner, code, test), 0);
     const tokens = table.drawn.map((token) => tokenValue(table, token));
     const tokenSum = tokens.reduce((sum, item) => sum + item.value, 0);
     const total = Math.max(0, base + icons + test.mod + tokenSum);
@@ -6546,6 +6581,7 @@ MKH.tablestate = (function () {
       investigatedForced(table);
     }
     if (result.drawn && !result.success && autoOn(table)) {
+      commitFailEffects(table, cards);
       investigateFailedForced(table);
     }
     const attacked = table.test.kind === 'fight' && table.enemies.find((enemy) => enemy.uid === table.test.target);

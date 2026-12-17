@@ -1178,10 +1178,11 @@ MKH.table = (function () {
   }
 
   /* 12-16 23:34 「연습이 완벽을 만든다」: 낼 때 덱을 찾는 사건(구문 「내면: 덱 검색 9」)은 내고 나서 그 장수를 그림으로 편다(고르면 손으로 — 판정 중이면 거기서 올린다). */
-  function searchOnPlay(code) {
-    const search = MKH.auto.onPlay(code).find((effect) => effect.op === 'searchDeck');
+  function searchOnPlay(code, target = '') {
+    const effects = MKH.auto.onPlay(code);
+    const search = effects.find((effect) => effect.op === 'searchDeck');
     if (search) {
-      openSearch(code, search.count);
+      openSearch(code, search.count, searchSeatOf(effects, target));
     }
   }
 
@@ -1529,7 +1530,7 @@ MKH.table = (function () {
     const peek = effects.find((effect) => effect.op === 'marketPeek');
     const host = shownSeat(table()).id + ':' + ui.focus.uid;
     if (ran && search) {
-      openSearch(code, search.count);
+      openSearch(code, search.count, searchSeatOf(effects, target));
     } else if (ran && peek) {
       openMarket(host, peek.count);
     } else if (ran && effects.some((effect) => effect.op === 'drawAttached')) {
@@ -1544,11 +1545,19 @@ MKH.table = (function () {
   /* 찾는 장수가 이만큼까지면 카드를 크게 편다(글이 읽히게). */
   const BIG_SEARCH = 9;
 
-  function openSearch(code, count) {
-    const seat = shownSeat(table());
+  /* 12-17 10:03 망령 「해봐 그럼」(낡은 지식의 서 · 갖은 수단과 방법 · 최악의 상황에 대비하다): 「조사자 고르기」 뒤의 덱 검색은 고른 조사자의 덱을 편다. */
+  function searchSeatOf(effects, target) {
+    const pick = effects.findIndex((effect) => effect.op === 'pickSeat');
+    const search = effects.findIndex((effect) => effect.op === 'searchDeck');
+    return pick >= 0 && pick < search && table().seats[target] ? target : shownSeat(table()).id;
+  }
+
+  function openSearch(code, count, seatId = shownSeat(table()).id) {
+    const seat = table().seats[seatId];
+    ui.searchSeat = seatId;
     const shown = count ? Math.min(count, seat.deck.length) : seat.deck.length;
     openDialog('pile', {
-      title: '「' + cardOf(code).name + '」 — 덱 ' + (count ? '맨 위 ' + shown + '장' : '전체') + '에서 찾기',
+      title: '「' + cardOf(code).name + '」 — ' + seat.name + '의 덱 ' + (count ? '맨 위 ' + shown + '장' : '전체') + '에서 찾기',
       codes: seat.deck.slice(0, shown),
       takes: [['searchTake', '뽑고 덱 섞기']],
       note: '카드 글의 조건에 맞는 카드를 골라 주세요. 고르면 손으로 오고 덱을 섞어요.',
@@ -1674,7 +1683,8 @@ MKH.table = (function () {
   }
 
   function finishSearch(index) {
-    changeSeat((seat, next) => {
+    change((next) => {
+      const seat = next.seats[ui.searchSeat] || shownSeat(next);
       if (index >= 0) {
         rules().takeFromPile(next, seat, 'deck', index);
       }
@@ -3499,7 +3509,9 @@ MKH.table = (function () {
     handPlay: (data) => playOrAttach(Number(data.by)),
     handPlayTarget: (data) => {
       const { index, pay } = ui.pendingPlay;
+      const code = shownSeat(table()).hand[index];
       changeSeat((seat, next) => playCard(next, seat, pay, data.id, index));
+      searchOnPlay(code, data.id);
     },
     handAttachTo: (data) => changeSeat((seat, next) => rules().playAttached(next, seat, ui.pendingAttach.index, ui.pendingAttach.pay, data.id)),
     shownAttachOpen: () => {

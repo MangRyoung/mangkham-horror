@@ -224,6 +224,12 @@ MKH.auto = (function () {
     ],
     [/^판정하는 조사자$/, 'testSeat', () => ({}), ['뒤의 일은 지금 판정하는 조사자에게', '판정하는 조사자']],
     [/^공격받은 조사자$/, 'attackedSeat', () => ({}), ['뒤의 일은 방금 공격받은 조사자에게', '공격받은 조사자']],
+    [
+      /^남의 판정이면 판정하는 조사자$/,
+      'testerIfOther',
+      () => ({}),
+      ['남의 판정에 올렸을 때만 뒤의 일을 판정하는 조사자에게(내 판정이면 뒤의 일은 안 함)', '남의 판정이면 판정하는 조사자'],
+    ],
     [/^나에게$/, 'backToMe', () => ({}), ['뒤의 일은 다시 나에게', '나에게']],
     [/^공격한 적 피해 (\d+)$/, 'hitAttacker', (found) => ({ count: Number(found[1]) }), ['방금 공격한 적에게 피해', '공격한 적 피해 1']],
     [/^공격한 적과 교전$/, 'engageAttacker', () => ({}), ['방금 공격한 적과 내가 교전', '공격한 적과 교전']],
@@ -324,13 +330,21 @@ MKH.auto = (function () {
   /* 12-17 08:19 망령 「자동화 할만한건 하자」: 「차이 n 이상이면 …」(n 이상 차로 성공하면 — 무자비한 일격 · 추론 · 용맹 · 제압 · 기회주의자)는 margin 으로. */
   const COMMIT_MARGIN = /^차이 (\d+) 이상이면 (.+)$/;
 
+  /* 12-17 10:03 망령 「해봐 그럼」(지도력 · 「분부대로」 · 문밖으로): 「실패하면 …」은 판정에 실패했을 때, 「올릴 때 …」는 올린 그 자리에서 한다. 그 밖은 성공했을 때. */
+  const COMMIT_WHEN = [
+    [/^실패하면 /, 'fail'],
+    [/^올릴 때 /, 'onCommit'],
+    [/^성공하면 /, 'success'],
+  ];
+
   function commitPart(into, part) {
     const extra = part.match(/^추가 (피해|단서) \+(\d+)$/);
     if (extra) {
       into.extra[COMMIT_EXTRA[extra[1]]] = Number(extra[2]);
-    } else {
-      into.success.push(parseEffect(part.replace(/^성공하면 /, '')));
+      return;
     }
+    const [head, list] = COMMIT_WHEN.find(([pattern]) => pattern.test(part)) || [/^/, 'success'];
+    into[list].push(parseEffect(part.replace(head, '')));
   }
 
   /* 「예: 결말 R2; 알림 …」 → { label, does } (일이 없는 답은 does 가 빈 글). */
@@ -340,7 +354,7 @@ MKH.auto = (function () {
   }
 
   function parseCommit(text) {
-    const commit = { extra: {}, success: [], margin: [] };
+    const commit = { extra: {}, success: [], fail: [], onCommit: [], margin: [] };
     text.split('; ').forEach((part) => {
       const margin = part.match(COMMIT_MARGIN);
       if (!margin) {
@@ -350,7 +364,7 @@ MKH.auto = (function () {
       const at = Number(margin[1]);
       let entry = commit.margin.find((item) => item.at === at);
       if (!entry) {
-        entry = { at, extra: {}, success: [] };
+        entry = { at, extra: {}, success: [], fail: [], onCommit: [] };
         commit.margin.push(entry);
       }
       commitPart(entry, margin[2]);
@@ -662,6 +676,13 @@ MKH.auto = (function () {
     /* 12-17 09:27 망령 「다른 자동화는?」: 쓰러지면 뒤집어 다른 면 글을 하는 적(이단자 · 기억 · 기묘한 그림자 …) — 쓰러뜨리면 모두의 화면에 뒷면 창. */
     /* 12-17 09:34 망령 「할 거 해」: 피해를 받지 않는 적(요그 소토스의 새끼) · 주요사건 · 목적이 막는 적(「[[Silver Twilight]] 적은 피해를 받지 않는다」),
        경보 수치(달의 어두운 면 · 카지노 — 조사자마다 seat.alarm), 쓰러지면 알림(기록지에서 이름 지우기). */
+    /* 12-17 10:03 지도력: 다른 조사자의 판정에 올렸을 때 더 붙는 아이콘. */
+    [
+      /^남의 판정 아이콘: ((?:의지|지식|힘|민첩|와일드)(?: (?:의지|지식|힘|민첩|와일드))*)$/,
+      'assistIcons',
+      (found) => ({ icons: found[1].split(' ').map((word) => SKILL_KEYS[word] || 'wild') }),
+      ['남의 판정에 올렸을 때 더 붙는 아이콘', '남의 판정 아이콘: 의지 와일드'],
+    ],
     [/^피해 안 받음$/, 'noDamage', () => ({}), ['이 적은 피해를 받지 않음(카드 효과로만)', '피해 안 받음']],
     [
       /^적 피해 막기: (\S+)$/,
@@ -1135,6 +1156,7 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'assistIcons',
     'noDamage',
     'shieldEnemies',
     'defeatNote',
@@ -1213,6 +1235,7 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    assistIcons: '남의 판정 아이콘',
     noDamage: '피해 안 받음',
     shieldEnemies: '적 피해 막기',
     defeatNote: '쓰러지면 알림',
@@ -1415,7 +1438,7 @@ MKH.auto = (function () {
     const effects = parsed.act
       ? parsed.act.effects
       : parsed.commit
-        ? parsed.commit.success.concat(...parsed.commit.margin.map((entry) => entry.success))
+        ? parsed.commit.success.concat(parsed.commit.fail, parsed.commit.onCommit, ...parsed.commit.margin.map((entry) => entry.success))
         : parsed.effects || optionEffects;
     const unknown = effects.filter((effect) => effect.op === 'unknown').map((effect) => effect.text);
     if (unknown.length) {
@@ -1489,6 +1512,10 @@ MKH.auto = (function () {
   /* 넘기면 갈림: [{ question, options: [{ label, does }] }] */
   function flipBranches(code) {
     return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
+  }
+
+  function assistIcons(code) {
+    return effects('cards', code, 'assistIcons').flatMap((line) => line.icons);
   }
 
   function noDamage(code) {
@@ -1996,6 +2023,7 @@ MKH.auto = (function () {
     vehicleToll,
     flipOnDefeat,
     noDamage,
+    assistIcons,
     alarmTokens,
     shieldEnemies,
     defeatNotes,
