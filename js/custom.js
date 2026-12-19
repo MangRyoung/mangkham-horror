@@ -344,9 +344,20 @@ MKH.custom = (function () {
      「능력 글에서 추천」은 능력 · 고대 표식 칸을 읽어 꼴이 정해진 줄만 내놓고(auto.suggestInvestigator), 누른 줄만 들어간다. 본보기 단추 · 줄 확인은 커스텀 카드와 같은 표(auto.cardGuide · check). */
   function autoSectionHtml(doc) {
     const lines = doc.auto || [];
-    const guide = MKH.auto.cardGuide();
-    const adders = guide.lines
-      .map(([label, example]) => `<button class="ghost mini" data-iautoadd="${escape(example)}" title="${escape(example)}">${escape(label)}</button>`)
+    /* 12-19 20:00 망령 「능력 구문 더 다양하게」: 본보기는 조사자 카드에 쓰는 것만 묶음으로(auto.investigatorGuide). 「단추 안의 일」은 넣지 않고 글 칸 끝에 「; 」로 잇는다. */
+    const adders = MKH.auto
+      .investigatorGuide()
+      .map(
+        (group) =>
+          `<div class="guidegroup"><small>${escape(group.name)}</small>` +
+          group.rows
+            .map(
+              ([label, example]) =>
+                `<button class="ghost mini" ${group.effects ? 'data-iautostep' : 'data-iautoadd'}="${escape(example)}" title="${escape(example)}">${escape(label)}</button>`,
+            )
+            .join('') +
+          '</div>',
+      )
       .join('');
     return (
       '<details class="ceauto"' +
@@ -359,18 +370,29 @@ MKH.custom = (function () {
       '<div class="autocheck" id="autoCheck">' +
       autoCheckHtml(lines) +
       '</div>' +
-      `<details class="autoguide"><summary>본보기 줄</summary><div class="symbols">${adders}</div></details>` +
+      `<details class="autoguide"><summary>본보기 줄</summary><div class="symbols guidegroups">${adders}</div><p class="hint">「단추 안의 일」은 마지막 줄 끝에 「; 」로 이어 붙어요.</p></details>` +
       '</details>'
     );
   }
 
+  /* 12-19 20:00 망령 「추천기도 더 정비하고 개선」: 추천 줄마다 읽은 글을 같이(마우스를 올리면), 못 읽은 문장은 따로 보여 본보기로 적게 한다. */
   function suggestHtml(doc) {
-    const lines = MKH.auto.suggestInvestigator(doc.ability, doc.elder, doc.auto || []);
-    if (!lines.length) {
-      return '<p class="hint">능력 글에서 읽어 낸 추천 줄이 없어요(이미 다 넣었거나, 꼴이 정해지지 않은 능력이에요 — 본보기로 적어 주세요).</p>';
-    }
-    const chips = lines.map((line) => `<button class="ghost mini" data-iautoadd="${escape(line)}" title="넣기">+ ${escape(line)}</button>`);
-    return '<div class="bar"><small>능력 글에서 추천</small>' + chips.join('') + '<button class="mini" data-iautoall="1">모두 넣기</button></div>';
+    const detail = MKH.auto.suggestDetail(doc.ability, doc.elder, doc.auto || []);
+    const chips = detail.items.map(
+      (item) =>
+        `<button class="ghost mini" data-iautoadd="${escape(item.line)}" title="${escape('읽은 글: ' + item.from)}">+ ${escape(item.line)}</button>`,
+    );
+    const found = chips.length
+      ? '<div class="bar"><small>능력 글에서 추천</small>' + chips.join('') + '<button class="mini" data-iautoall="1">모두 넣기</button></div>'
+      : '<p class="hint">능력 글에서 읽어 낸 추천 줄이 없어요(이미 다 넣었거나, 꼴이 정해지지 않은 능력이에요 — 본보기로 적어 주세요).</p>';
+    const unread = detail.unread.length
+      ? '<details class="unread"><summary>못 읽은 글 ' +
+        detail.unread.length +
+        '줄 — 본보기로 적거나 탁자에서 손으로</summary><ul>' +
+        detail.unread.map((line) => '<li>' + escape(line) + '</li>').join('') +
+        '</ul></details>'
+      : '';
+    return found + unread;
   }
 
   function autoCheckHtml(lines) {
@@ -396,6 +418,18 @@ MKH.custom = (function () {
 
   function addAuto(doc, lines) {
     setAuto(doc, (doc.auto || []).concat(lines).join('\n'));
+  }
+
+  /* 「단추 안의 일」 본보기: 마지막 줄이 단추 줄이면 끝에 「; 일」로 잇고, 아니면 새 단추 줄로. */
+  function addAutoStep(doc, effect) {
+    const lines = (doc.auto || []).slice();
+    const last = lines.length - 1;
+    if (last >= 0 && /^단추 /.test(lines[last])) {
+      lines[last] += '; ' + effect;
+    } else {
+      lines.push('단추 새 능력: ' + effect);
+    }
+    setAuto(doc, lines.join('\n'));
   }
 
   function formHtml(doc) {
@@ -651,6 +685,8 @@ MKH.custom = (function () {
       doc.parallel = !doc.parallel;
     } else if (data.iautoadd) {
       addAuto(doc, [data.iautoadd]);
+    } else if (data.iautostep) {
+      addAutoStep(doc, data.iautostep);
     } else if (data.iautoall) {
       addAuto(doc, MKH.auto.suggestInvestigator(doc.ability, doc.elder, doc.auto || []));
     } else if (data.faction) {

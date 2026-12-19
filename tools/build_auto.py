@@ -1379,6 +1379,130 @@ def investigator_lines(card, text):
     return out
 
 
+# 12-19 20:00 망령 「엘더 사인 효과도 공식 조사자들 거 자동화 + 커스텀 조사자들도 추천기 시도 해보고」: 조사자의 「[elder_sign] effect: …」 →
+# 보정(「+N.」 — SCED 자료에 없는 판만) · 「~마다 +1」 셈 · 자동 성공 · 뽑자마자 하는 일 · 성공하면 하는 일 · 「~해도 된다」(단추 「때 토큰 elder_sign」 — 판정 띠).
+# 문장마다 따로 읽고, 못 읽은 문장은 건너뛴다(판정 띠의 고대 표식 글은 늘 보인다). 같은 꼴을 js/auto.js SUGGEST_ELDER 가 한국어 글에서 읽는다(커스텀 조사자 추천).
+ELDER_LINE = re.compile(r'^\[elder_sign\] effect: (.+)$')
+ELDER_EACH = (
+    (re.compile(r'^\+(\d) for each clue on your location\.?$'), lambda found: '내 장소 단서'),
+    (re.compile(r'^\+(\d) for each horror on (?:THIS|[A-Z][\w. ]+)\.?$'), lambda found: '공포'),
+    (re.compile(r'^\+(\d) for each damage on (?:THIS|[A-Z][\w. ]+)\.?$'), lambda found: '피해'),
+    (re.compile(r'^\+(\d) for each resource you have\.?$'), lambda found: '자원'),
+    (re.compile(r'^\+(\d) for each exhausted enemy in play\.?$'), lambda found: '소진된 적'),
+    (re.compile(r'^\+(\d) for each enemy at your location\.?$'), lambda found: '내 장소 적'),
+    (re.compile(r'^\+(\d) for each \[\[(\w+)\]\] asset you control\.?$'), lambda found: '특성 자산 ' + found.group(2)),
+    (re.compile(r'^\+(\d) for each \[(bless|curse)\] token in the chaos bag\.?$'), lambda found: '주머니 ' + found.group(2)),
+    (re.compile(r'^\+(\d) for each \[(bless|curse)\] token revealed during this test\.?$'), lambda found: '판정 토큰 ' + found.group(2)),
+)
+ELDER_DOES = (
+    (re.compile(r'^[Dd]raw (\d) cards?$'), lambda found: ['카드 뽑기 ' + found.group(1)]),
+    (re.compile(r'^[Gg]ain (\d) resources?$'), lambda found: ['자원 +' + found.group(1)]),
+    (re.compile(r'^[Dd]raw 1 card and gain 1 resource$'), lambda found: ['카드 뽑기 1', '자원 +1']),
+    (re.compile(r'^[Hh]eal 1 (damage|horror)$'), lambda found: [('피해' if found.group(1) == 'damage' else '공포') + ' -1']),
+    (re.compile(r'^[Aa]dd 1 \[(bless|curse)\] token to the chaos bag$'), lambda found: ['주머니 +' + found.group(1)]),
+    (re.compile(r'^[Aa]dd 1 \[bless\] and 1 \[curse\] token to the chaos bag$'), lambda found: ['주머니 +bless', '주머니 +curse']),
+)
+ELDER_SUCCESS = re.compile(r'^If (?:you succeed|this (?:skill )?test is successful), (.+)$')
+ELDER_WIN = (
+    (re.compile(r'^You automatically succeed$'), lambda card, found: ''),
+    (re.compile(r'^If (.+?) is in play, you automatically succeed instead$'), lambda card, found: '플레이 중 ' + (player_code_of(found.group(1)) or '')),
+    (re.compile(r'^If there is an exhausted enemy at your location, you automatically succeed instead$'), lambda card, found: '내 장소 소진된 적'),
+)
+# 고를 것이 있거나 「~해도 된다」인 일 → 단추(판정 띠 — 고대 표식을 뽑은 판정에서만): (꼴, 단추 이름, 일).
+ELDER_BUTTONS = (
+    (re.compile(r'^You may heal 1 (damage|horror)$'), lambda found: (('피해' if found.group(1) == 'damage' else '공포') + ' 1 회복', [('피해' if found.group(1) == 'damage' else '공포') + ' -1'])),
+    (re.compile(r'^(?:You may )?[Hh]eal 1 (damage|horror) from an investigator(?: or \[\[Ally\]\] asset)? at your location$'),
+     lambda found: ('같은 장소 조사자 ' + ('피해' if found.group(1) == 'damage' else '공포') + ' 1 회복', ['치유 ' + ('피해' if found.group(1) == 'damage' else '공포') + ' 1'])),
+    (re.compile(r'^Deal 1 damage to an enemy at your location$'), lambda found: ('적 피해 1', ['적 피해 1'])),
+    (re.compile(r'^After this test ends, you may move to a connecting location$'), lambda found: ('이어진 장소로 이동', ['이어진 장소로 이동'])),
+    (re.compile(r'^Search the top (\d) cards of your deck for an? (?:\[\[\w+\]\] asset|event|card)(?: and draw it)?$'), lambda found: ('덱 위 ' + found.group(1) + '장에서 찾기', ['덱 검색 ' + found.group(1)])),
+)
+ELDER_SKIP = re.compile(r'^Shuffle your deck$')
+_player_names = {}
+
+
+def player_code_of(name):
+    """플레이어 카드의 영어 이름 → 번호(이름이 하나뿐일 때만 — 판이 여럿이면 가장 앞 번호)."""
+    if not _player_names:
+        data = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
+        for card in load(os.path.join(data, 'player.json')):
+            if not card.get('duplicate_of'):
+                _player_names.setdefault((card.get('name_en') or card.get('name') or '').lower(), card['code'])
+    return _player_names.get(name.lower().replace('’', "'"))
+
+
+def elder_sentence(card, sentence, out, buttons):
+    sentence = sentence.strip().rstrip('.')
+    if not sentence or ELDER_SKIP.match(sentence):
+        return
+    for pattern, build in ELDER_WIN:
+        found = pattern.match(sentence)
+        if found:
+            cond = build(card, found)
+            if cond != '플레이 중 ':
+                out.append('고대 표식 자동 성공' + (': ' + cond if cond else ''))
+            return
+    success = ELDER_SUCCESS.match(sentence)
+    body = success.group(1) if success else sentence
+    does = next((build(found) for pattern, build in ELDER_DOES for found in [pattern.match(body)] if found), None)
+    if does:
+        out.append(('고대 표식 성공하면: ' if success else '고대 표식 공개: ') + '; '.join(does))
+        return
+    if success:
+        return
+    button = next((build(found) for pattern, build in ELDER_BUTTONS for found in [pattern.match(sentence)] if found), None)
+    if button:
+        buttons.append('단추 고대 표식 — ' + button[0] + ': 때 토큰 elder_sign; ' + '; '.join(button[1]))
+
+
+def elder_lines(card, text):
+    if card.get('type_code') != 'investigator':
+        return []
+    out, buttons = [], []
+    for line in text.split('\n'):
+        found = ELDER_LINE.match(line.strip())
+        if not found:
+            continue
+        sentences = re.split(r'(?<=\.) (?=[A-Z])', found.group(1))
+        first = sentences[0].strip()
+        each = next(((hit, build) for pattern, build in ELDER_EACH for hit in [pattern.match(first)] if hit), None)
+        fixed = re.match(r'^([+-]\d+)\.?$', first)
+        if each:
+            out.append('고대 표식: X = ' + each[1](each[0]) + ('' if each[0].group(1) == '1' else ' ×' + each[0].group(1)))
+        elif fixed:
+            out.append('고대 표식: ' + ('0' if int(fixed.group(1)) == 0 else '%+d' % int(fixed.group(1))))
+        for sentence in sentences[1:] if (each or fixed) else sentences:
+            elder_sentence(card, sentence, out, buttons)
+    return out + buttons
+
+
+ELDER_HEADS = ('고대 표식: ', '고대 표식 ', '단추 고대 표식 — ')
+ELDER_FIXED = re.compile(r'^고대 표식: (X|[+-]?\d+)$')
+ELDER_WHEN = '때 토큰 elder_sign'
+ELDER_WHEN_MARK = ELDER_WHEN
+
+
+def elder_made(line):
+    return line.startswith(('고대 표식: X = ', '고대 표식 자동', '고대 표식 공개: ', '고대 표식 성공하면: ')) or (line.startswith('단추 고대 표식 — ') and ELDER_WHEN in line)
+
+
+def refresh_elder(kept, made, code):
+    """12-19: 글에서 읽은 고대 표식 줄. 셈 · 자동 성공 · 공개 · 성공하면 · 단추는 새로 읽은 것으로 바꾸고(손으로 적은 고대 표식 단추가 있는 카드는 단추를 건드리지 않는다),
+    보정(「고대 표식: +N」)은 SCED 자료에 없을 때만 얹는다. 바꾼 줄 수."""
+    hand_buttons = any(line.startswith('단추 고대 표식 — ') and not line.endswith(ELDER_WHEN_MARK) and ELDER_WHEN not in line for line in manual_card_lines(code) + kept)
+    hand_kinds = ('단추 ', '고대 표식 공개: ', '고대 표식 성공하면: ')
+    fresh = [line for line in made if elder_made(line) and not (hand_buttons and line.startswith(hand_kinds))]
+    if sorted(fresh) == sorted(line for line in kept if elder_made(line)):
+        fresh = [line for line in kept if elder_made(line)]
+    fixed = [] if any(ELDER_FIXED.match(line) for line in kept) else [line for line in made if ELDER_FIXED.match(line)]
+    target = [line for line in kept if not elder_made(line)] + fixed + fresh
+    if target == kept:
+        return 0
+    changed = len(set(target) ^ set(kept))
+    kept[:] = target
+    return changed
+
+
 # 12-17 00:01 망령 「룬 새김 도끼 같이 '매 라운드 시작에, 이 카드에 충전을 1회 보충합니다.' 이거는 자동화 가능할까요?」:
 # 「Replenish (1 of) these/this … at the start of each round.」 → 「강제 라운드 시작: 토큰 보충 1|모두」(state.js roundStartForced — 신화 단계에 들어설 때).
 REPLENISH_ROUND = re.compile(r'Replenish (?:(\d) of )?(?:these|this) \w+ at the start of each round\.')
@@ -2280,6 +2404,7 @@ def lines_from_text(card):
     out += reaction_lines(card, text)
     out += search_lines(card, text)
     out += investigator_lines(card, text)
+    out += elder_lines(card, text)
     out += replenish_lines(text)
     out += objective_lines(card, text)
     out += event_test_lines(card, text)
@@ -3062,6 +3187,8 @@ def merge_text_lines(out):
         added += refresh_if_reveals(kept, made)
         added += refresh_parley(kept, made, card['code'])
         added += mark_agenda_advance(card, kept)
+        added += refresh_elder(kept, made, card['code'])
+        made = [line for line in made if not line.startswith(ELDER_HEADS)]
         for heads in TEXT_KINDS:
             mine = [line for line in made if line.startswith(heads)]
             if mine and not any(line.startswith(heads) for line in kept):

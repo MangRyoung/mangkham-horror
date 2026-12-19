@@ -1006,6 +1006,15 @@ MKH.auto = (function () {
 
   /* 구문 표: [꼴(정규식), 종류, 읽은 값을 만드는 함수, 본보기 [이름, 줄]]. 새 구문은 여기에 줄을 더한다 — 다른 곳에서 줄을 따로 뜯어 읽지 않는다.
      본보기는 카드에 적을 수 있는 구문에만 단다(커스텀 카드 편집기가 그 줄을 단추로 보여 준다 — cardGuide). EFFECTS 의 넷째 칸도 같은 본보기. */
+  /* 고대 표식 「X = <셈>( <대상>)( ×n)」: 셈 이름은 room/state ELDER_COUNTS 의 열쇠(띄어쓰기가 든 이름이 있어 아는 이름부터 맞춘다). */
+  const ELDER_COUNT_NAMES = ['내 장소 단서', '내 장소 적', '소진된 적', '특성 자산', '판정 토큰', '손 카드', '주머니', '공포', '피해', '자원'];
+
+  function elderCountOf(found) {
+    const body = found[1];
+    const name = ELDER_COUNT_NAMES.find((word) => body === word || body.startsWith(word + ' '));
+    return { count: name || body, arg: name ? body.slice(name.length).trim() : '', per: Number(found[2] || 1), known: Boolean(name) };
+  }
+
   const SYNTAX = [
     [
       /^사용: (\S+) 조사자당 (\d+)$/,
@@ -1014,7 +1023,36 @@ MKH.auto = (function () {
       ['사용 횟수(조사자당)', '사용: 단서 조사자당 1'],
     ],
     [/^사용: (\S+) (\d+)$/, 'uses', (found) => ({ type: found[1], count: Number(found[2]) }), ['사용 횟수', '사용: 탄약 4']],
-    [/^고대 표식: (X|[+-]?\d+)$/, 'elderSign', (found) => ({ modifier: number(found[1]) })],
+    [/^고대 표식: (X|[+-]?\d+)$/, 'elderSign', (found) => ({ modifier: number(found[1]) }), ['고대 표식 보정', '고대 표식: +1']],
+    /* 12-19 20:00 망령 「엘더 사인 효과도 공식 조사자들 거 자동화 + 커스텀 조사자들도 추천기」: 고대 표식의 「~마다 +1」 셈(셈 표 room/state ELDER_COUNTS) ·
+       뽑자마자 하는 일 · 판정에 성공하면 하는 일 · 자동 성공(조건 표 ELDER_WINS). 「~해도 됩니다」는 단추 「때 토큰 elder_sign」(판정 띠에 뜬다). */
+    [
+      /^고대 표식: X = (.+?)(?: ×(\d+))?$/,
+      'elderCount',
+      (found) => elderCountOf(found),
+      [
+        '고대 표식 — 「~마다 +1」(셈: 내 장소 단서 · 공포 · 피해 · 자원 · 손 카드 · 소진된 적 · 내 장소 적 · 특성 자산 X · 주머니 X · 판정 토큰 X)',
+        '고대 표식: X = 내 장소 단서',
+      ],
+    ],
+    [
+      /^고대 표식 자동 성공(?:: (.+))?$/,
+      'elderWin',
+      (found) => ({ cond: found[1] || '' }),
+      ['고대 표식 — 자동 성공(조건: 플레이 중 <카드> · 내 장소 소진된 적)', '고대 표식 자동 성공'],
+    ],
+    [
+      /^고대 표식 공개: (.+)$/,
+      'elderReveal',
+      (found) => ({ effects: parseEffects(found[1]) }),
+      ['고대 표식 — 뽑자마자 하는 일', '고대 표식 공개: 카드 뽑기 1'],
+    ],
+    [
+      /^고대 표식 성공하면: (.+)$/,
+      'elderSuccess',
+      (found) => ({ effects: parseEffects(found[1]) }),
+      ['고대 표식 — 판정에 성공하면 하는 일', '고대 표식 성공하면: 자원 +2'],
+    ],
     [/^손 크기: ([+-]?\d+)$/, 'handSize', (found) => ({ by: Number(found[1]) }), ['손 크기', '손 크기: +2']],
     [/^칸: (\S+) ([+-]\d+)$/, 'slot', (found) => ({ slot: found[1], by: Number(found[2]) }), ['슬롯 칸 늘리기', '칸: 조력자 +1']],
     [
@@ -1918,6 +1956,10 @@ MKH.auto = (function () {
     'objective',
     'uses',
     'elderSign',
+    'elderCount',
+    'elderWin',
+    'elderReveal',
+    'elderSuccess',
     'handSize',
     'slot',
     'seal',
@@ -2013,6 +2055,10 @@ MKH.auto = (function () {
     objective: '주요목적의 목표',
     uses: '사용 횟수',
     elderSign: '고대 표식 보정',
+    elderCount: '고대 표식 — 마다 셈',
+    elderWin: '고대 표식 — 자동 성공',
+    elderReveal: '고대 표식 — 뽑자마자',
+    elderSuccess: '고대 표식 — 성공하면',
     handSize: '손 크기',
     slot: '슬롯 칸',
     seal: '토큰 봉인',
@@ -2080,33 +2126,98 @@ MKH.auto = (function () {
 
   /* ── 조사자 구문 추천 ──
      12-16 23:42 망령 「커스텀 조사자도 자동화 구문이나 추천기로 기본적인건 넣어볼 수 있게?」: 한국어 능력 글 · 고대 표식 칸에서 꼴이 정해진 것만 줄로 추천한다
-     (공식 조사자를 영어 원문에서 읽는 tools/build_auto.py investigator_lines 와 같은 꼴). 추천은 넣기 전에 사람이 본다 — 못 읽은 능력은 추천하지 않는다. */
+     (공식 조사자를 영어 원문에서 읽는 tools/build_auto.py investigator_lines · elder_lines 와 같은 꼴). 추천은 넣기 전에 사람이 본다 — 못 읽은 능력은 추천하지 않는다.
+     12-19 20:00 망령 「능력 구문 더 다양하게, 추천기도 더 정비」 · 「엘더 사인 효과도 … 커스텀 조사자들도 추천기」: 하는 일 · 때 · 비용 표를 넓히고, 늘 붙는 것(행동 · 칸 · 손 크기 ·
+     시작 자원 · 능력치 · 토큰 무르기)과 고대 표식의 셈 · 자동 성공 · 공개 · 성공하면 · 「~해도 됩니다」 단추를 읽는다. 못 읽은 문장은 화면에 따로 보여 준다(suggestDetail). */
+  const SUGGEST_SKILLS = { willpower: '의지', intellect: '지식', combat: '힘', agility: '민첩' };
+  const SUGGEST_HARM = { 피해: '피해', 공포: '공포' };
+  /* 하는 일: [꼴, (found) => [일들, 단추 이름]] — 위에서부터 처음 맞는 것. 「마다」 · 「대신」 · 조건(「~라면」)이 든 글은 읽지 않는다(suggestDoes). */
   const SUGGEST_DOES = [
-    [/단서를 (\d)개 발견합니다/, (found) => [['단서 발견 ' + found[1]], '단서 ' + found[1]]],
+    [/단서를 (\d)개 발견/, (found) => [['단서 발견 ' + found[1]], '단서 ' + found[1]]],
     [
-      /카드를 (\d)장 뽑고,? 자원을 (\d)개 획득합니다/,
+      /카드를 (\d)장 뽑고,? 자원을 (\d)개 획득/,
       (found) => [['카드 뽑기 ' + found[1], '자원 +' + found[2]], '카드 ' + found[1] + '장 · 자원 ' + found[2]],
     ],
-    [/자원을 (\d)개 획득합니다/, (found) => [['자원 +' + found[1]], '자원 ' + found[1]]],
-    [/카드를 (\d)장 뽑습니다/, (found) => [['카드 뽑기 ' + found[1]], '카드 ' + found[1] + '장']],
-    [/적 하나에게 피해를 1 줍니다/, () => [['적 피해 1'], '적 피해 1']],
-    [/\[(bless|curse)\] 토큰을 1개 추가합니다/, (found) => [['주머니 +' + found[1]], '주머니 +' + found[1]]],
-    [/추가로 행동(?:을)? (?:하나를 |1번 )?더 해도 됩니다/, () => [['행동 +1'], '추가 행동']],
+    [/자원을 (\d)개 획득/, (found) => [['자원 +' + found[1]], '자원 ' + found[1]]],
+    [/카드를 (\d)장 뽑/, (found) => [['카드 뽑기 ' + found[1]], '카드 ' + found[1] + '장']],
+    [/적 하나에게 피해를 (\d) 줍/, (found) => [['적 피해 ' + found[1]], '적 피해 ' + found[1]]],
+    [/\[bless\] 토큰 1개와 \[curse\] 토큰 1개를 추가/, () => [['주머니 +bless', '주머니 +curse'], '축복 · 저주 넣기']],
+    [/\[(bless|curse)\] 토큰을 1개 추가/, (found) => [['주머니 +' + found[1]], (found[1] === 'bless' ? '축복' : '저주') + ' 넣기']],
+    [
+      /조사자 한 명(?: 또는 \[\[조력자\]\] 자산 하나)?(?:의|에게서) (피해|공포)를 (\d) 회복/,
+      (found) => [['치유 ' + SUGGEST_HARM[found[1]] + ' ' + found[2]], '같은 장소 조사자 ' + found[1] + ' ' + found[2] + ' 회복'],
+    ],
+    [/피해 (\d)(?:과|와) 공포 (\d)(?:을|를) 회복/, (found) => [['피해 -' + found[1], '공포 -' + found[2]], '피해 · 공포 회복']],
+    [/(피해|공포)를 (\d) 회복/, (found) => [[found[1] + ' -' + found[2]], found[1] + ' ' + found[2] + ' 회복']],
+    [/이어진 장소(?: 한 곳)?(?:으)?로 이동/, () => [['이어진 장소로 이동'], '이어진 장소로 이동']],
+    [/덱 맨 위 카드 (\d)장 중에서 .*찾아(?:서)? 뽑/, (found) => [['덱 검색 ' + found[1]], '덱 위 ' + found[1] + '장에서 찾기']],
+    [/덱에서 .*찾아(?:서)? (?:뽑|손으로)/, () => [['덱 검색 모두'], '덱에서 찾기']],
+    [/추가로 행동(?:을)? (?:하나를 |1번 )?더 (?:수행)?해도 됩니다|행동을 1번 추가로/, () => [['행동 +1'], '추가 행동']],
   ];
+  const SUGGEST_NOT_READ = /마다|대신|라면|다면|경우|선택합니다|선택해서|중 하나|자동 실패|[가-힣]면,/;
+  /* 하는 일 꼴에 맞고 남은 글이 이 말들뿐일 때만 읽는다(「자산 하나를 손으로 가져오고 카드를 1장 뽑습니다」의 뒤쪽만 읽어 버리지 않게). */
+  const SUGGEST_FILLER =
+    /당신(?:은|이|의)|자신(?:이|의|은)|(?:당신이 )?위치한 장소(?:에 있는|에서|의)|혼돈 주머니에|이번 차례에|즉시|추가로|[습읍]니다|(?:아|어|해|시켜)?도 됩니다|시킵니다|합니다|니다|[\s,.!]/g;
+  /* 고르는 창이 뜨는 일 — 고대 표식이면 저절로 하지 않고 판정 띠 단추로. */
+  const SUGGEST_ASKS = /^(?:덱 검색|적 피해|치유|이어진 장소로 이동)/;
+
+  function doesWhole(text) {
+    for (const [pattern, build] of SUGGEST_DOES) {
+      const found = text.match(pattern);
+      if (found && !/[가-힣]/.test(text.replace(found[0], '').replace(SUGGEST_FILLER, ''))) {
+        return build(found);
+      }
+    }
+    return null;
+  }
+  /* 반응이 언제 터지는지(판정 띠에 띄울 때 — 구문 「때 …」). 차이가 붙은 것을 먼저 본다. */
   const SUGGEST_WHEN = [
+    [/(?:차이 (\d) 이상으로|(\d) 이상 높은 차이로) 조사(?:하는 데|에) 성공한 후/, (found) => '조사 성공 차이 ' + (found[1] || found[2]) + '+'],
+    [
+      /(?:차이 (\d) 이상으로|(\d) 이상 높은 차이로) (?:적 하나를 )?회피(?:하는 데|에) 성공한 후/,
+      (found) => '회피 성공 차이 ' + (found[1] || found[2]) + '+',
+    ],
+    [/(?:차이 (\d) 이상으로|(\d) 이상 높은 차이로) (?:능력 )?테스트에 성공한 후/, (found) => '판정 성공 차이 ' + (found[1] || found[2]) + '+'],
     [/적을? 하나(?:를)? 쓰러뜨린 후/, '적 쓰러뜨림'],
     [/^(?!.*차이).*조사(?:하는 데|에) 성공한 후/, '조사 성공'],
     [/^(?!.*차이).*회피(?:하는 데|에) 성공한 후/, '회피 성공'],
-    [/능력 테스트에 실패한 후/, '판정 실패'],
+    [/^(?!.*차이).*(?:능력 )?테스트에 성공한 후/, '판정 성공'],
+    [/(?:능력 )?테스트에 실패한 후/, '판정 실패'],
+    [/카드를 1장 (?:소모|올린)한? 후/, '카드 1장 올림'],
+    [/\[(skull|cultist|tablet|elder_thing|elder_sign|auto_fail|bless|curse)\] 토큰을 공개한 후/, (found) => '토큰 ' + found[1]],
   ];
   const SUGGEST_LIMITS = [
     [/(라운드|차례) ?당 1번/, ' (라운드 1회)'],
     [/단계 ?당 1번/, ' · 단계 1회'],
     [/(테스트|판정) ?당 1번/, ' · 판정 1회'],
-    [/게임 ?당 1번/, ' · 게임 1회'],
+    [/게임 ?당 1번/, ' (게임 1회)'],
   ];
-  const SUGGEST_ABILITY = /^\[(reaction|fast|free)\]\s*(.*?)[:：]\s*(.+)$/;
-  const SUGGEST_EXTRA_ACTION = /추가로 행동 하나를 더 해도 됩니다\.? ?단, 이 추가 행동은/;
+  /* 능력의 비용(콜론 앞): [꼴, (found) => [이름에 붙일 말, 일들]]. 여기 없는 비용(소진 · 버리기 …)이 있으면 읽지 않는다. */
+  const SUGGEST_COSTS = [
+    [/자원을 (\d)개 소비/, (found) => ['자원 ' + found[1], ['필요 자원 ' + found[1], '자원 -' + found[1]]]],
+    [/단서를 (\d)개 소비/, (found) => ['단서 ' + found[1], ['필요 단서 ' + found[1], '단서 -' + found[1]]]],
+  ];
+  /* 태그 없는 늘 붙는 문장: [꼴, (found) => 줄]. */
+  const SUGGEST_CONSTANT = [
+    [
+      /추가로 행동(?:을)? (?:하나를 |1번 )?더 (?:수행)?해도 됩니다\.? ?단, 이 추가 행동은/,
+      () => '단추 추가 행동 — 카드 글의 그 일에만 (라운드 1회): 행동 +1',
+    ],
+    [/차례 (?:동안|도중),? 당신은 (?:추가로 행동(?:을)? 1번 더|행동을 1번 추가로) (?:수행)?(?:해도 됩니다|할 수 있습니다)\.?$/, () => '행동: +1'],
+    [/(손|마법|액세서리|신체|조력자|타로|머리) 슬롯이 (\d)칸 (?:추가|더)/, (found) => '칸: ' + found[1] + ' +' + found[2]],
+    [/(?:최대 )?손 (?:카드 )?(?:한도|크기)(?:가|를)? (\d)장? (?:늘|증가|추가|더)/, (found) => '손 크기: +' + found[1]],
+    [/(?:게임|시나리오)(?:을|를)? 시작할 때,? 자원을 (\d)개 (?:추가로|더)/, (found) => '시작 자원: +' + found[1]],
+    [
+      /(조사|전투|회피)(?:하는 동안|할 때|하는 중)?,? 당신은 \[(willpower|intellect|combat|agility)\] ?\+(\d)(?:을|를)? 얻습니다/,
+      (found) => '능력치: ' + SUGGEST_SKILLS[found[2]] + ' +' + found[3] + ' ' + found[1] + ' 중',
+    ],
+    [
+      /당신은 \[(willpower|intellect|combat|agility)\] ?\+(\d)(?:을|를)? 얻습니다/,
+      (found) => '능력치: ' + SUGGEST_SKILLS[found[1]] + ' +' + found[2],
+    ],
+    [/혼돈 토큰을 공개할 때.*(?:취소|무르).*새로운? 혼돈 토큰을 공개/, () => '다시 뽑기: 아무거나'],
+  ];
+  const SUGGEST_ABILITY = /^\[(reaction|fast|free|action)\]\s*(?:\[action\]\s*)*(.*?)[:：]\s*(.+)$/;
 
   function firstMatch(table, text) {
     for (const [pattern, build] of table) {
@@ -2118,50 +2229,223 @@ MKH.auto = (function () {
     return null;
   }
 
+  /* 하는 일 글 → [일들, 이름] — 「~고, ~」로 이은 일은 차례로 읽고, 하나라도 못 읽으면 null. */
+  function suggestDoes(text) {
+    const body = String(text)
+      .replace(/<[^>]+>/g, '')
+      .replace(/\((?:라운드|차례|단계|테스트|판정|게임)[^)]*\)/g, '')
+      .trim();
+    if (!body || SUGGEST_NOT_READ.test(body)) {
+      return null;
+    }
+    const whole = doesWhole(body);
+    if (whole) {
+      return whole;
+    }
+    const parts = body.split(/(?:하고|고),?\s+(?:그런 다음,?\s*)?|\.\s*(?:그런 다음,?\s*)?/).filter((part) => part.trim());
+    const read = parts.map(doesWhole);
+    return parts.length > 1 && read.every(Boolean) ? [read.flatMap((item) => item[0]), read.map((item) => item[1]).join(' · ')] : null;
+  }
+
   /* 능력 한 줄 → 추천 줄(못 읽으면 ''). */
   function suggestAbility(line) {
-    if (SUGGEST_EXTRA_ACTION.test(line)) {
-      return '단추 추가 행동 — 카드 글의 그 일에만 (라운드 1회): 행동 +1';
+    const constant = firstMatch(SUGGEST_CONSTANT, line);
+    if (constant) {
+      return constant;
     }
     const found = line.match(SUGGEST_ABILITY);
-    const made = found && firstMatch(SUGGEST_DOES, found[3]);
+    const made = found && suggestDoes(found[3]);
     if (!made) {
       return '';
     }
-    const [kind, trigger] = [found[1], found[2]];
+    const kind = found[1];
+    const actions = kind === 'action' ? (line.match(/\[action\]/g) || []).length : 0;
+    const trigger = found[2].trim();
     const limit = firstMatch(SUGGEST_LIMITS, found[3]) || '';
-    const cost = trigger.match(/자원을 (\d)개 소비합니다/);
-    if (kind !== 'reaction' && trigger && !cost && !/^당신의 차례 (?:도중|동안)$/.test(trigger.trim())) {
+    const timing = /^당신의 차례 (?:도중|동안)$/;
+    const costParts = trigger
+      .split(/[,，]\s*|\s*그리고\s*/)
+      .map((part) => part.trim())
+      .filter((part) => part && !(kind !== 'reaction' && timing.test(part)));
+    const when = kind === 'reaction' ? firstMatch(SUGGEST_WHEN, trigger) || '' : '';
+    const costs = costParts.map((part) => firstMatch(SUGGEST_COSTS, part));
+    const freeTiming = !costParts.length;
+    if (kind !== 'reaction' && trigger && !freeTiming && !costs.every(Boolean)) {
       return '';
     }
-    if (kind === 'reaction' && /소비|버립|소진|제거합니다/.test(trigger)) {
+    if (kind === 'reaction' && /소비|버립|소진|제거합니다/.test(trigger) && !costs.some(Boolean)) {
       return '';
     }
-    const when = kind === 'reaction' ? firstMatch(SUGGEST_WHEN, trigger) : '';
-    const steps = (when ? ['때 ' + when] : []).concat(cost ? ['필요 자원 ' + cost[1], '자원 -' + cost[1]] : [], made[0]);
-    const label = (kind === 'reaction' ? '반응 — ' : '') + made[1] + (cost ? ' (자원 ' + cost[1] + ')' : '');
-    const once = limit === ' (라운드 1회)';
-    return '단추 ' + label + (once ? '' : limit) + (once ? limit : '') + ': ' + steps.join('; ');
+    const paid = kind === 'reaction' ? costs.filter(Boolean) : freeTiming ? [] : costs;
+    const steps = (when ? ['때 ' + when] : []).concat(
+      actions ? ['행동 -' + actions] : [],
+      paid.flatMap((cost) => cost[1]),
+      made[0],
+    );
+    const tags = [actions ? '행동 ' + actions : ''].concat(paid.map((cost) => cost[0])).filter(Boolean);
+    const label = (kind === 'reaction' ? '반응 — ' : '') + made[1] + (tags.length ? ' (' + tags.join(' · ') + ')' : '');
+    const paren = limit.startsWith(' (');
+    return '단추 ' + label + (paren ? '' : limit) + (paren ? limit : '') + ': ' + steps.join('; ');
   }
 
-  /* 고대 표식 칸(「+1. …」 · 「+0. 성공하면 …」 · 「… 마다 +1」) → 「고대 표식: +1」(세어야 하면 X). */
-  function suggestElder(elder) {
-    const text = String(elder || '').trim();
-    const fixed = text.match(/^([+-]?\d+)(?:\.|$)/);
-    if (fixed) {
-      return '고대 표식: ' + (Number(fixed[1]) > 0 ? '+' : '') + Number(fixed[1]);
-    }
-    return /마다 \+\d/.test(text) ? '고대 표식: X' : '';
+  /* 고대 표식의 「…마다 +n」 셈: [꼴, (found) => 셈 이름]. 셈 이름은 탁자의 ELDER_COUNTS 와 같은 말. */
+  const SUGGEST_ELDER_EACH = [
+    [/위치한 장소에 있는 단서/, () => '내 장소 단서'],
+    [/위치한 장소에 있는 적/, () => '내 장소 적'],
+    [/소진(?:된| 상태인) 적/, () => '소진된 적'],
+    [/조종하는 \[\[(.+?)\]\](?: 자산| 카드)/, (found) => '특성 자산 ' + traitEnglish(found[1])],
+    [/공개된 \[(bless|curse)\] 토큰/, (found) => '판정 토큰 ' + found[1]],
+    [/주머니에 있는 \[(bless|curse)\] 토큰/, (found) => '주머니 ' + found[1]],
+    [/손에 있는 카드/, () => '손 카드'],
+    [/가진 공포|공포마다/, () => '공포'],
+    [/가진 피해|피해마다/, () => '피해'],
+    [/가진 자원|자원마다/, () => '자원'],
+  ];
+
+  /* 한국어 특성 → 영어 특성(탁자는 영어 특성으로 센다). 목록에 없으면 받은 글 그대로. */
+  function traitEnglish(korean) {
+    const list = MKH.data && MKH.data.traits ? MKH.data.traits() : [];
+    const found = list.find((item) => item.ko === korean);
+    return found ? found.en : korean;
   }
 
-  /* 조사자 문서(능력 글 · 고대 표식 칸)에서 추천 줄들 — 이미 적힌 줄은 뺀다. */
-  function suggestInvestigator(ability, elder, have = []) {
-    const lines = String(ability || '')
-      .split('\n')
-      .map((line) => suggestAbility(line.trim()))
-      .concat(suggestElder(elder))
+  /* 고대 표식 칸 → [{ line, from }] 와 못 읽은 문장. 첫 문장이 보정(「+1.」 · 「… 마다 +1」), 나머지는 문장마다. */
+  function suggestElderDetail(elder) {
+    const sentences = String(elder || '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/^\[elder_sign\]\s*(?:효과)?\s*[:：]?\s*/, '')
+      .split(/(?<=\.)\s+/)
+      .map((sentence) => sentence.trim())
       .filter(Boolean);
-    return [...new Set(lines)].filter((line) => !have.includes(line));
+    const items = [];
+    const unread = [];
+    const first = sentences[0] || '';
+    const fixed = first.match(/^([+-]?\d+)\.?$/);
+    const each = first.match(/^(.+?)마다 \+(\d)\.?$/);
+    if (fixed) {
+      items.push({ line: '고대 표식: ' + (Number(fixed[1]) > 0 ? '+' : '') + Number(fixed[1]), from: first });
+    } else if (each) {
+      const count = firstMatch(SUGGEST_ELDER_EACH, each[1]);
+      items.push({ line: count ? '고대 표식: X = ' + count + (each[2] === '1' ? '' : ' ×' + each[2]) : '고대 표식: X', from: first });
+    } else if (/^\+X\.?$/.test(first)) {
+      items.push({ line: '고대 표식: X', from: first });
+    } else if (first) {
+      sentences.unshift('');
+    }
+    sentences.slice(1).forEach((sentence, index) => {
+      const after = /^(?:그런 다음|그렇게 한다면|그 후)/.test(sentence);
+      const line = after && unread.includes(sentences[index]) ? '' : suggestElderSentence(sentence);
+      if (line) {
+        items.push({ line, from: sentence });
+      } else if (!/덱을 섞습니다/.test(sentence)) {
+        unread.push(sentence);
+      }
+    });
+    return { items, unread };
+  }
+
+  /* 고대 표식의 둘째 문장부터: 자동 성공 · 성공하면 · 「~해도 됩니다」(판정 띠 단추) · 그 밖(뽑자마자). */
+  function suggestElderSentence(sentence) {
+    const named = sentence.match(/^‘(.+?)’(?:이|가) 플레이 상태라면,? (?:\+\d+ 대신 )?(?:당신은 )?자동 성공합니다\.?$/);
+    if (named) {
+      return '고대 표식 자동 성공: 플레이 중 ' + named[1];
+    }
+    if (/^(?:당신이 )?위치한 장소에 소진(?:된| 상태인) 적이 있다면,? (?:그 대신 )?(?:당신은 )?자동 성공합니다\.?$/.test(sentence)) {
+      return '고대 표식 자동 성공: 내 장소 소진된 적';
+    }
+    if (/^(?:당신은 )?자동 성공합니다\.?$/.test(sentence)) {
+      return '고대 표식 자동 성공';
+    }
+    const success = sentence.match(/^성공하면,? (.+)$/);
+    if (success) {
+      const made = !/도 됩니다/.test(success[1]) && suggestDoes(success[1]);
+      return made ? '고대 표식 성공하면: ' + made[0].join('; ') : '';
+    }
+    const made = suggestDoes(sentence.replace(/^이번 (?:능력 )?테스트가 끝난 후,?\s*/, '').replace(/^당신은\s*/, ''));
+    if (!made) {
+      return '';
+    }
+    const asks = /도 됩니다/.test(sentence) || made[0].some((step) => SUGGEST_ASKS.test(step));
+    return asks ? '단추 고대 표식 — ' + made[1] + ': 때 토큰 elder_sign; ' + made[0].join('; ') : '고대 표식 공개: ' + made[0].join('; ');
+  }
+
+  /* 조사자 문서(능력 글 · 고대 표식 칸)에서 추천 줄과 못 읽은 문장 — 이미 적힌 줄은 뺀다. */
+  function suggestDetail(ability, elder, have = []) {
+    const items = [];
+    const unread = [];
+    String(ability || '')
+      .split('\n')
+      .map((line) => line.replace(/<[^>]+>/g, '').trim())
+      .filter(Boolean)
+      .forEach((line) => {
+        const made = suggestAbility(line);
+        if (made) {
+          items.push({ line: made, from: line });
+        } else {
+          unread.push(line);
+        }
+      });
+    const elderPart = suggestElderDetail(elder);
+    const seen = new Set(have);
+    const fresh = items.concat(elderPart.items).filter((item) => !seen.has(item.line) && seen.add(item.line));
+    return { items: fresh, unread: unread.concat(elderPart.unread) };
+  }
+
+  function suggestInvestigator(ability, elder, have = []) {
+    return suggestDetail(ability, elder, have).items.map((item) => item.line);
+  }
+
+  /* 12-19 20:00 망령 「커스텀 조사자는 저거 능력 구문 더 다양하게」: 커스텀 조사자의 본보기 줄은 조사자 카드에 쓰는 것만 묶음으로(전에는 카드 구문 100줄 남짓을 다 늘어놓았다).
+     [묶음 이름, 구문 종류들, 표] — 표가 EFFECTS 면 단추 줄 안에 「; 」로 잇는 일. */
+  const INVESTIGATOR_GROUPS = [
+    ['고대 표식', ['elderSign', 'elderCount', 'elderWin', 'elderReveal', 'elderSuccess'], 'lines'],
+    ['늘 붙는 것', ['stat', 'extraActions', 'slot', 'handSize', 'startResources', 'redraw'], 'lines'],
+    [
+      '단추',
+      [],
+      'lines',
+      [
+        ['반응 — 판정 띠에(때)', '단추 반응 — 단서 1 (라운드 1회): 때 조사 성공; 단서 발견 1'],
+        ['신속 — 자원 내고 보정', '단추 의지 +1 (자원 1): 필요 판정 의지; 필요 자원 1; 자원 -1; 판정 보정 +1'],
+        ['행동 — 행동 쓰는 능력', '단추 자원 2 (행동 1): 행동 -1; 자원 +2'],
+        ['고대 표식 — 「~해도 됩니다」', '단추 고대 표식 — 피해 1 회복: 때 토큰 elder_sign; 피해 -1'],
+        ['추가 행동 — 정해진 일에만', '단추 추가 행동 — 카드 글의 그 일에만 (라운드 1회): 행동 +1'],
+      ],
+    ],
+    [
+      '단추 안의 일',
+      [
+        'when',
+        'needResources',
+        'needTest',
+        'need',
+        'resources',
+        'draw',
+        'discover',
+        'heal',
+        'damage',
+        'horror',
+        'clues',
+        'actions',
+        'hitEnemy',
+        'autoEvade',
+        'bagAdd',
+        'searchDeck',
+        'moveNext',
+        'testMod',
+        'phaseBoost',
+        'pickSeat',
+        'tell',
+      ],
+      'effects',
+    ],
+  ];
+
+  function investigatorGuide() {
+    return INVESTIGATOR_GROUPS.map(([name, kinds, from, extra = []]) => {
+      const rows = (from === 'lines' ? SYNTAX : EFFECTS).filter((row) => row[3] && kinds.includes(row[1]));
+      return { name, effects: from === 'effects', rows: rows.map((row) => row[3]).concat(extra) };
+    }).filter((group) => group.rows.length);
   }
 
   function cardGuide() {
@@ -2723,6 +3007,19 @@ MKH.auto = (function () {
     return effect ? effect.modifier : undefined;
   }
 
+  /* 12-19 고대 표식의 셈(「X = …」) · 자동 성공 조건들 · 뽑자마자 / 성공하면 하는 일. */
+  function elderCount(code) {
+    return effects('cards', code, 'elderCount')[0] || null;
+  }
+
+  function elderWins(code) {
+    return effects('cards', code, 'elderWin').map((effect) => effect.cond);
+  }
+
+  function elderEffects(code, when) {
+    return effects('cards', code, when === '성공' ? 'elderSuccess' : 'elderReveal').flatMap((line) => line.effects);
+  }
+
   function bag(referenceCode, difficulty) {
     const found = effects('scen', referenceCode, 'bag').find((effect) => effect.difficulty === DIFFICULTY_WORDS[difficulty]);
     return found ? found.tokens.slice() : null;
@@ -2871,6 +3168,8 @@ MKH.auto = (function () {
     parse,
     check,
     cardGuide,
+    investigatorGuide,
+    suggestDetail,
     suggestInvestigator,
     sceneGuide,
     PLACEHOLDER,
@@ -2962,6 +3261,9 @@ MKH.auto = (function () {
     redraw,
     has,
     elderSign,
+    elderCount,
+    elderWins,
+    elderEffects,
     bag,
     tokenModifier,
     tokenEach,

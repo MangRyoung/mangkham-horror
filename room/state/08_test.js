@@ -299,6 +299,62 @@
     '특성 장소': (table, seat, arg) => table.places.filter((place) => hasTraitCode(place.code, arg)).length,
   };
 
+  /* 12-19 20:00 망령 「엘더 사인 효과도 공식 조사자들 거 자동화」: 고대 표식 「X = <셈>」의 셈 — 판정하는 조사자 기준(구문 js/auto.js ELDER_COUNT_NAMES).
+     못 세는 셈이면 손으로(X — 판정 띠에서 보정). */
+  const ELDER_COUNTS = {
+    '내 장소 단서': (table, seat) => (placeOf(table, seat.at) || {}).clues || 0,
+    '내 장소 적': (table, seat) => table.enemies.filter((enemy) => enemy.at === seat.at).length,
+    '소진된 적': (table) => table.enemies.filter((enemy) => enemy.exhausted).length,
+    '특성 자산': (table, seat, arg) => seat.play.filter((item) => arg.split('|').some((trait) => hasTraitCode(item.code, trait))).length,
+    '판정 토큰': (table, seat, arg) => table.drawn.filter((token) => token === arg).length,
+    '손 카드': (table, seat) => seat.hand.length,
+    주머니: (table, seat, arg) => table.bag.filter((token) => token === arg).length,
+    공포: (table, seat) => seat.horror,
+    피해: (table, seat) => seat.damage,
+    자원: (table, seat) => seat.resources,
+  };
+
+  function countedElder(table) {
+    const seat = table.seats[table.test ? table.test.seat : table.active];
+    const rule = seat && MKH.auto.elderCount(seat.code);
+    if (!rule) {
+      return null;
+    }
+    return ELDER_COUNTS[rule.count] ? { value: rule.per * ELDER_COUNTS[rule.count](table, seat, rule.arg) } : { value: 0, unknown: true };
+  }
+
+  /* 고대 표식 「자동 성공(: 조건)」 — 조건이 맞으면 판정은 성공(보정값은 그대로 더해 보여 준다). */
+  const ELDER_WINS = [
+    [/^$/, () => true],
+    [/^플레이 중 (\S+)$/, (table, seat, found) => seat.play.some((item) => item.code === found[1] || nameOf(item.code) === found[1])],
+    [/^내 장소 소진된 적$/, (table, seat) => table.enemies.some((enemy) => enemy.at === seat.at && enemy.exhausted)],
+  ];
+
+  function elderWins(table) {
+    const test = table.test;
+    const seat = test && table.seats[test.seat];
+    if (!seat || !table.drawn.includes('elder_sign')) {
+      return false;
+    }
+    return MKH.auto.elderWins(seat.code).some((cond) =>
+      ELDER_WINS.some(([pattern, check]) => {
+        const found = cond.match(pattern);
+        return found && check(table, seat, found);
+      }),
+    );
+  }
+
+  /* 고대 표식을 뽑은 자리 · 판정에 성공한 뒤 그 조사자 카드의 일(구문 「고대 표식 공개: …」 · 「고대 표식 성공하면: …」). */
+  function runElder(table, when) {
+    const seat = table.test && table.seats[table.test.seat];
+    const steps = seat ? MKH.auto.elderEffects(seat.code, when) : [];
+    if (!steps.length || !autoOn(table)) {
+      return;
+    }
+    autoLog(table, seat.name + ': 고대 표식 — ' + (when === '성공' ? '판정에 성공해 ' : '') + '조사자 카드의 일.');
+    runEffects(table, seat, { code: seat.code }, steps);
+  }
+
   /* 그 토큰이 「토큰 마다」 줄이면 { value } · 셀 수 없으면 { unknown }, 아니면 null. */
   function countedToken(table, token) {
     const rule = MKH.auto.tokenEach(table.ref, ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front', token);
@@ -325,7 +381,7 @@
     if (FIXED_TOKEN_VALUES[token] !== undefined) {
       return { value: FIXED_TOKEN_VALUES[token] };
     }
-    const counted = countedToken(table, token);
+    const counted = token === 'elder_sign' ? countedElder(table) : countedToken(table, token);
     if (counted) {
       return counted;
     }
@@ -440,7 +496,7 @@
 
   /* 12-09 망령 「칸 추가할 수 있는 기능은? 카리스마 같은 거 어떻게 처리하게」: 슬롯 칸 수 = 기본 + 플레이 영역 카드의 구문(「칸: 조력자 +1」) + 손으로 늘린 것(seat.slots). */
   function slotBonus(seat, name) {
-    const fromCards = seat.play.reduce((sum, item) => sum + MKH.auto.slotBonus(item.code, name), 0);
+    const fromCards = [seat.code].concat(seat.play.map((item) => item.code)).reduce((sum, code) => sum + MKH.auto.slotBonus(code, name), 0);
     return fromCards + ((seat.slots || {})[name] || 0);
   }
 
@@ -583,7 +639,7 @@
       fail,
       unknown: tokens.some((item) => item.unknown),
       drawn: tokens.length > 0 || Boolean(test.autoSuccess),
-      success: Boolean(test.autoSuccess) || (!fail && total >= test.difficulty),
+      success: Boolean(test.autoSuccess) || elderWins(table) || (!fail && total >= test.difficulty),
     };
   }
 
@@ -697,6 +753,9 @@
       .forEach((item) => table.seats[item.seat] && table.seats[item.seat].discard.push(item.code));
     if (result.drawn && result.success && autoOn(table)) {
       commitSuccessEffects(table, cards, testMargin(table, result));
+      if (table.drawn.includes('elder_sign')) {
+        runElder(table, '성공');
+      }
       discardOnSuccess(table);
       successDoEffects(table);
       investigatedForced(table);

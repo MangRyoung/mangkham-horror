@@ -376,8 +376,9 @@ MKH.tablestate = (function () {
     const inPlay = starters.filter((code) => !threatening(code)).map((code) => playItem(table, code));
     const inThreat = starters.filter(threatening).map((code) => playItem(table, code));
     const inHand = takeStarters(deck, ['startsInHand']);
+    /* 12-19 커스텀 조사자 추천기: 조사자 카드의 「시작 자원 · 칸 · 손 크기」 줄도 센다(전에는 찰리 케인의 「칸: 조력자 +3」이 빠져 있었다). */
     /* 12-15 16:27 망령 「기본 약점이 부채라면 시작할 때 자원 3개 들고 시작」: 덱(뽑은 약점 포함)의 구문 「시작 자원: ±n」을 더한다. */
-    const startBonus = starters.concat(deck, inHand).reduce((sum, code) => sum + MKH.auto.startResources(code), 0);
+    const startBonus = [investigator.code].concat(starters, deck, inHand).reduce((sum, code) => sum + MKH.auto.startResources(code), 0);
     const seat = {
       id: sheet.id,
       code: investigator.code,

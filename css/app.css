@@ -2184,6 +2184,35 @@ input.title {
   cursor: pointer;
   color: var(--sub);
 }
+/* 12-19 커스텀 조사자 본보기 묶음 · 못 읽은 글 */
+.guidegroups {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.guidegroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.guidegroup > small {
+  min-width: 6.5em;
+  color: var(--sub);
+  font-weight: 600;
+}
+#autoSuggest .unread {
+  margin: 6px 0;
+  font-size: 12px;
+  color: var(--sub);
+}
+#autoSuggest .unread summary {
+  cursor: pointer;
+}
+#autoSuggest .unread ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
 .autofx {
   display: flex;
   flex-wrap: wrap;
