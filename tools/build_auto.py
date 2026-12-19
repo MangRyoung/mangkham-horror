@@ -2335,6 +2335,9 @@ def parley_label(done):
     placed = re.match(r'^이 카드 (단서|자원|파멸) \+(\d+)$', first)
     if placed:
         return '이 카드에 %s %s' % placed.groups()
+    hit = re.match(r'^이 적 피해 (\d+)$', first)
+    if hit:
+        return '이 적에게 피해 ' + hit.group(1)
     plain = re.sub(r'^이 (?:카드|적) ', '', first)
     worded = next((re.sub(pattern, word, plain) for pattern, word in PARLEY_LABELS if re.match(pattern, plain)), plain)
     return worded or '카드 글대로'

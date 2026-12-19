@@ -1018,7 +1018,10 @@ MKH.table = (function () {
     if (!place.revealed || !me || me.at !== place.uid) {
       return [];
     }
-    return MKH.auto.buttons(place.code).map((button, index) => ['placeButton', '장소 능력 — ' + button.label, { id: String(index), primary: true }]);
+    /* 12-20: 글에서 만든 단추는 이름이 「능력 — …」로 시작한다(build_auto action_line) — 「장소 능력 — 능력 — …」로 겹치지 않게. */
+    return MKH.auto
+      .buttons(place.code)
+      .map((button, index) => ['placeButton', '장소 능력 — ' + button.label.replace(/^능력 — /, ''), { id: String(index), primary: true }]);
   }
 
   /* 주요목적 · 주요사건의 능력 단추(외부 신들의 전쟁 「차원문 봉인」): 누르는 카드는 지금 장. */
