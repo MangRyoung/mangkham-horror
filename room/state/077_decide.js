@@ -24,7 +24,11 @@
 
   function pushDecide(table, seat, item, entry) {
     table.decideN = (table.decideN || 0) + 1;
-    const made = Object.assign({ id: 'd' + table.decideN, seat: seat.id, code: item.code, uid: item.uid || '', chosen: [] }, entry);
+    /* 12-20 요스의 하강로 「각자 이 장소에 파멸 또는 조우 카드 2장」: 장소 카드의 결정은 그 장소(item.place)도 적어 「이 카드」가 장소를 찾게. */
+    const made = Object.assign(
+      { id: 'd' + table.decideN, seat: seat.id, code: item.code, uid: item.uid || '', place: item.place || '', chosen: [] },
+      entry,
+    );
     table.decides = (table.decides || []).concat(made);
   }
 
@@ -68,7 +72,7 @@
   /* 띠 · 창에 보일 선택지: [{ text, ref, ok }]. 손에서 고르는 것은 카드 번호(ref), 자산은 uid. */
   function decideChoices(table, entry) {
     const seat = table.seats[entry.seat];
-    const item = { code: entry.code, uid: entry.uid };
+    const item = { code: entry.code, uid: entry.uid, place: entry.place || '' };
     if (entry.pick) {
       return pickChoices(table, seat, entry.pick).map((choice) => Object.assign({ ok: true }, choice));
     }
@@ -85,7 +89,7 @@
     if (!seat) {
       return false;
     }
-    const item = { code: entry.code, uid: entry.uid };
+    const item = { code: entry.code, uid: entry.uid, place: entry.place || '' };
     const done = entry.pick ? choosePick(table, entry, seat, ref) : chooseOption(table, entry, seat, item, Number(ref));
     if (done) {
       entry.left -= 1;

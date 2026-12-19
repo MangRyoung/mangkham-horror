@@ -374,7 +374,7 @@
       log(table, '알림 — 「' + nameOf(step.code) + '」을(를) 공개한 조사자를 몰라요. 카드 글대로 손으로 해 주세요.');
       return;
     }
-    runEffects(table, seat, { code: place.code }, step.effects);
+    runEffects(table, seat, { code: place.code, place: place.uid }, step.effects);
   }
 
   Object.assign(SETUP_STEPS, {
@@ -609,4 +609,6 @@
   Object.assign(FORCED_IF, {
     '행동 없음': (table, item, seat) => Boolean(seat) && !(seat.actions > 0),
     '행동 있음': (table, item, seat) => Boolean(seat) && seat.actions > 0,
+    /* 잊힌 시대 「중독되어 있으면」: 위협 영역에 「중독」 약점이 있다. */
+    중독됨: (table, item, seat) => Boolean(seat) && seat.threat.some((one) => (MKH.data.card(one.code || one) || {}).name_en === 'Poisoned'),
   });
