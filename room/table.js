@@ -1282,7 +1282,13 @@ MKH.table = (function () {
       body: view().upgradesHtml(seat, card.code) + view().tabooNote(card.code),
       note: cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : '',
       primary: handActButtons(card, cost).concat(
-        [['handPlay', cost ? '내기 — 자원 ' + cost : '내기', { primary: !MKH.auto.acts(card.code).length, by: String(cost) }]],
+        [
+          [
+            'handPlay',
+            (cost ? '내기 — 자원 ' + cost : '내기') + (rules().nextCutFree(seat, card.code) ? ' · 행동 없이' : ''),
+            { primary: !MKH.auto.acts(card.code).length, by: String(cost) },
+          ],
+        ],
         playForButtons(current, seat, card.code, cost),
       ),
       secondary: commit.concat(assist, cost ? free : [], beneathOffer(seat), [
@@ -1399,7 +1405,11 @@ MKH.table = (function () {
       title: cardOf(attached.code).name,
       code: attached.code,
       note: '「' + cardOf(found.code).name + '」에 붙어 있어요.',
-      primary: play.concat([['cardAttachedDiscard', '떼어서 버리기', { primary: !playable }]]),
+      /* 12-19 19:26 망령 「부착된 카드를 소진시키는 기능 … 무기 마법 부여 / 섬세한 손질 / 혼령 방패」: 붙은 카드 소진 · 준비(딱지가 흐려진다 — 정비 단계에 저절로 준비). */
+      primary: play.concat([
+        ['cardAttachedExhaust', attached.exhausted ? '준비하기' : '소진하기', { primary: !playable }],
+        ['cardAttachedDiscard', '떼어서 버리기'],
+      ]),
       secondary: (table().seats[attached.owner] ? [['attachedToHand', '주인의 손으로']] : []).concat([['zoom', '크게 보기', { id: attached.code }]]),
     });
   }
@@ -3887,6 +3897,7 @@ MKH.table = (function () {
     cardAttachedOpen: (data) => openAttachedCard(data.id),
     cardAttachedDiscard: () => change((next) => rules().detachCard(next, ui.focus.host, ui.focus.attached, false)),
     attachedToHand: () => change((next) => rules().detachCard(next, ui.focus.host, ui.focus.attached, true)),
+    cardAttachedExhaust: () => change((next) => rules().exhaustAttached(next, ui.focus.host, ui.focus.attached)),
     handAct: (data) => pressHandAct(Number(data.by), Number(data.id || 0)),
     handActTarget: (data) => runHandAct(ui.pendingAct, data.id),
     handDiscard: () => changeSeat((seat, next) => rules().discardFromHand(next, seat, ui.focus.index)),

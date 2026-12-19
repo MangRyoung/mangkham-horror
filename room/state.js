@@ -2215,6 +2215,7 @@ MKH.tablestate = (function () {
 
   function playCard(table, seat, handIndex, pay = 0, target = '') {
     const [code] = seat.hand.splice(handIndex, 1);
+    const free = nextCutFor(seat, code) > 0 && nextCutFree(seat, code);
     if (nextCutFor(seat, code)) {
       useNextCut(table, seat, code);
     }
@@ -2224,7 +2225,7 @@ MKH.tablestate = (function () {
     }
     const card = MKH.data.card(code) || { name: code };
     seat.resources = Math.max(0, seat.resources - pay);
-    spendAction(seat, !isFast(card));
+    spendAction(seat, !isFast(card) && !free);
     if (card.type_code === 'asset') {
       putInPlay(table, seat, withCustomBonus(seat, playItem(table, code)));
     } else if (card.type_code === 'enemy' || card.type_code === 'treachery') {
@@ -3562,6 +3563,7 @@ MKH.tablestate = (function () {
   }
 
   function clearPhaseBoosts(table) {
+    clearFreeCuts(table);
     seatList(table)
       .filter((seat) => seat.phaseMods)
       .forEach((seat) => {
@@ -3631,8 +3633,20 @@ MKH.tablestate = (function () {
 
   /* 고무적인 연설 · 찰스 로스 · 척 퍼거스: 다음에 내는 그 카드(종류 · 영어 특성)의 비용을 깎는다(seat.nextCuts — 손 카드 창이 깎은 값을 보여 주고, 내면 하나를 쓴다). */
   function effectNextCut(table, seat, item, effect) {
-    seat.nextCuts = (seat.nextCuts || []).concat({ by: effect.by, type: effect.type, traits: effect.traits, from: item.code });
-    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 다음에 내는 카드의 비용 −' + effect.by + '.');
+    const cut = { by: effect.by, type: effect.type, traits: effect.traits, from: item.code, free: effect.free };
+    seat.nextCuts = (seat.nextCuts || []).concat(Array.from({ length: effect.count || 1 }, () => Object.assign({}, cut)));
+    log(
+      table,
+      seat.name +
+        ': 「' +
+        nameOf(item.code) +
+        '」 — ' +
+        (effect.count > 1 ? '다음에 내는 카드 ' + effect.count + '장까지' : '다음에 내는 카드의') +
+        ' 비용 −' +
+        effect.by +
+        (effect.free ? ', 행동 없이(손 카드 창에서 하나씩 내요)' : '') +
+        '.',
+    );
   }
 
   function cutFits(cut, code) {
@@ -3642,6 +3656,24 @@ MKH.tablestate = (function () {
 
   function nextCutFor(seat, code) {
     return (seat.nextCuts || []).filter((cut) => cutFits(cut, code)).reduce((best, cut) => Math.max(best, cut.by), 0);
+  }
+
+  /* 만사에 대비하라: 지금 낼 카드에 걸린 깎기가 「행동 없이」인가(손 카드 창 · playCard). */
+  function nextCutFree(seat, code) {
+    return (seat.nextCuts || []).some((cut) => cutFits(cut, code) && cut.free && cut.by === nextCutFor(seat, code));
+  }
+
+  /* 단계가 바뀌면 「행동 없이」 깎기의 남은 몫은 사라진다(그 카드를 낸 동안만). */
+  function clearFreeCuts(table) {
+    seatList(table)
+      .filter((seat) => (seat.nextCuts || []).some((cut) => cut.free))
+      .forEach((seat) => {
+        seat.nextCuts = seat.nextCuts.filter((cut) => !cut.free);
+        if (!seat.nextCuts.length) {
+          delete seat.nextCuts;
+        }
+        log(table, seat.name + ': 행동 없이 내는 몫이 남았지만 단계가 바뀌어 사라졌어요.');
+      });
   }
 
   function useNextCut(table, seat, code) {
@@ -4876,6 +4908,7 @@ MKH.tablestate = (function () {
     table.enemies.forEach((enemy) => (enemy.exhausted = false));
     table.pressed = [];
     table.active = (standingSeats(table)[0] || { id: table.order[0] || '' }).id;
+    readyAttached(table);
     log(table, '정비: 모두 준비하고 카드 1장 · 자원 1개를 얻었어요.');
     seatList(table)
       .filter((seat) => seat.hand.length > handLimit(seat))
@@ -5842,6 +5875,28 @@ MKH.tablestate = (function () {
         (toHand && seat ? seat.name + '의 손으로 되돌렸어요.' : '버렸어요.'),
       attached.code,
     );
+  }
+
+  /* 12-19 19:26 붙은 카드 소진 · 준비(무기 마법 부여 · 섬세한 손질 · 혼령 방패 — 반응을 쓰면 소진). 정비 단계에 준비된다(readyAttached). */
+  function exhaustAttached(table, target, index) {
+    const host = cardHost(table, target);
+    const attached = host && (host.attached || [])[index];
+    if (!attached) {
+      return;
+    }
+    attached.exhausted = !attached.exhausted;
+    log(
+      table,
+      '「' + nameOf(host.code) + '」에 붙은 「' + nameOf(attached.code) + '」을(를) ' + (attached.exhausted ? '소진했어요.' : '준비했어요.'),
+    );
+  }
+
+  function readyAttached(table) {
+    seatList(table)
+      .flatMap((seat) => seat.play.concat(seat.threat))
+      .concat(table.enemies)
+      .flatMap((host) => host.attached || [])
+      .forEach((attached) => delete attached.exhausted);
   }
 
   /* 붙은 대상이 판을 떠날 때: 붙은 카드 모두 버린 더미로. */
@@ -9931,6 +9986,7 @@ MKH.tablestate = (function () {
     playForOther,
     searchHeal,
     nextCutFor,
+    nextCutFree,
     takeEnemyKey,
     putEnemyKey,
     setSpent,
@@ -10126,6 +10182,7 @@ MKH.tablestate = (function () {
     playAttached,
     shownToCard,
     detachCard,
+    exhaustAttached,
     cardHost,
     isPermanent,
     discardEnemy,

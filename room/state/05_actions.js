@@ -493,6 +493,7 @@
     table.enemies.forEach((enemy) => (enemy.exhausted = false));
     table.pressed = [];
     table.active = (standingSeats(table)[0] || { id: table.order[0] || '' }).id;
+    readyAttached(table);
     log(table, '정비: 모두 준비하고 카드 1장 · 자원 1개를 얻었어요.');
     seatList(table)
       .filter((seat) => seat.hand.length > handLimit(seat))

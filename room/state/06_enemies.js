@@ -511,6 +511,28 @@
     );
   }
 
+  /* 12-19 19:26 붙은 카드 소진 · 준비(무기 마법 부여 · 섬세한 손질 · 혼령 방패 — 반응을 쓰면 소진). 정비 단계에 준비된다(readyAttached). */
+  function exhaustAttached(table, target, index) {
+    const host = cardHost(table, target);
+    const attached = host && (host.attached || [])[index];
+    if (!attached) {
+      return;
+    }
+    attached.exhausted = !attached.exhausted;
+    log(
+      table,
+      '「' + nameOf(host.code) + '」에 붙은 「' + nameOf(attached.code) + '」을(를) ' + (attached.exhausted ? '소진했어요.' : '준비했어요.'),
+    );
+  }
+
+  function readyAttached(table) {
+    seatList(table)
+      .flatMap((seat) => seat.play.concat(seat.threat))
+      .concat(table.enemies)
+      .flatMap((host) => host.attached || [])
+      .forEach((attached) => delete attached.exhausted);
+  }
+
   /* 붙은 대상이 판을 떠날 때: 붙은 카드 모두 버린 더미로. */
   function shedAttached(table, host) {
     if (host) {

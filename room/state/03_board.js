@@ -733,6 +733,7 @@
 
   function playCard(table, seat, handIndex, pay = 0, target = '') {
     const [code] = seat.hand.splice(handIndex, 1);
+    const free = nextCutFor(seat, code) > 0 && nextCutFree(seat, code);
     if (nextCutFor(seat, code)) {
       useNextCut(table, seat, code);
     }
@@ -742,7 +743,7 @@
     }
     const card = MKH.data.card(code) || { name: code };
     seat.resources = Math.max(0, seat.resources - pay);
-    spendAction(seat, !isFast(card));
+    spendAction(seat, !isFast(card) && !free);
     if (card.type_code === 'asset') {
       putInPlay(table, seat, withCustomBonus(seat, playItem(table, code)));
     } else if (card.type_code === 'enemy' || card.type_code === 'treachery') {

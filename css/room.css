@@ -1580,6 +1580,11 @@ img.gi {
   text-overflow: ellipsis;
   cursor: pointer;
 }
+/* 12-19 19:26 소진한 붙은 카드(무기 마법 부여 · 섬세한 손질 · 혼령 방패) — 흐리게 + ⤵. */
+.attchip.spent {
+  opacity: 0.55;
+  font-style: italic;
+}
 .foeatt {
   position: absolute;
   bottom: 3px;

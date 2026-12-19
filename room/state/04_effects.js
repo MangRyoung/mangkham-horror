@@ -1240,6 +1240,7 @@
   }
 
   function clearPhaseBoosts(table) {
+    clearFreeCuts(table);
     seatList(table)
       .filter((seat) => seat.phaseMods)
       .forEach((seat) => {
@@ -1309,8 +1310,20 @@
 
   /* 고무적인 연설 · 찰스 로스 · 척 퍼거스: 다음에 내는 그 카드(종류 · 영어 특성)의 비용을 깎는다(seat.nextCuts — 손 카드 창이 깎은 값을 보여 주고, 내면 하나를 쓴다). */
   function effectNextCut(table, seat, item, effect) {
-    seat.nextCuts = (seat.nextCuts || []).concat({ by: effect.by, type: effect.type, traits: effect.traits, from: item.code });
-    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 다음에 내는 카드의 비용 −' + effect.by + '.');
+    const cut = { by: effect.by, type: effect.type, traits: effect.traits, from: item.code, free: effect.free };
+    seat.nextCuts = (seat.nextCuts || []).concat(Array.from({ length: effect.count || 1 }, () => Object.assign({}, cut)));
+    log(
+      table,
+      seat.name +
+        ': 「' +
+        nameOf(item.code) +
+        '」 — ' +
+        (effect.count > 1 ? '다음에 내는 카드 ' + effect.count + '장까지' : '다음에 내는 카드의') +
+        ' 비용 −' +
+        effect.by +
+        (effect.free ? ', 행동 없이(손 카드 창에서 하나씩 내요)' : '') +
+        '.',
+    );
   }
 
   function cutFits(cut, code) {
@@ -1320,6 +1333,24 @@
 
   function nextCutFor(seat, code) {
     return (seat.nextCuts || []).filter((cut) => cutFits(cut, code)).reduce((best, cut) => Math.max(best, cut.by), 0);
+  }
+
+  /* 만사에 대비하라: 지금 낼 카드에 걸린 깎기가 「행동 없이」인가(손 카드 창 · playCard). */
+  function nextCutFree(seat, code) {
+    return (seat.nextCuts || []).some((cut) => cutFits(cut, code) && cut.free && cut.by === nextCutFor(seat, code));
+  }
+
+  /* 단계가 바뀌면 「행동 없이」 깎기의 남은 몫은 사라진다(그 카드를 낸 동안만). */
+  function clearFreeCuts(table) {
+    seatList(table)
+      .filter((seat) => (seat.nextCuts || []).some((cut) => cut.free))
+      .forEach((seat) => {
+        seat.nextCuts = seat.nextCuts.filter((cut) => !cut.free);
+        if (!seat.nextCuts.length) {
+          delete seat.nextCuts;
+        }
+        log(table, seat.name + ': 행동 없이 내는 몫이 남았지만 단계가 바뀌어 사라졌어요.');
+      });
   }
 
   function useNextCut(table, seat, code) {

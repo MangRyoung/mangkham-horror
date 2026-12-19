@@ -1363,7 +1363,7 @@ MKH.tableview = (function () {
       .filter(({ entry }) => !entry.hidden)
       .map(
         ({ entry, index }) =>
-          `<button class="attchip" data-do="cardAttachedOpen" data-id="${escape(host)}|${index}" data-code="${escape(entry.code)}" title="붙은 카드 — 눌러서 내기 · 떼기">${escape(cardOf(entry.code).name)}</button>`,
+          `<button class="attchip${entry.exhausted ? ' spent' : ''}" data-do="cardAttachedOpen" data-id="${escape(host)}|${index}" data-code="${escape(entry.code)}" title="붙은 카드${entry.exhausted ? '(소진)' : ''} — 눌러서 소진 · 내기 · 떼기">${entry.exhausted ? '⤵ ' : ''}${escape(cardOf(entry.code).name)}</button>`,
       );
     /* 12-17 03:21 밑에 쌓은 덱(밀거래 시장 덱)은 장수만. */
     const hidden = attached.filter((entry) => entry.hidden).length;
