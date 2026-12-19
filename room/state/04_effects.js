@@ -96,7 +96,7 @@
   function effectDoom(table, seat, item, effect) {
     table.agenda.doom = Math.max(0, table.agenda.doom + effect.by);
     log(table, '주요사건에 파멸 ' + effect.by + '.');
-    tellDoomFull(table);
+    tellDoomFull(table, 'agenda', Boolean(effect.advance));
   }
 
   function effectTest(table, seat, item, effect) {

@@ -46,7 +46,7 @@
     if (!table.tracks) {
       table.agenda.doom += 1;
       log(table, '신화 단계: 주요사건에 파멸 1 을 놓았어요. 조사자마다 조우 카드를 뽑아 주세요.');
-      tellDoomFull(table);
+      tellDoomFull(table, 'agenda', true);
       return;
     }
     const placed = table.tracks.map((track) => track.name + ' ' + placeDoom(table, track.deck, 1));

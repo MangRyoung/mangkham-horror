@@ -596,10 +596,19 @@
   /* 12-16 23:40 망령 「주요 사건에 파멸 한계값까지 차면 아예 자동으로 뒷면으로 진행되게 하죠」: 자동 처리가 켜져 있으면 한도에 닿는 순간 주요사건을 넘긴다 —
      규칙대로 판의 파멸(주요사건 · 장소 · 적)을 모두 치우고, 넘기면 구문 · 뒷면 고르기는 손으로 넘길 때와 같이(advance). 마지막 장은 넘길 곳이 없으니 알림만.
      자동 처리 기록에 남아 「되돌리기」로 무를 수 있다. 자동 처리를 끄면 전처럼 알림만. */
-  function tellDoomFull(table, deckName = 'agenda') {
+  /* 12-19 19:26 망령 「파멸 한계값을 실시간 체크해서 … 추종자로 파멸 한계값 넘어가도 걍 주요사건 진행시켜요 — 진행시킬 수 있다 효과가 아닌데도」:
+     규칙대로 한도는 신화 단계의 파멸 확인(mythosDoom — check)과 「이 효과로 주요사건이 진행될 수 있습니다」 효과(구문 `파멸 +n 넘길 수 있음`)에서만 본다.
+     그 밖(적이 들어오며 얹은 파멸 · 손으로 올린 파멸 · 강제)은 한도에 닿아도 넘기지 않고 한 번만 알린다(같은 파멸 수로는 다시 알리지 않음 — deck.doomTold).
+     세력 주요사건 덱(외부 신들의 전쟁 — table.tracks)은 전처럼 닿는 순간 넘긴다. */
+  function tellDoomFull(table, deckName = 'agenda', check = false) {
     const agenda = table[deckName];
     const lastTrack = trackOf(table, deckName) && agenda.at === agenda.codes.length - 1;
-    if (doomFull(table, deckName) && autoOn(table) && (agenda.at < agenda.codes.length - 1 || lastTrack)) {
+    const full = doomFull(table, deckName);
+    if (!full) {
+      delete agenda.doomTold;
+      return;
+    }
+    if ((check || table.tracks) && autoOn(table) && (agenda.at < agenda.codes.length - 1 || lastTrack)) {
       const code = agenda.codes[agenda.at];
       const cleared = totalDoom(table, deckName);
       const board = !table.tracks;
@@ -617,16 +626,26 @@
           (board ? '판의 파멸 ' + cleared + ' 치움' : '넘친 파멸은 다음 장으로') +
           '). 뒷면 글을 처리해 주세요.',
       );
-    } else if (doomFull(table, deckName)) {
-      log(
-        table,
-        '알림 — 파멸이 주요사건 「' +
-          nameOf(agenda.codes[agenda.at]) +
-          '」의 한도(' +
-          doomLimit(table, '', deckName) +
-          ')에 닿았어요. 조우 카드를 뽑기 전에 주요사건을 넘기고 뒷면을 처리해 주세요.',
-      );
+      return;
     }
+    const total = totalDoom(table, deckName);
+    if (agenda.doomTold === total) {
+      return;
+    }
+    agenda.doomTold = total;
+    log(
+      table,
+      '알림 — 판의 파멸(' +
+        total +
+        ')이 주요사건 「' +
+        nameOf(agenda.codes[agenda.at]) +
+        '」의 한도(' +
+        doomLimit(table, '', deckName) +
+        ')에 닿았어요. ' +
+        (check
+          ? '조우 카드를 뽑기 전에 주요사건을 넘기고 뒷면을 처리해 주세요.'
+          : '주요사건은 다음 신화 단계의 파멸 확인 때 넘어가요(카드가 「진행될 수 있다」고 하면 주요사건 창의 「다음 장으로」).'),
+    );
   }
 
   /* 조우 카드 한 장. 적이면 뽑은 조사자와 교전한 채 그 장소에 놓고, 장소는 따로 둔 카드로. 그 밖은 공개한 줄에 「놓인 채로」(held) 남는다 —

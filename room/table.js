@@ -774,7 +774,7 @@ MKH.table = (function () {
     return finds.map((find) => ['encFindFor', '조우 덱 · 버린 더미에서 찾기 — ' + view().encounterFindLabel(table(), find), { id: find }]);
   }
 
-  /* 파멸을 올리고 내린다 — 올려서 한도에 닿으면 주요사건이 저절로 넘어간다(state.js tellDoomFull, 12-16 23:40). */
+  /* 파멸을 올리고 내린다 — 올려서 한도에 닿으면 알린다(넘기는 것은 신화 단계의 파멸 확인 — state.js tellDoomFull, 12-19 19:26 망령). */
   function doomChange(next, holder, by, deckName = 'agenda') {
     holder.doom = step(holder.doom || 0, by);
     if (Number(by) > 0) {

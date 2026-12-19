@@ -3028,6 +3028,24 @@ def refresh_parley(kept, made, code):
     return len(new)
 
 
+# 12-19 19:26 망령 「진행시킬 수 있다 효과가 아닌데도 진행을 시켜버렸구만」: 주요사건 파멸 일은 「이 효과로 주요사건이 진행될 수 있습니다」인 카드만
+# `파멸 +n 넘길 수 있음`(탁자는 그때만 한도를 바로 본다 — 그 밖은 신화 단계의 파멸 확인 때).
+AGENDA_ADVANCE = re.compile(r'(?i)(?:can|may) cause the(?: current)? agenda to advance')
+AGENDA_DOOM = re.compile(r'(?:(?<=[:;] )|(?<=리고 ))파멸 \+(\d+)(?=;|$| 그리고| /| \|)')
+
+
+def mark_agenda_advance(card, kept):
+    if not AGENDA_ADVANCE.search(english_text(card)):
+        return 0
+    changed = 0
+    for index, line in enumerate(kept):
+        if line.startswith(('폭로', '강제 ', '단추 ')):
+            marked = AGENDA_DOOM.sub(lambda found: '파멸 +' + found.group(1) + ' 넘길 수 있음', line)
+            changed += marked != line
+            kept[index] = marked
+    return changed
+
+
 def merge_text_lines(out):
     """카드 글에서 만든 줄을 얹는다(같은 종류의 줄이 이미 있는 카드는 그 종류를 건너뛴다)."""
     data = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
@@ -3043,6 +3061,7 @@ def merge_text_lines(out):
         added += refresh_flips(kept, made, card['code'])
         added += refresh_if_reveals(kept, made)
         added += refresh_parley(kept, made, card['code'])
+        added += mark_agenda_advance(card, kept)
         for heads in TEXT_KINDS:
             mine = [line for line in made if line.startswith(heads)]
             if mine and not any(line.startswith(heads) for line in kept):
