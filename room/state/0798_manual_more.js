@@ -171,7 +171,13 @@
       });
   }
 
+  function stepEveryoneTakes(table, step) {
+    standingSeats(table).forEach((seat) => (seat[step.field] = (seat[step.field] || 0) + step.by));
+    autoLog(table, '모든 조사자가 ' + (step.field === 'damage' ? '피해' : '공포') + ' ' + step.by + '을(를) 받았어요.');
+  }
+
   Object.assign(SETUP_STEPS, {
+    everyoneTakes: stepEveryoneTakes,
     asideSetsIntoDeck: stepAsideSetsIntoDeck,
     asideSetSpawn: stepAsideSetSpawn,
     placeCard: stepPlaceCard,

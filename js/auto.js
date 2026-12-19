@@ -1732,6 +1732,12 @@ MKH.auto = (function () {
       'step',
       (found) => ({ op: 'pileNear', name: found[1], count: Number(found[2]), code: found[3] }),
     ],
+    /* 12-20 과외 활동 주요사건 3b 「모든 조사자는 즉시 공포 3을 받는다」: 서 있는 조사자 모두에게(쓰러짐은 탁자가 본다). */
+    [
+      /^세팅: 모두 (피해|공포) \+(\d+)$/,
+      'step',
+      (found) => ({ op: 'everyoneTakes', field: found[1] === '피해' ? 'damage' : 'horror', by: Number(found[2]) }),
+    ],
     [/^세팅: 단서 쓰기 (\d+)(인원)?$/, 'step', (found) => ({ op: 'spendClues', count: Number(found[1]), perInvestigator: Boolean(found[2]) })],
     /* 12-10 미스캐토닉 박물관 2인 시험: 박물관 로비의 「거기 있는 조사자들이 단서 1[인원]을 모아 쓰면 전시장 한 장」 — 그 장소의 조사자만 내고, 모자라면 아무것도 쓰지 않고 그 단추를 멈춘다. */
     [
