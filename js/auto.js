@@ -1809,6 +1809,7 @@ MKH.auto = (function () {
     [/^세팅: 특성 장소 범람 (\S+) (부분|완전|올리기)$/, 'step', (found) => ({ op: 'floodWhere', trait: found[1], level: found[2] })],
     [/^세팅: 공개한 장소 범람 (부분|완전|올리기)$/, 'step', (found) => ({ op: 'floodWhere', revealed: true, level: found[1] })],
     [/^세팅: 조사자마다 조우 카드 뽑기$/, 'step', () => ({ op: 'drawEach' })],
+    [/^세팅: 모두 교전 풀기$/, 'step', () => ({ op: 'disengageAll' })],
     [/^세팅: 세트 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purgeSets', sets: found[1].split('|') })],
     [/^세팅: 대표 조사자: (.+)$/, 'step', (found) => ({ op: 'leadDo', effects: parseLinked(found[1]) })],
     [/^세팅: 조우 덱 밑 (\d+)장만 남기기$/, 'step', (found) => ({ op: 'encKeepBottom', count: Number(found[1]) })],

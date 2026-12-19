@@ -743,7 +743,13 @@
     standingSeats(table).forEach((seat) => drawEncounter(table, seat, true));
   }
 
+  /* 12-20 멜라티의 상점 「모든 조사자는 교전을 풀고 그리로 이동」. */
+  function stepDisengageAll(table) {
+    table.enemies.forEach((enemy) => (enemy.engaged = ''));
+  }
+
   Object.assign(SETUP_STEPS, {
+    disengageAll: stepDisengageAll,
     floodWhere: stepFloodWhere,
     drawEach: stepDrawEach,
     purgeSets: stepPurgeSets,

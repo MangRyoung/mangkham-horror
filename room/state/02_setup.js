@@ -484,13 +484,19 @@
   }
 
   /* 따로 두기: 어디에 있든(조우 덱 · 버린 더미 · 줄) 꺼내 따로 둔 카드에 둔다. 이미 따로 둔 카드면 그대로. */
+  /* 12-20 진홍색 열쇠 「붉은 장갑을 낀 남자를 플레이 밖에 따로 둔다」: 판의 적이면 판에서 거둬 따로 둔다(붙은 카드는 버림). */
   function stepSetAside(table, step) {
     step.codes.forEach((code) => {
       const index = table.enc.discard.indexOf(code);
       if (index >= 0) {
         table.enc.discard.splice(index, 1);
       }
-      if (index >= 0 || takeAnywhere(table, code)) {
+      const enemy = index < 0 && table.enemies.find((item) => item.code === code);
+      if (enemy) {
+        shedAttached(table, enemy);
+        table.enemies = table.enemies.filter((item) => item !== enemy);
+      }
+      if (index >= 0 || enemy || takeAnywhere(table, code)) {
         table.aside.push(code);
       }
     });
