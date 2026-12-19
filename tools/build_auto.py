@@ -2049,6 +2049,9 @@ PARLEY_DOES = (
                 % (PARLEY_SELF, PARLEY_SELF, PARLEY_SELF)),
      lambda card, found: ['이 카드 %s %s%s 이상이면 %s' % ('단서' if found.group(3) == 'clue' else '자원', found.group(1), '인원' if found.group(2) else '',
                                                     '승점 더미로' if found.group(4).startswith('add') else '조종')]),
+    # 12-19 「남은 추가 작업 계속 진행」: 경보 낮추기 · 이 적에 파멸.
+    (re.compile(r'^[Rr]educe your alarm level by (\d+)$'), lambda card, found: ['경보 -' + found.group(1)]),
+    (re.compile(r'^[Pp]lace (\d+) doom on (?:%s)$' % PARLEY_SELF), lambda card, found: ['이 카드 파멸 +' + found.group(1)]),
     (re.compile(r'^[Dd]raw (\d+) cards?$'), lambda card, found: ['카드 뽑기 ' + found.group(1)]),
     (re.compile(r'^[Gg]ain (\d+) resources?$'), lambda card, found: ['자원 +' + found.group(1)]),
     (re.compile(r'^[Gg]ain (\d+) clues?$'), lambda card, found: ['단서 +' + found.group(1)]),
@@ -2955,6 +2958,19 @@ def refresh_flips(kept, made, code):
     return len(new)
 
 
+PARLEY_HEADS = ('단추 교섭 — ', '단추 판정 — ')
+
+
+def refresh_parley(kept, made, code):
+    """12-19: 글에서 만든 교섭 · 판정 단추는 새로 읽은 줄로 바꾼다(--manual 로 다시 돌려도 새 꼴이 들어가게). 손으로 적은 교섭 줄이 있는 카드는 그대로."""
+    old = [line for line in kept if line.startswith(PARLEY_HEADS)]
+    new = [line for line in made if line.startswith(PARLEY_HEADS)]
+    if not old or not new or old == new or any(line.startswith(PARLEY_HEADS) for line in manual_card_lines(code)):
+        return 0
+    kept[:] = [line for line in kept if not line.startswith(PARLEY_HEADS)] + new
+    return len(new)
+
+
 def merge_text_lines(out):
     """카드 글에서 만든 줄을 얹는다(같은 종류의 줄이 이미 있는 카드는 그 종류를 건너뛴다)."""
     data = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
@@ -2969,6 +2985,7 @@ def merge_text_lines(out):
         added += refresh_made(kept, made) if card.get('type_code') == 'location' else 0
         added += refresh_flips(kept, made, card['code'])
         added += refresh_if_reveals(kept, made)
+        added += refresh_parley(kept, made, card['code'])
         for heads in TEXT_KINDS:
             mine = [line for line in made if line.startswith(heads)]
             if mine and not any(line.startswith(heads) for line in kept):
