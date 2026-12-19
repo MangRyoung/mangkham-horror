@@ -1192,6 +1192,14 @@ MKH.table = (function () {
         ['enemyMoveAny', '옮기기… (따로 두기 · 승점 · 조우 덱 · 위협 영역 …)'],
       ]
         .concat(enemyKeyButtons(current, enemy))
+        /* 12-20 붙은 카드도 적 창에서 한 장씩 열기(떼기 · 버리기 · 소진) — 판의 「붙음 n」 딱지와 같은 창. */
+        .concat(
+          (enemy.attached || []).map((item, index) => [
+            'cardAttachedOpen',
+            '붙은 카드 「' + cardOf(item.code).name + '」',
+            { id: 'enemy:' + enemy.uid + '|' + index },
+          ]),
+        )
         .concat(swarmButtons(enemy))
         .concat(manualActOffer(enemy.code))
         .concat(findButtons([enemy.code]))
