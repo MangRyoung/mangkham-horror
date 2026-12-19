@@ -8160,7 +8160,10 @@ MKH.tablestate = (function () {
     if (codes.includes('대표')) {
       return lead ? placeOf(table, lead.at) : null;
     }
-    return table.places.find((place) => codes.some((code) => place.code === code || sameLocation(place.code, code))) || null;
+    const place = table.places.find((one) => codes.some((code) => one.code === code || sameLocation(one.code, code)));
+    /* 12-20 꿈속의 카르코사 「창백한 가면을 쓴 남자가 있는 장소에 하스터 출현」: 장소가 아니라 판의 적 번호면 그 적이 있는 장소. */
+    const foe = place ? null : table.enemies.find((enemy) => enemy.at && codes.some((code) => sameCard(enemy.code, code)));
+    return place || (foe && placeOf(table, foe.at)) || null;
   }
 
   /* 조우 덱에 들어가는 카드(적 · 재앙)만 — 시나리오 세트의 장소 · 이야기 자산은 따로 둔 채로. */
@@ -8347,11 +8350,13 @@ MKH.tablestate = (function () {
     }
     table.aside.splice(table.aside.indexOf(code), 1);
     const damage = step.damage * (step.per ? Math.max(1, table.order.length) : 1);
-    const enemy = { uid: nextUid(table), code, damage, exhausted: false, at: place.uid, engaged: '' };
+    /* 12-20 대니얼 체스터필드(03182 — 앞 자산 · 뒤 적): 적힌 번호가 면(a · b)까지 적혀 있으면 그 면으로. */
+    const face = step.codes.find((wanted) => /[ab]$/.test(wanted) && sameCard(code, wanted)) || code;
+    const enemy = { uid: nextUid(table), code: face, damage, exhausted: false, at: place.uid, engaged: '' };
     table.enemies.push(enemy);
     autoLog(
       table,
-      '따로 둔 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 출현시켰어요' + (damage ? '(피해 ' + damage + ').' : '.'),
+      '따로 둔 「' + nameOf(face) + '」을(를) 「' + nameOf(place.code) + '」에 출현시켰어요' + (damage ? '(피해 ' + damage + ').' : '.'),
     );
     engageIfAlone(table, enemy, null);
   }
@@ -8455,6 +8460,55 @@ MKH.tablestate = (function () {
     });
   }
 
+  const SIDES = { 위: [-1, 0], 아래: [1, 0], 왼쪽: [0, -1], 오른쪽: [0, 1] };
+
+  function cellTaken(table, row, col) {
+    return table.places.some((place) => place.row === row && place.col === col);
+  }
+
+  /* 지하묘지: 더미 맨 위 카드부터 그 장소의 적힌 쪽(위 · 아래 · 왼쪽 · 오른쪽)에 공개 전 면으로 — 이미 장소가 있는 쪽은 건너뛴다. */
+  function stepPileBeside(table, step) {
+    const place = boardPlaceOf(table, [step.code]);
+    if (!place) {
+      log(table, '알림 — 더미 「' + step.name + '」의 카드를 놓을 기준 장소가 판에 없어요. 손으로 놓아 주세요.');
+      return;
+    }
+    const pile = pileOf(table, step.name);
+    step.sides.forEach((side) => {
+      const [row, col] = [place.row + SIDES[side][0], place.col + SIDES[side][1]];
+      if (!pile.length || cellTaken(table, row, col)) {
+        return;
+      }
+      const code = pile.shift();
+      table.places.push(newPlace(table, code, row, col));
+      autoLog(table, '더미 「' + step.name + '」 맨 위 카드를 「' + nameOf(place.code) + '」 ' + side + '에 놓았어요.');
+    });
+  }
+
+  /* 따로 둔 장소를 그 장소에서 (줄, 칸)만큼 떨어진 자리에 — 자리가 차 있으면 알림. */
+  function stepAsidePlaceAt(table, step) {
+    const place = boardPlaceOf(table, [step.code]);
+    const [row, col] = place ? [place.row + step.row, place.col + step.col] : [0, 0];
+    if (!place || !takeAside(table, step.placeCode)) {
+      log(
+        table,
+        '알림 — 따로 둔 「' +
+          nameOf(step.placeCode) +
+          '」을(를) 놓지 못했어요(' +
+          (place ? '따로 둔 카드에 없음' : '기준 장소가 판에 없음') +
+          '). 손으로 놓아 주세요.',
+      );
+      return;
+    }
+    if (cellTaken(table, row, col)) {
+      table.aside.push(step.placeCode);
+      log(table, '알림 — 「' + nameOf(step.placeCode) + '」을(를) 놓을 자리에 이미 장소가 있어요. 따로 둔 카드 창에서 손으로 놓아 주세요.');
+      return;
+    }
+    table.places.push(newPlace(table, step.placeCode, row, col));
+    autoLog(table, '따로 둔 「' + nameOf(step.placeCode) + '」을(를) 판에 놓았어요.');
+  }
+
   /* 장소를 공개한 조사자(그 장소에 선 차례인 조사자, 없으면 그 장소의 첫 조사자)에게 카드 일을 — 「공개한 조사자 @ 여기: 조건 행동 없음 그리고 공포 +2」. */
   function stepRevealerDo(table, step) {
     const place = boardPlaceOf(table, [step.code]);
@@ -8477,6 +8531,8 @@ MKH.tablestate = (function () {
     discardHorror: stepDiscardHorror,
     allDefeated: stepAllDefeated,
     allResign: stepAllResign,
+    pileBeside: stepPileBeside,
+    asidePlaceAt: stepAsidePlaceAt,
     revealerDo: stepRevealerDo,
     everyoneTakes: stepEveryoneTakes,
     asideSetsIntoDeck: stepAsideSetsIntoDeck,
@@ -10340,7 +10396,8 @@ MKH.tablestate = (function () {
   function investigatedForced(table) {
     const test = table.test;
     const place = test.kind === 'investigate' && placeOf(table, test.target);
-    (place ? (place.attach || []).slice() : []).forEach((entry) =>
+    /* 12-20 식당(03173) 「조사에 성공한 뒤 손 1장 골라 버리기」: 장소 카드 자신의 줄도. */
+    (place ? [place.code].concat(place.attach || []) : []).forEach((entry) =>
       runForced(table, table.seats[test.seat], { code: entry.code || entry, place: place.uid }, '조사 성공 뒤'),
     );
   }

@@ -799,7 +799,8 @@
   function investigatedForced(table) {
     const test = table.test;
     const place = test.kind === 'investigate' && placeOf(table, test.target);
-    (place ? (place.attach || []).slice() : []).forEach((entry) =>
+    /* 12-20 식당(03173) 「조사에 성공한 뒤 손 1장 골라 버리기」: 장소 카드 자신의 줄도. */
+    (place ? [place.code].concat(place.attach || []) : []).forEach((entry) =>
       runForced(table, table.seats[test.seat], { code: entry.code || entry, place: place.uid }, '조사 성공 뒤'),
     );
   }

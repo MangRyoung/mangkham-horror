@@ -1790,6 +1790,17 @@ MKH.auto = (function () {
     [/^세팅: 모두 쓰러짐$/, 'step', () => ({ op: 'allDefeated' })],
     /* 12-20 망령 「전체적으로 순번대로」: 피의 제단 주요사건 3 「모두 즉시 후퇴」 · 운명의 언덕 장소 공개 강제(「공개한 조사자가 행동이 없으면 …」). */
     [/^세팅: 모두 후퇴$/, 'step', () => ({ op: 'allResign' })],
+    /* 12-20 창백한 가면 지하묘지 「공개하면 더미 맨 위 2장을 위와 아래에」 · 수도원 성당 「따로 둔 장소들을 판에」(자리는 안내서 배치 그림 기준 거리). */
+    [
+      /^세팅: 더미 (\S+)에서 ((?:위|아래|왼쪽|오른쪽)(?:,(?:위|아래|왼쪽|오른쪽))*) 놓기 @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'pileBeside', name: found[1], sides: found[2].split(','), code: found[3] }),
+    ],
+    [
+      /^세팅: 따로 둔 장소 놓기 (\S+) @ (\S+) (-?\d+),(-?\d+)$/,
+      'step',
+      (found) => ({ op: 'asidePlaceAt', placeCode: found[1], code: found[2], row: Number(found[3]), col: Number(found[4]) }),
+    ],
     [/^세팅: 공개한 조사자 @ (\S+): (.+)$/, 'step', (found) => ({ op: 'revealerDo', code: found[1], effects: parseLinked(found[2]) })],
     [/^세팅: 단서 쓰기 (\d+)(인원)?$/, 'step', (found) => ({ op: 'spendClues', count: Number(found[1]), perInvestigator: Boolean(found[2]) })],
     /* 12-10 미스캐토닉 박물관 2인 시험: 박물관 로비의 「거기 있는 조사자들이 단서 1[인원]을 모아 쓰면 전시장 한 장」 — 그 장소의 조사자만 내고, 모자라면 아무것도 쓰지 않고 그 단추를 멈춘다. */
