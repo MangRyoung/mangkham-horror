@@ -986,7 +986,7 @@
     if (!effects.length || !autoOn(table)) {
       return;
     }
-    if (effects.some((effect) => effect.op === 'unknown') || (table.test && effects.some((effect) => effect.op === 'test'))) {
+    if (effects.some((effect) => effect.op === 'unknown') || (table.test && hasTestEffect(effects))) {
       log(table, '알림 — 「' + nameOf(place.code) + '」에 들어온 강제 효과를 손으로 해 주세요(장소를 눌러 글을 봐요).');
       return;
     }

@@ -1021,7 +1021,7 @@
      확실할 때만 — 모르는 일이 든 줄, 판정을 여는데 다른 판정이 열려 있거나 판정할 조사자가 없는 줄은 알림만 남긴다. */
   function runForced(table, seat, item, when) {
     MKH.auto.forced(item.code, when).forEach((effects) => {
-      const opensTest = effects.some((effect) => effect.op === 'test');
+      const opensTest = hasTestEffect(effects);
       const alreadyOnce = effects.every((effect) => effect.op === 'discardOneCopy') && (table.roundOnce || []).includes(item.code);
       if (alreadyOnce) {
         return;

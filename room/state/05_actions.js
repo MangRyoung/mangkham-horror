@@ -8,7 +8,7 @@
     if (!seat || !effects.length) {
       return false;
     }
-    if (table.test && effects.some((effect) => effect.op === 'test')) {
+    if (table.test && hasTestEffect(effects)) {
       log(table, '알림 — 「' + nameOf(item.code) + '」의 폭로 판정은 지금 판정을 끝낸 뒤, 공개한 카드를 눌러 「폭로 처리」로 해 주세요.');
       return false;
     }

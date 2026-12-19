@@ -101,9 +101,14 @@
 
   function effectTest(table, seat, item, effect) {
     startTest(table, seat, effect.skill, '');
-    table.test.difficulty = (effect.difficulty === null ? PLAIN_DIFFICULTY : effect.difficulty) + (effect.perSwarm ? swarmInPlay(table) : 0);
+    /* 12-19 「판정 … X = <셈>」(끔찍한 자장가 · 그림자 · 광대한 공간 …): 판에서 센 수를 난이도로 — 못 세면 X 그대로(손으로). */
+    const counted = effect.count ? countedDifficulty(table, seat, effect.count) : null;
+    const base = counted !== null ? counted : effect.difficulty === null ? PLAIN_DIFFICULTY : effect.difficulty;
+    table.test.difficulty = base + (effect.perSwarm ? swarmInPlay(table) : 0);
     table.test.source = item.code;
-    if (effect.difficulty === null) {
+    if (counted !== null) {
+      autoLog(table, '판정 난이도 X = ' + counted + '(' + effect.count.text + ').');
+    } else if (effect.difficulty === null) {
       log(table, '판정 난이도가 X 예요 — 카드를 보고 판정 띠의 난이도를 고쳐 주세요.');
     }
   }
@@ -1776,6 +1781,15 @@
     selfAttack: effectSelfAttack,
     attachNearestFaction: effectAttachNearestFaction,
     huntDown: effectHuntDown,
+    ifThen: effectIfThen,
+    surgeNow: effectSurgeNow,
+    nearTraitDoom: effectNearTraitDoom,
+    nearTraitStrike: effectNearTraitStrike,
+    findTraitEnemy: effectFindTraitEnemy,
+    namedDoom: effectNamedDoom,
+    namedStrike: effectNamedStrike,
+    namedSpawn: effectNamedSpawn,
+    floodHorror: effectFloodHorror,
     findSpawnIf: effectFindSpawnIf,
     exhaustEngaged: effectExhaustEngaged,
     portalIn: effectPortalIn,

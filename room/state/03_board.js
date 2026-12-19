@@ -708,7 +708,7 @@
       }
       return;
     }
-    if (table.test && effects.some((effect) => effect.op === 'test')) {
+    if (table.test && hasTestEffect(effects)) {
       log(table, '알림 — ' + seat.name + ': 약점 「' + card.name + '」을(를) 뽑았어요. 지금 판정을 끝낸 뒤 카드대로 처리해 주세요.');
       return;
     }

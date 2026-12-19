@@ -643,6 +643,160 @@ def reveal_head_lines(text):
     return ['폭로: ' + '; '.join(done), REVEAL_REST]
 
 
+# 12-19 망령 「남은 추가 작업 계속 진행」: 폭로 줄이 없던 「If …, A. Otherwise, B.」 재앙 — 조건을 읽으면 `만약 <조건>: A 그리고 B / 아니면: C` 한 줄.
+# 갈래마다 읽히는 문장까지 일로 하고, 못 읽은 문장이 있으면 그 갈래 끝에 알림(카드대로). 조건을 못 읽으면 줄을 만들지 않는다.
+# 「If X is in play, …. If X is not in play, …」처럼 둘째 문장이 첫 조건의 반대면 그것을 「아니면」으로 읽는다.
+IF_SENTENCE = re.compile(r'^If (.+?), (.+)$')
+OTHERWISE = re.compile(r'^Otherwise, (.+)$')
+IF_CONDS = (
+    (re.compile(r'^there are no \[\[([\w ]+)\]\] enemies in play$'), lambda found: '특성 적 없음 ' + found.group(1)),
+    (re.compile(r'^no \[\[([\w ]+)\]\] enemies are in play$'), lambda found: '특성 적 없음 ' + found.group(1)),
+    (re.compile(r'^there are no unengaged \[\[([\w ]+)\]\] enemies in play$'), lambda found: '교전 안 한 특성 적 없음 ' + found.group(1)),
+    (re.compile(r'^there are 1 or more unengaged \[\[([\w ]+)\]\] enemies in play$'), lambda found: '교전 안 한 특성 적 있음 ' + found.group(1)),
+    (re.compile(r'^there are no enemies in play$'), lambda found: '적 없음'),
+    (re.compile(r'^there are no \[\[([\w ]+)\]\] locations in play$'), lambda found: '특성 장소 없음 ' + found.group(1)),
+    (re.compile(r'^there are no clues on your location$'), lambda found: '장소 단서 없음'),
+    (re.compile(r'^you have no clues$'), lambda found: '단서 없음'),
+    (re.compile(r'^you have 1 or more clues$'), lambda found: '단서 있음'),
+    (re.compile(r'^you are at an? \[\[([\w ]+)\]\] location$'), lambda found: '내 장소 특성 ' + found.group(1)),
+    (re.compile(r'^you have at least (\d) horror on you$'), lambda found: '공포 ' + found.group(1) + ' 이상'),
+    (re.compile(r'^you have no remaining sanity$'), lambda found: '남은 정신력 없음'),
+    (re.compile(r'^you have (\d) or fewer remaining health or sanity$'), lambda found: '남은 체력 또는 정신력 ' + found.group(1) + ' 이하'),
+    (re.compile(r'^you have no cards in your hand$'), lambda found: '손 없음'),
+    (re.compile(r'^there is no doom in play$'), lambda found: '판 파멸 없음'),
+    (re.compile(r'^no investigators are at flooded locations$'), lambda found: '범람 장소 조사자 없음'),
+    (re.compile(r'^the current agenda is (\d)a or (\d)a$'), lambda found: '주요사건 ' + found.group(1) + '|' + found.group(2)),
+)
+IF_NAMED = re.compile(r'^([A-Z][\w\'’ .-]+?) is (not )?in play$')
+# 이름이 적힌 적은 글에서 「@번호」로 바꿔 읽는다(대명사 it · he · she · him · her 도 그 적).
+IF_PRONOUN = re.compile(r'\b(?:it|he|she|him|her)\b')
+# 문장을 가로지르는 꼴 → 한 문장(가장 가까운 적에 파멸 + 그 적의 값으로 판정 · 가장 높은 값의 적으로 판정).
+IF_SAME = (
+    (re.compile(r"[Ff]ind the \[\[([\w ]+)\]\] enemy nearest to you\. Place (\d) doom on that enemy and test \[(\w+)\] \(X\), where X is that enemy's (fight|evade) value\."),
+     r'Place \2 doom on the nearest [[\1]] enemy and test [\3] (X) against its \4 value.'),
+    (re.compile(r"[Ff]ind the \[\[([\w ]+)\]\] enemy with the highest (fight|evade) value\. Test \[(\w+)\] \(X\), where X is that enemy's \2 value\."),
+     r'Test [\3] (X) against the highest \2 value among [[\1]] enemies.'),
+)
+STAT_WORDS = {'fight': '전투', 'evade': '회피'}
+IF_SENTENCES = (
+    (re.compile(r'^(?:Discard THIS,? and it|THIS) gains surge\.$'), lambda found: ['급증']),
+    (re.compile(r'^Test \[(\w+)\] \(X\), where X is the number of \[\[([\w ]+)\]\] locations in play(?: \(max (\d+)\))?\.$'),
+     lambda found: ['판정 ' + SKILL_WORDS[found.group(1)] + ' X = 특성 장소 수 ' + found.group(2) + (' 최대 ' + found.group(3) if found.group(3) else '')]),
+    (re.compile(r'^Test \[(\w+)\] \(X\), where X is the amount of doom in play\.$'), lambda found: ['판정 ' + SKILL_WORDS[found.group(1)] + ' X = 판 파멸']),
+    (re.compile(r'^Place (\d) doom on the nearest \[\[([\w ]+)\]\] enemy and test \[(\w+)\] \(X\) against its (fight|evade) value\.$'),
+     lambda found: ['가까운 특성 적 파멸 +' + found.group(1) + ' ' + found.group(2),
+                    '판정 ' + SKILL_WORDS[found.group(3)] + ' X = 가까운 특성 적 ' + STAT_WORDS[found.group(4)] + ' ' + found.group(2)]),
+    (re.compile(r'^Test \[(\w+)\] \(X\) against the highest (fight|evade) value among \[\[([\w ]+)\]\] enemies\.$'),
+     lambda found: ['판정 ' + SKILL_WORDS[found.group(1)] + ' X = 특성 적 ' + STAT_WORDS[found.group(2)] + ' 최고 ' + found.group(3)]),
+    (re.compile(r'^If you fail, discard (\d) cards? from your hand at random\.$'), lambda found: ['실패하면 손 무작위 버리기 ' + found.group(1)]),
+    (re.compile(r'^If you fail, lose (\d) actions?\.$'), lambda found: ['실패하면 행동 -' + found.group(1)]),
+    (re.compile(r'^Lose (\d) actions?\.$'), lambda found: ['행동 -' + found.group(1)]),
+    (re.compile(r'^The nearest \[\[([\w ]+)\]\] enemy readies, moves \(one location at a time\) until it reaches your location, engages you, and makes an immediate attack\.$'),
+     lambda found: ['가까운 특성 적 와서 공격 ' + found.group(1)]),
+    (re.compile(r'^Search the encounter deck and discard pile for an? \[\[([\w ]+)\]\] enemy, draw it, and shuffle the encounter deck\.$'),
+     lambda found: ['특성 적 찾아 뽑기 ' + found.group(1)]),
+    (re.compile(r'^Each investigator at a partially flooded location takes 1 horror, and each investigator at a fully flooded location takes 1 direct horror that cannot be prevented\.$'),
+     lambda found: ['범람 장소 조사자마다 공포']),
+    (re.compile(r'^@(\w+) readies, engages you, and attacks each investigator at your location\.$'), lambda found: ['이름 적 와서 공격 ' + found.group(1) + ' 여기 모두']),
+    (re.compile(r'^Add (\d) doom to @(\w+)\.$'), lambda found: ['이름 적 파멸 +' + found.group(1) + ' ' + found.group(2)]),
+    (re.compile(r'^Search the encounter deck, discard pile, and the void for @(\w+) and spawn @\1 at your location, engaged with you\.$'),
+     lambda found: ['이름 적 찾아 출현 내게 ' + found.group(1)]),
+    (re.compile(r'^Search the encounter deck and discard pile for @(\w+), spawn @\1 at your location, and take (\d) (damage|horror)\.$'),
+     lambda found: ['이름 적 찾아 출현 여기 ' + found.group(1), TAKE_WORDS[found.group(3)] + ' +' + found.group(2)]),
+    (re.compile(r'^Shuffle the encounter deck\.$'), lambda found: []),
+    (re.compile(r'^Place (\d) doom on it(?: \(this can cause the current agenda to advance\))?\.$'), lambda found: ['파멸 +' + found.group(1)]),
+    (re.compile(r'^Add THIS to the victory display\.$'), lambda found: ['이 카드 승점 더미로']),
+    (re.compile(r'^For each point you fail by, place 1 of your clues on your location\.$'), lambda found: ['실패하면 모자란 만큼 고르기: 단서 놓기 1']),
+    (re.compile(r'^Discard it and take (\d) (damage|horror)\.$'),
+     lambda found: [TAKE_WORDS[found.group(2)] + ' +' + found.group(1), '알림 지금 장소를 버려 주세요(카드대로)']),
+)
+IF_SURGE_TAIL = re.compile(r',? and (?:THIS|it) gains surge\.$')
+IF_REST = '알림 나머지 폭로 글은 카드대로 해 주세요'
+
+
+def if_cond(card, text):
+    """조건 글 → 「만약」의 조건(이름 적이면 번호도) · 못 읽으면 (None, None)."""
+    for pattern, build in IF_CONDS:
+        found = pattern.match(text)
+        if found:
+            return build(found), None
+    named = IF_NAMED.match(text)
+    code = named and pack_code_of(card, ('enemy',), named.group(1))
+    if code:
+        return '이름 적 ' + ('없음 ' if named.group(2) else '있음 ') + code, (named.group(1), code)
+    return None, None
+
+
+def if_clause(text):
+    """한 갈래의 글 → 일들(읽힌 데까지 · 못 읽은 것이 있으면 끝에 알림)."""
+    text = text[0].upper() + text[1:]
+    surge = IF_SURGE_TAIL.search(text)
+    if surge and not text.startswith(('THIS', 'Discard THIS')):
+        text = text[:surge.start()] + '.'
+    out = []
+    for part in sentences(text):
+        made = read_sentences([part], IF_SENTENCES)
+        made = read_sentences([part], REVEAL_SENTENCES) if made is None else made
+        # 갈래의 일은 「 그리고 」로 잇고 갈래는 「 / 아니면: 」로 가르니, 그 말이 든 일(고르기의 선택지 등)은 갈래에 넣지 않는다.
+        if made is None or any(' 그리고 ' in effect or ' / ' in effect for effect in made):
+            return out + [IF_REST]
+        out += made
+    return out + (['급증'] if surge and not text.startswith(('THIS', 'Discard THIS')) else [])
+
+
+def negated(cond, other):
+    return other in (cond.replace(' 없음', ' 있음', 1), cond.replace(' 있음', ' 없음', 1)) and other != cond
+
+
+def if_reveal_line(card, text):
+    found = re.search(r'<b>Revelation</b> - ([^\n]+)', text)
+    if not found:
+        return None
+    body = found.group(1).strip()
+    for pattern, same in IF_SAME:
+        body = pattern.sub(same, body)
+    parts = sentences(body)
+    head = parts and IF_SENTENCE.match(parts[0])
+    cond, named = if_cond(card, head.group(1)) if head else (None, None)
+    if not cond:
+        return None
+
+    def mark(part):
+        if not named:
+            return part
+        return IF_PRONOUN.sub('@' + named[1], part.replace(named[0], '@' + named[1]))
+
+    then = if_clause(mark(head.group(2)))
+    rest = [mark(part) for part in parts[1:]]
+    other = rest and (OTHERWISE.match(rest[0]) or IF_SENTENCE.match(rest[0]))
+    if other and other.re is IF_SENTENCE and not negated(cond, if_cond(card, other.group(1).replace('@' + (named or ('', ''))[1], (named or ('', ''))[0]))[0] or ''):
+        other = None
+    line = '만약 ' + cond + ': ' + ' 그리고 '.join(then)
+    tail = []
+    if other:
+        clause = other.group(2) if other.re is IF_SENTENCE else other.group(1)
+        otherwise = if_clause(' '.join([clause] + rest[1:]))
+        line += ' / 아니면: ' + ' 그리고 '.join(otherwise)
+    elif rest:
+        tail = if_clause(' '.join(rest))
+    if all(effect == IF_REST for effect in then) and (not other or all(effect == IF_REST for effect in otherwise)):
+        return None
+    return '폭로: ' + '; '.join([line] + tail)
+
+
+SURGE_HAND = ' 아니면 손으로'
+
+
+def refresh_if_reveals(kept, made):
+    """전에 만든 「폭로: 급증 조건 … 아니면 손으로」는 「만약」 줄을 읽었으면 그것으로 바꾼다. 바꾼 수."""
+    fresh = [line for line in made if line.startswith('폭로: 만약 ')]
+    old = [index for index, line in enumerate(kept) if line.startswith('폭로: 급증 조건 ') and line.endswith(SURGE_HAND)]
+    if not fresh or len(old) != 1:
+        return 0
+    kept[old[0]] = fresh[0]
+    return 1
+
+
 # 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나오는 자산 · 장소의 폭로(「Put THIS into play …」)와 이름이 적힌 적에 붙는 재앙.
 # 놓는 문장을 읽어야만 줄을 만들고, 뒤에 못 읽은 문장이 있으면 알림 줄(카드대로)을 단다 — 놓는 일은 늘 맞으니까.
 PUT_PLAY = re.compile(r'^Put (?:THIS )?into play (?:in your play area|under your control)(?: with .+ on it)?\.$')
@@ -2069,6 +2223,8 @@ def lines_from_text(card):
         reveal = reveal_line(own_name(card, text))
         if reveal:
             out.append(reveal)
+        elif card.get('faction_code') == 'mythos' and if_reveal_line(card, own_name(card, text)):
+            out.append(if_reveal_line(card, own_name(card, text)))
         elif card.get('faction_code') == 'mythos' and surge_head_line(own_name(card, text)):
             out.append(surge_head_line(own_name(card, text)))
         elif card.get('faction_code') == 'mythos' and reveal_head_lines(own_name(card, text)):
@@ -2743,6 +2899,7 @@ def merge_text_lines(out):
         added += refresh_reactions(kept, made)
         added += refresh_made(kept, made) if card.get('type_code') == 'location' else 0
         added += refresh_flips(kept, made, card['code'])
+        added += refresh_if_reveals(kept, made)
         for heads in TEXT_KINDS:
             mine = [line for line in made if line.startswith(heads)]
             if mine and not any(line.startswith(heads) for line in kept):

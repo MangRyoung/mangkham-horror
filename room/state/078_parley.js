@@ -37,7 +37,7 @@
   const SELF_DEST_WORDS = { victory: '승점 더미에 놓았어요', gone: '게임에서 뺐어요', aside: '따로 두었어요' };
 
   function effectSelfTo(table, seat, item, effect) {
-    const spot = selfSpot(table, item);
+    const spot = selfSpot(table, item) || shownSpot(table, item);
     if (!spot) {
       lostSelf(table, item);
       return;
@@ -68,7 +68,14 @@
       table.enemies.filter((enemy) => enemy.at === spot.card.uid).forEach((enemy) => (enemy.at = ''));
     },
     seat: (table, spot) => removeFromZones(spot.seat, spot.card),
+    shown: (table, spot) => (table.enc.shown = shownList(table).filter((one, at) => at !== spot.index)),
   };
+
+  /* 12-19 고통 수확(「승점 더미에 놓는다」 폭로): 방금 공개한 조우 카드 줄의 이 카드. */
+  function shownSpot(table, item) {
+    const shown = item.shown !== undefined ? shownList(table)[item.shown] : null;
+    return shown && shown.code === item.code ? { kind: 'shown', index: item.shown, card: shown } : null;
+  }
 
   /* 장소에 놓인 이 카드(이야기 자산)를 누른 조사자의 플레이 영역으로 — 「리타 챈틀러를 조종한다」. */
   function effectSelfControl(table, seat, item) {

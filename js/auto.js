@@ -155,10 +155,15 @@ MKH.auto = (function () {
     /* 12-09 23:00 망령 「폭로 … 작업해보고」: 재앙의 폭로(「폭로: …」)가 쓰는 일들. 단추에도 같이 쓴다. */
     [/^파멸 ([+-]\d+)$/, 'doom', (found) => ({ by: Number(found[1]) }), ['주요사건 파멸', '파멸 +1']],
     [
-      /^판정 (의지|지식|힘|민첩) (\d+|X)( 무리마다 \+1)?$/,
+      /^판정 (의지|지식|힘|민첩) (\d+|X)( 무리마다 \+1)?(?: = (.+))?$/,
       'test',
-      (found) => ({ skill: SKILL_KEYS[found[1]], difficulty: number(found[2]), perSwarm: Boolean(found[3]) }),
-      ['판정 시작(난이도 — 「무리마다 +1」 = 판의 무리 카드마다 +1)', '판정 의지 3'],
+      (found) => ({
+        skill: SKILL_KEYS[found[1]],
+        difficulty: number(found[2]),
+        perSwarm: Boolean(found[3]),
+        count: found[4] ? readTable(DIFFICULTY_COUNTS, found[4]) : null,
+      }),
+      ['판정 시작(난이도 — 「무리마다 +1」 = 판의 무리 카드마다 +1, 「X = <셈>」 = 판에서 센 수)', '판정 의지 X = 판 파멸'],
     ],
     [
       /^실패하면 모자란 만큼 (피해|공포)$/,
@@ -322,6 +327,57 @@ MKH.auto = (function () {
       'surgeIf',
       (found) => ({ when: found[2] ? '특성 적 없음' : found[1], trait: found[2] || '', elseByHand: Boolean(found[3]) }),
       ['조건이 맞으면 급증(한 장 더)', '급증 조건 단서 없음'],
+    ],
+    /* 12-19 망령 「남은 추가 작업 계속 진행」: 「If …, A. Otherwise, B.」 폭로 — 조건이 맞으면 앞 일들, 아니면 「 / 아니면: 」 뒤의 일들(일은 「 그리고 」로 잇는다).
+       조건은 표 IF_CONDS, 판단은 room/state 0797_reveal_if.js IF_CHECKS. */
+    [
+      /^만약 (.+?): (.+?)(?: \/ 아니면: (.+))?$/,
+      'ifThen',
+      (found) => ({ cond: readTable(IF_CONDS, found[1]), then: parseLinked(found[2]), otherwise: found[3] ? parseLinked(found[3]) : [] }),
+      ['조건이 맞으면 앞 일들, 아니면 뒤 일들', '만약 특성 적 없음 Cultist: 급증 / 아니면: 판정 의지 3 그리고 실패하면 공포 +2'],
+    ],
+    [/^급증$/, 'surgeNow', () => ({}), ['급증(한 장 더 뽑기)', '급증']],
+    [
+      /^가까운 특성 적 파멸 \+(\d+) (.+)$/,
+      'nearTraitDoom',
+      (found) => ({ by: Number(found[1]), trait: found[2] }),
+      ['나에게서 가장 가까운 그 특성 적에 파멸', '가까운 특성 적 파멸 +1 Cultist'],
+    ],
+    [
+      /^가까운 특성 적 와서 공격 (.+)$/,
+      'nearTraitStrike',
+      (found) => ({ trait: found[1] }),
+      ['가장 가까운 그 특성 적이 준비 · 내 장소로 와서 교전 · 공격', '가까운 특성 적 와서 공격 Monster'],
+    ],
+    [
+      /^특성 적 찾아 뽑기 (.+)$/,
+      'findTraitEnemy',
+      (found) => ({ trait: found[1] }),
+      ['조우 덱 · 버린 더미에서 그 특성 적을 찾아 뽑기(이름이 여럿이면 찾기 창)', '특성 적 찾아 뽑기 Humanoid'],
+    ],
+    [
+      /^이름 적 파멸 \+(\d+) (\S+)$/,
+      'namedDoom',
+      (found) => ({ by: Number(found[1]), codes: found[2].split('|') }),
+      ['그 적에 파멸', '이름 적 파멸 +1 02141'],
+    ],
+    [
+      /^이름 적 와서 공격 (\S+)( 여기 모두)?$/,
+      'namedStrike',
+      (found) => ({ codes: found[1].split('|'), all: Boolean(found[2]) }),
+      ['그 적이 준비 · 내 장소로 와서 교전 · 공격(「여기 모두」 = 이 장소의 조사자마다)', '이름 적 와서 공격 02141 여기 모두'],
+    ],
+    [
+      /^이름 적 찾아 출현 (내게|여기) (\S+)$/,
+      'namedSpawn',
+      (found) => ({ engage: found[1] === '내게', codes: found[2].split('|') }),
+      ['조우 덱 · 버린 더미 · 따로 둔 곳에서 그 적을 찾아 내 장소에 출현(「내게」 = 나와 교전)', '이름 적 찾아 출현 내게 02141'],
+    ],
+    [
+      /^범람 장소 조사자마다 공포$/,
+      'floodHorror',
+      () => ({}),
+      ['부분 범람 장소의 조사자 공포 1 · 완전 범람은 직접 공포 1', '범람 장소 조사자마다 공포'],
     ],
     [/^조우 카드 뽑기 (\d+)$/, 'drawEncounter', (found) => ({ count: Number(found[1]) }), ['조우 덱 맨 위 카드를 뽑기', '조우 카드 뽑기 1']],
     [/^범람 올리기$/, 'floodUp', () => ({}), ['이 장소의 범람 한 단계 올리기', '범람 올리기']],
@@ -794,6 +850,42 @@ MKH.auto = (function () {
       }
     });
     return act;
+  }
+
+  /* 12-19 「만약 …」의 조건 · 「판정 … X = …」의 셈: 꼴 → 값. 못 읽으면 { kind: 'unknown' }(조건은 늘 아님 · 셈은 X 그대로). */
+  const IF_CONDS = [
+    [/^특성 적 (있음|없음) (.+)$/, (found) => ({ kind: 'traitEnemy', want: found[1] === '있음', trait: found[2] })],
+    [/^교전 안 한 특성 적 (있음|없음) (.+)$/, (found) => ({ kind: 'freeTraitEnemy', want: found[1] === '있음', trait: found[2] })],
+    [/^적 (있음|없음)$/, (found) => ({ kind: 'enemy', want: found[1] === '있음' })],
+    [/^이름 적 (있음|없음) (\S+)$/, (found) => ({ kind: 'namedEnemy', want: found[1] === '있음', codes: found[2].split('|') })],
+    [/^장소 단서 (있음|없음)$/, (found) => ({ kind: 'placeClues', want: found[1] === '있음' })],
+    [/^단서 (있음|없음)$/, (found) => ({ kind: 'clues', want: found[1] === '있음' })],
+    [/^내 장소 특성 (.+)$/, (found) => ({ kind: 'hereTrait', want: true, trait: found[1] })],
+    [/^특성 장소 (있음|없음) (.+)$/, (found) => ({ kind: 'traitPlace', want: found[1] === '있음', trait: found[2] })],
+    [/^공포 (\d+) 이상$/, (found) => ({ kind: 'horrorAtLeast', want: true, count: Number(found[1]) })],
+    [/^남은 정신력 없음$/, () => ({ kind: 'noSanity', want: true })],
+    [/^남은 체력 또는 정신력 (\d+) 이하$/, (found) => ({ kind: 'lowEither', want: true, count: Number(found[1]) })],
+    [/^손 (있음|없음)$/, (found) => ({ kind: 'hand', want: found[1] === '있음' })],
+    [/^판 파멸 (있음|없음)$/, (found) => ({ kind: 'doomInPlay', want: found[1] === '있음' })],
+    [/^범람 장소 조사자 (있음|없음)$/, (found) => ({ kind: 'floodSeats', want: found[1] === '있음' })],
+    [/^탑승물에 탐$/, () => ({ kind: 'riding', want: true })],
+    [/^주요사건 ([\d|]+)$/, (found) => ({ kind: 'agendaStage', want: true, stages: found[1].split('|').map(Number) })],
+  ];
+  const DIFFICULTY_COUNTS = [
+    [/^판 파멸$/, () => ({ kind: 'doom' })],
+    [/^특성 장소 수 (.+?)(?: 최대 (\d+))?$/, (found) => ({ kind: 'places', trait: found[1], max: Number(found[2] || 0) })],
+    [/^특성 적 (전투|회피) 최고 (.+)$/, (found) => ({ kind: 'topEnemy', stat: found[1] === '전투' ? 'fight' : 'evade', trait: found[2] })],
+    [/^가까운 특성 적 (전투|회피) (.+)$/, (found) => ({ kind: 'nearEnemy', stat: found[1] === '전투' ? 'fight' : 'evade', trait: found[2] })],
+  ];
+
+  function readTable(table, text) {
+    for (const [pattern, build] of table) {
+      const found = text.match(pattern);
+      if (found) {
+        return Object.assign({ text }, build(found));
+      }
+    }
+    return { kind: 'unknown', text };
   }
 
   function parseEffect(text) {

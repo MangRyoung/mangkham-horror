@@ -2168,7 +2168,7 @@ MKH.tablestate = (function () {
       }
       return;
     }
-    if (table.test && effects.some((effect) => effect.op === 'test')) {
+    if (table.test && hasTestEffect(effects)) {
       log(table, '알림 — ' + seat.name + ': 약점 「' + card.name + '」을(를) 뽑았어요. 지금 판정을 끝낸 뒤 카드대로 처리해 주세요.');
       return;
     }
@@ -2401,9 +2401,14 @@ MKH.tablestate = (function () {
 
   function effectTest(table, seat, item, effect) {
     startTest(table, seat, effect.skill, '');
-    table.test.difficulty = (effect.difficulty === null ? PLAIN_DIFFICULTY : effect.difficulty) + (effect.perSwarm ? swarmInPlay(table) : 0);
+    /* 12-19 「판정 … X = <셈>」(끔찍한 자장가 · 그림자 · 광대한 공간 …): 판에서 센 수를 난이도로 — 못 세면 X 그대로(손으로). */
+    const counted = effect.count ? countedDifficulty(table, seat, effect.count) : null;
+    const base = counted !== null ? counted : effect.difficulty === null ? PLAIN_DIFFICULTY : effect.difficulty;
+    table.test.difficulty = base + (effect.perSwarm ? swarmInPlay(table) : 0);
     table.test.source = item.code;
-    if (effect.difficulty === null) {
+    if (counted !== null) {
+      autoLog(table, '판정 난이도 X = ' + counted + '(' + effect.count.text + ').');
+    } else if (effect.difficulty === null) {
       log(table, '판정 난이도가 X 예요 — 카드를 보고 판정 띠의 난이도를 고쳐 주세요.');
     }
   }
@@ -4076,6 +4081,15 @@ MKH.tablestate = (function () {
     selfAttack: effectSelfAttack,
     attachNearestFaction: effectAttachNearestFaction,
     huntDown: effectHuntDown,
+    ifThen: effectIfThen,
+    surgeNow: effectSurgeNow,
+    nearTraitDoom: effectNearTraitDoom,
+    nearTraitStrike: effectNearTraitStrike,
+    findTraitEnemy: effectFindTraitEnemy,
+    namedDoom: effectNamedDoom,
+    namedStrike: effectNamedStrike,
+    namedSpawn: effectNamedSpawn,
+    floodHorror: effectFloodHorror,
     findSpawnIf: effectFindSpawnIf,
     exhaustEngaged: effectExhaustEngaged,
     portalIn: effectPortalIn,
@@ -4338,7 +4352,7 @@ MKH.tablestate = (function () {
     if (!seat || !effects.length) {
       return false;
     }
-    if (table.test && effects.some((effect) => effect.op === 'test')) {
+    if (table.test && hasTestEffect(effects)) {
       log(table, '알림 — 「' + nameOf(item.code) + '」의 폭로 판정은 지금 판정을 끝낸 뒤, 공개한 카드를 눌러 「폭로 처리」로 해 주세요.');
       return false;
     }
@@ -6247,7 +6261,7 @@ MKH.tablestate = (function () {
     if (!effects.length || !autoOn(table)) {
       return;
     }
-    if (effects.some((effect) => effect.op === 'unknown') || (table.test && effects.some((effect) => effect.op === 'test'))) {
+    if (effects.some((effect) => effect.op === 'unknown') || (table.test && hasTestEffect(effects))) {
       log(table, '알림 — 「' + nameOf(place.code) + '」에 들어온 강제 효과를 손으로 해 주세요(장소를 눌러 글을 봐요).');
       return;
     }
@@ -7425,7 +7439,7 @@ MKH.tablestate = (function () {
   const SELF_DEST_WORDS = { victory: '승점 더미에 놓았어요', gone: '게임에서 뺐어요', aside: '따로 두었어요' };
 
   function effectSelfTo(table, seat, item, effect) {
-    const spot = selfSpot(table, item);
+    const spot = selfSpot(table, item) || shownSpot(table, item);
     if (!spot) {
       lostSelf(table, item);
       return;
@@ -7456,7 +7470,14 @@ MKH.tablestate = (function () {
       table.enemies.filter((enemy) => enemy.at === spot.card.uid).forEach((enemy) => (enemy.at = ''));
     },
     seat: (table, spot) => removeFromZones(spot.seat, spot.card),
+    shown: (table, spot) => (table.enc.shown = shownList(table).filter((one, at) => at !== spot.index)),
   };
+
+  /* 12-19 고통 수확(「승점 더미에 놓는다」 폭로): 방금 공개한 조우 카드 줄의 이 카드. */
+  function shownSpot(table, item) {
+    const shown = item.shown !== undefined ? shownList(table)[item.shown] : null;
+    return shown && shown.code === item.code ? { kind: 'shown', index: item.shown, card: shown } : null;
+  }
 
   /* 장소에 놓인 이 카드(이야기 자산)를 누른 조사자의 플레이 영역으로 — 「리타 챈틀러를 조종한다」. */
   function effectSelfControl(table, seat, item) {
@@ -7612,6 +7633,202 @@ MKH.tablestate = (function () {
     seat.clues = Math.max(0, seat.clues - count);
   }
 
+  /* ── 조각 0797_reveal_if.js — 「만약 …」 조건 폭로 · 판에서 센 난이도 · 이름 · 특성 적을 부르는 폭로 ── */
+  /* 12-19 망령 「남은 추가 작업 계속 진행」: 폭로 줄이 하나도 없던 재앙 가운데 「If …, A. Otherwise, B.」 꼴(약 60장 — 그림자 · 습격 · 끔찍한 자장가 …).
+     조건(js/auto.js IF_CONDS)이 맞는지 여기서 보고, 맞으면 앞 일들 · 아니면 뒤 일들을 한다(runEffects — 일은 다른 폭로와 같은 표).
+     「확실할 때만」(12-09 23:52): 가장 가까운 적이 같은 거리에 여럿이면 탁자가 고르지 않고 알린다. */
+  const IF_CHECKS = {
+    traitEnemy: (table, seat, cond) => table.enemies.some((enemy) => hasTraitCode(enemy.code, cond.trait)),
+    freeTraitEnemy: (table, seat, cond) => table.enemies.some((enemy) => !table.seats[enemy.engaged] && hasTraitCode(enemy.code, cond.trait)),
+    enemy: (table) => table.enemies.length > 0,
+    namedEnemy: (table, seat, cond) => table.enemies.some((enemy) => cond.codes.includes(enemy.code)),
+    placeClues: (table, seat) => ((placeOf(table, seat.at) || {}).clues || 0) > 0,
+    clues: (table, seat) => seat.clues > 0,
+    hereTrait: (table, seat, cond) => Boolean(placeOf(table, seat.at)) && hasTrait(placeOf(table, seat.at), cond.trait),
+    traitPlace: (table, seat, cond) => table.places.some((place) => hasTrait(place, cond.trait)),
+    horrorAtLeast: (table, seat, cond) => seat.horror >= cond.count,
+    noSanity: (table, seat) => seat.horror >= seatStat(seat, 'sanity'),
+    lowEither: (table, seat, cond) => seatStat(seat, 'health') - seat.damage <= cond.count || seatStat(seat, 'sanity') - seat.horror <= cond.count,
+    hand: (table, seat) => seat.hand.length > 0,
+    doomInPlay: (table) => totalDoom(table) > 0,
+    floodSeats: (table) => standingSeats(table).some((one) => ((placeOf(table, one.at) || {}).flood || 0) > 0),
+    riding: (table, seat) => Boolean(vehicleOf(table, seat)),
+    agendaStage: (table, seat, cond) => cond.stages.includes((MKH.data.card(table.agenda.codes[table.agenda.at]) || {}).stage),
+  };
+
+  function effectIfThen(table, seat, item, effect) {
+    const check = IF_CHECKS[effect.cond.kind];
+    if (!check || !seat) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 조건 「' + effect.cond.text + '」을(를) 탁자가 못 봐요. 카드 글대로 손으로 해 주세요.');
+      return;
+    }
+    const yes = check(table, seat, effect.cond) === effect.cond.want;
+    autoLog(table, '「' + nameOf(item.code) + '」 — 「' + effect.cond.text + '」' + (yes ? ' 맞아요.' : ' 아니에요.'));
+    runEffects(table, seat, item, yes ? effect.then : effect.otherwise);
+  }
+
+  /* 폭로 줄에 판정이 있나(「만약」의 갈래 안까지) — 다른 판정이 열려 있으면 폭로를 미룬다(revealShown). */
+  function hasTestEffect(effects) {
+    return effects.some((effect) => effect.op === 'test' || (effect.op === 'ifThen' && hasTestEffect(effect.then.concat(effect.otherwise))));
+  }
+
+  /* 「판정 … X = <셈>」: 판에서 센 난이도. 셀 수 없으면(대상 적이 같은 거리에 여럿이고 값이 다르면) null — 판정 띠에서 손으로. */
+  const DIFFICULTY_CHECKS = {
+    doom: (table) => totalDoom(table),
+    places: (table, seat, count) => {
+      const found = table.places.filter((place) => hasTrait(place, count.trait)).length;
+      return count.max ? Math.min(count.max, found) : found;
+    },
+    topEnemy: (table, seat, count) => {
+      const pool = table.enemies.filter((enemy) => hasTraitCode(enemy.code, count.trait));
+      return pool.length ? Math.max(...pool.map((enemy) => enemyValue(table, enemy, count.stat))) : null;
+    },
+    nearEnemy: (table, seat, count) => {
+      const pool = table.enemies.filter((enemy) => hasTraitCode(enemy.code, count.trait));
+      const values = new Set(nearestEnemies(table, seat, pool).map((enemy) => enemyValue(table, enemy, count.stat)));
+      return values.size === 1 ? Array.from(values)[0] : null;
+    },
+  };
+
+  function enemyValue(table, enemy, stat) {
+    const card = MKH.data.card(enemy.code) || {};
+    return ((stat === 'fight' ? card.enemy_fight : card.enemy_evade) || 0) + enemyBonus(table, enemy)[stat];
+  }
+
+  function countedDifficulty(table, seat, count) {
+    return DIFFICULTY_CHECKS[count.kind] ? DIFFICULTY_CHECKS[count.kind](table, seat, count) : null;
+  }
+
+  /* 「급증」: 이 카드를 버리고 한 장 더(조건 폭로의 「THIS gains surge」). */
+  function effectSurgeNow(table, seat, item) {
+    if (item.shown !== undefined) {
+      dismissShown(table, item.shown);
+    }
+    surgeFor(table, seat, item, '조건대로');
+  }
+
+  /* 가장 가까운 그 특성 적 하나(같은 거리에 여럿이면 null — 알림). */
+  function nearestTraitEnemy(table, seat, item, trait) {
+    const pool = table.enemies.filter((enemy) => enemy.at && hasTraitCode(enemy.code, trait));
+    const near = pool.length ? nearestEnemies(table, seat, pool) : [];
+    if (near.length !== 1) {
+      log(
+        table,
+        '알림 — 「' +
+          nameOf(item.code) +
+          '」: ' +
+          (near.length
+            ? '가장 가까운 ' + MKH.data.traitName(trait) + ' 적이 여럿이에요. 골라서 카드대로 해 주세요.'
+            : MKH.data.traitName(trait) + ' 적이 판에 없어요.'),
+      );
+      return null;
+    }
+    return near[0];
+  }
+
+  function effectNearTraitDoom(table, seat, item, effect) {
+    const enemy = nearestTraitEnemy(table, seat, item, effect.trait);
+    if (enemy) {
+      enemy.doom = (enemy.doom || 0) + effect.by;
+      autoLog(table, '「' + nameOf(enemy.code) + '」에 파멸 +' + effect.by + ' (지금 ' + enemy.doom + ').');
+    }
+  }
+
+  /* 준비시켜 내 장소로 데려와 교전 · 공격(「여기 모두」면 이 장소의 조사자마다). */
+  function strikeFrom(table, seat, enemy, all) {
+    enemy.exhausted = false;
+    enemy.at = seat.at;
+    enemy.engaged = seat.id;
+    autoLog(table, '「' + nameOf(enemy.code) + '」이(가) 준비돼 ' + seat.name + '에게 와서 교전했어요.');
+    const targets = all ? standingSeats(table).filter((one) => one.at === seat.at) : [seat];
+    targets.forEach((one) => enemyHits(table, enemy, one));
+  }
+
+  function effectNearTraitStrike(table, seat, item, effect) {
+    const enemy = seat.at ? nearestTraitEnemy(table, seat, item, effect.trait) : null;
+    if (enemy) {
+      strikeFrom(table, seat, enemy, false);
+    }
+  }
+
+  function effectNamedStrike(table, seat, item, effect) {
+    const enemy = table.enemies.find((one) => effect.codes.includes(one.code));
+    if (!enemy || !seat.at) {
+      log(table, '알림 — 「' + nameOf(effect.codes[0]) + '」이(가) 판에 없어요. 카드 글대로 해 주세요.');
+      return;
+    }
+    strikeFrom(table, seat, enemy, effect.all);
+  }
+
+  function effectNamedDoom(table, seat, item, effect) {
+    const enemy = table.enemies.find((one) => effect.codes.includes(one.code));
+    if (!enemy) {
+      log(table, '알림 — 「' + nameOf(effect.codes[0]) + '」이(가) 판에 없어요. 카드 글대로 해 주세요.');
+      return;
+    }
+    enemy.doom = (enemy.doom || 0) + effect.by;
+    autoLog(table, '「' + nameOf(enemy.code) + '」에 파멸 +' + effect.by + ' (지금 ' + enemy.doom + ').');
+  }
+
+  /* 조우 덱 · 버린 더미 · 따로 둔 곳에서 그 적을 찾아 내 장소에 출현(「내게」면 나와 교전, 아니면 규칙대로). 덱에서 찾았으면 섞는다. */
+  const NAMED_SOURCES = [
+    ['deck', (table) => table.enc.deck],
+    ['discard', (table) => table.enc.discard],
+    ['aside', (table) => table.aside],
+  ];
+
+  function effectNamedSpawn(table, seat, item, effect) {
+    const source = NAMED_SOURCES.find(([, pile]) => pile(table).some((code) => effect.codes.includes(code)));
+    if (!source || !seat.at) {
+      log(table, '알림 — 「' + nameOf(effect.codes[0]) + '」을(를) 조우 덱 · 버린 더미 · 따로 둔 곳에서 못 찾았어요. 카드 글대로 해 주세요.');
+      return;
+    }
+    const pile = source[1](table);
+    const [code] = pile.splice(
+      pile.findIndex((one) => effect.codes.includes(one)),
+      1,
+    );
+    if (source[0] === 'deck') {
+      shuffle(table.enc.deck);
+    }
+    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: seat.at, engaged: effect.engage ? seat.id : '' };
+    table.enemies.push(enemy);
+    autoLog(table, '「' + nameOf(code) + '」을(를) 찾아 ' + seat.name + '의 장소에 출현시켰어요' + (effect.engage ? '(교전).' : '.'));
+    if (!effect.engage) {
+      engageIfAlone(table, enemy, seat);
+    }
+  }
+
+  /* 「특성 적 찾아 뽑기」: 조우 덱 · 버린 더미의 그 특성 적이 한 이름뿐이면 뽑은 것처럼 공개, 여럿이면 조우 덱 메뉴의 찾기로(고르는 것은 사람이). */
+  function effectFindTraitEnemy(table, seat, item, effect) {
+    const fits = (code) => (MKH.data.card(code) || {}).type_code === 'enemy' && hasTraitCode(code, effect.trait);
+    const names = new Set(table.enc.deck.concat(table.enc.discard).filter(fits).map(nameOf));
+    if (names.size !== 1) {
+      log(
+        table,
+        '알림 — 「' +
+          nameOf(item.code) +
+          '」: ' +
+          (names.size
+            ? '찾을 ' + MKH.data.traitName(effect.trait) + ' 적이 여럿이에요. 조우 덱 메뉴의 「찾기」로 골라 주세요.'
+            : '조우 덱 · 버린 더미에 그 적이 없어요.'),
+      );
+      return;
+    }
+    const deckAt = table.enc.deck.findIndex(fits);
+    takeEncounter(table, seat, deckAt >= 0 ? 'deck' : 'discard', deckAt >= 0 ? deckAt : table.enc.discard.findIndex(fits), 'draw', true);
+  }
+
+  /* 탈라소포비아: 부분 범람 장소의 조사자는 공포 1, 완전 범람 장소의 조사자는 직접 공포 1(자산이 대신 받지 못한다 — 탁자는 조사자에게 바로 얹는다). */
+  function effectFloodHorror(table) {
+    standingSeats(table).forEach((one) => {
+      const flood = (placeOf(table, one.at) || {}).flood || 0;
+      if (flood) {
+        one.horror += 1;
+        autoLog(table, one.name + ': ' + (flood > 1 ? '완전 범람 — 직접 공포 1.' : '부분 범람 — 공포 1.'));
+      }
+    });
+  }
   /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
   /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.
      공개한 카드(item.shown)를 옮기는 것이라 공개한 카드 창이 닫혔으면(이미 옮겼으면) 아무것도 하지 않는다.
@@ -9396,7 +9613,7 @@ MKH.tablestate = (function () {
      확실할 때만 — 모르는 일이 든 줄, 판정을 여는데 다른 판정이 열려 있거나 판정할 조사자가 없는 줄은 알림만 남긴다. */
   function runForced(table, seat, item, when) {
     MKH.auto.forced(item.code, when).forEach((effects) => {
-      const opensTest = effects.some((effect) => effect.op === 'test');
+      const opensTest = hasTestEffect(effects);
       const alreadyOnce = effects.every((effect) => effect.op === 'discardOneCopy') && (table.roundOnce || []).includes(item.code);
       if (alreadyOnce) {
         return;
