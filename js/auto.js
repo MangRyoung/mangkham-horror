@@ -188,7 +188,12 @@ MKH.auto = (function () {
     /* 12-14 「품이 드는거 전부 다 해」: 선택지에 자주 나오는 일 둘 — 손에서 무작위로 버리기(무작위는 규칙이 시키는 것이라 탁자가 고른다) · 실패한 만큼 받기. */
     [/^손 무작위 버리기 (\d+)$/, 'discardRandom', (found) => ({ count: Number(found[1]) }), ['손에서 무작위로 버리기', '손 무작위 버리기 1']],
     [/^모자란 만큼 (피해|공포)$/, 'takeShort', (found) => ({ take: TAKE_KEYS[found[1]] }), ['판정에 모자란 만큼 받기(선택지)', '모자란 만큼 공포']],
-    [/^단서 놓기 (\d+)$/, 'dropClues', (found) => ({ count: Number(found[1]) }), ['가진 단서를 지금 장소에 놓기', '단서 놓기 1']],
+    [
+      /^단서 놓기 (\d+)( 모자란 만큼 공포)?$/,
+      'dropClues',
+      (found) => ({ count: Number(found[1]), shortHorror: Boolean(found[2]) }),
+      ['가진 단서를 지금 장소에 놓기(「모자란 만큼 공포」 = 못 놓은 단서마다 공포 1)', '단서 놓기 1'],
+    ],
     [/^위협 영역에(?: 토큰 (\d+))?$/, 'toThreat', (found) => ({ tokens: Number(found[1] || 0) }), ['이 카드를 위협 영역에', '위협 영역에']],
     /* 12-16 「조사자 약점 상당수가 폭로 효과 처리가 안 된 것 같습니다」(조이 「악을 처단하라」 · 「심판의 날」): 약점 재앙의 폭로에 자주 나오는 꼴.
        「조우 덱에서 적 찾기」 = 적이 나올 때까지 조우 덱을 버리고 그 적을 가장 먼 · 이어진 장소에 출현시켜 이 카드를 붙인다(장소를 하나로 못 정하면 내 장소에 두고 알림). */
@@ -379,6 +384,25 @@ MKH.auto = (function () {
       () => ({}),
       ['부분 범람 장소의 조사자 공포 1 · 완전 범람은 직접 공포 1', '범람 장소 조사자마다 공포'],
     ],
+    [
+      /^가까운 적 파멸 \+(\d+)( 파멸 없는)?( 정예 빼고)?$/,
+      'nearDoom',
+      (found) => ({ by: Number(found[1]), noDoom: Boolean(found[2]), notElite: Boolean(found[3]) }),
+      ['나에게서 가장 가까운 (파멸 없는 · 정예 아닌) 적에 파멸', '가까운 적 파멸 +1 파멸 없는'],
+    ],
+    [
+      /^같은 장소 특성 적 파멸 \+(\d+) (.+)$/,
+      'hereTraitDoom',
+      (found) => ({ by: Number(found[1]), trait: found[2] }),
+      ['내 장소의 그 특성 적마다 파멸', '같은 장소 특성 적 파멸 +1 Criminal'],
+    ],
+    [
+      /^가까운 장소 범람 올리기$/,
+      'floodNear',
+      () => ({}),
+      ['범람을 올릴 수 있는 가장 가까운 장소(내 장소부터)의 범람 한 단계', '가까운 장소 범람 올리기'],
+    ],
+    [/^내 장소 단서 \+(\d+)$/, 'placeCluesHere', (found) => ({ by: Number(found[1]) }), ['내 장소에 단서(토큰 더미에서)', '내 장소 단서 +2']],
     [/^조우 카드 뽑기 (\d+)$/, 'drawEncounter', (found) => ({ count: Number(found[1]) }), ['조우 덱 맨 위 카드를 뽑기', '조우 카드 뽑기 1']],
     [/^범람 올리기$/, 'floodUp', () => ({}), ['이 장소의 범람 한 단계 올리기', '범람 올리기']],
     [/^이 카드 손으로$/, 'returnToHand', () => ({}), ['올린 이 카드를 버리지 않고 손으로', '이 카드 손으로']],
@@ -869,6 +893,9 @@ MKH.auto = (function () {
     [/^판 파멸 (있음|없음)$/, (found) => ({ kind: 'doomInPlay', want: found[1] === '있음' })],
     [/^범람 장소 조사자 (있음|없음)$/, (found) => ({ kind: 'floodSeats', want: found[1] === '있음' })],
     [/^탑승물에 탐$/, () => ({ kind: 'riding', want: true })],
+    [/^파멸 없는 적 있음( 정예 빼고)?$/, (found) => ({ kind: 'noDoomEnemy', want: true, notElite: Boolean(found[1]) })],
+    [/^같은 장소 특성 적 있음 (.+)$/, (found) => ({ kind: 'hereTraitEnemy', want: true, trait: found[1] })],
+    [/^범람 올릴 장소 있음$/, () => ({ kind: 'floodable', want: true })],
     [/^주요사건 ([\d|]+)$/, (found) => ({ kind: 'agendaStage', want: true, stages: found[1].split('|').map(Number) })],
   ];
   const DIFFICULTY_COUNTS = [

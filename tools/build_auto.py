@@ -465,6 +465,14 @@ REVEAL_SENTENCES = (
     (re.compile(r'^Test \[(\w+)\] \(X\), where X is (.+?)\.$'),
      lambda found: ['판정 ' + SKILL_WORDS[found.group(1)] + ' X = ' + X_COUNTS[found.group(2)]] if found.group(2) in X_COUNTS else None),
     (re.compile(r'^For each point you fail by, take 1 (damage|horror)\.$'), lambda found: ['실패하면 모자란 만큼 ' + TAKE_WORDS[found.group(1)]]),
+    # 12-19: 가장 가까운 파멸 없는 적 · 내 장소의 그 특성 적마다 파멸 · 가장 가까운 장소의 범람 · 내 장소에 단서.
+    (re.compile(r'^Place (\d) doom on the nearest (non-\[\[Elite\]\] )?enemy with no doom on it\.$'),
+     lambda found: ['가까운 적 파멸 +' + found.group(1) + ' 파멸 없는' + (' 정예 빼고' if found.group(2) else '')]),
+    (re.compile(r'^Place (\d) doom on each \[\[([\w ]+)\]\] enemy at your location\.$'), lambda found: ['같은 장소 특성 적 파멸 +' + found.group(1) + ' ' + found.group(2)]),
+    (re.compile(r'^Increase the flood level of the nearest (?:eligible location|location that can have its flood level increased)\.$'), lambda found: ['가까운 장소 범람 올리기']),
+    (re.compile(r'^Discard (\d) cards? at random from your hand\.$'), lambda found: ['손 무작위 버리기 ' + found.group(1)]),
+    (re.compile(r'^Place (\d) clues on your location(?: <i>\(from the token pool\)</i>)?\.$'), lambda found: ['내 장소 단서 +' + found.group(1)]),
+    (re.compile(r'^Place (\d) of your clues on your location, taking 1 horror for each clue you cannot place\.$'), lambda found: ['단서 놓기 ' + found.group(1) + ' 모자란 만큼 공포']),
     (re.compile(r'^Take 1 (damage|horror) for each point you fail by\.$'), lambda found: ['실패하면 모자란 만큼 ' + TAKE_WORDS[found.group(1)]]),
     (re.compile(r'^If you fail, take (\d) (?:direct )?(damage|horror) and discard (\d) cards? at random from your hand\.$'),
      lambda found: ['실패하면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1), '실패하면 손 무작위 버리기 ' + found.group(3)]),
@@ -539,6 +547,7 @@ SENTENCE_END = re.compile(r'(?<=\.)\s+(?=[A-Z])')
 REVEAL_OR_SURGE = '#아니면 급증'
 # 같은 뜻의 다른 꼴 → 표의 한 꼴(같은 카드가 있으면 급증).
 REVEAL_SAME = (
+    (re.compile(r'^(Place \d of your clues on your location)\. For each clue you cannot place, take 1 horror\.$'), r'\1, taking 1 horror for each clue you cannot place.'),
     (re.compile(r'^(Put THIS into play in your threat area if there is no copy of it in your threat area)\. Otherwise, (?:this card|THIS) gains surge\.$'),
      r'\1 (if there is, discard THIS and it gains surge instead).'),
     (re.compile(r'^If there is already a copy of THIS in your threat area, this card gains surge\. Otherwise, put this card into play in your threat area\.$'),
@@ -675,6 +684,9 @@ IF_CONDS = (
     (re.compile(r'^there are no \[\[([\w ]+)\]\] locations in play$'), lambda found: '특성 장소 없음 ' + found.group(1)),
     (re.compile(r'^there are no clues on your location$'), lambda found: '장소 단서 없음'),
     (re.compile(r'^you have no clues$'), lambda found: '단서 없음'),
+    (re.compile(r'^there is a (non-\[\[Elite\]\] )?enemy with no doom in play$'), lambda found: '파멸 없는 적 있음' + (' 정예 빼고' if found.group(1) else '')),
+    (re.compile(r'^there is a \[\[([\w ]+)\]\] enemy at your location$'), lambda found: '같은 장소 특성 적 있음 ' + found.group(1)),
+    (re.compile(r'^there is a location that can be flooded$'), lambda found: '범람 올릴 장소 있음'),
     (re.compile(r'^you have 1 or more clues$'), lambda found: '단서 있음'),
     (re.compile(r'^you are at an? \[\[([\w ]+)\]\] location$'), lambda found: '내 장소 특성 ' + found.group(1)),
     (re.compile(r'^you have at least (\d) horror on you$'), lambda found: '공포 ' + found.group(1) + ' 이상'),
@@ -690,6 +702,12 @@ IF_NAMED = re.compile(r'^([A-Z][\w\'’ .-]+?) is (not )?in play$')
 IF_PRONOUN = re.compile(r'\b(?:it|he|she|him|her)\b')
 # 문장을 가로지르는 꼴 → 한 문장(가장 가까운 적에 파멸 + 그 적의 값으로 판정 · 가장 높은 값의 적으로 판정).
 IF_SAME = (
+    (re.compile(r'^Place (\d) doom on the nearest (non-\[\[Elite\]\] )?enemy with no doom on it\. If no doom was placed by this effect, (.+)$'),
+     r'If there is a \2enemy with no doom in play, place \1 doom on the nearest \2enemy with no doom on it. Otherwise, \3'),
+    (re.compile(r'^Place (\d) doom on each \[\[([\w ]+)\]\] enemy at your location\. If no doom was placed by this effect, (.+)$'),
+     r'If there is a [[\2]] enemy at your location, place \1 doom on each [[\2]] enemy at your location. Otherwise, \3'),
+    (re.compile(r"^Increase the flood level of the nearest location that can have its flood level increased\. If no location's flood level is increased by this effect, (.+)$"),
+     r'If there is a location that can be flooded, increase the flood level of the nearest location that can have its flood level increased. Otherwise, \1'),
     (re.compile(r"[Ff]ind the \[\[([\w ]+)\]\] enemy nearest to you\. Place (\d) doom on that enemy and test \[(\w+)\] \(X\), where X is that enemy's (fight|evade) value\."),
      r'Place \2 doom on the nearest [[\1]] enemy and test [\3] (X) against its \4 value.'),
     (re.compile(r"[Ff]ind the \[\[([\w ]+)\]\] enemy with the highest (fight|evade) value\. Test \[(\w+)\] \(X\), where X is that enemy's \2 value\."),

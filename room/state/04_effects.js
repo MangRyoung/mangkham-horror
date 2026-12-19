@@ -228,6 +228,11 @@
       place.clues += dropped;
       log(table, seat.name + ': 단서 ' + dropped + '개를 「' + nameOf(place.code) + '」에 놓았어요.');
     }
+    /* 12-19 혼란: 「놓지 못한 단서마다 공포 1」. */
+    if (effect.shortHorror && effect.count > dropped) {
+      seat.horror += effect.count - dropped;
+      autoLog(table, seat.name + ': 놓지 못한 단서 ' + (effect.count - dropped) + '개 — 공포 ' + (effect.count - dropped) + '.');
+    }
   }
 
   /* 공개한 줄의 카드(item.shown — 폭로)면 줄에서 옮기고, 플레이 · 위협 영역의 카드면 그 자리에서 옮긴다. */
@@ -1790,6 +1795,10 @@
     namedStrike: effectNamedStrike,
     namedSpawn: effectNamedSpawn,
     floodHorror: effectFloodHorror,
+    nearDoom: effectNearDoom,
+    hereTraitDoom: effectHereTraitDoom,
+    floodNear: effectFloodNear,
+    placeCluesHere: effectPlaceCluesHere,
     findSpawnIf: effectFindSpawnIf,
     exhaustEngaged: effectExhaustEngaged,
     portalIn: effectPortalIn,

@@ -2528,6 +2528,11 @@ MKH.tablestate = (function () {
       place.clues += dropped;
       log(table, seat.name + ': 단서 ' + dropped + '개를 「' + nameOf(place.code) + '」에 놓았어요.');
     }
+    /* 12-19 혼란: 「놓지 못한 단서마다 공포 1」. */
+    if (effect.shortHorror && effect.count > dropped) {
+      seat.horror += effect.count - dropped;
+      autoLog(table, seat.name + ': 놓지 못한 단서 ' + (effect.count - dropped) + '개 — 공포 ' + (effect.count - dropped) + '.');
+    }
   }
 
   /* 공개한 줄의 카드(item.shown — 폭로)면 줄에서 옮기고, 플레이 · 위협 영역의 카드면 그 자리에서 옮긴다. */
@@ -4090,6 +4095,10 @@ MKH.tablestate = (function () {
     namedStrike: effectNamedStrike,
     namedSpawn: effectNamedSpawn,
     floodHorror: effectFloodHorror,
+    nearDoom: effectNearDoom,
+    hereTraitDoom: effectHereTraitDoom,
+    floodNear: effectFloodNear,
+    placeCluesHere: effectPlaceCluesHere,
     findSpawnIf: effectFindSpawnIf,
     exhaustEngaged: effectExhaustEngaged,
     portalIn: effectPortalIn,
@@ -7658,6 +7667,9 @@ MKH.tablestate = (function () {
     doomInPlay: (table) => totalDoom(table) > 0,
     floodSeats: (table) => standingSeats(table).some((one) => ((placeOf(table, one.at) || {}).flood || 0) > 0),
     riding: (table, seat) => Boolean(vehicleOf(table, seat)),
+    noDoomEnemy: (table, seat, cond) => doomlessEnemies(table, { noDoom: true, notElite: cond.notElite }).length > 0,
+    hereTraitEnemy: (table, seat, cond) => table.enemies.some((enemy) => enemy.at && enemy.at === seat.at && hasTraitCode(enemy.code, cond.trait)),
+    floodable: (table) => table.places.some(canFlood),
     agendaStage: (table, seat, cond) => cond.stages.includes((MKH.data.card(table.agenda.codes[table.agenda.at]) || {}).stage),
   };
 
@@ -7845,6 +7857,72 @@ MKH.tablestate = (function () {
         autoLog(table, one.name + ': ' + (flood > 1 ? '완전 범람 — 직접 공포 1.' : '부분 범람 — 공포 1.'));
       }
     });
+  }
+
+  /* 12-19 「파멸이 없는 가장 가까운 (정예가 아닌) 적에 파멸 1」(외계의 알 · 부자연스러운 성장 · 의심을 사다). */
+  function doomlessEnemies(table, effect) {
+    return table.enemies.filter((enemy) => enemy.at && !(effect.noDoom && enemy.doom) && !(effect.notElite && hasTraitCode(enemy.code, 'Elite')));
+  }
+
+  function effectNearDoom(table, seat, item, effect) {
+    const pool = doomlessEnemies(table, effect);
+    const near = pool.length ? nearestEnemies(table, seat, pool) : [];
+    if (near.length !== 1) {
+      log(
+        table,
+        '알림 — 「' +
+          nameOf(item.code) +
+          '」: ' +
+          (near.length ? '가장 가까운 적이 여럿이에요. 골라서 파멸을 놓아 주세요.' : '파멸을 놓을 적이 없어요.'),
+      );
+      return;
+    }
+    near[0].doom = (near[0].doom || 0) + effect.by;
+    autoLog(table, '「' + nameOf(near[0].code) + '」에 파멸 +' + effect.by + ' (지금 ' + near[0].doom + ').');
+  }
+
+  function effectHereTraitDoom(table, seat, item, effect) {
+    table.enemies
+      .filter((enemy) => enemy.at && enemy.at === seat.at && hasTraitCode(enemy.code, effect.trait))
+      .forEach((enemy) => {
+        enemy.doom = (enemy.doom || 0) + effect.by;
+        autoLog(table, '「' + nameOf(enemy.code) + '」에 파멸 +' + effect.by + ' (지금 ' + enemy.doom + ').');
+      });
+  }
+
+  /* 범람을 올릴 수 있는 곳: 한도(「범람 최대 n」, 없으면 완전 범람)보다 낮은 장소. */
+  function canFlood(place) {
+    const cap = MKH.auto.floodCap(place.code);
+    return (place.flood || 0) < (cap === null ? FLOOD_MAX : cap);
+  }
+
+  /* 차오르는 물 · 물속의 무언가: 내 장소부터 가장 가까운, 범람을 올릴 수 있는 장소 — 같은 거리에 여럿이면 알림. */
+  function effectFloodNear(table, seat, item) {
+    const here = placeOf(table, seat.at);
+    const far = here ? distancesFrom(table, [here]) : new Map();
+    const pool = table.places.filter((place) => canFlood(place) && far.has(place.uid));
+    const best = Math.min(...pool.map((place) => far.get(place.uid)));
+    const near = pool.filter((place) => far.get(place.uid) === best);
+    if (near.length !== 1) {
+      log(
+        table,
+        '알림 — 「' +
+          nameOf(item.code) +
+          '」: ' +
+          (near.length ? '범람을 올릴 가장 가까운 장소가 여럿이에요. 골라서 올려 주세요.' : '범람을 올릴 장소가 없어요.'),
+      );
+      return;
+    }
+    setFlood(near[0], (near[0].flood || 0) + 1);
+    autoLog(table, '「' + nameOf(near[0].code) + '」의 범람을 한 단계 올렸어요.');
+  }
+
+  function effectPlaceCluesHere(table, seat, item, effect) {
+    const place = placeOf(table, seat.at);
+    if (place) {
+      place.clues = (place.clues || 0) + effect.by;
+      autoLog(table, '「' + nameOf(place.code) + '」에 단서 +' + effect.by + '.');
+    }
   }
   /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
   /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.
