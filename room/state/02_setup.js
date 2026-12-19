@@ -618,7 +618,10 @@
     const cells = corner ? cornersNear(table, corner) : near ? cellsNear(table, near) : [];
     const [row, col] = cells[0] || [0, Math.max(-1, ...table.places.map((place) => place.col)) + 1];
     table.places.push(newPlace(table, code, row, col));
-    log(table, '장소 「' + nameOf(code) + '」을(를) ' + (near ? '「' + nameOf(near.code) + '」 ' + (corner ? '대각선 옆에' : '옆에') : '판에') + ' 놓았어요.');
+    log(
+      table,
+      '장소 「' + nameOf(code) + '」을(를) ' + (near ? '「' + nameOf(near.code) + '」 ' + (corner ? '대각선 옆에' : '옆에') : '판에') + ' 놓았어요.',
+    );
   }
 
   /* 대각선의 빈 칸(위쪽 먼저, 판 바깥쪽 먼저). */
