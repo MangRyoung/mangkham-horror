@@ -1810,12 +1810,16 @@ MKH.auto = (function () {
     /* 12-20 인스머스: 「해안 · 미드타운 장소마다 범람 한 단계」 · 「공개한 장소는 모두 완전 범람」 · 「조사자 차례대로 조우 카드 1장씩」. */
     [/^세팅: 특성 장소 범람 (\S+) (부분|완전|올리기)$/, 'step', (found) => ({ op: 'floodWhere', trait: found[1], level: found[2] })],
     [/^세팅: 공개한 장소 범람 (부분|완전|올리기)$/, 'step', (found) => ({ op: 'floodWhere', revealed: true, level: found[1] })],
+    /* 12-20 가라앉은 도시: 「범람할 수 있는 장소마다 범람 한 단계」 · 「모든 장소의 범람 한 단계 낮추기」. */
+    [/^세팅: 모든 장소 범람 (올리기|낮추기)$/, 'step', (found) => ({ op: 'floodWhere', all: true, level: found[1] })],
+    /* 12-20 고대인의 궁정: 「조우 버린 더미의 징조 · 상형문자 카드를 모두 조우 덱에 섞는다」. */
+    [/^세팅: 조우 버린 더미 특성 카드 섞기 (\S+)$/, 'step', (found) => ({ op: 'discardTraitShuffle', trait: found[1] })],
     [/^세팅: 조사자마다 조우 카드 뽑기$/, 'step', () => ({ op: 'drawEach' })],
     [/^세팅: 모두 교전 풀기$/, 'step', () => ({ op: 'disengageAll' })],
     /* 12-20 헴록 베일: 「조사자마다 단서를 2개만 남기고 잃는다」(광산 깊은 곳을 향해). */
     [/^세팅: 조사자 단서 (\d+)개만 남기기$/, 'step', (found) => ({ op: 'seatCluesKeep', count: Number(found[1]) })],
     /* 12-20 헴록 베일 산산조각난 기억: 「공개한 장소마다 단서 값까지 단서를 놓는다」. */
-    [/^세팅: 공개한 장소 단서 값까지 채우기$/, 'step', () => ({ op: 'revealedClueFill' })],
+    [/^세팅: 공개한 장소 단서 값까지 채우기( 승점 빼고)?$/, 'step', (found) => ({ op: 'revealedClueFill', noVictory: Boolean(found[1]) })],
     [/^세팅: 세트 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purgeSets', sets: found[1].split('|') })],
     [/^세팅: 대표 조사자: (.+)$/, 'step', (found) => ({ op: 'leadDo', effects: parseLinked(found[1]) })],
     [/^세팅: 조우 덱 밑 (\d+)장만 남기기$/, 'step', (found) => ({ op: 'encKeepBottom', count: Number(found[1]) })],

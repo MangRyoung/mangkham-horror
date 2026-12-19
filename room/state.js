@@ -8904,10 +8904,14 @@ MKH.tablestate = (function () {
   }
 
   function stepFloodWhere(table, step) {
-    const hit = (place) => (step.trait ? hasTrait(place, step.trait) : place.revealed);
+    const hit = (place) => step.all || (step.trait ? hasTrait(place, step.trait) : place.revealed);
     const places = table.places.filter(hit);
-    places.forEach((place) => setFlood(place, FLOOD_LEVELS[step.level] || (place.flood || 0) + 1));
-    autoLog(table, (step.trait ? MKH.data.traitName(step.trait) + ' ' : '공개한 ') + '장소 ' + places.length + '곳의 범람을 바꿨어요.');
+    const by = step.level === '낮추기' ? -1 : 1;
+    places.forEach((place) => setFlood(place, FLOOD_LEVELS[step.level] || (place.flood || 0) + by));
+    autoLog(
+      table,
+      (step.all ? '모든 ' : step.trait ? MKH.data.traitName(step.trait) + ' ' : '공개한 ') + '장소 ' + places.length + '곳의 범람을 바꿨어요.',
+    );
   }
 
   function stepDrawEach(table) {
@@ -8943,9 +8947,9 @@ MKH.tablestate = (function () {
       });
   }
 
-  function stepRevealedClueFill(table) {
+  function stepRevealedClueFill(table, step) {
     table.places
-      .filter((place) => place.revealed)
+      .filter((place) => place.revealed && !(step.noVictory && (MKH.data.card(place.code) || {}).victory))
       .forEach((place) => {
         const want = clueCount(table, MKH.data.card(place.code) || {});
         if ((place.clues || 0) < want) {
@@ -8955,7 +8959,18 @@ MKH.tablestate = (function () {
       });
   }
 
-  Object.assign(SETUP_STEPS, { seatCluesKeep: stepSeatCluesKeep, revealedClueFill: stepRevealedClueFill });
+  function stepDiscardTraitShuffle(table, step) {
+    const taken = table.enc.discard.filter((code) => hasTraitCode(code, step.trait));
+    table.enc.discard = table.enc.discard.filter((code) => !taken.includes(code));
+    table.enc.deck = shuffle(table.enc.deck.concat(taken));
+    autoLog(table, '조우 버린 더미에서 ' + step.trait + ' 카드 ' + taken.length + '장을 조우 덱에 섞었어요.');
+  }
+
+  Object.assign(SETUP_STEPS, {
+    seatCluesKeep: stepSeatCluesKeep,
+    revealedClueFill: stepRevealedClueFill,
+    discardTraitShuffle: stepDiscardTraitShuffle,
+  });
 
   Object.assign(FORCED_IF, {
     /* 12-20 분기로 「광차가 여기 있으면」. */
