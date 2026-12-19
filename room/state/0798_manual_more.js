@@ -762,7 +762,34 @@
     millDrawEach: stepMillDrawEach,
   });
 
+  /* 12-20 헴록 베일 광산 깊은 곳을 향해: 조사자마다 단서를 n개만 남긴다. */
+  function stepSeatCluesKeep(table, step) {
+    seatList(table)
+      .filter((seat) => seat.clues > step.count)
+      .forEach((seat) => {
+        autoLog(table, seat.name + ' — 단서 ' + seat.clues + ' → ' + step.count + '.');
+        seat.clues = step.count;
+      });
+  }
+
+  function stepRevealedClueFill(table) {
+    table.places
+      .filter((place) => place.revealed)
+      .forEach((place) => {
+        const want = clueCount(table, MKH.data.card(place.code) || {});
+        if ((place.clues || 0) < want) {
+          autoLog(table, '「' + nameOf(place.code) + '」의 단서 ' + (place.clues || 0) + ' → ' + want + '.');
+          place.clues = want;
+        }
+      });
+  }
+
+  Object.assign(SETUP_STEPS, { seatCluesKeep: stepSeatCluesKeep, revealedClueFill: stepRevealedClueFill });
+
   Object.assign(FORCED_IF, {
+    /* 12-20 분기로 「광차가 여기 있으면」. */
+    '여기 탑승물 있음': (table, item) =>
+      Boolean(hereOf(table, item)) && (table.vehicles || []).some((vehicle) => vehicle.at === hereOf(table, item).uid),
     '여기 열쇠 없음': (table, item, seat, key) =>
       Boolean(hereOf(table, item)) && !standingSeats(table).some((one) => one.at === hereOf(table, item).uid && (one.keys || []).includes(key)),
   });

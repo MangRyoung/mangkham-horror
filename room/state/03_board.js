@@ -384,7 +384,7 @@
   const FACING_STEPS = { 위: [-1, 0], 아래: [1, 0], 왼쪽: [0, -1], 오른쪽: [0, 1] };
   const DEFAULT_FACING = '오른쪽';
 
-  function stepMineCart(table, uid) {
+  function stepMineCart(table, uid, again) {
     const vehicle = vehicleByUid(table, uid);
     const here = vehicle && placeOf(table, vehicle.at);
     const facing = (vehicle && vehicle.facing) || DEFAULT_FACING;
@@ -405,6 +405,11 @@
     vehicle.riders.forEach((id) => moveSeat(table, table.seats[id], next.uid, false, true));
     if (hasTraitCode(next.code, 'Rail') && /회전/.test(nameOf(next.code))) {
       log(table, '알림 — 회전 선로예요. 광차가 바라보는 쪽을 탑승물 창에서 맞춰 주세요.');
+    }
+    /* 12-20 비틀린 선로 「광차가 들어온 뒤 한 번 더 움직인다」: 한 번만 더(이어서 같은 장소가 와도 더 가지 않는다). */
+    if (!again && MKH.auto.mineCartAgain(next.code)) {
+      autoLog(table, '「' + nameOf(next.code) + '」 — 광차가 한 번 더 움직여요.');
+      stepMineCart(table, uid, true);
     }
   }
 

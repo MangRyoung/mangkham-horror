@@ -1875,7 +1875,7 @@ MKH.tablestate = (function () {
   const FACING_STEPS = { 위: [-1, 0], 아래: [1, 0], 왼쪽: [0, -1], 오른쪽: [0, 1] };
   const DEFAULT_FACING = '오른쪽';
 
-  function stepMineCart(table, uid) {
+  function stepMineCart(table, uid, again) {
     const vehicle = vehicleByUid(table, uid);
     const here = vehicle && placeOf(table, vehicle.at);
     const facing = (vehicle && vehicle.facing) || DEFAULT_FACING;
@@ -1896,6 +1896,11 @@ MKH.tablestate = (function () {
     vehicle.riders.forEach((id) => moveSeat(table, table.seats[id], next.uid, false, true));
     if (hasTraitCode(next.code, 'Rail') && /회전/.test(nameOf(next.code))) {
       log(table, '알림 — 회전 선로예요. 광차가 바라보는 쪽을 탑승물 창에서 맞춰 주세요.');
+    }
+    /* 12-20 비틀린 선로 「광차가 들어온 뒤 한 번 더 움직인다」: 한 번만 더(이어서 같은 장소가 와도 더 가지 않는다). */
+    if (!again && MKH.auto.mineCartAgain(next.code)) {
+      autoLog(table, '「' + nameOf(next.code) + '」 — 광차가 한 번 더 움직여요.');
+      stepMineCart(table, uid, true);
     }
   }
 
@@ -8928,7 +8933,34 @@ MKH.tablestate = (function () {
     millDrawEach: stepMillDrawEach,
   });
 
+  /* 12-20 헴록 베일 광산 깊은 곳을 향해: 조사자마다 단서를 n개만 남긴다. */
+  function stepSeatCluesKeep(table, step) {
+    seatList(table)
+      .filter((seat) => seat.clues > step.count)
+      .forEach((seat) => {
+        autoLog(table, seat.name + ' — 단서 ' + seat.clues + ' → ' + step.count + '.');
+        seat.clues = step.count;
+      });
+  }
+
+  function stepRevealedClueFill(table) {
+    table.places
+      .filter((place) => place.revealed)
+      .forEach((place) => {
+        const want = clueCount(table, MKH.data.card(place.code) || {});
+        if ((place.clues || 0) < want) {
+          autoLog(table, '「' + nameOf(place.code) + '」의 단서 ' + (place.clues || 0) + ' → ' + want + '.');
+          place.clues = want;
+        }
+      });
+  }
+
+  Object.assign(SETUP_STEPS, { seatCluesKeep: stepSeatCluesKeep, revealedClueFill: stepRevealedClueFill });
+
   Object.assign(FORCED_IF, {
+    /* 12-20 분기로 「광차가 여기 있으면」. */
+    '여기 탑승물 있음': (table, item) =>
+      Boolean(hereOf(table, item)) && (table.vehicles || []).some((vehicle) => vehicle.at === hereOf(table, item).uid),
     '여기 열쇠 없음': (table, item, seat, key) =>
       Boolean(hereOf(table, item)) && !standingSeats(table).some((one) => one.at === hereOf(table, item).uid && (one.keys || []).includes(key)),
   });

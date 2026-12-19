@@ -711,7 +711,7 @@ MKH.auto = (function () {
     [/^이 적 피해 (-?\d+)$/, 'selfHit', (found) => ({ count: Number(found[1]) }), ['이 적에게 피해(- 면 치유)', '이 적 피해 1']],
     /* 12-19 망령 「강제 「라운드 · 단계 끝 / 들어오면」 약 120장」: 강제의 조건 · 이 카드가 있는 장소의 조사자마다(room/state 0785_board_forced.js). */
     [
-      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|행동 없음|행동 있음|중독됨|여기 특성|여기 열쇠 없음)(?: (.+))?$/,
+      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|행동 없음|행동 있음|중독됨|여기 특성|여기 열쇠 없음|여기 탑승물 있음)(?: (.+))?$/,
       'forcedIf',
       (found) => ({ when: found[1], arg: found[2] || '' }),
       ['조건이 안 맞으면 뒤의 일을 하지 않기(강제)', '조건 이 적 준비됨'],
@@ -1422,6 +1422,8 @@ MKH.auto = (function () {
       ['[신속] 모두 단서를 내고 그 특성 장소로 발사', '탑승물 발사: Cosmos 단서 1 인원'],
     ],
     [/^광차$/, 'mineCart', () => ({}), ['적 단계 끝에 바라보는 쪽으로 한 칸', '광차']],
+    /* 12-20 바위에 새겨진 글 비틀린 선로: 「광차가 이 장소에 들어온 뒤 광차를 한 번 더 움직인다」. */
+    [/^광차 들어오면 한 칸 더$/, 'mineCartAgain', () => ({}), ['광차가 이 장소에 들어오면 한 칸 더', '광차 들어오면 한 칸 더']],
     [
       /^바다 이동 행동 (\d+)$/,
       'oceanToll',
@@ -1810,6 +1812,10 @@ MKH.auto = (function () {
     [/^세팅: 공개한 장소 범람 (부분|완전|올리기)$/, 'step', (found) => ({ op: 'floodWhere', revealed: true, level: found[1] })],
     [/^세팅: 조사자마다 조우 카드 뽑기$/, 'step', () => ({ op: 'drawEach' })],
     [/^세팅: 모두 교전 풀기$/, 'step', () => ({ op: 'disengageAll' })],
+    /* 12-20 헴록 베일: 「조사자마다 단서를 2개만 남기고 잃는다」(광산 깊은 곳을 향해). */
+    [/^세팅: 조사자 단서 (\d+)개만 남기기$/, 'step', (found) => ({ op: 'seatCluesKeep', count: Number(found[1]) })],
+    /* 12-20 헴록 베일 산산조각난 기억: 「공개한 장소마다 단서 값까지 단서를 놓는다」. */
+    [/^세팅: 공개한 장소 단서 값까지 채우기$/, 'step', () => ({ op: 'revealedClueFill' })],
     [/^세팅: 세트 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purgeSets', sets: found[1].split('|') })],
     [/^세팅: 대표 조사자: (.+)$/, 'step', (found) => ({ op: 'leadDo', effects: parseLinked(found[1]) })],
     [/^세팅: 조우 덱 밑 (\d+)장만 남기기$/, 'step', (found) => ({ op: 'encKeepBottom', count: Number(found[1]) })],
@@ -2098,6 +2104,7 @@ MKH.auto = (function () {
     'vehicleToll',
     'vehicleLaunch',
     'mineCart',
+    'mineCartAgain',
     'oceanToll',
     'noBoardEngaged',
     'boardLink',
@@ -2207,6 +2214,7 @@ MKH.auto = (function () {
     vehicleToll: '탑승물이 떠날 때 단서',
     vehicleLaunch: '탑승물 발사',
     mineCart: '광차',
+    mineCartAgain: '광차 한 칸 더',
     oceanToll: '바다 이동 행동',
     noBoardEngaged: '교전 중 탑승 막기',
     boardLink: '판 전체 연결',
@@ -2852,6 +2860,10 @@ MKH.auto = (function () {
     return effects('cards', code, 'mineCart').length > 0;
   }
 
+  function mineCartAgain(code) {
+    return effects('cards', code, 'mineCartAgain').length > 0;
+  }
+
   function oceanToll(code) {
     const line = effects('cards', code, 'oceanToll')[0];
     return line ? line.actions : 0;
@@ -3408,6 +3420,7 @@ MKH.auto = (function () {
     alarmOnDefeat,
     vehicleLaunch,
     mineCart,
+    mineCartAgain,
     oceanToll,
     noBoardEngaged,
     noMythosDraw,
