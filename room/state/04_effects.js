@@ -73,8 +73,15 @@
     item.sealed = [];
   }
 
+  /* 「덱 버리기 공포만큼」(인문관 — 12-19 22:55 시험방 제보): 수 대신 그 조사자의 공포 · 피해 · 단서. */
+  const MILL_BY = { 공포: 'horror', 피해: 'damage', 단서: 'clues' };
+
   function effectMill(table, seat, item, effect) {
-    seat.discard.push(...seat.deck.splice(0, effect.count));
+    const count = effect.by ? seat[MILL_BY[effect.by]] || 0 : effect.count;
+    seat.discard.push(...seat.deck.splice(0, count));
+    if (effect.by) {
+      log(table, seat.name + '의 ' + effect.by + ' ' + count + ' — 덱 맨 위 ' + count + '장을 버렸어요.');
+    }
   }
 
   function effectDraw(table, seat, item, effect) {
@@ -355,7 +362,9 @@
   /* 판정 없이 회피(교활한 움직임 「같은 장소의 적 모두」 · 유인 「엘리트가 아닌 적 하나」 — 하나로 정해질 때만, 아니면 알림). */
   function effectAutoEvade(table, seat, item, effect) {
     const elite = (enemy) => /\bElite\b/.test(String((MKH.data.card(enemy.code) || {}).traits_en || ''));
-    const here = table.enemies.filter((enemy) => seat.at && enemy.at === seat.at && (effect.all || !elite(enemy)));
+    const here = table.enemies.filter(
+      (enemy) => seat.at && enemy.at === seat.at && (effect.all || !elite(enemy)) && (!effect.trait || hasTraitCode(enemy.code, effect.trait)),
+    );
     if (!effect.all && here.length > 1) {
       log(table, '알림 — 「' + nameOf(item.code) + '」: 회피할 적이 여럿이에요. 적 창에서 하나를 소진 · 교전 해제해 주세요.');
       return;

@@ -853,6 +853,10 @@ img.gi {
 .slot:hover {
   background: rgba(233, 223, 198, 0.3);
 }
+/* 칸 고르기 중엔 판을 한 칸 오른쪽 아래로 밀어 위 · 왼쪽 바깥 칸(-1)도 보이게(room/table.js drawSlots). 교전 선은 잰 자리 그대로. */
+.mapbox.picking > :not(.engagelines) {
+  translate: var(--pick-x) var(--pick-y);
+}
 
 /* ── 조사자 얼굴 ── */
 .face {

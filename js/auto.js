@@ -138,6 +138,8 @@ MKH.auto = (function () {
     [/^판정한 적 회피$/, 'evadeTested', () => ({}), ['방금 공격한 적을 저절로 회피(소진 · 교전 풀기)', '판정한 적 회피']],
     [/^카드 뽑기 (\d+)$/, 'draw', (found) => ({ count: Number(found[1]) }), ['카드 뽑기', '카드 뽑기 1']],
     [/^덱 버리기 (\d+)$/, 'mill', (found) => ({ count: Number(found[1]) }), ['덱 위에서 버리기', '덱 버리기 3']],
+    /* 12-19 22:55 시험방 제보(인문관 「덱 맨 위 X장 — X 는 가진 공포」): 수 대신 그 조사자의 공포 · 피해 · 단서만큼. */
+    [/^덱 버리기 (공포|피해|단서)만큼$/, 'mill', (found) => ({ count: 0, by: found[1] }), ['덱 위에서 가진 공포만큼 버리기', '덱 버리기 공포만큼']],
     [/^소진$/, 'exhaust', () => ({}), ['이 카드 소진', '소진']],
     [/^준비$/, 'ready', () => ({}), ['이 카드 준비', '준비']],
     [/^토큰 ([+-]\d+)$/, 'tokens', (found) => ({ by: Number(found[1]) }), ['이 카드의 토큰', '토큰 -1']],
@@ -216,6 +218,13 @@ MKH.auto = (function () {
     [/^자산 모두 소진$/, 'exhaustAssets', () => ({})],
     /* 12-16 23:51 교활한 움직임 · 유인: 판정 없이 회피(같은 장소의 적 — 「1」은 엘리트가 아닌 적이 하나일 때만, 여럿이면 알림). */
     [/^회피 자동 (모두|1)$/, 'autoEvade', (found) => ({ all: found[1] === '모두' }), ['같은 장소의 적을 판정 없이 회피', '회피 자동 모두']],
+    /* 12-19 피터 클로버 「같은 장소의 [[범죄자]] 적 하나를 자동으로 회피」. */
+    [
+      /^회피 자동 1 특성 (\S+)$/,
+      'autoEvade',
+      (found) => ({ all: false, trait: found[1] }),
+      ['같은 장소의 그 특성 적 하나를 판정 없이 회피', '회피 자동 1 특성 Criminal'],
+    ],
     [/^피해 (\d)마다 공포 1$/, 'horrorPerDamage', (found) => ({ per: Number(found[1]) })],
     /* 12-14 망령 「계속 할거 해」: 「주요사건 덱 옆에 놓는다」 재앙(시끄러운 군중 · 어둠 속 속삭임 등 20장) — 탁자의 주요사건 옆 자리(table.agendaSide)로. */
     [/^주요사건 옆에$/, 'toAgendaSide', () => ({}), ['이 카드를 주요사건 옆에', '주요사건 옆에']],
@@ -745,6 +754,13 @@ MKH.auto = (function () {
     ],
     [/^필요 내 장소 단서 없음$/, 'needPlaceClear', () => ({}), ['내 장소에 단서가 없을 때만', '필요 내 장소 단서 없음']],
     [/^필요 손 (\d+)$/, 'needHand', (found) => ({ count: Number(found[1]) }), ['손 카드가 그만큼 있을 때만', '필요 손 4']],
+    /* 12-19 22:55 시험방 제보(클로버 클럽 라운지 · 바 · 카드게임방 「주요목적 1인 동안 …」). */
+    [
+      /^필요 주요목적 ([\d|]+)$/,
+      'needActAt',
+      (found) => ({ stages: found[1].split('|').map(Number) }),
+      ['지금 주요목적이 그 장일 때만', '필요 주요목적 1'],
+    ],
     [/^단서 -(\d+)인원$/, 'cluesPer', (found) => ({ count: Number(found[1]) }), ['조사자당 단서 내기', '단서 -1인원']],
     /* 「실패하면 피해 +1」 · 「실패하면 고르기 …」처럼 꼴이 정해진 줄이 먼저 읽힌다. 그 밖의 일(「이 적의 공격」 …)은 판정에 실패하면 탁자가 한다(endTest → failDoEffects). */
     [/^실패하면 (.+)$/, 'failDo', (found) => ({ effects: parseLinked(found[1]) }), ['단추가 연 판정에 실패하면', '실패하면 이 적의 공격']],
@@ -1443,6 +1459,19 @@ MKH.auto = (function () {
     [/^피해 변이마다: \+(\d+)$/, 'mutationDamage', (found) => ({ by: Number(found[1]) }), ['변이마다 공격 피해 +n', '피해 변이마다: +1']],
     [/^세력: (\S+)$/, 'faction', (found) => ({ name: found[1] }), ['적 · 재앙의 세력(외부 신들의 전쟁)', '세력: 파랑']],
     [/^파멸 한도: (\d+)$/, 'doomFixed', (found) => ({ count: Number(found[1]) }), ['카드에 인쇄되지 않은 파멸 한도', '파멸 한도: 6']],
+    /* 12-19 22:55 시험방 제보(클로버 클럽 「모든 [[범죄자]] 적은 냉담을 얻는다」 · 「범죄자 적에게 피해를 주면 바로 넘긴다」): 지금 주요사건 · 주요목적 카드 줄. */
+    [
+      /^특성 적 키워드: (\S+) (냉담|사냥꾼|거대|끈질김|달아남)$/,
+      'traitKeyword',
+      (found) => ({ trait: found[1], word: found[2] }),
+      ['이 장 동안 그 특성 적이 키워드를 얻음', '특성 적 키워드: Criminal 냉담'],
+    ],
+    [
+      /^강제 특성 적 피해: (\S+) 넘기기$/,
+      'traitHurtAdvance',
+      (found) => ({ trait: found[1] }),
+      ['그 특성 적이 피해를 받으면 이 장을 바로 넘김', '강제 특성 적 피해: Criminal 넘기기'],
+    ],
     [
       /^세력 사냥꾼: (\S+)$/,
       'factionHunts',
@@ -1866,6 +1895,43 @@ MKH.auto = (function () {
       ['무작위 기본 약점 넣기', '세팅: 약점 찾기 Madness 손 대표'],
     ],
     [/^세팅: 빼기 무작위 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropAside', count: Number(found[1]), codes: found[2].split('|') })],
+    /* 12-19 22:55 시험방 제보(도박장은 언제나 이긴다 주요사건 2b · 주요목적 2b): 따로 둔 조우 세트 통째로 · 무작위 적 하나 출현 · 장소에 카드 놓기 · 장소 비우기 · 찾아 출현. */
+    [
+      /^세팅: 따로 둔 세트 적 무작위 출현 (\S+) @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'asideSetSpawn', sets: found[1].split('|'), places: found[2].split('|') }),
+      ['따로 둔 조우 세트의 적 하나를 무작위로 출현', '세팅: 따로 둔 세트 적 무작위 출현 hideous_abominations @ <장소>'],
+    ],
+    [
+      /^세팅: 따로 둔 세트 조우 덱에 섞기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'asideSetsIntoDeck', sets: found[1].split('|') }),
+      ['따로 둔 조우 세트를 통째로 조우 덱에(더미에 든 것도)', '세팅: 따로 둔 세트 조우 덱에 섞기 striking_fear|hideous_abominations'],
+    ],
+    [
+      /^세팅: 장소에 카드 놓기 (\S+) @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'placeCard', codes: found[1].split('|'), places: found[2].split('|') }),
+      ['따로 둔 카드(이야기 자산 등)를 장소에 놓기', '세팅: 장소에 카드 놓기 <카드> @ <장소>'],
+    ],
+    [
+      /^세팅: 장소 비우기 (\S+) → (\S+)$/,
+      'step',
+      (found) => ({ op: 'emptyPlace', from: found[1].split('|'), to: found[2].split('|') }),
+      ['그 장소의 조사자 · 교전 안 한 적을 다른 장소로', '세팅: 장소 비우기 <장소> → <장소>'],
+    ],
+    [
+      /^세팅: 찾아 적 출현 (\S+) @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'findSpawn', find: found[1], places: found[2].split('|') }),
+      ['조우 덱 · 버린 더미 · 따로 둔 카드에서 그 특성 적을 찾아 출현', '세팅: 찾아 적 출현 Abomination @ <장소>'],
+    ],
+    [
+      /^세팅: 적 한 걸음 (\S+) → (\S+)$/,
+      'step',
+      (found) => ({ op: 'foeStep', codes: found[1].split('|'), places: found[2].split('|') }),
+      ['판의 그 적을 그 장소 쪽으로 한 걸음', '세팅: 적 한 걸음 <적> → <장소>'],
+    ],
     [/^알림: (.+)$/, 'step', (found) => ({ op: 'notice', text: found[1] }), ['알림 글', '알림: 조사자는 모두 서재에서 시작해요']],
     [
       /^진행 단추 (.+?)( \(한 번\))?: (.+)$/,
@@ -2004,6 +2070,8 @@ MKH.auto = (function () {
     'mutationDamage',
     'doomFixed',
     'factionHunts',
+    'traitKeyword',
+    'traitHurtAdvance',
     'locusStat',
     'standingCut',
     'playForOther',
@@ -2111,6 +2179,8 @@ MKH.auto = (function () {
     mutationDamage: '변이마다 피해',
     doomFixed: '파멸 한도',
     factionHunts: '세력 적이 사냥꾼으로',
+    traitKeyword: '이 장 동안 그 특성 적의 키워드',
+    traitHurtAdvance: '그 특성 적이 피해를 받으면 넘김',
     locusStat: '거점 밖 능력치',
     standingCut: '늘 비용 깎기',
     playForOther: '남의 영역에 내기',
@@ -2588,6 +2658,14 @@ MKH.auto = (function () {
   function doomFixed(code) {
     const [line] = effects('cards', code, 'doomFixed');
     return line ? line.count : 0;
+  }
+
+  function traitKeywords(code) {
+    return effects('cards', code, 'traitKeyword');
+  }
+
+  function traitHurtAdvance(code) {
+    return effects('cards', code, 'traitHurtAdvance').map((line) => line.trait);
   }
 
   function factionHunts(code) {
@@ -3118,6 +3196,10 @@ MKH.auto = (function () {
     /* 12-19 외부 신들의 전쟁 「이 장이 그 단계(1b · 2b)로 처음 넘어간 주요사건이면」 · 「따로 둔 ○○이 있으면」. */
     [/^\[처음 넘김\] (.+)$/, () => ({ firstFlip: true })],
     [/^\[따로 둠 (\S+)\] (.+)$/, (found) => ({ asideHas: found[1].split('|') })],
+    /* 12-19 22:55 시험방 제보(도박장 주요목적 1b 「주요사건 1이면 …」 · 과외 활동 「실험체가 판에 있으면 / 없으면」). */
+    [/^\[주요사건 ([\d|]+)\] (.+)$/, (found) => ({ agendaAt: found[1].split('|').map(Number) })],
+    [/^\[판에 없음 (\S+)\] (.+)$/, (found) => ({ offBoard: found[1].split('|') })],
+    [/^\[판에 (\S+)\] (.+)$/, (found) => ({ onBoard: found[1].split('|') })],
   ];
 
   function sceneStep(text) {
@@ -3155,6 +3237,8 @@ MKH.auto = (function () {
     faction,
     doomFixed,
     factionHunts,
+    traitKeywords,
+    traitHurtAdvance,
     locusStats,
     standingCuts,
     playsForOther,

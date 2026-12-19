@@ -554,14 +554,16 @@ MKH.tableview = (function () {
       : '';
   }
 
-  /* 장소를 놓거나 옮길 때 고르는 빈 칸들: 지금 판을 한 칸씩 넓힌 범위의 빈 자리. */
+  /* 장소를 놓거나 옮길 때 고르는 빈 칸들: 지금 판을 한 칸씩 넓힌 범위의 빈 자리.
+     12-19 22:55 시험방 제보 「기존에 배치된 장소의 왼쪽에 공간이 없어서 … 대칭으로 배치가 안 됨」: 위 · 왼쪽으로도 한 칸(-1) — 놓으면 change() 의 settleBoard 가 판을 민다. */
   function freeCells(table) {
     const taken = new Set(table.places.map((place) => place.row + ',' + place.col));
     const rows = Math.max(0, ...table.places.map((place) => place.row + 1));
     const columns = Math.max(0, ...table.places.map((place) => place.col + 1));
+    const first = table.places.length ? -1 : 0;
     const cells = [];
-    for (let row = 0; row <= rows; row += 1) {
-      for (let col = 0; col <= columns; col += 1) {
+    for (let row = first; row <= rows; row += 1) {
+      for (let col = first; col <= columns; col += 1) {
         if (!taken.has(row + ',' + col)) {
           cells.push({ row, col });
         }

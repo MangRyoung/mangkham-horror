@@ -341,10 +341,12 @@ MKH.table = (function () {
     if (made === FAILED) {
       return;
     }
+    rules().settleBoard(after);
     const line = made || quietLine(before, after);
     rules().enemiesEntered(before, after);
     rules().playerDoomPlaced(before, after);
     rules().engagedForced(before, after);
+    rules().threadHurtForced(before, after);
     rules().checkDefeats(after);
     rules().checkObjective(after);
     rules().trackUndo(before, after);
@@ -451,13 +453,18 @@ MKH.table = (function () {
   }
 
   /* ── 그리기 ── */
+  /* 12-19 22:55 시험방 제보(왼쪽에 칸이 없다): 판이 있으면 위 · 왼쪽에도 한 줄 — 판 전체를 한 칸 밀어 그린다(css .mapbox.picking). */
   function drawSlots(current) {
     const map = root().querySelector('.mapbox');
     const { width, height } = MKH.locmap.CELL;
-    const rows = Math.max(0, ...current.places.map((place) => place.row + 1)) + 1;
-    const columns = Math.max(0, ...current.places.map((place) => place.col + 1)) + 1;
+    const edge = current.places.length ? 1 : 0;
+    const rows = Math.max(0, ...current.places.map((place) => place.row + 1)) + 1 + edge;
+    const columns = Math.max(0, ...current.places.map((place) => place.col + 1)) + 1 + edge;
     map.style.width = columns * width + 'px';
     map.style.height = rows * height + 'px';
+    map.classList.toggle('picking', Boolean(edge));
+    map.style.setProperty('--pick-x', edge * width + 'px');
+    map.style.setProperty('--pick-y', edge * height + 'px');
     map.insertAdjacentHTML('beforeend', view().slotsHtml(current));
   }
 
@@ -831,6 +838,7 @@ MKH.table = (function () {
       ]),
       secondary: findButtons([code], [deck.codes[deck.at - 1]])
         .concat([['zoomBack', '뒷면 보기 — 스포일러 주의', { id: code }]])
+        .concat(manualActOffer(code))
         .concat([['threadJumpOpen', '다른 장으로 바로 가기', { id: deckName }]])
         .concat(
           MKH.auto.flipChoices(code).length && !(current.flipChosen || []).includes(code)
@@ -899,8 +907,17 @@ MKH.table = (function () {
           ['attachedMoveOpen', '다른 장소로'],
           ['attachedVictory', '승점 더미로'],
           ['attachedDiscard', owner ? owner.name + '의 버린 더미로' : '조우 버린 더미로'],
-        ]),
+        ])
+        .concat(manualActOffer(code)),
     });
+  }
+
+  /* 12-19 22:55 시험방 제보 「장소 및 조우 카드의 행동 격발 기능 다수 누락」 · 망령 「수동 처리는 다 할 수 있어야」:
+     카드 글에 [행동] 능력이 있으면 읽은 단추가 없어도 「행동 1만 빼고 나머지는 카드대로」 단추를 둔다(판정은 판정 창, 단서 · 자원은 매트의 − +). */
+  function manualActOffer(code) {
+    const card = cardOf(code);
+    const text = (card.text || '') + ' ' + (card.text_en || '');
+    return /\[action\]/.test(text) ? [['manualAct', '카드의 [행동] 능력 쓰기 — 행동 1만 빼기 (나머지는 카드대로 손으로)', { id: code }]] : [];
   }
 
   /* 12-19 망령 「자동화가 남은 덩어리들 처리해」(장소에 놓인 이야기 자산 — 콘스탄스 듀메인 · 기관사 · 무고한 연회객 …): 카드의 교섭 판정(구문 「장소 판정: …」)을 연다.
@@ -1078,6 +1095,7 @@ MKH.table = (function () {
           ]),
         )
         .concat(enemyLocationOffer(place))
+        .concat(place.revealed ? manualActOffer(place.code) : [])
         .concat(placeStory(place) && !MKH.auto.veiled(place.code) ? [['placeStoryRead', '뒷면 이야기 읽기 · 처리']] : [])
         .concat([
           ['placeMoveFree', '행동 없이 이동 (카드 효과)'],
@@ -1171,6 +1189,7 @@ MKH.table = (function () {
       ]
         .concat(enemyKeyButtons(current, enemy))
         .concat(swarmButtons(enemy))
+        .concat(manualActOffer(enemy.code))
         .concat(findButtons([enemy.code]))
         .concat(host().canSpeakAs() ? [['enemySpeak', '이 적으로 말하기']] : []),
     });
@@ -3187,6 +3206,13 @@ MKH.table = (function () {
       pickPlace(MKH.text.josa('「' + cardOf(code).name + '」이(가) 나타날 장소를 판에서 눌러 주세요.'), (next, placeUid) =>
         rules().spawnAside(next, index, placeUid),
       );
+    } else if (type === 'asset' && !ui.asideGive) {
+      /* 12-19 22:55 시험방 제보(피터 클로버 「플레이어 카드로 인식되어 그냥 꺼내려고 하면 손에 들라고 함」): 자산은 장소에 둘지 조사자에게 줄지 고른다. */
+      ui.focus = { index };
+      choose('「' + cardOf(code).name + '」을(를) 어디에 둘까요?', 'asideAssetTo', [
+        ['place', '판의 장소에 놓기(조종하는 사람 없이)'],
+        ['seat', '조사자에게 주기(플레이 영역)'],
+      ]);
     } else {
       ui.focus = { index };
       openTargets('asideGive', code, whoTargets(rules().seatList(table())), {
@@ -3237,6 +3263,9 @@ MKH.table = (function () {
       secondary: [
         ['pileDo', '섞기', { id: 'shuffle' }],
         ['pileDo', '들여다보기 (맨 위부터)', { id: 'look' }],
+        ['pileDo', '모두 조우 덱에 섞기', { id: 'allDeck' }],
+        ['pileDo', '모두 조우 버린 더미로', { id: 'allDiscard' }],
+        ['pileDo', '모두 따로 두기', { id: 'allAside' }],
       ],
     });
   }
@@ -3247,7 +3276,37 @@ MKH.table = (function () {
     shuffle: (name) => change((next) => rules().shufflePile(next, name)),
     look: (name) =>
       openPile('더미 「' + pileLabel(name) + '」 (맨 위부터)', table().piles.find((pile) => pile.name === name).codes, [['pileMove', '옮기기…']]),
+    /* 12-19 22:55 시험방 제보 「더미 클릭 - 확인하기 - 옮기기 - 조우 덱에 섞기 4단계를 카드 장수 만큼 개노가다」: 더미 통째로. */
+    allDeck: (name) => pileAll(name, 'deck'),
+    allDiscard: (name) => pileAll(name, 'discard'),
+    allAside: (name) => pileAll(name, 'aside'),
   };
+
+  function pileAll(name, dest) {
+    dialogs().close();
+    change((next) => rules().pileAllTo(next, name, dest));
+  }
+
+  /* 따로 둔 카드 창 머리의 일괄 단추(조우 세트 통째로 · 세트에서 무작위 적). */
+  function asideHead() {
+    const sets = rules().asideSets(table());
+    if (!sets.length) {
+      return '';
+    }
+    return (
+      '<div class="bar wrap">' +
+      '<button class="mini" data-do="asideSetDeckOpen">조우 세트 통째로 조우 덱에 섞기…</button>' +
+      (sets.some((item) => item.enemies) ? '<button class="ghost mini" data-do="asideSetSpawnOpen">조우 세트에서 무작위 적 출현…</button>' : '') +
+      '</div>'
+    );
+  }
+
+  function asideSetItems(onlyEnemies) {
+    return rules()
+      .asideSets(table())
+      .filter((item) => !onlyEnemies || item.enemies)
+      .map((item) => [item.set, item.name + ' — ' + (onlyEnemies ? '적 ' + item.enemies : item.count) + '장']);
+  }
 
   /* 12-09 09:09 망령 「살펴보기는 덱 맨 위에서 X 장을 보고 ~ 같은 식이 많으니」: 덱 살펴보기에서 고르는 장수(카드 효과에 흔한 수). 덱보다 많은 수는 빼고 「덱 전체」를 덧붙인다. */
   const LOOK_COUNTS = [1, 2, 3, 5, 6, 9, 12];
@@ -3300,16 +3359,32 @@ MKH.table = (function () {
     emote: (data) => MKH.host.emote(shownSeat(table()).id, data.id),
     soundToggle: () => MKH.app.status(MKH.tablesound.toggle() ? '효과음을 켰어요.' : '효과음을 껐어요.'),
     asideOpen: () =>
-      openPile(
-        '따로 둔 카드',
-        table().aside,
-        [
+      openDialog('pile', {
+        title: '따로 둔 카드',
+        codes: table().aside,
+        takes: [
           ['asidePick', '판에 놓기'],
+          ['asidePlace', '장소에 놓기'],
           ['asideToPileOpen', '더미로'],
           ['asideToDeck', '조우 덱에 섞기'],
           ['asideMove', '옮기기…'],
         ],
-        '장소는 놓을 칸을, 적은 나타날 장소를 골라요. 더미에서 뽑았다가 아닌 카드는 「더미로」 되돌려요.',
+        note: '장소는 놓을 칸을, 적은 나타날 장소를 골라요. 「장소에 놓기」는 이야기 자산 등을 장소에 둬요. 더미에서 뽑았다가 아닌 카드는 「더미로」 되돌려요.',
+        head: asideHead(),
+      }),
+    asidePlace: (data) => {
+      ui.move = { from: 'aside', index: Number(data.id), code: table().aside[Number(data.id)] };
+      moveTo('attach');
+    },
+    asideSetDeckOpen: () => choose('어느 조우 세트를 조우 덱에 섞을까요? (따로 둔 카드 · 더미 모두)', 'asideSetDeck', asideSetItems(false)),
+    asideSetDeck: (data) => {
+      dialogs().close();
+      change((next) => rules().asideSetsIntoDeck(next, [data.id]));
+    },
+    asideSetSpawnOpen: () => choose('어느 조우 세트에서 무작위 적을 꺼낼까요?', 'asideSetSpawn', asideSetItems(true)),
+    asideSetSpawn: (data) =>
+      pickPlace('무작위 적이 나올 장소를 판에서 눌러 주세요.', (next, placeUid) =>
+        rules().asideSetSpawn(next, [data.id], rules().placeOf(next, placeUid)),
       ),
     asideToPileOpen: (data) => {
       ui.focus = { index: Number(data.id) };
@@ -3322,6 +3397,21 @@ MKH.table = (function () {
     asideToPile: (data) => change((next) => rules().asideToPile(next, ui.focus.index, data.id)),
     asideToDeck: (data) => change((next) => rules().asideToDeck(next, Number(data.id))),
     asidePick: (data) => pickAside(Number(data.id)),
+    manualAct: (data) => {
+      dialogs().close();
+      changeActor((seat, next) => rules().manualAct(next, seat, data.id));
+    },
+    asideAssetTo: (data) => {
+      const index = ui.focus.index;
+      if (data.id === 'place') {
+        ui.move = { from: 'aside', index, code: table().aside[index] };
+        moveTo('attach');
+        return;
+      }
+      ui.asideGive = true;
+      pickAside(index);
+      ui.asideGive = false;
+    },
     victoryOpen: () => openPile('승점 더미', table().victory, [['victoryMove', '옮기기…']]),
     asideMove: (data) => openMove({ from: 'aside', index: Number(data.id), code: table().aside[Number(data.id)] }),
     victoryMove: (data) => openMove({ from: 'victory', index: Number(data.id), code: table().victory[Number(data.id)] }),
@@ -4243,8 +4333,8 @@ MKH.table = (function () {
       change((next) => {
         const rows = Math.max(...next.places.map((place) => place.row)) + 1;
         const columns = Math.max(...next.places.map((place) => place.col)) + 1;
-        const row = Math.min(Math.max(cell.row, 0), rows);
-        const col = Math.min(Math.max(cell.col, 0), columns);
+        const row = Math.min(Math.max(cell.row, -1), rows);
+        const col = Math.min(Math.max(cell.col, -1), columns);
         if (!next.places.some((place) => place.row === row && place.col === col)) {
           Object.assign(rules().placeOf(next, uid), { row, col });
         }
