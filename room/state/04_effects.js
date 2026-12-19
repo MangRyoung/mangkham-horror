@@ -479,12 +479,63 @@
     }
   }
   function successDoEffects(table) {
+    const margin = testMargin(table, testResult(table));
     (table.test.successDo || []).forEach((entry) => {
       const seat = table.seats[entry.seat];
       if (seat) {
-        runEffects(table, seat, { code: entry.code }, entry.effects);
+        runEffects(table, seat, { code: entry.code, margin }, entry.effects);
       }
     });
+  }
+
+  /* 12-19 중심 차원 관문 면: 그 특성의 적에게 피해(구문 「특성 적 피해 …」). 여럿이면 첫 적에게 넣고 알린다(옮기는 것은 사람이). */
+  function effectTraitEnemyHit(table, seat, item, effect) {
+    const targets = table.enemies.filter((enemy) => hasTraitCode(enemy.code, effect.trait));
+    const enemy = targets[0];
+    if (!enemy || enemyImmune(table, enemy)) {
+      log(
+        table,
+        '알림 — 「' +
+          nameOf(item.code) +
+          '」: ' +
+          (enemy ? '「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요.' : effect.trait + ' 적이 판에 없어요.'),
+      );
+      return;
+    }
+    if (effect.cost && !payTraitHit(table, seat, item, effect.cost)) {
+      return;
+    }
+    const count = effect.margin && (item.margin || 0) >= effect.margin ? effect.bigCount : effect.count;
+    enemy.damage += count;
+    autoLog(
+      table,
+      '「' +
+        nameOf(item.code) +
+        '」 — 「' +
+        nameOf(enemy.code) +
+        '」에게 피해 ' +
+        count +
+        '.' +
+        (targets.length > 1 ? ' 그 특성의 적이 여럿이에요 — 다른 적이면 옮겨 주세요.' : ''),
+    );
+    defeatIfDead(table, enemy);
+  }
+
+  /* 대가: 그 장소 둘레의 단서를 먼저, 모자라면 내 단서. 둘 다 모자라면 false. */
+  function payTraitHit(table, seat, item, cost) {
+    const place = table.places.find((one) => one.code === cost.code);
+    if (place && (place.around || 0) >= cost.around) {
+      place.around -= cost.around;
+      log(table, seat.name + ': 「' + nameOf(place.code) + '」 둘레의 단서 ' + cost.around + '을(를) 치웠어요(둘레 ' + place.around + ').');
+      return true;
+    }
+    if (seat.clues >= cost.clues) {
+      seat.clues -= cost.clues;
+      log(table, seat.name + ': 단서 ' + cost.clues + '을(를) 냈어요.');
+      return true;
+    }
+    log(table, '알림 — 「' + nameOf(item.code) + '」: 둘레 단서 ' + cost.around + '도, 내 단서 ' + cost.clues + '도 모자라 피해를 주지 못했어요.');
+    return false;
   }
 
   /* 12-19 외부 신들의 전쟁: 내 단서를 그 장소의 「둘레」에(place.around — 장소의 단서가 아니라 발견할 수 없다). */
@@ -1602,6 +1653,7 @@
     doomPerEnemy: effectDoomPerEnemy,
     successDiscard: effectSuccessDiscard,
     successDo: effectSuccessDo,
+    traitEnemyHit: effectTraitEnemyHit,
     aroundClue: effectAroundClue,
     wardAdd: effectWardAdd,
     ravage: effectRavage,
@@ -1729,6 +1781,7 @@
     needHypothesis: '이번 라운드 준거를 먼저 골라야 해요(카드의 「준거 고르기」 단추) — 고른 준거가 다르면 그 반응은 못 써요',
     needResources: '자원이 모자라요',
     needPlaceTrait: '그 특성의 장소에 있을 때만 써요',
+    needTraitEnemy: '그 특성의 적이 판에 있을 때만 써요',
     needTest: '그 능력으로 판정 중일 때만 써요',
     needUpgrade: '시트에서 그 향상을 열어야 써요',
   };
@@ -1750,6 +1803,7 @@
     needHypothesis: (table, card, effect) => (effect.name === HYPOTHESIS_ANY ? Boolean(card.hypothesis) : card.hypothesis === effect.name),
     needUpgrade: (table, card, effect, seat) => Boolean((customOf(seat, card.code).options[effect.index] || {}).open),
     needResources: (table, card, effect, seat) => seat.resources >= effect.count,
+    needTraitEnemy: (table, card, effect) => table.enemies.some((enemy) => hasTraitCode(enemy.code, effect.trait)),
     needPlaceTrait: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && hasTraitCode(placeOf(table, seat.at).code, effect.trait),
     needTest: (table, card, effect, seat) =>
       Boolean(

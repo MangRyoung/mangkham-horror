@@ -49,14 +49,42 @@
     },
   };
 
+  /* 12-19 망령 「마지막 주요사건의 「고대의 존재를 쓰러뜨리면 결말」」: 주요사건 카드에도 목표를 둘 수 있다 — 그때는 주요목적이 이미 치워져 있다.
+     「목표: … → 결말 Rn」은 넘기지 않고 결말을 적어 둔다. 주요사건은 결말이 적힌 목표만 본다(뒷면으로 넘기면 다른 결말이라). */
   function checkObjective(table, event = {}) {
-    const act = table.act;
-    const code = act && act.codes[act.at];
+    ['act', 'agenda'].forEach((deck) => checkDeckObjective(table, deck, event));
+  }
+
+  function checkDeckObjective(table, deck, event) {
+    const pile = table[deck];
+    const code = pile && pile.codes[pile.at];
     const goal = code && MKH.auto.objective(code);
-    if (!goal || !autoOn(table) || table.objectiveDone === code || !OBJECTIVE_MET[goal.goal](table, goal, event)) {
+    if (
+      !goal ||
+      (deck === 'agenda' && !goal.resolution) ||
+      !autoOn(table) ||
+      table.objectiveDone === code ||
+      !OBJECTIVE_MET[goal.goal](table, goal, event)
+    ) {
       return;
     }
     table.objectiveDone = code;
+    if (goal.resolution) {
+      table.resolution = '결말 ' + goal.resolution;
+      autoLog(
+        table,
+        '「' +
+          nameOf(code) +
+          '」의 목표를 이뤘어요(' +
+          goal.goal +
+          ' ' +
+          goal.name +
+          ') — 결말 ' +
+          goal.resolution +
+          '(으)로 가요. 안내서의 결말을 읽고 「시나리오 끝내기」로 정산해 주세요.',
+      );
+      return;
+    }
     if (goal.goal === '단서 모이면 바로') {
       payClues(table, payDefault(table));
     }
