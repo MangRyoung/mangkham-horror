@@ -1802,6 +1802,7 @@
     healHere: effectHealHere,
     eachHere: effectEachHere,
     healAll: effectHealAll,
+    encounterTopDiscard: effectEncounterTopDiscard,
     floodSelfPlace: effectFloodSelfPlace,
     findSpawnIf: effectFindSpawnIf,
     exhaustEngaged: effectExhaustEngaged,

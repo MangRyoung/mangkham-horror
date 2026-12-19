@@ -8,7 +8,9 @@
     }
     if (scope === '같은 장소 조사자마다') {
       const enemy = itemEnemy(table, item);
-      const at = enemy ? enemy.at : seat && seat.at;
+      /* 12-19 「계속」: 판의 장소(뼈 구덩이 — 「이 장소의 조사자마다 결정」)는 그 장소. */
+      const place = !enemy && item.place ? placeOf(table, item.place) : null;
+      const at = enemy ? enemy.at : place ? place.uid : seat && seat.at;
       return standingSeats(table).filter((other) => at && other.at === at);
     }
     return seat ? [seat] : [];

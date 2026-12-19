@@ -4102,6 +4102,7 @@ MKH.tablestate = (function () {
     healHere: effectHealHere,
     eachHere: effectEachHere,
     healAll: effectHealAll,
+    encounterTopDiscard: effectEncounterTopDiscard,
     floodSelfPlace: effectFloodSelfPlace,
     findSpawnIf: effectFindSpawnIf,
     exhaustEngaged: effectExhaustEngaged,
@@ -6955,7 +6956,9 @@ MKH.tablestate = (function () {
     }
     if (scope === '같은 장소 조사자마다') {
       const enemy = itemEnemy(table, item);
-      const at = enemy ? enemy.at : seat && seat.at;
+      /* 12-19 「계속」: 판의 장소(뼈 구덩이 — 「이 장소의 조사자마다 결정」)는 그 장소. */
+      const place = !enemy && item.place ? placeOf(table, item.place) : null;
+      const at = enemy ? enemy.at : place ? place.uid : seat && seat.at;
       return standingSeats(table).filter((other) => at && other.at === at);
     }
     return seat ? [seat] : [];
@@ -7387,8 +7390,15 @@ MKH.tablestate = (function () {
     '여기 단서 없음': (table, item) => Boolean(hereOf(table, item)) && !hereOf(table, item).clues,
     /* 12-19 「계속」: 차례를 끝내는 조사자가 완전 범람한 곳에(인스머스 주요사건) · 이 카드가 그 특성 장소에(호텔 손님). */
     '내 장소 완전 범람': (table, item, seat) => Boolean(seat) && ((placeOf(table, seat.at) || {}).flood || 0) >= FLOOD_MAX,
+    '손 없음': (table, item, seat) => Boolean(seat) && !seat.hand.length,
     '여기 특성': (table, item, seat, trait) => Boolean(hereOf(table, item)) && hasTrait(hereOf(table, item), trait),
   };
+
+  /* 12-19 「계속」: 차례 끝 강제의 「조우 덱 맨 위 버리기」(잊힌 것들의 저주 등). */
+  function effectEncounterTopDiscard(table, seat, item, effect) {
+    discardEncounterTop(table, effect.count);
+    autoLog(table, '「' + nameOf(item.code) + '」 — 조우 덱 맨 위 ' + effect.count + '장을 버렸어요.');
+  }
 
   /* 「여기 조사자마다( 이어진 곳까지): …」: 이 카드가 있는 장소(와 이어진 장소)의 조사자마다 뒤의 일을 한다. */
   function effectEachHere(table, seat, item, effect) {
