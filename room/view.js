@@ -280,7 +280,7 @@ MKH.tableview = (function () {
        15:38 「이거 세개는 혼돈 주머니 아래쪽에다 붙이자」: 시나리오 더미 · 따로 둔 카드 · 승점 더미는 혼돈 주머니 칸 아래(cornersHtml). */
     return (
       `<div class="bpanel enc"><div class="bhead"><b>조우 덱</b><span class="bar">${clear}<button class="ghost mini" data-do="encounterMenu">섞기 · 더 보기</button></span></div>` +
-      `<div class="encmain"><div class="encdeckbox" data-drop="encdeck" title="누르면 1장 공개 · 공개한 카드를 끌어 놓으면 조우 덱 맨 위로">${backHtml('조우 덱', table.enc.deck.length, 'encounterDraw')}</div>` +
+      `<div class="encmain"><div class="encdeckbox" data-drop="encdeck" data-drag="encdeck" title="누르면 1장 공개 · 버린 더미로 끌어 놓으면 맨 위 1장 버리기(여러 장은 「섞기 · 더 보기」) · 공개한 카드를 끌어 놓으면 조우 덱 맨 위로">${backHtml('조우 덱', table.enc.deck.length, 'encounterDraw')}</div>` +
       `<div class="encdiscard" data-drop="encdiscard" title="조우 버린 더미 — 공개한 카드 · 판의 적을 끌어 놓으면 버린 더미로">${discard}</div>` +
       `<div class="shownrow" data-drag="shown">${cards.join('') || '<span class="hint">공개한 조우 카드가 여기 놓여요.</span>'}</div></div></div>`
     );

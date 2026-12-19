@@ -3567,12 +3567,10 @@ MKH.table = (function () {
         ['discard', '버린 더미 보기 · 찾기'],
         ['shuffle', '덱 섞기'],
         ['shuffleAll', '버린 더미까지 넣어 섞기'],
-        ['top1', '맨 위 1장 버리기'],
-        ['top2', '맨 위 2장 버리기'],
-        ['top3', '맨 위 3장 버리기'],
+        ...MILL_COUNTS.map((count) => ['top' + count, '맨 위 ' + count + '장 버리기']),
       ]),
     encounterDo: (data) => {
-      const top = /^top(\d)$/.exec(data.id);
+      const top = /^top(\d+)$/.exec(data.id);
       if (top) {
         change((next) => rules().discardEncounterTop(next, Number(top[1])));
       } else if (data.id === 'search' || data.id === 'discard' || data.id === 'both') {
@@ -4291,6 +4289,8 @@ MKH.table = (function () {
     /* 12-15 15:19 망령: 판의 적 → 조우 버린 더미. */
     'enemy>encdiscard': (uid) => change((next) => rules().discardEnemy(next, uid)),
     'shown>encdeck': (index) => change((next) => rules().shownToDeck(next, index)),
+    /* 12-19 20:26 망령 「카드 드래그해서 바로 버리는 기능 조우 덱에도」: 조우 덱 → 조우 버린 더미 = 맨 위 1장 버리기(여러 장은 조우 덱 메뉴). */
+    'encdeck>encdiscard': () => change((next) => rules().discardEncounterTop(next, 1)),
     /* 12-09 09:29 ~ 09:30 망령 「버린 더미도 드래그로 손으로 … 패 / 버린 더미에서 덱으로 … 버린 더미 맨 위 카드 드래그로」: 버린 더미에서 끄는 것은 맨 위 카드. 덱에 놓으면 맨 위로(맨 아래는 창의 단추). */
     'discard>hand': () => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'discard', seat.discard.length - 1)),
     'discard>deck': () => changeSeat((seat, next) => rules().toDeck(next, seat, 'discard', seat.discard.length - 1, false)),
