@@ -328,6 +328,8 @@ MKH.cardart = (function () {
         push(trait, { bold: true, italic: true });
       } else if (MKH.text.GLYPHS[symbol]) {
         push(MKH.text.GLYPHS[symbol], { icon: true });
+      } else if (MKH.text.MARKS[symbol]) {
+        push(MKH.text.MARKS[symbol], { bold: true });
       } else {
         push(MKH.text.ICONS[symbol] || symbol, { bold: true });
       }

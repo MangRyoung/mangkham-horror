@@ -141,7 +141,8 @@ MKH.deckrules = (function () {
     if (isManual(option)) {
       parts.push('직접 확인');
     }
-    return parts.join(', ') || '조건';
+    /* 12-19 커스텀 조사자의 「이외의」 줄(js/custom.js laterOptions — 직업 규칙 뒤에 센다). */
+    return (option.other ? '이외의 ' : '') + (parts.join(', ') || '조건');
   }
 
   return { parseRequirements, optionIndex, isChoosable, check, describe, isManual };

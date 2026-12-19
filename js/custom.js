@@ -17,7 +17,8 @@ MKH.custom = (function () {
   /* 12-09 망령 「커스텀 조사자도 카드풀 지정 가능하게」: 직업 × 레벨 표로 안 되는 조건(특성 · 종류로 더 넣기 / 빼기)을 한 줄씩 보탠다.
      줄 하나 = deck_options 조건 하나. adder 는 아직 넣지 않은, 짜는 중인 줄. */
   const POOL_TYPES = ['asset', 'event', 'skill'];
-  const blankAdder = () => ({ trait: '', type: '', max: 5, limit: 0, not: false });
+  /* 12-19 19:42 망령 「특성만 지원하고 '이외의 레벨 0 신비주의자 카드 최대 5장' 과 같은 형식을 지원하지 않음」: 직업 · 레벨 최소 · 「이외의」(다른 조건에 안 걸린 카드만 — 공식 자료처럼 직업 규칙 뒤에 센다). */
+  const blankAdder = () => ({ faction: '', trait: '', type: '', min: 0, max: 5, limit: 0, not: false, other: false });
   let adder = blankAdder();
   let editing = '';
   /* 탭 안의 갈래와, 「카드」 갈래에서 고치는 카드. */
@@ -52,14 +53,22 @@ MKH.custom = (function () {
     };
   }
 
-  /* 보탠 조건을 판정 차례로: 「제외」가 먼저 걸려야 하고, 장수 제한이 있는 줄이 직업 조건보다 먼저 세어져야 한다. */
+  /* 보탠 조건을 판정 차례로: 「제외」가 먼저 걸려야 하고, 장수 제한이 있는 줄이 직업 조건보다 먼저 세어져야 한다.
+     「이외의」 줄은 직업 규칙 뒤(laterOptions) — 직업 규칙에 이미 걸린 카드는 그 장수에 세지 않는다. */
   function extraOptions(doc) {
     const extra = doc.extra || [];
-    return extra.filter((option) => option.not).concat(extra.filter((option) => !option.not));
+    return extra.filter((option) => option.not).concat(extra.filter((option) => !option.not && !option.other));
+  }
+
+  function laterOptions(doc) {
+    return (doc.extra || []).filter((option) => !option.not && option.other);
   }
 
   function adderOption() {
-    const option = { level: { min: 0, max: adder.max } };
+    const option = { level: { min: Math.min(adder.min, adder.max), max: adder.max } };
+    if (adder.faction) {
+      option.faction = [adder.faction];
+    }
     if (adder.trait) {
       option.trait = [adder.trait];
     }
@@ -71,13 +80,15 @@ MKH.custom = (function () {
     }
     if (adder.not) {
       option.not = true;
+    } else if (adder.other) {
+      option.other = true;
     }
     return option;
   }
 
   function addExtra(doc) {
-    if (!adder.trait && !adder.type) {
-      MKH.app.status('특성이나 종류를 하나는 골라 주세요.');
+    if (!adder.faction && !adder.trait && !adder.type) {
+      MKH.app.status('직업 · 특성 · 종류 가운데 하나는 골라 주세요.');
       return;
     }
     doc.extra = (doc.extra || []).concat(adderOption());
@@ -141,7 +152,7 @@ MKH.custom = (function () {
   function finish(doc) {
     doc.code = doc.id;
     doc.text = [doc.ability, doc.elder ? '[elder_sign] 효과: ' + doc.elder : ''].filter(Boolean).join('\n');
-    doc.deck_options = extraOptions(doc).concat(doc.keptOptions || optionsFromRule(doc.rule));
+    doc.deck_options = extraOptions(doc).concat(doc.keptOptions || optionsFromRule(doc.rule), laterOptions(doc));
     doc.deck_requirements = ['size:' + doc.deckSize]
       .concat(
         doc.signatures.map((code) => 'card:' + code),
@@ -246,7 +257,7 @@ MKH.custom = (function () {
         '<div class="poolrow' +
         (option.not ? ' not' : '') +
         '"><span class="tag">' +
-        (option.not ? '빼기' : '더 넣기') +
+        (option.not ? '빼기' : option.other ? '이외의 카드' : '더 넣기') +
         '</span><span>' +
         escape(MKH.deckrules.describe(option)) +
         '</span><span class="sp"></span><button class="ghost mini" data-extradrop="' +
@@ -275,17 +286,23 @@ MKH.custom = (function () {
     const types = [['', '종류 상관없이']].concat(POOL_TYPES.map((type) => [type, MKH.data.nameOf('types', type)]));
     const modes = [
       ['add', '더 넣기'],
+      ['other', '이외의 카드로 더 넣기'],
       ['not', '빼기'],
     ];
     return (
       '<div class="pooladd">' +
-      MKH.ui.chips('poolmode', modes, adder.not ? 'not' : 'add') +
+      MKH.ui.chips('poolmode', modes, adder.not ? 'not' : adder.other ? 'other' : 'add') +
+      (adder.other
+        ? '<p class="hint">위의 직업 규칙 · 다른 조건에 걸리지 않은 카드만 이 장수에 세요(「이외의 레벨 0 신비주의자 카드 최대 5장」).</p>'
+        : '') +
+      MKH.ui.factionChips('poolfaction', adder.faction, true) +
       '<select id="poolTrait" aria-label="특성"><option value="">특성 상관없이</option>' +
       traits.join('') +
       '</select>' +
       MKH.ui.chips('pooltype', types, adder.type) +
       '<div class="bar">' +
-      MKH.ui.stepper('adder.max', adder.max, '레벨 0 ~') +
+      MKH.ui.stepper('adder.min', adder.min, '레벨') +
+      MKH.ui.stepper('adder.max', adder.max, '~') +
       (adder.not ? '' : MKH.ui.stepper('adder.limit', adder.limit, '최대 장수 (0 = 제한 없음)')) +
       '<span class="sp"></span><button class="mini" data-extraadd="1">조건 넣기</button></div></div>'
     );
@@ -293,7 +310,7 @@ MKH.custom = (function () {
 
   function poolHtml(doc) {
     return (
-      '<h3>카드풀 더 넣기 · 빼기 <span class="hint">특성이나 종류로 — 예: 「마법」 레벨 0 ~ 2 를 5장까지, 「불법」은 빼기</span></h3>' +
+      '<h3>카드풀 더 넣기 · 빼기 <span class="hint">직업 · 특성 · 종류로 — 예: 「마법」 레벨 0 ~ 2 를 5장까지, 「불법」은 빼기, 이외의 레벨 0 신비주의자 카드 5장까지</span></h3>' +
       extraRowsHtml(doc) +
       adderHtml()
     );
@@ -405,9 +422,9 @@ MKH.custom = (function () {
       '</div>' +
       '<h3>능력</h3>' +
       MKH.richtext.html('data-f="ability"', doc.ability, '조사자 능력') +
-      '<label class="note"><span>고대 표식 효과</span><input data-f="elder" value="' +
-      escape(doc.elder) +
-      '" placeholder="+1. …"></label>' +
+      /* 12-19 19:42 망령 「고대 표식 효과에는 행동/반응/자격/각종 아이콘이 적히지 않음」: 능력과 같은 기호 칸. */
+      '<h3>고대 표식 효과</h3>' +
+      MKH.richtext.html('data-f="elder"', doc.elder, '고대 표식 효과') +
       autoSectionHtml(doc) +
       '<label class="note"><span>배경 이야기 <span class="hint">카드 뒷면 왼쪽 아래에 들어가요</span></span><textarea data-f="flavor" rows="3">' +
       escape(doc.flavor || '') +
@@ -563,7 +580,15 @@ MKH.custom = (function () {
   }
 
   /* 숫자 단추의 범위. 표에 없으면 0 ~ 9. */
-  const LIMITS = { health: [1, 15], sanity: [1, 15], deckSize: [10, 60], 'rule.splash': [0, 15], 'adder.max': [0, 5], 'adder.limit': [0, 30] };
+  const LIMITS = {
+    health: [1, 15],
+    sanity: [1, 15],
+    deckSize: [10, 60],
+    'rule.splash': [0, 15],
+    'adder.min': [0, 5],
+    'adder.max': [0, 5],
+    'adder.limit': [0, 30],
+  };
 
   /* adder.* 는 조사자 문서가 아니라 짜는 중인 조건 줄의 숫자다. */
   function step(doc, path, by) {
@@ -638,6 +663,9 @@ MKH.custom = (function () {
       doc.keptOptions = null;
     } else if (data.poolmode) {
       adder.not = data.poolmode === 'not';
+      adder.other = data.poolmode === 'other';
+    } else if (data.poolfaction !== undefined) {
+      adder.faction = data.poolfaction;
     } else if (data.pooltype !== undefined) {
       adder.type = data.pooltype;
     } else if (data.extraadd) {

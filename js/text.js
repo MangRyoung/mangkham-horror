@@ -33,7 +33,7 @@ MKH.text = (function () {
   };
   const SKILLS = ['willpower', 'intellect', 'combat', 'agility', 'wild'];
   /* 기호 글꼴(fonts/arkham-icons.woff — ArkhamDB 의 기호 글꼴)에서 그 기호의 글자. 카드 그림(js/cardart.js)의 본문에 기호를 그릴 때 쓴다.
-     글꼴에 없는 기호(만능 · 낮 · 밤 …)는 ICONS 의 한국어 딱지로 대신 적는다. */
+     글꼴에 없는 기호는 MARKS 의 글자(만능 = 「?」 — 공식 카드와 같은 꼴), 그것도 없으면 ICONS 의 한국어 딱지로 대신 적는다. */
   const GLYPHS = {
     action: 'i',
     reaction: '!',
@@ -59,6 +59,8 @@ MKH.text = (function () {
     mystic: 'g',
     survivor: 'e',
   };
+  /* 12-19 19:42 망령 「'만능' 버튼을 누르면 … ? 아이콘이 아니라 볼드체 '만능'이 적힘」: 기호 글꼴에 없는 기호를 카드 그림에 적을 글자. */
+  const MARKS = { wild: '?' };
 
   function escape(value) {
     return String(value == null ? '' : value).replace(
@@ -140,5 +142,5 @@ MKH.text = (function () {
       .replace(/\n/g, '<br>');
   }
 
-  return { ICONS, GLYPHS, SKILLS, escape, josa, icon, markup, plainName, plainSub };
+  return { ICONS, GLYPHS, MARKS, SKILLS, escape, josa, icon, markup, plainName, plainSub };
 })();
