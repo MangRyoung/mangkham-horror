@@ -697,9 +697,15 @@
     if (fixed.code === HERE) {
       fixed.code = code;
     }
-    if (fixed.codes && fixed.codes.includes(HERE)) {
-      fixed.codes = fixed.codes.map((item) => (item === HERE ? code : item));
+    /* 12-20 차원의 틈새(02289) 「적이 나올 때까지 버려 여기에 출현」: 자리 칸(where · places)의 「여기」도. */
+    if (fixed.where === HERE) {
+      fixed.where = code;
     }
+    ['codes', 'places']
+      .filter((key) => Array.isArray(fixed[key]) && fixed[key].includes(HERE))
+      .forEach((key) => {
+        fixed[key] = fixed[key].map((item) => (item === HERE ? code : item));
+      });
     return fixed;
   }
 

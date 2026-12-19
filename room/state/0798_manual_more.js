@@ -132,7 +132,10 @@
   /* 찾아 적 출현: 조우 덱 → 버린 더미 → 따로 둔 카드 · 더미 차례로 그 특성(「적」이면 아무) 적을 찾아 그 장소에. 조우 덱은 섞는다. */
   function stepFindSpawn(table, step) {
     const place = boardPlaceOf(table, step.places);
-    const fits = (code) => (MKH.data.card(code) || {}).type_code === 'enemy' && (step.find === '적' || hasTraitCode(code, step.find));
+    /* 12-20: 찾는 것이 카드 번호면 그 카드(공포의 추격자 02141). */
+    const byCode = /^\d{5}/.test(step.find);
+    const fits = (code) =>
+      (MKH.data.card(code) || {}).type_code === 'enemy' && (byCode ? sameCard(code, step.find) : step.find === '적' || hasTraitCode(code, step.find));
     const zones = [table.enc.deck, table.enc.discard, table.aside].concat((table.piles || []).map((pile) => pile.codes));
     const zone = zones.find((cards) => cards.some(fits));
     if (!place || !zone) {
@@ -176,7 +179,161 @@
     autoLog(table, '모든 조사자가 ' + (step.field === 'damage' ? '피해' : '공포') + ' ' + step.by + '을(를) 받았어요.');
   }
 
+  /* ── 12-20 주요사건 · 목적 뒷면 채우기(카드 번호 순서대로)에서 늘어난 세팅 일 ── */
+  function stepEnemyDoom(table, step) {
+    const foes = table.enemies.filter((enemy) => step.codes.some((code) => sameCard(enemy.code, code)));
+    foes.forEach((enemy) => (enemy.doom = (enemy.doom || 0) + step.by));
+    autoLog(
+      table,
+      foes.length ? foes.map((enemy) => nameOf(enemy.code)).join(', ') + '에 파멸 ' + step.by + '을(를) 놓았어요.' : '파멸을 놓을 적이 판에 없어요.',
+    );
+  }
+
+  function sameCard(code, wanted) {
+    return code === wanted || code.replace(/[ab]$/, '') === wanted.replace(/[ab]$/, '');
+  }
+
+  /* 따로 둔 카드의 적 하나를 그 장소(「무작위」 = 판의 장소 중 무작위 · 「대표」 = 대표 조사자 장소)에 — 피해를 얹을 수 있다(인원 = 조사자 수만큼). */
+  function stepAsideSpawn(table, step) {
+    const code = table.aside.find((item) => step.codes.some((wanted) => sameCard(item, wanted)));
+    const place = step.places.includes('무작위') ? shuffle(table.places.slice())[0] : boardPlaceOf(table, step.places);
+    if (!code || !place) {
+      log(table, '알림 — ' + (code ? '적이 나올 장소가 판에 없어요.' : '따로 둔 그 적이 없어요.') + ' 손으로 해 주세요.');
+      return;
+    }
+    table.aside.splice(table.aside.indexOf(code), 1);
+    const damage = step.damage * (step.per ? Math.max(1, table.order.length) : 1);
+    const enemy = { uid: nextUid(table), code, damage, exhausted: false, at: place.uid, engaged: '' };
+    table.enemies.push(enemy);
+    autoLog(
+      table,
+      '따로 둔 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 출현시켰어요' + (damage ? '(피해 ' + damage + ').' : '.'),
+    );
+    engageIfAlone(table, enemy, null);
+  }
+
+  /* 카드 효과로 쓰러진 조사자: 외상은 카드 · 결말 글대로(탁자는 적지 않는다). 「card」는 피해 · 공포 한도와 상관없어 저절로 일어서지 않는다. */
+  function cardDefeat(table, seat) {
+    seat.defeated = 'card';
+    table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
+    autoLog(table, seat.name + ': 카드 효과로 쓰러져 이번 시나리오에서 빠져요(외상은 카드 · 결말 글대로).');
+  }
+
+  /* 에식스 카운티 특급열차: 가장 왼쪽 장소(들)를 게임에서 — 승점이 있고 단서가 없으면 승점 더미로. 거기 조사자는 쓰러지고 적 · 붙은 카드는 버린다. */
+  function stepRemoveLeftmost(table, step) {
+    for (let left = 0; left < step.count && table.places.length; left += 1) {
+      const col = Math.min(...table.places.map((place) => place.col));
+      const edge = table.places.filter((place) => place.col === col);
+      if (edge.length !== 1) {
+        log(table, '알림 — 가장 왼쪽 장소가 여럿이에요. 손으로 치워 주세요.');
+        return;
+      }
+      const place = edge[0];
+      standingSeats(table)
+        .filter((seat) => seat.at === place.uid)
+        .forEach((seat) => cardDefeat(table, seat));
+      table.enemies
+        .filter((enemy) => enemy.at === place.uid)
+        .forEach((enemy) => {
+          shedAttached(table, enemy);
+          table.enc.discard.push(enemy.code);
+        });
+      table.enemies = table.enemies.filter((enemy) => enemy.at !== place.uid);
+      (place.attach || []).forEach((item) => table.enc.discard.push(item.code || item));
+      table.places = table.places.filter((item) => item !== place);
+      const victory = (MKH.data.card(place.code) || {}).victory && !place.clues;
+      (victory ? table.victory : []).push(place.code);
+      autoLog(
+        table,
+        '가장 왼쪽 장소 「' + nameOf(place.code) + '」을(를) ' + (victory ? '승점 더미로' : '게임에서 뺐어요') + ' — 거기 있던 적 · 카드는 버렸어요.',
+      );
+    }
+  }
+
+  function stepGatherClues(table, step) {
+    const place = boardPlaceOf(table, step.places);
+    if (!place) {
+      log(table, '알림 — 단서를 모을 장소가 판에 없어요. 손으로 해 주세요.');
+      return;
+    }
+    let total = 0;
+    table.places.forEach((other) => {
+      total += other.clues || 0;
+      other.clues = 0;
+    });
+    seatList(table).forEach((seat) => {
+      total += seat.clues || 0;
+      seat.clues = 0;
+    });
+    place.clues = total;
+    autoLog(table, '판의 단서 ' + total + '개를 모두 「' + nameOf(place.code) + '」에 모았어요.');
+  }
+
+  function stepClearPlaceClues(table) {
+    table.places.forEach((place) => (place.clues = 0));
+    autoLog(table, '모든 장소의 단서를 치웠어요.');
+  }
+
+  function stepAsideToEach(table, step) {
+    standingSeats(table).forEach((seat) => {
+      const code = table.aside.find((item) => step.codes.some((wanted) => sameCard(item, wanted)));
+      if (!code) {
+        log(table, '알림 — ' + seat.name + '에게 줄 따로 둔 「' + nameOf(step.codes[0]) + '」이(가) 없어요.');
+        return;
+      }
+      table.aside.splice(table.aside.indexOf(code), 1);
+      putInPlay(table, seat, playItem(table, code));
+      autoLog(table, seat.name + ': 따로 둔 「' + nameOf(code) + '」을(를) 플레이 영역에 놓았어요.');
+    });
+  }
+
+  /* 과외 활동 1b: 버린 더미가 n장 이상인 조사자마다 공포(높은 칸이 먼저). */
+  function stepDiscardHorror(table, step) {
+    const rungs = step.rungs.slice().sort((left, right) => right[0] - left[0]);
+    standingSeats(table).forEach((seat) => {
+      const rung = rungs.find(([at]) => seat.discard.length >= at);
+      if (rung) {
+        seat.horror += rung[1];
+        autoLog(table, seat.name + ': 버린 더미 ' + seat.discard.length + '장 — 공포 ' + rung[1] + '.');
+      }
+    });
+  }
+
+  function stepAllDefeated(table) {
+    standingSeats(table).forEach((seat) => cardDefeat(table, seat));
+  }
+
+  function stepAllResign(table) {
+    standingSeats(table).forEach((seat) => {
+      seat.defeated = 'resign';
+      table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
+      autoLog(table, seat.name + ': 카드 효과로 후퇴해 이번 시나리오에서 빠져요.');
+    });
+  }
+
+  /* 장소를 공개한 조사자(그 장소에 선 차례인 조사자, 없으면 그 장소의 첫 조사자)에게 카드 일을 — 「공개한 조사자 @ 여기: 조건 행동 없음 그리고 공포 +2」. */
+  function stepRevealerDo(table, step) {
+    const place = boardPlaceOf(table, [step.code]);
+    const here = place ? standingSeats(table).filter((seat) => seat.at === place.uid) : [];
+    const seat = here.find((one) => one.id === table.active) || here[0];
+    if (!seat) {
+      log(table, '알림 — 「' + nameOf(step.code) + '」을(를) 공개한 조사자를 몰라요. 카드 글대로 손으로 해 주세요.');
+      return;
+    }
+    runEffects(table, seat, { code: place.code }, step.effects);
+  }
+
   Object.assign(SETUP_STEPS, {
+    enemyDoom: stepEnemyDoom,
+    asideSpawn: stepAsideSpawn,
+    removeLeftmost: stepRemoveLeftmost,
+    gatherClues: stepGatherClues,
+    clearPlaceClues: stepClearPlaceClues,
+    asideToEach: stepAsideToEach,
+    discardHorror: stepDiscardHorror,
+    allDefeated: stepAllDefeated,
+    allResign: stepAllResign,
+    revealerDo: stepRevealerDo,
     everyoneTakes: stepEveryoneTakes,
     asideSetsIntoDeck: stepAsideSetsIntoDeck,
     asideSetSpawn: stepAsideSetSpawn,
@@ -199,6 +356,7 @@
   }
 
   Object.assign(STEP_GUARD_CHECKS, {
+    notInPlay: (table, step) => !seatList(table).some((seat) => seat.play.some((item) => step.notInPlay.includes(item.code))),
     agendaAt: (table, step) => step.agendaAt.includes(table.agenda.at + 1),
     onBoard: (table, step) => onBoard(table, step.onBoard),
     offBoard: (table, step) => !onBoard(table, step.offBoard),
@@ -354,3 +512,45 @@
   });
   NEED_WORDS.needActAt = '지금 주요목적에서만 써요';
   NEED_WORDS.needGroupClues = '같은 장소의 조사자들 단서가 모자라요';
+
+  /* 12-20 망령 「전체적으로 순번대로」 — 묘지(01133) 실패 고르기 「리버타운으로 이동」: 판에 있는 그 장소로 옮긴다(행동 없이). 판에 없으면 알림. */
+  function effectMoveToPlace(table, seat, item, effect) {
+    const place = boardPlaceOf(table, effect.codes);
+    if (!place) {
+      log(table, '알림 — ' + seat.name + ': 「' + nameOf(item.code) + '」 — 옮겨 갈 「' + nameOf(effect.codes[0]) + '」이(가) 판에 없어요.');
+      return;
+    }
+    moveSeat(table, seat, place.uid, false);
+  }
+
+  /* 운명의 언덕 「남은 행동마다 공포 1」. */
+  function effectTakePerAction(table, seat, item, effect) {
+    const count = Math.max(0, seat.actions || 0);
+    if (count) {
+      seat[effect.field] += count;
+      autoLog(
+        table,
+        seat.name +
+          ': 「' +
+          nameOf(item.code) +
+          '」 — 남은 행동 ' +
+          count +
+          '만큼 ' +
+          (effect.field === 'damage' ? '피해' : '공포') +
+          ' ' +
+          count +
+          '.',
+      );
+    }
+  }
+
+  /* 전시장 · 얼어붙은 샘 「남은 행동을 모두 잃고 차례를 끝낸다」: 행동을 0으로 — 차례 끝내기는 사람이 누른다. */
+  function effectLoseActions(table, seat, item) {
+    seat.actions = 0;
+    autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」 — 남은 행동을 모두 잃었어요. 차례를 끝내 주세요.');
+  }
+
+  Object.assign(FORCED_IF, {
+    '행동 없음': (table, item, seat) => Boolean(seat) && !(seat.actions > 0),
+    '행동 있음': (table, item, seat) => Boolean(seat) && seat.actions > 0,
+  });

@@ -927,7 +927,11 @@
     if (!autoOn(table)) {
       return { uid: nextUid(table), code, damage: 0, exhausted: false, at: seat ? seat.at : '', engaged: seat ? seat.id : '' };
     }
-    const spawn = MKH.auto.spawnPlace(code);
+    /* 12-20 당신의 집(01124) 「구울 사제가 출현할 때 여기에 대신」: 「출현: <장소> 아니면 그대로」 — 판에 그 장소가 없으면 출현 글이 없는 적처럼. */
+    const named = MKH.auto.spawnPlace(code);
+    const fallback = / 아니면 그대로$/.test(named);
+    const wanted = named.replace(/ 아니면 그대로$/, '');
+    const spawn = fallback && !placesNamed(table, wanted).length ? '' : wanted;
     const trait = MKH.auto.spawnTrait(code);
     const pick = MKH.auto.spawnPick(code);
     if (pick) {

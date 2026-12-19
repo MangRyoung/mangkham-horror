@@ -139,7 +139,20 @@ MKH.auto = (function () {
     [/^카드 뽑기 (\d+)$/, 'draw', (found) => ({ count: Number(found[1]) }), ['카드 뽑기', '카드 뽑기 1']],
     [/^덱 버리기 (\d+)$/, 'mill', (found) => ({ count: Number(found[1]) }), ['덱 위에서 버리기', '덱 버리기 3']],
     /* 12-19 22:55 시험방 제보(인문관 「덱 맨 위 X장 — X 는 가진 공포」): 수 대신 그 조사자의 공포 · 피해 · 단서만큼. */
-    [/^덱 버리기 (공포|피해|단서)만큼$/, 'mill', (found) => ({ count: 0, by: found[1] }), ['덱 위에서 가진 공포만큼 버리기', '덱 버리기 공포만큼']],
+    [
+      /^덱 버리기 (공포|피해|단서|남은 행동)만큼(?: ×(\d+))?$/,
+      'mill',
+      (found) => ({ count: 0, by: found[1], times: Number(found[2] || 1) }),
+      ['덱 위에서 가진 공포(남은 행동 ×n)만큼 버리기', '덱 버리기 남은 행동만큼 ×2'],
+    ],
+    /* 12-20 운명의 언덕 「남은 행동마다 공포 1」 · 「남은 행동을 모두 잃고 차례를 끝낸다」. */
+    [
+      /^(피해|공포) 남은 행동만큼$/,
+      'takePerAction',
+      (found) => ({ field: found[1] === '피해' ? 'damage' : 'horror' }),
+      ['남은 행동마다 받기', '공포 남은 행동만큼'],
+    ],
+    [/^행동 모두 잃고 차례 끝$/, 'loseActions', () => ({}), ['남은 행동을 모두 잃고 차례를 끝내기', '행동 모두 잃고 차례 끝']],
     [/^소진$/, 'exhaust', () => ({}), ['이 카드 소진', '소진']],
     [/^준비$/, 'ready', () => ({}), ['이 카드 준비', '준비']],
     [/^토큰 ([+-]\d+)$/, 'tokens', (found) => ({ by: Number(found[1]) }), ['이 카드의 토큰', '토큰 -1']],
@@ -448,6 +461,12 @@ MKH.auto = (function () {
       (found) => ({ skill: SKILL_KEYS[found[1]], by: Number(found[2]) }),
       ['이번 단계가 끝날 때까지 능력치', '단계 끝까지 지식 +2'],
     ],
+    [
+      /^장소로 이동 (\S+)$/,
+      'moveToPlace',
+      (found) => ({ codes: found[1].split('|') }),
+      ['판에 있는 그 장소로 옮기기(행동 없이 — 묘지 「리버타운으로 이동」)', '장소로 이동 01125'],
+    ],
     [/^이어진 장소로 이동$/, 'moveNext', () => ({}), ['이어진 장소로 옮기기(행동 없이 — 여럿이면 판에서 고르기)', '이어진 장소로 이동']],
     [
       /^자원 빌리기$/,
@@ -692,7 +711,7 @@ MKH.auto = (function () {
     [/^이 적 피해 (-?\d+)$/, 'selfHit', (found) => ({ count: Number(found[1]) }), ['이 적에게 피해(- 면 치유)', '이 적 피해 1']],
     /* 12-19 망령 「강제 「라운드 · 단계 끝 / 들어오면」 약 120장」: 강제의 조건 · 이 카드가 있는 장소의 조사자마다(room/state 0785_board_forced.js). */
     [
-      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|여기 특성)(?: (.+))?$/,
+      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|행동 없음|행동 있음|여기 특성)(?: (.+))?$/,
       'forcedIf',
       (found) => ({ when: found[1], arg: found[2] || '' }),
       ['조건이 안 맞으면 뒤의 일을 하지 않기(강제)', '조건 이 적 준비됨'],
@@ -1738,6 +1757,40 @@ MKH.auto = (function () {
       'step',
       (found) => ({ op: 'everyoneTakes', field: found[1] === '피해' ? 'damage' : 'horror', by: Number(found[2]) }),
     ],
+    /* 12-20 망령 「전체적으로 순번대로 진행 해봐」(주요사건 · 목적 뒷면 채우기 — 던위치부터 늘어난 일). */
+    [/^세팅: 적 파멸 (\S+) \+(\d+)$/, 'step', (found) => ({ op: 'enemyDoom', codes: found[1].split('|'), by: Number(found[2]) })],
+    [
+      /^세팅: 따로 둔 적 출현 (\S+) @ (\S+)(?: 피해 (\d+)(인원)?)?$/,
+      'step',
+      (found) => ({
+        op: 'asideSpawn',
+        codes: found[1].split('|'),
+        places: found[2].split('|'),
+        damage: found[3] ? Number(found[3]) : 0,
+        per: Boolean(found[4]),
+      }),
+    ],
+    [/^세팅: 왼쪽 장소 없애기 (\d+)$/, 'step', (found) => ({ op: 'removeLeftmost', count: Number(found[1]) })],
+    [/^세팅: 모든 단서 모으기 @ (\S+)$/, 'step', (found) => ({ op: 'gatherClues', places: found[1].split('|') })],
+    [/^세팅: 모든 장소 단서 비우기$/, 'step', () => ({ op: 'clearPlaceClues' })],
+    [/^세팅: 조사자마다 따로 둔 카드 플레이 (\S+)$/, 'step', (found) => ({ op: 'asideToEach', codes: found[1].split('|') })],
+    [
+      /^세팅: 버린 더미 공포 (\d+)=(\d+)(?: (\d+)=(\d+))?$/,
+      'step',
+      (found) => ({
+        op: 'discardHorror',
+        rungs: [
+          [found[1], found[2]],
+          [found[3], found[4]],
+        ]
+          .filter(([at]) => at)
+          .map((pair) => pair.map(Number)),
+      }),
+    ],
+    [/^세팅: 모두 쓰러짐$/, 'step', () => ({ op: 'allDefeated' })],
+    /* 12-20 망령 「전체적으로 순번대로」: 피의 제단 주요사건 3 「모두 즉시 후퇴」 · 운명의 언덕 장소 공개 강제(「공개한 조사자가 행동이 없으면 …」). */
+    [/^세팅: 모두 후퇴$/, 'step', () => ({ op: 'allResign' })],
+    [/^세팅: 공개한 조사자 @ (\S+): (.+)$/, 'step', (found) => ({ op: 'revealerDo', code: found[1], effects: parseLinked(found[2]) })],
     [/^세팅: 단서 쓰기 (\d+)(인원)?$/, 'step', (found) => ({ op: 'spendClues', count: Number(found[1]), perInvestigator: Boolean(found[2]) })],
     /* 12-10 미스캐토닉 박물관 2인 시험: 박물관 로비의 「거기 있는 조사자들이 단서 1[인원]을 모아 쓰면 전시장 한 장」 — 그 장소의 조사자만 내고, 모자라면 아무것도 쓰지 않고 그 단추를 멈춘다. */
     [
@@ -2974,7 +3027,13 @@ MKH.auto = (function () {
 
   /* 폭로가 연 판정에 실패했을 때 고르는 것(구문 「폭로: …; 실패하면 고르기: …」) — { each, options }. 없으면 null. */
   function failChoice(code) {
-    return reveal(code).find((effect) => effect.op === 'failChoose') || null;
+    /* 12-20 묘지(01133) 「들어온 뒤 의지 판정 — 실패하면 공포 2 또는 리버타운으로」: 들어오면 줄의 판정도 같은 고르기를 건다. */
+    const enter = effects('cards', code, 'onEnter').flatMap((line) => line.effects);
+    return (
+      reveal(code)
+        .concat(enter)
+        .find((effect) => effect.op === 'failChoose') || null
+    );
   }
 
   /* 주요사건 · 주요목적 뒷면의 선택지들(구문 「넘기면 고르기: …」). 없으면 빈 배열. */
@@ -3211,6 +3270,8 @@ MKH.auto = (function () {
      12-17 05:16 지하 세계의 포식자 주요사건 3 「주요목적 1이면 … / 2나 3이면 …」: 「[주요목적 1|2] 」 — 지금 주요목적이 그 장일 때만(1부터). */
   const STEP_GUARDS = [
     [/^\[플레이 중 (\S+)\] (.+)$/, (found) => ({ inPlay: found[1].split('|') })],
+    /* 12-20 피의 제단 주요목적 3 「네크로노미콘(올라우스 웜미우스 번역본)이 플레이 중이면 R2, 아니면 R3」. */
+    [/^\[플레이 중 아님 (\S+)\] (.+)$/, (found) => ({ notInPlay: found[1].split('|') })],
     [/^\[주요목적 ([\d|]+)\] (.+)$/, (found) => ({ actAt: found[1].split('|').map(Number) })],
     /* 12-19 외부 신들의 전쟁 「이 장이 그 단계(1b · 2b)로 처음 넘어간 주요사건이면」 · 「따로 둔 ○○이 있으면」. */
     [/^\[처음 넘김\] (.+)$/, () => ({ firstFlip: true })],

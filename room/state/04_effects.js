@@ -74,10 +74,10 @@
   }
 
   /* 「덱 버리기 공포만큼」(인문관 — 12-19 22:55 시험방 제보): 수 대신 그 조사자의 공포 · 피해 · 단서. */
-  const MILL_BY = { 공포: 'horror', 피해: 'damage', 단서: 'clues' };
+  const MILL_BY = { 공포: 'horror', 피해: 'damage', 단서: 'clues', '남은 행동': 'actions' };
 
   function effectMill(table, seat, item, effect) {
-    const count = effect.by ? seat[MILL_BY[effect.by]] || 0 : effect.count;
+    const count = effect.by ? (seat[MILL_BY[effect.by]] || 0) * (effect.times || 1) : effect.count;
     seat.discard.push(...seat.deck.splice(0, count));
     if (effect.by) {
       log(table, seat.name + '의 ' + effect.by + ' ' + count + ' — 덱 맨 위 ' + count + '장을 버렸어요.');
@@ -208,7 +208,11 @@
     table.test.failChoice.left = left - 1;
     log(
       table,
-      seat.name + ': 「' + nameOf(code) + '」 — ' + (option.manual ? '다른 선택지를 골랐어요(카드 글대로 손으로 해 주세요).' : option.text + '.'),
+      seat.name +
+        ': 「' +
+        nameOf(code) +
+        '」 — ' +
+        (option.manual ? '다른 선택지를 골랐어요(카드 글대로 손으로 해 주세요).' : option.text.replace(/\b\d{5}[a-z]?\b/g, nameOf) + '.'),
     );
     runEffects(table, seat, { code }, option.effects);
     return true;
@@ -1928,6 +1932,9 @@
     underDeck: effectUnderDeck,
     phaseBoost: effectPhaseBoost,
     moveNext: effectMoveNext,
+    moveToPlace: effectMoveToPlace,
+    takePerAction: effectTakePerAction,
+    loseActions: effectLoseActions,
     borrowResources: effectBorrowResources,
     nextCut: effectNextCut,
     dropAllKeys: effectDropAllKeys,

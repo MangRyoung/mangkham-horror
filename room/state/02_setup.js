@@ -277,7 +277,7 @@
     }
     /* 12-17 01:08 「한밤의 가면 사교도 들도 출현이 없음」: 더미에서 뽑은 적이 출현을 적고 있으면(다운타운 · 빈 장소 …) 따로 두지 않고 바로 출현시킨다. */
     const card = MKH.data.card(code) || {};
-    const spawns = MKH.auto.spawnPlace(code) || MKH.auto.spawnTrait(code) || MKH.auto.spawnPick(code);
+    const spawns = MKH.auto.spawnPlace(code).replace(/.* 아니면 그대로$/, '') || MKH.auto.spawnTrait(code) || MKH.auto.spawnPick(code);
     if (card.type_code === 'enemy' && spawns && autoOn(table)) {
       log(table, '더미 「' + name + '」에서 「' + nameOf(code) + '」을(를) 뽑았어요.');
       table.enemies.push(drawnEnemy(table, code, table.seats[table.active] || table.seats[table.order[0]]));
@@ -517,6 +517,8 @@
     table.enc.deck = table.enc.deck.filter(stays);
     table.enc.discard = table.enc.discard.filter(stays);
     table.enemies = table.enemies.filter((enemy) => stays(enemy.code));
+    /* 12-20 운명의 언덕 주요목적 「따로 둔 세스 비숍을 게임에서 뺀다」: 따로 둔 카드에서도. */
+    table.aside = table.aside.filter(stays);
   }
 
   /* 따로 둔 카드에서 조우 덱에 섞기: 따로 둔 카드에 있는 것만 꺼내 섞는다(여러 번 눌러도 늘어나지 않는다). */
