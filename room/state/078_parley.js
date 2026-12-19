@@ -12,7 +12,8 @@
     if (index >= 0) {
       return { kind: 'attached', place, index, card: attachedEntry(place, index) };
     }
-    const board = item.uid && table.places.find((one) => one.uid === item.uid);
+    /* 12-19 강제(라운드 · 단계 끝)의 장소 자신은 { code, place } 로 온다. */
+    const board = (item.uid && table.places.find((one) => one.uid === item.uid)) || (place && place.code === item.code ? place : null);
     if (board) {
       return { kind: 'place', card: board };
     }
@@ -114,14 +115,20 @@
   }
 
   /* 「이 적 소진」 · 「이 적 회피」(소진 + 교전 풀기). */
+  /* 강제(라운드 · 단계 끝)에서 부르면 조사자가 없을 수 있다 — 기록 앞머리만 뺀다. */
+  function whoOf(seat) {
+    return seat ? seat.name + ': ' : '';
+  }
+
   function effectSelfExhaust(table, seat, item, effect) {
     const enemy = selfEnemy(table, item);
     if (enemy) {
-      enemy.exhausted = true;
+      enemy.exhausted = !effect.ready;
       if (effect.evade) {
         enemy.engaged = '';
       }
-      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」을(를) ' + (effect.evade ? '회피했어요.' : '소진시켰어요.'));
+      const done = effect.ready ? '준비시켰어요.' : effect.evade ? '회피했어요.' : '소진시켰어요.';
+      log(table, whoOf(seat) + '「' + nameOf(enemy.code) + '」을(를) ' + done);
     }
   }
 
@@ -129,9 +136,12 @@
     const enemy = selfEnemy(table, item);
     if (enemy && enemyImmune(table, enemy)) {
       log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요.');
+    } else if (enemy && effect.count < 0) {
+      enemy.damage = Math.max(0, enemy.damage + effect.count);
+      log(table, '「' + nameOf(enemy.code) + '」의 피해 ' + -effect.count + '을(를) 치유했어요.');
     } else if (enemy) {
       enemy.damage += effect.count;
-      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + effect.count + '.');
+      log(table, whoOf(seat) + '「' + nameOf(enemy.code) + '」에게 피해 ' + effect.count + '.');
       defeatIfDead(table, enemy);
     }
   }
@@ -150,7 +160,7 @@
     spot.card[effect.kind] = by === null ? 0 : Math.max(0, before + by);
     log(
       table,
-      seat.name + ': 「' + nameOf(item.code) + '」의 ' + SELF_TOKEN_WORDS[effect.kind] + ' ' + before + ' → ' + spot.card[effect.kind] + '.',
+      whoOf(seat) + '「' + nameOf(item.code) + '」의 ' + SELF_TOKEN_WORDS[effect.kind] + ' ' + before + ' → ' + spot.card[effect.kind] + '.',
     );
   }
 

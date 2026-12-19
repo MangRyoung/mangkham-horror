@@ -1662,6 +1662,10 @@
     toThreat: effectToThreat,
     toHand: (table, seat, item) => item.shown !== undefined && shownTo(table, item.shown, 'hand', seat.id),
     attachHere: effectAttachHere,
+    forcedIf: () => {},
+    hitHere: effectHitHere,
+    placeFill: effectPlaceFill,
+    placeDoomAt: effectPlaceDoomAt,
     toPlay: effectToPlay,
     putAtPlace: effectPutAtPlace,
     putOnce: effectPutOnce,
@@ -1860,6 +1864,10 @@
     let doer = seat;
     effects.every((effect) => {
       if (effect.op === 'testerIfOther' && !(table.test && table.test.seat !== seat.id)) {
+        return false;
+      }
+      /* 12-19 강제의 조건(「…, if THIS is ready」 · 「if there is at least 1 investigator at this location」): 안 맞으면 뒤의 일을 하지 않는다. */
+      if (effect.op === 'forcedIf' && !FORCED_IF[effect.when](table, item)) {
         return false;
       }
       const next = SEAT_SWITCHES[effect.op] ? SEAT_SWITCHES[effect.op](table, seat) : doer;

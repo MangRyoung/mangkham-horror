@@ -3962,6 +3962,10 @@ MKH.tablestate = (function () {
     toThreat: effectToThreat,
     toHand: (table, seat, item) => item.shown !== undefined && shownTo(table, item.shown, 'hand', seat.id),
     attachHere: effectAttachHere,
+    forcedIf: () => {},
+    hitHere: effectHitHere,
+    placeFill: effectPlaceFill,
+    placeDoomAt: effectPlaceDoomAt,
     toPlay: effectToPlay,
     putAtPlace: effectPutAtPlace,
     putOnce: effectPutOnce,
@@ -4160,6 +4164,10 @@ MKH.tablestate = (function () {
     let doer = seat;
     effects.every((effect) => {
       if (effect.op === 'testerIfOther' && !(table.test && table.test.seat !== seat.id)) {
+        return false;
+      }
+      /* 12-19 강제의 조건(「…, if THIS is ready」 · 「if there is at least 1 investigator at this location」): 안 맞으면 뒤의 일을 하지 않는다. */
+      if (effect.op === 'forcedIf' && !FORCED_IF[effect.when](table, item)) {
         return false;
       }
       const next = SEAT_SWITCHES[effect.op] ? SEAT_SWITCHES[effect.op](table, seat) : doer;
@@ -4843,8 +4851,10 @@ MKH.tablestate = (function () {
     }
     if (table.phase === INVESTIGATION_PHASE) {
       seatPhaseForced(table, '조사 끝');
+      boardForced(table, '조사 끝', { seats: false });
     }
     if (table.phase === ENEMY_PHASE) {
+      boardForced(table, '적 끝');
       threadForced(table, '적 끝');
       mineCartsMove(table);
     }
@@ -4869,6 +4879,7 @@ MKH.tablestate = (function () {
       turnBegins(table, table.seats[table.active]);
     }
     if (table.phase === ENEMY_PHASE) {
+      boardForced(table, '적 시작');
       threadForced(table, '적 시작');
     }
   }
@@ -7308,6 +7319,73 @@ MKH.tablestate = (function () {
       moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」 밑의 「' + nameOf(card.code) + '」을(를) 버렸어요.', card.code, { seat });
     });
   }
+  /* ── 조각 0785_board_forced.js — 판 전체의 때 맞춘 강제(라운드 · 단계 끝) ── */
+  /* 12-19 망령 「강제 「라운드 · 단계 끝 / 들어오면 판정」 약 120장」: 라운드 끝 · 신화 끝 · 조사 끝 · 적 시작 · 적 끝에
+     조사자의 플레이 · 위협 영역, 판의 장소, 장소에 붙은 카드, 주요사건 옆 카드, 판의 적에 적힌 「강제 <때>: …」를 한 벌로 돈다.
+     적은 교전한 조사자를 「나」로(없으면 없음 — 조사자마다 받는 일은 장소로 찾는다). seats: false 면 조사자 영역은 건너뛴다(이미 다른 곳이 도는 때). */
+  function boardForced(table, when, { seats = true } = {}) {
+    if (!autoOn(table)) {
+      return;
+    }
+    if (seats) {
+      seatList(table).forEach((seat) => seat.play.concat(seat.threat).forEach((item) => runForced(table, seat, item, when)));
+    }
+    table.places.slice().forEach((place) => {
+      runForced(table, null, { code: place.code, place: place.uid }, when);
+      (place.attach || []).slice().forEach((entry) => runForced(table, null, { code: entry.code || entry, place: place.uid }, when));
+    });
+    (table.agendaSide || []).slice().forEach((item) => runForced(table, null, { code: item.code, uid: item.uid, side: true }, when));
+    table.enemies.slice().forEach((enemy) => runForced(table, table.seats[enemy.engaged] || null, { code: enemy.code, uid: enemy.uid }, when));
+  }
+
+  /* 이 카드가 있는 장소: 장소 · 붙은 카드면 item.place, 적이면 그 적의 자리. */
+  function hereOf(table, item) {
+    if (item.place) {
+      return placeOf(table, item.place);
+    }
+    const enemy = itemEnemy(table, item);
+    return enemy ? placeOf(table, enemy.at) : null;
+  }
+
+  const FORCED_IF = {
+    '이 적 준비됨': (table, item) => Boolean(itemEnemy(table, item)) && !itemEnemy(table, item).exhausted,
+    '여기 조사자 있음': (table, item) => Boolean(hereOf(table, item)) && standingSeats(table).some((seat) => seat.at === hereOf(table, item).uid),
+    '여기 조사자 없음': (table, item) => !hereOf(table, item) || !standingSeats(table).some((seat) => seat.at === hereOf(table, item).uid),
+    '여기 단서 있음': (table, item) => Boolean(hereOf(table, item)) && hereOf(table, item).clues > 0,
+    '여기 단서 없음': (table, item) => Boolean(hereOf(table, item)) && !hereOf(table, item).clues,
+  };
+
+  function effectHitHere(table, seat, item, effect) {
+    const place = hereOf(table, item);
+    standingSeats(table)
+      .filter((other) => place && other.at === place.uid)
+      .forEach((other) => {
+        other[effect.take] += effect.count;
+        log(table, other.name + ': 「' + nameOf(item.code) + '」 — ' + TAKE_WORDS[effect.take] + ' ' + effect.count + '.');
+      });
+  }
+
+  /* 라운드 끝에 단서를 채우는 장소(우주의 입구 · 위대한 도서관 · 의식 장소 …): 그 수(인원이면 곱하기 · 값이면 카드의 단서 값)보다 적을 때만 채운다. */
+  function effectPlaceFill(table, seat, item, effect) {
+    const place = hereOf(table, item);
+    if (!place) {
+      return;
+    }
+    const want =
+      effect.count === null ? clueCount(table, MKH.data.card(place.code) || {}) : effect.count * (effect.per ? Math.max(1, table.order.length) : 1);
+    if ((place.clues || 0) < want) {
+      autoLog(table, '「' + nameOf(place.code) + '」의 단서 ' + (place.clues || 0) + ' → ' + want + '.');
+      place.clues = want;
+    }
+  }
+
+  function effectPlaceDoomAt(table, seat, item, effect) {
+    const place = hereOf(table, item);
+    if (place) {
+      place.doom = (place.doom || 0) + effect.by;
+      autoLog(table, '「' + nameOf(place.code) + '」에 파멸 +' + effect.by + ' (지금 ' + place.doom + ').');
+    }
+  }
   /* ── 조각 078_parley.js — 교섭 · [행동] 판정 단추가 「이 카드」에 하는 일 ── */
   /* 12-19 망령 「교섭 카드부터 … 다 제작해」(교섭 · [행동] 판정 단추 약 150장 — 리타 챈틀러 · 허먼 콜린스 · 피터 워렌 · 빅토리아 데버루 …):
      단추를 단 카드 자신에게 하는 일. 카드는 판의 적 · 장소에 놓인 이야기 자산 · 조사자 영역의 카드 · 판의 장소 가운데 어디에나 있을 수 있어서
@@ -7322,7 +7400,8 @@ MKH.tablestate = (function () {
     if (index >= 0) {
       return { kind: 'attached', place, index, card: attachedEntry(place, index) };
     }
-    const board = item.uid && table.places.find((one) => one.uid === item.uid);
+    /* 12-19 강제(라운드 · 단계 끝)의 장소 자신은 { code, place } 로 온다. */
+    const board = (item.uid && table.places.find((one) => one.uid === item.uid)) || (place && place.code === item.code ? place : null);
     if (board) {
       return { kind: 'place', card: board };
     }
@@ -7424,14 +7503,20 @@ MKH.tablestate = (function () {
   }
 
   /* 「이 적 소진」 · 「이 적 회피」(소진 + 교전 풀기). */
+  /* 강제(라운드 · 단계 끝)에서 부르면 조사자가 없을 수 있다 — 기록 앞머리만 뺀다. */
+  function whoOf(seat) {
+    return seat ? seat.name + ': ' : '';
+  }
+
   function effectSelfExhaust(table, seat, item, effect) {
     const enemy = selfEnemy(table, item);
     if (enemy) {
-      enemy.exhausted = true;
+      enemy.exhausted = !effect.ready;
       if (effect.evade) {
         enemy.engaged = '';
       }
-      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」을(를) ' + (effect.evade ? '회피했어요.' : '소진시켰어요.'));
+      const done = effect.ready ? '준비시켰어요.' : effect.evade ? '회피했어요.' : '소진시켰어요.';
+      log(table, whoOf(seat) + '「' + nameOf(enemy.code) + '」을(를) ' + done);
     }
   }
 
@@ -7439,9 +7524,12 @@ MKH.tablestate = (function () {
     const enemy = selfEnemy(table, item);
     if (enemy && enemyImmune(table, enemy)) {
       log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요.');
+    } else if (enemy && effect.count < 0) {
+      enemy.damage = Math.max(0, enemy.damage + effect.count);
+      log(table, '「' + nameOf(enemy.code) + '」의 피해 ' + -effect.count + '을(를) 치유했어요.');
     } else if (enemy) {
       enemy.damage += effect.count;
-      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + effect.count + '.');
+      log(table, whoOf(seat) + '「' + nameOf(enemy.code) + '」에게 피해 ' + effect.count + '.');
       defeatIfDead(table, enemy);
     }
   }
@@ -7460,7 +7548,7 @@ MKH.tablestate = (function () {
     spot.card[effect.kind] = by === null ? 0 : Math.max(0, before + by);
     log(
       table,
-      seat.name + ': 「' + nameOf(item.code) + '」의 ' + SELF_TOKEN_WORDS[effect.kind] + ' ' + before + ' → ' + spot.card[effect.kind] + '.',
+      whoOf(seat) + '「' + nameOf(item.code) + '」의 ' + SELF_TOKEN_WORDS[effect.kind] + ' ' + before + ' → ' + spot.card[effect.kind] + '.',
     );
   }
 
@@ -9352,12 +9440,7 @@ MKH.tablestate = (function () {
       return;
     }
     table.roundOnce = [];
-    seatList(table).forEach((seat) => seat.play.concat(seat.threat).forEach((item) => runForced(table, seat, item, '라운드 끝')));
-    table.places.forEach((place) =>
-      (place.attach || []).slice().forEach((entry) => runForced(table, null, { code: entry.code || entry, place: place.uid }, '라운드 끝')),
-    );
-    (table.agendaSide || []).slice().forEach((item) => runForced(table, null, { code: item.code, uid: item.uid, side: true }, '라운드 끝'));
-    table.enemies.slice().forEach((enemy) => runForced(table, null, { code: enemy.code, uid: enemy.uid }, '라운드 끝'));
+    boardForced(table, '라운드 끝');
     threadForced(table, '라운드 끝');
     delete table.roundOnce;
     tellDoomFull(table);
@@ -9383,9 +9466,8 @@ MKH.tablestate = (function () {
     if (!autoOn(table)) {
       return;
     }
-    table.enemies.slice().forEach((enemy) => runForced(table, null, { code: enemy.code, uid: enemy.uid }, '신화 끝'));
-    /* 12-17 02:52 붉은 장갑을 낀 남자 「신화 단계 끝에 버린다」: 조사자의 플레이 영역 카드도. */
-    seatList(table).forEach((seat) => seat.play.slice().forEach((item) => runForced(table, seat, item, '신화 끝')));
+    /* 12-17 02:52 붉은 장갑을 낀 남자 「신화 단계 끝에 버린다」: 조사자의 플레이 영역 카드도 — 12-19 부터 판 전체(boardForced). */
+    boardForced(table, '신화 끝');
     tellDoomFull(table);
   }
 

@@ -521,8 +521,10 @@
     }
     if (table.phase === INVESTIGATION_PHASE) {
       seatPhaseForced(table, '조사 끝');
+      boardForced(table, '조사 끝', { seats: false });
     }
     if (table.phase === ENEMY_PHASE) {
+      boardForced(table, '적 끝');
       threadForced(table, '적 끝');
       mineCartsMove(table);
     }
@@ -547,6 +549,7 @@
       turnBegins(table, table.seats[table.active]);
     }
     if (table.phase === ENEMY_PHASE) {
+      boardForced(table, '적 시작');
       threadForced(table, '적 시작');
     }
   }

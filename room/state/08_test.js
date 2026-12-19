@@ -1065,12 +1065,7 @@
       return;
     }
     table.roundOnce = [];
-    seatList(table).forEach((seat) => seat.play.concat(seat.threat).forEach((item) => runForced(table, seat, item, '라운드 끝')));
-    table.places.forEach((place) =>
-      (place.attach || []).slice().forEach((entry) => runForced(table, null, { code: entry.code || entry, place: place.uid }, '라운드 끝')),
-    );
-    (table.agendaSide || []).slice().forEach((item) => runForced(table, null, { code: item.code, uid: item.uid, side: true }, '라운드 끝'));
-    table.enemies.slice().forEach((enemy) => runForced(table, null, { code: enemy.code, uid: enemy.uid }, '라운드 끝'));
+    boardForced(table, '라운드 끝');
     threadForced(table, '라운드 끝');
     delete table.roundOnce;
     tellDoomFull(table);
@@ -1096,9 +1091,8 @@
     if (!autoOn(table)) {
       return;
     }
-    table.enemies.slice().forEach((enemy) => runForced(table, null, { code: enemy.code, uid: enemy.uid }, '신화 끝'));
-    /* 12-17 02:52 붉은 장갑을 낀 남자 「신화 단계 끝에 버린다」: 조사자의 플레이 영역 카드도. */
-    seatList(table).forEach((seat) => seat.play.slice().forEach((item) => runForced(table, seat, item, '신화 끝')));
+    /* 12-17 02:52 붉은 장갑을 낀 남자 「신화 단계 끝에 버린다」: 조사자의 플레이 영역 카드도 — 12-19 부터 판 전체(boardForced). */
+    boardForced(table, '신화 끝');
     tellDoomFull(table);
   }
 

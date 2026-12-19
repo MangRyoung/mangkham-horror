@@ -2076,6 +2076,11 @@ def lines_from_text(card):
         elif card.get('faction_code') == 'mythos':
             out += choice_line(own_name(card, text))
         out += forced_lines(own_name(card, text))
+    elif card.get('type_code') in ('enemy', 'location', 'asset', 'story') and card.get('encounter_code'):
+        out += forced_lines(own_name(card, text), board=card.get('type_code') in ('enemy', 'location'))
+    elif card.get('type_code') in ('asset', 'event'):
+        # 플레이어 카드의 「라운드 끝에 버린다」(콜트 주머니 권총 · 미끼 — 붙은 동안).
+        out += [line for line in forced_lines(own_name(card, text)) if line.startswith('강제 라운드 끝: ')]
     if conditional:
         out.append('참고: 조건이 붙은 보정 · 덤 피해는 조건이 맞으면 판정 띠에서 고쳐 주세요')
     if by_hand and EVENT_NOTE not in out:
@@ -2096,7 +2101,31 @@ FORCED_WHEN = {
     'At the end of your turn': '차례 끝',
     'When your turn ends': '차례 끝',
     'After attached location is successfully investigated': '조사 성공 뒤',
+    # 12-19 망령 「강제 「라운드 · 단계 끝 / 들어오면 판정」 약 120장」: 단계 끝 · 시작(판 전체 — room/state 0785_board_forced.js boardForced).
+    'At the end of the enemy phase': '적 끝',
+    'When the enemy phase ends': '적 끝',
+    'At the start of the enemy phase': '적 시작',
+    'At the beginning of the enemy phase': '적 시작',
+    'When the enemy phase begins': '적 시작',
+    'At the end of the mythos phase': '신화 끝',
+    'When the mythos phase ends': '신화 끝',
+    'At the end of the investigation phase': '조사 끝',
+    'When the investigation phase ends': '조사 끝',
+    'After the enemy phase begins': '적 시작',
+    'While attached, at the end of the round': '라운드 끝',
 }
+# 때 뒤의 조건(「…, if THIS is ready」) → 첫 일 「조건 …」(안 맞으면 뒤의 일을 하지 않는다).
+FORCED_IF = (
+    (re.compile(r'^(?:THIS|this enemy|it|he|she) is ready$'), '이 적 준비됨'),
+    (re.compile(r'^there is at least 1 investigator (?:at|in) (?:THIS|this location|the THIS)$'), '여기 조사자 있음'),
+    (re.compile(r"^there are no investigators at (?:THIS's location|THIS|this location)$"), '여기 조사자 없음'),
+    (re.compile(r'^there are no clues on (?:THIS|this location)$'), '여기 단서 없음'),
+    (re.compile(r'^there are clues on (?:THIS|this location)$'), '여기 단서 있음'),
+    # 「Sinister Aspirant (A)」처럼 이름 뒤에 덧붙은 판은 글의 이름이 THIS 로 바뀌지 않는다 — 판의 적 자신 이야기다.
+    (re.compile(r"^[A-Z][\w' .-]+ is ready$"), '이 적 준비됨'),
+)
+# 조사자가 없는 때(판의 장소 · 적 · 붙은 카드)에도 할 수 있는 일 — 장소 · 적의 강제는 이것만 읽는다.
+BOARD_ONLY = ('이 카드', '이 적', '이 장소', '부착된 장소의', '조건 ', '주머니 ')
 FORCED_SENTENCES = (
     (re.compile(r'^Discard THIS(?: from play)?\.$'), lambda found: ['이 카드 버리기']),
     (re.compile(r'^Discard 1 copy of THIS from play\. \(Max once per round\.\)$'), lambda found: ['한 장만 버리기']),
@@ -2105,24 +2134,68 @@ FORCED_SENTENCES = (
     (re.compile(r'^If you fail, take (\d) (damage|horror)\.$'), lambda found: ['실패하면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
     (re.compile(r'^Each investigator at attached location takes (\d) (damage|horror)\.$'),
      lambda found: ['부착된 장소의 조사자마다 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+    (re.compile(r'^(?:Then, )?[Dd]iscard THIS(?: from play)?\.$'), lambda found: ['이 카드 버리기']),
+    (re.compile(r'^Take (\d) (?:direct )?(damage|horror)\.$'), lambda found: [TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+    (re.compile(r'^Take (\d) (?:direct )?damage and (\d) (?:direct )?horror\.$'), lambda found: ['피해 +' + found.group(1), '공포 +' + found.group(2)]),
+    (re.compile(r'^Place (\d) doom on (?:it|THIS|her|him|this location|this enemy)\.$'), lambda found: ['이 카드 파멸 +' + found.group(1)]),
+    (re.compile(r"^(?:Each investigator at (?:THIS's location|this location|its location|THIS|the THIS|his location|her location)|Each investigator in (?:the )?THIS) takes (\d) (?:direct )?(damage|horror)\.$"),
+     lambda found: ['이 카드 장소의 조사자마다 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+    (re.compile(r"^Deal (\d) (?:direct )?(damage|horror) to each investigator at (?:THIS's location|this location|its location|THIS)\.$"),
+     lambda found: ['이 카드 장소의 조사자마다 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+    (re.compile(r'^Ready (?:THIS|it|him|her)\.$'), lambda found: ['이 적 준비']),
+    (re.compile(r'^Exhaust (?:THIS|it|him|her)\.$'), lambda found: ['이 적 소진']),
+    (re.compile(r'^Heal (\d) damage from (?:THIS|it|him|her)\.$'), lambda found: ['이 적 피해 -' + found.group(1)]),
+    (re.compile(r'^Raise your alarm level by (\d)\.$'), lambda found: ['경보 +' + found.group(1)]),
+    (re.compile(r'^For each point you fail by, take 1 (damage|horror)\.$'), lambda found: ['실패하면 모자란 만큼 ' + TAKE_WORDS[found.group(1)]]),
+    (re.compile(r'^If you fail, take (\d) damage and (\d) horror\.$'), lambda found: ['실패하면 피해 +' + found.group(1), '실패하면 공포 +' + found.group(2)]),
+    (re.compile(r'^You must either (?:pay|spend) (\d) resources? or discard THIS\.$'), lambda found: ['결정: 자원 -' + found.group(1) + ' | 이 카드 버리기']),
+    (re.compile(r'^You must either (.+?),? or (.+)\.$'), lambda found: place_choice(found)),
+    (re.compile(r'^Add clues to (?:THIS|it|this location) until it has (\d)( \[per_investigator\]| clues per investigator)?(?: clues)? on it\.$'),
+     lambda found: ['이 장소 단서 채우기 ' + found.group(1) + ('인원' if found.group(2) else '')]),
+    (re.compile(r'^Add clues to THIS until there are (\d) clues on it\.$'), lambda found: ['이 장소 단서 채우기 ' + found.group(1)]),
+    (re.compile(r'^Place clues (?:<i>\(from the token pool\)</i> )?on (?:THIS|this location),? up to its clue value\.$'), lambda found: ['이 장소 단서 채우기 값']),
+    (re.compile(r"^Place (\d) doom on THIS's location\.$"), lambda found: ['이 카드 장소 파멸 +' + found.group(1)]),
+    (re.compile(r'^Place (\d) resources? on THIS(?:, as [a-z]+)?\.$'), lambda found: ['이 카드 자원 +' + found.group(1)]),
+    (re.compile(r'^Add (\d) \[(curse|bless)\] tokens? to the chaos bag\.$'), lambda found: ['주머니 +' + found.group(2)] * int(found.group(1))),
 )
+# 「if there are fewer than N clues (per investigator) on THIS」 → 채우기와 같은 일이라 조건 없이 읽는다.
+FORCED_FILL_IF = re.compile(r'^(.+?), if there are fewer than \d+ clues(?: per investigator)? on (?:THIS|it|this location)$')
 
 
-def forced_lines(text):
+def forced_when(head):
+    """「At the end of the round, if …」 → (때, 조건 줄 목록) · 모르면 (None, None)."""
+    fill = FORCED_FILL_IF.match(head)
+    if fill and fill.group(1) in FORCED_WHEN:
+        return FORCED_WHEN[fill.group(1)], []
+    if head in FORCED_WHEN:
+        return FORCED_WHEN[head], []
+    found = re.match(r'^(.+?), if (.+)$', head)
+    if not found or found.group(1) not in FORCED_WHEN:
+        return None, None
+    cond = next((word for pattern, word in FORCED_IF if pattern.match(found.group(2))), None)
+    return (FORCED_WHEN[found.group(1)], ['조건 ' + cond]) if cond else (None, None)
+
+
+def forced_lines(text, board=False):
+    """board = 판의 장소 · 적(조사자 없이 도는 강제) — 조사자 일(받기 · 판정)은 읽지 않는다."""
     out = []
     for line in text.split('\n'):
         found = FORCED_LINE.match(line)
-        when = found and FORCED_WHEN.get(found.group(1))
+        when, cond = forced_when(found.group(1)) if found else (None, None)
         parts = when and read_sentences(sentences(found.group(2)), FORCED_SENTENCES)
         tested = parts and any(part.startswith('판정 ') for part in parts)
+        if board and parts and not all(part.startswith(BOARD_ONLY) for part in parts):
+            continue
+        if board and when == '차례 끝':
+            continue
         if parts and (not tested or len(parts) > 1):
-            out.append('강제 ' + when + ': ' + '; '.join(parts))
+            out.append('강제 ' + when + ': ' + '; '.join(cond + parts))
     return out
 
 
 # 12-17 08:19 망령 「자동화 할만한건 하자」: 장소의 강제 효과 — 들어오면 · 차례 끝(여기) · 조사 실패 · 공개하면(범람 · 열쇠 · 따로 둔 장소).
 PLACE_FORCED = (
-    (re.compile(r'^<b>Forced</b> - After you (?:move into|enter) (?:THIS|this location): (.+)$'), '들어오면: '),
+    (re.compile(r'^<b>Forced</b> - After you (?:move into|enter) (?:the )?(?:THIS|this location): (.+)$'), '들어오면: '),
     (re.compile(r'^<b>Forced</b> - (?:At the end of your turn, if you are (?:in|at) THIS|After you end your turn at THIS): (.+)$'), '강제 차례 끝 여기: '),
     (re.compile(r'^<b>Forced</b> - After you fail a skill test while investigating (?:THIS|this location): (.+)$'), '강제 조사 실패: '),
     (re.compile(r'^<b>Forced</b> - After you discover the last remaining clue on (?:THIS|this location): (.+)$'), '강제 마지막 단서: '),
@@ -2139,7 +2212,18 @@ PLACE_EFFECTS = (
     (re.compile(r'^Test \[(\w+)\] \((\d+)\)\.$'), lambda found: ['판정 ' + SKILL_WORDS[found.group(1)] + ' ' + found.group(2)]),
     (re.compile(r'^If you fail, take (\d) (damage|horror)\.$'), lambda found: ['실패하면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
     (re.compile(r'^If you fail, take (\d) damage and (\d) horror\.$'), lambda found: ['실패하면 피해 +' + found.group(1), '실패하면 공포 +' + found.group(2)]),
+    # 12-19: 들어오면 받는 판정의 「모자란 만큼」 · 「둘 중 하나」(결정 — 못 읽은 쪽은 손으로, 둘 다 못 읽으면 만들지 않는다).
+    (re.compile(r'^(?:Take 1 (damage|horror) for each point you fail by|For each point you fail by, take 1 (damage|horror))\.$'),
+     lambda found: ['실패하면 모자란 만큼 ' + TAKE_WORDS[found.group(1) or found.group(2)]]),
+    (re.compile(r'^You must either (.+?),? or (.+)\.$'), lambda found: place_choice(found)),
 )
+
+
+def place_choice(found):
+    made = [option_line(found.group(1)), option_line(found.group(2))]
+    return None if all(option == '손으로' for option in made) else ['결정: ' + ' | '.join(option.replace('; ', ' 그리고 ') for option in made)]
+
+
 PLACE_REVEAL = re.compile(r'^<b>Forced</b> - (?:After|When) (?:you reveal THIS|THIS is revealed|this location is revealed|you reveal this location|the THIS is revealed): (.+)$')
 
 
