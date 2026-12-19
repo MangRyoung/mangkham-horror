@@ -223,6 +223,8 @@
     discard: (table, code) => table.enc.discard.push(code) && '조우 버린 더미',
     aside: (table, code) => table.aside.push(code) && '따로 둔 카드',
     victory: (table, code) => table.victory.push(code) && '승점 더미',
+    agendaAttach: (table, code) => attachToThread(table, 'agenda', code) && '주요사건에 붙임',
+    actAttach: (table, code) => attachToThread(table, 'act', code) && '주요목적에 붙임',
     gone: () => '게임 밖(빼기)',
     spawn: (table, code, placeUid) => {
       const place = placeOf(table, placeUid);
@@ -296,6 +298,79 @@
 
   /* 12-17 00:19 망령 「마지막 장 넘기는 기능이 안 된 듯」 · 「다음 장 눌러도 아무 반응 없는 데」: 마지막 장은 넘길 다음 장이 없어 아무 일도 없었다 —
      마지막 장은 뒤집는다(deck.done — 칸에 뒷면 그림, 넘기면 구문 · 뒷면 고르기는 같이). 결말은 「시나리오 끝내기」로. 「이전 장」이 먼저 다시 앞면으로. */
+  /* 12-19 20:16 망령 「주요 사건이나 주요 목적에 카드를 붙이는 기능이 미구현」 · 「던위치에 첫 등장하는 기믹이 먹통이고 그냥 위협 영역에 뜹니다」(아포고몬의 빛 · 납치당하다!):
+     주요사건 · 주요목적 덱의 지금 장에 붙은 카드 = deck.attached [{ uid, code, owner }]. 그 장이 넘어가면 버린다(주인이 있으면 주인의 버린 더미, 없으면 조우 버린 더미).
+     주요사건 옆(agendaSide — 장이 넘어가도 남는 카드)과는 다른 자리다. */
+  function attachToThread(table, deckName, code, owner = '') {
+    const deck = table[deckName];
+    if (!deck || !deck.codes || !deck.codes.length) {
+      return false;
+    }
+    deck.attached = (deck.attached || []).concat({ uid: nextUid(table), code, owner });
+    moveLog(table, '「' + nameOf(code) + '」을(를) ' + threadWord(deckName) + ' 「' + nameOf(deck.codes[deck.at]) + '」에 붙였어요.', code);
+    return true;
+  }
+
+  /* 붙은 카드 하나 — { deckName, item } 또는 null. */
+  function threadAttached(table, uid) {
+    for (const deckName of threadDecks(table)) {
+      const item = (table[deckName].attached || []).find((entry) => entry.uid === uid);
+      if (item) {
+        return { deckName, item };
+      }
+    }
+    return null;
+  }
+
+  function threadDecks(table) {
+    return ['agenda', 'act']
+      .concat((table.tracks || []).map((track) => track.deck))
+      .filter((name, index, all) => table[name] && all.indexOf(name) === index);
+  }
+
+  /* 붙은 카드를 뗀다: to = 'discard'(주인 · 조우 버린 더미) · 'threat'(그 조사자의 위협 영역) · 다른 덱 이름(그 장에 붙이기). */
+  function leaveThread(table, uid, to, seatId = '') {
+    const found = threadAttached(table, uid);
+    if (!found) {
+      return;
+    }
+    const deck = table[found.deckName];
+    deck.attached = deck.attached.filter((entry) => entry !== found.item);
+    const code = found.item.code;
+    const seat = table.seats[seatId];
+    if (to === 'threat' && seat) {
+      seat.threat.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
+      moveLog(table, seat.name + ': ' + threadWord(found.deckName) + '에 붙어 있던 「' + nameOf(code) + '」을(를) 위협 영역에 놓았어요.', code, {
+        seat,
+      });
+    } else if (to !== 'discard' && table[to]) {
+      deck.attached = deck.attached || [];
+      attachToThread(table, to, code, found.item.owner);
+    } else {
+      discardThreadCard(table, found.item);
+      moveLog(table, threadWord(found.deckName) + '에 붙어 있던 「' + nameOf(code) + '」을(를) 버렸어요.', code);
+    }
+  }
+
+  function discardThreadCard(table, item) {
+    const owner = table.seats[item.owner];
+    (owner ? owner.discard : table.enc.discard).push(item.code);
+  }
+
+  /* 장이 넘어가면 그 장에 붙은 카드는 버린다. */
+  function shedThreadAttached(table, deckName) {
+    const attached = table[deckName].attached || [];
+    if (!attached.length) {
+      return;
+    }
+    attached.forEach((item) => discardThreadCard(table, item));
+    table[deckName].attached = [];
+    moveLog(
+      table,
+      threadWord(deckName) + '이 넘어가 붙어 있던 카드를 버렸어요 — ' + attached.map((item) => '「' + nameOf(item.code) + '」').join(', ') + '.',
+    );
+  }
+
   function advance(table, deckName) {
     if (advanceTrack(table, deckName)) {
       return;
@@ -315,6 +390,7 @@
       return;
     }
     if (deck.at < deck.codes.length - 1) {
+      shedThreadAttached(table, deckName);
       deck.at += 1;
       /* 12-17 08:43: 「넘길 때 파멸 이어 가기」 주요사건(잊혀진 섬 · 09502 …)은 파멸을 다음 장으로 옮긴다. */
       if (deckName === 'agenda' && deck.doom && MKH.auto.doomCarry(deck.codes[deck.at - 1])) {

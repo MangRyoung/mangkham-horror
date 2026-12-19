@@ -4278,9 +4278,12 @@ img.gi {
   display: none;
 }
 @media (min-width: 1200px) {
+  /* 12-19 20:13 망령 「이거 왜 밀려서 화면 좁아졌어. 어느정도 판 너비 고정시켜둬」: 웹툴의 채팅 칸을 넓히면 가운데(판 · 매트)가 끝없이 좁아졌다 —
+     가운데 칸은 --board-min 밑으로 줄지 않고, 그보다 좁으면 웹툴 화면(.scene)이 옆으로 넘긴다. */
   #roomTable {
+    --board-min: 1000px;
     display: grid;
-    grid-template-columns: 296px minmax(0, 1fr);
+    grid-template-columns: 296px minmax(var(--board-min), 1fr);
     column-gap: 10px;
     row-gap: 0;
     align-items: start;
@@ -5194,4 +5197,12 @@ img.gi {
   max-height: 34vh;
   overflow: auto;
   margin-bottom: 8px;
+}
+/* 12-19 20:14 GM 이 아직 조사자를 안 눌렀을 때 매트 자리의 한 줄(room/view.js matFoldedHtml). */
+.rmatfold {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px dashed rgba(217, 184, 106, 0.35);
+  border-radius: 10px;
+  font-size: 13px;
 }

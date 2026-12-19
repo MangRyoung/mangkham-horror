@@ -385,6 +385,8 @@
         const place = placeOf(table, id);
         place.attach = (place.attach || []).concat(item.code);
         moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', item.code, { place });
+      } else if (where === 'thread') {
+        attachToThread(table, id, item.code);
       } else if (where === 'agendaSide') {
         table.agendaSide = (table.agendaSide || []).concat({ uid: nextUid(table), code: item.code });
         moveLog(table, '「' + nameOf(item.code) + '」을(를) 주요사건 옆에 놓았어요.', item.code);

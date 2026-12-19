@@ -173,7 +173,7 @@ MKH.tableview = (function () {
       ? `<button class="tcard sideways" data-do="zoomBack" data-id="${escape(code)}" data-wide="1">${MKH.locmap.sprite(code, { back: true })}</button>`
       : sidewaysHtml(code, 'threadOpen', deckName);
     return (
-      `<div class="tpanel ${agenda ? 'agenda' : deckName}${agenda && rules().doomFull(table, deckName) ? ' doomfull' : ''}">${face}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}${deck.done ? ' · 뒤집음' : ''}</small>` +
+      `<div class="tpanel ${agenda ? 'agenda' : deckName}${agenda && rules().doomFull(table, deckName) ? ' doomfull' : ''}" data-drop="thread" data-id="${escape(deckName)}">${face}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}${deck.done ? ' · 뒤집음' : ''}</small>` +
       `<b class="tname">${escape(card.name)}</b><div class="tmeter"${agenda ? ` data-fx="doom:${rules().totalDoom(table, deckName)}"` : ''}>${meter}${res}</div>` +
       /* 09:51 망령 「다음 장으로 옆에 뒷면 공개도 있어야 하고 … 잘못 넘기면 이전 장으로 돌아갈 방법이 없고」 */
       `<div class="bar"><button class="ghost mini" data-do="threadOpen" data-id="${deckName}">크게 보기</button>` +
@@ -181,6 +181,7 @@ MKH.tableview = (function () {
       `<button class="ghost mini" data-do="retreat" data-id="${deckName}"${deck.at || deck.done ? '' : ' disabled'}>이전 장</button>` +
       nextButton +
       '</div>' +
+      threadAttachedHtml(deck) +
       (deckName === 'agenda' ? agendaSideHtml(table) : '') +
       flipAskHtml(table, deckName) +
       `</div></div>`
@@ -213,6 +214,16 @@ MKH.tableview = (function () {
   }
 
   /* 12-14 망령 「계속 할거 해」: 주요사건 옆에 놓인 재앙(시끄러운 군중 · 어둠 속 속삭임 …) — 작게 늘어놓고, 누르면 그 카드 창(버리기 · 위협 영역으로). */
+  /* 12-19 20:16 지금 장에 붙은 카드(deck.attached — 아포고몬의 빛 · 납치당하다!). 누르면 그 카드 창(버리기 · 옮기기). */
+  function threadAttachedHtml(deck) {
+    const items = deck.attached || [];
+    if (!items.length) {
+      return '';
+    }
+    const cards = items.map((item) => cardHtml(item.code, { action: 'threadAttachedOpen', id: item.uid }));
+    return `<div class="agendaside threadattached"><small title="지금 장에 붙은 카드 — 장이 넘어가면 버려요">붙음</small>${cards.join('')}</div>`;
+  }
+
   function agendaSideHtml(table) {
     const items = table.agendaSide || [];
     if (!items.length) {
@@ -1674,6 +1685,13 @@ MKH.tableview = (function () {
     );
   }
 
+  /* 12-19 20:14 GM 이 아직 아무 조사자도 안 눌렀을 때 매트 자리의 한 줄. */
+  function matFoldedHtml(table) {
+    return rules().seatList(table).length
+      ? '<section class="rmatfold hint">조사자 현황판에서 조사자를 누르면 그 매트 · 손이 펼쳐져요(다시 누르면 접혀요).</section>'
+      : '';
+  }
+
   function matHtml(table, seat, { canAct }) {
     if (!seat) {
       return '';
@@ -1719,7 +1737,7 @@ MKH.tableview = (function () {
   function handBodyHtml(table, seat, top, { canAct, canSeeHand }) {
     return (
       commitDropHtml(table, seat, canAct) +
-      `<div class="handrow" data-drop="hand"><div class="pilebox"${canAct ? ' data-drag="deck"' : ''} data-drop="deck" title="누르면 덱 메뉴 · 손으로 끌어 놓으면 1장 뽑기 · 손이나 버린 더미의 카드를 여기 놓으면 덱 맨 위로">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox discardbox" data-drop="discard"${canAct ? ' data-drag="discard"' : ''} title="버린 더미 — 누르면 살펴보기 · 카드를 끌어 놓으면 버리기 · 맨 위 카드를 손이나 덱으로 끌어 가기">` +
+      `<div class="handrow" data-drop="hand"><div class="pilebox"${canAct ? ' data-drag="deck"' : ''} data-drop="deck" title="누르면 덱 메뉴(맨 위 n장 버리기도) · 손으로 끌어 놓으면 1장 뽑기 · 버린 더미로 끌어 놓으면 맨 위 1장 버리기 · 손이나 버린 더미의 카드를 여기 놓으면 덱 맨 위로">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox discardbox" data-drop="discard"${canAct ? ' data-drag="discard"' : ''} title="버린 더미 — 누르면 살펴보기 · 카드를 끌어 놓으면 버리기 · 맨 위 카드를 손이나 덱으로 끌어 가기">` +
       (top
         ? cardHtml(top, { action: 'discardMenu', badge: `<span class="foehp">${seat.discard.length}</span>` })
         : '<div class="tcard ghostcard"><small>버린 더미</small></div>') +
@@ -1909,6 +1927,7 @@ MKH.tableview = (function () {
     slotsHtml,
     testHtml,
     matHtml,
+    matFoldedHtml,
     handBarHtml,
     logHtml,
     logBookHtml,

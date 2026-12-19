@@ -239,12 +239,11 @@
   /* effect.tokens = 그 카드에 올려놓을 토큰(은폐 「단서 3개」 · 이성적인 사고 「공포 4개」 — 카드 위 토큰 칸 하나에), effect.agenda = 「현재 주요사건에 부착」하는 약점
      (플레이어 카드라 조우 버린 더미로 가면 안 되므로 위협 영역에 두고 알린다 — 심판의 날 · 검은 바람에 맞서서). 손에서 놓은 카드는 item.entry 로 — 뒤따르는 「봉인」이 그 카드에 봉인한다. */
   function effectToThreat(table, seat, item, effect = {}) {
-    if (item.shown !== undefined) {
+    /* 12-19 20:16: 「주요사건 · 주요목적에 붙이기」는 그 덱의 지금 장에 붙인다(전에는 위협 영역에 두고 알림만). */
+    if (item.shown !== undefined && (effect.agenda || effect.act)) {
+      shownTo(table, item.shown, 'thread', effect.act ? 'act' : 'agenda');
+    } else if (item.shown !== undefined) {
       shownTo(table, item.shown, 'threat', seat.id);
-      if (effect.agenda || effect.act) {
-        const host = effect.act ? '주요목적' : '주요사건';
-        log(table, '알림 — 「' + nameOf(item.code) + '」은(는) 현재 ' + host + '에 붙은 카드로 여겨 주세요(위협 영역에 뒀어요).');
-      }
     } else if (item.fromHand && seat.hand.includes(item.code)) {
       seat.hand.splice(seat.hand.lastIndexOf(item.code), 1);
       item.entry = { uid: nextUid(table), code: item.code, exhausted: false, tokens: effect.tokens || 0 };
@@ -809,6 +808,9 @@
     const threatAt = drawer.threat.map((other) => other.code).lastIndexOf(code);
     const place = table.places.find((other) => (other.attach || []).some((entry) => (entry.code || entry) === code));
     const side = (table.agendaSide || []).find((entry) => entry.code === code);
+    const onThread = threadDecks(table)
+      .flatMap((name) => table[name].attached || [])
+      .find((entry) => entry.code === code);
     if (shownAt >= 0) {
       table.enc.shown = shown.filter((entry, index) => index !== shownAt);
     } else if (threatAt >= 0) {
@@ -817,6 +819,10 @@
       place.attach = place.attach.filter((entry) => (entry.code || entry) !== code);
     } else if (side) {
       table.agendaSide = table.agendaSide.filter((entry) => entry !== side);
+    } else if (onThread) {
+      threadDecks(table).forEach((name) => {
+        table[name].attached = (table[name].attached || []).filter((entry) => entry !== onThread);
+      });
     } else {
       log(table, '알림 — 「' + nameOf(code) + '」이(가) 판에 없어요. 폭로로 생긴 일만 손으로 되돌려 주세요.');
       return;

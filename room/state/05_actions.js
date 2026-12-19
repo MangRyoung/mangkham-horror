@@ -460,6 +460,17 @@
     log(table, seat.name + ': ' + (withDiscard ? '버린 더미 ' + moved.length + '장을 덱에 넣고 ' : '') + '덱을 섞었어요.');
   }
 
+  /* 12-19 20:15 망령 「덱에서 카드를 X장 버리는 기능 · 덱탑 드래그해서 묘지로」: 덱 맨 위 count 장을 버린 더미로(덱 메뉴 「맨 위 n장 버리기」 · 덱을 버린 더미에 끌어 놓기 = 1장).
+     덱이 모자라면 있는 만큼. 버린 카드 이름을 기록에. */
+  function discardDeckTop(table, seat, count) {
+    const moved = seat.deck.splice(0, Math.max(0, count));
+    seat.discard.push(...moved);
+    if (moved.length) {
+      moveLog(table, seat.name + ': 덱 맨 위 ' + moved.length + '장을 버렸어요 — ' + moved.map((code) => nameOf(code)).join(', ') + '.');
+    }
+    return moved.length;
+  }
+
   /* 12-15 망령 「멀리건 기회도 안 주고」: 자리에 앉으면 첫 손을 한 번 바꿀 수 있다(seat.mulligan — 손 줄의 「멀리건」 단추).
      고른 카드(indexes — 손에서의 자리)를 옆에 두고 그만큼 새로 뽑은 뒤(약점은 첫 손처럼 건너뛴다) 옆에 둔 카드를 덱에 섞는다. 안 고르면 그대로 시작.
      단계가 넘어가면 기회는 사라진다(nextPhase). */

@@ -14,6 +14,9 @@
       (place.attach || []).slice().forEach((entry) => runForced(table, null, { code: entry.code || entry, place: place.uid }, when));
     });
     (table.agendaSide || []).slice().forEach((item) => runForced(table, null, { code: item.code, uid: item.uid, side: true }, when));
+    threadDecks(table).forEach((name) =>
+      (table[name].attached || []).slice().forEach((item) => runForced(table, null, { code: item.code, uid: item.uid, side: true }, when)),
+    );
     table.enemies.slice().forEach((enemy) => runForced(table, table.seats[enemy.engaged] || null, { code: enemy.code, uid: enemy.uid }, when));
   }
 

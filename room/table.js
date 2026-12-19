@@ -42,6 +42,15 @@ MKH.table = (function () {
     return current.seats[ui.shown] || current.seats[host().seatId()] || current.seats[current.active] || null;
   }
 
+  /* 12-19 20:14 망령 「GM 상태에서 다른 PL 보드가 펼쳐져있네」: 매트 · 손 줄에 펼 자리. GM 은 조사자 현황판에서 누른 자리만 펴고(다시 누르면 접힘),
+     안 눌렀으면 접어 둔다 — 지금 턴인 PL 의 매트를 저절로 펴지 않는다. 동작의 주인(actor)은 전처럼 shownSeat. */
+  function matSeat(current) {
+    if (host().isGm() && !current.seats[ui.shown]) {
+      return null;
+    }
+    return shownSeat(current);
+  }
+
   /* 뽑기 · 판정 같은 동작의 주인: 내 자리가 탁자에 있으면 나, 아니면(GM) 매트에 보이는 자리. */
   function actor(current) {
     return current.seats[host().seatId()] || shownSeat(current);
@@ -500,7 +509,7 @@ MKH.table = (function () {
     noticeCollision(current);
     offerGuide(current);
     offerAsk(current);
-    const seat = shownSeat(current);
+    const seat = matSeat(current);
     const scroll = root().querySelector('.felt');
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
     root().innerHTML =
@@ -520,7 +529,9 @@ MKH.table = (function () {
         seatsFolded: switchOn('seatsFold'),
         interlude: interludeBoard(current),
       }) +
-      view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) }) +
+      (seat
+        ? view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) })
+        : view().matFoldedHtml(current)) +
       view().logHtml(current) +
       /* 12-17 04:53 망령 「핸드는 필요 없잖아 막간에 ㅋㅋ」: 판 위 막간 칸이 열린 동안(적기 전)은 손 줄을 그리지 않는다. */
       (current.interlude && !current.interlude.done
@@ -949,6 +960,29 @@ MKH.table = (function () {
         .seatList(table())
         .map((seat) => ['sideThreat', seat.name + '의 위협 영역으로', { id: seat.id }])
         .concat([['zoom', '크게 보기', { id: item.code }]]),
+    });
+  }
+
+  /* 12-19 20:16 주요사건 · 주요목적에 붙은 카드를 눌렀을 때: 버리기 · 다른 쪽 덱으로 · 조사자의 위협 영역으로 · 크게 보기. */
+  function openThreadAttached(uid) {
+    const found = rules().threadAttached(table(), uid);
+    if (!found) {
+      return;
+    }
+    const other = found.deckName === 'act' ? ['agenda', '주요사건으로 옮겨 붙이기'] : ['act', '주요목적으로 옮겨 붙이기'];
+    ui.focus = { reopen: () => openThreadAttached(uid), threadCard: uid };
+    openDialog('sheet', {
+      title: cardOf(found.item.code).name,
+      code: found.item.code,
+      note: rules().threadWord(found.deckName) + '에 붙은 카드. 그 장이 넘어가면 탁자가 버려요.',
+      primary: [['threadAttachedDo', '버리기', { primary: true, id: 'discard' }]],
+      secondary: [['threadAttachedDo', other[1], { id: other[0] }]]
+        .concat(
+          rules()
+            .seatList(table())
+            .map((seat) => ['threadAttachedDo', seat.name + '의 위협 영역으로', { id: 'threat:' + seat.id }]),
+        )
+        .concat([['zoom', '크게 보기', { id: found.item.code }]]),
     });
   }
 
@@ -2051,6 +2085,8 @@ MKH.table = (function () {
     ['discard', '조우 버린 더미'],
     ['aside', '따로 두기'],
     ['victory', '승점 더미'],
+    ['agendaAttach', '주요사건에 붙이기'],
+    ['actAttach', '주요목적에 붙이기'],
     ['gone', '게임에서 빼기'],
   ];
 
@@ -3044,7 +3080,14 @@ MKH.table = (function () {
       seat && cardOf(item.code).type_code === 'treachery' ? [['shownThreat', seat.name + '의 위협 영역에 놓기', { primary: true }]] : [];
     const reveal =
       seat && MKH.auto.reveal(item.code).length ? [['shownReveal', item.revealed ? '폭로 다시 처리' : '폭로 처리', { primary: !item.revealed }]] : [];
-    const toSide = cardOf(item.code).type_code === 'treachery' ? [['shownAgendaSide', '주요사건 옆에 놓기']] : [];
+    const toSide =
+      cardOf(item.code).type_code === 'treachery'
+        ? [
+            ['shownThread', '주요사건에 붙이기', { id: 'agenda' }],
+            ['shownThread', '주요목적에 붙이기', { id: 'act' }],
+            ['shownAgendaSide', '주요사건 옆에 놓기'],
+          ]
+        : [];
     const toCard = MKH.auto.attachTarget(item.code)
       ? [['shownAttachOpen', (MKH.auto.attachTarget(item.code) === '적' ? '적' : '자산') + '에 붙이기', { primary: true }]]
       : [];
@@ -3208,6 +3251,8 @@ MKH.table = (function () {
 
   /* 12-09 09:09 망령 「살펴보기는 덱 맨 위에서 X 장을 보고 ~ 같은 식이 많으니」: 덱 살펴보기에서 고르는 장수(카드 효과에 흔한 수). 덱보다 많은 수는 빼고 「덱 전체」를 덧붙인다. */
   const LOOK_COUNTS = [1, 2, 3, 5, 6, 9, 12];
+  /* 12-19 20:15 덱 메뉴 「맨 위에서 n장 버리기」의 장수. */
+  const MILL_COUNTS = [1, 2, 3, 4, 5, 6, 8, 10];
 
   /* 동작 표: data-do → (data = 눌린 것의 dataset). 표에 없는 동작은 무시한다. */
   const ACTIONS = {
@@ -3498,6 +3543,12 @@ MKH.table = (function () {
     shownThreat: () => change((next) => rules().shownToThreat(next, ui.focus.index)),
     shownChoose: (data) => change((next) => rules().chooseReveal(next, ui.focus.index, Number(data.id)) && ''),
     shownAgendaSide: () => change((next) => rules().shownTo(next, ui.focus.index, 'agendaSide')),
+    shownThread: (data) => change((next) => rules().shownTo(next, ui.focus.index, 'thread', data.id)),
+    threadAttachedOpen: (data) => openThreadAttached(data.id),
+    threadAttachedDo: (data) => {
+      const [to, seatId] = String(data.id).split(':');
+      change((next) => rules().leaveThread(next, ui.focus.threadCard, to, seatId || ''));
+    },
     sideOpen: (data) => openAgendaSide(data.id),
     sideDiscard: () => change((next) => rules().leaveAgendaSide(next, ui.focus.side, '')),
     sideThreat: (data) => change((next) => rules().leaveAgendaSide(next, ui.focus.side, data.id)),
@@ -3780,7 +3831,7 @@ MKH.table = (function () {
     },
     enemyDiscard: () => change((next) => rules().discardEnemy(next, ui.focus.uid)),
     seatShow: (data) => {
-      ui.shown = data.id;
+      ui.shown = host().isGm() && ui.shown === data.id ? '' : data.id;
       show();
     },
     seatDamage: (data) => changeSeat((seat) => (seat.damage = step(seat.damage, data.by))),
@@ -3966,6 +4017,7 @@ MKH.table = (function () {
       choose('덱', 'deckDo', [
         ['draw', '카드 1장 뽑기 (효과 — 행동 없이)'],
         ['look', '덱 살펴보기(찾기 효과)'],
+        ['mill', '맨 위에서 n장 버리기'],
         ['shuffle', '덱 섞기'],
         ['shuffleAll', '버린 더미까지 넣어 섞기'],
         ['weakness', '무작위 기본 약점 넣기 (특성 골라 — 끝낼 때 시트 덱에도)'],
@@ -3984,12 +4036,19 @@ MKH.table = (function () {
         );
       } else if (data.id === 'look') {
         MKH.app.status('남의 덱은 살펴볼 수 없어요.');
+      } else if (data.id === 'mill') {
+        choose(
+          '덱 맨 위에서 몇 장을 버릴까요?',
+          'deckMill',
+          MILL_COUNTS.filter((count) => count <= seat.deck.length).map((count) => [String(count), '맨 위 ' + count + '장 버리기']),
+        );
       } else if (data.id === 'draw') {
         changeSeat((mine, next) => rules().drawCard(next, mine));
       } else {
         changeSeat((mine, next) => rules().shuffleDeck(next, mine, data.id === 'shuffleAll'));
       }
     },
+    deckMill: (data) => changeSeat((mine, next) => rules().discardDeckTop(next, mine, Number(data.id))),
     deckLook: (data) => {
       const seat = shownSeat(table());
       const count = Number(data.id);
@@ -4225,6 +4284,8 @@ MKH.table = (function () {
     'shown>place': (index, placeUid) => change((next) => rules().shownTo(next, index, 'place', placeUid)),
     'shown>hand': (index) => changeSeat((seat, next) => rules().shownTo(next, index, 'hand', seat.id)),
     'shown>threat': (index) => changeSeat((seat, next) => rules().shownTo(next, index, 'threat', seat.id)),
+    /* 12-19 20:16 공개한 조우 카드를 주요사건 · 주요목적 칸에 끌어 놓으면 그 장에 붙인다. */
+    'shown>thread': (index, deckName) => change((next) => rules().shownTo(next, index, 'thread', deckName)),
     'hand>threat': (index) => DROPS['hand>play'](index),
     'shown>encdiscard': (index) => change((next) => rules().shownToDiscard(next, index)),
     /* 12-15 15:19 망령: 판의 적 → 조우 버린 더미. */
@@ -4235,6 +4296,8 @@ MKH.table = (function () {
     'discard>deck': () => changeSeat((seat, next) => rules().toDeck(next, seat, 'discard', seat.discard.length - 1, false)),
     'hand>deck': (index) => changeSeat((seat, next) => rules().toDeck(next, seat, 'hand', index, false)),
     'deck>hand': () => changeSeat((seat, next) => rules().drawCard(next, seat)),
+    /* 12-19 20:15 망령 「덱탑 드래그해서 묘지로 보낼 수 있게」: 덱 → 버린 더미 = 맨 위 1장 버리기(여러 장은 덱 메뉴). */
+    'deck>discard': () => changeSeat((seat, next) => rules().discardDeckTop(next, seat, 1)),
     'seat>place': (seatId, placeUid) => {
       if (table().seats[seatId].at !== placeUid) {
         change((next) => rules().moveSeat(next, next.seats[seatId], placeUid, true));

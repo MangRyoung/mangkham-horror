@@ -3189,6 +3189,8 @@ def merge_text_lines(out):
         added += mark_agenda_advance(card, kept)
         added += refresh_elder(kept, made, card['code'])
         made = [line for line in made if not line.startswith(ELDER_HEADS)]
+        if card['code'] in manual_reveals():
+            made = [line for line in made if not line.startswith(REVEAL_HEADS)]
         for heads in TEXT_KINDS:
             mine = [line for line in made if line.startswith(heads)]
             if mine and not any(line.startswith(heads) for line in kept):
@@ -3215,6 +3217,19 @@ def merge_text_lines(out):
 MANUAL_ONLY_HEADS = ('진행 단추 ', '알림: ', '기록 ')
 # 적힌 차례대로 하는 카드 줄 — auto_manual.json 에 이 머리말 줄이 있으면 자료의 같은 머리말 줄을 모두 걷고 손으로 적은 차례대로 다시 넣는다(12-14 회합 1막 뒷면에 줄을 끼워 넣었더니 끝에 붙었다).
 ORDERED_HEADS = ('넘기면: ', '공개하면: ', '올리면: ')
+# 12-19 20:17 망령 「던위치에 첫 등장하는 기믹이 먹통」(아포고몬의 빛): 손으로 적은 폭로 줄(「폭로: 」 · 「폭로 고르기: 」)이 있으면 글에서 만든 폭로 줄은 걷는다.
+REVEAL_HEADS = ('폭로: ', '폭로 고르기: ')
+
+
+_manual_reveals = set()
+
+
+def manual_reveals():
+    """손으로 폭로 줄을 적은 카드 번호들 — 글에서 만든 폭로 줄을 얹지 않는다(REVEAL_HEADS)."""
+    if not _manual_reveals:
+        manual = load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'auto_manual.json'))
+        _manual_reveals.update(code for code, lines in manual.get('cards', {}).items() if any(line.startswith(REVEAL_HEADS) for line in lines))
+    return _manual_reveals
 
 
 def merge_manual(out, again=False):
@@ -3228,6 +3243,8 @@ def merge_manual(out, again=False):
                 replace_script(out[bucket], code[len(SCRIPT_KEY):], lines)
                 continue
             kept = out[bucket].setdefault(code, [])
+            if any(line.startswith(REVEAL_HEADS) for line in lines):
+                kept[:] = [line for line in kept if not line.startswith(REVEAL_HEADS) or line in lines]
             if again:
                 kept[:] = [line for line in kept if not line.startswith(MANUAL_ONLY_HEADS) or line in lines]
                 ordered = tuple(head for head in ORDERED_HEADS if any(line.startswith(head) for line in lines))

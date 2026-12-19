@@ -2563,12 +2563,11 @@ MKH.tablestate = (function () {
   /* effect.tokens = 그 카드에 올려놓을 토큰(은폐 「단서 3개」 · 이성적인 사고 「공포 4개」 — 카드 위 토큰 칸 하나에), effect.agenda = 「현재 주요사건에 부착」하는 약점
      (플레이어 카드라 조우 버린 더미로 가면 안 되므로 위협 영역에 두고 알린다 — 심판의 날 · 검은 바람에 맞서서). 손에서 놓은 카드는 item.entry 로 — 뒤따르는 「봉인」이 그 카드에 봉인한다. */
   function effectToThreat(table, seat, item, effect = {}) {
-    if (item.shown !== undefined) {
+    /* 12-19 20:16: 「주요사건 · 주요목적에 붙이기」는 그 덱의 지금 장에 붙인다(전에는 위협 영역에 두고 알림만). */
+    if (item.shown !== undefined && (effect.agenda || effect.act)) {
+      shownTo(table, item.shown, 'thread', effect.act ? 'act' : 'agenda');
+    } else if (item.shown !== undefined) {
       shownTo(table, item.shown, 'threat', seat.id);
-      if (effect.agenda || effect.act) {
-        const host = effect.act ? '주요목적' : '주요사건';
-        log(table, '알림 — 「' + nameOf(item.code) + '」은(는) 현재 ' + host + '에 붙은 카드로 여겨 주세요(위협 영역에 뒀어요).');
-      }
     } else if (item.fromHand && seat.hand.includes(item.code)) {
       seat.hand.splice(seat.hand.lastIndexOf(item.code), 1);
       item.entry = { uid: nextUid(table), code: item.code, exhausted: false, tokens: effect.tokens || 0 };
@@ -3133,6 +3132,9 @@ MKH.tablestate = (function () {
     const threatAt = drawer.threat.map((other) => other.code).lastIndexOf(code);
     const place = table.places.find((other) => (other.attach || []).some((entry) => (entry.code || entry) === code));
     const side = (table.agendaSide || []).find((entry) => entry.code === code);
+    const onThread = threadDecks(table)
+      .flatMap((name) => table[name].attached || [])
+      .find((entry) => entry.code === code);
     if (shownAt >= 0) {
       table.enc.shown = shown.filter((entry, index) => index !== shownAt);
     } else if (threatAt >= 0) {
@@ -3141,6 +3143,10 @@ MKH.tablestate = (function () {
       place.attach = place.attach.filter((entry) => (entry.code || entry) !== code);
     } else if (side) {
       table.agendaSide = table.agendaSide.filter((entry) => entry !== side);
+    } else if (onThread) {
+      threadDecks(table).forEach((name) => {
+        table[name].attached = (table[name].attached || []).filter((entry) => entry !== onThread);
+      });
     } else {
       log(table, '알림 — 「' + nameOf(code) + '」이(가) 판에 없어요. 폭로로 생긴 일만 손으로 되돌려 주세요.');
       return;
@@ -4876,6 +4882,17 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': ' + (withDiscard ? '버린 더미 ' + moved.length + '장을 덱에 넣고 ' : '') + '덱을 섞었어요.');
   }
 
+  /* 12-19 20:15 망령 「덱에서 카드를 X장 버리는 기능 · 덱탑 드래그해서 묘지로」: 덱 맨 위 count 장을 버린 더미로(덱 메뉴 「맨 위 n장 버리기」 · 덱을 버린 더미에 끌어 놓기 = 1장).
+     덱이 모자라면 있는 만큼. 버린 카드 이름을 기록에. */
+  function discardDeckTop(table, seat, count) {
+    const moved = seat.deck.splice(0, Math.max(0, count));
+    seat.discard.push(...moved);
+    if (moved.length) {
+      moveLog(table, seat.name + ': 덱 맨 위 ' + moved.length + '장을 버렸어요 — ' + moved.map((code) => nameOf(code)).join(', ') + '.');
+    }
+    return moved.length;
+  }
+
   /* 12-15 망령 「멀리건 기회도 안 주고」: 자리에 앉으면 첫 손을 한 번 바꿀 수 있다(seat.mulligan — 손 줄의 「멀리건」 단추).
      고른 카드(indexes — 손에서의 자리)를 옆에 두고 그만큼 새로 뽑은 뒤(약점은 첫 손처럼 건너뛴다) 옆에 둔 카드를 덱에 섞는다. 안 고르면 그대로 시작.
      단계가 넘어가면 기회는 사라진다(nextPhase). */
@@ -5752,6 +5769,8 @@ MKH.tablestate = (function () {
         const place = placeOf(table, id);
         place.attach = (place.attach || []).concat(item.code);
         moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', item.code, { place });
+      } else if (where === 'thread') {
+        attachToThread(table, id, item.code);
       } else if (where === 'agendaSide') {
         table.agendaSide = (table.agendaSide || []).concat({ uid: nextUid(table), code: item.code });
         moveLog(table, '「' + nameOf(item.code) + '」을(를) 주요사건 옆에 놓았어요.', item.code);
@@ -7470,6 +7489,9 @@ MKH.tablestate = (function () {
       (place.attach || []).slice().forEach((entry) => runForced(table, null, { code: entry.code || entry, place: place.uid }, when));
     });
     (table.agendaSide || []).slice().forEach((item) => runForced(table, null, { code: item.code, uid: item.uid, side: true }, when));
+    threadDecks(table).forEach((name) =>
+      (table[name].attached || []).slice().forEach((item) => runForced(table, null, { code: item.code, uid: item.uid, side: true }, when)),
+    );
     table.enemies.slice().forEach((enemy) => runForced(table, table.seats[enemy.engaged] || null, { code: enemy.code, uid: enemy.uid }, when));
   }
 
@@ -8461,6 +8483,8 @@ MKH.tablestate = (function () {
     discard: (table, code) => table.enc.discard.push(code) && '조우 버린 더미',
     aside: (table, code) => table.aside.push(code) && '따로 둔 카드',
     victory: (table, code) => table.victory.push(code) && '승점 더미',
+    agendaAttach: (table, code) => attachToThread(table, 'agenda', code) && '주요사건에 붙임',
+    actAttach: (table, code) => attachToThread(table, 'act', code) && '주요목적에 붙임',
     gone: () => '게임 밖(빼기)',
     spawn: (table, code, placeUid) => {
       const place = placeOf(table, placeUid);
@@ -8534,6 +8558,79 @@ MKH.tablestate = (function () {
 
   /* 12-17 00:19 망령 「마지막 장 넘기는 기능이 안 된 듯」 · 「다음 장 눌러도 아무 반응 없는 데」: 마지막 장은 넘길 다음 장이 없어 아무 일도 없었다 —
      마지막 장은 뒤집는다(deck.done — 칸에 뒷면 그림, 넘기면 구문 · 뒷면 고르기는 같이). 결말은 「시나리오 끝내기」로. 「이전 장」이 먼저 다시 앞면으로. */
+  /* 12-19 20:16 망령 「주요 사건이나 주요 목적에 카드를 붙이는 기능이 미구현」 · 「던위치에 첫 등장하는 기믹이 먹통이고 그냥 위협 영역에 뜹니다」(아포고몬의 빛 · 납치당하다!):
+     주요사건 · 주요목적 덱의 지금 장에 붙은 카드 = deck.attached [{ uid, code, owner }]. 그 장이 넘어가면 버린다(주인이 있으면 주인의 버린 더미, 없으면 조우 버린 더미).
+     주요사건 옆(agendaSide — 장이 넘어가도 남는 카드)과는 다른 자리다. */
+  function attachToThread(table, deckName, code, owner = '') {
+    const deck = table[deckName];
+    if (!deck || !deck.codes || !deck.codes.length) {
+      return false;
+    }
+    deck.attached = (deck.attached || []).concat({ uid: nextUid(table), code, owner });
+    moveLog(table, '「' + nameOf(code) + '」을(를) ' + threadWord(deckName) + ' 「' + nameOf(deck.codes[deck.at]) + '」에 붙였어요.', code);
+    return true;
+  }
+
+  /* 붙은 카드 하나 — { deckName, item } 또는 null. */
+  function threadAttached(table, uid) {
+    for (const deckName of threadDecks(table)) {
+      const item = (table[deckName].attached || []).find((entry) => entry.uid === uid);
+      if (item) {
+        return { deckName, item };
+      }
+    }
+    return null;
+  }
+
+  function threadDecks(table) {
+    return ['agenda', 'act']
+      .concat((table.tracks || []).map((track) => track.deck))
+      .filter((name, index, all) => table[name] && all.indexOf(name) === index);
+  }
+
+  /* 붙은 카드를 뗀다: to = 'discard'(주인 · 조우 버린 더미) · 'threat'(그 조사자의 위협 영역) · 다른 덱 이름(그 장에 붙이기). */
+  function leaveThread(table, uid, to, seatId = '') {
+    const found = threadAttached(table, uid);
+    if (!found) {
+      return;
+    }
+    const deck = table[found.deckName];
+    deck.attached = deck.attached.filter((entry) => entry !== found.item);
+    const code = found.item.code;
+    const seat = table.seats[seatId];
+    if (to === 'threat' && seat) {
+      seat.threat.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
+      moveLog(table, seat.name + ': ' + threadWord(found.deckName) + '에 붙어 있던 「' + nameOf(code) + '」을(를) 위협 영역에 놓았어요.', code, {
+        seat,
+      });
+    } else if (to !== 'discard' && table[to]) {
+      deck.attached = deck.attached || [];
+      attachToThread(table, to, code, found.item.owner);
+    } else {
+      discardThreadCard(table, found.item);
+      moveLog(table, threadWord(found.deckName) + '에 붙어 있던 「' + nameOf(code) + '」을(를) 버렸어요.', code);
+    }
+  }
+
+  function discardThreadCard(table, item) {
+    const owner = table.seats[item.owner];
+    (owner ? owner.discard : table.enc.discard).push(item.code);
+  }
+
+  /* 장이 넘어가면 그 장에 붙은 카드는 버린다. */
+  function shedThreadAttached(table, deckName) {
+    const attached = table[deckName].attached || [];
+    if (!attached.length) {
+      return;
+    }
+    attached.forEach((item) => discardThreadCard(table, item));
+    table[deckName].attached = [];
+    moveLog(
+      table,
+      threadWord(deckName) + '이 넘어가 붙어 있던 카드를 버렸어요 — ' + attached.map((item) => '「' + nameOf(item.code) + '」').join(', ') + '.',
+    );
+  }
+
   function advance(table, deckName) {
     if (advanceTrack(table, deckName)) {
       return;
@@ -8553,6 +8650,7 @@ MKH.tablestate = (function () {
       return;
     }
     if (deck.at < deck.codes.length - 1) {
+      shedThreadAttached(table, deckName);
       deck.at += 1;
       /* 12-17 08:43: 「넘길 때 파멸 이어 가기」 주요사건(잊혀진 섬 · 09502 …)은 파멸을 다음 장으로 옮긴다. */
       if (deckName === 'agenda' && deck.doom && MKH.auto.doomCarry(deck.codes[deck.at - 1])) {
@@ -10036,6 +10134,7 @@ MKH.tablestate = (function () {
     agendaDecks,
     trackOf,
     isAgendaDeck,
+    threadWord,
     playerDoomPlaced,
     addSwarmCards,
     dropSwarmCard,
@@ -10134,6 +10233,9 @@ MKH.tablestate = (function () {
     attachToPlace,
     moveAttached,
     leaveAgendaSide,
+    attachToThread,
+    leaveThread,
+    threadAttached,
     chooseReveal,
     tokenFailRules,
     takeMoves,
@@ -10175,6 +10277,7 @@ MKH.tablestate = (function () {
     leaveZone,
     takeFromPile,
     shuffleDeck,
+    discardDeckTop,
     nextPhase,
     victoryPoints,
     totalDoom,
