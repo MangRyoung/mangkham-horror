@@ -455,6 +455,16 @@
   /* 이 카드 버리기: 주요사건 옆의 카드(item.side)면 조우 버린 더미로, 장소에 부착된 카드(item.place)면 그 장소에서 떼어,
      플레이 · 위협 영역의 카드면 그 영역에서 버린 더미로. */
   function effectDiscardSelf(table, seat, item) {
+    /* 12-19 교섭 단추: 판의 적이면 조우 버린 더미로, 판정 뒤(성공하면 …)에 받은 카드 자리 사본이면 진짜 카드를 찾아서(078_parley selfSpot). */
+    const spot = item.uid && !item.side ? selfSpot(table, item) : null;
+    if (spot && spot.kind === 'enemy') {
+      discardEnemy(table, spot.card.uid);
+      return;
+    }
+    if (spot && spot.kind === 'seat' && spot.card !== item) {
+      effectDiscardSelf(table, spot.seat, spot.card);
+      return;
+    }
     if (item.side) {
       leaveAgendaSide(table, item.uid, '');
       return;
@@ -516,15 +526,22 @@
   /* 12-19 차원문 봉인: 단추가 연 판정에 성공하면 하는 일을 걸어 둔다(endTest → successDoEffects). */
   function effectSuccessDo(table, seat, item, effect) {
     if (table.test) {
-      table.test.successDo = (table.test.successDo || []).concat({ seat: seat.id, code: item.code, effects: effect.effects });
+      table.test.successDo = (table.test.successDo || []).concat(laterEntry(seat, item, effect));
     }
   }
+  /* 12-19 교섭 단추: 판정을 끝낼 때 「이 카드」를 다시 찾을 수 있게 누른 카드의 자리(uid · 장소)도 적어 둔다(078_parley selfSpot). */
+  function laterEntry(seat, item, effect) {
+    return { seat: seat.id, code: item.code, uid: item.uid || '', place: item.place || '', effects: effect.effects };
+  }
   function successDoEffects(table) {
+    laterEffects(table, table.test.successDo);
+  }
+  function laterEffects(table, entries) {
     const margin = testMargin(table, testResult(table));
-    (table.test.successDo || []).forEach((entry) => {
+    (entries || []).forEach((entry) => {
       const seat = table.seats[entry.seat];
       if (seat) {
-        runEffects(table, seat, { code: entry.code, margin }, entry.effects);
+        runEffects(table, seat, { code: entry.code, uid: entry.uid, place: entry.place, margin }, entry.effects);
       }
     });
   }
@@ -1711,6 +1728,17 @@
     doomPerEnemy: effectDoomPerEnemy,
     successDiscard: effectSuccessDiscard,
     successDo: effectSuccessDo,
+    failDo: effectFailDo,
+    selfTo: effectSelfTo,
+    selfControl: effectSelfControl,
+    controlCard: effectControlCard,
+    selfExhaust: effectSelfExhaust,
+    selfHit: effectSelfHit,
+    selfToken: effectSelfToken,
+    selfClueTake: effectSelfClueTake,
+    selfClueGive: effectSelfClueGive,
+    selfIf: effectSelfIf,
+    cluesPer: effectCluesPer,
     traitEnemyHit: effectTraitEnemyHit,
     mutate: effectMutate,
     mutateTrait: effectMutateTrait,
@@ -1868,6 +1896,8 @@
     needTraitEnemy: '그 특성의 적이 판에 있을 때만 써요',
     needTest: '그 능력으로 판정 중일 때만 써요',
     needMyTest: '내가 판정 중일 때만 써요',
+    needClues: '단서가 모자라요',
+    needHand: '손 카드가 모자라요',
     needUpgrade: '시트에서 그 향상을 열어야 써요',
   };
 
@@ -1891,6 +1921,8 @@
     needTraitEnemy: (table, card, effect) => table.enemies.some((enemy) => hasTraitCode(enemy.code, effect.trait)),
     needPlaceTrait: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && hasTraitCode(placeOf(table, seat.at).code, effect.trait),
     needMyTest: (table, card, effect, seat) => Boolean(table.test && table.test.seat === seat.id),
+    needClues: (table, card, effect, seat) => seat.clues >= effect.count * perInvestigators(table, effect),
+    needHand: (table, card, effect, seat) => seat.hand.length >= effect.count,
     needTest: (table, card, effect, seat) =>
       Boolean(
         table.test && table.test.seat === seat.id && table.test.skill === effect.skill && (!effect.kinds || effect.kinds.includes(table.test.kind)),

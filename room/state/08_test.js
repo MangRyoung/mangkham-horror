@@ -703,6 +703,7 @@
     }
     if (result.drawn && !result.success && autoOn(table)) {
       commitFailEffects(table, cards);
+      laterEffects(table, table.test.failDo);
       investigateFailedForced(table);
     }
     const attacked = table.test.kind === 'fight' && table.enemies.find((enemy) => enemy.uid === table.test.target);

@@ -869,11 +869,18 @@ MKH.table = (function () {
         '」에 부착한 카드' +
         (owner ? ' — ' + owner.name + '의 카드' : '') +
         '. 판에서 조사자 매트 · 승점 더미 · 다른 장소로 끌어 놓아도 돼요.',
-      primary: attachedTests(code).concat(
-        rules()
-          .seatList(table())
-          .map((seat) => ['attachedTake', seat.name + '의 플레이 영역으로', { id: seat.id, primary: true }]),
-      ),
+      body:
+        cardButtonsUse(code, 'clues') || cardButtonsUse(code, 'res') || item.clues || item.res
+          ? view().counter('attachedClue', item.clues || 0, '단서', 0, '', 'clue') +
+            view().counter('attachedRes', item.res || 0, '자원', 0, '', 'resource')
+          : '',
+      primary: attachedTests(code)
+        .concat(attachedButtons(place, code))
+        .concat(
+          rules()
+            .seatList(table())
+            .map((seat) => ['attachedTake', seat.name + '의 플레이 영역으로', { id: seat.id, primary: true }]),
+        ),
       secondary: rules()
         .seatList(table())
         .map((seat) => ['attachedThreat', seat.name + '의 위협 영역으로', { id: seat.id }])
@@ -895,6 +902,35 @@ MKH.table = (function () {
         '교섭 — ' + test.label + ' 판정 (' + test.difficulty + ') · 행동 1',
         { id: String(index), primary: true },
       ]);
+  }
+
+  /* 12-19 망령 「교섭 카드부터 … 다 제작해」: 카드 글의 교섭 · [행동] 판정 능력(구문 「단추 …」 — tools/build_auto.py parley_lines).
+     판의 적은 같은 장소에 있거나 교전한 내 조사자에게, 장소에 놓인 이야기 자산은 그 장소에 선 내 조사자에게 띄운다. 조건 · 대가 가운데 탁자가 못 보는 것은 단추 이름에 적혀 있다. */
+  function enemyButtons(current, enemy) {
+    const me = actor(current);
+    const near = me && (enemy.engaged === me.id || (me.at && enemy.at === me.at));
+    return near ? MKH.auto.buttons(enemy.code).map((button, index) => ['enemyButton', button.label, { id: String(index), primary: true }]) : [];
+  }
+
+  function attachedButtons(place, code) {
+    const me = actor(table());
+    return me && me.at === place.uid
+      ? MKH.auto.buttons(code).map((button, index) => ['attachedButton', button.label, { id: String(index), primary: true }])
+      : [];
+  }
+
+  /* 그 카드의 단추가 카드 위의 단서(clues) · 자원(res)을 쓰나 — 쓰면 창에 그 칸을 보인다. 「성공하면 · 실패하면」 속의 일까지 본다. */
+  const SELF_COUNT_OPS = {
+    selfToken: (effect) => effect.kind,
+    selfIf: (effect) => effect.kind,
+    selfClueTake: () => 'clues',
+    selfClueGive: () => 'clues',
+  };
+  function cardButtonsUse(code, kind) {
+    const flat = (effects) => effects.flatMap((effect) => [effect].concat(effect.effects ? flat(effect.effects) : []));
+    return MKH.auto
+      .buttons(code)
+      .some((button) => flat(button.effects).some((effect) => SELF_COUNT_OPS[effect.op] && SELF_COUNT_OPS[effect.op](effect) === kind));
   }
 
   /* 주요사건 옆에 놓인 카드를 눌렀을 때: 조우 버린 더미로 · 조사자의 위협 영역으로 · 크게 보기(12-14 — 탁자가 대신 버리지 못한 것도 손으로). */
@@ -1082,13 +1118,14 @@ MKH.table = (function () {
         view().trackHtml('hp', 'damage', 'enemyDamage', '받은 피해 / 체력', enemy.damage, health) +
         view().counter('enemyClue', enemy.clues || 0, '단서', 0, '', 'clue') +
         view().counter('enemyDoom', enemy.doom || 0, '파멸', 0, '', 'doom') +
+        (enemy.res || cardButtonsUse(enemy.code, 'res') ? view().counter('enemyRes', enemy.res || 0, '자원', 0, '', 'resource') : '') +
         mutationCounter(enemy) +
         `<div class="statechips">${enemyChips(current, enemy)}</div>`,
       primary: [
         ['enemyFight', '전투 판정', { primary: !dead }],
         ['enemyEvade', '회피 판정', { primary: !dead }],
         ['enemyDefeat', dead ? '쓰러뜨림 — 체력이 다 됐어요' : '쓰러뜨림', { primary: dead, tone: 'kill' }],
-      ],
+      ].concat(enemyButtons(current, enemy)),
       secondary: [
         ['enemyAttackOpen', '공격 — 피해 ' + strike.damage + ' · 공포 ' + strike.horror],
         ['enemyExhaust', enemy.exhausted ? '준비시키기' : '소진시키기'],
@@ -3050,6 +3087,19 @@ MKH.table = (function () {
     return rules().placeOf(next, ui.focus.uid);
   }
 
+  /* 장소에 붙은 카드 위의 단서 · 자원(교섭 카드 — 콘스탄스 듀메인 · 마리아 드실바 …). 번호로만 놓인 카드는 { code } 로 바꿔 얹는다. */
+  function attachedCount(next, kind, by) {
+    const place = focusPlace(next);
+    const index = ui.focus.attached;
+    if (!place || !(place.attach || [])[index]) {
+      return;
+    }
+    if (typeof place.attach[index] === 'string') {
+      place.attach[index] = { code: place.attach[index] };
+    }
+    place.attach[index][kind] = step(place.attach[index][kind] || 0, by);
+  }
+
   /* 동작 창에 떠 있는 플레이 · 위협 영역의 카드. */
   function focusItem(next) {
     return rules().zoneItem(shownSeat(next), ui.focus.zone, ui.focus.uid);
@@ -3757,6 +3807,17 @@ MKH.table = (function () {
     enemySwarmAdd: () => change((next) => rules().addSwarmCards(next, focusEnemy(next), 1)),
     enemySwarmDrop: () => change((next) => rules().dropSwarmCard(next, focusEnemy(next))),
     placeButton: (data) => pressPlaceButton(Number(data.id)),
+    enemyButton: (data) => changeActor((seat, next) => rules().pressButton(next, seat, focusEnemy(next), Number(data.id))),
+    enemyRes: (data) => change((next) => (focusEnemy(next).res = step(focusEnemy(next).res || 0, data.by))),
+    attachedButton: (data) => {
+      const place = rules().placeOf(table(), ui.focus.uid);
+      const item = place && (place.attach || [])[ui.focus.attached];
+      if (item) {
+        changeActor((seat, next) => rules().pressButton(next, seat, { code: item.code || item, place: place.uid }, Number(data.id)));
+      }
+    },
+    attachedClue: (data) => change((next) => attachedCount(next, 'clues', data.by)),
+    attachedRes: (data) => change((next) => attachedCount(next, 'res', data.by)),
     placeButtonTarget: (data) => changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), ui.pendingButton, data.id)),
     placeAround: (data) => change((next) => (focusPlace(next).around = step(focusPlace(next).around || 0, data.by))),
     threadButton: (data) => {
@@ -3984,6 +4045,9 @@ MKH.table = (function () {
     'placeUnder',
     'enemyDamage',
     'enemyClue',
+    'enemyRes',
+    'attachedClue',
+    'attachedRes',
     'enemyDoom',
     'enemyMutation',
     'enemyExhaust',

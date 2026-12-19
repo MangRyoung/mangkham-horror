@@ -160,6 +160,9 @@
         table,
         seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(host.code) + '」 밑에 무리 카드로 놓았어요(무리 ' + host.swarm.length + ').',
       );
+    } else if (pick.discard) {
+      seat.discard.push(code);
+      log(table, seat.name + ': 손의 「' + nameOf(code) + '」을(를) 버렸어요.');
     } else {
       log(table, seat.name + ': 「' + nameOf(code) + '」을(를) 게임에서 뺐어요.');
     }

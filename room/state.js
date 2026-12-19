@@ -2755,6 +2755,16 @@ MKH.tablestate = (function () {
   /* 이 카드 버리기: 주요사건 옆의 카드(item.side)면 조우 버린 더미로, 장소에 부착된 카드(item.place)면 그 장소에서 떼어,
      플레이 · 위협 영역의 카드면 그 영역에서 버린 더미로. */
   function effectDiscardSelf(table, seat, item) {
+    /* 12-19 교섭 단추: 판의 적이면 조우 버린 더미로, 판정 뒤(성공하면 …)에 받은 카드 자리 사본이면 진짜 카드를 찾아서(078_parley selfSpot). */
+    const spot = item.uid && !item.side ? selfSpot(table, item) : null;
+    if (spot && spot.kind === 'enemy') {
+      discardEnemy(table, spot.card.uid);
+      return;
+    }
+    if (spot && spot.kind === 'seat' && spot.card !== item) {
+      effectDiscardSelf(table, spot.seat, spot.card);
+      return;
+    }
     if (item.side) {
       leaveAgendaSide(table, item.uid, '');
       return;
@@ -2816,15 +2826,22 @@ MKH.tablestate = (function () {
   /* 12-19 차원문 봉인: 단추가 연 판정에 성공하면 하는 일을 걸어 둔다(endTest → successDoEffects). */
   function effectSuccessDo(table, seat, item, effect) {
     if (table.test) {
-      table.test.successDo = (table.test.successDo || []).concat({ seat: seat.id, code: item.code, effects: effect.effects });
+      table.test.successDo = (table.test.successDo || []).concat(laterEntry(seat, item, effect));
     }
   }
+  /* 12-19 교섭 단추: 판정을 끝낼 때 「이 카드」를 다시 찾을 수 있게 누른 카드의 자리(uid · 장소)도 적어 둔다(078_parley selfSpot). */
+  function laterEntry(seat, item, effect) {
+    return { seat: seat.id, code: item.code, uid: item.uid || '', place: item.place || '', effects: effect.effects };
+  }
   function successDoEffects(table) {
+    laterEffects(table, table.test.successDo);
+  }
+  function laterEffects(table, entries) {
     const margin = testMargin(table, testResult(table));
-    (table.test.successDo || []).forEach((entry) => {
+    (entries || []).forEach((entry) => {
       const seat = table.seats[entry.seat];
       if (seat) {
-        runEffects(table, seat, { code: entry.code, margin }, entry.effects);
+        runEffects(table, seat, { code: entry.code, uid: entry.uid, place: entry.place, margin }, entry.effects);
       }
     });
   }
@@ -4011,6 +4028,17 @@ MKH.tablestate = (function () {
     doomPerEnemy: effectDoomPerEnemy,
     successDiscard: effectSuccessDiscard,
     successDo: effectSuccessDo,
+    failDo: effectFailDo,
+    selfTo: effectSelfTo,
+    selfControl: effectSelfControl,
+    controlCard: effectControlCard,
+    selfExhaust: effectSelfExhaust,
+    selfHit: effectSelfHit,
+    selfToken: effectSelfToken,
+    selfClueTake: effectSelfClueTake,
+    selfClueGive: effectSelfClueGive,
+    selfIf: effectSelfIf,
+    cluesPer: effectCluesPer,
     traitEnemyHit: effectTraitEnemyHit,
     mutate: effectMutate,
     mutateTrait: effectMutateTrait,
@@ -4168,6 +4196,8 @@ MKH.tablestate = (function () {
     needTraitEnemy: '그 특성의 적이 판에 있을 때만 써요',
     needTest: '그 능력으로 판정 중일 때만 써요',
     needMyTest: '내가 판정 중일 때만 써요',
+    needClues: '단서가 모자라요',
+    needHand: '손 카드가 모자라요',
     needUpgrade: '시트에서 그 향상을 열어야 써요',
   };
 
@@ -4191,6 +4221,8 @@ MKH.tablestate = (function () {
     needTraitEnemy: (table, card, effect) => table.enemies.some((enemy) => hasTraitCode(enemy.code, effect.trait)),
     needPlaceTrait: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && hasTraitCode(placeOf(table, seat.at).code, effect.trait),
     needMyTest: (table, card, effect, seat) => Boolean(table.test && table.test.seat === seat.id),
+    needClues: (table, card, effect, seat) => seat.clues >= effect.count * perInvestigators(table, effect),
+    needHand: (table, card, effect, seat) => seat.hand.length >= effect.count,
     needTest: (table, card, effect, seat) =>
       Boolean(
         table.test && table.test.seat === seat.id && table.test.skill === effect.skill && (!effect.kinds || effect.kinds.includes(table.test.kind)),
@@ -7013,6 +7045,9 @@ MKH.tablestate = (function () {
         table,
         seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(host.code) + '」 밑에 무리 카드로 놓았어요(무리 ' + host.swarm.length + ').',
       );
+    } else if (pick.discard) {
+      seat.discard.push(code);
+      log(table, seat.name + ': 손의 「' + nameOf(code) + '」을(를) 버렸어요.');
     } else {
       log(table, seat.name + ': 「' + nameOf(code) + '」을(를) 게임에서 뺐어요.');
     }
@@ -7249,6 +7284,222 @@ MKH.tablestate = (function () {
       moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」 밑의 「' + nameOf(card.code) + '」을(를) 버렸어요.', card.code, { seat });
     });
   }
+  /* ── 조각 078_parley.js — 교섭 · [행동] 판정 단추가 「이 카드」에 하는 일 ── */
+  /* 12-19 망령 「교섭 카드부터 … 다 제작해」(교섭 · [행동] 판정 단추 약 150장 — 리타 챈틀러 · 허먼 콜린스 · 피터 워렌 · 빅토리아 데버루 …):
+     단추를 단 카드 자신에게 하는 일. 카드는 판의 적 · 장소에 놓인 이야기 자산 · 조사자 영역의 카드 · 판의 장소 가운데 어디에나 있을 수 있어서
+     자리를 한 벌로 찾는다(selfSpot). 판정을 연 단추의 「성공하면 · 실패하면」은 누른 카드의 uid · 장소를 적어 두었다가 판정을 끝낼 때 쓴다(laterEntry). */
+  function selfSpot(table, item) {
+    const enemy = item.uid && table.enemies.find((one) => one.uid === item.uid);
+    if (enemy) {
+      return { kind: 'enemy', card: enemy };
+    }
+    const place = item.place && placeOf(table, item.place);
+    const index = place ? (place.attach || []).findIndex((one) => (one.code || one) === item.code) : -1;
+    if (index >= 0) {
+      return { kind: 'attached', place, index, card: attachedEntry(place, index) };
+    }
+    const board = item.uid && table.places.find((one) => one.uid === item.uid);
+    if (board) {
+      return { kind: 'place', card: board };
+    }
+    const owner = seatList(table).find((seat) => zoneItem(seat, 'play', item.uid) || zoneItem(seat, 'threat', item.uid));
+    return owner ? { kind: 'seat', seat: owner, card: zoneItem(owner, 'play', item.uid) || zoneItem(owner, 'threat', item.uid) } : null;
+  }
+
+  /* 장소에 붙은 카드는 번호(문자열)로만 놓인 것도 있다 — 토큰을 얹을 때 { code } 로 바꿔 둔다. */
+  function attachedEntry(place, index) {
+    if (typeof place.attach[index] === 'string') {
+      place.attach[index] = { code: place.attach[index] };
+    }
+    return place.attach[index];
+  }
+
+  function lostSelf(table, item) {
+    log(table, '알림 — 「' + nameOf(item.code) + '」이(가) 판에 없어요. 카드 글대로 손으로 해 주세요.');
+  }
+
+  /* 이 카드 → 승점 더미 · 게임 밖 · 따로 둔 곳(「이 카드 승점 더미로」 · 「…게임에서 빼기」 · 「…따로 두기」). */
+  const SELF_DEST_WORDS = { victory: '승점 더미에 놓았어요', gone: '게임에서 뺐어요', aside: '따로 두었어요' };
+
+  function effectSelfTo(table, seat, item, effect) {
+    const spot = selfSpot(table, item);
+    if (!spot) {
+      lostSelf(table, item);
+      return;
+    }
+    LEAVE_SELF[spot.kind](table, spot);
+    if (effect.dest === 'victory' && !table.victory.includes(item.code)) {
+      table.victory.push(item.code);
+    } else if (effect.dest === 'aside') {
+      table.aside.push(item.code);
+    }
+    moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) ' + SELF_DEST_WORDS[effect.dest] + '.', item.code, { seat });
+  }
+
+  /* 자리에서 카드를 걷는다(어디로 가는지는 부른 쪽이). */
+  const LEAVE_SELF = {
+    enemy: (table, spot) => {
+      rememberSpot(table, spot.card);
+      shedAttached(table, spot.card);
+      shedSwarm(table, spot.card);
+      table.enemies = table.enemies.filter((one) => one !== spot.card);
+    },
+    attached: (table, spot) => spot.place.attach.splice(spot.index, 1),
+    place: (table, spot) => {
+      table.places = table.places.filter((one) => one !== spot.card);
+      seatList(table)
+        .filter((seat) => seat.at === spot.card.uid)
+        .forEach((seat) => (seat.at = ''));
+      table.enemies.filter((enemy) => enemy.at === spot.card.uid).forEach((enemy) => (enemy.at = ''));
+    },
+    seat: (table, spot) => removeFromZones(spot.seat, spot.card),
+  };
+
+  /* 장소에 놓인 이 카드(이야기 자산)를 누른 조사자의 플레이 영역으로 — 「리타 챈틀러를 조종한다」. */
+  function effectSelfControl(table, seat, item) {
+    const spot = selfSpot(table, item);
+    if (spot && spot.kind === 'attached') {
+      takeAttached(table, seat, spot.place, spot.index);
+    } else if (spot && spot.kind === 'seat' && spot.seat !== seat) {
+      removeFromZones(spot.seat, spot.card);
+      seat.play.push(spot.card);
+      moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 조종해요.', item.code, { seat });
+    } else if (!spot) {
+      lostSelf(table, item);
+    }
+  }
+
+  /* 장소 카드의 교섭(거실 「리타 챈틀러를 조종한다」): 그 카드를 판의 장소 · 따로 둔 곳에서 찾아 플레이 영역으로. */
+  function effectControlCard(table, seat, item, effect) {
+    const holder = table.places.find((place) => (place.attach || []).some((one) => effect.codes.includes(one.code || one)));
+    if (holder) {
+      takeAttached(
+        table,
+        seat,
+        holder,
+        holder.attach.findIndex((one) => effect.codes.includes(one.code || one)),
+      );
+      return;
+    }
+    const aside = table.aside.findIndex((code) => effect.codes.includes(code));
+    if (aside >= 0) {
+      putInPlay(table, seat, playItem(table, table.aside.splice(aside, 1)[0]));
+      moveLog(table, seat.name + ': 따로 둔 「' + nameOf(effect.codes[0]) + '」을(를) 조종해요.', effect.codes[0], { seat });
+      return;
+    }
+    log(table, '알림 — 「' + nameOf(effect.codes[0]) + '」이(가) 장소나 따로 둔 곳에 없어요. 옮기기로 가져와 주세요.');
+  }
+
+  function selfEnemy(table, item) {
+    const spot = selfSpot(table, item);
+    if (spot && spot.kind === 'enemy') {
+      return spot.card;
+    }
+    lostSelf(table, item);
+    return null;
+  }
+
+  /* 「이 적 소진」 · 「이 적 회피」(소진 + 교전 풀기). */
+  function effectSelfExhaust(table, seat, item, effect) {
+    const enemy = selfEnemy(table, item);
+    if (enemy) {
+      enemy.exhausted = true;
+      if (effect.evade) {
+        enemy.engaged = '';
+      }
+      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」을(를) ' + (effect.evade ? '회피했어요.' : '소진시켰어요.'));
+    }
+  }
+
+  function effectSelfHit(table, seat, item, effect) {
+    const enemy = selfEnemy(table, item);
+    if (enemy && enemyImmune(table, enemy)) {
+      log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요.');
+    } else if (enemy) {
+      enemy.damage += effect.count;
+      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + effect.count + '.');
+      defeatIfDead(table, enemy);
+    }
+  }
+
+  /* 이 카드 위의 단서 · 자원 · 파멸(토큰 은행에서 놓기 · 덜기 · 「모두 제거」 · 「차이만큼」 — 성공한 차이, laterEffects 가 item.margin 에). 장소면 장소의 단서 · 파멸. */
+  const SELF_TOKEN_WORDS = { clues: '단서', res: '자원', doom: '파멸' };
+
+  function effectSelfToken(table, seat, item, effect) {
+    const spot = selfSpot(table, item);
+    if (!spot) {
+      lostSelf(table, item);
+      return;
+    }
+    const before = spot.card[effect.kind] || 0;
+    const by = effect.by === 'margin' ? item.margin || 0 : effect.by;
+    spot.card[effect.kind] = by === null ? 0 : Math.max(0, before + by);
+    log(
+      table,
+      seat.name + ': 「' + nameOf(item.code) + '」의 ' + SELF_TOKEN_WORDS[effect.kind] + ' ' + before + ' → ' + spot.card[effect.kind] + '.',
+    );
+  }
+
+  /* 이 카드 위의 단서를 내 단서로(「Take control of 1 of the clues on …」). */
+  function effectSelfClueTake(table, seat, item, effect) {
+    const spot = selfSpot(table, item);
+    const count = spot ? Math.min(effect.count, spot.card.clues || 0) : 0;
+    if (!count) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」 위에 가져올 단서가 없어요.');
+      return;
+    }
+    spot.card.clues -= count;
+    seat.clues += count;
+    log(table, seat.name + ': 「' + nameOf(item.code) + '」의 단서 ' + count + '을(를) 가져왔어요.');
+  }
+
+  /* 내 단서를 이 카드 위에(「Place 1 of your clues on …」). */
+  function effectSelfClueGive(table, seat, item, effect) {
+    const spot = selfSpot(table, item);
+    const count = spot ? Math.min(effect.count, seat.clues) : 0;
+    if (!count) {
+      log(table, '알림 — ' + seat.name + '에게 놓을 단서가 없어요.');
+      return;
+    }
+    seat.clues -= count;
+    spot.card.clues = (spot.card.clues || 0) + count;
+    log(table, seat.name + ': 단서 ' + count + '을(를) 「' + nameOf(item.code) + '」 위에 놓았어요.');
+  }
+
+  /* 「Then, if there are N [per_investigator] resources on him, add him to the victory display」 · 「if there are no clues on her, …」. */
+  const SELF_THEN = {
+    '승점 더미로': (table, seat, item) => effectSelfTo(table, seat, item, { dest: 'victory' }),
+    '게임에서 빼기': (table, seat, item) => effectSelfTo(table, seat, item, { dest: 'gone' }),
+    '따로 두기': (table, seat, item) => effectSelfTo(table, seat, item, { dest: 'aside' }),
+    조종: effectSelfControl,
+    버리기: effectDiscardSelf,
+  };
+
+  function effectSelfIf(table, seat, item, effect) {
+    const spot = selfSpot(table, item);
+    if (!spot) {
+      return;
+    }
+    const have = spot.card[effect.kind] || 0;
+    const need = effect.at * (effect.per ? Math.max(1, table.order.length) : 1);
+    if (effect.none ? have === 0 : have >= need) {
+      SELF_THEN[effect.then](table, seat, item);
+    }
+  }
+
+  /* 판정에 실패하면 하는 일을 걸어 둔다(endTest → laterEffects). */
+  function effectFailDo(table, seat, item, effect) {
+    if (table.test) {
+      table.test.failDo = (table.test.failDo || []).concat(laterEntry(seat, item, effect));
+    }
+  }
+
+  /* 「단서 -1인원」: 조사자 수만큼 단서를 낸다(모자라면 있는 만큼 — 단추의 「필요 단서 n인원」이 먼저 막는다). */
+  function effectCluesPer(table, seat, item, effect) {
+    const count = effect.count * Math.max(1, table.order.length);
+    seat.clues = Math.max(0, seat.clues - count);
+  }
+
   /* ── 조각 07_cards.js — 주요목적의 목표 · 카드 옮기기 · 뒷면 카드 · 뒷면 고르기 ── */
   /* ── 주요목적의 목표(구문 「목표: …」 — 12-17 00:17 망령 「단서 외의 주요 목적 진행도 검토」) ──
      목표를 이루면 자동 처리가 켜진 동안 주요목적을 넘긴다(넘기면 구문 · 뒷면 고르기는 손으로 넘길 때와 같이). 마지막 장이면 알림만.
@@ -8570,6 +8821,7 @@ MKH.tablestate = (function () {
     }
     if (result.drawn && !result.success && autoOn(table)) {
       commitFailEffects(table, cards);
+      laterEffects(table, table.test.failDo);
       investigateFailedForced(table);
     }
     const attacked = table.test.kind === 'fight' && table.enemies.find((enemy) => enemy.uid === table.test.target);
