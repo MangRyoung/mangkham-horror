@@ -1,1 +1,3 @@
 data/
+# 조각(온전한 js 가 아님) — 정렬은 합친 room/state.js 로 본다(tools/parts.js)
+room/state/
