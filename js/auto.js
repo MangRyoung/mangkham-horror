@@ -2212,21 +2212,19 @@ MKH.auto = (function () {
      주요목적이 넘어갈 때 놓는 장소 · 범람 단계 · 지역 이동처럼 TTS 도우미가 진행 중에 해 주던 일을 이 단추로 적는다. */
   const WHOLE_STEP_HEADS = ['알림: ', '시작 적: '];
 
-  /* 12-13 망령 「남은 일 해」(엑셀시어 주요목적 84004 뒷면 「단서 자산이 플레이 중이면 …」): 일 앞의 「[플레이 중 <카드>|<카드>] 」는 조건 —
-     조사자 누구든 그 카드를 플레이 영역에 두고 있을 때만 한다(실행은 room/state.js stepApplies). */
-  const IN_PLAY_GUARD = /^\[플레이 중 (\S+)\] (.+)$/;
-  /* 12-17 05:16 지하 세계의 포식자 주요사건 3 「주요목적 1이면 … / 2나 3이면 …」: 「[주요목적 1|2] 」는 지금 주요목적이 그 장일 때만(1부터). */
-  const ACT_GUARD = /^\[주요목적 ([\d|]+)\] (.+)$/;
+  /* 일 앞의 조건 「[…] 」 표(실행은 room/state.js stepApplies 의 STEP_GUARDS). 줄마다 조건은 하나.
+     12-13 망령 「남은 일 해」(엑셀시어 주요목적 84004 뒷면 「단서 자산이 플레이 중이면 …」): 「[플레이 중 <카드>|<카드>] 」 — 조사자 누구든 그 카드를 플레이 영역에 두고 있을 때만.
+     12-17 05:16 지하 세계의 포식자 주요사건 3 「주요목적 1이면 … / 2나 3이면 …」: 「[주요목적 1|2] 」 — 지금 주요목적이 그 장일 때만(1부터). */
+  const STEP_GUARDS = [
+    [/^\[플레이 중 (\S+)\] (.+)$/, (found) => ({ inPlay: found[1].split('|') })],
+    [/^\[주요목적 ([\d|]+)\] (.+)$/, (found) => ({ actAt: found[1].split('|').map(Number) })],
+  ];
 
   function sceneStep(text) {
-    const guarded = text.match(IN_PLAY_GUARD);
-    const atAct = text.match(ACT_GUARD);
-    const body = guarded ? guarded[2] : atAct ? atAct[2] : text;
+    const guard = STEP_GUARDS.map(([pattern, read]) => [text.match(pattern), read]).find(([found]) => found);
+    const body = guard ? guard[0][2] : text;
     const step = parsePlain(WHOLE_STEP_HEADS.some((head) => body.startsWith(head)) ? body : '세팅: ' + body);
-    if (atAct) {
-      return Object.assign(step, { line: text, actAt: atAct[1].split('|').map(Number) });
-    }
-    return guarded ? Object.assign(step, { line: text, inPlay: guarded[1].split('|') }) : step;
+    return guard ? Object.assign(step, { line: text }, guard[1](guard[0])) : step;
   }
 
   /* 단추가 하는 일의 글 → 세팅 동작들(모르는 꼴은 kind 가 'unknown'). */

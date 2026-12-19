@@ -5859,12 +5859,14 @@ MKH.tablestate = (function () {
     table.places.filter((place) => hasTrait(place.code)).forEach((place) => (place.marks = (place.marks || 0) + step.count));
   }
 
-  /* 12-13 망령 「남은 일 해」(엑셀시어 84004 뒷면): 「[플레이 중 <카드>] 」가 붙은 일은 조사자 누군가의 플레이 영역에 그 카드가 있을 때만 한다. */
+  /* 일 앞의 조건(js/auto.js STEP_GUARDS)마다 판정 하나. 조건이 없는 일은 늘 한다.
+     12-13 망령 「남은 일 해」(엑셀시어 84004 뒷면): 「[플레이 중 <카드>] 」 — 조사자 누군가의 플레이 영역에 그 카드가 있을 때만. */
+  const STEP_GUARD_CHECKS = {
+    actAt: (table, step) => step.actAt.includes(table.act.at + 1),
+    inPlay: (table, step) => seatList(table).some((seat) => seat.play.some((item) => step.inPlay.includes(item.code))),
+  };
   function stepApplies(table, step) {
-    if (step.actAt && !step.actAt.includes(table.act.at + 1)) {
-      return false;
-    }
-    return !step.inPlay || seatList(table).some((seat) => seat.play.some((item) => step.inPlay.includes(item.code)));
+    return Object.keys(STEP_GUARD_CHECKS).every((key) => !step[key] || STEP_GUARD_CHECKS[key](table, step));
   }
 
   /* 더미에서 n장을 그 장소 옆 빈 칸(위 · 아래 · 바깥쪽 옆 · 안쪽 옆 차례)에 공개 전 면으로 놓는다. 빈 칸이 모자라면 남은 카드는 더미에 둔다. */
