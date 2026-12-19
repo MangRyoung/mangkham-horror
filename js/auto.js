@@ -876,6 +876,11 @@ MKH.auto = (function () {
     [/^특성 장소 수 (.+?)(?: 최대 (\d+))?$/, (found) => ({ kind: 'places', trait: found[1], max: Number(found[2] || 0) })],
     [/^특성 적 (전투|회피) 최고 (.+)$/, (found) => ({ kind: 'topEnemy', stat: found[1] === '전투' ? 'fight' : 'evade', trait: found[2] })],
     [/^가까운 특성 적 (전투|회피) (.+)$/, (found) => ({ kind: 'nearEnemy', stat: found[1] === '전투' ? 'fight' : 'evade', trait: found[2] })],
+    [/^장소 장막( 인쇄)?$/, (found) => ({ kind: 'shroud', printed: Boolean(found[1]) })],
+    [/^경보$/, () => ({ kind: 'alarm' })],
+    [/^손 장수$/, () => ({ kind: 'hand' })],
+    [/^공포$/, () => ({ kind: 'horror' })],
+    [/^주요목적 단계 \+1$/, () => ({ kind: 'actStage' })],
   ];
 
   function readTable(table, text) {

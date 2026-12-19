@@ -7029,6 +7029,11 @@ MKH.tablestate = (function () {
 
   function chooseOption(table, entry, seat, item, index) {
     const option = entry.options[index];
+    /* 12-19 「판정 A 또는 B」 결정: 다른 판정이 열려 있으면 그 판정을 끝낸 뒤에. */
+    if (option && table.test && hasTestEffect(option.effects)) {
+      log(table, seat.name + ': 「' + nameOf(entry.code) + '」 — 지금 판정을 끝낸 뒤에 골라 주세요.');
+      return false;
+    }
     if (!option || entry.chosen.includes(index) || !canDecide(table, seat, item, option)) {
       log(table, seat.name + ': 「' + nameOf(entry.code) + '」 — 그 선택지는 지금 고를 수 없어요.');
       return false;
@@ -7689,6 +7694,18 @@ MKH.tablestate = (function () {
       return values.size === 1 ? Array.from(values)[0] : null;
     },
   };
+
+  /* 12-19 「X 는 내 장소의 장막값 · 경보 · 손 장수 · 공포 · 주요목적 단계 + 1」(거대한 석조 건축물 · 숨어야 한다 · 기묘한 환영 …). */
+  Object.assign(DIFFICULTY_CHECKS, {
+    shroud: (table, seat, count) => {
+      const place = placeOf(table, seat.at);
+      return place ? (count.printed ? (MKH.data.card(place.code) || {}).shroud || 0 : testDifficulty(table, 'investigate', place.uid)) : null;
+    },
+    alarm: (table, seat) => seat.alarm || 0,
+    hand: (table, seat) => seat.hand.length,
+    horror: (table, seat) => seat.horror,
+    actStage: (table) => ((MKH.data.card(table.act.codes[table.act.at]) || {}).stage || 0) + 1,
+  });
 
   function enemyValue(table, enemy, stat) {
     const card = MKH.data.card(enemy.code) || {};

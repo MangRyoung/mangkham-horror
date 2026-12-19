@@ -95,6 +95,11 @@
 
   function chooseOption(table, entry, seat, item, index) {
     const option = entry.options[index];
+    /* 12-19 「판정 A 또는 B」 결정: 다른 판정이 열려 있으면 그 판정을 끝낸 뒤에. */
+    if (option && table.test && hasTestEffect(option.effects)) {
+      log(table, seat.name + ': 「' + nameOf(entry.code) + '」 — 지금 판정을 끝낸 뒤에 골라 주세요.');
+      return false;
+    }
     if (!option || entry.chosen.includes(index) || !canDecide(table, seat, item, option)) {
       log(table, seat.name + ': 「' + nameOf(entry.code) + '」 — 그 선택지는 지금 고를 수 없어요.');
       return false;

@@ -448,9 +448,26 @@ ACT_SENTENCES = (
 # 조건이 붙은 덤(「If you succeed by 2 or more, this attack deals +1 damage.」 같은 것): 줄은 만들되 덤은 빼고 참고 줄을 단다.
 ACT_SOFT = re.compile(r'^If (?:you succeed by|the attacked enemy is|you have no resources).*deals? \+\d damage\.$')
 # 폭로의 문장 하나 → 폭로 줄의 일들. 「Test [x] (n).」 뒤의 실패 문장은 앞 판정에 붙는다.
+# 12-19: 「Test [x] (X), where X is …」 — 탁자가 셀 수 있는 X(js/auto.js DIFFICULTY_COUNTS).
+X_COUNTS = {
+    "your location's shroud value": '장소 장막',
+    'the shroud value of your location': '장소 장막',
+    "equal to your location's shroud value": '장소 장막',
+    "your location's printed shroud": '장소 장막 인쇄',
+    'your alarm level': '경보',
+    'the number of cards in your hand': '손 장수',
+    'the amount of horror on your investigator': '공포',
+    '1 more than the current act number': '주요목적 단계 +1',
+    'the amount of doom in play': '판 파멸',
+}
 REVEAL_SENTENCES = (
     (re.compile(r'^Test \[(\w+)\] \((\d+|X)\)\.$'), lambda found: ['판정 ' + SKILL_WORDS[found.group(1)] + ' ' + found.group(2)]),
+    (re.compile(r'^Test \[(\w+)\] \(X\), where X is (.+?)\.$'),
+     lambda found: ['판정 ' + SKILL_WORDS[found.group(1)] + ' X = ' + X_COUNTS[found.group(2)]] if found.group(2) in X_COUNTS else None),
     (re.compile(r'^For each point you fail by, take 1 (damage|horror)\.$'), lambda found: ['실패하면 모자란 만큼 ' + TAKE_WORDS[found.group(1)]]),
+    (re.compile(r'^Take 1 (damage|horror) for each point you fail by\.$'), lambda found: ['실패하면 모자란 만큼 ' + TAKE_WORDS[found.group(1)]]),
+    (re.compile(r'^If you fail, take (\d) (?:direct )?(damage|horror) and discard (\d) cards? at random from your hand\.$'),
+     lambda found: ['실패하면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1), '실패하면 손 무작위 버리기 ' + found.group(3)]),
     (re.compile(r'^If you fail, take (\d) (damage|horror)(?: and (\d) (damage|horror))?\.$'),
      lambda found: ['실패하면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]
      + (['실패하면 ' + TAKE_WORDS[found.group(4)] + ' +' + found.group(3)] if found.group(3) else [])),
@@ -632,7 +649,8 @@ REVEAL_REST = '참고: 폭로 판정 뒤의 일은 카드 글대로 손으로 �
 def reveal_head_lines(text):
     found = re.search(r'<b>Revelation</b> - ([^\n]+)', text)
     parts = sentences(found.group(1)) if found else []
-    if not parts or not REVEAL_SENTENCES[0][0].match(parts[0]):
+    first = parts and read_sentences(parts[:1], REVEAL_SENTENCES)
+    if not first or not first[0].startswith('판정 '):
         return []
     done = []
     for part in parts:
@@ -782,6 +800,34 @@ def if_reveal_line(card, text):
     if all(effect == IF_REST for effect in then) and (not other or all(effect == IF_REST for effect in otherwise)):
         return None
     return '폭로: ' + '; '.join([line] + tail)
+
+
+# 12-19: 「Test [a] or [b] (n).」 — 어느 능력으로 할지 조사자가 고른다: `결정: 판정 a n 그리고 <뒤 일> | 판정 b n 그리고 <뒤 일>`(뒤 일은 읽히는 데까지 · 못 읽으면 알림).
+TEST_OR = (
+    re.compile(r'^Test \[(\w+)\] or \[(\w+)\] \((\d+|X)\)(?:, where X is (.+?))?\.$'),
+    re.compile(r'^Test \[(\w+)\] \((\d+)\) or \[(\w+)\] \((\d+)\)\.$'),
+)
+
+
+def test_or_line(text):
+    found = re.search(r'<b>Revelation</b> - ([^\n]+)', text)
+    parts = sentences(found.group(1)) if found else []
+    one, two = (pattern.match(parts[0]) if parts else None for pattern in TEST_OR)
+    if not one and not two:
+        return None
+    if one and one.group(3) == 'X' and one.group(4) not in X_COUNTS:
+        return None
+    level = one and (one.group(3) + (' = ' + X_COUNTS[one.group(4)] if one.group(3) == 'X' else ''))
+    tests = [(one.group(1), level), (one.group(2), level)] if one else [(two.group(1), two.group(2)), (two.group(3), two.group(4))]
+    after = []
+    for part in parts[1:]:
+        made = read_sentences([part], REVEAL_SENTENCES)
+        if made is None or any(' 그리고 ' in effect or ' | ' in effect for effect in made):
+            after.append(IF_REST)
+            break
+        after += made
+    options = [' 그리고 '.join(['판정 ' + SKILL_WORDS[skill] + ' ' + level] + after) for skill, level in tests]
+    return '폭로: 결정: ' + ' | '.join(options)
 
 
 SURGE_HAND = ' 아니면 손으로'
@@ -2225,6 +2271,8 @@ def lines_from_text(card):
             out.append(reveal)
         elif card.get('faction_code') == 'mythos' and if_reveal_line(card, own_name(card, text)):
             out.append(if_reveal_line(card, own_name(card, text)))
+        elif card.get('faction_code') == 'mythos' and test_or_line(own_name(card, text)):
+            out.append(test_or_line(own_name(card, text)))
         elif card.get('faction_code') == 'mythos' and surge_head_line(own_name(card, text)):
             out.append(surge_head_line(own_name(card, text)))
         elif card.get('faction_code') == 'mythos' and reveal_head_lines(own_name(card, text)):
@@ -2303,6 +2351,9 @@ FORCED_SENTENCES = (
     (re.compile(r'^Heal (\d) damage from (?:THIS|it|him|her)\.$'), lambda found: ['이 적 피해 -' + found.group(1)]),
     (re.compile(r'^Raise your alarm level by (\d)\.$'), lambda found: ['경보 +' + found.group(1)]),
     (re.compile(r'^For each point you fail by, take 1 (damage|horror)\.$'), lambda found: ['실패하면 모자란 만큼 ' + TAKE_WORDS[found.group(1)]]),
+    (re.compile(r'^Take 1 (damage|horror) for each point you fail by\.$'), lambda found: ['실패하면 모자란 만큼 ' + TAKE_WORDS[found.group(1)]]),
+    (re.compile(r'^If you fail, take (\d) (?:direct )?(damage|horror) and discard (\d) cards? at random from your hand\.$'),
+     lambda found: ['실패하면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1), '실패하면 손 무작위 버리기 ' + found.group(3)]),
     (re.compile(r'^If you fail, take (\d) damage and (\d) horror\.$'), lambda found: ['실패하면 피해 +' + found.group(1), '실패하면 공포 +' + found.group(2)]),
     (re.compile(r'^You must either (?:pay|spend) (\d) resources? or discard THIS\.$'), lambda found: ['결정: 자원 -' + found.group(1) + ' | 이 카드 버리기']),
     (re.compile(r'^You must either (.+?),? or (.+)\.$'), lambda found: place_choice(found)),

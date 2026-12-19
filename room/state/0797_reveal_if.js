@@ -55,6 +55,18 @@
     },
   };
 
+  /* 12-19 「X 는 내 장소의 장막값 · 경보 · 손 장수 · 공포 · 주요목적 단계 + 1」(거대한 석조 건축물 · 숨어야 한다 · 기묘한 환영 …). */
+  Object.assign(DIFFICULTY_CHECKS, {
+    shroud: (table, seat, count) => {
+      const place = placeOf(table, seat.at);
+      return place ? (count.printed ? (MKH.data.card(place.code) || {}).shroud || 0 : testDifficulty(table, 'investigate', place.uid)) : null;
+    },
+    alarm: (table, seat) => seat.alarm || 0,
+    hand: (table, seat) => seat.hand.length,
+    horror: (table, seat) => seat.horror,
+    actStage: (table) => ((MKH.data.card(table.act.codes[table.act.at]) || {}).stage || 0) + 1,
+  });
+
   function enemyValue(table, enemy, stat) {
     const card = MKH.data.card(enemy.code) || {};
     return ((stat === 'fight' ? card.enemy_fight : card.enemy_evade) || 0) + enemyBonus(table, enemy)[stat];
