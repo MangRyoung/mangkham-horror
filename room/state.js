@@ -2663,6 +2663,7 @@ MKH.tablestate = (function () {
     '단서 없음': (table, seat) => !seat.clues,
     '범람 없음': (table, seat) => !(placeOf(table, seat.at) || {}).flood,
     '그림자 적 없음': (table) => !table.enemies.some((enemy) => enemy.shadow),
+    '적 없음': (table) => !table.enemies.length,
     '특성 적 없음': (table, seat, effect) => !table.enemies.some((enemy) => hasTraitCode(enemy.code, effect.trait)),
   };
 
@@ -3808,6 +3809,9 @@ MKH.tablestate = (function () {
     pickSeat: () => {},
     pickLocus: effectPickLocus,
     moveLocus: effectMoveLocus,
+    factionDoom: effectFactionDoom,
+    factionDoomAlone: effectFactionDoomAlone,
+    factionDoomMost: effectFactionDoomMost,
     testSeat: () => {},
     attackedSeat: () => {},
     backToMe: () => {},
@@ -5864,9 +5868,13 @@ MKH.tablestate = (function () {
   const STEP_GUARD_CHECKS = {
     actAt: (table, step) => step.actAt.includes(table.act.at + 1),
     inPlay: (table, step) => seatList(table).some((seat) => seat.play.some((item) => step.inPlay.includes(item.code))),
+    firstFlip: (table, step, code) => firstToStage(table, code),
+    asideHas: (table, step) =>
+      step.asideHas.some((code) => table.aside.includes(code) || (table.piles || []).some((pile) => pile.codes.includes(code))),
   };
-  function stepApplies(table, step) {
-    return Object.keys(STEP_GUARD_CHECKS).every((key) => !step[key] || STEP_GUARD_CHECKS[key](table, step));
+  /* code: 뒷면을 넘기는 카드(「[처음 넘김] 」을 볼 때). */
+  function stepApplies(table, step, code = '') {
+    return Object.keys(STEP_GUARD_CHECKS).every((key) => !step[key] || STEP_GUARD_CHECKS[key](table, step, code));
   }
 
   /* 더미에서 n장을 그 장소 옆 빈 칸(위 · 아래 · 바깥쪽 옆 · 안쪽 옆 차례)에 공개 전 면으로 놓는다. 빈 칸이 모자라면 남은 카드는 더미에 둔다. */
@@ -6362,6 +6370,74 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': 공포 ' + healed + '을(를) 치유했어요.');
   }
 
+  /* ── 12-19 망령 「아직 손으로 하는 것 … 작업」: 뒷면의 「처음 넘어간 주요사건이면」 · 세력 파멸 · 플레이어 카드 파멸 ── */
+  /* 넘긴 카드가 세력 덱의 몇 번째 장인지 보고, 다른 세력 덱이 아직 그 장을 넘기지 않았으면 처음(넘긴 덱은 이미 다음 장에 있다). */
+  function firstToStage(table, code) {
+    const decks = agendaDecks(table).filter((deckName) => table[deckName]);
+    const own = decks.find((deckName) => table[deckName].codes.includes(code));
+    if (!own) {
+      return false;
+    }
+    const stage = table[own].codes.indexOf(code);
+    return decks.filter((deckName) => deckName !== own).every((deckName) => table[deckName].at <= stage);
+  }
+  function factionDoom(table, name, by, code) {
+    const track = (table.tracks || []).find((item) => item.name === name);
+    if (!track) {
+      log(table, '알림 — 「' + nameOf(code) + '」: ' + (name || '세력') + ' 주요사건 덱이 없어요. 파멸 ' + by + '은(는) 손으로 놓아 주세요.');
+      return;
+    }
+    const placed = placeDoom(table, track.deck, by);
+    autoLog(table, '「' + nameOf(code) + '」 — ' + track.name + ' 주요사건에 파멸 ' + placed + '.');
+    tellDoomFull(table, track.deck);
+  }
+  function effectFactionDoom(table, seat, item, effect) {
+    factionDoom(table, effect.name || MKH.auto.faction(item.code), effect.by, item.code);
+  }
+  /* 허무주의 별지기 · 낙원의 광신자 · 무리의 사도: 라운드 끝에 다른 세력 적이 판에 없으면 제 세력에 파멸. */
+  function effectFactionDoomAlone(table, seat, item, effect) {
+    const mine = MKH.auto.faction(item.code);
+    if (!table.enemies.some((enemy) => enemyFaction(enemy) && enemyFaction(enemy) !== mine)) {
+      factionDoom(table, mine, effect.by, item.code);
+    }
+  }
+  /* 잠든 사이에: 판에 적이 가장 많은 세력마다(동률이면 모두) 파멸. */
+  function effectFactionDoomMost(table, seat, item, effect) {
+    const counts = factionOrder(table).map((name) => [name, table.enemies.filter((enemy) => enemyFaction(enemy) === name).length]);
+    const most = Math.max(0, ...counts.map(([, count]) => count));
+    counts.filter(([, count]) => most && count === most).forEach(([name]) => factionDoom(table, name, effect.by, item.code));
+  }
+  function playerDoom(table) {
+    return seatList(table)
+      .flatMap((seat) => seat.play)
+      .filter((item) => MKH.auto.usesLabel(item.code) === '파멸')
+      .reduce((sum, item) => sum + (item.tokens || 0), 0);
+  }
+  /* 고친 뒤 플레이어 카드의 파멸이 늘었고 지금 주요목적이 「강제 플레이어 카드 파멸: 주요사건에도」면, 늘어난 만큼 판 위 띠로 묻는다(table.doomAsk). */
+  function playerDoomPlaced(before, after) {
+    const act = after.act.codes[after.act.at];
+    if (!before || !after.tracks || !autoOn(after) || !MKH.auto.doomEcho(act)) {
+      return;
+    }
+    const grew = playerDoom(after) - playerDoom(before);
+    if (grew > 0) {
+      after.doomAsk = (after.doomAsk || 0) + grew;
+      log(after, '「' + nameOf(act) + '」 — 플레이어 카드에 파멸 ' + grew + '이(가) 놓여 주요사건에도 놓아요. 판 위 띠에서 덱을 골라 주세요.');
+    }
+  }
+  function doomAskPut(table, deckName) {
+    if (!table.doomAsk || !trackOf(table, deckName)) {
+      return;
+    }
+    table.doomAsk -= 1;
+    if (!table.doomAsk) {
+      delete table.doomAsk;
+    }
+    const placed = placeDoom(table, deckName, 1);
+    log(table, trackOf(table, deckName).name + ' 주요사건에 파멸 ' + placed + '(플레이어 카드의 파멸).');
+    tellDoomFull(table, deckName);
+  }
+
   /* ── 조각 07_cards.js — 주요목적의 목표 · 카드 옮기기 · 뒷면 카드 · 뒷면 고르기 ── */
   /* ── 주요목적의 목표(구문 「목표: …」 — 12-17 00:17 망령 「단서 외의 주요 목적 진행도 검토」) ──
      목표를 이루면 자동 처리가 켜진 동안 주요목적을 넘긴다(넘기면 구문 · 뒷면 고르기는 손으로 넘길 때와 같이). 마지막 장이면 알림만.
@@ -6839,7 +6915,7 @@ MKH.tablestate = (function () {
       return;
     }
     table.flipped.push(code);
-    const applied = steps.filter((step) => stepApplies(table, step));
+    const applied = steps.filter((step) => stepApplies(table, step, code));
     applied.forEach((step) => SETUP_STEPS[step.op](table, step));
     settleBoard(table);
     autoSteps(table, '「' + nameOf(code) + '」 뒷면', applied);
@@ -7952,6 +8028,8 @@ MKH.tablestate = (function () {
     agendaDecks,
     trackOf,
     isAgendaDeck,
+    playerDoomPlaced,
+    doomAskPut,
     changeWards,
     placeDoom,
     locusAskDone,

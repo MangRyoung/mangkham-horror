@@ -202,6 +202,16 @@ MKH.tableview = (function () {
     return table.tracks.map((track) => threadHtml(table, track.deck, '주요사건 ' + track.name)).join('');
   }
 
+  /* 12-19 외부 신들의 전쟁 주요목적: 플레이어 카드에 놓인 파멸을 어느 세력 주요사건에도 놓을지(남은 만큼 한 번에 하나씩). */
+  function doomEchoHtml(table) {
+    if (!table.doomAsk || !table.tracks) {
+      return [];
+    }
+    return [`<span>플레이어 카드의 파멸 ${table.doomAsk} — 주요사건에도:</span>`].concat(
+      table.tracks.map((track) => `<button class="ghost mini" data-do="doomAskPut" data-id="${escape(track.deck)}">${escape(track.name)}</button>`),
+    );
+  }
+
   /* 12-14 망령 「계속 할거 해」: 주요사건 옆에 놓인 재앙(시끄러운 군중 · 어둠 속 속삭임 …) — 작게 늘어놓고, 누르면 그 카드 창(버리기 · 위협 영역으로). */
   function agendaSideHtml(table) {
     const items = table.agendaSide || [];
@@ -656,7 +666,7 @@ MKH.tableview = (function () {
         (ask) =>
           `<button data-do="locusAskOpen" data-id="${escape(ask.uid)}">${escape(table.seats[ask.seat].name)} — 「${escape(cardOf(ask.code).name)}」 거점 고르기</button>`,
       );
-    const all = asks.concat(attaches, market, shown, moves, loci);
+    const all = asks.concat(attaches, market, shown, moves, loci, doomEchoHtml(table));
     const open = (table.blackMarket || []).length
       ? `<p class="startask"><b>암시장 ${table.blackMarket.length}장</b> <button data-do="bmOpen">펴 둔 카드 보기 · 내기</button></p>`
       : '';

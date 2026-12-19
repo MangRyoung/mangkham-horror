@@ -1027,6 +1027,8 @@
     agendaDecks,
     trackOf,
     isAgendaDeck,
+    playerDoomPlaced,
+    doomAskPut,
     changeWards,
     placeDoom,
     locusAskDone,

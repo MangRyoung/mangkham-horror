@@ -334,6 +334,7 @@ MKH.table = (function () {
     }
     const line = made || quietLine(before, after);
     rules().enemiesEntered(before, after);
+    rules().playerDoomPlaced(before, after);
     rules().engagedForced(before, after);
     rules().checkDefeats(after);
     rules().checkObjective(after);
@@ -3647,6 +3648,7 @@ MKH.table = (function () {
     spawnOpen: (data) => openSpawnPick(data.id),
     moveAskOpen: (data) => openMoveAsk(data.id),
     locusAskOpen: (data) => openLocusAsk(data.id),
+    doomAskPut: (data) => change((next) => rules().doomAskPut(next, data.id)),
     attachedTest: (data) => {
       const place = rules().placeOf(table(), ui.focus.uid);
       const item = place && (place.attach || [])[ui.focus.attached];

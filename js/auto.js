@@ -260,7 +260,7 @@ MKH.auto = (function () {
     ],
     [/^가까운 장소에 붙이기$/, 'attachNearest', () => ({}), ['가장 가까운, 같은 카드가 없는 장소에 부착', '가까운 장소에 붙이기']],
     [
-      /^급증 조건 (단서 없음|범람 없음|그림자 적 없음|특성 적 없음 (\S+))( 아니면 손으로)?$/,
+      /^급증 조건 (단서 없음|범람 없음|그림자 적 없음|적 없음|특성 적 없음 (\S+))( 아니면 손으로)?$/,
       'surgeIf',
       (found) => ({ when: found[2] ? '특성 적 없음' : found[1], trait: found[2] || '', elseByHand: Boolean(found[3]) }),
       ['조건이 맞으면 급증(한 장 더)', '급증 조건 단서 없음'],
@@ -313,6 +313,25 @@ MKH.auto = (function () {
     ],
     [/^거점 고르기$/, 'pickLocus', () => ({}), ['이 카드의 거점(공개된 장소) 고르기 — 판에서', '거점 고르기']],
     [/^거점으로 이동$/, 'moveLocus', () => ({}), ['이 카드의 거점으로 옮기기', '거점으로 이동']],
+    /* 12-19 망령 「아직 손으로 하는 것 … 작업」(외부 신들의 전쟁): 세력 주요사건 덱에 파멸 — 이름이 없으면 이 카드의 세력. */
+    [
+      /^세력 파멸 \+(\d+)(?: (\S+))?$/,
+      'factionDoom',
+      (found) => ({ by: Number(found[1]), name: found[2] || '' }),
+      ['세력 주요사건에 파멸(이름이 없으면 이 카드의 세력)', '세력 파멸 +1 파랑'],
+    ],
+    [
+      /^다른 세력 적 없으면 세력 파멸 \+(\d+)$/,
+      'factionDoomAlone',
+      (found) => ({ by: Number(found[1]) }),
+      ['다른 세력 적이 판에 없을 때만 이 카드 세력에 파멸', '다른 세력 적 없으면 세력 파멸 +1'],
+    ],
+    [
+      /^앞선 세력 파멸 \+(\d+)$/,
+      'factionDoomMost',
+      (found) => ({ by: Number(found[1]) }),
+      ['판에 적이 가장 많은 세력마다 파멸', '앞선 세력 파멸 +1'],
+    ],
     /* 12-19 「잘 봐!」: 올릴 때 쓴 자원(구문 「올릴 때 비용: 자원 최대 3」)의 n배를 받는다. */
     [/^쓴 자원 (\d+)배 받기$/, 'spentPayback', (found) => ({ times: Number(found[1]) }), ['올릴 때 쓴 자원의 n배 받기', '쓴 자원 2배 받기']],
   ];
@@ -803,7 +822,7 @@ MKH.auto = (function () {
     [/^판에 들어옴$/, 'enterBoard', () => ({}), ['조우 덱에서 뽑히면 판에 들어오는 장소', '판에 들어옴']],
     [/^범람 최대 (\d)$/, 'floodCap', (found) => ({ max: Number(found[1]) }), ['이 장소의 범람 한도(0 = 범람 안 함)', '범람 최대 1']],
     [
-      /^연결: (위아래|왼쪽|오른쪽|앞뒤 열|같은 이름|특성 (\S+))$/,
+      /^연결: (위아래|왼쪽|오른쪽|앞뒤 열|같은 이름|특성 (.+))$/,
       'linkRule',
       (found) => ({ how: found[2] ? '특성' : found[1], trait: found[2] || '' }),
       ['글로 적힌 연결', '연결: 위아래'],
@@ -945,6 +964,13 @@ MKH.auto = (function () {
     ],
     [/^덱 검색 뒤: 공포 -(\d+)$/, 'searchAfter', (found) => ({ count: Number(found[1]) }), ['덱 검색으로 뽑은 뒤 공포 치유', '덱 검색 뒤: 공포 -2']],
     [/^덱 검색 차례: 같은 장소 모두$/, 'searchEach', () => ({}), ['같은 장소 조사자마다 차례로 덱 검색', '덱 검색 차례: 같은 장소 모두']],
+    /* 12-19 외부 신들의 전쟁 주요목적: 「플레이어 카드에 파멸이 놓이면 아무 주요사건에도 그만큼」 — 탁자가 판 위 띠로 어느 덱에 놓을지 묻는다. */
+    [
+      /^강제 플레이어 카드 파멸: 주요사건에도$/,
+      'doomEcho',
+      () => ({}),
+      ['플레이어 카드에 파멸이 놓이면 주요사건에도(고르기)', '강제 플레이어 카드 파멸: 주요사건에도'],
+    ],
     /* 12-15 16:13 망령 「'이 카드를 다른 카드에 부착합니다' 같은 효과 처리도」 · 「'다른 카드에 부착'하는 효과 있는 카드에만」: 내면(또는 공개하면) 다른 카드에 붙는 카드 —
        자산 = 조사자의 플레이 영역 자산, 적 = 판의 적. 붙는 일은 room/state.js attachToCard. */
     [/^부착: (자산|적)$/, 'attachTo', (found) => ({ target: found[1] }), ['다른 카드에 붙는 카드', '부착: 자산']],
@@ -1413,6 +1439,7 @@ MKH.auto = (function () {
     'searchInstead',
     'searchAfter',
     'searchEach',
+    'doomEcho',
     'attachTo',
     'startsInPlay',
     'startsInHand',
@@ -1510,6 +1537,7 @@ MKH.auto = (function () {
     searchInstead: '덱 검색 대신 치유',
     searchAfter: '덱 검색 뒤 치유',
     searchEach: '같은 장소 모두 덱 검색',
+    doomEcho: '플레이어 카드 파멸을 주요사건에도',
     attachTo: '붙는 대상',
     startsInPlay: '시작 자리',
     startsInHand: '시작 자리',
@@ -1758,6 +1786,10 @@ MKH.auto = (function () {
 
   function playsForOther(code) {
     return effects('cards', code, 'playForOther');
+  }
+
+  function doomEcho(code) {
+    return effects('cards', code, 'doomEcho').length > 0;
   }
 
   function searchRule(code, kind) {
@@ -2218,11 +2250,14 @@ MKH.auto = (function () {
   const STEP_GUARDS = [
     [/^\[플레이 중 (\S+)\] (.+)$/, (found) => ({ inPlay: found[1].split('|') })],
     [/^\[주요목적 ([\d|]+)\] (.+)$/, (found) => ({ actAt: found[1].split('|').map(Number) })],
+    /* 12-19 외부 신들의 전쟁 「이 장이 그 단계(1b · 2b)로 처음 넘어간 주요사건이면」 · 「따로 둔 ○○이 있으면」. */
+    [/^\[처음 넘김\] (.+)$/, () => ({ firstFlip: true })],
+    [/^\[따로 둠 (\S+)\] (.+)$/, (found) => ({ asideHas: found[1].split('|') })],
   ];
 
   function sceneStep(text) {
     const guard = STEP_GUARDS.map(([pattern, read]) => [text.match(pattern), read]).find(([found]) => found);
-    const body = guard ? guard[0][2] : text;
+    const body = guard ? guard[0][guard[0].length - 1] : text;
     const step = parsePlain(WHOLE_STEP_HEADS.some((head) => body.startsWith(head)) ? body : '세팅: ' + body);
     return guard ? Object.assign(step, { line: text }, guard[1](guard[0])) : step;
   }
@@ -2259,6 +2294,7 @@ MKH.auto = (function () {
     standingCuts,
     playsForOther,
     searchRule,
+    doomEcho,
     spentIcons,
     spawnKeys,
     startResources,

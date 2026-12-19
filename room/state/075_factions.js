@@ -294,3 +294,71 @@
     log(table, seat.name + ': 공포 ' + healed + '을(를) 치유했어요.');
   }
 
+  /* ── 12-19 망령 「아직 손으로 하는 것 … 작업」: 뒷면의 「처음 넘어간 주요사건이면」 · 세력 파멸 · 플레이어 카드 파멸 ── */
+  /* 넘긴 카드가 세력 덱의 몇 번째 장인지 보고, 다른 세력 덱이 아직 그 장을 넘기지 않았으면 처음(넘긴 덱은 이미 다음 장에 있다). */
+  function firstToStage(table, code) {
+    const decks = agendaDecks(table).filter((deckName) => table[deckName]);
+    const own = decks.find((deckName) => table[deckName].codes.includes(code));
+    if (!own) {
+      return false;
+    }
+    const stage = table[own].codes.indexOf(code);
+    return decks.filter((deckName) => deckName !== own).every((deckName) => table[deckName].at <= stage);
+  }
+  function factionDoom(table, name, by, code) {
+    const track = (table.tracks || []).find((item) => item.name === name);
+    if (!track) {
+      log(table, '알림 — 「' + nameOf(code) + '」: ' + (name || '세력') + ' 주요사건 덱이 없어요. 파멸 ' + by + '은(는) 손으로 놓아 주세요.');
+      return;
+    }
+    const placed = placeDoom(table, track.deck, by);
+    autoLog(table, '「' + nameOf(code) + '」 — ' + track.name + ' 주요사건에 파멸 ' + placed + '.');
+    tellDoomFull(table, track.deck);
+  }
+  function effectFactionDoom(table, seat, item, effect) {
+    factionDoom(table, effect.name || MKH.auto.faction(item.code), effect.by, item.code);
+  }
+  /* 허무주의 별지기 · 낙원의 광신자 · 무리의 사도: 라운드 끝에 다른 세력 적이 판에 없으면 제 세력에 파멸. */
+  function effectFactionDoomAlone(table, seat, item, effect) {
+    const mine = MKH.auto.faction(item.code);
+    if (!table.enemies.some((enemy) => enemyFaction(enemy) && enemyFaction(enemy) !== mine)) {
+      factionDoom(table, mine, effect.by, item.code);
+    }
+  }
+  /* 잠든 사이에: 판에 적이 가장 많은 세력마다(동률이면 모두) 파멸. */
+  function effectFactionDoomMost(table, seat, item, effect) {
+    const counts = factionOrder(table).map((name) => [name, table.enemies.filter((enemy) => enemyFaction(enemy) === name).length]);
+    const most = Math.max(0, ...counts.map(([, count]) => count));
+    counts.filter(([, count]) => most && count === most).forEach(([name]) => factionDoom(table, name, effect.by, item.code));
+  }
+  function playerDoom(table) {
+    return seatList(table)
+      .flatMap((seat) => seat.play)
+      .filter((item) => MKH.auto.usesLabel(item.code) === '파멸')
+      .reduce((sum, item) => sum + (item.tokens || 0), 0);
+  }
+  /* 고친 뒤 플레이어 카드의 파멸이 늘었고 지금 주요목적이 「강제 플레이어 카드 파멸: 주요사건에도」면, 늘어난 만큼 판 위 띠로 묻는다(table.doomAsk). */
+  function playerDoomPlaced(before, after) {
+    const act = after.act.codes[after.act.at];
+    if (!before || !after.tracks || !autoOn(after) || !MKH.auto.doomEcho(act)) {
+      return;
+    }
+    const grew = playerDoom(after) - playerDoom(before);
+    if (grew > 0) {
+      after.doomAsk = (after.doomAsk || 0) + grew;
+      log(after, '「' + nameOf(act) + '」 — 플레이어 카드에 파멸 ' + grew + '이(가) 놓여 주요사건에도 놓아요. 판 위 띠에서 덱을 골라 주세요.');
+    }
+  }
+  function doomAskPut(table, deckName) {
+    if (!table.doomAsk || !trackOf(table, deckName)) {
+      return;
+    }
+    table.doomAsk -= 1;
+    if (!table.doomAsk) {
+      delete table.doomAsk;
+    }
+    const placed = placeDoom(table, deckName, 1);
+    log(table, trackOf(table, deckName).name + ' 주요사건에 파멸 ' + placed + '(플레이어 카드의 파멸).');
+    tellDoomFull(table, deckName);
+  }
+

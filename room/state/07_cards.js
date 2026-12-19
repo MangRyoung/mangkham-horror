@@ -475,7 +475,7 @@
       return;
     }
     table.flipped.push(code);
-    const applied = steps.filter((step) => stepApplies(table, step));
+    const applied = steps.filter((step) => stepApplies(table, step, code));
     applied.forEach((step) => SETUP_STEPS[step.op](table, step));
     settleBoard(table);
     autoSteps(table, '「' + nameOf(code) + '」 뒷면', applied);

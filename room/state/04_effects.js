@@ -364,6 +364,7 @@
     '단서 없음': (table, seat) => !seat.clues,
     '범람 없음': (table, seat) => !(placeOf(table, seat.at) || {}).flood,
     '그림자 적 없음': (table) => !table.enemies.some((enemy) => enemy.shadow),
+    '적 없음': (table) => !table.enemies.length,
     '특성 적 없음': (table, seat, effect) => !table.enemies.some((enemy) => hasTraitCode(enemy.code, effect.trait)),
   };
 
@@ -1509,6 +1510,9 @@
     pickSeat: () => {},
     pickLocus: effectPickLocus,
     moveLocus: effectMoveLocus,
+    factionDoom: effectFactionDoom,
+    factionDoomAlone: effectFactionDoomAlone,
+    factionDoomMost: effectFactionDoomMost,
     testSeat: () => {},
     attackedSeat: () => {},
     backToMe: () => {},

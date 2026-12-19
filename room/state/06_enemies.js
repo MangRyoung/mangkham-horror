@@ -890,9 +890,13 @@
   const STEP_GUARD_CHECKS = {
     actAt: (table, step) => step.actAt.includes(table.act.at + 1),
     inPlay: (table, step) => seatList(table).some((seat) => seat.play.some((item) => step.inPlay.includes(item.code))),
+    firstFlip: (table, step, code) => firstToStage(table, code),
+    asideHas: (table, step) =>
+      step.asideHas.some((code) => table.aside.includes(code) || (table.piles || []).some((pile) => pile.codes.includes(code))),
   };
-  function stepApplies(table, step) {
-    return Object.keys(STEP_GUARD_CHECKS).every((key) => !step[key] || STEP_GUARD_CHECKS[key](table, step));
+  /* code: 뒷면을 넘기는 카드(「[처음 넘김] 」을 볼 때). */
+  function stepApplies(table, step, code = '') {
+    return Object.keys(STEP_GUARD_CHECKS).every((key) => !step[key] || STEP_GUARD_CHECKS[key](table, step, code));
   }
 
   /* 더미에서 n장을 그 장소 옆 빈 칸(위 · 아래 · 바깥쪽 옆 · 안쪽 옆 차례)에 공개 전 면으로 놓는다. 빈 칸이 모자라면 남은 카드는 더미에 둔다. */
