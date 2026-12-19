@@ -231,6 +231,10 @@
   function effectToThreat(table, seat, item, effect = {}) {
     if (item.shown !== undefined) {
       shownTo(table, item.shown, 'threat', seat.id);
+      if (effect.agenda || effect.act) {
+        const host = effect.act ? '주요목적' : '주요사건';
+        log(table, '알림 — 「' + nameOf(item.code) + '」은(는) 현재 ' + host + '에 붙은 카드로 여겨 주세요(위협 영역에 뒀어요).');
+      }
     } else if (item.fromHand && seat.hand.includes(item.code)) {
       seat.hand.splice(seat.hand.lastIndexOf(item.code), 1);
       item.entry = { uid: nextUid(table), code: item.code, exhausted: false, tokens: effect.tokens || 0 };
@@ -373,12 +377,14 @@
   }
 
   /* 12-17 08:36: 「같은 카드가 없는 가장 가까운 장소에 붙인다」 — 내 장소부터 거리 차례로, 그 거리의 후보가 하나일 때만(여럿이면 내 장소에 두지 않고 알림). */
-  function effectAttachNearest(table, seat, item) {
+  function effectAttachNearest(table, seat, item, effect = {}) {
     const from = seat && placeOf(table, seat.at);
     if (item.shown === undefined || !from) {
       return;
     }
-    const free = (place) => !(place.attach || []).some((other) => (other.code || other) === item.code);
+    /* 12-19: 「가장 가까운 [[특성]] 장소」(끈끈한 발 · 차원의 틈) — 그 특성 장소만. */
+    const free = (place) =>
+      !(place.attach || []).some((other) => (other.code || other) === item.code) && (!effect.trait || hasTraitCode(place.code, effect.trait));
     const seen = new Set([from.uid]);
     let layer = [from];
     while (layer.length) {
@@ -403,6 +409,7 @@
   /* 조건 급증: 맞으면 한 장 더 뽑는다(키워드 급증과 같은 길). */
   const SURGE_CHECKS = {
     '단서 없음': (table, seat) => !seat.clues,
+    '장소 단서 없음': (table, seat) => !(placeOf(table, seat.at) || {}).clues,
     '범람 없음': (table, seat) => !(placeOf(table, seat.at) || {}).flood,
     '그림자 적 없음': (table) => !table.enemies.some((enemy) => enemy.shadow),
     '적 없음': (table) => !table.enemies.length,
@@ -1655,6 +1662,15 @@
     toThreat: effectToThreat,
     toHand: (table, seat, item) => item.shown !== undefined && shownTo(table, item.shown, 'hand', seat.id),
     attachHere: effectAttachHere,
+    toPlay: effectToPlay,
+    putAtPlace: effectPutAtPlace,
+    putOnce: effectPutOnce,
+    attachMost: effectAttachMost,
+    attachRandom: effectAttachRandom,
+    moveToDrawn: effectMoveToDrawn,
+    placeDoomHere: effectPlaceDoomHere,
+    attachNearestTrait: effectAttachNearestTrait,
+    attachEnemyCode: effectAttachEnemyCode,
     attachPlayedHere: effectAttachPlayedHere,
     discardSelf: effectDiscardSelf,
     drawEncounter: effectDrawEncounter,

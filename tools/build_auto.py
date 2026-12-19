@@ -461,7 +461,7 @@ REVEAL_SENTENCES = (
     (re.compile(r'^(?:Put .+ into play in|Add .+ to) your threat area\.$'), lambda found: ['위협 영역에']),
     (re.compile(r'^Put THIS into play next to the agenda deck\.$'), lambda found: ['주요사건 옆에']),
     (re.compile(r'^If you fail, (?:put THIS into play in|add THIS to) your threat area\.$'), lambda found: ['실패하면 위협 영역에']),
-    (re.compile(r'^Attach (?:THIS )?to your location\.$'), lambda found: ['장소에 붙이기']),
+    (re.compile(r'^Attach (?:THIS |this card )?to your location\.$'), lambda found: ['장소에 붙이기']),
     (re.compile(r'^Discard the top (\d+) cards? of your deck\.$'), lambda found: ['덱 버리기 ' + found.group(1)]),
     # 12-16 「조사자 약점 상당수가 폭로 효과 처리가 안 된 것 같습니다」: 약점 재앙에 자주 나오는 꼴.
     (re.compile(r'^Discard cards from the top of the encounter deck until an enemy is discarded\.$'), lambda found: []),
@@ -469,14 +469,14 @@ REVEAL_SENTENCES = (
     (re.compile(r'^Attach (?:"?THIS"?) to that enemy and spawn it at a connecting location, if able\.$'), lambda found: ['조우 덱에서 적 찾기 이어진 장소']),
     (re.compile(r'^Attach THIS to the location farthest from you\.$'), lambda found: ['가장 먼 장소에 붙이기']),
     # 12-17 08:36 망령 「더더 해」: 가장 가까운 (같은 카드가 없는) 장소에 붙이기 · 조건 급증 · 자원 잃기 · 단서 내려놓기.
-    (re.compile(r'^Attach (?:THIS )?to the nearest location without (?:a copy of )?THIS attached\.$'), lambda found: ['가까운 장소에 붙이기']),
+    (re.compile(r'^Attach (?:THIS )?to the nearest location without (?:a copy of |a )?THIS attached\.$'), lambda found: ['가까운 장소에 붙이기']),
     (re.compile(r'^If you have no clues, THIS gains surge\.$'), lambda found: ['급증 조건 단서 없음']),
     (re.compile(r'^If your location is unflooded, THIS gains surge\.$'), lambda found: ['급증 조건 범람 없음']),
     (re.compile(r'^If there are no enemies in the shadows, THIS gains surge\.$'), lambda found: ['급증 조건 그림자 적 없음']),
     (re.compile(r'^If there are no \[\[(\w+)\]\] enemies in play, THIS gains surge\.$'), lambda found: ['급증 조건 특성 적 없음 ' + found.group(1)]),
     (re.compile(r'^Lose (\d) resources?\.$'), lambda found: ['자원 -' + found.group(1)]),
     (re.compile(r'^Place (\d) of your clues on your location\.$'), lambda found: ['단서 놓기 ' + found.group(1)]),
-    (re.compile(r'^Attach THIS to the current agenda\.$'), lambda found: ['주요사건에 붙이기']),
+    (re.compile(r'^Attach (?:THIS )?to the current agenda\.$'), lambda found: ['주요사건에 붙이기']),
     (re.compile(r'^Then, search the chaos bag for an \[(\w+)\] token and seal it on THIS\.$'), lambda found: ['봉인 ' + found.group(1)]),
     (re.compile(r'^Put THIS into play in your threat area, with (\d) (?:clues|horror|resources|doom) on it\.$'), lambda found: ['위협 영역에 토큰 ' + found.group(1)]),
     (re.compile(r'^Exhaust all assets you control and put THIS into play in your threat area\.$'), lambda found: ['자산 모두 소진', '위협 영역에']),
@@ -485,10 +485,48 @@ REVEAL_SENTENCES = (
     (re.compile(r'^Add (\d) \[(curse|bless)\] tokens? to the chaos bag\.$'), lambda found: ['주머니 +' + found.group(2)] * int(found.group(1))),
     (re.compile(r'^Secretly add .+ to your hand\.$'), lambda found: ['손에 넣기']),
     (re.compile(r'^(?:Limit 1 per (?:location|investigator)|Cannot be canceled)\.$'), lambda found: []),
+    # 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 같은 카드가 없을 때만 · 단서 · 조사자가 가장 많은 장소 · 무작위 · 특성 장소 · 주요목적 · 특성 적에 붙이기.
+    # 「(if there is, discard THIS and it gains surge instead)」 · 「Otherwise, THIS gains surge.」는 reveal_line 이 먼저 한 꼴로 고른다(REVEAL_SAME).
+    (re.compile(r'^(?:Put THIS into play in|Add THIS to) your threat area if there is no (?:other )?copy of (?:THIS|it) in (?:your threat area|play)( \(if there is, discard THIS and it gains surge instead\))?\.$'),
+     lambda found: ['위협 영역에 (같은 카드 없으면' + (', 아니면 급증' if found.group(1) else '') + ')']),
+    (re.compile(r'^Attach (?:THIS )?to your location if there is no copy of THIS attached( \(if there is, discard THIS and it gains surge instead\))?\.$'),
+     lambda found: ['장소에 붙이기 (같은 카드 없으면' + (', 아니면 급증' if found.group(1) else '') + ')']),
+    (re.compile(r"^Add THIS to any investigator's threat area\.$"), lambda found: ['위협 영역에', '알림 다른 조사자의 위협 영역에 두어도 돼요(카드를 끌어 옮겨 주세요)']),
+    (re.compile(r'^Attach (?:THIS )?to the location with the most (investigators|clues), and without (?:a copy of |a )?THIS attached\.$'),
+     lambda found: ['붙이기 ' + ('조사자' if found.group(1) == 'investigators' else '단서') + ' 가장 많은 장소']),
+    (re.compile(r'^(?:You must attach|Attach) (?:THIS )?to either the current agenda or the current act\.$'),
+     lambda found: ['주요사건에 붙이기', '알림 주요목적에 붙여도 돼요(골라서 — 카드대로)']),
+    (re.compile(r'^Attach (?:THIS )?to the current act\.$'), lambda found: ['주요목적에 붙이기']),
+    (re.compile(r'^Attach (?:THIS )?to a random location\.$'), lambda found: ['무작위 장소에 붙이기']),
+    (re.compile(r'^Place breaches on attached location until there are exactly (\d) breaches on it\.$'),
+     lambda found: ['알림 붙은 장소의 균열을 ' + found.group(1) + '개로 맞춰 주세요']),
+    (re.compile(r'^Attach (?:THIS )?to the nearest (?:revealed )?\[\[(\w+)\]\] location(?: without (?:a copy of )?THIS attached)?(?:, if able)?\.$'),
+     lambda found: ['가까운 장소에 붙이기 특성 ' + found.group(1)]),
+    (re.compile(r'^Take (\d) (damage|horror) and attach (?:THIS )?to the nearest location without (?:a copy of |a )?THIS attached\.$'),
+     lambda found: [TAKE_WORDS[found.group(2)] + ' +' + found.group(1), '가까운 장소에 붙이기']),
+    (re.compile(r'^Place (\d) doom on THIS\.$'), lambda found: ['알림 붙인 이 카드에 파멸 ' + found.group(1) + '개를 놓아 주세요']),
+    (re.compile(r'^If attached location is flooded, THIS gains surge\.$'), lambda found: ['알림 붙은 장소가 범람해 있으면 급증 — 조우 카드를 한 장 더 뽑아 주세요']),
+    (re.compile(r'^If there are no clues on your location, THIS gains surge\.$'), lambda found: ['급증 조건 장소 단서 없음']),
+    (re.compile(r'^Attach (?:THIS )?to your location, then place (\d) doom on that location\.$'), lambda found: ['장소에 붙이기', '내 장소 파멸 +' + found.group(1)]),
+    (re.compile(r'^Attach (?:THIS )?to your location or a connecting location\.$'), lambda found: ['장소에 붙이기', '알림 이어진 장소에 붙여도 돼요(카드를 끌어 옮겨 주세요)']),
+    (re.compile(r'^If THIS would leave play, set it aside, out of play\.$'), lambda found: []),
+    (re.compile(r'^If you are poisoned, THIS gains surge\.$'), lambda found: ['알림 중독 상태면 급증 — 조우 카드를 한 장 더 뽑아 주세요']),
+    (re.compile(r'^Attach (?:THIS )?to the nearest \[\[([\w ]+)\]\] enemy\.$'), lambda found: ['가까운 특성 적에 붙이기 ' + found.group(1)]),
+    (re.compile(r'^Limit 1 per enemy\.$'), lambda found: []),
+    (re.compile(r'^If you cannot, THIS gains surge\.$'), lambda found: [REVEAL_OR_SURGE]),
     (re.compile(r'^For each point you fail by, you must (?:either )?(?:\(choose one\):? ?|: ?)?(.+?),? or (.+)\.$', re.I), lambda found: fail_choice(found, True)),
     (re.compile(r'^If you fail,? you must either (?:\(choose one\):? ?|: ?)?(.+?),? or (.+)\.$', re.I), lambda found: fail_choice(found, False)),
 )
 SENTENCE_END = re.compile(r'(?<=\.)\s+(?=[A-Z])')
+# 앞 줄(붙이기)에 「아니면 급증」을 다는 표시 — reveal_line 이 앞 줄에 붙인다.
+REVEAL_OR_SURGE = '#아니면 급증'
+# 같은 뜻의 다른 꼴 → 표의 한 꼴(같은 카드가 있으면 급증).
+REVEAL_SAME = (
+    (re.compile(r'^(Put THIS into play in your threat area if there is no copy of it in your threat area)\. Otherwise, (?:this card|THIS) gains surge\.$'),
+     r'\1 (if there is, discard THIS and it gains surge instead).'),
+    (re.compile(r'^If there is already a copy of THIS in your threat area, this card gains surge\. Otherwise, put this card into play in your threat area\.$'),
+     'Put THIS into play in your threat area if there is no copy of THIS in your threat area (if there is, discard THIS and it gains surge instead).'),
+)
 PARENS = re.compile(r' \([^)]*\)')
 
 
@@ -573,7 +611,16 @@ def reveal_line(text):
     found = re.search(r'<b>Revelation</b> - ([^\n]+)', text)
     if not found:
         return None
-    parts = read_sentences(sentences(found.group(1)), REVEAL_SENTENCES)
+    body = found.group(1).strip()
+    for pattern, same in REVEAL_SAME:
+        body = pattern.sub(same, body)
+    parts = read_sentences(sentences(body), REVEAL_SENTENCES)
+    if parts and REVEAL_OR_SURGE in parts:
+        at = parts.index(REVEAL_OR_SURGE)
+        if at == 0 or not parts[at - 1].startswith('가까운 특성 적에 붙이기'):
+            return None
+        parts[at - 1] += ' 아니면 급증'
+        del parts[at]
     return '폭로: ' + '; '.join(parts) if parts else None
 
 
@@ -594,6 +641,86 @@ def reveal_head_lines(text):
             break
         done += made
     return ['폭로: ' + '; '.join(done), REVEAL_REST]
+
+
+# 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나오는 자산 · 장소의 폭로(「Put THIS into play …」)와 이름이 적힌 적에 붙는 재앙.
+# 놓는 문장을 읽어야만 줄을 만들고, 뒤에 못 읽은 문장이 있으면 알림 줄(카드대로)을 단다 — 놓는 일은 늘 맞으니까.
+PUT_PLAY = re.compile(r'^Put (?:THIS )?into play (?:in your play area|under your control)(?: with .+ on it)?\.$')
+PUT_HERE = re.compile(r'^Put (?:THIS )?into play at your location\.$')
+PUT_AT = re.compile(r'^Put (?:THIS )?into play (?:at|in) (?:the )?([A-Z][^.(]*?)\.$')
+PUT_PLACE = re.compile(r'^Put (?:the )?THIS into play(?: adjacent to (?:the location from which it was drawn|your location))?(?: and (.+?))?\.$')
+PUT_CODEX = re.compile(r'\s*<b>\(\[codex\] (\S+)\)</b>(?:\s*<i>\(page (\d+)\)</i>)?')
+PUT_EXTRA = (
+    (re.compile(r'^discard a random card from your hand$'), lambda found: ['손 무작위 버리기 1']),
+    (re.compile(r'^lose (\d) resources?$'), lambda found: ['자원 -' + found.group(1)]),
+    (re.compile(r'^discard the top (\d) cards of your deck$'), lambda found: ['덱 버리기 ' + found.group(1)]),
+    (re.compile(r'^move to it$'), lambda found: ['이 장소로 이동']),
+)
+PUT_CHOICE = re.compile(r'^You must either (.+?), or (.+)\.$')
+PUT_OPTIONS = {
+    'place 1 doom on your location': '내 장소 파멸 +1',
+    'take 2 damage': '피해 +2',
+    'take 2 horror': '공포 +2',
+}
+NAMED_ATTACH = re.compile(r'^Attach (?:THIS )?to ([A-Z][^.,]*?)\.$')
+
+
+def put_rest(card, rest):
+    """놓은 뒤의 문장들 → 줄 · 못 읽은 것이 있나."""
+    out, missed = [], False
+    for part in rest:
+        choice = PUT_CHOICE.match(part)
+        if choice:
+            options = [PUT_OPTIONS.get(choice.group(1)), PUT_OPTIONS.get(choice.group(2))]
+            out.append('결정: ' + ' | '.join(option or '손으로' for option in options))
+            continue
+        made = read_sentences([part], REVEAL_SENTENCES)
+        if made is None:
+            missed = True
+        else:
+            out += made
+    if missed:
+        out.append('알림 「' + (card.get('name') or '') + '」의 나머지 폭로는 카드대로 해 주세요')
+    return out
+
+
+def reveal_put_lines(card, text):
+    kind = card.get('type_code')
+    found = re.search(r'<b>Revelation</b> - ([^\n]+)', own_name(card, text))
+    if not found or not card.get('encounter_code'):
+        return []
+    body = found.group(1).strip()
+    codex = PUT_CODEX.search(body)
+    body = PUT_CODEX.sub('', body)
+    parts = sentences(body)
+    head, rest = parts[0], parts[1:]
+    if kind == 'asset':
+        if PUT_PLAY.match(head):
+            return ['폭로: ' + '; '.join(['플레이 영역에'] + put_rest(card, rest))]
+        if PUT_HERE.match(head):
+            return ['폭로: ' + '; '.join(['장소에 놓기'] + put_rest(card, rest))]
+        named = PUT_AT.match(head)
+        codes = named and place_codes(card, named.group(1))
+        if codes:
+            return ['폭로: ' + '; '.join(['장소에 놓기 ' + codes] + put_rest(card, rest))]
+        return []
+    if kind == 'location':
+        placed = PUT_PLACE.match(head)
+        if not placed:
+            return []
+        made = []
+        if placed.group(1):
+            made = next((build(hit) for pattern, build in PUT_EXTRA for hit in [pattern.match(placed.group(1))] if hit), None)
+        extra = (made or []) + put_rest(card, rest if made is not None else ['X'] + rest)
+        if codex:
+            extra.append('알림 캠페인 안내의 「' + codex.group(1) + '」 항목' + ('(' + codex.group(2) + '쪽)' if codex.group(2) else '') + '을 읽어 주세요')
+        return ['판에 들어옴'] + (['폭로: ' + '; '.join(extra)] if extra else [])
+    if kind == 'treachery' and not reveal_line(own_name(card, text)) and len(parts) == 1:
+        named = NAMED_ATTACH.match(head)
+        code = named and not named.group(1).startswith(('the nearest', 'a ', 'an ', 'your', 'the current')) and pack_code_of(card, ('enemy',), named.group(1))
+        if code:
+            return ['폭로: 적에 붙이기 ' + code]
+    return []
 
 
 HANGUL = re.compile('[가-힣]')
@@ -1905,6 +2032,7 @@ def lines_from_text(card):
     out += parley_lines(card, text, out)
     out += prey_lines(card, text)
     out += place_forced_lines(card, text)
+    out += [line for line in reveal_put_lines(card, text) if line not in out]
     out += thread_forced_lines(card, text)
     out += guard_lines(card, text)
     out += vehicle_lines(card, text)

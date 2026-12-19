@@ -376,7 +376,7 @@
     table.enc.shown = shownList(table).filter((other, at) => at !== index);
   }
 
-  /* 공개한 조우 카드를 옮긴다: where = 'place'(그 장소에 부착) · 'hand'(그 조사자의 손) · 'threat'(그 조사자의 위협 영역). 카드는 조우 버린 더미에서 꺼내 온다.
+  /* 공개한 조우 카드를 옮긴다: where = 'place'(그 장소에 부착) · 'hand'(그 조사자의 손) · 'play'(그 조사자의 플레이 영역 — 조종) · 'threat'(그 조사자의 위협 영역). 카드는 조우 버린 더미에서 꺼내 온다.
      적 · 장소는 뽑을 때 이미 판 · 따로 둔 카드로 갔으므로 줄에서 치우기만 한다. */
   function shownTo(table, index, where, id) {
     const item = shownList(table)[index];
@@ -388,6 +388,10 @@
       } else if (where === 'agendaSide') {
         table.agendaSide = (table.agendaSide || []).concat({ uid: nextUid(table), code: item.code });
         moveLog(table, '「' + nameOf(item.code) + '」을(를) 주요사건 옆에 놓았어요.', item.code);
+      } else if (where === 'play') {
+        const seat = table.seats[id];
+        putInPlay(table, seat, playItem(table, item.code));
+        moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 플레이 영역에 놓았어요(조종).', item.code, { seat });
       } else if (where === 'hand') {
         table.seats[id].hand.push(item.code);
         moveLog(table, table.seats[id].name + ': 「' + nameOf(item.code) + '」을(를) 손에 받았어요.', item.code, { seat: table.seats[id] });

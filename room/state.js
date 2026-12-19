@@ -2531,6 +2531,10 @@ MKH.tablestate = (function () {
   function effectToThreat(table, seat, item, effect = {}) {
     if (item.shown !== undefined) {
       shownTo(table, item.shown, 'threat', seat.id);
+      if (effect.agenda || effect.act) {
+        const host = effect.act ? '주요목적' : '주요사건';
+        log(table, '알림 — 「' + nameOf(item.code) + '」은(는) 현재 ' + host + '에 붙은 카드로 여겨 주세요(위협 영역에 뒀어요).');
+      }
     } else if (item.fromHand && seat.hand.includes(item.code)) {
       seat.hand.splice(seat.hand.lastIndexOf(item.code), 1);
       item.entry = { uid: nextUid(table), code: item.code, exhausted: false, tokens: effect.tokens || 0 };
@@ -2673,12 +2677,14 @@ MKH.tablestate = (function () {
   }
 
   /* 12-17 08:36: 「같은 카드가 없는 가장 가까운 장소에 붙인다」 — 내 장소부터 거리 차례로, 그 거리의 후보가 하나일 때만(여럿이면 내 장소에 두지 않고 알림). */
-  function effectAttachNearest(table, seat, item) {
+  function effectAttachNearest(table, seat, item, effect = {}) {
     const from = seat && placeOf(table, seat.at);
     if (item.shown === undefined || !from) {
       return;
     }
-    const free = (place) => !(place.attach || []).some((other) => (other.code || other) === item.code);
+    /* 12-19: 「가장 가까운 [[특성]] 장소」(끈끈한 발 · 차원의 틈) — 그 특성 장소만. */
+    const free = (place) =>
+      !(place.attach || []).some((other) => (other.code || other) === item.code) && (!effect.trait || hasTraitCode(place.code, effect.trait));
     const seen = new Set([from.uid]);
     let layer = [from];
     while (layer.length) {
@@ -2703,6 +2709,7 @@ MKH.tablestate = (function () {
   /* 조건 급증: 맞으면 한 장 더 뽑는다(키워드 급증과 같은 길). */
   const SURGE_CHECKS = {
     '단서 없음': (table, seat) => !seat.clues,
+    '장소 단서 없음': (table, seat) => !(placeOf(table, seat.at) || {}).clues,
     '범람 없음': (table, seat) => !(placeOf(table, seat.at) || {}).flood,
     '그림자 적 없음': (table) => !table.enemies.some((enemy) => enemy.shadow),
     '적 없음': (table) => !table.enemies.length,
@@ -3955,6 +3962,15 @@ MKH.tablestate = (function () {
     toThreat: effectToThreat,
     toHand: (table, seat, item) => item.shown !== undefined && shownTo(table, item.shown, 'hand', seat.id),
     attachHere: effectAttachHere,
+    toPlay: effectToPlay,
+    putAtPlace: effectPutAtPlace,
+    putOnce: effectPutOnce,
+    attachMost: effectAttachMost,
+    attachRandom: effectAttachRandom,
+    moveToDrawn: effectMoveToDrawn,
+    placeDoomHere: effectPlaceDoomHere,
+    attachNearestTrait: effectAttachNearestTrait,
+    attachEnemyCode: effectAttachEnemyCode,
     attachPlayedHere: effectAttachPlayedHere,
     discardSelf: effectDiscardSelf,
     drawEncounter: effectDrawEncounter,
@@ -4977,7 +4993,9 @@ MKH.tablestate = (function () {
     if (card.type_code === 'treachery' && seat) {
       table.lastReveal = { seat: seat.id, code };
     }
-    if ((card.type_code === 'treachery' || secret) && autoOn(table)) {
+    /* 12-19 폭로 「판에 내기」: 조우 덱에서 나온 자산 · 이야기 · 장소도 폭로 줄이 있으면 한다(플레이 영역에 · 장소에 놓기 · 이 장소로 이동 …). */
+    const revealsToo = ['asset', 'story', 'location'].includes(card.type_code) && MKH.auto.reveal(code).length > 0;
+    if ((card.type_code === 'treachery' || secret || revealsToo) && autoOn(table)) {
       revealShown(table, shownList(table).length - 1);
     }
     if (MKH.auto.revealChoices(code).length) {
@@ -5606,7 +5624,7 @@ MKH.tablestate = (function () {
     table.enc.shown = shownList(table).filter((other, at) => at !== index);
   }
 
-  /* 공개한 조우 카드를 옮긴다: where = 'place'(그 장소에 부착) · 'hand'(그 조사자의 손) · 'threat'(그 조사자의 위협 영역). 카드는 조우 버린 더미에서 꺼내 온다.
+  /* 공개한 조우 카드를 옮긴다: where = 'place'(그 장소에 부착) · 'hand'(그 조사자의 손) · 'play'(그 조사자의 플레이 영역 — 조종) · 'threat'(그 조사자의 위협 영역). 카드는 조우 버린 더미에서 꺼내 온다.
      적 · 장소는 뽑을 때 이미 판 · 따로 둔 카드로 갔으므로 줄에서 치우기만 한다. */
   function shownTo(table, index, where, id) {
     const item = shownList(table)[index];
@@ -5618,6 +5636,10 @@ MKH.tablestate = (function () {
       } else if (where === 'agendaSide') {
         table.agendaSide = (table.agendaSide || []).concat({ uid: nextUid(table), code: item.code });
         moveLog(table, '「' + nameOf(item.code) + '」을(를) 주요사건 옆에 놓았어요.', item.code);
+      } else if (where === 'play') {
+        const seat = table.seats[id];
+        putInPlay(table, seat, playItem(table, item.code));
+        moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 플레이 영역에 놓았어요(조종).', item.code, { seat });
       } else if (where === 'hand') {
         table.seats[id].hand.push(item.code);
         moveLog(table, table.seats[id].name + ': 「' + nameOf(item.code) + '」을(를) 손에 받았어요.', item.code, { seat: table.seats[id] });
@@ -7500,6 +7522,151 @@ MKH.tablestate = (function () {
     seat.clues = Math.max(0, seat.clues - count);
   }
 
+  /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
+  /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.
+     공개한 카드(item.shown)를 옮기는 것이라 공개한 카드 창이 닫혔으면(이미 옮겼으면) 아무것도 하지 않는다.
+     놓을 곳이 하나로 정해지지 않으면(같은 거리 · 같은 수가 여럿) 탁자가 대신 고르지 않고 알린다 — 공개한 카드를 눌러 골라 놓는다. */
+  function hasCopy(list, code) {
+    return (list || []).some((other) => (other.code || other) === code);
+  }
+
+  function effectToPlay(table, seat, item) {
+    if (item.shown !== undefined) {
+      shownTo(table, item.shown, 'play', seat.id);
+    }
+  }
+
+  /* 장소에 놓기: 이름이 적혔으면 그 장소(판에 없으면 알림), 아니면 내 장소. 장소에 놓인 이야기 자산은 장소의 붙은 카드 줄에 선다(교섭 단추가 거기서 보인다). */
+  function effectPutAtPlace(table, seat, item, effect) {
+    if (item.shown === undefined) {
+      return;
+    }
+    const place = effect.codes.length ? placesWith(table, effect.codes)[0] : placeOf(table, seat.at);
+    if (!place) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」을(를) 놓을 장소가 판에 없어요. 장소를 놓은 뒤 공개한 카드를 눌러 놓아 주세요.');
+      return;
+    }
+    shownTo(table, item.shown, 'place', place.uid);
+  }
+
+  /* 같은 카드가 없을 때만: 위협 영역(내 위협 영역에 같은 카드) · 내 장소(붙은 같은 카드). 있으면 버리고, 「아니면 급증」이면 한 장 더. */
+  function effectPutOnce(table, seat, item, effect) {
+    if (item.shown === undefined) {
+      return;
+    }
+    const place = placeOf(table, seat.at);
+    const taken = effect.where === 'threat' ? hasCopy(seat.threat, item.code) : place && hasCopy(place.attach, item.code);
+    if (!taken && effect.where === 'threat') {
+      shownTo(table, item.shown, 'threat', seat.id);
+      return;
+    }
+    if (!taken && place) {
+      shownTo(table, item.shown, 'place', place.uid);
+      return;
+    }
+    dismissShown(table, item.shown);
+    autoLog(table, '「' + nameOf(item.code) + '」 — 같은 카드가 이미 있어 버렸어요.');
+    if (effect.surge) {
+      surgeFor(table, seat, item, '같은 카드가 있어');
+    }
+  }
+
+  const MOST_COUNT = {
+    seats: (table, place) => standingSeats(table).filter((other) => other.at === place.uid).length,
+    clues: (table, place) => place.clues || 0,
+  };
+
+  /* 잠긴 문 · 비밀 문: 같은 카드가 없는 장소 중 단서 · 조사자가 가장 많은 곳. 같은 수가 여럿이면 알림. */
+  function effectAttachMost(table, seat, item, effect) {
+    if (item.shown === undefined) {
+      return;
+    }
+    const pool = table.places.filter((place) => !hasCopy(place.attach, item.code));
+    const count = (place) => MOST_COUNT[effect.by](table, place);
+    const top = Math.max(...pool.map(count));
+    const best = pool.filter((place) => count(place) === top);
+    if (best.length === 1) {
+      shownTo(table, item.shown, 'place', best[0].uid);
+    } else {
+      log(
+        table,
+        '알림 — 「' +
+          nameOf(item.code) +
+          '」을(를) 붙일 장소가 ' +
+          (best.length ? best.map((place) => '「' + nameOf(place.code) + '」').join(' · ') + ' 중 하나예요' : '없어요') +
+          '. 공개한 카드를 눌러 골라 붙여 주세요.',
+      );
+    }
+  }
+
+  function effectAttachRandom(table, seat, item) {
+    if (item.shown === undefined || !table.places.length) {
+      return;
+    }
+    const place = table.places[Math.floor(Math.random() * table.places.length)];
+    shownTo(table, item.shown, 'place', place.uid);
+  }
+
+  /* 판에 들어온 장소(조우 덱에서 뽑혀 판에 놓인 이 카드)로 이동 — 행동 없이. */
+  function effectMoveToDrawn(table, seat, item) {
+    const place = table.places.filter((one) => one.code === item.code).pop();
+    if (!place) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」이(가) 판에 없어요. 판에 놓은 뒤 옮겨 가 주세요.');
+      return;
+    }
+    moveSeat(table, seat, place.uid, false);
+  }
+
+  function effectPlaceDoomHere(table, seat, item, effect) {
+    const place = placeOf(table, seat.at);
+    if (!place) {
+      return;
+    }
+    place.doom = (place.doom || 0) + effect.by;
+    autoLog(table, '「' + nameOf(place.code) + '」에 파멸 +' + effect.by + ' (지금 ' + place.doom + ').');
+  }
+
+  function enemyTarget(table, seat, item, pool, what, surge) {
+    const free = pool.filter((enemy) => enemy.at && !hasCopy(enemy.attached, item.code));
+    if (!free.length) {
+      if (surge) {
+        dismissShown(table, item.shown);
+        surgeFor(table, seat, item, what + ' 적이 없어');
+      } else {
+        log(table, '알림 — 「' + nameOf(item.code) + '」을(를) 붙일 ' + what + ' 적이 판에 없어요. 카드 글대로 해 주세요.');
+      }
+      return null;
+    }
+    const near = nearestEnemies(table, seat, free);
+    if (near.length > 1) {
+      log(table, '알림 — 가장 가까운 ' + what + ' 적이 여럿이라 「' + nameOf(near[0].code) + '」에 붙였어요. 다른 적이면 손으로 옮겨 주세요.');
+    }
+    return near[0];
+  }
+
+  /* 가장 가까운 그 특성 적에 붙이기(어둠 속의 방적자 · 협상 결렬). 같은 카드가 붙은 적은 빼고, 없으면 급증 · 알림. */
+  function effectAttachNearestTrait(table, seat, item, effect) {
+    if (item.shown === undefined) {
+      return;
+    }
+    const pool = table.enemies.filter((enemy) => hasTraitCode(enemy.code, effect.trait));
+    const enemy = enemyTarget(table, seat, item, pool, MKH.data.traitName(effect.trait), effect.surge);
+    if (enemy) {
+      shownToCard(table, item.shown, 'enemy:' + enemy.uid);
+    }
+  }
+
+  /* 이름이 적힌 적에 붙이기(채울 수 없는 피의 갈망 → 루가루). */
+  function effectAttachEnemyCode(table, seat, item, effect) {
+    if (item.shown === undefined) {
+      return;
+    }
+    const pool = table.enemies.filter((enemy) => effect.codes.includes(enemy.code));
+    const enemy = enemyTarget(table, seat, item, pool, '「' + nameOf(effect.codes[0]) + '」', false);
+    if (enemy) {
+      shownToCard(table, item.shown, 'enemy:' + enemy.uid);
+    }
+  }
   /* ── 조각 07_cards.js — 주요목적의 목표 · 카드 옮기기 · 뒷면 카드 · 뒷면 고르기 ── */
   /* ── 주요목적의 목표(구문 「목표: …」 — 12-17 00:17 망령 「단서 외의 주요 목적 진행도 검토」) ──
      목표를 이루면 자동 처리가 켜진 동안 주요목적을 넘긴다(넘기면 구문 · 뒷면 고르기는 손으로 넘길 때와 같이). 마지막 장이면 알림만.

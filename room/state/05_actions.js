@@ -671,7 +671,9 @@
     if (card.type_code === 'treachery' && seat) {
       table.lastReveal = { seat: seat.id, code };
     }
-    if ((card.type_code === 'treachery' || secret) && autoOn(table)) {
+    /* 12-19 폭로 「판에 내기」: 조우 덱에서 나온 자산 · 이야기 · 장소도 폭로 줄이 있으면 한다(플레이 영역에 · 장소에 놓기 · 이 장소로 이동 …). */
+    const revealsToo = ['asset', 'story', 'location'].includes(card.type_code) && MKH.auto.reveal(code).length > 0;
+    if ((card.type_code === 'treachery' || secret || revealsToo) && autoOn(table)) {
       revealShown(table, shownList(table).length - 1);
     }
     if (MKH.auto.revealChoices(code).length) {
