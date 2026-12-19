@@ -865,9 +865,11 @@ MKH.table = (function () {
         '」에 부착한 카드' +
         (owner ? ' — ' + owner.name + '의 카드' : '') +
         '. 판에서 조사자 매트 · 승점 더미 · 다른 장소로 끌어 놓아도 돼요.',
-      primary: rules()
-        .seatList(table())
-        .map((seat) => ['attachedTake', seat.name + '의 플레이 영역으로', { id: seat.id, primary: true }]),
+      primary: attachedTests(code).concat(
+        rules()
+          .seatList(table())
+          .map((seat) => ['attachedTake', seat.name + '의 플레이 영역으로', { id: seat.id, primary: true }]),
+      ),
       secondary: rules()
         .seatList(table())
         .map((seat) => ['attachedThreat', seat.name + '의 위협 영역으로', { id: seat.id }])
@@ -877,6 +879,18 @@ MKH.table = (function () {
           ['attachedDiscard', owner ? owner.name + '의 버린 더미로' : '조우 버린 더미로'],
         ]),
     });
+  }
+
+  /* 12-19 망령 「자동화가 남은 덩어리들 처리해」(장소에 놓인 이야기 자산 — 콘스탄스 듀메인 · 기관사 · 무고한 연회객 …): 카드의 교섭 판정(구문 「장소 판정: …」)을 연다.
+     성공한 뒤의 일(단서 가져오기 · 조종하기)은 카드 글대로 — 조종은 「…의 플레이 영역으로」. */
+  function attachedTests(code) {
+    return MKH.auto
+      .placeTests(code)
+      .map((test, index) => [
+        'attachedTest',
+        '교섭 — ' + test.label + ' 판정 (' + test.difficulty + ') · 행동 1',
+        { id: String(index), primary: true },
+      ]);
   }
 
   /* 주요사건 옆에 놓인 카드를 눌렀을 때: 조우 버린 더미로 · 조사자의 위협 영역으로 · 크게 보기(12-14 — 탁자가 대신 버리지 못한 것도 손으로). */
@@ -1051,9 +1065,29 @@ MKH.table = (function () {
         ['enemyDiscard', '조우 버린 더미로'],
         ['enemyMoveAny', '옮기기… (따로 두기 · 승점 · 조우 덱 · 위협 영역 …)'],
       ]
+        .concat(enemyKeyButtons(current, enemy))
         .concat(findButtons([enemy.code]))
         .concat(host().canSpeakAs() ? [['enemySpeak', '이 적으로 말하기']] : []),
     });
+  }
+
+  /* 12-19 적 위의 열쇠(황혼회 간수 · 융합체 · 오세이로스 마쉬 …): 가져가기 · 내 열쇠 얹기. 카드 글의 조건(회피 2 이상 차 · 교섭 성공)은 사람이 본다. */
+  function enemyKeyButtons(current, enemy) {
+    const mine = (actor(current) || {}).keys || [];
+    return (enemy.keys || [])
+      .map((key, index) => ['enemyKeyTake', '위의 열쇠(' + key + ') 가져가기', { id: String(index) }])
+      .concat(mine.map((key, index) => ['enemyKeyPut', '내 열쇠(' + key + ')를 이 적 위에', { id: String(index) }]));
+  }
+
+  /* 12-19 지름길: 이어진 장소가 여럿이면 판 위에서 고른다(그 장소들만 빛남). */
+  function openMoveAsk(seatId) {
+    const ask = (table().moveAsk || []).find((item) => item.seat === seatId);
+    const seat = table().seats[seatId];
+    if (!ask || !seat) {
+      return;
+    }
+    const hint = MKH.text.josa('「' + cardOf(ask.code).name + '」 — ' + seat.name + '이(가) 옮겨 갈 이어진 장소를 판에서 눌러 주세요.');
+    pickPlace(hint, (next, placeUid) => rules().moveAskDone(next, seatId, placeUid), ask.places);
   }
 
   /* 12-09 14:31 망령 「공격하는 버튼 따로」: 교전 상대가 있으면 바로 그 조사자를, 없으면(거대한 적 · 교전 전) 같은 장소의 조사자 가운데 고른다. */
@@ -1129,7 +1163,8 @@ MKH.table = (function () {
     /* 맞춤형 카드의 연 향상이 비용을 바꾸면(가보 · 맞춤형 개조) 그 값으로. */
     /* 12-17 금기(하우스 · 공식)의 비용 ±도. */
     /* 12-17 03:31 따로 덱에서 펴 둔 카드(조 다이아몬드 직감 덱 — 비용 −2)는 seat.costCut 만큼 깎는다. */
-    const cut = seat.costCut && seat.costCut.code === card.code ? seat.costCut.by : 0;
+    /* 12-19 고무적인 연설 · 찰스 로스 · 척 퍼거스: 다음 카드 비용 깎기(seat.nextCuts). */
+    const cut = (seat.costCut && seat.costCut.code === card.code ? seat.costCut.by : 0) + rules().nextCutFor(seat, card.code);
     const cost = Math.max(
       0,
       (Number(card.cost) || 0) + rules().customOf(seat, card.code).cost + ((MKH.data.tabooOf(card.code) || {}).cost || 0) - cut,
@@ -1150,12 +1185,26 @@ MKH.table = (function () {
       primary: handActButtons(card, cost).concat([
         ['handPlay', cost ? '내기 — 자원 ' + cost : '내기', { primary: !MKH.auto.acts(card.code).length, by: String(cost) }],
       ]),
-      secondary: commit.concat(assist, cost ? free : [], [
+      secondary: commit.concat(assist, cost ? free : [], beneathOffer(seat), [
         ['handDiscard', '버리기'],
         ['handToDeck', '덱 위로', { id: 'top' }],
         ['handToDeck', '덱 밑으로', { id: 'bottom' }],
       ]),
     });
+  }
+
+  /* 12-19 어맨다 샤프: 손 카드를 밑에 놓는 단추(조사 단계 시작에 고르라고 할 때는 앞에 — seat.beneathAsk). */
+  function beneathOffer(seat) {
+    if (!MKH.auto.has(seat.code, 'beneath')) {
+      return [];
+    }
+    return [
+      [
+        'handBeneath',
+        seat.beneathAsk ? '밑에 놓기 (조사 단계 시작 — 골라 주세요)' : '밑에 놓기 (밑 카드와 바꾸기)',
+        { primary: Boolean(seat.beneathAsk) },
+      ],
+    ];
   }
 
   /* 12-15 16:13 망령 「'이 카드를 다른 카드에 부착합니다' 같은 효과 처리도」: 구문 「부착: 자산|적」 카드는 낼 때 붙일 카드를 그림 타일로 고른다(고르면 비용 · 행동을 치르고 붙는다).
@@ -3526,6 +3575,22 @@ MKH.table = (function () {
     startTurn: () => changeSeat((seat, next) => rules().startTurn(next, seat)),
     endTurn: () => changeSeat((seat, next) => endTurnLine(next, seat)),
     spawnOpen: (data) => openSpawnPick(data.id),
+    moveAskOpen: (data) => openMoveAsk(data.id),
+    attachedTest: (data) => {
+      const place = rules().placeOf(table(), ui.focus.uid);
+      const item = place && (place.attach || [])[ui.focus.attached];
+      if (item) {
+        changeActor((seat, next) => rules().startPlaceTest(next, seat, ui.focus.uid, Number(data.id), item.code || item));
+        dialogs().close();
+      }
+    },
+    enemyKeyTake: (data) => changeActor((seat, next) => rules().takeEnemyKey(next, seat, ui.focus.uid, Number(data.id))),
+    enemyKeyPut: (data) => changeActor((seat, next) => rules().putEnemyKey(next, seat, ui.focus.uid, Number(data.id))),
+    testSpend: (data) => change((next) => rules().setSpent(next, data.id, Number(data.by))),
+    handBeneath: () => {
+      changeSeat((seat, next) => rules().placeBeneath(next, seat, ui.focus.index));
+      dialogs().close();
+    },
     seatRevive: () => changeSeat((seat, next) => rules().reviveSeat(next, seat)),
     seatDefeat: () => changeSeat((seat, next) => rules().defeatByHand(next, seat)),
     testMenu: openTestMenu,

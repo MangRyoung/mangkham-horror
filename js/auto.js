@@ -281,6 +281,38 @@ MKH.auto = (function () {
       (found) => ({ trait: found[1], at: found[2].split('|') }),
       ['그 장소들의 그 특성 적마다 주요사건에 파멸 1', '파멸 적마다 Ghoul @ 01112|01115'],
     ],
+    /* 12-19 망령 「자동화가 남은 덩어리들 처리해」: 남을 돕는 카드 — 백과사전(그 단계 끝까지 +2) · 지름길(이어진 장소로, 여럿이면 판에서 고르기) ·
+       「나중에 갚을게!」(같은 장소 다른 조사자의 자원을 모두 가져오고 라운드 끝에 내 자원을 모두 돌려줌) · 고무적인 연설 · 찰스 로스(다음에 내는 그 카드의 비용 깎기). */
+    [
+      /^단계 끝까지 (의지|지식|힘|민첩) \+(\d+)$/,
+      'phaseBoost',
+      (found) => ({ skill: SKILL_KEYS[found[1]], by: Number(found[2]) }),
+      ['이번 단계가 끝날 때까지 능력치', '단계 끝까지 지식 +2'],
+    ],
+    [/^이어진 장소로 이동$/, 'moveNext', () => ({}), ['이어진 장소로 옮기기(행동 없이 — 여럿이면 판에서 고르기)', '이어진 장소로 이동']],
+    [
+      /^자원 빌리기$/,
+      'borrowResources',
+      () => ({ target: 'seat', other: true, reach: '같은 장소' }),
+      ['같은 장소 다른 조사자의 자원을 모두 가져오기(라운드 끝에 내 자원을 모두 돌려줌)', '자원 빌리기'],
+    ],
+    [
+      /^다음 카드 비용 -(\d+) (자산|사건|카드)(?: ([A-Za-z|]+))?$/,
+      'nextCut',
+      (found) => ({ by: Number(found[1]), type: ATTACH_TYPES[found[2]], traits: found[3] ? found[3].split('|') : [] }),
+      ['다음에 내는 그 카드(종류 · 영어 특성)의 비용 깎기', '다음 카드 비용 -3 자산 Ally'],
+    ],
+    /* 12-19: 열쇠 — 내가 가진 열쇠를 모두 내 장소에(퇴각 · 데이곤의 침소 석판 …). */
+    [/^열쇠 모두 내려놓기$/, 'dropAllKeys', () => ({}), ['가진 열쇠를 모두 내 장소에 내려놓기', '열쇠 모두 내려놓기']],
+    /* 12-19 제레마이어 커비: 덱 위 n장을 펴서 비용이 짝수(홀수)인 카드를 모두 뽑고 나머지는 덱에 섞는다(비용 없는 카드는 어느 쪽도 아님). */
+    [
+      /^덱 위 비용 (짝|홀) (\d+)$/,
+      'drawParity',
+      (found) => ({ odd: found[1] === '홀', count: Number(found[2]) }),
+      ['덱 위 n장 중 비용이 짝수(홀수)인 카드 뽑기 · 나머지 섞기', '덱 위 비용 짝 5'],
+    ],
+    /* 12-19 「잘 봐!」: 올릴 때 쓴 자원(구문 「올릴 때 비용: 자원 최대 3」)의 n배를 받는다. */
+    [/^쓴 자원 (\d+)배 받기$/, 'spentPayback', (found) => ({ times: Number(found[1]) }), ['올릴 때 쓴 자원의 n배 받기', '쓴 자원 2배 받기']],
   ];
 
   /* 붙일 카드 찾는 법: 「덱|위 n」 「사건|기술|자산|카드」 「영어 특성|…」 「n장」 「 서로 다른」 「 무작위」 「 내기」(찾은 카드를 붙이지 않고 비용을 내고 플레이) 「 숨김」(밑에 쌓은 덱 — 시장). 못 읽으면 null. */
@@ -849,6 +881,29 @@ MKH.auto = (function () {
     [/^영구$/, 'permanent', () => ({}), ['영구', '영구']],
     /* 12-15 16:03 망령 「위니 약점의 '… 능력값에 더하는 대신 뺍니다'가 적용이 안 돼요」: 판정에 올리면 그 카드의 아이콘만큼 뺀다(room/state.js testResult). */
     [/^아이콘 빼기$/, 'negativeIcons', () => ({}), ['올린 아이콘이 능력값에서 빠짐', '아이콘 빼기']],
+    /* 12-19 망령 「자동화가 남은 덩어리들 처리해」: 올릴 때 더 치르는 비용을 고르는 기술(「잘 봐!」 자원 · 힘의 격류 충전 — 판정 띠에서 0 ~ 최대를 고른다)과
+       쓴 만큼 붙는 아이콘, 손에 있으면 꼭 올려야 하는 카드(오만함 · 꿈 기생충), 어맨다 샤프의 밑 카드(조사 단계 시작에 손에서 골라 밑에 — 내 판정마다 저절로 올라감). */
+    [
+      /^올릴 때 비용: (자원|충전) 최대 (\d+)$/,
+      'commitSpend',
+      (found) => ({ from: found[1], max: Number(found[2]) }),
+      ['판정에 올릴 때 더 치르는 비용(판정 띠에서 고르기)', '올릴 때 비용: 자원 최대 3'],
+    ],
+    [
+      /^쓴 만큼 아이콘: ((?:의지|지식|힘|민첩|와일드)(?: (?:의지|지식|힘|민첩|와일드))*)$/,
+      'spentIcons',
+      (found) => ({ icons: found[1].split(' ').map((word) => SKILL_KEYS[word] || 'wild') }),
+      ['올릴 때 쓴 비용 하나마다 붙는 아이콘', '쓴 만큼 아이콘: 의지 와일드'],
+    ],
+    [/^강제 올리기$/, 'mustCommit', () => ({}), ['손에 있으면 내 판정마다 저절로 올림', '강제 올리기']],
+    [
+      /^밑 카드: 조사 시작$/,
+      'beneath',
+      () => ({}),
+      ['조사 단계 시작에 카드 1장 뽑고 밑 카드를 손에서 고름 · 내 판정마다 올림', '밑 카드: 조사 시작'],
+    ],
+    /* 12-19 열쇠: 나타날 때 따로 둔 열쇠 n개를 이 적 위에(황혼회 간수 · 교도관 — 무작위라 「숨김」, 가져갈 때 색을 적는다). */
+    [/^출현 열쇠: (\d+)$/, 'spawnKey', (found) => ({ count: Number(found[1]) }), ['나타날 때 이 적 위에 열쇠', '출현 열쇠: 1']],
     /* 12-15 16:13 망령 「'이 카드를 다른 카드에 부착합니다' 같은 효과 처리도」 · 「'다른 카드에 부착'하는 효과 있는 카드에만」: 내면(또는 공개하면) 다른 카드에 붙는 카드 —
        자산 = 조사자의 플레이 영역 자산, 적 = 판의 적. 붙는 일은 room/state.js attachToCard. */
     [/^부착: (자산|적)$/, 'attachTo', (found) => ({ target: found[1] }), ['다른 카드에 붙는 카드', '부착: 자산']],
@@ -1295,6 +1350,11 @@ MKH.auto = (function () {
     'onPlay',
     'permanent',
     'negativeIcons',
+    'commitSpend',
+    'spentIcons',
+    'mustCommit',
+    'beneath',
+    'spawnKey',
     'attachTo',
     'startsInPlay',
     'startsInHand',
@@ -1378,6 +1438,11 @@ MKH.auto = (function () {
     onPlay: '냈을 때',
     permanent: '영구',
     negativeIcons: '아이콘 빼기',
+    commitSpend: '올릴 때 더 치르는 비용',
+    spentIcons: '쓴 만큼 아이콘',
+    mustCommit: '꼭 올리기',
+    beneath: '밑 카드',
+    spawnKey: '나타날 때 열쇠',
     attachTo: '붙는 대상',
     startsInPlay: '시작 자리',
     startsInHand: '시작 자리',
@@ -1590,6 +1655,19 @@ MKH.auto = (function () {
 
   function commitRules(code) {
     return effects('cards', code, 'commitRule').flatMap((line) => line.parts);
+  }
+
+  /* 12-19: 올릴 때 더 치르는 비용({ from: 자원|충전, max }) · 쓴 만큼 붙는 아이콘 — 없으면 null / 빈 목록. */
+  function commitSpend(code) {
+    return effects('cards', code, 'commitSpend')[0] || null;
+  }
+
+  function spentIcons(code) {
+    return effects('cards', code, 'spentIcons').flatMap((line) => line.icons);
+  }
+
+  function spawnKeys(code) {
+    return effects('cards', code, 'spawnKey').reduce((sum, line) => sum + line.count, 0);
   }
 
   function iconRules(code) {
@@ -2077,6 +2155,9 @@ MKH.auto = (function () {
   }
 
   return {
+    commitSpend,
+    spentIcons,
+    spawnKeys,
     startResources,
     attachTarget,
     load,

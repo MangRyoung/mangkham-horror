@@ -627,7 +627,14 @@ MKH.tableview = (function () {
         (seat) =>
           `<button data-do="sideTake" data-id="${escape(seat.id)}" data-code="${escape(seat.sideShown.code)}">${escape(seat.name)} — ${escape(seat.sideShown.name)} 「${escape(cardOf(seat.sideShown.code).name)}」 내기 (비용 −${seat.sideShown.cut})</button>`,
       );
-    const all = asks.concat(attaches, market, shown);
+    /* 12-19 지름길: 옮겨 갈 이어진 장소 고르기. */
+    const moves = (table.moveAsk || [])
+      .filter((ask) => table.seats[ask.seat])
+      .map(
+        (ask) =>
+          `<button data-do="moveAskOpen" data-id="${escape(ask.seat)}">${escape(table.seats[ask.seat].name)} — 「${escape(cardOf(ask.code).name)}」 옮겨 갈 장소 고르기</button>`,
+      );
+    const all = asks.concat(attaches, market, shown, moves);
     const open = (table.blackMarket || []).length
       ? `<p class="startask"><b>암시장 ${table.blackMarket.length}장</b> <button data-do="bmOpen">펴 둔 카드 보기 · 내기</button></p>`
       : '';
@@ -1111,8 +1118,27 @@ MKH.tableview = (function () {
       (cards.length
         ? `<span class="commitcards">${cards.join('')}</span>`
         : '<span class="hint">손 카드를 여기로 끌어 놓으면 올라가요 — 다른 조사자도 올릴 수 있어요.</span>') +
-      '</div>'
+      '</div>' +
+      testSpendHtml(table)
     );
+  }
+
+  /* 12-19 「잘 봐!」 · 힘의 격류: 올린 카드에 더 치르는 비용 — 0 ~ 최대 단추(누른 수만큼 치르고, 줄이면 돌려준다). */
+  function testSpendHtml(table) {
+    const rows = rules()
+      .committedCards(table)
+      .map(([, code]) => code)
+      .filter((code, index, list) => MKH.auto.commitSpend(code) && list.indexOf(code) === index)
+      .map((code) => {
+        const rule = MKH.auto.commitSpend(code);
+        const spent = (table.test.spent || {})[code] || 0;
+        const chips = Array.from({ length: rule.max + 1 }, (unused, count) => {
+          const on = count === spent ? ' on' : '';
+          return `<button class="ghost mini${on}" data-do="testSpend" data-id="${escape(code)}" data-by="${count}">${count}</button>`;
+        });
+        return `<p class="testspend"><small>「${escape(cardOf(code).name)}」 더 치를 ${escape(rule.from)}</small> ${chips.join('')}</p>`;
+      });
+    return rows.join('');
   }
 
   /* 접은 판정 띠: 머리 한 줄(누구 · 무슨 판정 · 합 대 난이도 · 결과) + 펴기 · 끝내기. */
@@ -1237,8 +1263,18 @@ MKH.tableview = (function () {
     return (
       Object.entries(seat.sideDecks || {})
         .map(([name, codes]) => `<small>${escape(name)}</small><b>${codes.length}</b>`)
-        .join('') + ((seat.keys || []).length ? `<small>열쇠</small><b title="${escape(seat.keys.join(' · '))}">${seat.keys.length}</b>` : '')
+        .join('') +
+      ((seat.keys || []).length ? `<small>열쇠</small><b title="${escape(seat.keys.join(' · '))}">${seat.keys.length}</b>` : '') +
+      (seat.beneath ? `<small>밑</small><b title="${escape(cardOf(seat.beneath).name)}">1</b>` : '') +
+      phaseBoostHtml(seat)
     );
+  }
+
+  /* 12-19 백과사전: 이번 단계 동안 붙은 능력치. */
+  function phaseBoostHtml(seat) {
+    return Object.entries(seat.phaseMods || {})
+      .map(([skill, by]) => `<small>${escape(MKH.text.ICONS[skill] || skill)}</small><b title="이번 단계 동안">+${by}</b>`)
+      .join('');
   }
 
   /* 피격 움직임의 열쇠(room/fx.js): 피해 · 공포 수치가 오르면 그 자리 카드가 흔들리고 숫자가 뜬다. */
