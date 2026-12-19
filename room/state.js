@@ -4099,6 +4099,7 @@ MKH.tablestate = (function () {
     hereTraitDoom: effectHereTraitDoom,
     floodNear: effectFloodNear,
     placeCluesHere: effectPlaceCluesHere,
+    healHere: effectHealHere,
     findSpawnIf: effectFindSpawnIf,
     exhaustEngaged: effectExhaustEngaged,
     portalIn: effectPortalIn,
@@ -7383,13 +7384,27 @@ MKH.tablestate = (function () {
     '여기 단서 없음': (table, item) => Boolean(hereOf(table, item)) && !hereOf(table, item).clues,
   };
 
+  /* 12-19 아케인 스포트라이트: 경보도(seat.alarm). */
+  const HERE_WORDS = { damage: '피해', horror: '공포', alarm: '경보 +' };
+
+  /* 12-19 균류 동굴: 이 장소의 적마다 피해를 치유. */
+  function effectHealHere(table, seat, item, effect) {
+    const place = hereOf(table, item);
+    table.enemies
+      .filter((enemy) => place && enemy.at === place.uid && enemy.damage)
+      .forEach((enemy) => {
+        enemy.damage = Math.max(0, enemy.damage - effect.count);
+        autoLog(table, '「' + nameOf(enemy.code) + '」 — 피해 ' + effect.count + ' 치유(남은 피해 ' + enemy.damage + ').');
+      });
+  }
+
   function effectHitHere(table, seat, item, effect) {
     const place = hereOf(table, item);
     standingSeats(table)
       .filter((other) => place && other.at === place.uid)
       .forEach((other) => {
-        other[effect.take] += effect.count;
-        log(table, other.name + ': 「' + nameOf(item.code) + '」 — ' + TAKE_WORDS[effect.take] + ' ' + effect.count + '.');
+        other[effect.take] = (other[effect.take] || 0) + effect.count;
+        log(table, other.name + ': 「' + nameOf(item.code) + '」 — ' + (HERE_WORDS[effect.take] || '') + ' ' + effect.count + '.');
       });
   }
 

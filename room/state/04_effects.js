@@ -1799,6 +1799,7 @@
     hereTraitDoom: effectHereTraitDoom,
     floodNear: effectFloodNear,
     placeCluesHere: effectPlaceCluesHere,
+    healHere: effectHealHere,
     findSpawnIf: effectFindSpawnIf,
     exhaustEngaged: effectExhaustEngaged,
     portalIn: effectPortalIn,

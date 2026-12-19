@@ -675,11 +675,12 @@ MKH.auto = (function () {
       (found) => ({ count: found[1] ? Number(found[1]) : null, per: Boolean(found[2]) }),
       ['이 장소의 단서를 그 수까지 채우기(값 = 카드의 단서 값)', '이 장소 단서 채우기 3'],
     ],
+    [/^이 장소 적마다 피해 -(\d+)$/, 'healHere', (found) => ({ count: Number(found[1]) }), ['이 장소의 적마다 피해 치유', '이 장소 적마다 피해 -2']],
     [/^이 카드 장소 파멸 \+(\d+)$/, 'placeDoomAt', (found) => ({ by: Number(found[1]) }), ['이 카드(적)가 있는 장소에 파멸', '이 카드 장소 파멸 +1']],
     [
-      /^이 카드 장소의 조사자마다 (피해|공포) \+(\d+)$/,
+      /^이 카드 장소의 조사자마다 (피해|공포|경보) \+(\d+)$/,
       'hitHere',
-      (found) => ({ take: TAKE_KEYS[found[1]], count: Number(found[2]) }),
+      (found) => ({ take: found[1] === '경보' ? 'alarm' : TAKE_KEYS[found[1]], count: Number(found[2]) }),
       ['이 카드(장소 · 적 · 붙은 카드)가 있는 장소의 조사자마다 받기', '이 카드 장소의 조사자마다 공포 +1'],
     ],
     [
