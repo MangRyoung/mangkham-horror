@@ -1753,9 +1753,9 @@ MKH.auto = (function () {
     ],
     /* 12-20 과외 활동 주요사건 3b 「모든 조사자는 즉시 공포 3을 받는다」: 서 있는 조사자 모두에게(쓰러짐은 탁자가 본다). */
     [
-      /^세팅: 모두 (피해|공포) \+(\d+)$/,
+      /^세팅: 모두 (피해|공포|경보) \+(\d+)$/,
       'step',
-      (found) => ({ op: 'everyoneTakes', field: found[1] === '피해' ? 'damage' : 'horror', by: Number(found[2]) }),
+      (found) => ({ op: 'everyoneTakes', field: { 피해: 'damage', 공포: 'horror', 경보: 'alarm' }[found[1]], by: Number(found[2]) }),
     ],
     /* 12-20 망령 「전체적으로 순번대로 진행 해봐」(주요사건 · 목적 뒷면 채우기 — 던위치부터 늘어난 일). */
     [/^세팅: 적 파멸 (\S+) \+(\d+)$/, 'step', (found) => ({ op: 'enemyDoom', codes: found[1].split('|'), by: Number(found[2]) })],
@@ -1803,6 +1803,9 @@ MKH.auto = (function () {
     ],
     [/^세팅: 공개한 조사자 @ (\S+): (.+)$/, 'step', (found) => ({ op: 'revealerDo', code: found[1], effects: parseLinked(found[2]) })],
     /* 12-20 끝없는 순환: 마녀의 시간 · 대의를 위하여 · 검은 왕좌 앞에서의 뒷면 · 장소 공개(room/state 0798_manual_more.js 끝). */
+    /* 12-20 꿈을 먹는 자: 돌아올 수 없는 곳 「구울 · 엄습하는 공포 세트의 카드를 (플레이 밖이어도) 모두 게임에서 뺀다」 · 괴물들에게 포위되다 「조사자마다 결정」(대표 조사자가 하는 카드 일). */
+    [/^세팅: 세트 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purgeSets', sets: found[1].split('|') })],
+    [/^세팅: 대표 조사자: (.+)$/, 'step', (found) => ({ op: 'leadDo', effects: parseLinked(found[1]) })],
     [/^세팅: 조우 덱 밑 (\d+)장만 남기기$/, 'step', (found) => ({ op: 'encKeepBottom', count: Number(found[1]) })],
     [/^세팅: 따로 둔 카드 조우 버린 더미로 (\S+)$/, 'step', (found) => ({ op: 'asideToDiscard', codes: found[1].split('|') })],
     [

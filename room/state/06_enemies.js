@@ -703,6 +703,10 @@
     if (fixed.where === HERE) {
       fixed.where = code;
     }
+    /* 12-20 불가사의한 계단(06187) 「공개하면 형언할 수 없는 형체를 여기로」: 적 옮기기의 자리 칸(place)도. */
+    if (fixed.place === HERE) {
+      fixed.place = code;
+    }
     ['codes', 'places']
       .filter((key) => Array.isArray(fixed[key]) && fixed[key].includes(HERE))
       .forEach((key) => {
