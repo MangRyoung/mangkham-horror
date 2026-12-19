@@ -653,6 +653,8 @@
       const [cell] = cellsNear(table, placeOf(table, seat.at));
       if (cell) {
         table.places.push(newPlace(table, code, cell[0], cell[1]));
+        /* 12-19 예시샷에서 찾음: 위 · 왼쪽 빈 칸(음수 칸)에 놓이면 판 밖으로 잘렸다 — 판을 붙인다. */
+        settleBoard(table);
         autoLog(table, '「' + card.name + '」 — 뽑은 조사자의 장소 옆 빈 칸에 놓았어요(폭로: 판에 들어옴).');
       } else {
         table.aside.push(code);
