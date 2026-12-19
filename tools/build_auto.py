@@ -2303,9 +2303,12 @@ def lines_from_text(card):
         out += forced_lines(own_name(card, text))
     elif card.get('type_code') in ('enemy', 'location', 'asset', 'story') and card.get('encounter_code'):
         out += forced_lines(own_name(card, text), board=card.get('type_code') in ('enemy', 'location'))
-    elif card.get('type_code') in ('asset', 'event'):
-        # 플레이어 카드의 「라운드 끝에 버린다」(콜트 주머니 권총 · 미끼 — 붙은 동안).
-        out += [line for line in forced_lines(own_name(card, text)) if line.startswith('강제 라운드 끝: ')]
+    elif card.get('type_code') in ('agenda', 'act'):
+        # 12-19 「계속」: 주요사건 · 목적의 「차례를 끝낼 때」(그 차례의 조사자에게 — 인스머스 「완전 범람한 곳이면」).
+        out += [line for line in forced_lines(own_name(card, text)) if line.startswith('강제 차례 끝: ')]
+    elif card.get('type_code') in ('asset', 'event', 'skill'):
+        # 플레이어 카드의 「라운드 끝에 버린다」(콜트 주머니 권총 · 미끼 — 붙은 동안), 12-19 차례 끝 · 손에 든 채 차례 끝.
+        out += [line for line in forced_lines(own_name(card, text)) if line.startswith(('강제 라운드 끝: ', '강제 차례 끝: ', '강제 손 차례 끝: '))]
     if conditional:
         out.append('참고: 조건이 붙은 보정 · 덤 피해는 조건이 맞으면 판정 띠에서 고쳐 주세요')
     if by_hand and EVENT_NOTE not in out:
@@ -2338,6 +2341,9 @@ FORCED_WHEN = {
     'When the investigation phase ends': '조사 끝',
     'After the enemy phase begins': '적 시작',
     'While attached, at the end of the round': '라운드 끝',
+    # 12-19 「계속」: 손에 든 채 차례를 끝내면(양자 역설 · 무모함 · 깊은 곳의 꿈 · 헴록의 저주).
+    'If THIS is in your hand at the end of your turn': '손 차례 끝',
+    'At the end of your turn, if THIS is in your hand': '손 차례 끝',
 }
 # 때 뒤의 조건(「…, if THIS is ready」) → 첫 일 「조건 …」(안 맞으면 뒤의 일을 하지 않는다).
 FORCED_IF = (
@@ -2348,9 +2354,11 @@ FORCED_IF = (
     (re.compile(r'^there are clues on (?:THIS|this location)$'), '여기 단서 있음'),
     # 「Sinister Aspirant (A)」처럼 이름 뒤에 덧붙은 판은 글의 이름이 THIS 로 바뀌지 않는다 — 판의 적 자신 이야기다.
     (re.compile(r"^[A-Z][\w' .-]+ is ready$"), '이 적 준비됨'),
+    (re.compile(r'^you are at a fully flooded location$'), '내 장소 완전 범람'),
+    (re.compile(r'^THIS is at an? \[\[([\w ]+)\]\] location$'), lambda found: '여기 특성 ' + found.group(1)),
 )
 # 조사자가 없는 때(판의 장소 · 적 · 붙은 카드)에도 할 수 있는 일 — 장소 · 적의 강제는 이것만 읽는다.
-BOARD_ONLY = ('이 카드', '이 적', '이 장소', '부착된 장소의', '조건 ', '주머니 ')
+BOARD_ONLY = ('이 카드', '이 적', '이 장소', '부착된 장소의', '조건 ', '주머니 ', '여기 조사자마다', '모든 적', '결정 조사자마다')
 FORCED_SENTENCES = (
     (re.compile(r'^Discard THIS(?: from play)?\.$'), lambda found: ['이 카드 버리기']),
     (re.compile(r'^Discard 1 copy of THIS from play\. \(Max once per round\.\)$'), lambda found: ['한 장만 버리기']),
@@ -2371,6 +2379,24 @@ FORCED_SENTENCES = (
     (re.compile(r'^Exhaust (?:THIS|it|him|her)\.$'), lambda found: ['이 적 소진']),
     (re.compile(r'^Heal (\d) damage from (?:THIS|it|him|her)\.$'), lambda found: ['이 적 피해 -' + found.group(1)]),
     (re.compile(r'^Raise your alarm level by (\d)\.$'), lambda found: ['경보 +' + found.group(1)]),
+    # 12-19 「계속」(남은 강제): 손에서 드러내기 · 이 카드 장소(와 이어진 곳)의 조사자마다 · 모든 적 치유 · 장소 범람 · 저주 토큰 · 둘 중 하나.
+    (re.compile(r'^Reveal it and take (\d) (damage|horror)\.$'), lambda found: [TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+    (re.compile(r'^Reveal it and lose (\d) resources?\.$'), lambda found: ['자원 -' + found.group(1)]),
+    (re.compile(r'^Discard (\d) cards? at random from your hand\.$'), lambda found: ['손 무작위 버리기 ' + found.group(1)]),
+    (re.compile(r'^Take (\d) damage, (\d) horror, and discard (\d) cards? at random from your hand\.$'),
+     lambda found: ['피해 +' + found.group(1), '공포 +' + found.group(2), '손 무작위 버리기 ' + found.group(3)]),
+    (re.compile(r'^Add (\d) \[(curse|bless)\] tokens? to the chaos bag\.$'), lambda found: ['주머니 +' + found.group(2)] * int(found.group(1))),
+    (re.compile(r'^Heal (\d) damage from each enemy in play\.$'), lambda found: ['모든 적 피해 -' + found.group(1)]),
+    (re.compile(r'^Add (\d) doom to THIS\.$'), lambda found: ['이 카드 파멸 +' + found.group(1)]),
+    (re.compile(r'^Increase the flood level of its location\.$'), lambda found: ['이 카드 장소 범람 올리기']),
+    (re.compile(r"^Each investigator at THIS's location (?:or a|and each) connecting location takes (\d) (?:direct )?(damage|horror)\.$"),
+     lambda found: ['여기 조사자마다 이어진 곳까지: ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+    (re.compile(r"^Each investigator at THIS's location or a connecting location discards (\d) random cards? from their hand\.$"),
+     lambda found: ['여기 조사자마다 이어진 곳까지: 손 무작위 버리기 ' + found.group(1)]),
+    (re.compile(r"^Each investigator at THIS's location discards (\d) cards? from the top of (?:his or her|their) deck\.$"),
+     lambda found: ['여기 조사자마다: 덱 버리기 ' + found.group(1)]),
+    (re.compile(r'^Each investigator must either take (\d) damage or (\d) horror\.$'),
+     lambda found: ['결정 조사자마다: 피해 +' + found.group(1) + ' | 공포 +' + found.group(2)]),
     (re.compile(r'^Each investigator at attached location raises their alarm level by (\d)\.$'), lambda found: ['이 카드 장소의 조사자마다 경보 +' + found.group(1)]),
     (re.compile(r'^Each enemy at THIS heals (\d) damage\.$'), lambda found: ['이 장소 적마다 피해 -' + found.group(1)]),
     (re.compile(r'^Remove (\d) resources? from THIS\.$'), lambda found: ['이 카드 자원 -' + found.group(1)]),
@@ -2403,7 +2429,7 @@ def forced_when(head):
     found = re.match(r'^(.+?), if (.+)$', head)
     if not found or found.group(1) not in FORCED_WHEN:
         return None, None
-    cond = next((word for pattern, word in FORCED_IF if pattern.match(found.group(2))), None)
+    cond = next(((word(hit) if callable(word) else word) for pattern, word in FORCED_IF for hit in [pattern.match(found.group(2))] if hit), None)
     return (FORCED_WHEN[found.group(1)], ['조건 ' + cond]) if cond else (None, None)
 
 
@@ -2427,12 +2453,13 @@ def forced_lines(text, board=False):
 # 12-17 08:19 망령 「자동화 할만한건 하자」: 장소의 강제 효과 — 들어오면 · 차례 끝(여기) · 조사 실패 · 공개하면(범람 · 열쇠 · 따로 둔 장소).
 PLACE_FORCED = (
     (re.compile(r'^<b>Forced</b> - After you (?:move into|enter) (?:the )?(?:THIS|this location): (.+)$'), '들어오면: '),
-    (re.compile(r'^<b>Forced</b> - (?:At the end of your turn, if you are (?:in|at) THIS|After you end your turn at THIS): (.+)$'), '강제 차례 끝 여기: '),
+    (re.compile(r'^<b>Forced</b> - (?:At the end of your turn, if you are (?:in|at) (?:the )?THIS|After you end your turn at THIS): (.+)$'), '강제 차례 끝 여기: '),
     (re.compile(r'^<b>Forced</b> - After you fail a skill test while investigating (?:THIS|this location): (.+)$'), '강제 조사 실패: '),
     (re.compile(r'^<b>Forced</b> - After you discover the last remaining clue on (?:THIS|this location): (.+)$'), '강제 마지막 단서: '),
 )
 PLACE_EFFECTS = (
     (re.compile(r'^Draw the top card of the encounter deck\.$'), lambda found: ['조우 카드 뽑기 1']),
+    (re.compile(r'^Discard the top card of your deck\.$'), lambda found: ['덱 버리기 1']),
     (re.compile(r'^Draw the top (\d) cards of the encounter deck\.$'), lambda found: ['조우 카드 뽑기 ' + found.group(1)]),
     (re.compile(r'^Lose (\d) actions?\.$'), lambda found: ['행동 -' + found.group(1)]),
     (re.compile(r'^Lose (\d) resources?\.$'), lambda found: ['자원 -' + found.group(1)]),
@@ -2760,6 +2787,7 @@ OPTION_SENTENCES = (
     (re.compile(r'^take 1 (damage|horror) for each point you failed by$'), lambda found: ['모자란 만큼 ' + TAKE_WORDS[found.group(1)]]),
     (re.compile(r'^remove (\d) doom from the current agenda$'), lambda found: ['파멸 -' + found.group(1)]),
     (re.compile(r'^place (\d) of your clues on your location$'), lambda found: ['단서 놓기 ' + found.group(1)]),
+    (re.compile(r'^choose and discard (\d) cards? from your hand$'), lambda found: ['손 ' + found.group(1) + '장 골라 버리기']),
 )
 EACH_OPTION = re.compile(r'^each investigator (takes|loses) (.+)$')
 

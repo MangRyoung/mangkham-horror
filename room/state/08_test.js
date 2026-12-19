@@ -1048,6 +1048,11 @@
         log(table, '알림 — ' + seat.name + ': 「' + nameOf(item.code) + '」의 「강제 - 차례 끝에」를 처리해 주세요(카드를 눌러 글을 봐요).');
       }
     });
+    /* 12-19 「계속」: 손에 든 채 차례를 끝내면 드러내는 카드(양자 역설 · 무모함 …)와 지금 주요사건 · 목적의 「차례 끝」(인스머스 「완전 범람한 곳이면」). */
+    if (autoOn(table)) {
+      seat.hand.slice().forEach((code) => runForced(table, seat, { code }, '손 차례 끝'));
+      threadForced(table, '차례 끝', seat);
+    }
   }
 
   /* 12-17 00:01 망령 「룬 새김 도끼 같이 '매 라운드 시작에, 이 카드에 충전을 1회 보충합니다.' 이거는 자동화 가능할까요?」:
@@ -1072,7 +1077,7 @@
   }
 
   /* 12-17 08:19 망령 「자동화 할만한건 하자」: 지금 주요사건 · 주요목적 앞면의 때 맞춘 강제(「강제 라운드 끝 · 적 시작 · 적 끝: …」 — 광신도의 밤 · 마녀 집회 · 지하 저수조 …). */
-  function threadForced(table, when) {
+  function threadForced(table, when, seat = null) {
     if (!autoOn(table)) {
       return;
     }
@@ -1080,7 +1085,7 @@
       const deck = table[name];
       const code = deck && !deck.done && (deck.codes || [])[deck.at];
       if (code) {
-        runForced(table, table.seats[table.order[0]] || null, { code }, when);
+        runForced(table, seat || table.seats[table.order[0]] || null, { code }, when);
       }
     });
     tellDoomFull(table);

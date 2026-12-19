@@ -32,7 +32,39 @@
     '여기 조사자 없음': (table, item) => !hereOf(table, item) || !standingSeats(table).some((seat) => seat.at === hereOf(table, item).uid),
     '여기 단서 있음': (table, item) => Boolean(hereOf(table, item)) && hereOf(table, item).clues > 0,
     '여기 단서 없음': (table, item) => Boolean(hereOf(table, item)) && !hereOf(table, item).clues,
+    /* 12-19 「계속」: 차례를 끝내는 조사자가 완전 범람한 곳에(인스머스 주요사건) · 이 카드가 그 특성 장소에(호텔 손님). */
+    '내 장소 완전 범람': (table, item, seat) => Boolean(seat) && ((placeOf(table, seat.at) || {}).flood || 0) >= FLOOD_MAX,
+    '여기 특성': (table, item, seat, trait) => Boolean(hereOf(table, item)) && hasTrait(hereOf(table, item), trait),
   };
+
+  /* 「여기 조사자마다( 이어진 곳까지): …」: 이 카드가 있는 장소(와 이어진 장소)의 조사자마다 뒤의 일을 한다. */
+  function effectEachHere(table, seat, item, effect) {
+    const place = hereOf(table, item);
+    const near = new Set(place ? [place.uid].concat(effect.near ? neighbors(table, place).map((one) => one.uid) : []) : []);
+    standingSeats(table)
+      .filter((one) => near.has(one.at))
+      .forEach((one) => runEffects(table, one, item, effect.effects));
+  }
+
+  function effectHealAll(table, seat, item, effect) {
+    table.enemies
+      .filter((enemy) => enemy.damage)
+      .forEach((enemy) => {
+        enemy.damage = Math.max(0, enemy.damage - effect.count);
+        autoLog(table, '「' + nameOf(enemy.code) + '」 — 피해 ' + effect.count + ' 치유(남은 피해 ' + enemy.damage + ').');
+      });
+  }
+
+  /* 해저 리바이어던 · 메두사: 이 적이 있는 장소의 범람 한 단계(못 올리면 알림). */
+  function effectFloodSelfPlace(table, seat, item) {
+    const place = hereOf(table, item);
+    if (place && canFlood(place)) {
+      setFlood(place, (place.flood || 0) + 1);
+      autoLog(table, '「' + nameOf(place.code) + '」의 범람을 한 단계 올렸어요(「' + nameOf(item.code) + '」).');
+    } else {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 장소의 범람을 더 올릴 수 없어요. 카드대로 해 주세요.');
+    }
+  }
 
   /* 12-19 아케인 스포트라이트: 경보도(seat.alarm). */
   const HERE_WORDS = { damage: '피해', horror: '공포', alarm: '경보 +' };

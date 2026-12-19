@@ -1800,6 +1800,9 @@
     floodNear: effectFloodNear,
     placeCluesHere: effectPlaceCluesHere,
     healHere: effectHealHere,
+    eachHere: effectEachHere,
+    healAll: effectHealAll,
+    floodSelfPlace: effectFloodSelfPlace,
     findSpawnIf: effectFindSpawnIf,
     exhaustEngaged: effectExhaustEngaged,
     portalIn: effectPortalIn,
@@ -1891,7 +1894,7 @@
         return false;
       }
       /* 12-19 강제의 조건(「…, if THIS is ready」 · 「if there is at least 1 investigator at this location」): 안 맞으면 뒤의 일을 하지 않는다. */
-      if (effect.op === 'forcedIf' && !FORCED_IF[effect.when](table, item)) {
+      if (effect.op === 'forcedIf' && !FORCED_IF[effect.when](table, item, seat, effect.arg)) {
         return false;
       }
       const next = SEAT_SWITCHES[effect.op] ? SEAT_SWITCHES[effect.op](table, seat) : doer;
