@@ -225,6 +225,7 @@
     victory: (table, code) => table.victory.push(code) && '승점 더미',
     agendaAttach: (table, code) => attachToThread(table, 'agenda', code) && '주요사건에 붙임',
     actAttach: (table, code) => attachToThread(table, 'act', code) && '주요목적에 붙임',
+    cardAttach: moveToCard,
     gone: () => '게임 밖(빼기)',
     spawn: (table, code, placeUid) => {
       const place = placeOf(table, placeUid);

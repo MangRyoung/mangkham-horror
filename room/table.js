@@ -905,6 +905,7 @@ MKH.table = (function () {
         .map((seat) => ['attachedThreat', seat.name + '의 위협 영역으로', { id: seat.id }])
         .concat([
           ['attachedMoveOpen', '다른 장소로'],
+          ['attachedToCardOpen', '판의 적 · 자산에 붙이기…'],
           ['attachedVictory', '승점 더미로'],
           ['attachedDiscard', owner ? owner.name + '의 버린 더미로' : '조우 버린 더미로'],
         ])
@@ -1348,6 +1349,7 @@ MKH.table = (function () {
         playForButtons(current, seat, card.code, cost),
       ),
       secondary: commit.concat(assist, cost ? free : [], beneathOffer(seat), [
+        ['handAttachAny', '내며 적 · 자산에 붙이기…', { by: String(cost) }],
         ['handDiscard', '버리기'],
         ['handToDeck', '덱 위로', { id: 'top' }],
         ['handToDeck', '덱 밑으로', { id: 'bottom' }],
@@ -1428,6 +1430,16 @@ MKH.table = (function () {
       .seatList(current)
       .filter((seat) => seat.id !== first && seat.at === me.at && !seat.defeated);
     return [first].concat(others.map((seat) => seat.id));
+  }
+
+  /* 12-20 01:05 망령 「적에게 카드 부착하는 기능은?」 · 「플카/시나 양쪽으로」: 구문이 없는 카드도 손으로 붙이는 고르기 — 판의 적 모두 · 모든 조사자의 자산. */
+  function openHosts(action, code, skipUid = '') {
+    const items = rules().anyHosts(table(), skipUid);
+    if (!items.length) {
+      MKH.app.status('붙일 적이나 자산이 판에 없어요.');
+      return;
+    }
+    openTargets(action, code, items, { title: '어디에 붙일까요?', hint: '「' + cardOf(code).name + '」을(를) 붙일 적이나 자산을 눌러 주세요.' });
   }
 
   function openAttachTargets(action, code, items) {
@@ -1687,7 +1699,7 @@ MKH.table = (function () {
             ['zoneReturn', '손으로 되돌리기'],
             ['zoneDiscard', '버리기'],
           ]
-      ).concat(canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : []),
+      ).concat(canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : [], [['zoneAttachAny', '판의 적 · 자산에 옮겨 붙이기…']]),
     });
   }
 
@@ -2109,6 +2121,7 @@ MKH.table = (function () {
     ['victory', '승점 더미'],
     ['agendaAttach', '주요사건에 붙이기'],
     ['actAttach', '주요목적에 붙이기'],
+    ['cardAttach', '판의 적 · 조사자 자산에 붙이기', 'host'],
     ['gone', '게임에서 빼기'],
   ];
 
@@ -2139,6 +2152,9 @@ MKH.table = (function () {
       pickPlace(MKH.text.josa('「' + name + '」을(를) 둘 장소를 판에서 눌러 주세요.'), (next, placeUid) =>
         rules().moveCard(next, src, dest, placeUid),
       );
+    } else if (need === 'host') {
+      ui.moveDest = dest;
+      openHosts('moveSeat', src.code);
     } else if (need === 'cell') {
       pickSlot(MKH.text.josa('「' + name + '」을(를) 놓을 칸을 골라 주세요.'), (next, row, col) => rules().moveCard(next, src, dest, [row, col]));
     } else {
@@ -3782,6 +3798,13 @@ MKH.table = (function () {
     attachedTake: (data) => change((next) => rules().takeAttached(next, next.seats[data.id], focusPlace(next), ui.focus.attached)),
     attachedThreat: (data) => change((next) => rules().takeAttached(next, next.seats[data.id], focusPlace(next), ui.focus.attached, 'threat')),
     attachedVictory: () => change((next) => rules().moveAttached(next, focusPlace(next), ui.focus.attached, 'victory')),
+    /* 12-20 올가미 덫 · 곰 덫: 장소에 붙은 카드를 들어온 적에게 옮겨 붙인다. */
+    attachedToCardOpen: () => {
+      const item = (focusPlace(table()).attach || [])[ui.focus.attached];
+      ui.placeAttach = { uid: ui.focus.uid, index: ui.focus.attached };
+      openHosts('attachedToCard', (item && item.code) || item);
+    },
+    attachedToCard: (data) => change((next) => rules().placeAttachedToCard(next, ui.placeAttach.uid, ui.placeAttach.index, data.id)),
     attachedDiscard: () => change((next) => rules().moveAttached(next, focusPlace(next), ui.focus.attached, 'discard')),
     /* 12-17 02:25 망령 「출현 말고 이동도 뭐 비슷하게」: 옮겨 붙일 장소도 그림 타일 창 대신 판 위에서(지금 장소 말고 모두 빛남). */
     attachedMoveOpen: () => {
@@ -4043,6 +4066,10 @@ MKH.table = (function () {
     handAct: (data) => pressHandAct(Number(data.by), Number(data.id || 0)),
     handActTarget: (data) => runHandAct(ui.pendingAct, data.id),
     handDiscard: () => changeSeat((seat, next) => rules().discardFromHand(next, seat, ui.focus.index)),
+    handAttachAny: (data) => {
+      ui.pendingAttach = { index: ui.focus.index, pay: Number(data.by) || 0 };
+      openHosts('handAttachTo', shownSeat(table()).hand[ui.focus.index]);
+    },
     handAssist: () => commitFromHand(ui.focus.index),
     commitToggle: (data) => change((next) => rules().toggleCommit(next, Number(data.id))),
     assistReturn: (data) => change((next) => rules().assistReturn(next, Number(data.id))),
@@ -4104,6 +4131,12 @@ MKH.table = (function () {
     tokenRedraw: (data) => change((next) => rules().redrawToken(next, data.id)),
     cardRelease: (data) => changeSeat((seat, next) => rules().releaseToken(next, seat, focusItem(next), Number(data.id))),
     zoneDiscard: () => changeSeat((seat, next) => rules().leaveZone(next, seat, ui.focus.zone, ui.focus.uid, false)),
+    zoneAttachAny: () => {
+      const item = rules().zoneItem(shownSeat(table()), ui.focus.zone, ui.focus.uid);
+      ui.zoneAttach = { zone: ui.focus.zone, uid: ui.focus.uid };
+      openHosts('zoneAttachTo', item.code, item.uid);
+    },
+    zoneAttachTo: (data) => changeSeat((seat, next) => rules().zoneToCard(next, seat, ui.zoneAttach.zone, ui.zoneAttach.uid, data.id)),
     deckMenu: () =>
       choose('덱', 'deckDo', [
         ['draw', '카드 1장 뽑기 (효과 — 행동 없이)'],

@@ -282,6 +282,66 @@
     log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 같은 장소의 조사자들이 단서 ' + paid + '을(를) 모아 냈어요.');
   }
 
+  /* 12-20 01:05 망령 「적에게 카드 부착하는 기능은?」 · 「플카/시나 양쪽으로 이거 요구하는 부분 많을텐데」: 구문이 없는 카드도 손으로 판의 적 · 조사자 자산에 붙인다.
+     후보는 판의 적 모두와 모든 조사자의 플레이 영역 자산(손으로 하는 일이라 거리를 따지지 않는다). 붙은 카드는 전처럼 대상의 attached(떼기 · 버리기 · 같이 버림). */
+  function anyHosts(table, skipUid = '') {
+    const enemies = table.enemies.map((enemy) => ({ id: 'enemy:' + enemy.uid, enemy: enemy.uid }));
+    const assets = seatList(table).flatMap((seat) =>
+      seat.play.filter((item) => item.uid !== skipUid).map((item) => ({ id: seat.id + ':' + item.uid, card: item.code, owner: seat.id })),
+    );
+    return enemies.concat(assets);
+  }
+
+  /* 붙인 카드의 주인: 조우 카드(직업 mythos)는 없음(조우 버린 더미로), 조사자 카드는 그 자리의 조사자 · 자산이면 자산의 주인. */
+  function attachOwner(code, target, fallback = '') {
+    if ((MKH.data.card(code) || {}).faction_code === 'mythos') {
+      return '';
+    }
+    const [owner] = String(target).split(':');
+    return fallback || (owner === 'enemy' ? '' : owner);
+  }
+
+  function hostWords(table, target) {
+    const host = cardHost(table, target);
+    return host ? '「' + nameOf(host.code) + '」(붙임)' : '';
+  }
+
+  function moveToCard(table, code, target) {
+    const host = cardHost(table, target);
+    if (!host) {
+      table.aside.push(code);
+      return '따로 둔 카드(붙일 카드가 없어서)';
+    }
+    attachToCard(table, host, code, attachOwner(code, target));
+    return hostWords(table, target);
+  }
+
+  /* 플레이 · 위협 영역의 카드를 판의 다른 카드에 옮겨 붙인다(그 카드에 붙어 있던 카드는 같이 버림). */
+  function zoneToCard(table, seat, zone, uid, target) {
+    const item = (seat[zone] || []).find((entry) => entry.uid === uid);
+    const host = cardHost(table, target);
+    if (!item || !host || host === item) {
+      return;
+    }
+    shedAttached(table, item);
+    seat[zone] = seat[zone].filter((entry) => entry !== item);
+    attachToCard(table, host, item.code, attachOwner(item.code, target, seat.id));
+    moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 「' + nameOf(host.code) + '」에 붙였어요.', item.code, { seat });
+  }
+
+  /* 장소에 붙은 카드(place.attach — 올가미 덫 · 곰 덫)를 판의 적 · 자산에 옮겨 붙인다. */
+  function placeAttachedToCard(table, placeUid, index, target) {
+    const place = placeOf(table, placeUid);
+    const host = cardHost(table, target);
+    const [item] = place && host ? (place.attach || []).splice(index, 1) : [];
+    if (!item) {
+      return;
+    }
+    const code = item.code || item;
+    attachToCard(table, host, code, attachOwner(code, target, item.owner || ''));
+    moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 「' + nameOf(host.code) + '」에 붙였어요.', code, { place });
+  }
+
   Object.assign(NEEDS, {
     needActAt: (table, card, effect) => effect.stages.includes(table.act.at + 1),
     needGroupClues: (table, card, effect, seat) => hereClues(table, seat) >= effect.count * perInvestigators(table, effect),
