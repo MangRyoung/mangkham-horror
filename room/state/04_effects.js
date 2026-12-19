@@ -1821,6 +1821,7 @@
     cluesPer: effectCluesPer,
     groupClues: effectGroupClues,
     digDraw: effectDigDraw,
+    findDraw: effectFindDraw,
     traitEnemyHit: effectTraitEnemyHit,
     mutate: effectMutate,
     mutateTrait: effectMutateTrait,

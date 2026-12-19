@@ -619,7 +619,8 @@
 
   Object.assign(FORCED_IF, {
     '행동 없음': (table, item, seat) => Boolean(seat) && !(seat.actions > 0),
-    '행동 있음': (table, item, seat) => Boolean(seat) && seat.actions > 0,
+    /* 12-20 깊이를 헤아릴 수 없는 호수 「행동이 2 이상 남았으면」: 뒤에 수를 적으면 그만큼. */
+    '행동 있음': (table, item, seat, least) => Boolean(seat) && seat.actions >= (Number(least) || 1),
     /* 잊힌 시대 「중독되어 있으면」: 위협 영역에 「중독」 약점이 있다. */
     중독됨: (table, item, seat) => Boolean(seat) && seat.threat.some((one) => (MKH.data.card(one.code || one) || {}).name_en === 'Poisoned'),
   });
@@ -815,6 +816,20 @@
       return;
     }
     drawThisFor(table, seat, found);
+  }
+
+  /* 12-20 돌아온 제단 위의 피 「조우 덱 · 버린 더미에서 납치를 찾아 뽑고 조우 덱을 섞는다」. */
+  function effectFindDraw(table, seat, item, effect) {
+    const zone = [table.enc.deck, table.enc.discard].find((cards) => cards.some((code) => effect.codes.some((want) => sameCard(code, want))));
+    if (!zone) {
+      log(table, '알림 — 조우 덱 · 버린 더미에 「' + nameOf(effect.codes[0]) + '」이(가) 없어요.');
+      return;
+    }
+    const code = zone.find((one) => effect.codes.some((want) => sameCard(one, want)));
+    zone.splice(zone.indexOf(code), 1);
+    shuffle(table.enc.deck);
+    autoLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 찾아 뽑았어요(조우 덱을 섞음).');
+    drawThisFor(table, seat, code);
   }
 
   function stepPlaceClues(table, step) {
