@@ -4607,6 +4607,15 @@ img.gi {
     position: relative;
     z-index: 7;
   }
+  /* 12-19 예시샷: 판 위 띠(시작 장소 · 출현 장소 · 결정 · 고를 것)가 조사자 현황(왼쪽 위)과 판정 칸(오른쪽 위)에 덮였다 — 두 칸 사이로 비켜 세운다. */
+  .rboard > .startask {
+    position: relative;
+    z-index: 7;
+    margin-left: 254px;
+  }
+  .rboard.testing > .startask {
+    margin-right: calc(var(--testw) + 20px);
+  }
   .rboard .bcorner .bpanel {
     width: auto;
     max-width: none;
