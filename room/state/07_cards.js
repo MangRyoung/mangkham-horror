@@ -19,6 +19,13 @@
     return found.length === 1 ? found[0] : null;
   }
 
+  /* 지금 주요목적이 「둘레 단서」 목표로 이 장소를 가리키면 그 목표(장소 창의 둘레 단서 칸). */
+  function aroundGoal(table, code) {
+    const act = table.act.codes[table.act.at];
+    const goal = act && MKH.auto.objective(act);
+    return goal && goal.goal === '둘레 단서' && goal.name === code ? goal : null;
+  }
+
   const OBJECTIVE_MET = {
     쓰러뜨리면: (table, goal, event) => Boolean(event.defeated) && englishName(event.defeated) === goal.name.toLowerCase().replace(/^the /, ''),
     들어오면: (table, goal, event) => Boolean(event.entered) && englishName(event.entered) === goal.name.toLowerCase().replace(/^the /, ''),
@@ -36,6 +43,10 @@
     '단서 모이면 바로': (table) =>
       actNeed(table) > 0 && standingSeats(table).reduce((sum, seat) => sum + seat.clues, 0) + (table.act.clues || 0) >= actNeed(table),
     '단서 낼 곳': () => false,
+    '둘레 단서': (table, goal) => {
+      const place = table.places.find((one) => one.code === goal.name);
+      return Boolean(place) && (place.around || 0) >= goal.count * (goal.per ? Math.max(1, table.order.length) : 1);
+    },
   };
 
   function checkObjective(table, event = {}) {

@@ -1592,6 +1592,49 @@ def enemy_mod_lines(card, text):
 
 
 # 12-17 07:59 「더 자동화 할거 없나 검토」: 장소의 「[action]: Test [skill] (N). …」(35장) — 장소 창에 그 판정을 여는 단추(행동 1). 판정 뒤의 일은 카드 글대로.
+# 12-19 망령 「장소에 다는 단추 … 비슷한 것들 좀 있지 않나?」: 장소의 [action] · [fast] 능력 가운데 비용과 하는 일이 꼴이 정해진 것을 장소 창의 단추로
+# (그 장소에 선 내 조사자만 — room/table.js placeButtonOffer). 「(모두 합쳐) 라운드에 한 번」은 탁자 하나에 센다(state pressButton). 못 읽는 문장이 하나라도 있으면 만들지 않는다.
+PLACE_ABILITY = re.compile(r'^((?:\[action\])+|\[fast\]):? ?(.*?): (.+?)(?: \((?:Group limit|Limit) once per (round|turn|game)\.?\))?$')
+PLACE_COSTS = (
+    (re.compile(r'^$'), lambda found: ([], '')),
+    (re.compile(r'^(?:During your turn, )?[Ss]pend (\d) resources?$'), lambda found: (['필요 자원 ' + found.group(1), '자원 -' + found.group(1)], '자원 ' + found.group(1))),
+    (re.compile(r'^Take (\d) (damage|horror)$'), lambda found: ([TAKE_WORDS[found.group(2)] + ' +' + found.group(1)], TAKE_WORDS[found.group(2)] + ' ' + found.group(1))),
+    (re.compile(r'^Draw the top card of the encounter deck$'), lambda found: (['조우 카드 뽑기 1'], '조우 카드 1장')),
+)
+PLACE_DOES = (
+    (re.compile(r'^Draw (\d) cards?\.$'), lambda found: ['카드 뽑기 ' + found.group(1)]),
+    (re.compile(r'^Gain (\d) resources?\.$'), lambda found: ['자원 +' + found.group(1)]),
+    (re.compile(r'^Draw (\d) cards? and gain (\d) resources?\.$'), lambda found: ['카드 뽑기 ' + found.group(1), '자원 +' + found.group(2)]),
+    (re.compile(r'^Heal (\d) (damage|horror)\.$'), lambda found: [TAKE_WORDS[found.group(2)] + ' -' + found.group(1)]),
+    (re.compile(r'^Heal (\d) damage and (\d) horror\.$'), lambda found: ['피해 -' + found.group(1), '공포 -' + found.group(2)]),
+    (re.compile(r'^Gain (\d) clues?(?: from the token (?:pool|bank))?\.$'), lambda found: ['단서 +' + found.group(1)]),
+    (re.compile(r'^Discover (\d) clues? at (?:this location|THIS|your location)\.$'), lambda found: ['단서 발견 ' + found.group(1)]),
+    (re.compile(r'^Place (\d) wards? on the (blue|green|red) agenda\.$'), lambda found: ['결계 +' + found.group(1) + ' ' + KEY_COLORS[found.group(2)]]),
+)
+PLACE_DOES_WORDS = (('카드 뽑기 ', '카드 '), ('자원 +', '자원 '), ('피해 -', '피해 치유 '), ('공포 -', '공포 치유 '), ('단서 +', '단서 '), ('단서 발견 ', '단서 발견 '), ('결계 +', '결계 '))
+
+
+def place_button_lines(card, text):
+    if card.get('type_code') != 'location':
+        return []
+    out = []
+    for line in own_name(card, text).split('\n'):
+        found = PLACE_ABILITY.match(re.sub(r'<[^>]+>', '', line).strip())
+        if not found:
+            continue
+        actions, cost, does, limit = found.groups()
+        paid = next((build(hit) for pattern, build in PLACE_COSTS for hit in [pattern.match(cost)] if hit), None)
+        made = read_sentences(sentences(PARENS.sub('', does)), PLACE_DOES)
+        if paid is None or not made:
+            continue
+        spend = actions.count('[action]')
+        name = ' · '.join(next(word + effect[len(head):] for head, word in PLACE_DOES_WORDS if effect.startswith(head)) for effect in made)
+        notes = ([paid[1]] if paid[1] else []) + (['행동 ' + str(spend)] if spend else []) + (['게임 1회'] if limit == 'game' else [])
+        label = name + (' (' + ' · '.join(notes) + ')' if notes else '') + (' (라운드 1회)' if limit in ('round', 'turn') else '')
+        out.append('단추 ' + label + ': ' + '; '.join(paid[0] + (['행동 -' + str(spend)] if spend else []) + made))
+    return out
+
+
 PLACE_TEST = re.compile(r'^\[action\]:? Test \[(willpower|intellect|combat|agility)\] \((\d+)\)\.')
 
 
@@ -1642,6 +1685,7 @@ def lines_from_text(card):
     out += attach_lines(card, text)
     out += enemy_mod_lines(card, text)
     out += place_test_lines(card, text)
+    out += place_button_lines(card, text)
     out += prey_lines(card, text)
     out += place_forced_lines(card, text)
     out += thread_forced_lines(card, text)

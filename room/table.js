@@ -814,7 +814,9 @@ MKH.table = (function () {
         ? view().counter('agendaDoom', rules().totalDoom(current, deckName), '파멸', rules().doomLimit(current, '', deckName), deckName, 'doom')
         : view().counter('actClues', deck.clues || 0, '낸 단서', rules().actNeed(current), '', 'clue'),
       note: '카드 글이 한국어 자료에 없으면 그림에서 읽어 주세요(그림을 누르면 더 크게). 팀 번역을 적어 두면 여기에 떠요.',
-      primary: (agenda ? [] : [['payOpen', '단서 지불', { primary: true }]]).concat([nextStep(deck, deckName, agenda)]),
+      primary: (agenda ? [] : [['payOpen', '단서 지불', { primary: true }]]).concat(threadButtons(deckName, code), [
+        nextStep(deck, deckName, agenda),
+      ]),
       secondary: findButtons([code], [deck.codes[deck.at - 1]])
         .concat([['zoomBack', '뒷면 보기 — 스포일러 주의', { id: code }]])
         .concat([['threadJumpOpen', '다른 장으로 바로 가기', { id: deckName }]])
@@ -922,6 +924,24 @@ MKH.table = (function () {
       : [];
   }
 
+  /* 12-19 망령 「장소에 다는 단추 … 비슷한 것들 좀 있지 않나?」: 공개한 장소의 능력 단추(구문 「단추 …」) — 그 장소에 서 있는 내 조사자만. */
+  function placeButtonOffer(place) {
+    const me = actor(table());
+    if (!place.revealed || !me || me.at !== place.uid) {
+      return [];
+    }
+    return MKH.auto.buttons(place.code).map((button, index) => ['placeButton', '장소 능력 — ' + button.label, { id: String(index), primary: true }]);
+  }
+
+  /* 주요목적 · 주요사건의 능력 단추(외부 신들의 전쟁 「차원문 봉인」): 누르는 카드는 지금 장. */
+  function threadCard(next, deckName) {
+    const deck = next[deckName];
+    return { code: deck.codes[deck.at], uid: 'thread:' + deckName };
+  }
+  function threadButtons(deckName, code) {
+    return MKH.auto.buttons(code).map((button, index) => ['threadButton', '능력 — ' + button.label, { id: deckName + '|' + index, primary: true }]);
+  }
+
   function openPlace(uid) {
     const place = rules().placeOf(table(), uid);
     const card = cardOf(place.code);
@@ -941,7 +961,8 @@ MKH.table = (function () {
         view().counter('placeClue', place.clues, '단서', 0, '', 'clue') +
         view().counter('placeDoom', place.doom, '파멸', 0, '', 'doom') +
         view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)') +
-        view().counter('placeMark', place.marks || 0, '표시 토큰'),
+        view().counter('placeMark', place.marks || 0, '표시 토큰') +
+        (place.around !== undefined || rules().aroundGoal(table(), place.code) ? view().counter('placeAround', place.around || 0, '둘레 단서') : ''),
       note: (place.revealed ? '' : '공개 전 — 이동해 들어오면 공개하고 단서를 놓아요. ') + (under ? '밑에 뒤집힌 카드 ' + under + '장.' : ''),
       /* 12-09 망령 「시작 장소 … 해봐」: 시작 장소가 구문에 없는 시나리오(158 중 141)는 조사자가 「장소 없음」으로 앉는다 —
          아직 설 곳이 없는 조사자가 있으면 한 번에 모두 세우는 단추를 먼저 보여 준다(시작 장소 줄은 캠페인 안내를 읽어 차례로 채운다). */
@@ -968,6 +989,7 @@ MKH.table = (function () {
             ? [['placeExpose', '은폐 카드 드러내기 (' + rules().minisAt(table(), uid).length + '장) — 장막값 판정에 성공했을 때', { primary: true }]]
             : [],
         )
+        .concat(placeButtonOffer(place))
         .concat(resignOffer(place))
         .concat(exploreOffer(place))
         .concat((place.keys || []).map((key, index) => ['placeKeyTake', '열쇠(' + key + ') 가져가기', { id: String(index), primary: true }])),
@@ -1074,9 +1096,18 @@ MKH.table = (function () {
         ['enemyMoveAny', '옮기기… (따로 두기 · 승점 · 조우 덱 · 위협 영역 …)'],
       ]
         .concat(enemyKeyButtons(current, enemy))
+        .concat(swarmButtons(enemy))
         .concat(findButtons([enemy.code]))
         .concat(host().canSpeakAs() ? [['enemySpeak', '이 적으로 말하기']] : []),
     });
+  }
+
+  /* 12-19 망령 「무리는 수동 처리 시킬 수 있음?」: 무리 카드를 손으로 더하고 빼기(트라일로고그 「무리 2 하나 더」 · 변형 · 웅웅대는 무리). */
+  function swarmButtons(enemy) {
+    const count = (enemy.swarm || []).length;
+    return [['enemySwarmAdd', '무리 카드 +1 (교전한 · 차례인 조사자 덱 위)']].concat(
+      count ? [['enemySwarmDrop', '무리 카드 −1 (주인 덱 밑으로, 남은 ' + count + ')']] : [],
+    );
   }
 
   /* 12-19 적 위의 열쇠(황혼회 간수 · 융합체 · 오세이로스 마쉬 …): 가져가기 · 내 열쇠 얹기. 카드 글의 조건(회피 2 이상 차 · 교섭 성공)은 사람이 본다. */
@@ -3657,6 +3688,14 @@ MKH.table = (function () {
         dialogs().close();
       }
     },
+    enemySwarmAdd: () => change((next) => rules().addSwarmCards(next, focusEnemy(next), 1)),
+    enemySwarmDrop: () => change((next) => rules().dropSwarmCard(next, focusEnemy(next))),
+    placeButton: (data) => changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), Number(data.id))),
+    placeAround: (data) => change((next) => (focusPlace(next).around = step(focusPlace(next).around || 0, data.by))),
+    threadButton: (data) => {
+      const [deckName, index] = data.id.split('|');
+      changeActor((seat, next) => rules().pressButton(next, seat, threadCard(next, deckName), Number(index)));
+    },
     enemyKeyTake: (data) => changeActor((seat, next) => rules().takeEnemyKey(next, seat, ui.focus.uid, Number(data.id))),
     enemyKeyPut: (data) => changeActor((seat, next) => rules().putEnemyKey(next, seat, ui.focus.uid, Number(data.id))),
     testSpend: (data) => change((next) => rules().setSpent(next, data.id, Number(data.by))),
@@ -3871,6 +3910,9 @@ MKH.table = (function () {
     'placeDoom',
     'placeFlood',
     'placeMark',
+    'placeAround',
+    'enemySwarmAdd',
+    'enemySwarmDrop',
     'placeReveal',
     'placeUnder',
     'enemyDamage',

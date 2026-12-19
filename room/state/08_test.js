@@ -638,6 +638,7 @@
     if (result.drawn && result.success && autoOn(table)) {
       commitSuccessEffects(table, cards, testMargin(table, result));
       discardOnSuccess(table);
+      successDoEffects(table);
       investigatedForced(table);
     }
     if (result.drawn && !result.success && autoOn(table)) {
@@ -830,6 +831,29 @@
       }
     });
     return giants.filter((enemy) => standingSeats(table).some((seat) => seat.at === enemy.at)).length;
+  }
+
+  /* 12-19 전쟁의 참화: 정예가 아닌 적이 적 단계처럼 움직이고 공격한다 — 공격해도 소진하지 않고, 공격이 하나도 없었으면 급증. */
+  function effectRavage(table, seat, item) {
+    const elites = table.enemies.filter((enemy) => hasTraitCode(enemy.code, 'Elite'));
+    const exhausted = new Map(table.enemies.map((enemy) => [enemy.uid, enemy.exhausted]));
+    const before = { attack: table.lastAttack, damage: enemyDamage(table), count: table.enemies.length - elites.length };
+    delete table.lastAttack;
+    table.enemies = table.enemies.filter((enemy) => !elites.includes(enemy));
+    enemyAttacks(table);
+    const attacked = Boolean(table.lastAttack) || enemyDamage(table) !== before.damage || table.enemies.length < before.count;
+    table.enemies.forEach((enemy) => exhausted.has(enemy.uid) && (enemy.exhausted = exhausted.get(enemy.uid)));
+    table.enemies = table.enemies.concat(elites);
+    if (!attacked) {
+      table.lastAttack = before.attack;
+      if (seat) {
+        autoLog(table, '「' + nameOf(item.code) + '」 — 공격이 없어 급증: 한 장 더 뽑아요.');
+        drawEncounter(table, seat, true);
+      }
+    }
+  }
+  function enemyDamage(table) {
+    return table.enemies.reduce((sum, enemy) => sum + (enemy.damage || 0), 0);
   }
 
   function enemyAttacks(table) {
@@ -1028,6 +1052,9 @@
     trackOf,
     isAgendaDeck,
     playerDoomPlaced,
+    addSwarmCards,
+    dropSwarmCard,
+    aroundGoal,
     doomAskPut,
     changeWards,
     placeDoom,

@@ -111,6 +111,7 @@
     pileSpawn: stepPileSpawn,
     weakness: stepWeakness,
     discardAllEnemies: stepDiscardAllEnemies,
+    swarmAdd: stepSwarmAdd,
     revealAll: (table) => table.places.filter((place) => !place.revealed).forEach((place) => toggleReveal(table, place)),
     keyPut: stepKeyPut,
     collectionSpawn: stepCollectionSpawn,

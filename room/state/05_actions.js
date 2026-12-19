@@ -487,6 +487,7 @@
       seat.resources += seat.noUpkeepResource ? 0 : 1;
     });
     table.enemies.forEach((enemy) => (enemy.exhausted = false));
+    table.pressed = [];
     table.active = (standingSeats(table)[0] || { id: table.order[0] || '' }).id;
     log(table, '정비: 모두 준비하고 카드 1장 · 자원 1개를 얻었어요.');
     seatList(table)
@@ -721,6 +722,33 @@
     }
     enemy.swarm = seat.deck.splice(0, count).map((code) => ({ code, owner: seat.id }));
     autoLog(table, '무리 — 「' + nameOf(enemy.code) + '」 밑에 ' + seat.name + '의 덱 위 ' + enemy.swarm.length + '장을 무리 카드로 깔았어요.');
+  }
+
+  /* 12-19 트라일로고그 「무리 2를 하나 더」: 판의 그 적(가장 나중에 나온 것)에 무리 카드를 더한다 — 세팅 일 「무리 더하기」 · 적 창의 무리 +. */
+  function addSwarmCards(table, enemy, count) {
+    const seat = table.seats[enemy.engaged] || table.seats[table.active] || table.seats[table.order[0]];
+    if (!seat) {
+      return;
+    }
+    enemy.swarm = (enemy.swarm || []).concat(seat.deck.splice(0, count).map((code) => ({ code, owner: seat.id })));
+    log(
+      table,
+      '무리 — 「' + nameOf(enemy.code) + '」 밑에 ' + seat.name + '의 덱 위 카드를 무리 카드로 더 깔았어요(무리 ' + enemy.swarm.length + ').',
+    );
+  }
+  function stepSwarmAdd(table, step) {
+    const enemy = table.enemies.filter((one) => one.code === step.code).pop();
+    if (enemy) {
+      addSwarmCards(table, enemy, step.count);
+    }
+  }
+  /* 적 창의 무리 −: 맨 위 무리 카드를 주인 덱 맨 밑으로. */
+  function dropSwarmCard(table, enemy) {
+    const card = (enemy.swarm || []).pop();
+    if (card) {
+      swarmHome(table, card);
+      log(table, '무리 — 「' + nameOf(enemy.code) + '」의 무리 카드 하나를 주인 덱 맨 밑으로(남은 무리 ' + enemy.swarm.length + ').');
+    }
   }
 
   function swarmHome(table, card) {

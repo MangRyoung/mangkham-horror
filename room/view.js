@@ -507,6 +507,7 @@ MKH.tableview = (function () {
       (place.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${place.doom}</span>` : '') +
       (place.flood ? `<span class="tok flood" title="범람">${FLOOD_WORDS[place.flood]}</span>` : '') +
       (place.marks ? `<span class="tok mark" title="표시 토큰">${glyph('resource')}${place.marks}</span>` : '') +
+      (place.around ? `<span class="tok clue" title="둘레의 단서 — 발견할 수 없어요">둘레 ${glyph('clue')}${place.around}</span>` : '') +
       (place.keys || []).map((key) => `<span class="tok key" title="열쇠">열쇠 ${escape(key)}</span>`).join('') +
       (table.vehicles || [])
         .filter((vehicle) => vehicle.at === place.uid)

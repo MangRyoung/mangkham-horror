@@ -472,6 +472,34 @@
     }
   }
 
+  /* 12-19 차원문 봉인: 단추가 연 판정에 성공하면 하는 일을 걸어 둔다(endTest → successDoEffects). */
+  function effectSuccessDo(table, seat, item, effect) {
+    if (table.test) {
+      table.test.successDo = (table.test.successDo || []).concat({ seat: seat.id, code: item.code, effects: effect.effects });
+    }
+  }
+  function successDoEffects(table) {
+    (table.test.successDo || []).forEach((entry) => {
+      const seat = table.seats[entry.seat];
+      if (seat) {
+        runEffects(table, seat, { code: entry.code }, entry.effects);
+      }
+    });
+  }
+
+  /* 12-19 외부 신들의 전쟁: 내 단서를 그 장소의 「둘레」에(place.around — 장소의 단서가 아니라 발견할 수 없다). */
+  function effectAroundClue(table, seat, item, effect) {
+    const place = table.places.find((one) => one.code === effect.code);
+    const count = Math.min(seat.clues, effect.count);
+    if (!place || !count) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: ' + (place ? '낼 단서가 없어요.' : '「' + nameOf(effect.code) + '」이(가) 판에 없어요.'));
+      return;
+    }
+    seat.clues -= count;
+    place.around = (place.around || 0) + count;
+    log(table, seat.name + ': 단서 ' + count + '을(를) 「' + nameOf(place.code) + '」 둘레에 놓았어요(둘레 ' + place.around + ').');
+  }
+
   /* 부착된 장소에 있는 조사자마다 피해 · 공포(구문 「부착된 장소의 조사자마다 공포 +1」). */
   function effectHitAttachedPlace(table, seat, item, effect) {
     standingSeats(table)
@@ -1573,6 +1601,10 @@
     traitStep: effectTraitStep,
     doomPerEnemy: effectDoomPerEnemy,
     successDiscard: effectSuccessDiscard,
+    successDo: effectSuccessDo,
+    aroundClue: effectAroundClue,
+    wardAdd: effectWardAdd,
+    ravage: effectRavage,
     discardOneCopy: effectDiscardOneCopy,
     toAgendaSide: (table, seat, item) => item.shown !== undefined && shownTo(table, item.shown, 'agendaSide'),
     failThreat: effectFailThreat,
@@ -1696,6 +1728,7 @@
     needReady: '카드가 소진돼 있어요',
     needHypothesis: '이번 라운드 준거를 먼저 골라야 해요(카드의 「준거 고르기」 단추) — 고른 준거가 다르면 그 반응은 못 써요',
     needResources: '자원이 모자라요',
+    needPlaceTrait: '그 특성의 장소에 있을 때만 써요',
     needTest: '그 능력으로 판정 중일 때만 써요',
     needUpgrade: '시트에서 그 향상을 열어야 써요',
   };
@@ -1717,6 +1750,7 @@
     needHypothesis: (table, card, effect) => (effect.name === HYPOTHESIS_ANY ? Boolean(card.hypothesis) : card.hypothesis === effect.name),
     needUpgrade: (table, card, effect, seat) => Boolean((customOf(seat, card.code).options[effect.index] || {}).open),
     needResources: (table, card, effect, seat) => seat.resources >= effect.count,
+    needPlaceTrait: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && hasTraitCode(placeOf(table, seat.at).code, effect.trait),
     needTest: (table, card, effect, seat) =>
       Boolean(
         table.test && table.test.seat === seat.id && table.test.skill === effect.skill && (!effect.kinds || effect.kinds.includes(table.test.kind)),
@@ -1747,8 +1781,10 @@
     const card = item || { code: seat.code };
     const button = MKH.auto.buttons(card.code)[index];
     const key = card.code + ':' + index;
-    seat.pressed = seat.pressed || [];
-    if (button.once && seat.pressed.includes(key)) {
+    /* 12-19 장소 단추의 「(모두 합쳐) 라운드 1회」는 탁자 하나에 센다(table.pressed — 정비 때 비움). */
+    const holder = table.places.includes(item) ? table : seat;
+    holder.pressed = holder.pressed || [];
+    if (button.once && holder.pressed.includes(key)) {
       log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 이번 라운드에 이미 썼어요.');
       return;
     }
@@ -1771,7 +1807,7 @@
       log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 대상을 골라야 해요.');
       return;
     }
-    seat.pressed.push(key);
+    holder.pressed.push(key);
     answerAsk(seat, card, button);
     log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '.');
     table.target = target;

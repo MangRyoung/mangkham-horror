@@ -361,4 +361,13 @@
     log(table, trackOf(table, deckName).name + ' 주요사건에 파멸 ' + placed + '(플레이어 카드의 파멸).');
     tellDoomFull(table, deckName);
   }
-
+  /* 의식터 「조우 카드를 뽑고: 그 세력 주요사건에 결계 1」. */
+  function effectWardAdd(table, seat, item, effect) {
+    const track = (table.tracks || []).find((one) => one.name === effect.name);
+    if (!track) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: ' + effect.name + ' 주요사건 덱이 없어요.');
+      return;
+    }
+    changeWards(table, track.deck, effect.by);
+    log(table, '「' + nameOf(item.code) + '」 — ' + track.name + ' 주요사건에 결계 ' + effect.by + '(결계 ' + table[track.deck].wards + ').');
+  }
