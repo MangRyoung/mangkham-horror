@@ -8369,13 +8369,23 @@ MKH.tablestate = (function () {
     const damage = step.damage * (step.per ? Math.max(1, table.order.length) : 1);
     /* 12-20 대니얼 체스터필드(03182 — 앞 자산 · 뒤 적): 적힌 번호가 면(a · b)까지 적혀 있으면 그 면으로. */
     const face = step.codes.find((wanted) => /[ab]$/.test(wanted) && sameCard(code, wanted)) || code;
-    const enemy = { uid: nextUid(table), code: face, damage, exhausted: false, at: place.uid, engaged: '' };
+    /* 12-20 달 도마뱀 · 인스머스 쇼고스 · 오세이로스 마쉬 「소진된 채로」: 소진이면 교전하지 않는다. */
+    const enemy = { uid: nextUid(table), code: face, damage, exhausted: Boolean(step.exhausted), at: place.uid, engaged: '' };
     table.enemies.push(enemy);
     autoLog(
       table,
-      '따로 둔 「' + nameOf(face) + '」을(를) 「' + nameOf(place.code) + '」에 출현시켰어요' + (damage ? '(피해 ' + damage + ').' : '.'),
+      '따로 둔 「' +
+        nameOf(face) +
+        '」을(를) 「' +
+        nameOf(place.code) +
+        '」에 ' +
+        (step.exhausted ? '소진된 채로 ' : '') +
+        '출현시켰어요' +
+        (damage ? '(피해 ' + damage + ').' : '.'),
     );
-    engageIfAlone(table, enemy, null);
+    if (!step.exhausted) {
+      engageIfAlone(table, enemy, null);
+    }
   }
 
   /* 카드 효과로 쓰러진 조사자: 외상은 카드 · 결말 글대로(탁자는 적지 않는다). 「card」는 피해 · 공포 한도와 상관없어 저절로 일어서지 않는다. */
@@ -8882,7 +8892,20 @@ MKH.tablestate = (function () {
     }
   }
 
+  function stepFloodWhere(table, step) {
+    const hit = (place) => (step.trait ? hasTrait(place, step.trait) : place.revealed);
+    const places = table.places.filter(hit);
+    places.forEach((place) => setFlood(place, FLOOD_LEVELS[step.level] || (place.flood || 0) + 1));
+    autoLog(table, (step.trait ? MKH.data.traitName(step.trait) + ' ' : '공개한 ') + '장소 ' + places.length + '곳의 범람을 바꿨어요.');
+  }
+
+  function stepDrawEach(table) {
+    standingSeats(table).forEach((seat) => drawEncounter(table, seat, true));
+  }
+
   Object.assign(SETUP_STEPS, {
+    floodWhere: stepFloodWhere,
+    drawEach: stepDrawEach,
     purgeSets: stepPurgeSets,
     leadDo: stepLeadDo,
     encKeepBottom: stepEncKeepBottom,

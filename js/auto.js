@@ -1760,7 +1760,7 @@ MKH.auto = (function () {
     /* 12-20 망령 「전체적으로 순번대로 진행 해봐」(주요사건 · 목적 뒷면 채우기 — 던위치부터 늘어난 일). */
     [/^세팅: 적 파멸 (\S+) \+(\d+)$/, 'step', (found) => ({ op: 'enemyDoom', codes: found[1].split('|'), by: Number(found[2]) })],
     [
-      /^세팅: 따로 둔 적 출현 (\S+) @ (\S+)(?: 피해 (\d+)(인원)?)?$/,
+      /^세팅: 따로 둔 적 출현 (\S+) @ (\S+)(?: 피해 (\d+)(인원)?)?( 소진)?$/,
       'step',
       (found) => ({
         op: 'asideSpawn',
@@ -1768,6 +1768,7 @@ MKH.auto = (function () {
         places: found[2].split('|'),
         damage: found[3] ? Number(found[3]) : 0,
         per: Boolean(found[4]),
+        exhausted: Boolean(found[5]),
       }),
     ],
     [/^세팅: 왼쪽 장소 없애기 (\d+)$/, 'step', (found) => ({ op: 'removeLeftmost', count: Number(found[1]) })],
@@ -1804,6 +1805,10 @@ MKH.auto = (function () {
     [/^세팅: 공개한 조사자 @ (\S+): (.+)$/, 'step', (found) => ({ op: 'revealerDo', code: found[1], effects: parseLinked(found[2]) })],
     /* 12-20 끝없는 순환: 마녀의 시간 · 대의를 위하여 · 검은 왕좌 앞에서의 뒷면 · 장소 공개(room/state 0798_manual_more.js 끝). */
     /* 12-20 꿈을 먹는 자: 돌아올 수 없는 곳 「구울 · 엄습하는 공포 세트의 카드를 (플레이 밖이어도) 모두 게임에서 뺀다」 · 괴물들에게 포위되다 「조사자마다 결정」(대표 조사자가 하는 카드 일). */
+    /* 12-20 인스머스: 「해안 · 미드타운 장소마다 범람 한 단계」 · 「공개한 장소는 모두 완전 범람」 · 「조사자 차례대로 조우 카드 1장씩」. */
+    [/^세팅: 특성 장소 범람 (\S+) (부분|완전|올리기)$/, 'step', (found) => ({ op: 'floodWhere', trait: found[1], level: found[2] })],
+    [/^세팅: 공개한 장소 범람 (부분|완전|올리기)$/, 'step', (found) => ({ op: 'floodWhere', revealed: true, level: found[1] })],
+    [/^세팅: 조사자마다 조우 카드 뽑기$/, 'step', () => ({ op: 'drawEach' })],
     [/^세팅: 세트 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purgeSets', sets: found[1].split('|') })],
     [/^세팅: 대표 조사자: (.+)$/, 'step', (found) => ({ op: 'leadDo', effects: parseLinked(found[1]) })],
     [/^세팅: 조우 덱 밑 (\d+)장만 남기기$/, 'step', (found) => ({ op: 'encKeepBottom', count: Number(found[1]) })],
