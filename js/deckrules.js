@@ -68,6 +68,20 @@ MKH.deckrules = (function () {
     return isChoosable(card) && !card.permanent;
   }
 
+  /* 12-19 20:06 망령 「표적 3장 넣으면 경험치 3점임」: 무수한 카드는 같은 이름 · 같은 레벨을 몇 장 넣어도(자기강화처럼 부제가 달라도) 한 장 몫의 경험치만 센다. */
+  function xpOf(card, taboo, quantity, paidMyriad) {
+    const each = ((card.xp || 0) + (taboo.xp || 0)) * (card.exceptional || taboo.exceptional ? 2 : 1);
+    if (!MKH.data.isMyriad(card.code)) {
+      return each * quantity;
+    }
+    const key = card.name + '|' + (card.xp || 0);
+    if (paidMyriad.has(key)) {
+      return 0;
+    }
+    paidMyriad.add(key);
+    return each;
+  }
+
   /* deck: { 카드 번호: 장수 }. 돌려주는 값은 화면에 그대로 쓸 요약. */
   function check(investigator, deck) {
     const options = investigator.deck_options || [];
@@ -83,13 +97,14 @@ MKH.deckrules = (function () {
       missing: [],
     };
     const used = options.map(() => 0);
+    const paidMyriad = new Set();
     Object.entries(deck).forEach(([code, quantity]) => {
       const card = MKH.data.card(code);
       if (!card || !isChoosable(card)) {
         return;
       }
       const taboo = MKH.data.tabooOf(code) || {};
-      summary.xp += ((card.xp || 0) + (taboo.xp || 0)) * quantity * (card.exceptional || taboo.exceptional ? 2 : 1);
+      summary.xp += xpOf(card, taboo, quantity, paidMyriad);
       /* 12-17 금기의 덱 최대 · 금지(공식 · 하우스 — js/taboo.js). */
       if (taboo.deck_limit !== undefined && quantity > taboo.deck_limit) {
         summary.tabooOver.push({ code, limit: taboo.deck_limit, quantity });

@@ -330,6 +330,9 @@ MKH.data = (function () {
   }
 
   const hasPeril = (code) => KEYWORD_LINE('Peril').test(englishOf(code));
+  /* 12-19 20:06 망령 「무수한 키워드를 인식 못 해요 · 표적 3장 넣으면 경험치 3점임」: 무수한(Myriad) — 같은 이름은 3장까지, 경험치는 한 장 몫만.
+     커스텀 카드는 한국어 글(「무수한.」)로도 본다. */
+  const isMyriad = (code) => KEYWORD_LINE('Myriad').test(englishOf(code)) || KEYWORD_LINE('무수한').test(String((card(code) || {}).text || ''));
   const isResearched = (code) => KEYWORD_LINE('Researched').test(englishOf(code));
 
   /* 결속: 덱(과 조사자)의 카드 이름에 묶인 카드들 — 장수는 그 카드의 한 벌 장수(자료 quantity). */
@@ -484,6 +487,7 @@ MKH.data = (function () {
     storyCardByName,
     storyCardInText,
     hasPeril,
+    isMyriad,
     isResearched,
     bondedFor,
     cycleOf,
