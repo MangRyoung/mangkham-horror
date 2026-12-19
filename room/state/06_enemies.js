@@ -23,10 +23,12 @@
     return most > 0 ? table.places.filter((place) => far.get(place.uid) === most) : [];
   }
 
+  /* 12-20 끝없는 순환: 「|」 로 여럿(Omen|Curse — 어느 하나), 띄어 쓴 특성은 「_」(Silver_Twilight)로도. */
   function hasTrait(place, trait) {
-    return String((MKH.data.card(place.code) || {}).traits_en || '')
-      .split(/\.\s*/)
-      .includes(trait);
+    const traits = String((MKH.data.card(place.code) || {}).traits_en || '').split(/\.\s*/);
+    return String(trait)
+      .split('|')
+      .some((one) => traits.includes(one.replace(/_/g, ' ')));
   }
 
   const SPAWN_PICKS = {
@@ -866,7 +868,8 @@
 
   /* 12-13 커튼콜 「이방인」 뒷면: 그 적을 그 장소로 — 판에 있으면 옮기고, 없으면(쓰러뜨려 버렸으면) 꺼내 놓는다. */
   function stepFoeTo(table, step) {
-    const place = table.places.find((item) => item.code === step.place) || table.places.find((item) => sameLocation(item.code, step.place));
+    /* 12-20 비밀의 이름 「브라운 젠킨을 나하브가 있는 장소로」: 자리가 판의 적 번호면 그 적이 있는 장소(boardPlaceOf). */
+    const place = boardPlaceOf(table, [step.place]);
     if (!place) {
       log(table, '알림 — 「' + nameOf(step.place) + '」이(가) 판에 없어요. 「' + nameOf(step.code) + '」은(는) 손으로 옮겨 주세요.');
       return;

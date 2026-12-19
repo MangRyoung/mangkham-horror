@@ -612,3 +612,101 @@
     /* 잊힌 시대 「중독되어 있으면」: 위협 영역에 「중독」 약점이 있다. */
     중독됨: (table, item, seat) => Boolean(seat) && seat.threat.some((one) => (MKH.data.card(one.code || one) || {}).name_en === 'Poisoned'),
   });
+
+  /* 12-20 끝없는 순환(05): 주요사건 · 주요목적 뒷면과 장소 공개 강제의 빈 곳.
+     마녀의 시간 「조우 덱 맨 밑 5장만 남기고 버린다」 · 「악마의 피리 소리 하나는 조우 덱에, 둘은 조우 버린 더미에」,
+     대의를 위하여 「따로 둔 열쇠 중 무작위 하나를 놓는다」 · 「조우 덱 맨 위 5장을 버리고 조사자마다 그중 추종자 적을 뽑는다」 · 의식실 「해골 열쇠를 가진 조사자가 있으면 취소」,
+     검은 왕좌 앞에서 「추종자 적은 모두 버리고 그 파멸을 아자토스에게」 · 「대표 조사자가 악마의 피리 소리를 찾아 뽑는다」. */
+  function stepEncKeepBottom(table, step) {
+    const cut = Math.max(0, table.enc.deck.length - step.count);
+    table.enc.discard.push(...table.enc.deck.splice(0, cut));
+    autoLog(table, '조우 덱 맨 밑 ' + step.count + '장만 남기고 ' + cut + '장을 버렸어요.');
+  }
+
+  function stepAsideToDiscard(table, step) {
+    const moved = step.codes.filter((code) => takeAside(table, code));
+    table.enc.discard.push(...moved);
+    if (moved.length < step.codes.length) {
+      log(table, '알림 — 따로 둔 카드에 「' + nameOf(step.codes[0]) + '」이(가) 모자라요. 남은 것은 손으로 조우 버린 더미에 놓아 주세요.');
+    }
+  }
+
+  /* 무작위 열쇠: 적힌 열쇠 가운데 이 시나리오에서 아직 놓지 않은 것(table.keysDealt) 하나. */
+  function stepKeyRandom(table, step) {
+    const dealt = table.keysDealt || [];
+    const left = step.pool.filter((key) => !dealt.includes(key));
+    if (!left.length) {
+      log(table, '알림 — 따로 둔 열쇠(' + step.pool.join(' · ') + ')가 더 없어요.');
+      return;
+    }
+    const key = shuffle(left.slice())[0];
+    table.keysDealt = dealt.concat(key);
+    stepKeyPut(table, { key, code: step.code });
+    autoLog(table, '따로 둔 열쇠 중 무작위로 「' + key + '」 열쇠를 「' + nameOf(step.code) + '」에 놓았어요.');
+  }
+
+  function stepTraitPurgeDoom(table, step) {
+    const foes = table.enemies.filter((enemy) => enemy.at && hasTraitCode(enemy.code, step.trait));
+    const doom = foes.reduce((sum, enemy) => sum + (enemy.doom || 0), 0);
+    foes.forEach((enemy) => discardEnemy(table, enemy.uid));
+    const goal = table.enemies.find((enemy) => sameCard(enemy.code, step.code));
+    if (goal) {
+      goal.doom = (goal.doom || 0) + doom;
+    } else if (doom) {
+      log(table, '알림 — 파멸 ' + doom + '을(를) 옮길 「' + nameOf(step.code) + '」이(가) 판에 없어요. 손으로 놓아 주세요.');
+    }
+    autoLog(
+      table,
+      MKH.data.traitName(step.trait) + ' 적 ' + foes.length + '을(를) 버리고 파멸 ' + doom + '을(를) 「' + nameOf(step.code) + '」에 옮겼어요.',
+    );
+  }
+
+  /* 그 카드를 조우 덱 맨 위에 얹어 그 조사자가 뽑는다(뽑기와 같은 길 — 출현 · 폭로). */
+  function drawThisFor(table, seat, code) {
+    table.enc.deck.unshift(code);
+    drawEncounter(table, seat, true);
+  }
+
+  function stepLeadDrawFind(table, step) {
+    const lead = table.seats[table.order[0]];
+    const zone = [table.enc.deck, table.enc.discard].find((cards) => cards.some((code) => step.codes.includes(code)));
+    if (!lead || !zone) {
+      log(table, '알림 — 조우 덱 · 버린 더미에 「' + nameOf(step.codes[0]) + '」이(가) 없어요. 카드 글대로 손으로 해 주세요.');
+      return;
+    }
+    const code = zone.splice(
+      zone.findIndex((one) => step.codes.includes(one)),
+      1,
+    )[0];
+    shuffle(table.enc.deck);
+    autoLog(table, lead.name + ': 「' + nameOf(code) + '」을(를) 찾아 뽑아요(조우 덱을 섞음).');
+    drawThisFor(table, lead, code);
+  }
+
+  function stepMillDrawEach(table, step) {
+    const top = table.enc.deck.splice(0, step.count);
+    table.enc.discard.push(...top);
+    const foes = top.filter((code) => (MKH.data.card(code) || {}).type_code === 'enemy' && hasTraitCode(code, step.trait));
+    autoLog(table, '조우 덱 맨 위 ' + top.length + '장을 버렸어요 — ' + MKH.data.traitName(step.trait) + ' 적 ' + foes.length + '장.');
+    standingSeats(table).forEach((seat) => {
+      const code = foes.shift();
+      if (code) {
+        table.enc.discard.splice(table.enc.discard.lastIndexOf(code), 1);
+        drawThisFor(table, seat, code);
+      }
+    });
+  }
+
+  Object.assign(SETUP_STEPS, {
+    encKeepBottom: stepEncKeepBottom,
+    asideToDiscard: stepAsideToDiscard,
+    keyRandom: stepKeyRandom,
+    traitPurgeDoom: stepTraitPurgeDoom,
+    leadDrawFind: stepLeadDrawFind,
+    millDrawEach: stepMillDrawEach,
+  });
+
+  Object.assign(FORCED_IF, {
+    '여기 열쇠 없음': (table, item, seat, key) =>
+      Boolean(hereOf(table, item)) && !standingSeats(table).some((one) => one.at === hereOf(table, item).uid && (one.keys || []).includes(key)),
+  });

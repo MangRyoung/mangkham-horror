@@ -5430,10 +5430,12 @@ MKH.tablestate = (function () {
     return most > 0 ? table.places.filter((place) => far.get(place.uid) === most) : [];
   }
 
+  /* 12-20 끝없는 순환: 「|」 로 여럿(Omen|Curse — 어느 하나), 띄어 쓴 특성은 「_」(Silver_Twilight)로도. */
   function hasTrait(place, trait) {
-    return String((MKH.data.card(place.code) || {}).traits_en || '')
-      .split(/\.\s*/)
-      .includes(trait);
+    const traits = String((MKH.data.card(place.code) || {}).traits_en || '').split(/\.\s*/);
+    return String(trait)
+      .split('|')
+      .some((one) => traits.includes(one.replace(/_/g, ' ')));
   }
 
   const SPAWN_PICKS = {
@@ -6273,7 +6275,8 @@ MKH.tablestate = (function () {
 
   /* 12-13 커튼콜 「이방인」 뒷면: 그 적을 그 장소로 — 판에 있으면 옮기고, 없으면(쓰러뜨려 버렸으면) 꺼내 놓는다. */
   function stepFoeTo(table, step) {
-    const place = table.places.find((item) => item.code === step.place) || table.places.find((item) => sameLocation(item.code, step.place));
+    /* 12-20 비밀의 이름 「브라운 젠킨을 나하브가 있는 장소로」: 자리가 판의 적 번호면 그 적이 있는 장소(boardPlaceOf). */
+    const place = boardPlaceOf(table, [step.place]);
     if (!place) {
       log(table, '알림 — 「' + nameOf(step.place) + '」이(가) 판에 없어요. 「' + nameOf(step.code) + '」은(는) 손으로 옮겨 주세요.');
       return;
@@ -7952,9 +7955,11 @@ MKH.tablestate = (function () {
   }
 
   /* 가장 가까운 그 특성 적 하나(같은 거리에 여럿이면 null — 알림). */
+  /* 12-20 요제프의 침실 「라운드 끝에 … 가장 가까운 은빛 황혼회 적에 파멸」: 조사자가 없는 판의 강제(장소)면 그 장소에서 센다. */
   function nearestTraitEnemy(table, seat, item, trait) {
     const pool = table.enemies.filter((enemy) => enemy.at && hasTraitCode(enemy.code, trait));
-    const near = pool.length ? nearestEnemies(table, seat, pool) : [];
+    const from = seat && seat.at ? seat : item.place ? { at: item.place } : seat;
+    const near = pool.length ? nearestEnemies(table, from, pool) : [];
     if (near.length !== 1) {
       log(
         table,
@@ -8021,9 +8026,11 @@ MKH.tablestate = (function () {
     ['aside', (table) => table.aside],
   ];
 
+  /* 12-20 마녀의 의식진(조우 덱에서 나와 판에 들어오는 장소) 「따로 둔 애닛 메이슨을 마녀의 의식진에」: 「이 장소」 = 판에 놓인 이 카드. */
   function effectNamedSpawn(table, seat, item, effect) {
     const source = NAMED_SOURCES.find(([, pile]) => pile(table).some((code) => effect.codes.includes(code)));
-    if (!source || !seat.at) {
+    const at = effect.atSelf ? (table.places.find((place) => place.code === item.code) || {}).uid || '' : seat.at;
+    if (!source || !at) {
       log(table, '알림 — 「' + nameOf(effect.codes[0]) + '」을(를) 조우 덱 · 버린 더미 · 따로 둔 곳에서 못 찾았어요. 카드 글대로 해 주세요.');
       return;
     }
@@ -8035,9 +8042,10 @@ MKH.tablestate = (function () {
     if (source[0] === 'deck') {
       shuffle(table.enc.deck);
     }
-    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: seat.at, engaged: effect.engage ? seat.id : '' };
+    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at, engaged: effect.engage ? seat.id : '' };
     table.enemies.push(enemy);
-    autoLog(table, '「' + nameOf(code) + '」을(를) 찾아 ' + seat.name + '의 장소에 출현시켰어요' + (effect.engage ? '(교전).' : '.'));
+    const where = effect.atSelf ? '「' + nameOf(item.code) + '」' : seat.name + '의 장소';
+    autoLog(table, '「' + nameOf(code) + '」을(를) 찾아 ' + where + '에 출현시켰어요' + (effect.engage ? '(교전).' : '.'));
     if (!effect.engage) {
       engageIfAlone(table, enemy, seat);
     }
@@ -8759,6 +8767,104 @@ MKH.tablestate = (function () {
     '행동 있음': (table, item, seat) => Boolean(seat) && seat.actions > 0,
     /* 잊힌 시대 「중독되어 있으면」: 위협 영역에 「중독」 약점이 있다. */
     중독됨: (table, item, seat) => Boolean(seat) && seat.threat.some((one) => (MKH.data.card(one.code || one) || {}).name_en === 'Poisoned'),
+  });
+
+  /* 12-20 끝없는 순환(05): 주요사건 · 주요목적 뒷면과 장소 공개 강제의 빈 곳.
+     마녀의 시간 「조우 덱 맨 밑 5장만 남기고 버린다」 · 「악마의 피리 소리 하나는 조우 덱에, 둘은 조우 버린 더미에」,
+     대의를 위하여 「따로 둔 열쇠 중 무작위 하나를 놓는다」 · 「조우 덱 맨 위 5장을 버리고 조사자마다 그중 추종자 적을 뽑는다」 · 의식실 「해골 열쇠를 가진 조사자가 있으면 취소」,
+     검은 왕좌 앞에서 「추종자 적은 모두 버리고 그 파멸을 아자토스에게」 · 「대표 조사자가 악마의 피리 소리를 찾아 뽑는다」. */
+  function stepEncKeepBottom(table, step) {
+    const cut = Math.max(0, table.enc.deck.length - step.count);
+    table.enc.discard.push(...table.enc.deck.splice(0, cut));
+    autoLog(table, '조우 덱 맨 밑 ' + step.count + '장만 남기고 ' + cut + '장을 버렸어요.');
+  }
+
+  function stepAsideToDiscard(table, step) {
+    const moved = step.codes.filter((code) => takeAside(table, code));
+    table.enc.discard.push(...moved);
+    if (moved.length < step.codes.length) {
+      log(table, '알림 — 따로 둔 카드에 「' + nameOf(step.codes[0]) + '」이(가) 모자라요. 남은 것은 손으로 조우 버린 더미에 놓아 주세요.');
+    }
+  }
+
+  /* 무작위 열쇠: 적힌 열쇠 가운데 이 시나리오에서 아직 놓지 않은 것(table.keysDealt) 하나. */
+  function stepKeyRandom(table, step) {
+    const dealt = table.keysDealt || [];
+    const left = step.pool.filter((key) => !dealt.includes(key));
+    if (!left.length) {
+      log(table, '알림 — 따로 둔 열쇠(' + step.pool.join(' · ') + ')가 더 없어요.');
+      return;
+    }
+    const key = shuffle(left.slice())[0];
+    table.keysDealt = dealt.concat(key);
+    stepKeyPut(table, { key, code: step.code });
+    autoLog(table, '따로 둔 열쇠 중 무작위로 「' + key + '」 열쇠를 「' + nameOf(step.code) + '」에 놓았어요.');
+  }
+
+  function stepTraitPurgeDoom(table, step) {
+    const foes = table.enemies.filter((enemy) => enemy.at && hasTraitCode(enemy.code, step.trait));
+    const doom = foes.reduce((sum, enemy) => sum + (enemy.doom || 0), 0);
+    foes.forEach((enemy) => discardEnemy(table, enemy.uid));
+    const goal = table.enemies.find((enemy) => sameCard(enemy.code, step.code));
+    if (goal) {
+      goal.doom = (goal.doom || 0) + doom;
+    } else if (doom) {
+      log(table, '알림 — 파멸 ' + doom + '을(를) 옮길 「' + nameOf(step.code) + '」이(가) 판에 없어요. 손으로 놓아 주세요.');
+    }
+    autoLog(
+      table,
+      MKH.data.traitName(step.trait) + ' 적 ' + foes.length + '을(를) 버리고 파멸 ' + doom + '을(를) 「' + nameOf(step.code) + '」에 옮겼어요.',
+    );
+  }
+
+  /* 그 카드를 조우 덱 맨 위에 얹어 그 조사자가 뽑는다(뽑기와 같은 길 — 출현 · 폭로). */
+  function drawThisFor(table, seat, code) {
+    table.enc.deck.unshift(code);
+    drawEncounter(table, seat, true);
+  }
+
+  function stepLeadDrawFind(table, step) {
+    const lead = table.seats[table.order[0]];
+    const zone = [table.enc.deck, table.enc.discard].find((cards) => cards.some((code) => step.codes.includes(code)));
+    if (!lead || !zone) {
+      log(table, '알림 — 조우 덱 · 버린 더미에 「' + nameOf(step.codes[0]) + '」이(가) 없어요. 카드 글대로 손으로 해 주세요.');
+      return;
+    }
+    const code = zone.splice(
+      zone.findIndex((one) => step.codes.includes(one)),
+      1,
+    )[0];
+    shuffle(table.enc.deck);
+    autoLog(table, lead.name + ': 「' + nameOf(code) + '」을(를) 찾아 뽑아요(조우 덱을 섞음).');
+    drawThisFor(table, lead, code);
+  }
+
+  function stepMillDrawEach(table, step) {
+    const top = table.enc.deck.splice(0, step.count);
+    table.enc.discard.push(...top);
+    const foes = top.filter((code) => (MKH.data.card(code) || {}).type_code === 'enemy' && hasTraitCode(code, step.trait));
+    autoLog(table, '조우 덱 맨 위 ' + top.length + '장을 버렸어요 — ' + MKH.data.traitName(step.trait) + ' 적 ' + foes.length + '장.');
+    standingSeats(table).forEach((seat) => {
+      const code = foes.shift();
+      if (code) {
+        table.enc.discard.splice(table.enc.discard.lastIndexOf(code), 1);
+        drawThisFor(table, seat, code);
+      }
+    });
+  }
+
+  Object.assign(SETUP_STEPS, {
+    encKeepBottom: stepEncKeepBottom,
+    asideToDiscard: stepAsideToDiscard,
+    keyRandom: stepKeyRandom,
+    traitPurgeDoom: stepTraitPurgeDoom,
+    leadDrawFind: stepLeadDrawFind,
+    millDrawEach: stepMillDrawEach,
+  });
+
+  Object.assign(FORCED_IF, {
+    '여기 열쇠 없음': (table, item, seat, key) =>
+      Boolean(hereOf(table, item)) && !standingSeats(table).some((one) => one.at === hereOf(table, item).uid && (one.keys || []).includes(key)),
   });
   /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
   /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.

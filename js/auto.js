@@ -407,9 +407,9 @@ MKH.auto = (function () {
       ['그 적이 준비 · 내 장소로 와서 교전 · 공격(「여기 모두」 = 이 장소의 조사자마다)', '이름 적 와서 공격 02141 여기 모두'],
     ],
     [
-      /^이름 적 찾아 출현 (내게|여기) (\S+)$/,
+      /^이름 적 찾아 출현 (내게|여기|이 장소) (\S+)$/,
       'namedSpawn',
-      (found) => ({ engage: found[1] === '내게', codes: found[2].split('|') }),
+      (found) => ({ engage: found[1] === '내게', atSelf: found[1] === '이 장소', codes: found[2].split('|') }),
       ['조우 덱 · 버린 더미 · 따로 둔 곳에서 그 적을 찾아 내 장소에 출현(「내게」 = 나와 교전)', '이름 적 찾아 출현 내게 02141'],
     ],
     [
@@ -711,7 +711,7 @@ MKH.auto = (function () {
     [/^이 적 피해 (-?\d+)$/, 'selfHit', (found) => ({ count: Number(found[1]) }), ['이 적에게 피해(- 면 치유)', '이 적 피해 1']],
     /* 12-19 망령 「강제 「라운드 · 단계 끝 / 들어오면」 약 120장」: 강제의 조건 · 이 카드가 있는 장소의 조사자마다(room/state 0785_board_forced.js). */
     [
-      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|행동 없음|행동 있음|중독됨|여기 특성)(?: (.+))?$/,
+      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|행동 없음|행동 있음|중독됨|여기 특성|여기 열쇠 없음)(?: (.+))?$/,
       'forcedIf',
       (found) => ({ when: found[1], arg: found[2] || '' }),
       ['조건이 안 맞으면 뒤의 일을 하지 않기(강제)', '조건 이 적 준비됨'],
@@ -1802,6 +1802,22 @@ MKH.auto = (function () {
       (found) => ({ op: 'asidePlaceAt', placeCode: found[1], code: found[2], row: Number(found[3]), col: Number(found[4]) }),
     ],
     [/^세팅: 공개한 조사자 @ (\S+): (.+)$/, 'step', (found) => ({ op: 'revealerDo', code: found[1], effects: parseLinked(found[2]) })],
+    /* 12-20 끝없는 순환: 마녀의 시간 · 대의를 위하여 · 검은 왕좌 앞에서의 뒷면 · 장소 공개(room/state 0798_manual_more.js 끝). */
+    [/^세팅: 조우 덱 밑 (\d+)장만 남기기$/, 'step', (found) => ({ op: 'encKeepBottom', count: Number(found[1]) })],
+    [/^세팅: 따로 둔 카드 조우 버린 더미로 (\S+)$/, 'step', (found) => ({ op: 'asideToDiscard', codes: found[1].split('|') })],
+    [
+      /^세팅: 무작위 열쇠 놓기 (\S+) @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'keyRandom', pool: found[1].split('|'), code: found[2] }),
+      ['따로 둔 열쇠 중 무작위 하나를 그 장소에', '세팅: 무작위 열쇠 놓기 skull|cultist|tablet|elder_thing @ 여기'],
+    ],
+    [/^세팅: 특성 적 모두 버리고 파멸 옮기기 (\S+) → (\S+)$/, 'step', (found) => ({ op: 'traitPurgeDoom', trait: found[1], code: found[2] })],
+    [/^세팅: 대표 조사자 조우 카드 찾아 뽑기 (\S+)$/, 'step', (found) => ({ op: 'leadDrawFind', codes: found[1].split('|') })],
+    [
+      /^세팅: 조우 덱 위 (\d+)장 버리고 조사자마다 특성 적 뽑기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'millDrawEach', count: Number(found[1]), trait: found[2] }),
+    ],
     [/^세팅: 단서 쓰기 (\d+)(인원)?$/, 'step', (found) => ({ op: 'spendClues', count: Number(found[1]), perInvestigator: Boolean(found[2]) })],
     /* 12-10 미스캐토닉 박물관 2인 시험: 박물관 로비의 「거기 있는 조사자들이 단서 1[인원]을 모아 쓰면 전시장 한 장」 — 그 장소의 조사자만 내고, 모자라면 아무것도 쓰지 않고 그 단추를 멈춘다. */
     [

@@ -88,9 +88,11 @@
   }
 
   /* 가장 가까운 그 특성 적 하나(같은 거리에 여럿이면 null — 알림). */
+  /* 12-20 요제프의 침실 「라운드 끝에 … 가장 가까운 은빛 황혼회 적에 파멸」: 조사자가 없는 판의 강제(장소)면 그 장소에서 센다. */
   function nearestTraitEnemy(table, seat, item, trait) {
     const pool = table.enemies.filter((enemy) => enemy.at && hasTraitCode(enemy.code, trait));
-    const near = pool.length ? nearestEnemies(table, seat, pool) : [];
+    const from = seat && seat.at ? seat : item.place ? { at: item.place } : seat;
+    const near = pool.length ? nearestEnemies(table, from, pool) : [];
     if (near.length !== 1) {
       log(
         table,
@@ -157,9 +159,11 @@
     ['aside', (table) => table.aside],
   ];
 
+  /* 12-20 마녀의 의식진(조우 덱에서 나와 판에 들어오는 장소) 「따로 둔 애닛 메이슨을 마녀의 의식진에」: 「이 장소」 = 판에 놓인 이 카드. */
   function effectNamedSpawn(table, seat, item, effect) {
     const source = NAMED_SOURCES.find(([, pile]) => pile(table).some((code) => effect.codes.includes(code)));
-    if (!source || !seat.at) {
+    const at = effect.atSelf ? (table.places.find((place) => place.code === item.code) || {}).uid || '' : seat.at;
+    if (!source || !at) {
       log(table, '알림 — 「' + nameOf(effect.codes[0]) + '」을(를) 조우 덱 · 버린 더미 · 따로 둔 곳에서 못 찾았어요. 카드 글대로 해 주세요.');
       return;
     }
@@ -171,9 +175,10 @@
     if (source[0] === 'deck') {
       shuffle(table.enc.deck);
     }
-    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: seat.at, engaged: effect.engage ? seat.id : '' };
+    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at, engaged: effect.engage ? seat.id : '' };
     table.enemies.push(enemy);
-    autoLog(table, '「' + nameOf(code) + '」을(를) 찾아 ' + seat.name + '의 장소에 출현시켰어요' + (effect.engage ? '(교전).' : '.'));
+    const where = effect.atSelf ? '「' + nameOf(item.code) + '」' : seat.name + '의 장소';
+    autoLog(table, '「' + nameOf(code) + '」을(를) 찾아 ' + where + '에 출현시켰어요' + (effect.engage ? '(교전).' : '.'));
     if (!effect.engage) {
       engageIfAlone(table, enemy, seat);
     }
