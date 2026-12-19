@@ -325,7 +325,10 @@
   function seatStat(seat, key, testKind = '') {
     const printed = (MKH.data.card(seat.code) || {})[SEAT_STATS[key]] || 0;
     const base = Math.max(printed, chosenBase(seat, key));
-    return Math.max(0, base + seatMod(seat, key) + phaseMod(seat, key) + cardStatBonus(seat, key, testKind) + chosenBonus(seat, key));
+    return Math.max(
+      0,
+      base + seatMod(seat, key) + phaseMod(seat, key) + locusMod(seat, key) + cardStatBonus(seat, key, testKind) + chosenBonus(seat, key),
+    );
   }
 
   /* 12-17 02:52 고른 능력(구문 「능력치 고른 것 …」): 그 카드에 고른 것(item.hypothesis — 「의지 · 지식」)과 시트 향상 칸 「능력 고르기」에 적은 것. */
@@ -832,6 +835,7 @@
   function enemyAttacks(table) {
     huntersMove(table);
     const struck = massiveAttacks(table);
+    warringAttacks(table);
     const attackers = table.enemies.filter((enemy) => !enemy.exhausted && table.seats[enemy.engaged] && !isMassive(enemy));
     attackers.forEach((enemy) => {
       const seat = table.seats[enemy.engaged];
@@ -1020,6 +1024,16 @@
 
   return {
     moveAskDone,
+    agendaDecks,
+    trackOf,
+    isAgendaDeck,
+    changeWards,
+    placeDoom,
+    locusAskDone,
+    standingCut,
+    othersToPlayFor,
+    playForOther,
+    searchHeal,
     nextCutFor,
     takeEnemyKey,
     putEnemyKey,

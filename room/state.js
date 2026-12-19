@@ -1517,6 +1517,7 @@ MKH.tablestate = (function () {
     asideIntoDeck: stepAsideIntoDeck,
     bagAtLeast: stepBagAtLeast,
     campaignBag: stepCampaignBag,
+    agendaTrack: stepAgendaTrack,
     bagShift: stepBagShift,
     pileSpread: stepPileSpread,
     deckToPile: (table, step) => pileOf(table, step.name).push(...table.enc.deck.splice(0, step.count)),
@@ -3805,6 +3806,8 @@ MKH.tablestate = (function () {
     cancelAttack: effectCancelAttack,
     cancelReveal: effectCancelReveal,
     pickSeat: () => {},
+    pickLocus: effectPickLocus,
+    moveLocus: effectMoveLocus,
     testSeat: () => {},
     attackedSeat: () => {},
     backToMe: () => {},
@@ -4610,9 +4613,7 @@ MKH.tablestate = (function () {
     clearShown(table);
     if (table.phase === 0) {
       roundStartForced(table);
-      table.agenda.doom += 1;
-      log(table, '신화 단계: 주요사건에 파멸 1 을 놓았어요. 조사자마다 조우 카드를 뽑아 주세요.');
-      tellDoomFull(table);
+      mythosDoom(table);
     } else {
       log(table, PHASES[table.phase] + ' 단계가 됐어요.');
     }
@@ -4641,20 +4642,27 @@ MKH.tablestate = (function () {
     return table.victory.concat(cleared).reduce((sum, code) => sum + ((MKH.data.card(code) || {}).victory || 0), 0);
   }
 
-  function totalDoom(table) {
+  /* 12-19: 세력 주요사건 덱이 여럿이면(table.tracks) 그 덱의 파멸만 센다(판의 다른 카드 파멸은 어느 덱에도 세지 않는다 — 075_factions). */
+  function totalDoom(table, deckName = 'agenda') {
+    if (table.tracks) {
+      return table[deckName] ? table[deckName].doom : 0;
+    }
     const onBoard = table.places.concat(table.enemies).reduce((sum, item) => sum + (item.doom || 0), 0);
     return table.agenda.doom + onBoard;
   }
 
-  function doomLimit(table, code = table.agenda.codes[table.agenda.at]) {
-    const base = (MKH.data.card(code) || {}).doom || 0;
-    return base ? base + MKH.auto.perInvestigator(code, 'doomPer', Math.max(1, table.order.length)) : 0;
+  /* 12-19: 카드에 인쇄되지 않은 한도(구문 「파멸 한도: n」 — 외부 신들의 전쟁 「그룹마다 6」)가 먼저. */
+  function doomLimit(table, code, deckName = 'agenda') {
+    const shown = code || (table[deckName] ? table[deckName].codes[table[deckName].at] : '');
+    const fixed = MKH.auto.doomFixed(shown);
+    const base = fixed || (MKH.data.card(shown) || {}).doom || 0;
+    return base > 0 ? base + MKH.auto.perInvestigator(shown, 'doomPer', Math.max(1, table.order.length)) : 0;
   }
 
   /* 파멸이 주요사건의 한도에 닿았나(한도가 적히지 않은 주요사건은 아니다). */
-  function doomFull(table) {
-    const limit = doomLimit(table);
-    return limit > 0 && totalDoom(table) >= limit;
+  function doomFull(table, deckName = 'agenda') {
+    const limit = doomLimit(table, '', deckName);
+    return limit > 0 && totalDoom(table, deckName) >= limit;
   }
 
   /* 12-09 「회합」 2인 시험: 신화 단계에 파멸이 한도(3)에 닿았는데 아무 말이 없어 그대로 조우 카드를 뽑을 뻔했다 —
@@ -4662,30 +4670,34 @@ MKH.tablestate = (function () {
   /* 12-16 23:40 망령 「주요 사건에 파멸 한계값까지 차면 아예 자동으로 뒷면으로 진행되게 하죠」: 자동 처리가 켜져 있으면 한도에 닿는 순간 주요사건을 넘긴다 —
      규칙대로 판의 파멸(주요사건 · 장소 · 적)을 모두 치우고, 넘기면 구문 · 뒷면 고르기는 손으로 넘길 때와 같이(advance). 마지막 장은 넘길 곳이 없으니 알림만.
      자동 처리 기록에 남아 「되돌리기」로 무를 수 있다. 자동 처리를 끄면 전처럼 알림만. */
-  function tellDoomFull(table) {
-    const agenda = table.agenda;
-    if (doomFull(table) && autoOn(table) && agenda.at < agenda.codes.length - 1) {
+  function tellDoomFull(table, deckName = 'agenda') {
+    const agenda = table[deckName];
+    const lastTrack = trackOf(table, deckName) && agenda.at === agenda.codes.length - 1;
+    if (doomFull(table, deckName) && autoOn(table) && (agenda.at < agenda.codes.length - 1 || lastTrack)) {
       const code = agenda.codes[agenda.at];
-      const cleared = totalDoom(table);
-      table.places.concat(table.enemies).forEach((item) => (item.doom = 0));
-      advance(table, 'agenda');
+      const cleared = totalDoom(table, deckName);
+      const board = !table.tracks;
+      if (board) {
+        table.places.concat(table.enemies).forEach((item) => (item.doom = 0));
+      }
+      advance(table, deckName);
       autoLog(
         table,
         '파멸이 「' +
           nameOf(code) +
           '」의 한도(' +
-          doomLimit(table, code) +
-          ')에 닿아 주요사건을 넘겼어요(판의 파멸 ' +
-          cleared +
-          ' 치움). 뒷면 글을 처리해 주세요.',
+          doomLimit(table, code, deckName) +
+          ')에 닿아 주요사건을 넘겼어요(' +
+          (board ? '판의 파멸 ' + cleared + ' 치움' : '넘친 파멸은 다음 장으로') +
+          '). 뒷면 글을 처리해 주세요.',
       );
-    } else if (doomFull(table)) {
+    } else if (doomFull(table, deckName)) {
       log(
         table,
         '알림 — 파멸이 주요사건 「' +
-          nameOf(table.agenda.codes[table.agenda.at]) +
+          nameOf(agenda.codes[agenda.at]) +
           '」의 한도(' +
-          doomLimit(table) +
+          doomLimit(table, '', deckName) +
           ')에 닿았어요. 조우 카드를 뽑기 전에 주요사건을 넘기고 뒷면을 처리해 주세요.',
       );
     }
@@ -4755,6 +4767,7 @@ MKH.tablestate = (function () {
   const KEYWORD_SURGE = '급증';
   const KEYWORD_ALOOF = '냉담';
   const KEYWORD_HUNTER = '사냥꾼';
+  const KEYWORD_WARRING = '전쟁';
   const KEYWORD_RELENTLESS = '끈질김';
   const KEYWORD_ELUSIVE = '달아남';
 
@@ -4879,7 +4892,7 @@ MKH.tablestate = (function () {
   /* 규칙: 준비됐고 교전하지 않은 적은 같은 장소의 조사자와 교전한다(냉담 · 거대는 아니다). 조사자가 하나면 그 조사자와, 여럿이면 prefer(뽑은 조사자)가 거기 있을 때만 —
      아니면 먹잇감을 따져야 하므로 알리기만 한다(12-09 23:52 망령 「좀 확실한 것만」). */
   function engageIfAlone(table, enemy, prefer) {
-    const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => MKH.auto.hasKeyword(enemy.code, word));
+    const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => enemyKeyword(table, enemy.code, word));
     if (!autoOn(table) || skip || enemy.exhausted || table.seats[enemy.engaged] || !enemy.at) {
       return;
     }
@@ -5225,15 +5238,16 @@ MKH.tablestate = (function () {
       .map((seat) => seat.at)
       .filter(Boolean);
     table.enemies
-      .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && MKH.auto.hasKeyword(enemy.code, KEYWORD_HUNTER))
+      .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && enemyKeyword(table, enemy.code, KEYWORD_HUNTER))
       .forEach((enemy) => {
         hunterMoves(table, enemy, goals);
         engageIfAlone(table, enemy, null);
       });
     table.enemies
       .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && MKH.auto.patrol(enemy.code))
-      .filter((enemy) => !MKH.auto.hasKeyword(enemy.code, KEYWORD_HUNTER))
+      .filter((enemy) => !enemyKeyword(table, enemy.code, KEYWORD_HUNTER))
       .forEach((enemy) => patrolMoves(table, enemy));
+    warringMoves(table);
   }
 
   /* ── 순찰(12-17 01:35 망령 「몹 키워드 자동화는 전체적으로 검토해」) ── 적 단계에 준비된 · 교전하지 않은 순찰 적이 갈 곳 쪽으로 한 걸음(사냥꾼과 같은 때).
@@ -6050,6 +6064,302 @@ MKH.tablestate = (function () {
     checkObjective(table, { defeated: enemy.code });
   }
 
+  /* ── 조각 075_factions.js — 세력 주요사건 덱(외부 신들의 전쟁) · 전쟁 키워드 · 거점 · 늘 비용 깎기 ── */
+  /* 12-19 망령 「계속 해」(대규모 플레이 주요사건 9장 — 외부 신들의 전쟁 86002 ~ 86010): 세력(초록 · 파랑 · 빨강)마다 주요사건 덱이 따로 있다.
+     첫 세력 덱이 탁자의 주요사건 칸(table.agenda), 나머지는 table.agenda2 · agenda3 … (같은 꼴 — 칸 · 넘기기 · 되돌리기를 같이 쓴다).
+     table.tracks = [{ deck, name, final }](세력 차례). 신화 단계에는 덱마다 파멸 1(결계가 있으면 그만큼 막고 결계를 치운다), 한도는 덱마다 따로 —
+     판의 다른 카드 파멸은 어느 덱에도 세지 않는다(시나리오 안내 「While there are three agendas in play, doom on player cards does not contribute」).
+     넘기면(싱글 그룹 모드) 한도만큼 치우고 남은 파멸은 같은 세력의 다음 장으로. 세력의 마지막 장을 넘기면 다른 덱 · 주요사건 · 주요목적을 모두 빼고
+     따로 둔 그 세력의 마지막 주요사건(final)을 탁자의 주요사건으로 — 남은 파멸을 얹는다. 뒷면의 나머지 글(카드 찾아 빼기 · 적 출현)은 뒷면 창대로 손으로. */
+  function stepAgendaTrack(table, step) {
+    const tracks = table.tracks || [];
+    const deck = tracks.length ? 'agenda' + (tracks.length + 1) : 'agenda';
+    table[deck] = { codes: step.codes, at: 0, doom: 0 };
+    table.tracks = tracks.concat({ deck, name: step.name, final: step.final });
+    table.aside = table.aside.filter((code) => !step.codes.includes(code));
+    log(table, '주요사건 — ' + step.name + ' 세력 덱(' + step.codes.length + '장)을 놓았어요.');
+  }
+
+  function agendaDecks(table) {
+    return (table.tracks || [{ deck: 'agenda' }]).map((track) => track.deck);
+  }
+
+  function trackOf(table, deckName) {
+    return (table.tracks || []).find((track) => track.deck === deckName) || null;
+  }
+
+  function isAgendaDeck(deckName) {
+    return /^agenda\d*$/.test(deckName);
+  }
+
+  function threadWord(deckName) {
+    return isAgendaDeck(deckName) ? '주요사건' : '주요목적';
+  }
+
+  /* 주요사건 덱에 파멸 n — 결계(deck.wards)가 있으면 그만큼 막고 막은 만큼 결계를 치운다. 올린 수를 돌려준다. */
+  function placeDoom(table, deckName, count) {
+    const deck = table[deckName];
+    const blocked = Math.min(deck.wards || 0, count);
+    deck.wards = (deck.wards || 0) - blocked;
+    deck.doom += count - blocked;
+    if (blocked) {
+      log(table, '「' + nameOf(deck.codes[deck.at]) + '」의 결계가 파멸 ' + blocked + '을(를) 막았어요.');
+    }
+    return count - blocked;
+  }
+
+  function mythosDoom(table) {
+    if (!table.tracks) {
+      table.agenda.doom += 1;
+      log(table, '신화 단계: 주요사건에 파멸 1 을 놓았어요. 조사자마다 조우 카드를 뽑아 주세요.');
+      tellDoomFull(table);
+      return;
+    }
+    const placed = table.tracks.map((track) => track.name + ' ' + placeDoom(table, track.deck, 1));
+    log(table, '신화 단계: 세력 차례대로 주요사건마다 파멸 1(' + placed.join(' · ') + '). 조사자마다 조우 카드를 뽑아 주세요.');
+    /* 한 갈래가 마지막 장을 넘기면 갈래가 모두 걷히니, 그 뒤의 갈래는 보지 않는다. */
+    table.tracks.slice().forEach((track) => {
+      if (table.tracks) {
+        tellDoomFull(table, track.deck);
+      }
+    });
+  }
+
+  /* 세력 덱을 넘길 때(advance 가 부른다): 한도만큼 치우고 남은 것은 다음 장으로. 마지막 장이면 마지막 주요사건으로 모은다. true = 여기서 다 했다. */
+  function advanceTrack(table, deckName) {
+    const track = trackOf(table, deckName);
+    if (!track) {
+      return false;
+    }
+    const deck = table[deckName];
+    const code = deck.codes[deck.at];
+    const excess = Math.max(0, deck.doom - doomLimit(table, code, deckName));
+    markFlipShow(table, code, deckName);
+    if (deck.at < deck.codes.length - 1) {
+      deck.at += 1;
+      deck.doom = excess;
+      deck.res = 0;
+      log(table, track.name + ' 주요사건이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요(남은 파멸 ' + excess + ' 옮김).');
+      enterBack(table, code);
+      flipEffects(table, code);
+      return true;
+    }
+    finishTracks(table, track, excess);
+    enterBack(table, code);
+    flipEffects(table, code);
+    return true;
+  }
+
+  function finishTracks(table, track, excess) {
+    agendaDecks(table)
+      .filter((deck) => deck !== 'agenda')
+      .forEach((deck) => delete table[deck]);
+    delete table.tracks;
+    if (!takeAside(table, track.final)) {
+      takeFromPiles(table, track.final);
+    }
+    table.agenda = { codes: [track.final], at: 0, doom: excess };
+    table.act = { codes: [], at: 0 };
+    if (table.flipShow) {
+      table.flipShow.deck = 'agenda';
+    }
+    log(
+      table,
+      track.name +
+        ' 세력이 마지막 장을 넘겼어요 — 다른 주요사건 · 주요목적을 빼고 「' +
+        nameOf(track.final) +
+        '」을(를) 주요사건으로 놓았어요(파멸 ' +
+        excess +
+        '). 뒷면 글의 나머지(카드 찾아 빼기 · 출현)는 뒷면 창대로 해 주세요.',
+    );
+  }
+
+  /* 주요사건 칸의 결계 − +. */
+  function changeWards(table, deckName, by) {
+    const deck = table[deckName];
+    deck.wards = Math.max(0, (deck.wards || 0) + by);
+  }
+
+  /* ── 전쟁(Warring): 적 단계의 사냥꾼 이동 때 준비되고 교전하지 않은 전쟁 적은 다른 세력의 가장 가까운 전쟁 적 쪽으로 한 걸음(세력 차례),
+     공격 때 같은 장소의 다른 세력 전쟁 적 가운데 남은 체력이 가장 적은 적을 피해 + 공포 만큼 친다. 쓰러뜨리면 그 세력의 주요사건에 파멸 1.
+     같은 거리 · 같은 체력이 여럿이면 대표 조사자가 고르므로 알림만(「확실할 때만」). */
+  function enemyFaction(enemy) {
+    return MKH.auto.faction(enemy.code);
+  }
+
+  /* 지금 주요사건이 「세력 사냥꾼: X」면 그 세력 적은 냉담 · 전쟁을 잃고 사냥꾼을 얻는다(마지막 주요사건 3장). */
+  const HUNT_SWAP = { 사냥꾼: true, 냉담: false, 전쟁: false };
+
+  function enemyKeyword(table, code, word) {
+    const hunts = MKH.auto.factionHunts(table.agenda.codes[table.agenda.at] || '');
+    if (word in HUNT_SWAP && hunts.includes(MKH.auto.faction(code))) {
+      return HUNT_SWAP[word];
+    }
+    return MKH.auto.hasKeyword(code, word);
+  }
+
+  function factionOrder(table) {
+    return (table.tracks || []).map((track) => track.name);
+  }
+
+  function warriors(table) {
+    const order = factionOrder(table);
+    return table.enemies
+      .filter((enemy) => enemy.at && enemyFaction(enemy) && enemyKeyword(table, enemy.code, KEYWORD_WARRING))
+      .sort((one, two) => order.indexOf(enemyFaction(one)) - order.indexOf(enemyFaction(two)));
+  }
+
+  function warringMoves(table) {
+    const all = warriors(table);
+    all
+      .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged])
+      .forEach((enemy) => {
+        const foes = all.filter((other) => enemyFaction(other) !== enemyFaction(enemy));
+        const here = placeOf(table, enemy.at);
+        if (!foes.length || !here || foes.some((other) => other.at === enemy.at)) {
+          return;
+        }
+        const steps = stepsToward(
+          table,
+          here,
+          foes.map((other) => other.at),
+        );
+        if (steps.length === 1) {
+          enemy.at = steps[0].uid;
+          autoLog(table, '전쟁 「' + nameOf(enemy.code) + '」이(가) 다른 세력 적 쪽으로 「' + nameOf(steps[0].code) + '」에 갔어요.');
+        } else if (steps.length > 1) {
+          log(table, '알림 — 전쟁 「' + nameOf(enemy.code) + '」: 갈 길이 여럿이에요. 대표 조사자가 골라 손으로 옮겨 주세요.');
+        }
+      });
+  }
+
+  function healthLeft(table, enemy) {
+    return enemyHealth(table, MKH.data.card(enemy.code) || {}, enemy) - enemy.damage;
+  }
+
+  /* 규칙 「교전하지 않은 전쟁 적마다」 — 준비 여부는 따지지 않고, 이 공격으로는 소진하지 않는다. */
+  function warringAttacks(table) {
+    warriors(table)
+      .filter((enemy) => !table.seats[enemy.engaged])
+      .forEach((enemy) => {
+        const foes = warriors(table).filter((other) => other.at === enemy.at && enemyFaction(other) !== enemyFaction(enemy));
+        if (!foes.length || !table.enemies.includes(enemy)) {
+          return;
+        }
+        const least = Math.min(...foes.map((other) => healthLeft(table, other)));
+        const weakest = foes.filter((other) => healthLeft(table, other) === least);
+        if (weakest.length > 1) {
+          log(
+            table,
+            '알림 — 전쟁 「' + nameOf(enemy.code) + '」: 칠 적(남은 체력 ' + least + ')이 여럿이에요. 대표 조사자가 골라 손으로 처리해 주세요.',
+          );
+          return;
+        }
+        warStrike(table, enemy, weakest[0]);
+      });
+  }
+
+  function warStrike(table, enemy, target) {
+    const card = MKH.data.card(enemy.code) || {};
+    const hit = (card.enemy_damage || 0) + (card.enemy_horror || 0);
+    target.damage += hit;
+    autoLog(table, '전쟁 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(target.code) + '」에게 ' + hit + ' 피해를 줬어요.');
+    const before = table.enemies.length;
+    defeatIfDead(table, target);
+    const track = (table.tracks || []).find((item) => item.name === enemyFaction(enemy));
+    if (table.enemies.length < before && track) {
+      placeDoom(table, track.deck, 1);
+      autoLog(table, '「' + nameOf(target.code) + '」을(를) 쓰러뜨려 ' + track.name + ' 주요사건에 파멸 1.');
+      tellDoomFull(table, track.deck);
+    }
+  }
+
+  /* ── 거점(프로페시아 프로파나 08045): 들어올 때 고른 공개된 장소(item.locus). 고르기는 판 위 띠(table.locusAsk → room/table.js openLocusAsk). ── */
+  function effectPickLocus(table, seat, item) {
+    const places = table.places.filter((place) => place.revealed);
+    if (!item.uid || !places.length) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 거점으로 고를 공개된 장소가 없어요.');
+      return;
+    }
+    table.locusAsk = (table.locusAsk || [])
+      .filter((ask) => ask.uid !== item.uid)
+      .concat({ seat: seat.id, uid: item.uid, code: item.code, places: places.map((place) => place.uid) });
+    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 거점으로 삼을 공개된 장소를 판에서 골라 주세요(판 위 띠).');
+  }
+
+  function locusAskDone(table, uid, placeUid) {
+    const ask = (table.locusAsk || []).find((item) => item.uid === uid);
+    table.locusAsk = (table.locusAsk || []).filter((item) => item.uid !== uid);
+    if (!table.locusAsk.length) {
+      delete table.locusAsk;
+    }
+    const seat = ask && table.seats[ask.seat];
+    const item = seat && seat.play.find((card) => card.uid === uid);
+    const place = placeOf(table, placeUid);
+    if (item && place) {
+      item.locus = place.uid;
+      log(table, seat.name + ': 「' + nameOf(item.code) + '」의 거점은 「' + nameOf(place.code) + '」이에요.');
+    }
+  }
+
+  function effectMoveLocus(table, seat, item) {
+    const place = placeOf(table, item.locus);
+    if (!place) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 거점을 아직 고르지 않았어요.');
+      return;
+    }
+    moveSeat(table, seat, place.uid, false);
+  }
+
+  /* 거점 밖에 있을 때 붙는 능력치(seatStat). */
+  function locusMod(seat, key) {
+    return seat.play
+      .filter((item) => item.locus && seat.at && seat.at !== item.locus)
+      .flatMap((item) => MKH.auto.locusStats(item.code))
+      .filter((line) => line.stat === key)
+      .reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* ── 늘 비용 깎기(명민한 거래 수완 · 아컴 동부 · 골동품 상점 · 포부르 마리니): 플레이 영역의 카드, 또는 지금 장소(「여기」)의 줄. ── */
+  function standingCut(table, seat, code) {
+    const here = placeOf(table, seat.at);
+    const mine = seatCodes(seat).flatMap((owned) => MKH.auto.standingCuts(owned).filter((cut) => !cut.here));
+    const place = here ? MKH.auto.standingCuts(here.code).filter((cut) => cut.here) : [];
+    return mine
+      .concat(place)
+      .filter((cut) => cutFits(cut, code))
+      .reduce((sum, cut) => sum + cut.by, 0);
+  }
+
+  /* 그 카드를 남의 플레이 영역에 낼 수 있으면 같은 장소의 다른 조사자들, 아니면 빈 목록. */
+  function othersToPlayFor(table, seat, code) {
+    const lets = seatCodes(seat).flatMap((owned) => MKH.auto.playsForOther(owned));
+    if (!lets.some((rule) => cutFits(rule, code))) {
+      return [];
+    }
+    return standingSeats(table).filter((other) => other.id !== seat.id && other.at && other.at === seat.at);
+  }
+
+  /* 내 카드로 내고(비용 · 행동은 나), 그 자산을 그 조사자의 플레이 영역으로 옮긴다. */
+  function playForOther(table, seat, handIndex, pay, otherId) {
+    const other = table.seats[otherId];
+    const before = seat.play.length;
+    playCard(table, seat, handIndex, pay);
+    if (!other || seat.play.length <= before) {
+      return;
+    }
+    const [item] = seat.play.splice(before, 1);
+    other.play.push(item);
+    log(table, '「' + nameOf(item.code) + '」을(를) ' + other.name + '의 플레이 영역에 냈어요.');
+  }
+
+  /* 정신분석: 덱 검색 창에서 고르지 않고 치유하거나(대신) 뽑은 뒤 치유(뒤). */
+  function searchHeal(table, seat, count) {
+    const healed = Math.min(seat.horror, count);
+    seat.horror -= healed;
+    log(table, seat.name + ': 공포 ' + healed + '을(를) 치유했어요.');
+  }
+
   /* ── 조각 07_cards.js — 주요목적의 목표 · 카드 옮기기 · 뒷면 카드 · 뒷면 고르기 ── */
   /* ── 주요목적의 목표(구문 「목표: …」 — 12-17 00:17 망령 「단서 외의 주요 목적 진행도 검토」) ──
      목표를 이루면 자동 처리가 켜진 동안 주요목적을 넘긴다(넘기면 구문 · 뒷면 고르기는 손으로 넘길 때와 같이). 마지막 장이면 알림만.
@@ -6261,13 +6571,10 @@ MKH.tablestate = (function () {
     deck.at = Math.max(0, Math.min(deck.codes.length - 1, at));
     deck.clues = 0;
     deck.res = 0;
-    if (deckName === 'agenda') {
+    if (isAgendaDeck(deckName)) {
       deck.doom = 0;
     }
-    log(
-      table,
-      (deckName === 'agenda' ? '주요사건' : '주요목적') + '을 「' + nameOf(deck.codes[deck.at]) + '」(으)로 바로 옮겼어요(뒷면 일은 하지 않음).',
-    );
+    log(table, threadWord(deckName) + '을 「' + nameOf(deck.codes[deck.at]) + '」(으)로 바로 옮겼어요(뒷면 일은 하지 않음).');
   }
 
   /* 12-17 05:16 팀원 제보 「조우 덱에 맨 위 카드 버리는 기능도 하나 넣죠?」: 조우 덱 맨 위 n장을 버린 더미로(무엇을 버렸는지 기록에). */
@@ -6286,31 +6593,28 @@ MKH.tablestate = (function () {
     const deck = table[deckName];
     if (deck.done) {
       delete deck.done;
-      log(
-        table,
-        (deckName === 'agenda' ? '주요사건' : '주요목적') + ' 마지막 장 「' + nameOf(deck.codes[deck.at]) + '」을(를) 다시 앞면으로 돌렸어요.',
-      );
+      log(table, threadWord(deckName) + ' 마지막 장 「' + nameOf(deck.codes[deck.at]) + '」을(를) 다시 앞면으로 돌렸어요.');
       return;
     }
     if (deck.at > 0) {
       deck.at -= 1;
-      log(table, (deckName === 'agenda' ? '주요사건' : '주요목적') + '을 앞 장 「' + nameOf(deck.codes[deck.at]) + '」(으)로 되돌렸어요.');
+      log(table, threadWord(deckName) + '을 앞 장 「' + nameOf(deck.codes[deck.at]) + '」(으)로 되돌렸어요.');
     }
   }
 
   /* 12-17 00:19 망령 「마지막 장 넘기는 기능이 안 된 듯」 · 「다음 장 눌러도 아무 반응 없는 데」: 마지막 장은 넘길 다음 장이 없어 아무 일도 없었다 —
      마지막 장은 뒤집는다(deck.done — 칸에 뒷면 그림, 넘기면 구문 · 뒷면 고르기는 같이). 결말은 「시나리오 끝내기」로. 「이전 장」이 먼저 다시 앞면으로. */
   function advance(table, deckName) {
+    if (advanceTrack(table, deckName)) {
+      return;
+    }
     const deck = table[deckName];
     if (deck.at >= deck.codes.length - 1 && !deck.done) {
       const code = deck.codes[deck.at];
       deck.done = true;
       log(
         table,
-        (deckName === 'agenda' ? '주요사건' : '주요목적') +
-          ' 마지막 장 「' +
-          nameOf(code) +
-          '」을(를) 뒤집었어요. 뒷면대로 처리하고 「시나리오 끝내기」로 결말을 적어 주세요.',
+        threadWord(deckName) + ' 마지막 장 「' + nameOf(code) + '」을(를) 뒤집었어요. 뒷면대로 처리하고 「시나리오 끝내기」로 결말을 적어 주세요.',
       );
       markFlipShow(table, code, deckName);
       enterBack(table, code);
@@ -6328,7 +6632,7 @@ MKH.tablestate = (function () {
       }
       deck.clues = 0;
       deck.res = 0;
-      log(table, (deckName === 'agenda' ? '주요사건' : '주요목적') + '이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요.');
+      log(table, threadWord(deckName) + '이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요.');
       markFlipShow(table, deck.codes[deck.at - 1], deckName);
       enterBack(table, deck.codes[deck.at - 1]);
       flipEffects(table, deck.codes[deck.at - 1]);
@@ -6944,7 +7248,10 @@ MKH.tablestate = (function () {
   function seatStat(seat, key, testKind = '') {
     const printed = (MKH.data.card(seat.code) || {})[SEAT_STATS[key]] || 0;
     const base = Math.max(printed, chosenBase(seat, key));
-    return Math.max(0, base + seatMod(seat, key) + phaseMod(seat, key) + cardStatBonus(seat, key, testKind) + chosenBonus(seat, key));
+    return Math.max(
+      0,
+      base + seatMod(seat, key) + phaseMod(seat, key) + locusMod(seat, key) + cardStatBonus(seat, key, testKind) + chosenBonus(seat, key),
+    );
   }
 
   /* 12-17 02:52 고른 능력(구문 「능력치 고른 것 …」): 그 카드에 고른 것(item.hypothesis — 「의지 · 지식」)과 시트 향상 칸 「능력 고르기」에 적은 것. */
@@ -7451,6 +7758,7 @@ MKH.tablestate = (function () {
   function enemyAttacks(table) {
     huntersMove(table);
     const struck = massiveAttacks(table);
+    warringAttacks(table);
     const attackers = table.enemies.filter((enemy) => !enemy.exhausted && table.seats[enemy.engaged] && !isMassive(enemy));
     attackers.forEach((enemy) => {
       const seat = table.seats[enemy.engaged];
@@ -7639,6 +7947,16 @@ MKH.tablestate = (function () {
 
   return {
     moveAskDone,
+    agendaDecks,
+    trackOf,
+    isAgendaDeck,
+    changeWards,
+    placeDoom,
+    locusAskDone,
+    standingCut,
+    othersToPlayFor,
+    playForOther,
+    searchHeal,
     nextCutFor,
     takeEnemyKey,
     putEnemyKey,

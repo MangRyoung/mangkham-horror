@@ -209,13 +209,10 @@
     deck.at = Math.max(0, Math.min(deck.codes.length - 1, at));
     deck.clues = 0;
     deck.res = 0;
-    if (deckName === 'agenda') {
+    if (isAgendaDeck(deckName)) {
       deck.doom = 0;
     }
-    log(
-      table,
-      (deckName === 'agenda' ? '주요사건' : '주요목적') + '을 「' + nameOf(deck.codes[deck.at]) + '」(으)로 바로 옮겼어요(뒷면 일은 하지 않음).',
-    );
+    log(table, threadWord(deckName) + '을 「' + nameOf(deck.codes[deck.at]) + '」(으)로 바로 옮겼어요(뒷면 일은 하지 않음).');
   }
 
   /* 12-17 05:16 팀원 제보 「조우 덱에 맨 위 카드 버리는 기능도 하나 넣죠?」: 조우 덱 맨 위 n장을 버린 더미로(무엇을 버렸는지 기록에). */
@@ -234,31 +231,28 @@
     const deck = table[deckName];
     if (deck.done) {
       delete deck.done;
-      log(
-        table,
-        (deckName === 'agenda' ? '주요사건' : '주요목적') + ' 마지막 장 「' + nameOf(deck.codes[deck.at]) + '」을(를) 다시 앞면으로 돌렸어요.',
-      );
+      log(table, threadWord(deckName) + ' 마지막 장 「' + nameOf(deck.codes[deck.at]) + '」을(를) 다시 앞면으로 돌렸어요.');
       return;
     }
     if (deck.at > 0) {
       deck.at -= 1;
-      log(table, (deckName === 'agenda' ? '주요사건' : '주요목적') + '을 앞 장 「' + nameOf(deck.codes[deck.at]) + '」(으)로 되돌렸어요.');
+      log(table, threadWord(deckName) + '을 앞 장 「' + nameOf(deck.codes[deck.at]) + '」(으)로 되돌렸어요.');
     }
   }
 
   /* 12-17 00:19 망령 「마지막 장 넘기는 기능이 안 된 듯」 · 「다음 장 눌러도 아무 반응 없는 데」: 마지막 장은 넘길 다음 장이 없어 아무 일도 없었다 —
      마지막 장은 뒤집는다(deck.done — 칸에 뒷면 그림, 넘기면 구문 · 뒷면 고르기는 같이). 결말은 「시나리오 끝내기」로. 「이전 장」이 먼저 다시 앞면으로. */
   function advance(table, deckName) {
+    if (advanceTrack(table, deckName)) {
+      return;
+    }
     const deck = table[deckName];
     if (deck.at >= deck.codes.length - 1 && !deck.done) {
       const code = deck.codes[deck.at];
       deck.done = true;
       log(
         table,
-        (deckName === 'agenda' ? '주요사건' : '주요목적') +
-          ' 마지막 장 「' +
-          nameOf(code) +
-          '」을(를) 뒤집었어요. 뒷면대로 처리하고 「시나리오 끝내기」로 결말을 적어 주세요.',
+        threadWord(deckName) + ' 마지막 장 「' + nameOf(code) + '」을(를) 뒤집었어요. 뒷면대로 처리하고 「시나리오 끝내기」로 결말을 적어 주세요.',
       );
       markFlipShow(table, code, deckName);
       enterBack(table, code);
@@ -276,7 +270,7 @@
       }
       deck.clues = 0;
       deck.res = 0;
-      log(table, (deckName === 'agenda' ? '주요사건' : '주요목적') + '이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요.');
+      log(table, threadWord(deckName) + '이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요.');
       markFlipShow(table, deck.codes[deck.at - 1], deckName);
       enterBack(table, deck.codes[deck.at - 1]);
       flipEffects(table, deck.codes[deck.at - 1]);

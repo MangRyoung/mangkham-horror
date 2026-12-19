@@ -531,9 +531,7 @@
     clearShown(table);
     if (table.phase === 0) {
       roundStartForced(table);
-      table.agenda.doom += 1;
-      log(table, '신화 단계: 주요사건에 파멸 1 을 놓았어요. 조사자마다 조우 카드를 뽑아 주세요.');
-      tellDoomFull(table);
+      mythosDoom(table);
     } else {
       log(table, PHASES[table.phase] + ' 단계가 됐어요.');
     }
@@ -562,20 +560,27 @@
     return table.victory.concat(cleared).reduce((sum, code) => sum + ((MKH.data.card(code) || {}).victory || 0), 0);
   }
 
-  function totalDoom(table) {
+  /* 12-19: 세력 주요사건 덱이 여럿이면(table.tracks) 그 덱의 파멸만 센다(판의 다른 카드 파멸은 어느 덱에도 세지 않는다 — 075_factions). */
+  function totalDoom(table, deckName = 'agenda') {
+    if (table.tracks) {
+      return table[deckName] ? table[deckName].doom : 0;
+    }
     const onBoard = table.places.concat(table.enemies).reduce((sum, item) => sum + (item.doom || 0), 0);
     return table.agenda.doom + onBoard;
   }
 
-  function doomLimit(table, code = table.agenda.codes[table.agenda.at]) {
-    const base = (MKH.data.card(code) || {}).doom || 0;
-    return base ? base + MKH.auto.perInvestigator(code, 'doomPer', Math.max(1, table.order.length)) : 0;
+  /* 12-19: 카드에 인쇄되지 않은 한도(구문 「파멸 한도: n」 — 외부 신들의 전쟁 「그룹마다 6」)가 먼저. */
+  function doomLimit(table, code, deckName = 'agenda') {
+    const shown = code || (table[deckName] ? table[deckName].codes[table[deckName].at] : '');
+    const fixed = MKH.auto.doomFixed(shown);
+    const base = fixed || (MKH.data.card(shown) || {}).doom || 0;
+    return base > 0 ? base + MKH.auto.perInvestigator(shown, 'doomPer', Math.max(1, table.order.length)) : 0;
   }
 
   /* 파멸이 주요사건의 한도에 닿았나(한도가 적히지 않은 주요사건은 아니다). */
-  function doomFull(table) {
-    const limit = doomLimit(table);
-    return limit > 0 && totalDoom(table) >= limit;
+  function doomFull(table, deckName = 'agenda') {
+    const limit = doomLimit(table, '', deckName);
+    return limit > 0 && totalDoom(table, deckName) >= limit;
   }
 
   /* 12-09 「회합」 2인 시험: 신화 단계에 파멸이 한도(3)에 닿았는데 아무 말이 없어 그대로 조우 카드를 뽑을 뻔했다 —
@@ -583,30 +588,34 @@
   /* 12-16 23:40 망령 「주요 사건에 파멸 한계값까지 차면 아예 자동으로 뒷면으로 진행되게 하죠」: 자동 처리가 켜져 있으면 한도에 닿는 순간 주요사건을 넘긴다 —
      규칙대로 판의 파멸(주요사건 · 장소 · 적)을 모두 치우고, 넘기면 구문 · 뒷면 고르기는 손으로 넘길 때와 같이(advance). 마지막 장은 넘길 곳이 없으니 알림만.
      자동 처리 기록에 남아 「되돌리기」로 무를 수 있다. 자동 처리를 끄면 전처럼 알림만. */
-  function tellDoomFull(table) {
-    const agenda = table.agenda;
-    if (doomFull(table) && autoOn(table) && agenda.at < agenda.codes.length - 1) {
+  function tellDoomFull(table, deckName = 'agenda') {
+    const agenda = table[deckName];
+    const lastTrack = trackOf(table, deckName) && agenda.at === agenda.codes.length - 1;
+    if (doomFull(table, deckName) && autoOn(table) && (agenda.at < agenda.codes.length - 1 || lastTrack)) {
       const code = agenda.codes[agenda.at];
-      const cleared = totalDoom(table);
-      table.places.concat(table.enemies).forEach((item) => (item.doom = 0));
-      advance(table, 'agenda');
+      const cleared = totalDoom(table, deckName);
+      const board = !table.tracks;
+      if (board) {
+        table.places.concat(table.enemies).forEach((item) => (item.doom = 0));
+      }
+      advance(table, deckName);
       autoLog(
         table,
         '파멸이 「' +
           nameOf(code) +
           '」의 한도(' +
-          doomLimit(table, code) +
-          ')에 닿아 주요사건을 넘겼어요(판의 파멸 ' +
-          cleared +
-          ' 치움). 뒷면 글을 처리해 주세요.',
+          doomLimit(table, code, deckName) +
+          ')에 닿아 주요사건을 넘겼어요(' +
+          (board ? '판의 파멸 ' + cleared + ' 치움' : '넘친 파멸은 다음 장으로') +
+          '). 뒷면 글을 처리해 주세요.',
       );
-    } else if (doomFull(table)) {
+    } else if (doomFull(table, deckName)) {
       log(
         table,
         '알림 — 파멸이 주요사건 「' +
-          nameOf(table.agenda.codes[table.agenda.at]) +
+          nameOf(agenda.codes[agenda.at]) +
           '」의 한도(' +
-          doomLimit(table) +
+          doomLimit(table, '', deckName) +
           ')에 닿았어요. 조우 카드를 뽑기 전에 주요사건을 넘기고 뒷면을 처리해 주세요.',
       );
     }
@@ -676,6 +685,7 @@
   const KEYWORD_SURGE = '급증';
   const KEYWORD_ALOOF = '냉담';
   const KEYWORD_HUNTER = '사냥꾼';
+  const KEYWORD_WARRING = '전쟁';
   const KEYWORD_RELENTLESS = '끈질김';
   const KEYWORD_ELUSIVE = '달아남';
 
@@ -800,7 +810,7 @@
   /* 규칙: 준비됐고 교전하지 않은 적은 같은 장소의 조사자와 교전한다(냉담 · 거대는 아니다). 조사자가 하나면 그 조사자와, 여럿이면 prefer(뽑은 조사자)가 거기 있을 때만 —
      아니면 먹잇감을 따져야 하므로 알리기만 한다(12-09 23:52 망령 「좀 확실한 것만」). */
   function engageIfAlone(table, enemy, prefer) {
-    const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => MKH.auto.hasKeyword(enemy.code, word));
+    const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => enemyKeyword(table, enemy.code, word));
     if (!autoOn(table) || skip || enemy.exhausted || table.seats[enemy.engaged] || !enemy.at) {
       return;
     }

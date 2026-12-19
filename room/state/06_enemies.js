@@ -264,15 +264,16 @@
       .map((seat) => seat.at)
       .filter(Boolean);
     table.enemies
-      .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && MKH.auto.hasKeyword(enemy.code, KEYWORD_HUNTER))
+      .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && enemyKeyword(table, enemy.code, KEYWORD_HUNTER))
       .forEach((enemy) => {
         hunterMoves(table, enemy, goals);
         engageIfAlone(table, enemy, null);
       });
     table.enemies
       .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && MKH.auto.patrol(enemy.code))
-      .filter((enemy) => !MKH.auto.hasKeyword(enemy.code, KEYWORD_HUNTER))
+      .filter((enemy) => !enemyKeyword(table, enemy.code, KEYWORD_HUNTER))
       .forEach((enemy) => patrolMoves(table, enemy));
+    warringMoves(table);
   }
 
   /* ── 순찰(12-17 01:35 망령 「몹 키워드 자동화는 전체적으로 검토해」) ── 적 단계에 준비된 · 교전하지 않은 순찰 적이 갈 곳 쪽으로 한 걸음(사냥꾼과 같은 때).

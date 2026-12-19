@@ -57,6 +57,7 @@
     asideIntoDeck: stepAsideIntoDeck,
     bagAtLeast: stepBagAtLeast,
     campaignBag: stepCampaignBag,
+    agendaTrack: stepAgendaTrack,
     bagShift: stepBagShift,
     pileSpread: stepPileSpread,
     deckToPile: (table, step) => pileOf(table, step.name).push(...table.enc.deck.splice(0, step.count)),

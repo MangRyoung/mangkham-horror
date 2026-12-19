@@ -1507,6 +1507,8 @@
     cancelAttack: effectCancelAttack,
     cancelReveal: effectCancelReveal,
     pickSeat: () => {},
+    pickLocus: effectPickLocus,
+    moveLocus: effectMoveLocus,
     testSeat: () => {},
     attackedSeat: () => {},
     backToMe: () => {},

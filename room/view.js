@@ -123,9 +123,9 @@ MKH.tableview = (function () {
   /* ── 위: 주요사건 · 주요목적을 맨 윗줄에 꽉 채우고, 그 아래에 라운드 · 단계와 조우 덱 · 혼돈 주머니 ──
      12-09 망령 「사건 목적은 맨 위에 꽉 채우고 그 아래 라운드 단계랑 조우덱」 · 「뽑기는 본인들 ui 에 있는 게 나을 것 같은데, 단 주머니 조작이 필요하긴 할 거임」:
      토큰 뽑기 단추는 조사자 매트로 갔고, 여기에는 주머니에 든 것과 「주머니 고치기」가 남는다. */
-  function doomPips(table) {
-    const limit = rules().doomLimit(table);
-    const doom = rules().totalDoom(table);
+  function doomPips(table, deckName = 'agenda') {
+    const limit = rules().doomLimit(table, '', deckName);
+    const doom = rules().totalDoom(table, deckName);
     return limit ? `<span class="doompips">${doomTokens(doom, limit)}</span>` : '';
   }
 
@@ -155,11 +155,11 @@ MKH.tableview = (function () {
     const held = rules()
       .seatList(table)
       .reduce((sum, seat) => sum + seat.clues, 0);
-    const meter =
-      deckName === 'agenda'
-        ? counter('agendaDoom', rules().totalDoom(table), '파멸', rules().doomLimit(table), '', 'doom') + doomPips(table)
-        : counter('actClues', deck.clues || 0, '낸 단서', need, '', 'clue') +
-          `<button class="mini" data-do="payOpen" title="조사자들이 가진 단서를 주요목적에 내요">단서 지불</button><span class="hint">가진 단서 ${held}</span>`;
+    const agenda = rules().isAgendaDeck(deckName);
+    const meter = agenda
+      ? agendaMeterHtml(table, deckName)
+      : counter('actClues', deck.clues || 0, '낸 단서', need, '', 'clue') +
+        `<button class="mini" data-do="payOpen" title="조사자들이 가진 단서를 주요목적에 내요">단서 지불</button><span class="hint">가진 단서 ${held}</span>`;
     /* 12-17 01:34 망령 「주요 목적이나 위협 영역에 자원을 올려둘 수 있게 해둘까? 특정 카운터 카운팅 용」: 지금 장에 얹는 자원(장을 넘기면 0 — deck.res). */
     const res = counter('threadRes', deck.res || 0, '자원', 0, deckName, 'resource');
     const last = deck.at >= deck.codes.length - 1;
@@ -173,8 +173,8 @@ MKH.tableview = (function () {
       ? `<button class="tcard sideways" data-do="zoomBack" data-id="${escape(code)}" data-wide="1">${MKH.locmap.sprite(code, { back: true })}</button>`
       : sidewaysHtml(code, 'threadOpen', deckName);
     return (
-      `<div class="tpanel ${deckName}${deckName === 'agenda' && rules().doomFull(table) ? ' doomfull' : ''}">${face}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}${deck.done ? ' · 뒤집음' : ''}</small>` +
-      `<b class="tname">${escape(card.name)}</b><div class="tmeter"${deckName === 'agenda' ? ` data-fx="doom:${rules().totalDoom(table)}"` : ''}>${meter}${res}</div>` +
+      `<div class="tpanel ${agenda ? 'agenda' : deckName}${agenda && rules().doomFull(table, deckName) ? ' doomfull' : ''}">${face}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}${deck.done ? ' · 뒤집음' : ''}</small>` +
+      `<b class="tname">${escape(card.name)}</b><div class="tmeter"${agenda ? ` data-fx="doom:${rules().totalDoom(table, deckName)}"` : ''}>${meter}${res}</div>` +
       /* 09:51 망령 「다음 장으로 옆에 뒷면 공개도 있어야 하고 … 잘못 넘기면 이전 장으로 돌아갈 방법이 없고」 */
       `<div class="bar"><button class="ghost mini" data-do="threadOpen" data-id="${deckName}">크게 보기</button>` +
       `<button class="ghost mini" data-do="zoomBack" data-id="${escape(code)}" title="스포일러 주의">뒷면 공개</button>` +
@@ -185,6 +185,21 @@ MKH.tableview = (function () {
       flipAskHtml(table, deckName) +
       `</div></div>`
     );
+  }
+
+  /* 12-19 망령 「계속 해」(외부 신들의 전쟁): 세력마다 따로 선 주요사건 덱은 저마다 파멸 · 결계를 센다(결계는 놓일 파멸을 하나씩 막는다). */
+  function agendaMeterHtml(table, deckName) {
+    const doom = counter('agendaDoom', rules().totalDoom(table, deckName), '파멸', rules().doomLimit(table, '', deckName), deckName, 'doom');
+    const wards = rules().trackOf(table, deckName) ? counter('trackWards', table[deckName].wards || 0, '결계', 0, deckName) : '';
+    return doom + doomPips(table, deckName) + wards;
+  }
+
+  /* 주요사건 덱이 여럿이면(세력 갈래) 갈래마다 한 칸 — 이름은 「주요사건 초록」처럼. */
+  function agendaPanelsHtml(table) {
+    if (!table.tracks) {
+      return threadHtml(table, 'agenda', '주요사건');
+    }
+    return table.tracks.map((track) => threadHtml(table, track.deck, '주요사건 ' + track.name)).join('');
   }
 
   /* 12-14 망령 「계속 할거 해」: 주요사건 옆에 놓인 재앙(시끄러운 군중 · 어둠 속 속삭임 …) — 작게 늘어놓고, 누르면 그 카드 창(버리기 · 위협 영역으로). */
@@ -379,7 +394,7 @@ MKH.tableview = (function () {
 
   function topHtml(table) {
     return (
-      `<section class="rtop"><div class="threads">${threadHtml(table, 'agenda', '주요사건')}${threadHtml(table, 'act', '주요목적')}${referenceHtml(table)}</div>` +
+      `<section class="rtop"><div class="threads">${agendaPanelsHtml(table)}${threadHtml(table, 'act', '주요목적')}${referenceHtml(table)}</div>` +
       `<div class="rbar">${countersHtml(table)}${helpersHtml(table)}${encounterHtml(table)}</div></section>`
     );
   }
@@ -634,7 +649,14 @@ MKH.tableview = (function () {
         (ask) =>
           `<button data-do="moveAskOpen" data-id="${escape(ask.seat)}">${escape(table.seats[ask.seat].name)} — 「${escape(cardOf(ask.code).name)}」 옮겨 갈 장소 고르기</button>`,
       );
-    const all = asks.concat(attaches, market, shown, moves);
+    /* 12-19 프로페시아 프로파나: 거점으로 삼을 공개된 장소 고르기. */
+    const loci = (table.locusAsk || [])
+      .filter((ask) => table.seats[ask.seat])
+      .map(
+        (ask) =>
+          `<button data-do="locusAskOpen" data-id="${escape(ask.uid)}">${escape(table.seats[ask.seat].name)} — 「${escape(cardOf(ask.code).name)}」 거점 고르기</button>`,
+      );
+    const all = asks.concat(attaches, market, shown, moves, loci);
     const open = (table.blackMarket || []).length
       ? `<p class="startask"><b>암시장 ${table.blackMarket.length}장</b> <button data-do="bmOpen">펴 둔 카드 보기 · 내기</button></p>`
       : '';

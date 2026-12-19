@@ -311,6 +311,8 @@ MKH.auto = (function () {
       (found) => ({ odd: found[1] === '홀', count: Number(found[2]) }),
       ['덱 위 n장 중 비용이 짝수(홀수)인 카드 뽑기 · 나머지 섞기', '덱 위 비용 짝 5'],
     ],
+    [/^거점 고르기$/, 'pickLocus', () => ({}), ['이 카드의 거점(공개된 장소) 고르기 — 판에서', '거점 고르기']],
+    [/^거점으로 이동$/, 'moveLocus', () => ({}), ['이 카드의 거점으로 옮기기', '거점으로 이동']],
     /* 12-19 「잘 봐!」: 올릴 때 쓴 자원(구문 「올릴 때 비용: 자원 최대 3」)의 n배를 받는다. */
     [/^쓴 자원 (\d+)배 받기$/, 'spentPayback', (found) => ({ times: Number(found[1]) }), ['올릴 때 쓴 자원의 n배 받기', '쓴 자원 2배 받기']],
   ];
@@ -619,10 +621,10 @@ MKH.auto = (function () {
     ],
     /* 12-09 23:45 망령 「더 공통 자동화 할만한 것들이 있는지 검토하고 넣어봐」: 적 · 재앙의 키워드, 적의 출현 장소, 판정에 올린 기술 카드, 손에서 낸 사건. */
     [
-      /^키워드: (급증|냉담|사냥꾼|거대|끈질김|달아남)$/,
+      /^키워드: (급증|냉담|사냥꾼|거대|끈질김|달아남|전쟁)$/,
       'keyword',
       (found) => ({ word: found[1] }),
-      ['키워드(급증 · 냉담 · 사냥꾼 · 거대 · 끈질김 · 달아남)', '키워드: 사냥꾼'],
+      ['키워드(급증 · 냉담 · 사냥꾼 · 거대 · 끈질김 · 달아남 · 전쟁)', '키워드: 사냥꾼'],
     ],
     /* 12-17 01:35 망령 「은폐랑 무리떼 자동화는?」 · 「몹 키워드 자동화는 전체적으로 검토해」: 무리 n · 은폐 n(인원 = 조사자마다) · 순찰(갈 곳). room/state.js 가 출현 · 적 단계에 쓴다. */
     [
@@ -904,6 +906,45 @@ MKH.auto = (function () {
     ],
     /* 12-19 열쇠: 나타날 때 따로 둔 열쇠 n개를 이 적 위에(황혼회 간수 · 교도관 — 무작위라 「숨김」, 가져갈 때 색을 적는다). */
     [/^출현 열쇠: (\d+)$/, 'spawnKey', (found) => ({ count: Number(found[1]) }), ['나타날 때 이 적 위에 열쇠', '출현 열쇠: 1']],
+    /* 12-19 망령 「계속 해」: 외부 신들의 전쟁 — 적 · 재앙의 세력(전쟁 키워드 적은 다른 세력 적 쪽으로 움직이고 공격한다), 인쇄되지 않은 파멸 한도(「그룹마다 6」),
+       마지막 주요사건이 그 세력 적에게서 냉담 · 전쟁을 빼고 사냥꾼을 준다. */
+    [/^세력: (\S+)$/, 'faction', (found) => ({ name: found[1] }), ['적 · 재앙의 세력(외부 신들의 전쟁)', '세력: 파랑']],
+    [/^파멸 한도: (\d+)$/, 'doomFixed', (found) => ({ count: Number(found[1]) }), ['카드에 인쇄되지 않은 파멸 한도', '파멸 한도: 6']],
+    [
+      /^세력 사냥꾼: (\S+)$/,
+      'factionHunts',
+      (found) => ({ name: found[1] }),
+      ['이 주요사건 동안 그 세력 적은 냉담 · 전쟁 없이 사냥꾼', '세력 사냥꾼: 파랑'],
+    ],
+    /* 12-19 프로페시아 프로파나: 들어올 때 고른 공개된 장소가 「거점」 — 거점 밖에 있으면 능력치가 붙고, 단추로 아무 조사자를 거점으로 옮긴다. */
+    [
+      /^거점 밖 능력치: (의지|지식|힘|민첩) \+(\d+)$/,
+      'locusStat',
+      (found) => ({ stat: SKILL_KEYS[found[1]], by: Number(found[2]) }),
+      ['거점(이 카드로 고른 장소) 밖에 있으면 붙는 능력치', '거점 밖 능력치: 지식 +1'],
+    ],
+    /* 12-19 명민한 거래 수완 · 아컴 동부 · 골동품 상점 · 포부르 마리니: 플레이 영역에 있는 동안(장소면 그 장소에 있는 동안) 내는 그 카드의 비용 깎기,
+       남의 플레이 영역에 내기(같은 장소 조사자 — 손 카드 창 단추). 정신분석: 덱 검색 대신 치유 · 검색 뒤 치유 · 같은 장소 모두 차례로. */
+    [
+      /^(여기 )?비용 깎기: -(\d+) (자산|사건|카드)(?: ([A-Za-z|]+))?$/,
+      'standingCut',
+      (found) => ({ here: Boolean(found[1]), by: Number(found[2]), type: ATTACH_TYPES[found[3]], traits: found[4] ? found[4].split('|') : [] }),
+      ['늘 그 카드의 비용 깎기(여기 = 이 장소에 있는 동안)', '비용 깎기: -1 자산 Item'],
+    ],
+    [
+      /^남의 영역에 내기: (자산|사건|카드)(?: ([A-Za-z|]+))?$/,
+      'playForOther',
+      (found) => ({ type: ATTACH_TYPES[found[1]], traits: found[2] ? found[2].split('|') : [] }),
+      ['그 카드를 같은 장소 다른 조사자의 플레이 영역에 내기', '남의 영역에 내기: 자산 Item'],
+    ],
+    [
+      /^덱 검색 대신: 공포 -(\d+)$/,
+      'searchInstead',
+      (found) => ({ count: Number(found[1]) }),
+      ['덱 검색 창에서 고르지 않고 공포 치유', '덱 검색 대신: 공포 -2'],
+    ],
+    [/^덱 검색 뒤: 공포 -(\d+)$/, 'searchAfter', (found) => ({ count: Number(found[1]) }), ['덱 검색으로 뽑은 뒤 공포 치유', '덱 검색 뒤: 공포 -2']],
+    [/^덱 검색 차례: 같은 장소 모두$/, 'searchEach', () => ({}), ['같은 장소 조사자마다 차례로 덱 검색', '덱 검색 차례: 같은 장소 모두']],
     /* 12-15 16:13 망령 「'이 카드를 다른 카드에 부착합니다' 같은 효과 처리도」 · 「'다른 카드에 부착'하는 효과 있는 카드에만」: 내면(또는 공개하면) 다른 카드에 붙는 카드 —
        자산 = 조사자의 플레이 영역 자산, 적 = 판의 적. 붙는 일은 room/state.js attachToCard. */
     [/^부착: (자산|적)$/, 'attachTo', (found) => ({ target: found[1] }), ['다른 카드에 붙는 카드', '부착: 자산']],
@@ -1114,6 +1155,14 @@ MKH.auto = (function () {
     [/^세팅: 더미 (\S+)에서 장소에 놓기 @ (\S+)$/, 'step', (found) => ({ op: 'pileSpread', name: found[1], codes: found[2].split('|') })],
     [/^세팅: 더미 (\S+)에 조우 덱 (\d+)$/, 'step', (found) => ({ op: 'deckToPile', name: found[1], count: Number(found[2]) })],
     [/^세팅: 주요목적 다음$/, 'step', () => ({ op: 'advanceThread', thread: 'act' })],
+    /* 12-19 망령 「계속 해」(대규모 플레이 — 외부 신들의 전쟁): 세력마다 따로 넘기는 주요사건 덱(세력 차례대로 적는다 — 첫 줄이 탁자의 주요사건 칸).
+       > 뒤는 그 세력 덱의 마지막 장을 넘기면 들어오는 따로 둔 주요사건(그때 다른 덱 · 주요목적은 게임에서 빠진다). */
+    [
+      /^세팅: 주요사건 갈래 (\S+) (\S+) > (\S+)$/,
+      'step',
+      (found) => ({ op: 'agendaTrack', name: found[1], codes: found[2].split('|'), final: found[3] }),
+      ['세력마다 따로 넘기는 주요사건 덱', '세팅: 주요사건 갈래 초록 86005|86006|86007 > 86040'],
+    ],
     [/^세팅: 주요사건 다음$/, 'step', () => ({ op: 'advanceThread', thread: 'agenda' })],
     [/^세팅: 조우 덱에 섞기 (\S+)$/, 'step', (found) => ({ op: 'intoDeck', codes: found[1].split('|') })],
     [/^세팅: 조사자 단서 (\d+)$/, 'step', (found) => ({ op: 'seatClues', count: Number(found[1]) })],
@@ -1355,6 +1404,15 @@ MKH.auto = (function () {
     'mustCommit',
     'beneath',
     'spawnKey',
+    'faction',
+    'doomFixed',
+    'factionHunts',
+    'locusStat',
+    'standingCut',
+    'playForOther',
+    'searchInstead',
+    'searchAfter',
+    'searchEach',
     'attachTo',
     'startsInPlay',
     'startsInHand',
@@ -1443,6 +1501,15 @@ MKH.auto = (function () {
     mustCommit: '꼭 올리기',
     beneath: '밑 카드',
     spawnKey: '나타날 때 열쇠',
+    faction: '세력',
+    doomFixed: '파멸 한도',
+    factionHunts: '세력 적이 사냥꾼으로',
+    locusStat: '거점 밖 능력치',
+    standingCut: '늘 비용 깎기',
+    playForOther: '남의 영역에 내기',
+    searchInstead: '덱 검색 대신 치유',
+    searchAfter: '덱 검색 뒤 치유',
+    searchEach: '같은 장소 모두 덱 검색',
     attachTo: '붙는 대상',
     startsInPlay: '시작 자리',
     startsInHand: '시작 자리',
@@ -1664,6 +1731,37 @@ MKH.auto = (function () {
 
   function spentIcons(code) {
     return effects('cards', code, 'spentIcons').flatMap((line) => line.icons);
+  }
+
+  /* 12-19 외부 신들의 전쟁 · 프로페시아 프로파나 · 비용 깎기 · 정신분석의 줄 읽기. */
+  function faction(code) {
+    const [line] = effects('cards', code, 'faction');
+    return line ? line.name : '';
+  }
+
+  function doomFixed(code) {
+    const [line] = effects('cards', code, 'doomFixed');
+    return line ? line.count : 0;
+  }
+
+  function factionHunts(code) {
+    return effects('cards', code, 'factionHunts').map((line) => line.name);
+  }
+
+  function locusStats(code) {
+    return effects('cards', code, 'locusStat');
+  }
+
+  function standingCuts(code) {
+    return effects('cards', code, 'standingCut');
+  }
+
+  function playsForOther(code) {
+    return effects('cards', code, 'playForOther');
+  }
+
+  function searchRule(code, kind) {
+    return effects('cards', code, kind)[0] || null;
   }
 
   function spawnKeys(code) {
@@ -2156,6 +2254,13 @@ MKH.auto = (function () {
 
   return {
     commitSpend,
+    faction,
+    doomFixed,
+    factionHunts,
+    locusStats,
+    standingCuts,
+    playsForOther,
+    searchRule,
     spentIcons,
     spawnKeys,
     startResources,

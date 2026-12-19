@@ -773,10 +773,10 @@ MKH.table = (function () {
   }
 
   /* 파멸을 올리고 내린다 — 올려서 한도에 닿으면 주요사건이 저절로 넘어간다(state.js tellDoomFull, 12-16 23:40). */
-  function doomChange(next, holder, by) {
+  function doomChange(next, holder, by, deckName = 'agenda') {
     holder.doom = step(holder.doom || 0, by);
     if (Number(by) > 0) {
-      rules().tellDoomFull(next);
+      rules().tellDoomFull(next, deckName);
     }
   }
 
@@ -793,7 +793,7 @@ MKH.table = (function () {
     const current = table();
     const deck = current[deckName];
     const code = deck.codes[deck.at];
-    const agenda = deckName === 'agenda';
+    const agenda = rules().isAgendaDeck(deckName);
     const held = rules()
       .seatList(current)
       .reduce((sum, seat) => sum + seat.clues, 0);
@@ -804,13 +804,13 @@ MKH.table = (function () {
       code,
       sideways: true,
       stats: agenda
-        ? [['파멸', of(rules().totalDoom(current), rules().doomLimit(current))]]
+        ? [['파멸', of(rules().totalDoom(current, deckName), rules().doomLimit(current, '', deckName))]]
         : [
             ['낸 단서', of(deck.clues || 0, rules().actNeed(current))],
             ['조사자들이 가진 단서', held],
           ],
       body: agenda
-        ? view().counter('agendaDoom', rules().totalDoom(current), '파멸', rules().doomLimit(current), '', 'doom')
+        ? view().counter('agendaDoom', rules().totalDoom(current, deckName), '파멸', rules().doomLimit(current, '', deckName), deckName, 'doom')
         : view().counter('actClues', deck.clues || 0, '낸 단서', rules().actNeed(current), '', 'clue'),
       note: '카드 글이 한국어 자료에 없으면 그림에서 읽어 주세요(그림을 누르면 더 크게). 팀 번역을 적어 두면 여기에 떠요.',
       primary: (agenda ? [] : [['payOpen', '단서 지불', { primary: true }]]).concat([nextStep(deck, deckName, agenda)]),
@@ -1024,8 +1024,15 @@ MKH.table = (function () {
     return (
       `<span class="statechip${engaged ? ' on' : ''}">${engaged ? view().faceHtml(engaged, 'tiny') + MKH.text.escape(engaged.name) + ' 교전' : '교전 없음'}</span>` +
       `<span class="statechip${enemy.exhausted ? ' off' : ''}">${enemy.exhausted ? '소진됨' : '준비됨'}</span>` +
-      `<span class="statechip">${place ? MKH.text.escape(cardOf(place.code).name) : '판 밖'}</span>`
+      `<span class="statechip">${place ? MKH.text.escape(cardOf(place.code).name) : '판 밖'}</span>` +
+      factionChip(enemy.code)
     );
+  }
+
+  /* 12-19 외부 신들의 전쟁: 적의 세력(구문 「세력: 파랑」). */
+  function factionChip(code) {
+    const name = MKH.auto.faction(code);
+    return name ? `<span class="statechip">${MKH.text.escape(name)} 세력</span>` : '';
   }
 
   function openEnemy(uid) {
@@ -1080,6 +1087,15 @@ MKH.table = (function () {
   }
 
   /* 12-19 지름길: 이어진 장소가 여럿이면 판 위에서 고른다(그 장소들만 빛남). */
+  /* 12-19 프로페시아 프로파나: 거점(공개된 장소)을 판에서 고른다. */
+  function openLocusAsk(uid) {
+    const ask = (table().locusAsk || []).find((item) => item.uid === uid);
+    if (!ask) {
+      return;
+    }
+    const hint = '「' + cardOf(ask.code).name + '」 — 거점으로 삼을 공개된 장소를 판에서 눌러 주세요.';
+    pickPlace(hint, (next, placeUid) => rules().locusAskDone(next, uid, placeUid), ask.places);
+  }
   function openMoveAsk(seatId) {
     const ask = (table().moveAsk || []).find((item) => item.seat === seatId);
     const seat = table().seats[seatId];
@@ -1164,7 +1180,11 @@ MKH.table = (function () {
     /* 12-17 금기(하우스 · 공식)의 비용 ±도. */
     /* 12-17 03:31 따로 덱에서 펴 둔 카드(조 다이아몬드 직감 덱 — 비용 −2)는 seat.costCut 만큼 깎는다. */
     /* 12-19 고무적인 연설 · 찰스 로스 · 척 퍼거스: 다음 카드 비용 깎기(seat.nextCuts). */
-    const cut = (seat.costCut && seat.costCut.code === card.code ? seat.costCut.by : 0) + rules().nextCutFor(seat, card.code);
+    /* 12-19 명민한 거래 수완 · 아컴 동부 · 골동품 상점: 늘 깎는 비용(rules().standingCut). */
+    const cut =
+      (seat.costCut && seat.costCut.code === card.code ? seat.costCut.by : 0) +
+      rules().nextCutFor(seat, card.code) +
+      rules().standingCut(current, seat, card.code);
     const cost = Math.max(
       0,
       (Number(card.cost) || 0) + rules().customOf(seat, card.code).cost + ((MKH.data.tabooOf(card.code) || {}).cost || 0) - cut,
@@ -1182,15 +1202,23 @@ MKH.table = (function () {
       stats: card.cost == null ? [] : [['비용', cost]],
       body: view().upgradesHtml(seat, card.code) + view().tabooNote(card.code),
       note: cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : '',
-      primary: handActButtons(card, cost).concat([
-        ['handPlay', cost ? '내기 — 자원 ' + cost : '내기', { primary: !MKH.auto.acts(card.code).length, by: String(cost) }],
-      ]),
+      primary: handActButtons(card, cost).concat(
+        [['handPlay', cost ? '내기 — 자원 ' + cost : '내기', { primary: !MKH.auto.acts(card.code).length, by: String(cost) }]],
+        playForButtons(current, seat, card.code, cost),
+      ),
       secondary: commit.concat(assist, cost ? free : [], beneathOffer(seat), [
         ['handDiscard', '버리기'],
         ['handToDeck', '덱 위로', { id: 'top' }],
         ['handToDeck', '덱 밑으로', { id: 'bottom' }],
       ]),
     });
+  }
+
+  /* 12-19 명민한 거래 수완: 같은 장소의 다른 조사자 영역에 내는 단추(비용은 내가 낸다). */
+  function playForButtons(current, seat, code, cost) {
+    return rules()
+      .othersToPlayFor(current, seat, code)
+      .map((other) => ['handPlayFor', other.name + '의 영역에 내기', { id: other.id, by: String(cost) }]);
   }
 
   /* 12-19 어맨다 샤프: 손 카드를 밑에 놓는 단추(조사 단계 시작에 고르라고 할 때는 앞에 — seat.beneathAsk). */
@@ -1240,9 +1268,25 @@ MKH.table = (function () {
   function searchOnPlay(code, target = '') {
     const effects = MKH.auto.onPlay(code);
     const search = effects.find((effect) => effect.op === 'searchDeck');
-    if (search) {
-      openSearch(code, search.count, searchSeatOf(effects, target));
+    if (!search) {
+      return;
     }
+    const seats = searchTurns(code, searchSeatOf(effects, target));
+    ui.searchQueue = seats.slice(1).map((seatId) => ({ code, count: search.count, seatId }));
+    openSearch(code, search.count, seats[0]);
+  }
+
+  /* 12-19 정신분석(3레벨) 「같은 장소의 조사자마다 한 번에 한 명씩」: 구문 「덱 검색 차례: 같은 장소 모두」면 내 장소의 조사자들이 차례로(나부터). */
+  function searchTurns(code, first) {
+    const current = table();
+    const me = current.seats[first];
+    if (!MKH.auto.searchRule(code, 'searchEach') || !me || !me.at) {
+      return [first];
+    }
+    const others = rules()
+      .seatList(current)
+      .filter((seat) => seat.id !== first && seat.at === me.at && !seat.defeated);
+    return [first].concat(others.map((seat) => seat.id));
   }
 
   function openAttachTargets(action, code, items) {
@@ -1614,13 +1658,14 @@ MKH.table = (function () {
   function openSearch(code, count, seatId = shownSeat(table()).id) {
     const seat = table().seats[seatId];
     ui.searchSeat = seatId;
+    ui.searchCode = code;
     const shown = count ? Math.min(count, seat.deck.length) : seat.deck.length;
     openDialog('pile', {
       title: '「' + cardOf(code).name + '」 — ' + seat.name + '의 덱 ' + (count ? '맨 위 ' + shown + '장' : '전체') + '에서 찾기',
       codes: seat.deck.slice(0, shown),
       takes: [['searchTake', '뽑고 덱 섞기']],
       note: '카드 글의 조건에 맞는 카드를 골라 주세요. 고르면 손으로 오고 덱을 섞어요.',
-      foot: '<button class="ghost" data-do="searchNone">못 찾았어요 — 덱만 섞기</button>',
+      foot: searchFootHtml(code),
       big: shown <= BIG_SEARCH,
     });
   }
@@ -1741,15 +1786,39 @@ MKH.table = (function () {
     change((next) => rules().takeEncounter(next, actor(next), entry.pile, entry.index, where, from !== 'discard'));
   }
 
+  /* 12-19 정신분석(0레벨) 「뽑거나, 공포 2 치유하고 그대로 덱 위로」: 구문 「덱 검색 대신: 공포 -n」이면 고르지 않는 단추가 하나 더. */
+  function searchFootHtml(code) {
+    const instead = MKH.auto.searchRule(code, 'searchInstead');
+    return (
+      '<button class="ghost" data-do="searchNone">못 찾았어요 — 덱만 섞기</button>' +
+      (instead ? `<button class="ghost" data-do="searchInstead">뽑지 않고 공포 ${instead.count} 치유 — 덱 위 그대로</button>` : '')
+    );
+  }
   function finishSearch(index) {
+    const after = MKH.auto.searchRule(ui.searchCode, 'searchAfter');
     change((next) => {
       const seat = next.seats[ui.searchSeat] || shownSeat(next);
       if (index >= 0) {
         rules().takeFromPile(next, seat, 'deck', index);
       }
       rules().shuffleDeck(next, seat);
+      if (after) {
+        rules().searchHeal(next, seat, after.count);
+      }
     });
+    nextSearchTurn();
+  }
+  function searchInstead() {
+    const instead = MKH.auto.searchRule(ui.searchCode, 'searchInstead');
+    change((next) => rules().searchHeal(next, next.seats[ui.searchSeat] || shownSeat(next), instead ? instead.count : 0));
+    nextSearchTurn();
+  }
+  function nextSearchTurn() {
     dialogs().close();
+    const turn = (ui.searchQueue || []).shift();
+    if (turn && table().seats[turn.seatId]) {
+      openSearch(turn.code, turn.count, turn.seatId);
+    }
   }
 
   /* 12-09 23:00 망령 「무기/주문 공격」: 카드의 행동 능력(구문 「행동 …」) — 대상이 여럿이면 고르고, 하나면 바로 판정을 연다. */
@@ -1953,7 +2022,7 @@ MKH.table = (function () {
     const deck = table()[deckName];
     ui.jumpDeck = deckName;
     choose(
-      (deckName === 'agenda' ? '주요사건' : '주요목적') + ' — 어느 장으로 바로 갈까요?',
+      (rules().isAgendaDeck(deckName) ? '주요사건' : '주요목적') + ' — 어느 장으로 바로 갈까요?',
       'threadJump',
       deck.codes.map((code, at) => [String(at), at + 1 + '. ' + cardOf(code).name + (at === deck.at ? ' (지금)' : '')]),
       '「agenda 2a 로 곧바로(1b 처리 없이)」 같은 글이나 잘못 넘긴 것을 고칠 때 — 뒷면 일 · 파멸 넘김은 하지 않아요.',
@@ -2129,7 +2198,7 @@ MKH.table = (function () {
     if (!shown) {
       return;
     }
-    const agenda = shown.deck === 'agenda';
+    const agenda = rules().isAgendaDeck(shown.deck);
     const deck = current[shown.deck];
     const now = deck.done ? '' : deck.codes[deck.at];
     const card = cardOf(shown.code);
@@ -3195,7 +3264,8 @@ MKH.table = (function () {
       });
       offerFlip();
     },
-    agendaDoom: (data) => change((next) => doomChange(next, next.agenda, data.by)),
+    agendaDoom: (data) => change((next) => doomChange(next, next[data.id || 'agenda'], data.by, data.id || 'agenda')),
+    trackWards: (data) => change((next) => rules().changeWards(next, data.id, Number(data.by))),
     nextPhase: () => change(nextPhase),
     askOpen: (data) => openAsk(data.id),
     attachOpen: (data) => openAttachPick(data.id),
@@ -3576,6 +3646,7 @@ MKH.table = (function () {
     endTurn: () => changeSeat((seat, next) => endTurnLine(next, seat)),
     spawnOpen: (data) => openSpawnPick(data.id),
     moveAskOpen: (data) => openMoveAsk(data.id),
+    locusAskOpen: (data) => openLocusAsk(data.id),
     attachedTest: (data) => {
       const place = rules().placeOf(table(), ui.focus.uid);
       const item = place && (place.attach || [])[ui.focus.attached];
@@ -3628,6 +3699,7 @@ MKH.table = (function () {
     handCard: (data) => pressHandCard(Number(data.id)),
     handCommit: () => change((next) => rules().toggleCommit(next, ui.focus.index)),
     handPlay: (data) => playOrAttach(Number(data.by)),
+    handPlayFor: (data) => changeSeat((mine, next) => rules().playForOther(next, mine, ui.focus.index, Number(data.by), data.id)),
     handPlayTarget: (data) => {
       const { index, pay } = ui.pendingPlay;
       const code = shownSeat(table()).hand[index];
@@ -3674,6 +3746,7 @@ MKH.table = (function () {
     encFindFor: (data) => openEncounterSearch('both', data.id),
     encFindAside: (data) => takeEncounterCard(Number(data.id), 'aside'),
     searchNone: () => finishSearch(-1),
+    searchInstead,
     soakOpen: () => openSoak(shownSeat(table()).id),
     soakMove: (data) => {
       const [uid, kind] = data.id.split(':');
