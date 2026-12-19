@@ -606,7 +606,7 @@ MKH.tableview = (function () {
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + spawnAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + spawnAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:
@@ -622,6 +622,17 @@ MKH.tableview = (function () {
       return `<button data-do="spawnOpen" data-id="${escape(ask.uid)}">「${escape(cardOf(enemy.code).name)}」 출현 장소 고르기 (${escape(ask.how)})</button>`;
     });
     return `<p class="startask"><b>출현할 곳을 골라 주세요.</b> ${buttons.join('')}</p>`;
+  }
+
+  /* 12-19 결정(폭로 · 강제의 「결정해야 합니다」 · 손 · 자산에서 고르기 · 무리 적의 「피해나 공포 하나만」): 판 위 띠 — 누르면 고르는 창(table.js openDecide). */
+  function decideAskHtml(table) {
+    const buttons = (table.decides || [])
+      .filter((entry) => table.seats[entry.seat])
+      .map(
+        (entry) =>
+          `<button data-do="decideOpen" data-id="${escape(entry.id)}">${escape(table.seats[entry.seat].name)} — 「${escape(cardOf(entry.code).name)}」 ${entry.pick ? '고르기' : '결정'}${entry.left > 1 ? ' (' + entry.left + ')' : ''}</button>`,
+      );
+    return buttons.length ? `<p class="startask"><b>골라 주세요.</b> ${buttons.join('')}</p>` : '';
   }
 
   /* 12-17 02:39 라운드 시작에 고를 것(실험적 가설의 준거 — 구문 「고르기 창 …」)이 남아 있으면 판 위 띠에(창을 닫아도 여기서 다시 연다). */
@@ -754,12 +765,16 @@ MKH.tableview = (function () {
       return '';
     }
     const left = rules().failChoiceLeft(table);
-    const buttons = rule.options
-      .map(
-        (option, at) =>
-          `<button data-do="failChoose" data-id="${at}"${left ? '' : ' disabled'}>${escape(option.manual ? '다른 선택지 — 손으로' : option.text)}</button>`,
-      )
-      .join('');
+    /* 12-19 지옥불: 단서가 n 개 이상이면 고르지 않고 「둘 다」 하나만. */
+    const all = rules().failChoiceAll(table);
+    const buttons = all
+      ? `<button data-do="failChoose" data-id="-1">단서 ${rule.allAt}개 이상 — 둘 다 받기</button>`
+      : rule.options
+          .map(
+            (option, at) =>
+              `<button data-do="failChoose" data-id="${at}"${left ? '' : ' disabled'}>${escape(option.manual ? '다른 선택지 — 손으로' : option.text)}</button>`,
+          )
+          .join('');
     return `<span class="hint">${escape(cardOf(pending.code).name)} — ${left ? '하나 고르기' + (rule.each ? ' (남은 ' + left + '번)' : '') : '다 골랐어요'}</span>${buttons}`;
   }
 
@@ -768,7 +783,7 @@ MKH.tableview = (function () {
     const test = table.test;
     const tokenRules = rules().tokenFailRules(table);
     const takes = (test.onFail || [])
-      .map((rule) => (rule.take === 'damage' ? '피해 ' : '공포 ') + (rule.short ? short : rule.count))
+      .map((rule) => (rule.take === 'damage' ? '피해 ' : '공포 ') + rules().failRuleCount(rule, short))
       .concat(tokenRules.filter((rule) => rule.take).map((rule) => (rule.take === 'damage' ? '피해 ' : '공포 ') + rule.count));
     const drops = tokenRules
       .filter((rule) => rule.dropClues)

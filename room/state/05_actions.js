@@ -153,7 +153,7 @@
     const seat = table.seats[test.seat];
     const short = shortfall(table);
     (test.onFail || []).forEach((rule) => {
-      const count = rule.short ? short : rule.count;
+      const count = failRuleCount(rule, short);
       seat[rule.take] += count;
       log(table, seat.name + ': 「' + nameOf(test.source) + '」 — 판정에 실패해 ' + TAKE_WORDS[rule.take] + ' ' + count + '.');
     });

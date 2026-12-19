@@ -729,6 +729,10 @@
       runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '공격할 때');
     }
     const strike = enemyStrike(table, enemy);
+    if (autoOn(table) && MKH.auto.strikeOne(enemy.code)) {
+      strikeOneAsk(table, enemy, seat, strike);
+      return;
+    }
     seat.damage += strike.damage;
     seat.horror += strike.horror;
     /* 12-17 09:34 「공격을 취소한다」 사건(포위 · 몸으로 막기 …)이 무르도록 가장 최근 공격을 적어 둔다. */
@@ -1155,6 +1159,10 @@
     autoOn,
     failChoiceLeft,
     chooseFail,
+    failChoiceAll,
+    failRuleCount,
+    decideChoices,
+    chooseDecide,
     cannotPay,
     flipLabels,
     chooseFlip,

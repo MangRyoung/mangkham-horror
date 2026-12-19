@@ -10,11 +10,12 @@
     }
   }
 
-  /* 적이 한 번 공격할 때의 피해 · 공포(인쇄 수치 + 변이마다 더하는 피해). */
+  /* 적이 한 번 공격할 때의 피해 · 공포(인쇄 수치 + 변이마다 더하는 피해 + 붙은 카드 · 보정). */
   function enemyStrike(table, enemy) {
     const card = MKH.data.card(enemy.code) || {};
     const fromMutations = (enemy.mutations || 0) * MKH.auto.perMutation(enemy.code, 'mutationDamage');
-    return { damage: (card.enemy_damage || 0) + fromMutations, horror: card.enemy_horror || 0 };
+    const bonus = enemyBonus(table, enemy);
+    return { damage: (card.enemy_damage || 0) + fromMutations + bonus.damage, horror: (card.enemy_horror || 0) + bonus.horror };
   }
 
   function itemEnemy(table, item) {
@@ -29,6 +30,15 @@
     }
   }
 
+  /* 후보 적 가운데 조사자에게서 가장 가까운 것들(같은 거리면 모두 — 부르는 쪽이 첫 적을 쓰고 알린다). */
+  function nearestEnemies(table, seat, pool) {
+    const here = seat && placeOf(table, seat.at);
+    const far = here ? distancesFrom(table, [here]) : new Map();
+    const reach = (enemy) => (far.has(enemy.at) ? far.get(enemy.at) : Infinity);
+    const best = Math.min(...pool.map(reach));
+    return pool.filter((enemy) => reach(enemy) === best);
+  }
+
   /* 「변이 +n 가장 가까운|모든 <영어 특성>」: 조사자에게서 가장 가까운(같은 거리가 여럿이면 첫 적에 넣고 알림) · 판의 모든 그 특성 적에. */
   function effectMutateTrait(table, seat, item, effect) {
     const pool = table.enemies.filter((enemy) => hasTraitCode(enemy.code, effect.trait));
@@ -40,11 +50,7 @@
       pool.forEach((enemy) => addMutations(table, enemy, effect.count));
       return;
     }
-    const here = seat && placeOf(table, seat.at);
-    const far = here ? distancesFrom(table, [here]) : new Map();
-    const reach = (enemy) => (far.has(enemy.at) ? far.get(enemy.at) : Infinity);
-    const best = Math.min(...pool.map(reach));
-    const near = pool.filter((enemy) => reach(enemy) === best);
+    const near = nearestEnemies(table, seat, pool);
     addMutations(table, near[0], effect.count);
     if (near.length > 1) {
       log(table, '알림 — 가장 가까운 ' + MKH.data.traitName(effect.trait) + ' 적이 여럿이에요. 다른 적이면 적 창의 변이 − + 로 옮겨 주세요.');

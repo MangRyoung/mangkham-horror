@@ -2457,6 +2457,35 @@ MKH.table = (function () {
     });
   }
 
+  /* 12-19 결정 창: 선택지마다 단추 — 할 수 없는 것은 흐리게(누르면 탁자가 까닭을 기록에). 고르는 것은 그 조사자다. */
+  function openDecide(id) {
+    const entry = (table().decides || []).find((one) => one.id === id);
+    if (!entry) {
+      return;
+    }
+    const seat = table().seats[entry.seat];
+    const pick = entry.pick;
+    const what = pick ? (pick.swarm ? MKH.data.traitName(pick.swarm) + ' 적 밑에 무리 카드로 놓을 카드' : '게임에서 뺄 카드') : '하나';
+    openDialog('sheet', {
+      title: cardOf(entry.code).name + (pick ? ' — 고르기' : ' — 결정'),
+      code: entry.code,
+      note: seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.',
+      primary: rules()
+        .decideChoices(table(), entry)
+        .map((choice) => ['decidePick', choice.text + (choice.ok ? '' : ' (할 수 없어요)'), { id: id + '|' + choice.ref, primary: choice.ok }]),
+      secondary: [['dialogClose', '나중에']],
+    });
+  }
+
+  function pickDecide(data) {
+    const cut = data.id.indexOf('|');
+    const id = data.id.slice(0, cut);
+    change((next) => rules().chooseDecide(next, id, data.id.slice(cut + 1)) && '');
+    if ((table().decides || []).some((one) => one.id === id)) {
+      openDecide(id);
+    }
+  }
+
   function offerGuide(current) {
     const stamp = String(current.opened || '');
     if (stamp && localStorage.getItem(GUIDE_SEEN_KEY) !== stamp) {
@@ -3327,6 +3356,8 @@ MKH.table = (function () {
     trackWards: (data) => change((next) => rules().changeWards(next, data.id, Number(data.by))),
     nextPhase: () => change(nextPhase),
     askOpen: (data) => openAsk(data.id),
+    decideOpen: (data) => openDecide(data.id),
+    decidePick: pickDecide,
     attachOpen: (data) => openAttachPick(data.id),
     sideTake: (data) => {
       let at = -1;

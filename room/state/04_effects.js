@@ -101,17 +101,37 @@
 
   function effectTest(table, seat, item, effect) {
     startTest(table, seat, effect.skill, '');
-    table.test.difficulty = effect.difficulty === null ? PLAIN_DIFFICULTY : effect.difficulty;
+    table.test.difficulty = (effect.difficulty === null ? PLAIN_DIFFICULTY : effect.difficulty) + (effect.perSwarm ? swarmInPlay(table) : 0);
     table.test.source = item.code;
     if (effect.difficulty === null) {
       log(table, '판정 난이도가 X 예요 — 카드를 보고 판정 띠의 난이도를 고쳐 주세요.');
     }
   }
 
+  /* 12-19 메뚜기 떼의 만찬: 「플레이 중인 무리 카드 1장마다 난이도 +1」 — 판의 적 밑에 깔린 무리 카드 수. */
+  function swarmInPlay(table) {
+    return table.enemies.reduce((sum, enemy) => sum + (enemy.swarm || []).length, 0);
+  }
+
   function effectOnFail(table, seat, item, effect) {
     if (table.test) {
-      table.test.onFail = (table.test.onFail || []).concat({ take: effect.take, count: effect.count || 0, short: effect.op === 'failShort' });
+      const rule = {
+        take: effect.take,
+        count: effect.count || 0,
+        short: effect.op === 'failShort',
+        bigAt: effect.bigAt || 0,
+        bigCount: effect.bigCount || 0,
+      };
+      table.test.onFail = (table.test.onFail || []).concat(rule);
     }
+  }
+
+  /* 실패해서 받는 수: 모자란 만큼 · 「(차이 n 이상 m)」이면 n 이상 차이로 실패했을 때 그 대신 m · 그 밖은 적힌 수. 판정 띠와 받기가 같이 쓴다. */
+  function failRuleCount(rule, short) {
+    if (rule.short) {
+      return short;
+    }
+    return rule.bigAt && short >= rule.bigAt ? rule.bigCount : rule.count;
   }
 
   /* ── 판정에 실패하면 고르기(구문 「실패하면 (모자란 만큼 )고르기: A | B」) ──
@@ -140,7 +160,28 @@
     );
   }
 
+  /* 12-19 지옥불: 「실패했고 단서가 n 개 이상이면 그 대신 둘 다」(구문 「실패하면 고르기 (단서 n 이상이면 모두): …」) — 그때는 「모두」 단추 하나(optionIndex -1). */
+  function failChoiceAll(table) {
+    const rule = failChoiceLeft(table) ? MKH.auto.failChoice(table.test.failChoice.code) : null;
+    return Boolean(rule && rule.allAt && table.seats[table.test.seat].clues >= rule.allAt);
+  }
+
+  function chooseFailAll(table) {
+    const seat = table.seats[table.test.seat];
+    const code = table.test.failChoice.code;
+    table.test.failChoice.left = 0;
+    log(table, seat.name + ': 「' + nameOf(code) + '」 — 단서가 많아 둘 다 받아요.');
+    MKH.auto.failChoice(code).options.forEach((option) => runEffects(table, seat, { code }, option.effects));
+    return true;
+  }
+
   function chooseFail(table, optionIndex) {
+    if (failChoiceAll(table) !== (optionIndex === -1)) {
+      return false;
+    }
+    if (optionIndex === -1) {
+      return chooseFailAll(table);
+    }
     const left = failChoiceLeft(table);
     const seat = left ? table.seats[table.test.seat] : null;
     const code = left ? table.test.failChoice.code : '';
@@ -1675,6 +1716,16 @@
     mutationCash: effectMutationCash,
     drawDiscardTrait: effectDrawDiscardTrait,
     committedToSwarm: effectCommittedToSwarm,
+    decide: effectDecide,
+    pick: effectPick,
+    handPurge: effectHandPurge,
+    deckPurge: effectDeckPurge,
+    directHitAll: effectDirectHitAll,
+    aroundClueDrop: effectAroundClueDrop,
+    selfAttack: effectSelfAttack,
+    attachNearestFaction: effectAttachNearestFaction,
+    huntDown: effectHuntDown,
+    findSpawnIf: effectFindSpawnIf,
     aroundClue: effectAroundClue,
     wardAdd: effectWardAdd,
     ravage: effectRavage,

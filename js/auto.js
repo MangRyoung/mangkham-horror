@@ -151,10 +151,10 @@ MKH.auto = (function () {
     /* 12-09 23:00 망령 「폭로 … 작업해보고」: 재앙의 폭로(「폭로: …」)가 쓰는 일들. 단추에도 같이 쓴다. */
     [/^파멸 ([+-]\d+)$/, 'doom', (found) => ({ by: Number(found[1]) }), ['주요사건 파멸', '파멸 +1']],
     [
-      /^판정 (의지|지식|힘|민첩) (\d+|X)$/,
+      /^판정 (의지|지식|힘|민첩) (\d+|X)( 무리마다 \+1)?$/,
       'test',
-      (found) => ({ skill: SKILL_KEYS[found[1]], difficulty: number(found[2]) }),
-      ['판정 시작(난이도)', '판정 의지 3'],
+      (found) => ({ skill: SKILL_KEYS[found[1]], difficulty: number(found[2]), perSwarm: Boolean(found[3]) }),
+      ['판정 시작(난이도 — 「무리마다 +1」 = 판의 무리 카드마다 +1)', '판정 의지 3'],
     ],
     [
       /^실패하면 모자란 만큼 (피해|공포)$/,
@@ -163,17 +163,17 @@ MKH.auto = (function () {
       ['판정에 실패하면 모자란 만큼', '실패하면 모자란 만큼 공포'],
     ],
     [
-      /^실패하면 (피해|공포) \+(\d+)$/,
+      /^실패하면 (피해|공포) \+(\d+)(?: \(차이 (\d+) 이상 (\d+)\))?$/,
       'failTake',
-      (found) => ({ take: TAKE_KEYS[found[1]], count: Number(found[2]) }),
-      ['판정에 실패하면 받기', '실패하면 피해 +1'],
+      (found) => ({ take: TAKE_KEYS[found[1]], count: Number(found[2]), bigAt: Number(found[3] || 0), bigCount: Number(found[4] || 0) }),
+      ['판정에 실패하면 받기(n 이상 차이로 실패하면 그 대신 m)', '실패하면 공포 +2 (차이 4 이상 3)'],
     ],
     /* 12-14 망령 「할 수 있는거 전부 다 해」(판정 뒤에 고르는 폭로): 「실패하면, A 또는 B 를 고른다」 · 「실패한 만큼, A 또는 B 를 고른다」 —
        선택지는 ` | ` 로, 한 선택지 안의 일은 ` 그리고 ` 로 잇는다. 판정 띠에 선택지 단추가 뜨고(모자란 만큼이면 그 수만큼 누른다) 탁자가 대신 고르지 않는다. */
     [
-      /^실패하면 (모자란 만큼 )?고르기: (.+)$/,
+      /^실패하면 (모자란 만큼 )?고르기(?: \(단서 (\d+) 이상이면 모두\))?: (.+)$/,
       'failChoose',
-      (found) => ({ each: Boolean(found[1]), options: found[2].split(' | ').map((text) => failOption(text)) }),
+      (found) => ({ each: Boolean(found[1]), allAt: Number(found[2] || 0), options: found[3].split(' | ').map((text) => failOption(text)) }),
       ['판정에 실패하면 하나 고르기', '실패하면 모자란 만큼 고르기: 행동 -1 | 공포 +1'],
     ],
     /* 12-14 「품이 드는거 전부 다 해」: 선택지에 자주 나오는 일 둘 — 손에서 무작위로 버리기(무작위는 규칙이 시키는 것이라 탁자가 고른다) · 실패한 만큼 받기. */
@@ -378,6 +378,67 @@ MKH.auto = (function () {
       'committedToSwarm',
       (found) => ({ all: found[1] === '모두', trait: found[2] }),
       ['판정에 올린 카드를 그 특성 적 밑 무리 카드로', '올린 카드 하나 특성 적 Insect 밑 무리로'],
+    ],
+    /* 12-19 13:10 망령 「그 외에도 손으로 남은거 검토」(외부 신들의 전쟁 조우 카드): 「결정해야 합니다(하나를 선택합니다)」 — 폭로 · 강제 어디서 나와도
+       판 위 띠의 「결정」으로 고른다(room/state 077_decide.js). 같은 장소 조사자마다 · 조사자마다면 사람마다 하나씩. 할 수 없는 선택지는 흐리게. */
+    [
+      /^결정(?: (같은 장소 조사자마다|조사자마다))?: (.+)$/,
+      'decide',
+      (found) => ({ scope: found[1] || '', options: found[2].split(' | ').map((text) => failOption(text)) }),
+      ['하나 고르기(판 위 띠 「결정」)', '결정: 세력 파멸 +1 | 단서 놓기 1 | 공포 +2'],
+    ],
+    [
+      /^(?:(같은 장소 조사자마다|조사자마다) )?(?:손 (\d+)장|자산(?: 특성 (\S+))?) 골라 (게임에서 빼기|특성 적 (.+) 밑 무리로)$/,
+      'pick',
+      (found) => ({
+        scope: found[1] || '',
+        from: found[2] ? 'hand' : 'asset',
+        count: Number(found[2] || 1),
+        trait: found[3] || '',
+        swarm: found[5] || '',
+      }),
+      ['손 · 자산에서 골라 게임에서 빼기 · 그 특성 적 밑 무리 카드로', '손 3장 골라 게임에서 빼기'],
+    ],
+    [/^손 모두 게임에서 빼기$/, 'handPurge', () => ({}), ['손의 카드를 모두 게임에서 빼기', '손 모두 게임에서 빼기']],
+    [
+      /^덱 위 (\d+)장 게임에서 빼기 \(약점 섞기\)$/,
+      'deckPurge',
+      (found) => ({ count: Number(found[1]) }),
+      ['덱 위 n장을 게임에서 빼고, 그중 약점은 덱에 섞기', '덱 위 6장 게임에서 빼기 (약점 섞기)'],
+    ],
+    [
+      /^직접 피해 (\d+) 나와 자산 모두$/,
+      'directHitAll',
+      (found) => ({ count: Number(found[1]) }),
+      ['나와 내 자산(체력이 있는) 모두에 직접 피해', '직접 피해 1 나와 자산 모두'],
+    ],
+    [
+      /^둘레 단서 -(\d+) (\S+)$/,
+      'aroundClueDrop',
+      (found) => ({ count: Number(found[1]), code: found[2] }),
+      ['그 장소 둘레의 단서 덜기', '둘레 단서 -2 86024'],
+    ],
+    [/^이 적의 공격$/, 'selfAttack', () => ({}), ['이 카드(적)가 나를 공격', '이 적의 공격']],
+    [
+      /^가장 가까운 세력 적에 붙이기 (\S+)(?: 변이체면 변이 \+(\d+))?$/,
+      'attachNearestFaction',
+      (found) => ({ name: found[1], mutate: Number(found[2] || 0) }),
+      ['이 카드를 가장 가까운 그 세력 적에 붙이기(없으면 급증)', '가장 가까운 세력 적에 붙이기 초록 변이체면 변이 +1'],
+    ],
+    [
+      /^전투 가장 높은 특성 적 (.+) 변이 \+(\d+) 뒤 내게 와서 공격$/,
+      'huntDown',
+      (found) => ({ trait: found[1], mutate: Number(found[2]) }),
+      [
+        '전투값이 가장 높은 그 특성 적이 변이를 받고 준비 · 내 장소로 와서 교전 · 공격(없으면 급증)',
+        '전투 가장 높은 특성 적 Mutated 변이 +1 뒤 내게 와서 공격',
+      ],
+    ],
+    [
+      /^특성 적 없으면 찾아 출현 (\S+) (\S+)$/,
+      'findSpawnIf',
+      (found) => ({ trait: found[1], code: found[2] }),
+      ['그 특성 적이 판에 없으면 조우 덱 · 버린 더미에서 그 카드를 찾아 출현(덱은 섞음)', '특성 적 없으면 찾아 출현 Insect 86049'],
     ],
     [/^결계 \+(\d+) (\S+)$/, 'wardAdd', (found) => ({ by: Number(found[1]), name: found[2] }), ['그 세력 주요사건에 결계', '결계 +1 파랑']],
     [
@@ -693,9 +754,9 @@ MKH.auto = (function () {
     /* 12-17 05:16 팀원 제보 「지하 세계의 포식자 주요 사건 2a 『모든 적은 +1 전투와 +1 회피를 얻습니다』 반영이 안 됩니다」:
        판에 있는 동안 적에게 늘 붙는 수치. 「여기」면 이 장소(부착 카드는 부착된 장소)의 적만, 아니면 모든 적 — 주요사건 · 주요목적은 지금 장일 때만(room/state.js enemyBonus). */
     [
-      /^적 보정( 여기)?(?: 특성 (\S+))?: (.+)$/,
+      /^적 보정( 여기| 붙은)?(?: 특성 (\S+))?: (.+)$/,
       'enemyMod',
-      (found) => Object.assign({ here: Boolean(found[1]), trait: found[2] || '' }, enemyModParts(found[3])),
+      (found) => Object.assign({ here: found[1] === ' 여기', host: found[1] === ' 붙은', trait: found[2] || '' }, enemyModParts(found[3])),
       ['적에게 늘 붙는 수치', '적 보정: 전투 +1; 회피 +1'],
     ],
     /* 12-17 07:59: 먹잇감 — 같은 장소에 조사자가 여럿일 때 교전할 사람(room/state.js preyPick). */
@@ -816,7 +877,7 @@ MKH.auto = (function () {
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
        때는 차례 끝(그 카드를 가진 조사자) · 라운드 끝(정비 단계를 마칠 때) · 조사 성공 뒤(부착된 장소를 조사에 성공했을 때). */
     [
-      /^강제 (차례 끝 여기|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|마지막 단서|들어올 때|교전하면|조사 시작|조사 끝|적 시작|적 끝|공격할 때): (.+)$/,
+      /^강제 (차례 끝 여기|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|마지막 단서|들어올 때|교전하면|조사 시작|조사 끝|적 시작|적 끝|공격할 때|출현 뒤): (.+)$/,
       'forced',
       (found) => ({ when: found[1], effects: parseEffects(found[2]) }),
       ['강제 효과(차례 끝 · 라운드 끝 · 부착된 장소 조사 성공 뒤)', '강제 차례 끝: 판정 의지 3; 성공하면 이 카드 버리기'],
@@ -1011,6 +1072,9 @@ MKH.auto = (function () {
     [/^출현 열쇠: (\d+)$/, 'spawnKey', (found) => ({ count: Number(found[1]) }), ['나타날 때 이 적 위에 열쇠', '출현 열쇠: 1']],
     /* 12-19 망령 「계속 해」: 외부 신들의 전쟁 — 적 · 재앙의 세력(전쟁 키워드 적은 다른 세력 적 쪽으로 움직이고 공격한다), 인쇄되지 않은 파멸 한도(「그룹마다 6」),
        마지막 주요사건이 그 세력 적에게서 냉담 · 전쟁을 빼고 사냥꾼을 준다. */
+    /* 12-19 벗어날 수 없는 아가리 「그 세력 조우 카드로 결정할 때 둘을 고른다」 · 웅웅대는 무리 · 트라일로고그 「피해와 공포 중 하나만 — 받는 사람이 고른다」(12-19 망령). */
+    [/^결정 둘: (\S+)$/, 'decideTwice', (found) => ({ name: found[1] }), ['판에 있는 동안 그 세력 카드의 「결정」은 둘을 고름', '결정 둘: 파랑']],
+    [/^공격 하나만: 피해 또는 공포$/, 'strikeOne', () => ({}), ['공격이 피해 · 공포 중 하나만(받는 사람이 고름)', '공격 하나만: 피해 또는 공포']],
     [/^변이 더: (\d+)$/, 'mutationExtra', (found) => ({ by: Number(found[1]) }), ['변이를 놓을 때마다 n 더(판에 있는 동안)', '변이 더: 1']],
     [/^체력 변이마다: \+(\d+)$/, 'mutationHealth', (found) => ({ by: Number(found[1]) }), ['변이마다 체력 +n', '체력 변이마다: +1']],
     [/^피해 변이마다: \+(\d+)$/, 'mutationDamage', (found) => ({ by: Number(found[1]) }), ['변이마다 공격 피해 +n', '피해 변이마다: +1']],
@@ -1566,6 +1630,8 @@ MKH.auto = (function () {
     'beneath',
     'spawnKey',
     'faction',
+    'decideTwice',
+    'strikeOne',
     'mutationExtra',
     'mutationHealth',
     'mutationDamage',
@@ -1667,6 +1733,8 @@ MKH.auto = (function () {
     beneath: '밑 카드',
     spawnKey: '나타날 때 열쇠',
     faction: '세력',
+    decideTwice: '결정 둘',
+    strikeOne: '공격 하나만',
     mutationExtra: '변이 더',
     mutationHealth: '변이마다 체력',
     mutationDamage: '변이마다 피해',
@@ -2136,18 +2204,18 @@ MKH.auto = (function () {
 
   /* 장소에 부착된 동안 그 장소에 더하는 장막값(구문 「부착된 장소 장막값: +N」). */
   /* 「전투 +1; 회피 +1; 체력 +1」 → { fight, evade, health }. 못 읽는 조각이 있으면 빈 것(줄 전체를 모르는 구문으로). */
-  const ENEMY_MOD_KEYS = { 전투: 'fight', 회피: 'evade', 체력: 'health' };
+  const ENEMY_MOD_KEYS = { 전투: 'fight', 회피: 'evade', 체력: 'health', 피해: 'damage', 공포: 'horror' };
 
   function enemyModParts(text) {
-    const parts = { fight: 0, evade: 0, health: 0 };
+    const parts = { fight: 0, evade: 0, health: 0, damage: 0, horror: 0 };
     const read = text.split('; ').every((part) => {
-      const found = /^(전투|회피|체력) ([+-]\d+)$/.exec(part);
+      const found = /^(전투|회피|체력|피해|공포) ([+-]\d+)$/.exec(part);
       if (found) {
         parts[ENEMY_MOD_KEYS[found[1]]] += Number(found[2]);
       }
       return Boolean(found);
     });
-    return read ? parts : { fight: 0, evade: 0, health: 0, bad: true };
+    return read ? parts : { fight: 0, evade: 0, health: 0, damage: 0, horror: 0, bad: true };
   }
 
   function prey(code) {
@@ -2239,6 +2307,15 @@ MKH.auto = (function () {
   /* 변이 줄(「변이 더」 · 「체력 변이마다」 · 「피해 변이마다」)의 합. 없으면 0. */
   function perMutation(code, kind) {
     return effects('cards', code, kind).reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* 판에 있는 동안 「결정」을 둘 고르게 하는 세력들(구문 「결정 둘: 파랑」). */
+  function decideTwice(code) {
+    return effects('cards', code, 'decideTwice').map((line) => line.name);
+  }
+
+  function strikeOne(code) {
+    return effects('cards', code, 'strikeOne').length > 0;
   }
 
   function mutationExtra(code) {
@@ -2537,6 +2614,8 @@ MKH.auto = (function () {
     tokenFails,
     tokenDos,
     perMutation,
+    decideTwice,
+    strikeOne,
     mutationExtra,
     finds,
     findLabel,

@@ -127,6 +127,7 @@
       addSwarm(after, enemy);
       conceal(after, enemy, after.seats[enemy.engaged] || drawer);
       spawnKeys(after, enemy);
+      runForced(after, after.seats[enemy.engaged] || drawer, { code: enemy.code, uid: enemy.uid }, '출현 뒤');
     });
     fresh.forEach((enemy) => {
       const clues = MKH.auto.spawnClues(enemy.code, Math.max(1, after.order.length));
@@ -1004,16 +1005,17 @@
 
   /* 12-17 05:16 팀원 제보(지하 세계의 포식자 주요사건 2a 「모든 적은 +1 전투와 +1 회피」): 판의 카드가 적에게 늘 붙여 주는 수치(구문 「적 보정( 여기): …」).
      주요사건 · 주요목적은 지금 장(뒤집지 않은 것), 장소는 공개한 것(「여기」 = 그 장소의 적), 장소에 부착된 카드는 부착된 장소의 적, 위협 영역 카드는 모든 적. */
+  /* 12-19 포식자의 부름: 이 적에 붙은 카드의 「적 보정 붙은: …」은 이 적에만(피해 · 공포도 — enemyStrike). 붙은 줄은 다른 자리에서는 안 센다. */
   function enemyBonus(table, enemy) {
-    const sum = { fight: 0, evade: 0, health: 0 };
-    const add = (code, at) =>
+    const sum = { fight: 0, evade: 0, health: 0, damage: 0, horror: 0 };
+    const add = (code, at, host = false) =>
       MKH.auto.enemyMods(code).forEach((mod) => {
-        if ((!mod.here || at === enemy.at) && (!mod.trait || hasTraitCode(enemy.code, mod.trait))) {
-          sum.fight += mod.fight;
-          sum.evade += mod.evade;
-          sum.health += mod.health;
+        const fits = mod.host ? host : !host && (!mod.here || at === enemy.at) && (!mod.trait || hasTraitCode(enemy.code, mod.trait));
+        if (fits) {
+          Object.keys(sum).forEach((key) => (sum[key] += mod[key] || 0));
         }
       });
+    (enemy.attached || []).forEach((card) => add(card.code, enemy.at, true));
     ['agenda', 'act'].forEach((name) => {
       const deck = table[name];
       if (deck && deck.codes && !deck.done) {
