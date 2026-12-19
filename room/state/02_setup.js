@@ -608,11 +608,30 @@
       log(table, '알림 — 따로 둔 카드 · 더미에 장소 「' + nameOf(step.codes[0]) + '」이(가) 없어요. 뒷면 글대로 손으로 놓아 주세요.');
       return;
     }
+    /* 12-19 19:26 망령 「의식 장소는 … 가운데 장소랑 연결된 건데, 위쪽 아컴 숲이랑 일자로 연결된 것처럼 헷갈리게 배치해요」:
+       이어진 장소의 위아래 · 옆이 다 차 있으면 이어지지 않은 다른 장소 옆(일자로 늘어선 것처럼 보인다)이 아니라 이어진 장소의 대각선 칸에 놓는다. */
     const roomy = (place) => cellsNear(table, place).length > 0;
-    const near = table.places.find((place) => linkedPlaces(place.code, code) && roomy(place)) || table.places.find(roomy);
-    const [row, col] = near ? cellsNear(table, near)[0] : [0, Math.max(-1, ...table.places.map((place) => place.col)) + 1];
+    const linked = table.places.filter((place) => linkedPlaces(place.code, code));
+    const beside = linked.find(roomy);
+    const corner = beside ? null : linked.find((place) => cornersNear(table, place).length);
+    const near = beside || corner || table.places.find(roomy);
+    const cells = corner ? cornersNear(table, corner) : near ? cellsNear(table, near) : [];
+    const [row, col] = cells[0] || [0, Math.max(-1, ...table.places.map((place) => place.col)) + 1];
     table.places.push(newPlace(table, code, row, col));
-    log(table, '장소 「' + nameOf(code) + '」을(를) ' + (near ? '「' + nameOf(near.code) + '」 옆에' : '판에') + ' 놓았어요.');
+    log(table, '장소 「' + nameOf(code) + '」을(를) ' + (near ? '「' + nameOf(near.code) + '」 ' + (corner ? '대각선 옆에' : '옆에') : '판에') + ' 놓았어요.');
+  }
+
+  /* 대각선의 빈 칸(위쪽 먼저, 판 바깥쪽 먼저). */
+  function cornersNear(table, place) {
+    const taken = new Set(table.places.map((item) => item.row + ',' + item.col));
+    const middle = table.places.reduce((sum, item) => sum + item.col, 0) / table.places.length;
+    const outward = place.col < middle ? -1 : 1;
+    return [
+      [place.row - 1, place.col + outward],
+      [place.row - 1, place.col - outward],
+      [place.row + 1, place.col + outward],
+      [place.row + 1, place.col - outward],
+    ].filter(([row, col]) => !taken.has(row + ',' + col));
   }
 
   /* 더미에 더하기: 따로 둔 카드에서 꺼내 그 더미에(「도망친 추종자」처럼 준비 질문의 답으로 모아 두는 더미). */
