@@ -730,6 +730,7 @@ MKH.auto = (function () {
       (found) => ({ count: Number(found[1]), per: Boolean(found[2]) }),
       ['단서가 그만큼 있을 때만', '필요 단서 2'],
     ],
+    [/^필요 내 장소 단서 없음$/, 'needPlaceClear', () => ({}), ['내 장소에 단서가 없을 때만', '필요 내 장소 단서 없음']],
     [/^필요 손 (\d+)$/, 'needHand', (found) => ({ count: Number(found[1]) }), ['손 카드가 그만큼 있을 때만', '필요 손 4']],
     [/^단서 -(\d+)인원$/, 'cluesPer', (found) => ({ count: Number(found[1]) }), ['조사자당 단서 내기', '단서 -1인원']],
     /* 「실패하면 피해 +1」 · 「실패하면 고르기 …」처럼 꼴이 정해진 줄이 먼저 읽힌다. 그 밖의 일(「이 적의 공격」 …)은 판정에 실패하면 탁자가 한다(endTest → failDoEffects). */

@@ -2024,6 +2024,12 @@ PARLEY_COSTS = (
     (re.compile(r'^Discard (\d+) cards? at random from your hand$'),
      lambda found: (['필요 손 ' + found.group(1), '손 무작위 버리기 ' + found.group(1)], '손 무작위 ' + found.group(1) + '장')),
     (re.compile(r'^Discard the top (\d+) cards? of your deck$'), lambda found: (['덱 버리기 ' + found.group(1)], '덱 위 ' + found.group(1) + '장 버리기')),
+    # 12-19 「계속」(교섭 알림): 장소에 단서가 없을 때 · 이 카드 소진 · 자산 하나 버리기.
+    (re.compile(r'^If there are no clues on (?:the )?(?:THIS|this location|your location)$'), lambda found: (['필요 내 장소 단서 없음'], '단서 없을 때')),
+    (re.compile(r'^If there are no clues on (?:the )?THIS, take (\d+) (damage|horror)$'),
+     lambda found: (['필요 내 장소 단서 없음', TAKE_WORDS[found.group(2)] + ' +' + found.group(1)], '단서 없을 때 · ' + TAKE_WORDS[found.group(2)] + ' ' + found.group(1))),
+    (re.compile(r'^Exhaust THIS$'), lambda found: (['필요 준비됨', '소진'], '소진')),
+    (re.compile(r'^Discard an asset you control(?: from play)?$'), lambda found: (['자산 골라 버리기'], '자산 1장 버리기')),
 )
 PARLEY_TEST = re.compile(
     r'^(?:[Yy]ou may )?[Tt]est (?:either )?\[(\w+)\] ?(?:\((\d+|X)\) )?(?:or \[(\w+)\] ?)?\((\d+|X)\)(?: to [^.]+| \(X is [^)]*\))?\.$'

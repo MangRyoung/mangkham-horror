@@ -4251,6 +4251,7 @@ MKH.tablestate = (function () {
     needMyTest: '내가 판정 중일 때만 써요',
     needClues: '단서가 모자라요',
     needHand: '손 카드가 모자라요',
+    needPlaceClear: '이 장소에 단서가 남아 있을 때는 못 써요',
     needUpgrade: '시트에서 그 향상을 열어야 써요',
   };
 
@@ -4276,6 +4277,7 @@ MKH.tablestate = (function () {
     needMyTest: (table, card, effect, seat) => Boolean(table.test && table.test.seat === seat.id),
     needClues: (table, card, effect, seat) => seat.clues >= effect.count * perInvestigators(table, effect),
     needHand: (table, card, effect, seat) => seat.hand.length >= effect.count,
+    needPlaceClear: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && !placeOf(table, seat.at).clues,
     needTest: (table, card, effect, seat) =>
       Boolean(
         table.test && table.test.seat === seat.id && table.test.skill === effect.skill && (!effect.kinds || effect.kinds.includes(table.test.kind)),
