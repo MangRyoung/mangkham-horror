@@ -1594,7 +1594,7 @@ def enemy_mod_lines(card, text):
 # 12-17 07:59 「더 자동화 할거 없나 검토」: 장소의 「[action]: Test [skill] (N). …」(35장) — 장소 창에 그 판정을 여는 단추(행동 1). 판정 뒤의 일은 카드 글대로.
 # 12-19 망령 「장소에 다는 단추 … 비슷한 것들 좀 있지 않나?」: 장소의 [action] · [fast] 능력 가운데 비용과 하는 일이 꼴이 정해진 것을 장소 창의 단추로
 # (그 장소에 선 내 조사자만 — room/table.js placeButtonOffer). 「(모두 합쳐) 라운드에 한 번」은 탁자 하나에 센다(state pressButton). 못 읽는 문장이 하나라도 있으면 만들지 않는다.
-PLACE_ABILITY = re.compile(r'^((?:\[action\])+|\[fast\]):? ?(.*?): (.+?)(?: \((?:Group limit|Limit) once per (round|turn|game)\.?\))?$')
+PLACE_ABILITY = re.compile(r'^((?:\[action\])+|\[fast\]):? ?(.*?): (.+?)(?: \((Group limit|Limit) once per (round|turn|game)\.?\))?$')
 PLACE_COSTS = (
     (re.compile(r'^$'), lambda found: ([], '')),
     (re.compile(r'^(?:During your turn, )?[Ss]pend (\d) resources?$'), lambda found: (['필요 자원 ' + found.group(1), '자원 -' + found.group(1)], '자원 ' + found.group(1))),
@@ -1622,26 +1622,36 @@ def place_button_lines(card, text):
         found = PLACE_ABILITY.match(re.sub(r'<[^>]+>', '', line).strip())
         if not found:
             continue
-        actions, cost, does, limit = found.groups()
+        actions, cost, does, group, limit = found.groups()
         paid = next((build(hit) for pattern, build in PLACE_COSTS for hit in [pattern.match(cost)] if hit), None)
         made = read_sentences(sentences(PARENS.sub('', does)), PLACE_DOES)
         if paid is None or not made:
             continue
         spend = actions.count('[action]')
         name = ' · '.join(next(word + effect[len(head):] for head, word in PLACE_DOES_WORDS if effect.startswith(head)) for effect in made)
-        notes = ([paid[1]] if paid[1] else []) + (['행동 ' + str(spend)] if spend else []) + (['게임 1회'] if limit == 'game' else [])
-        label = name + (' (' + ' · '.join(notes) + ')' if notes else '') + (' (라운드 1회)' if limit in ('round', 'turn') else '')
+        notes = ([paid[1]] if paid[1] else []) + (['행동 ' + str(spend)] if spend else [])
+        # 12-19: 「(라운드 1회)」 · 「(게임 1회)」 = 조사자마다, Group limit 은 「(모두 …)」 — 탁자 하나에 센다(js/auto.js 단추 구문).
+        once = ' (' + ('모두 ' if group == 'Group limit' else '') + ('게임' if limit == 'game' else '라운드') + ' 1회)' if limit else ''
+        label = name + (' (' + ' · '.join(notes) + ')' if notes else '') + once
         out.append('단추 ' + label + ': ' + '; '.join(paid[0] + (['행동 -' + str(spend)] if spend else []) + made))
     return out
 
 
-PLACE_TEST = re.compile(r'^\[action\]:? Test \[(willpower|intellect|combat|agility)\] \((\d+)\)\.')
+PLACE_TEST = re.compile(r'^\[action\]:? Test \[(willpower|intellect|combat|agility)\] \((\d+)\)\.(?: If you succeed, (.+))?')
 
 
 def place_test_lines(card, text):
     if card.get('type_code') != 'location':
         return []
-    return ['장소 판정: {} {}'.format(SKILL_WORDS[found.group(1)], found.group(2)) for found in map(PLACE_TEST.match, text.split('\n')) if found]
+    return [place_test_line(found) for found in map(PLACE_TEST.match, re.sub(r'<[^>]+>', '', text).split('\n')) if found]
+
+
+def place_test_line(found):
+    """12-19: 성공한 뒤의 일이 장소 단추 표(PLACE_DOES)로 읽히면 「; 성공하면 …」 을 붙인다(아케이드 「단서 1을 얻는다」)."""
+    line = '장소 판정: {} {}'.format(SKILL_WORDS[found.group(1)], found.group(2))
+    does = found.group(3)
+    made = read_sentences(sentences(PARENS.sub('', does[0].upper() + does[1:])), PLACE_DOES) if does else None
+    return line + ('; 성공하면 ' + '; '.join(made) if made else '')
 
 
 # 12-17 07:59: 먹잇감(105장) — 같은 장소에 조사자가 여럿일 때 교전할 사람. 수로 견주는 꼴만(가장 높은/낮은 능력 · 많은/적은 단서 · 손 · 남은 체력/정신력 · 피해 · 공포).
@@ -2243,6 +2253,24 @@ def token_fail_lines(card):
     return out
 
 
+# 12-19: 글에서 만든 장소 줄의 꼴을 바꾸면(장소 단추의 1회 표시 · 장소 판정의 「성공하면」) 전에 만든 줄을 새 줄로 바꾼다 — 같은 줄인지는 열쇠로 본다(장소 카드만).
+MADE_KEYS = (
+    ('단추 ', lambda line: line.split(': ', 1)[1] if ': ' in line else line),
+    ('장소 판정: ', lambda line: line.split('; ', 1)[0]),
+)
+
+
+def refresh_made(kept, made):
+    changed = 0
+    for head, key in MADE_KEYS:
+        fresh = {key(line): line for line in made if line.startswith(head)}
+        for index, line in enumerate(kept):
+            if line.startswith(head) and key(line) in fresh and line != fresh[key(line)]:
+                kept[index] = fresh[key(line)]
+                changed += 1
+    return changed
+
+
 REACTION_HEAD = '단추 반응 — '
 
 
@@ -2294,6 +2322,7 @@ def merge_text_lines(out):
             continue
         kept = out['cards'].setdefault(card['code'], [])
         added += refresh_reactions(kept, made)
+        added += refresh_made(kept, made) if card.get('type_code') == 'location' else 0
         added += refresh_flips(kept, made, card['code'])
         for heads in TEXT_KINDS:
             mine = [line for line in made if line.startswith(heads)]

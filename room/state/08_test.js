@@ -57,6 +57,9 @@
     startTest(table, seat, test.skill);
     table.test.difficulty = test.difficulty;
     table.test.source = source;
+    if (test.success) {
+      table.test.successDo = [{ seat: seat.id, code: source, effects: test.success }];
+    }
     if (seat.actions > 0) {
       seat.actions -= 1;
     }
@@ -69,7 +72,8 @@
         test.label +
         ' 판정 (' +
         test.difficulty +
-        ', 행동 1). 판정 뒤의 일은 카드 글대로 해 주세요.',
+        ', 행동 1). ' +
+        (test.success ? '성공하면 탁자가 카드 글대로 해요.' : '판정 뒤의 일은 카드 글대로 해 주세요.'),
     );
   }
 
@@ -269,6 +273,27 @@
     return MKH.auto.tokenModifier(table.ref, ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front', token);
   }
 
+  /* 12-19 「토큰 마다 …」의 셈: 판정하는 조사자의 단서 · 그 영어 이름의 적 · 그 특성의 장소. */
+  const TOKEN_COUNTS = {
+    '내 단서': (table, seat) => seat.clues || 0,
+    '이름 적': (table, seat, arg) => table.enemies.filter((enemy) => englishName(enemy.code) === arg.toLowerCase().replace(/^the /, '')).length,
+    '특성 장소': (table, seat, arg) => table.places.filter((place) => hasTraitCode(place.code, arg)).length,
+  };
+
+  /* 그 토큰이 「토큰 마다」 줄이면 { value } · 셀 수 없으면 { unknown }, 아니면 null. */
+  function countedToken(table, token) {
+    const rule = MKH.auto.tokenEach(table.ref, ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front', token);
+    if (!rule) {
+      return null;
+    }
+    if (!TOKEN_COUNTS[rule.count]) {
+      return { value: 0, unknown: true };
+    }
+    const seat = table.seats[table.test ? table.test.seat : table.active] || {};
+    const value = rule.per * TOKEN_COUNTS[rule.count](table, seat, rule.arg);
+    return { value: rule.max ? Math.max(-rule.max, value) : value };
+  }
+
   /* 토큰 하나의 보정값. { value, fail(자동 실패), unknown(숫자를 모름 — 손으로 보정) }
      숫자는 구문 DB 에서 먼저 찾고, 없으면(커스텀 조사자 · 오리지널 시나리오) 카드 글에서 읽는다. */
   function tokenValue(table, token) {
@@ -280,6 +305,10 @@
     }
     if (FIXED_TOKEN_VALUES[token] !== undefined) {
       return { value: FIXED_TOKEN_VALUES[token] };
+    }
+    const counted = countedToken(table, token);
+    if (counted) {
+      return counted;
     }
     const known = knownModifier(table, token);
     if (known === null && MKH.auto.alarmTokens(table.ref).includes(token)) {
@@ -1099,6 +1128,7 @@
     enemiesEntered,
     customOf,
     checkObjective,
+    payBlocker,
     canPay,
     payPlace,
     reviveSeat,

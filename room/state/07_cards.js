@@ -112,6 +112,13 @@
 
   /* 12-09 망령 「단서 지불 버튼 만들어서 ui 띄워야지」: 조사자마다 낼 만큼(pay — { 자리 id: 수 })을 덜어 주요목적에 올린다. 가진 것보다 많이는 못 낸다. */
   function payClues(table, pay) {
+    if (payBlocker(table)) {
+      log(
+        table,
+        '알림 — 「' + nameOf(table.act.codes[table.act.at]) + '」: ' + MKH.data.traitName(payBlocker(table)) + ' 적이 판에 있어 단서를 낼 수 없어요.',
+      );
+      return false;
+    }
     const parts = [];
     seatList(table)
       .filter((seat) => canPay(table, seat))
@@ -132,6 +139,14 @@
         (actNeed(table) ? ' / ' + actNeed(table) : '') +
         '.',
     );
+    return true;
+  }
+
+  /* 12-19 외부 신들의 전쟁 주요목적 1: 「단서 지불 막기: 특성 적 X」 — 그 특성의 적이 판에 있으면 X(영어 특성), 아니면 ''. */
+  function payBlocker(table) {
+    const code = table.act.codes[table.act.at];
+    const rule = code && MKH.auto.payBlock(code);
+    return rule && table.enemies.some((enemy) => hasTraitCode(enemy.code, rule.trait)) ? rule.trait : '';
   }
 
   /* 지불 창의 처음 값: 모자란 만큼을 차례 순서대로 가진 것에서 채운다. */

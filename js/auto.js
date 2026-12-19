@@ -73,7 +73,13 @@ MKH.auto = (function () {
     [/^필요 향상 (\d+)$/, 'needUpgrade', (found) => ({ index: Number(found[1]) - 1 }), ['맞춤형 카드의 그 향상을 열었을 때만', '필요 향상 6']],
     [/^알림 (.+)$/, 'tell', (found) => ({ text: found[1] }), ['할 일을 기록에 알리기', '알림 다음 카드 비용을 3 낮춰 주세요']],
     /* 12-10 00:22 망령 「플레이어 카드 중에선 자동화 할 거 있는지 봐봐」: 재능 카드(체력 단련 · 과민한 지각 …)의 「자원 1: 이 판정에 +1」 단추가 쓰는 조건과 일. */
-    [/^필요 자원 (\d+)$/, 'needResources', (found) => ({ count: Number(found[1]) }), ['자원이 그만큼 있을 때만', '필요 자원 1']],
+    /* 12-19 아컴(외부 신들의 전쟁)의 「자원 1[조사자당]」: 뒤에 「인원」이 붙으면 조사자 수만큼 곱한다(필요 자원 · 자원 둘 다). */
+    [
+      /^필요 자원 (\d+)(인원)?$/,
+      'needResources',
+      (found) => ({ count: Number(found[1]), per: Boolean(found[2]) }),
+      ['자원이 그만큼 있을 때만(인원 = 조사자당)', '필요 자원 1'],
+    ],
     [
       /^필요 판정 (의지|지식|힘|민첩)(?: ((?:조사|전투|회피)(?:\|(?:조사|전투|회피))*))?$/,
       'needTest',
@@ -83,6 +89,13 @@ MKH.auto = (function () {
     ],
     /* 12-10 00:35 망령 「응 계속 해」(대상 고르기): 대상을 골라야 하는 일 — 누르면 탁자가 후보(같은 장소의 적 · 조사자)를 묻는다. */
     [/^적 피해 (\d+)$/, 'hitEnemy', (found) => ({ count: Number(found[1]), target: 'enemy' }), ['같은 장소의 적 하나에게 피해', '적 피해 1']],
+    /* 12-19 외부 신들의 전쟁 거리 세 장: 「그 특성 장소의 (그 특성이 아닌) 적」 — 같은 장소가 아니어도 고른다. */
+    [
+      /^적 피해 (\d+) @ 장소 특성 (.+?)(?: 빼고 (.+))?$/,
+      'hitEnemy',
+      (found) => ({ count: Number(found[1]), target: 'enemy', placeTrait: found[2], notTrait: found[3] || '' }),
+      ['그 특성 장소의 적 하나에게 피해(빼고 = 그 특성 적은 못 고름)', '적 피해 3 @ 장소 특성 Providence 빼고 Ancient One'],
+    ],
     [
       /^치유 (피해|공포|피해\|공포) (\d+)$/,
       'heal',
@@ -108,7 +121,7 @@ MKH.auto = (function () {
     [/^정비 자원 켜고 끄기$/, 'toggleUpkeepResource', () => ({})],
     /* 12-14 망령 「계속 할거 해」(고르기 폭로): 「단서 1 소모」 — 가진 단서가 모자라면 그 선택지는 고를 수 없다(room/state.js chooseReveal). */
     [/^단서 ([+-]\d+)$/, 'clues', (found) => ({ by: Number(found[1]) }), ['가진 단서', '단서 -1']],
-    [/^자원 ([+-]\d+)$/, 'resources', (found) => ({ by: Number(found[1]) }), ['자원', '자원 +2']],
+    [/^자원 ([+-]\d+)(인원)?$/, 'resources', (found) => ({ by: Number(found[1]), per: Boolean(found[2]) }), ['자원(인원 = 조사자당)', '자원 +2']],
     [/^행동 ([+-]\d+)$/, 'actions', (found) => ({ by: Number(found[1]) }), ['행동', '행동 +1']],
     [/^피해 ([+-]\d+)$/, 'damage', (found) => ({ by: Number(found[1]) }), ['피해(− 는 치유)', '피해 -1']],
     [/^공포 ([+-]\d+)$/, 'horror', (found) => ({ by: Number(found[1]) }), ['공포(− 는 치유)', '공포 +1']],
@@ -656,9 +669,10 @@ MKH.auto = (function () {
     ],
     /* 12-17 07:59: 장소의 「[action]: 능력 판정 (N)」 — 장소 창의 단추가 그 판정을 연다(행동 1). 판정 뒤의 일은 카드 글대로. */
     [
-      /^장소 판정: (의지|지식|힘|민첩) (\d+)$/,
+      /^장소 판정: (의지|지식|힘|민첩) (\d+)(?:; 성공하면 (.+))?$/,
       'placeTest',
-      (found) => ({ skill: SKILL_KEYS[found[1]], difficulty: Number(found[2]), label: found[1] }),
+      /* 12-19: 「; 성공하면 <일>」 이 붙으면 성공한 뒤의 일도 탁자가(아케이드 「단서 1을 얻는다」). */
+      (found) => ({ skill: SKILL_KEYS[found[1]], difficulty: Number(found[2]), label: found[1], success: found[3] ? parseEffects(found[3]) : null }),
       ['장소의 능력 판정 단추', '장소 판정: 의지 3'],
     ],
     [/^부착된 장소 장막값: \+(\d+)$/, 'attachShroud', (found) => ({ by: Number(found[1]) }), ['부착된 장소의 장막값', '부착된 장소 장막값: +2']],
@@ -754,10 +768,11 @@ MKH.auto = (function () {
       (found) => ({ effects: parseEffects(found[1]) }),
       ['폭로(뽑으면 바로)', '폭로: 판정 민첩 3; 실패하면 모자란 만큼 피해'],
     ],
+    /* 12-19 망령 「손으로 남은거 검토」: 「(라운드 1회)」 · 「(게임 1회)」 = 조사자마다, 앞에 「모두 」가 붙으면 탁자 하나에(Group limit). */
     [
-      /^단추 (.+?)( \(라운드 1회\))?: (.+)$/,
+      /^단추 (.+?)(?: \((모두 )?(라운드|게임) 1회\))?: (.+)$/,
       'button',
-      (found) => ({ label: found[1], once: Boolean(found[2]), effects: parseEffects(found[3]) }),
+      (found) => ({ label: found[1], once: Boolean(found[3]), group: Boolean(found[2]), game: found[3] === '게임', effects: parseEffects(found[4]) }),
       ['단추', '단추 쓰기: 필요 토큰 > 0; 토큰 -1; 자원 +1'],
     ],
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
@@ -1050,6 +1065,13 @@ MKH.auto = (function () {
       (found) => ({ goal: '둘레 단서', name: found[1], count: Number(found[2]), per: Boolean(found[3]) }),
       ['주요목적 — 그 장소 둘레의 단서가 n(조사자당) 이상이면 넘김', '목표: 둘레 단서 86024 6인원'],
     ],
+    /* 12-19 외부 신들의 전쟁 주요목적 1 「추종자 적이 판에 없을 때만 단서를 낸다」: 그 특성의 적이 판에 있으면 단서 지불 창을 막는다. */
+    [
+      /^단서 지불 막기: 특성 적 (.+)$/,
+      'payBlock',
+      (found) => ({ trait: found[1] }),
+      ['그 특성 적이 판에 있으면 단서를 못 냄', '단서 지불 막기: 특성 적 Cultist'],
+    ],
     [
       /^목표: (모두 후퇴|단서 모이면 바로)$/,
       'objective',
@@ -1335,6 +1357,20 @@ MKH.auto = (function () {
     /* 12-17 09:34 「경보 수치를 쓰는 시나리오」(달의 어두운 면 · 카지노): 탁자에 경보 칸을 켠다. 참조 카드 토큰 X = 경보 절반(올림)은 「토큰 X <토큰>: 경보 절반」. */
     [/^세팅: 경보 쓰기$/, 'step', () => ({ op: 'alarmOn' })],
     [/^토큰 X (\S+): 경보 절반$/, 'tokenAlarm', (found) => ({ token: found[1] })],
+    /* 12-19 망령 「손으로 남은거 검토」: 참조 카드의 「-n for each …」 — TTS 자료는 한 개 몫(-n)만 적혀 고정값처럼 들어갔다(외부 신들의 전쟁 해골 등 9장).
+       「토큰 마다 앞|뒤 <토큰>: <셈> -n( 최대 -m)」 = 판정할 때 셈만큼 곱한다(셈은 room/state.js TOKEN_COUNTS 표). 셀 수 없는 것은 「손으로」(판정 띠에서 보정). */
+    [
+      /^토큰 마다 (앞|뒤) (\S+): (?:손으로|(\S+ \S+)(?: (.+?))? (-\d+)(?: 최대 -(\d+))?)$/,
+      'tokenEach',
+      (found) => ({
+        side: found[1],
+        token: found[2],
+        count: found[3] || '',
+        arg: found[4] || '',
+        per: Number(found[5] || 0),
+        max: Number(found[6] || 0),
+      }),
+    ],
     /* 12-17 08:19 (기록지 갈림 — 「VIP 살해」에 없으면 보유 카드에서 찾아 출현): 덱 · 따로 둔 곳에 없는 카드를 보유에서 꺼내 그 장소에 적으로. 「대표」 = 대표 조사자의 장소. */
     [/^세팅: 보유에서 적 출현 (\S+) @ (\S+)$/, 'step', (found) => ({ op: 'collectionSpawn', code: found[1], places: found[2].split('|') })],
     /* 12-17 08:19 (인스머스 열쇠 15장): 「따로 둔 열쇠를 이 장소에」 — 색 이름이나 「숨김」(무작위 뒷면 열쇠 — 앞면은 손으로 확인). @ 여기 = 방금 공개한 장소. */
@@ -2082,6 +2118,10 @@ MKH.auto = (function () {
     return effects('cards', code, 'objective')[0] || null;
   }
 
+  function payBlock(code) {
+    return effects('cards', code, 'payBlock')[0] || null;
+  }
+
   function forced(code, when) {
     return effects('cards', code, 'forced')
       .filter((line) => line.when === when)
@@ -2227,6 +2267,11 @@ MKH.auto = (function () {
   function tokenModifier(referenceCode, side, token) {
     const found = effects('scen', referenceCode, 'token').find((effect) => effect.side === SIDE_WORDS[side] && effect.token === token);
     return found ? found.modifier : undefined;
+  }
+
+  /* 「토큰 마다 …」 — 그 토큰의 값을 셈으로 정하는 줄(없으면 null). */
+  function tokenEach(referenceCode, side, token) {
+    return effects('scen', referenceCode, 'tokenEach').find((effect) => effect.side === SIDE_WORDS[side] && effect.token === token) || null;
   }
 
   /* 그 기호 토큰을 뽑고 실패했을 때 받는 것들(구문 「토큰 실패 …」): [{ take, count } | { dropClues }] */
@@ -2430,6 +2475,7 @@ MKH.auto = (function () {
     mobCount,
     patrol,
     objective,
+    payBlock,
     backLine,
     hasKeyword,
     spawnPlace,
@@ -2441,6 +2487,7 @@ MKH.auto = (function () {
     elderSign,
     bag,
     tokenModifier,
+    tokenEach,
     questions,
     records,
     setupSteps,

@@ -1653,6 +1653,20 @@ MKH.table = (function () {
     }
   }
 
+  /* 12-19 장소 단추도 대상을 골라야 하면(거리 세 장의 「적 피해 3」) 카드 단추처럼 후보 창을 연다. */
+  function pressPlaceButton(index) {
+    const place = focusPlace(table());
+    const targets = rules().buttonTargets(table(), actor(table()), place, index);
+    if (!targets) {
+      changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), index));
+    } else if (!targets.length) {
+      MKH.app.status('고를 대상이 없어요.');
+    } else {
+      ui.pendingButton = index;
+      openTargets('placeButtonTarget', place.code, targets);
+    }
+  }
+
   function runCardButton(index, target) {
     const code = focusItem(table()).code;
     tellUnmet(shownSeat(table()), focusItem(table()), index);
@@ -3277,6 +3291,10 @@ MKH.table = (function () {
     retreat: (data) => change((next) => rules().retreat(next, data.id)),
     actClues: (data) => change((next) => (next.act.clues = step(next.act.clues || 0, data.by))),
     payOpen: () => {
+      if (rules().payBlocker(table())) {
+        MKH.app.status(MKH.data.traitName(rules().payBlocker(table())) + ' 적이 판에 있어 단서를 낼 수 없어요(주요목적 글).');
+        return;
+      }
       ui.pay = rules().payDefault(table());
       openPay();
     },
@@ -3287,9 +3305,9 @@ MKH.table = (function () {
     },
     payGo: (data) => {
       change((next) => {
-        rules().payClues(next, ui.pay);
+        const paid = rules().payClues(next, ui.pay);
         const line = says().lastLog('단서 지불', next);
-        if (data.id === 'advance') {
+        if (paid && data.id === 'advance') {
           rules().advance(next, 'act');
         }
         return line;
@@ -3690,7 +3708,8 @@ MKH.table = (function () {
     },
     enemySwarmAdd: () => change((next) => rules().addSwarmCards(next, focusEnemy(next), 1)),
     enemySwarmDrop: () => change((next) => rules().dropSwarmCard(next, focusEnemy(next))),
-    placeButton: (data) => changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), Number(data.id))),
+    placeButton: (data) => pressPlaceButton(Number(data.id)),
+    placeButtonTarget: (data) => changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), ui.pendingButton, data.id)),
     placeAround: (data) => change((next) => (focusPlace(next).around = step(focusPlace(next).around || 0, data.by))),
     threadButton: (data) => {
       const [deckName, index] = data.id.split('|');

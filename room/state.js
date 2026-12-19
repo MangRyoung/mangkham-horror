@@ -2922,7 +2922,7 @@ MKH.tablestate = (function () {
       return null;
     }
     if (effect.target === 'enemy') {
-      return table.enemies.filter((enemy) => seat.at && enemy.at === seat.at).map((enemy) => ({ id: enemy.uid, enemy: enemy.uid }));
+      return table.enemies.filter((enemy) => enemyInReach(table, seat, effect, enemy)).map((enemy) => ({ id: enemy.uid, enemy: enemy.uid }));
     }
     if (effect.target === 'seat') {
       return seatChoices(table, seat, effect).map((other) => ({ id: other.id, who: other.id }));
@@ -2934,6 +2934,20 @@ MKH.tablestate = (function () {
           .filter((kind) => other[kind] > 0)
           .map((kind) => ({ id: other.id + ':' + kind, seat: other.id, take: kind, count: Math.min(effect.count, other[kind]) })),
       );
+  }
+
+  /* 적 피해의 후보: 같은 장소(기본), 「@ 장소 특성 X」면 그 특성 장소의 적(「빼고 Y」 특성 적은 빼고). */
+  function enemyInReach(table, seat, effect, enemy) {
+    if (!effect.placeTrait) {
+      return Boolean(seat.at) && enemy.at === seat.at;
+    }
+    const place = placeOf(table, enemy.at);
+    return Boolean(place) && hasTraitCode(place.code, effect.placeTrait) && !(effect.notTrait && hasTraitCode(enemy.code, effect.notTrait));
+  }
+
+  /* 「인원」이 붙은 수(조사자당)는 조사자 수만큼, 아니면 1. */
+  function perInvestigators(table, effect) {
+    return effect.per ? Math.max(1, table.order.length) : 1;
   }
 
   /* 「조사자 고르기」의 후보: 같은 장소(기본) · 이어진 곳까지 · 아무나, 「다른」이면 나는 빼고. */
@@ -3983,7 +3997,7 @@ MKH.tablestate = (function () {
     discardRandom: effectDiscardRandom,
     takeShort: effectTakeShort,
     clues: (table, seat, item, effect) => (seat.clues = Math.max(0, seat.clues + effect.by)),
-    resources: (table, seat, item, effect) => (seat.resources = Math.max(0, seat.resources + effect.by)),
+    resources: (table, seat, item, effect) => (seat.resources = Math.max(0, seat.resources + effect.by * perInvestigators(table, effect))),
     actions: (table, seat, item, effect) => (seat.actions = Math.max(0, seat.actions + effect.by)),
     damage: (table, seat, item, effect) => (seat.damage = Math.max(0, seat.damage + effect.by)),
     horror: (table, seat, item, effect) => (seat.horror = Math.max(0, seat.horror + effect.by)),
@@ -4102,7 +4116,7 @@ MKH.tablestate = (function () {
     needReady: (table, card) => !card.exhausted,
     needHypothesis: (table, card, effect) => (effect.name === HYPOTHESIS_ANY ? Boolean(card.hypothesis) : card.hypothesis === effect.name),
     needUpgrade: (table, card, effect, seat) => Boolean((customOf(seat, card.code).options[effect.index] || {}).open),
-    needResources: (table, card, effect, seat) => seat.resources >= effect.count,
+    needResources: (table, card, effect, seat) => seat.resources >= effect.count * perInvestigators(table, effect),
     needTraitEnemy: (table, card, effect) => table.enemies.some((enemy) => hasTraitCode(enemy.code, effect.trait)),
     needPlaceTrait: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && hasTraitCode(placeOf(table, seat.at).code, effect.trait),
     needTest: (table, card, effect, seat) =>
@@ -4135,11 +4149,22 @@ MKH.tablestate = (function () {
     const card = item || { code: seat.code };
     const button = MKH.auto.buttons(card.code)[index];
     const key = card.code + ':' + index;
-    /* 12-19 장소 단추의 「(모두 합쳐) 라운드 1회」는 탁자 하나에 센다(table.pressed — 정비 때 비움). */
-    const holder = table.places.includes(item) ? table : seat;
-    holder.pressed = holder.pressed || [];
-    if (button.once && holder.pressed.includes(key)) {
-      log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 이번 라운드에 이미 썼어요.');
+    /* 12-19 「(모두 …)」(Group limit)는 탁자 하나에, 그 밖은 조사자마다 센다. 라운드 1회는 pressed(정비 때 비움) · 게임 1회는 pressedGame. */
+    const holder = button.group ? table : seat;
+    const list = button.game ? 'pressedGame' : 'pressed';
+    holder[list] = holder[list] || [];
+    if (button.once && holder[list].includes(key)) {
+      log(
+        table,
+        seat.name +
+          ': 「' +
+          nameOf(card.code) +
+          '」 — ' +
+          button.label +
+          '은(는) ' +
+          (button.game ? '이번 게임에' : '이번 라운드에') +
+          ' 이미 썼어요.',
+      );
       return;
     }
     const unmet = button.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, card, effect, seat));
@@ -4161,7 +4186,7 @@ MKH.tablestate = (function () {
       log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 대상을 골라야 해요.');
       return;
     }
-    holder.pressed.push(key);
+    holder[list].push(key);
     answerAsk(seat, card, button);
     log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '.');
     table.target = target;
@@ -6682,6 +6707,13 @@ MKH.tablestate = (function () {
 
   /* 12-09 망령 「단서 지불 버튼 만들어서 ui 띄워야지」: 조사자마다 낼 만큼(pay — { 자리 id: 수 })을 덜어 주요목적에 올린다. 가진 것보다 많이는 못 낸다. */
   function payClues(table, pay) {
+    if (payBlocker(table)) {
+      log(
+        table,
+        '알림 — 「' + nameOf(table.act.codes[table.act.at]) + '」: ' + MKH.data.traitName(payBlocker(table)) + ' 적이 판에 있어 단서를 낼 수 없어요.',
+      );
+      return false;
+    }
     const parts = [];
     seatList(table)
       .filter((seat) => canPay(table, seat))
@@ -6702,6 +6734,14 @@ MKH.tablestate = (function () {
         (actNeed(table) ? ' / ' + actNeed(table) : '') +
         '.',
     );
+    return true;
+  }
+
+  /* 12-19 외부 신들의 전쟁 주요목적 1: 「단서 지불 막기: 특성 적 X」 — 그 특성의 적이 판에 있으면 X(영어 특성), 아니면 ''. */
+  function payBlocker(table) {
+    const code = table.act.codes[table.act.at];
+    const rule = code && MKH.auto.payBlock(code);
+    return rule && table.enemies.some((enemy) => hasTraitCode(enemy.code, rule.trait)) ? rule.trait : '';
   }
 
   /* 지불 창의 처음 값: 모자란 만큼을 차례 순서대로 가진 것에서 채운다. */
@@ -7227,6 +7267,9 @@ MKH.tablestate = (function () {
     startTest(table, seat, test.skill);
     table.test.difficulty = test.difficulty;
     table.test.source = source;
+    if (test.success) {
+      table.test.successDo = [{ seat: seat.id, code: source, effects: test.success }];
+    }
     if (seat.actions > 0) {
       seat.actions -= 1;
     }
@@ -7239,7 +7282,8 @@ MKH.tablestate = (function () {
         test.label +
         ' 판정 (' +
         test.difficulty +
-        ', 행동 1). 판정 뒤의 일은 카드 글대로 해 주세요.',
+        ', 행동 1). ' +
+        (test.success ? '성공하면 탁자가 카드 글대로 해요.' : '판정 뒤의 일은 카드 글대로 해 주세요.'),
     );
   }
 
@@ -7439,6 +7483,27 @@ MKH.tablestate = (function () {
     return MKH.auto.tokenModifier(table.ref, ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front', token);
   }
 
+  /* 12-19 「토큰 마다 …」의 셈: 판정하는 조사자의 단서 · 그 영어 이름의 적 · 그 특성의 장소. */
+  const TOKEN_COUNTS = {
+    '내 단서': (table, seat) => seat.clues || 0,
+    '이름 적': (table, seat, arg) => table.enemies.filter((enemy) => englishName(enemy.code) === arg.toLowerCase().replace(/^the /, '')).length,
+    '특성 장소': (table, seat, arg) => table.places.filter((place) => hasTraitCode(place.code, arg)).length,
+  };
+
+  /* 그 토큰이 「토큰 마다」 줄이면 { value } · 셀 수 없으면 { unknown }, 아니면 null. */
+  function countedToken(table, token) {
+    const rule = MKH.auto.tokenEach(table.ref, ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front', token);
+    if (!rule) {
+      return null;
+    }
+    if (!TOKEN_COUNTS[rule.count]) {
+      return { value: 0, unknown: true };
+    }
+    const seat = table.seats[table.test ? table.test.seat : table.active] || {};
+    const value = rule.per * TOKEN_COUNTS[rule.count](table, seat, rule.arg);
+    return { value: rule.max ? Math.max(-rule.max, value) : value };
+  }
+
   /* 토큰 하나의 보정값. { value, fail(자동 실패), unknown(숫자를 모름 — 손으로 보정) }
      숫자는 구문 DB 에서 먼저 찾고, 없으면(커스텀 조사자 · 오리지널 시나리오) 카드 글에서 읽는다. */
   function tokenValue(table, token) {
@@ -7450,6 +7515,10 @@ MKH.tablestate = (function () {
     }
     if (FIXED_TOKEN_VALUES[token] !== undefined) {
       return { value: FIXED_TOKEN_VALUES[token] };
+    }
+    const counted = countedToken(table, token);
+    if (counted) {
+      return counted;
     }
     const known = knownModifier(table, token);
     if (known === null && MKH.auto.alarmTokens(table.ref).includes(token)) {
@@ -8269,6 +8338,7 @@ MKH.tablestate = (function () {
     enemiesEntered,
     customOf,
     checkObjective,
+    payBlocker,
     canPay,
     payPlace,
     reviveSeat,
