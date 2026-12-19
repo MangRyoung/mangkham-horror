@@ -1795,6 +1795,7 @@
     namedStrike: effectNamedStrike,
     namedSpawn: effectNamedSpawn,
     floodHorror: effectFloodHorror,
+    eachSeat: effectEachSeat,
     nearDoom: effectNearDoom,
     hereTraitDoom: effectHereTraitDoom,
     floodNear: effectFloodNear,

@@ -199,6 +199,13 @@
     takeEncounter(table, seat, deckAt >= 0 ? 'deck' : 'discard', deckAt >= 0 ? deckAt : table.enc.discard.findIndex(fits), 'draw', true);
   }
 
+  /* 12-19 「계속」: 「Each investigator (at your location) …」 — 조사자마다 뒤의 일(뽑은 조사자부터). 판정이 든 일은 만들지 않는다(build_auto). */
+  function effectEachSeat(table, seat, item, effect) {
+    const at = seat && seat.at;
+    const seats = standingSeats(table).filter((one) => !effect.here || (at && one.at === at));
+    seats.sort((a, b) => (b === seat) - (a === seat)).forEach((one) => runEffects(table, one, item, effect.effects));
+  }
+
   /* 탈라소포비아: 부분 범람 장소의 조사자는 공포 1, 완전 범람 장소의 조사자는 직접 공포 1(자산이 대신 받지 못한다 — 탁자는 조사자에게 바로 얹는다). */
   function effectFloodHorror(table) {
     standingSeats(table).forEach((one) => {

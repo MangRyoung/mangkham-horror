@@ -461,6 +461,10 @@ X_COUNTS = {
     'the amount of doom in play': '판 파멸',
 }
 REVEAL_SENTENCES = (
+    # 12-19 「계속」(폭로 줄 없는 재앙): 조사자마다 · 같은 장소 조사자마다(판정이 없는 일만).
+    (re.compile(r'^Each investigator loses (\d) resources?\.$'), lambda found: ['조사자마다: 자원 -' + found.group(1)]),
+    (re.compile(r'^Each investigator at your location loses (\d) actions?\.$'), lambda found: ['같은 장소 조사자마다: 행동 -' + found.group(1)]),
+    (re.compile(r"^Discard the top (\d) cards of each investigator's deck\.$"), lambda found: ['조사자마다: 덱 버리기 ' + found.group(1)]),
     (re.compile(r'^Test \[(\w+)\] \((\d+|X)\)\.$'), lambda found: ['판정 ' + SKILL_WORDS[found.group(1)] + ' ' + found.group(2)]),
     (re.compile(r'^Test \[(\w+)\] \(X\), where X is (.+?)\.$'),
      lambda found: ['판정 ' + SKILL_WORDS[found.group(1)] + ' X = ' + X_COUNTS[found.group(2)]] if found.group(2) in X_COUNTS else None),
