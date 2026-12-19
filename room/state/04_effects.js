@@ -1820,6 +1820,7 @@
     selfIf: effectSelfIf,
     cluesPer: effectCluesPer,
     groupClues: effectGroupClues,
+    digDraw: effectDigDraw,
     traitEnemyHit: effectTraitEnemyHit,
     mutate: effectMutate,
     mutateTrait: effectMutateTrait,

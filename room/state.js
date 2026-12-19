@@ -4157,6 +4157,7 @@ MKH.tablestate = (function () {
     selfIf: effectSelfIf,
     cluesPer: effectCluesPer,
     groupClues: effectGroupClues,
+    digDraw: effectDigDraw,
     traitEnemyHit: effectTraitEnemyHit,
     mutate: effectMutate,
     mutateTrait: effectMutateTrait,
@@ -8966,8 +8967,42 @@ MKH.tablestate = (function () {
     autoLog(table, '조우 버린 더미에서 ' + step.trait + ' 카드 ' + taken.length + '장을 조우 덱에 섞었어요.');
   }
 
+  function effectDigDraw(table, seat) {
+    const thrown = [];
+    let found = '';
+    while (!found && table.enc.deck.length) {
+      const top = table.enc.deck.shift();
+      if ((MKH.data.card(top) || {}).type_code === 'enemy') {
+        found = top;
+      } else {
+        thrown.push(top);
+      }
+    }
+    table.enc.discard.push(...thrown);
+    if (thrown.length) {
+      autoLog(table, '조우 덱에서 ' + thrown.map((code) => '「' + nameOf(code) + '」').join(' · ') + '을(를) 버렸어요.');
+    }
+    if (!found) {
+      log(table, '알림 — 조우 덱에 적이 없어요. 카드 글대로 손으로 해 주세요.');
+      return;
+    }
+    drawThisFor(table, seat, found);
+  }
+
+  function stepPlaceClues(table, step) {
+    const place = boardPlaceOf(table, step.places);
+    if (!place) {
+      log(table, '알림 — 단서를 놓을 장소가 판에 없어요. 손으로 해 주세요.');
+      return;
+    }
+    const by = step.by * (step.per ? Math.max(1, table.order.length) : 1);
+    place.clues = (place.clues || 0) + by;
+    autoLog(table, '「' + nameOf(place.code) + '」에 단서 ' + by + '.');
+  }
+
   Object.assign(SETUP_STEPS, {
     seatCluesKeep: stepSeatCluesKeep,
+    placeClues: stepPlaceClues,
     revealedClueFill: stepRevealedClueFill,
     discardTraitShuffle: stepDiscardTraitShuffle,
   });
