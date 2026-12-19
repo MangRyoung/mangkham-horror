@@ -418,10 +418,11 @@ MKH.table = (function () {
 
   /* 동작의 주인(내 조사자)이 있어야 하는 고침. */
   /* 아직 장소에 서지 않은 조사자들. */
+  /* 12-19 주머니 차원문 안(seat.portal)의 조사자는 다음 차례가 시작될 때까지 장소를 고르지 않는다. */
   function unplaced(current) {
     return rules()
       .seatList(current)
-      .filter((seat) => !seat.at);
+      .filter((seat) => !seat.at && !seat.portal);
   }
 
   function changeActor(edit) {
@@ -2465,7 +2466,13 @@ MKH.table = (function () {
     }
     const seat = table().seats[entry.seat];
     const pick = entry.pick;
-    const what = pick ? (pick.swarm ? MKH.data.traitName(pick.swarm) + ' 적 밑에 무리 카드로 놓을 카드' : '게임에서 뺄 카드') : '하나';
+    const what = !pick
+      ? '하나'
+      : pick.from === 'encTop'
+        ? '버릴 조우 카드'
+        : pick.swarm
+          ? MKH.data.traitName(pick.swarm) + ' 적 밑에 무리 카드로 놓을 카드'
+          : '게임에서 뺄 카드';
     openDialog('sheet', {
       title: cardOf(entry.code).name + (pick ? ' — 고르기' : ' — 결정'),
       code: entry.code,

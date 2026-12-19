@@ -2978,12 +2978,15 @@ MKH.tablestate = (function () {
   }
 
   /* 적 피해의 후보: 같은 장소(기본), 「@ 장소 특성 X」면 그 특성 장소의 적(「빼고 Y」 특성 적은 빼고). */
+  /* 12-19 「교전한 적」(engagedOnly)이면 나와 교전한 적만. 「빼고」 특성은 어느 쪽이든 뺀다(정예 빼고). */
   function enemyInReach(table, seat, effect, enemy) {
-    if (!effect.placeTrait) {
-      return Boolean(seat.at) && enemy.at === seat.at;
-    }
     const place = placeOf(table, enemy.at);
-    return Boolean(place) && hasTraitCode(place.code, effect.placeTrait) && !(effect.notTrait && hasTraitCode(enemy.code, effect.notTrait));
+    const near = effect.engagedOnly
+      ? enemy.engaged === seat.id
+      : effect.placeTrait
+        ? Boolean(place) && hasTraitCode(place.code, effect.placeTrait)
+        : Boolean(seat.at) && enemy.at === seat.at;
+    return near && !(effect.notTrait && hasTraitCode(enemy.code, effect.notTrait));
   }
 
   /* 「인원」이 붙은 수(조사자당)는 조사자 수만큼, 아니면 1. */
@@ -4026,6 +4029,13 @@ MKH.tablestate = (function () {
     attachNearestFaction: effectAttachNearestFaction,
     huntDown: effectHuntDown,
     findSpawnIf: effectFindSpawnIf,
+    exhaustEngaged: effectExhaustEngaged,
+    portalIn: effectPortalIn,
+    enemyToDeck: effectEnemyToDeck,
+    peekDiscard: effectPeekDiscard,
+    deckUnder: effectDeckUnder,
+    testModAttached: effectTestModAttached,
+    dropAttachedRandom: effectDropAttachedRandom,
     aroundClue: effectAroundClue,
     wardAdd: effectWardAdd,
     ravage: effectRavage,
@@ -4135,9 +4145,11 @@ MKH.tablestate = (function () {
   /* 조건의 한쪽 값: 「토큰」 = 그 카드에 놓인 토큰(탄약 · 충전) 수, 그 밖은 주머니의 토큰 수(숫자는 숫자 그대로).
      12-09 감우 조사자 시험: 본보기 「필요 토큰 > 0」 이 주머니만 세어 늘 「조건이 안 맞아요」 였다. */
   const CARD_TOKENS = '토큰';
+  /* 12-19 마법이 걸린 해골: 「필요 붙은 > 0」 = 이 카드 밑(붙은) 카드 수. */
+  const CARD_COUNTS = { [CARD_TOKENS]: (card) => card.tokens || 0, 붙은: (card) => (card.attached || []).length };
 
   function needCount(table, card, word) {
-    return word === CARD_TOKENS ? card.tokens || 0 : bagCount(table, word);
+    return CARD_COUNTS[word] ? CARD_COUNTS[word](card) : bagCount(table, word);
   }
 
   /* 평행 짐 컬버의 복수심에 불타는 암령 — 저편에 영혼이 붙을 때마다 공격(카드 글). */
@@ -4155,6 +4167,7 @@ MKH.tablestate = (function () {
     needPlaceTrait: '그 특성의 장소에 있을 때만 써요',
     needTraitEnemy: '그 특성의 적이 판에 있을 때만 써요',
     needTest: '그 능력으로 판정 중일 때만 써요',
+    needMyTest: '내가 판정 중일 때만 써요',
     needUpgrade: '시트에서 그 향상을 열어야 써요',
   };
 
@@ -4177,6 +4190,7 @@ MKH.tablestate = (function () {
     needResources: (table, card, effect, seat) => seat.resources >= effect.count * perInvestigators(table, effect),
     needTraitEnemy: (table, card, effect) => table.enemies.some((enemy) => hasTraitCode(enemy.code, effect.trait)),
     needPlaceTrait: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && hasTraitCode(placeOf(table, seat.at).code, effect.trait),
+    needMyTest: (table, card, effect, seat) => Boolean(table.test && table.test.seat === seat.id),
     needTest: (table, card, effect, seat) =>
       Boolean(
         table.test && table.test.seat === seat.id && table.test.skill === effect.skill && (!effect.kinds || effect.kinds.includes(table.test.kind)),
@@ -4340,11 +4354,11 @@ MKH.tablestate = (function () {
       item,
       act.effects.filter((effect) => !NEEDS[effect.op]),
     );
-    openActTest(table, seat, item.code, act, targetUid);
+    openActTest(table, seat, item.code, act, targetUid, item);
   }
 
   /* 행동 능력의 꾸밈대로 판정을 연다(startTest 가 행동 1 을 쓴다). 「능력 더하기 민첩」은 그 능력치만큼 보정에 더한다. */
-  function openActTest(table, seat, code, act, targetUid) {
+  function openActTest(table, seat, code, act, targetUid, item = null) {
     const actions = seat.actions;
     startTest(table, seat, act.kind, targetUid);
     /* 12-16 23:51: [fast] 판정 능력(교살용 와이어 · 루거)은 행동을 쓰지 않는다. */
@@ -4354,7 +4368,8 @@ MKH.tablestate = (function () {
     const test = table.test;
     Object.assign(test, {
       skill: act.skill || test.skill,
-      mod: test.mod + act.mod + (act.addSkill ? seatStat(seat, act.addSkill) : 0),
+      mod: test.mod + act.mod + (act.addSkill ? seatStat(seat, act.addSkill) : 0) + (act.perToken && item ? item.tokens || 0 : 0),
+      tokenExtra: act.tokenExtra && item ? { uid: item.uid, max: act.tokenExtra } : null,
       amount: 1 + act.extra,
       onSymbol: act.onSymbol,
       source: code,
@@ -4558,8 +4573,10 @@ MKH.tablestate = (function () {
   /* 판정 띠에 띄울 단추인가: 그 능력으로 판정 중일 때 쓰는 단추(재능), 또는 「때 …」가 지금 판정과 맞는 반응 단추.
      12-10 01:20 망령 「계속 해」로 뽑은 뒤 반응 단추를 모두 띄웠다가, 01:40 「692 노트 읽고 계속」으로 맞는 자리에만 —
      언제 터지는지 못 읽은 반응(「때」 없음)은 판정 띠에 띄우지 않고 카드 위 단추로만 둔다. */
+  const TEST_NEEDS = ['needTest', 'needMyTest'];
+
   function forThisTest(table, item, button, seat) {
-    const talent = button.effects.some((effect) => effect.op === 'needTest' && NEEDS.needTest(table, item, effect, seat));
+    const talent = button.effects.some((effect) => TEST_NEEDS.includes(effect.op) && NEEDS[effect.op](table, item, effect, seat));
     const whens = button.effects.filter((effect) => effect.op === 'when');
     return (talent || (whens.length > 0 && whens.every((effect) => whenNow(table, effect)))) && fitsChoice(table, item, button, seat);
   }
@@ -6883,7 +6900,7 @@ MKH.tablestate = (function () {
   /* 선택지를 고를 수 있나 — 낼 것이 모자라거나(cannotPay) 아무것도 바꾸지 못하는 선택지는 못 고른다. 일마다 따로 보는 것은 이 표에. */
   const DECIDE_CAN = {
     pick: (table, seat, item, effect) =>
-      pickChoices(seat, effect).length > 0 && (!effect.swarm || Boolean(swarmHostFor(table, seat, item, effect.swarm))),
+      pickChoices(table, seat, effect).length > 0 && (!effect.swarm || Boolean(swarmHostFor(table, seat, item, effect.swarm))),
     handPurge: (table, seat) => seat.hand.length > 0,
     deckPurge: (table, seat) => seat.deck.length > 0,
     aroundClueDrop: (table, seat, item, effect) => ((table.places.find((place) => place.code === effect.code) || {}).around || 0) > 0,
@@ -6904,7 +6921,7 @@ MKH.tablestate = (function () {
     const seat = table.seats[entry.seat];
     const item = { code: entry.code, uid: entry.uid };
     if (entry.pick) {
-      return pickChoices(seat, entry.pick).map((choice) => Object.assign({ ok: true }, choice));
+      return pickChoices(table, seat, entry.pick).map((choice) => Object.assign({ ok: true }, choice));
     }
     return entry.options.map((option, at) => ({
       text: option.manual ? '다른 선택지 — 손으로' : option.text,
@@ -6944,8 +6961,11 @@ MKH.tablestate = (function () {
     return true;
   }
 
-  /* ── 손 · 자산에서 골라 옮기기(구문 「손 n장 골라 …」 · 「자산(특성 X) 골라 …」 — 게임에서 빼기 · 그 특성 적 밑 무리 카드로) ── */
-  function pickChoices(seat, pick) {
+  /* ── 손 · 자산 · 조우 덱 위에서 골라 옮기기(구문 「손 n장 골라 …」 · 「자산(특성 X) 골라 …」 — 게임에서 빼기 · 그 특성 적 밑 무리 카드로, 「조우 덱 위 n장 보고 m장 버리기」) ── */
+  function pickChoices(table, seat, pick) {
+    if (pick.from === 'encTop') {
+      return table.enc.deck.slice(0, pick.top).map((code) => ({ text: nameOf(code), ref: code }));
+    }
     if (pick.from === 'hand') {
       return seat.hand.map((code) => ({ text: nameOf(code), ref: code }));
     }
@@ -6966,7 +6986,7 @@ MKH.tablestate = (function () {
 
   function effectPick(table, seat, item, effect) {
     decideSeats(table, seat, item, effect.scope).forEach((one) => {
-      const count = Math.min(effect.count, pickChoices(one, effect).length);
+      const count = Math.min(effect.count, pickChoices(table, one, effect).length);
       if (effect.swarm && !swarmHostFor(table, one, item, effect.swarm)) {
         log(table, '알림 — 「' + nameOf(item.code) + '」: ' + MKH.data.traitName(effect.swarm) + ' 적이 판에 없어요.');
       } else if (!count) {
@@ -6980,11 +7000,14 @@ MKH.tablestate = (function () {
   function choosePick(table, entry, seat, ref) {
     const pick = entry.pick;
     const host = pick.swarm ? swarmHostFor(table, seat, { code: entry.code, uid: entry.uid }, pick.swarm) : null;
-    if (!pickChoices(seat, pick).some((choice) => choice.ref === ref) || (pick.swarm && !host)) {
+    if (!pickChoices(table, seat, pick).some((choice) => choice.ref === ref) || (pick.swarm && !host)) {
       return false;
     }
     const code = takePicked(table, seat, pick, ref);
-    if (host) {
+    if (pick.from === 'encTop') {
+      table.enc.discard.push(code);
+      log(table, seat.name + ': 조우 덱 위의 「' + nameOf(code) + '」을(를) 버렸어요.');
+    } else if (host) {
       host.swarm = (host.swarm || []).concat({ code, owner: seat.id });
       log(
         table,
@@ -6997,6 +7020,9 @@ MKH.tablestate = (function () {
   }
 
   function takePicked(table, seat, pick, ref) {
+    if (pick.from === 'encTop') {
+      return table.enc.deck.splice(table.enc.deck.indexOf(ref), 1)[0];
+    }
     if (pick.from === 'hand') {
       return seat.hand.splice(seat.hand.indexOf(ref), 1)[0];
     }
@@ -7143,6 +7169,85 @@ MKH.tablestate = (function () {
       return;
     }
     takeEncounter(table, seat, deckAt >= 0 ? 'deck' : 'discard', deckAt >= 0 ? deckAt : discardAt, 'draw', true);
+  }
+
+  /* ── 이야기 자산(외부 신들의 전쟁 86051 ~ 86055) ── */
+  /* 바깥 세계의 망토: 교전하려던 적을 소진시킨다 — 탁자는 이미 교전을 걸었으니 교전을 풀고 소진(누르는 것은 사람 — 반응). */
+  function effectExhaustEngaged(table, seat) {
+    const enemy = table.enemies.find((one) => one.uid === table.target);
+    if (enemy) {
+      enemy.exhausted = true;
+      enemy.engaged = '';
+      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」이(가) 교전하는 대신 소진됐어요.');
+    }
+  }
+
+  /* 주머니 차원문: 어느 장소에도 없게(seat.portal — 교전한 적은 그 장소에 남아 교전이 풀린다) 하고 차례를 끝낸다.
+     다음 차례가 시작되면 카드를 버리고 판 위 띠 「시작 장소」로 장소를 고른다(portalOut — 카드 글은 공개된 장소). */
+  function effectPortalIn(table, seat, item) {
+    table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
+    seat.portal = item.uid;
+    seat.at = '';
+    autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」에 들어가 어느 장소에도 없어요 — 차례를 끝내요.');
+    if (!seat.done && table.active === seat.id) {
+      endTurn(table, seat);
+    }
+  }
+
+  function portalOut(table, seat) {
+    const index = seat.portal ? seat.play.findIndex((one) => one.uid === seat.portal) : -1;
+    if (!seat.portal) {
+      return;
+    }
+    delete seat.portal;
+    if (index >= 0) {
+      seat.discard.push(seat.play.splice(index, 1)[0].code);
+    }
+    autoLog(table, seat.name + ': 주머니 차원문을 버렸어요 — 판 위 띠에서 공개된 장소를 골라 나오세요.');
+  }
+
+  /* 두려운 종말: 같은 장소의 정예가 아닌 적을 조우 덱 맨 위로(붙은 카드 · 무리는 판을 떠날 때처럼). */
+  function effectEnemyToDeck(table, seat) {
+    const code = MOVE_FROM.enemy(table, { uid: table.target });
+    if (code) {
+      table.enc.deck.unshift(code);
+      moveLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 조우 덱 맨 위에 놓았어요.', code);
+    }
+  }
+
+  /* 두려운 종말: 조우 덱 위 n장을 보고 m장을 골라 버린다(판 위 띠 「결정」 — 남은 카드의 차례는 그대로, 바꾸려면 조우 덱 찾기로). */
+  function effectPeekDiscard(table, seat, item, effect) {
+    const pick = { from: 'encTop', top: effect.top, count: effect.count };
+    const count = Math.min(effect.count, table.enc.deck.slice(0, effect.top).length);
+    if (count) {
+      pushDecide(table, seat, item, { pick, left: count });
+      log(table, seat.name + ': 조우 덱 위 ' + effect.top + '장을 봐요 — 버릴 ' + count + '장을 판 위 띠의 「결정」에서 골라 주세요.');
+    }
+  }
+
+  /* 마법이 걸린 해골: 덱 맨 위 카드를 이 카드 밑에 뒷면으로(붙은 카드 hidden). */
+  function effectDeckUnder(table, seat, item) {
+    const code = seat.deck.shift();
+    if (code) {
+      item.attached = (item.attached || []).concat({ code, owner: seat.id, hidden: true });
+      log(table, seat.name + ': 덱 맨 위 카드를 「' + nameOf(item.code) + '」 밑에 놓았어요(밑 ' + item.attached.length + '장).');
+    }
+  }
+
+  function effectTestModAttached(table, seat, item) {
+    const count = (item.attached || []).length;
+    if (table.test && count) {
+      table.test.mod += count;
+      log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 판정 +' + count + '.');
+    }
+  }
+
+  function effectDropAttachedRandom(table, seat, item, effect) {
+    Array.from({ length: Math.min(effect.count, (item.attached || []).length) }).forEach(() => {
+      const [card] = item.attached.splice(Math.floor(Math.random() * item.attached.length), 1);
+      attachedPile(table, card).push(card.code);
+      moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」 밑의 「' + nameOf(card.code) + '」을(를) 버렸어요.', card.code, { seat });
+    });
   }
   /* ── 조각 07_cards.js — 주요목적의 목표 · 카드 옮기기 · 뒷면 카드 · 뒷면 고르기 ── */
   /* ── 주요목적의 목표(구문 「목표: …」 — 12-17 00:17 망령 「단서 외의 주요 목적 진행도 검토」) ──
@@ -7958,9 +8063,28 @@ MKH.tablestate = (function () {
 
   /* 성공했을 때 넣을 양(피해 · 단서): 손으로 정한 양(test.amount — 기본 1) + 지금 올려 둔 카드의 추가분(그 판정 종류에 맞는 것만). */
   function testAmount(table) {
+    const base = baseAmount(table);
+    return base + tokenExtra(table, base);
+  }
+
+  function baseAmount(table) {
     const test = table.test;
     const margin = testMargin(table, testResult(table));
     return (test.amount || 1) + committedCards(table).reduce((sum, [, code]) => sum + commitExtra(code, test.kind, margin), 0);
+  }
+
+  /* 12-19 아르카트의 칼날(꾸밈 「성공하면 토큰 최대 n 덜어 추가 피해」): 적을 쓰러뜨리는 데 드는 만큼만 덜어 더한다 — 남는 자원은 카드에 남긴다. */
+  function tokenExtra(table, base) {
+    const rule = table.test.tokenExtra;
+    const item = rule ? table.seats[table.test.seat].play.find((one) => one.uid === rule.uid) : null;
+    const enemy = table.enemies.find((one) => one.uid === table.test.target);
+    return item && enemy ? Math.min(rule.max, item.tokens || 0, Math.max(0, healthLeft(table, enemy) - base)) : 0;
+  }
+
+  function spendTokenExtra(table, count) {
+    const item = table.seats[table.test.seat].play.find((one) => one.uid === table.test.tokenExtra.uid);
+    item.tokens -= count;
+    log(table, '「' + nameOf(item.code) + '」에서 자원 ' + count + '을(를) 덜어 피해를 더했어요(남은 ' + item.tokens + ').');
   }
 
   /* 12-17 10:03: 판정에 실패했을 때 올린 카드의 「실패하면 …」(「분부대로」 · 문밖으로) — 카드의 주인이 받는다. */
@@ -8351,6 +8475,10 @@ MKH.tablestate = (function () {
     } else if (outcome === 'hit' && enemy && enemyImmune(table, enemy)) {
       log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요(카드 효과로 줄 때는 적 창의 − + 로).');
     } else if (outcome === 'hit' && enemy) {
+      const spent = tokenExtra(table, baseAmount(table));
+      if (spent) {
+        spendTokenExtra(table, spent);
+      }
       enemy.damage += amount;
       noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + amount + '.');
       defeatIfDead(table, enemy);
@@ -8720,6 +8848,7 @@ MKH.tablestate = (function () {
     if (!seat) {
       return;
     }
+    portalOut(table, seat);
     delete seat.air;
     const place = placeOf(table, seat.at);
     const ride = vehicleOf(table, seat);

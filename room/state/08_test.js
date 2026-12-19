@@ -196,9 +196,28 @@
 
   /* 성공했을 때 넣을 양(피해 · 단서): 손으로 정한 양(test.amount — 기본 1) + 지금 올려 둔 카드의 추가분(그 판정 종류에 맞는 것만). */
   function testAmount(table) {
+    const base = baseAmount(table);
+    return base + tokenExtra(table, base);
+  }
+
+  function baseAmount(table) {
     const test = table.test;
     const margin = testMargin(table, testResult(table));
     return (test.amount || 1) + committedCards(table).reduce((sum, [, code]) => sum + commitExtra(code, test.kind, margin), 0);
+  }
+
+  /* 12-19 아르카트의 칼날(꾸밈 「성공하면 토큰 최대 n 덜어 추가 피해」): 적을 쓰러뜨리는 데 드는 만큼만 덜어 더한다 — 남는 자원은 카드에 남긴다. */
+  function tokenExtra(table, base) {
+    const rule = table.test.tokenExtra;
+    const item = rule ? table.seats[table.test.seat].play.find((one) => one.uid === rule.uid) : null;
+    const enemy = table.enemies.find((one) => one.uid === table.test.target);
+    return item && enemy ? Math.min(rule.max, item.tokens || 0, Math.max(0, healthLeft(table, enemy) - base)) : 0;
+  }
+
+  function spendTokenExtra(table, count) {
+    const item = table.seats[table.test.seat].play.find((one) => one.uid === table.test.tokenExtra.uid);
+    item.tokens -= count;
+    log(table, '「' + nameOf(item.code) + '」에서 자원 ' + count + '을(를) 덜어 피해를 더했어요(남은 ' + item.tokens + ').');
   }
 
   /* 12-17 10:03: 판정에 실패했을 때 올린 카드의 「실패하면 …」(「분부대로」 · 문밖으로) — 카드의 주인이 받는다. */
@@ -589,6 +608,10 @@
     } else if (outcome === 'hit' && enemy && enemyImmune(table, enemy)) {
       log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요(카드 효과로 줄 때는 적 창의 − + 로).');
     } else if (outcome === 'hit' && enemy) {
+      const spent = tokenExtra(table, baseAmount(table));
+      if (spent) {
+        spendTokenExtra(table, spent);
+      }
       enemy.damage += amount;
       noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + amount + '.');
       defeatIfDead(table, enemy);
@@ -958,6 +981,7 @@
     if (!seat) {
       return;
     }
+    portalOut(table, seat);
     delete seat.air;
     const place = placeOf(table, seat.at);
     const ride = vehicleOf(table, seat);

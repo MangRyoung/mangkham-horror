@@ -47,7 +47,7 @@
   /* 선택지를 고를 수 있나 — 낼 것이 모자라거나(cannotPay) 아무것도 바꾸지 못하는 선택지는 못 고른다. 일마다 따로 보는 것은 이 표에. */
   const DECIDE_CAN = {
     pick: (table, seat, item, effect) =>
-      pickChoices(seat, effect).length > 0 && (!effect.swarm || Boolean(swarmHostFor(table, seat, item, effect.swarm))),
+      pickChoices(table, seat, effect).length > 0 && (!effect.swarm || Boolean(swarmHostFor(table, seat, item, effect.swarm))),
     handPurge: (table, seat) => seat.hand.length > 0,
     deckPurge: (table, seat) => seat.deck.length > 0,
     aroundClueDrop: (table, seat, item, effect) => ((table.places.find((place) => place.code === effect.code) || {}).around || 0) > 0,
@@ -68,7 +68,7 @@
     const seat = table.seats[entry.seat];
     const item = { code: entry.code, uid: entry.uid };
     if (entry.pick) {
-      return pickChoices(seat, entry.pick).map((choice) => Object.assign({ ok: true }, choice));
+      return pickChoices(table, seat, entry.pick).map((choice) => Object.assign({ ok: true }, choice));
     }
     return entry.options.map((option, at) => ({
       text: option.manual ? '다른 선택지 — 손으로' : option.text,
@@ -108,8 +108,11 @@
     return true;
   }
 
-  /* ── 손 · 자산에서 골라 옮기기(구문 「손 n장 골라 …」 · 「자산(특성 X) 골라 …」 — 게임에서 빼기 · 그 특성 적 밑 무리 카드로) ── */
-  function pickChoices(seat, pick) {
+  /* ── 손 · 자산 · 조우 덱 위에서 골라 옮기기(구문 「손 n장 골라 …」 · 「자산(특성 X) 골라 …」 — 게임에서 빼기 · 그 특성 적 밑 무리 카드로, 「조우 덱 위 n장 보고 m장 버리기」) ── */
+  function pickChoices(table, seat, pick) {
+    if (pick.from === 'encTop') {
+      return table.enc.deck.slice(0, pick.top).map((code) => ({ text: nameOf(code), ref: code }));
+    }
     if (pick.from === 'hand') {
       return seat.hand.map((code) => ({ text: nameOf(code), ref: code }));
     }
@@ -130,7 +133,7 @@
 
   function effectPick(table, seat, item, effect) {
     decideSeats(table, seat, item, effect.scope).forEach((one) => {
-      const count = Math.min(effect.count, pickChoices(one, effect).length);
+      const count = Math.min(effect.count, pickChoices(table, one, effect).length);
       if (effect.swarm && !swarmHostFor(table, one, item, effect.swarm)) {
         log(table, '알림 — 「' + nameOf(item.code) + '」: ' + MKH.data.traitName(effect.swarm) + ' 적이 판에 없어요.');
       } else if (!count) {
@@ -144,11 +147,14 @@
   function choosePick(table, entry, seat, ref) {
     const pick = entry.pick;
     const host = pick.swarm ? swarmHostFor(table, seat, { code: entry.code, uid: entry.uid }, pick.swarm) : null;
-    if (!pickChoices(seat, pick).some((choice) => choice.ref === ref) || (pick.swarm && !host)) {
+    if (!pickChoices(table, seat, pick).some((choice) => choice.ref === ref) || (pick.swarm && !host)) {
       return false;
     }
     const code = takePicked(table, seat, pick, ref);
-    if (host) {
+    if (pick.from === 'encTop') {
+      table.enc.discard.push(code);
+      log(table, seat.name + ': 조우 덱 위의 「' + nameOf(code) + '」을(를) 버렸어요.');
+    } else if (host) {
       host.swarm = (host.swarm || []).concat({ code, owner: seat.id });
       log(
         table,
@@ -161,6 +167,9 @@
   }
 
   function takePicked(table, seat, pick, ref) {
+    if (pick.from === 'encTop') {
+      return table.enc.deck.splice(table.enc.deck.indexOf(ref), 1)[0];
+    }
     if (pick.from === 'hand') {
       return seat.hand.splice(seat.hand.indexOf(ref), 1)[0];
     }
@@ -307,4 +316,83 @@
       return;
     }
     takeEncounter(table, seat, deckAt >= 0 ? 'deck' : 'discard', deckAt >= 0 ? deckAt : discardAt, 'draw', true);
+  }
+
+  /* ── 이야기 자산(외부 신들의 전쟁 86051 ~ 86055) ── */
+  /* 바깥 세계의 망토: 교전하려던 적을 소진시킨다 — 탁자는 이미 교전을 걸었으니 교전을 풀고 소진(누르는 것은 사람 — 반응). */
+  function effectExhaustEngaged(table, seat) {
+    const enemy = table.enemies.find((one) => one.uid === table.target);
+    if (enemy) {
+      enemy.exhausted = true;
+      enemy.engaged = '';
+      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」이(가) 교전하는 대신 소진됐어요.');
+    }
+  }
+
+  /* 주머니 차원문: 어느 장소에도 없게(seat.portal — 교전한 적은 그 장소에 남아 교전이 풀린다) 하고 차례를 끝낸다.
+     다음 차례가 시작되면 카드를 버리고 판 위 띠 「시작 장소」로 장소를 고른다(portalOut — 카드 글은 공개된 장소). */
+  function effectPortalIn(table, seat, item) {
+    table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
+    seat.portal = item.uid;
+    seat.at = '';
+    autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」에 들어가 어느 장소에도 없어요 — 차례를 끝내요.');
+    if (!seat.done && table.active === seat.id) {
+      endTurn(table, seat);
+    }
+  }
+
+  function portalOut(table, seat) {
+    const index = seat.portal ? seat.play.findIndex((one) => one.uid === seat.portal) : -1;
+    if (!seat.portal) {
+      return;
+    }
+    delete seat.portal;
+    if (index >= 0) {
+      seat.discard.push(seat.play.splice(index, 1)[0].code);
+    }
+    autoLog(table, seat.name + ': 주머니 차원문을 버렸어요 — 판 위 띠에서 공개된 장소를 골라 나오세요.');
+  }
+
+  /* 두려운 종말: 같은 장소의 정예가 아닌 적을 조우 덱 맨 위로(붙은 카드 · 무리는 판을 떠날 때처럼). */
+  function effectEnemyToDeck(table, seat) {
+    const code = MOVE_FROM.enemy(table, { uid: table.target });
+    if (code) {
+      table.enc.deck.unshift(code);
+      moveLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 조우 덱 맨 위에 놓았어요.', code);
+    }
+  }
+
+  /* 두려운 종말: 조우 덱 위 n장을 보고 m장을 골라 버린다(판 위 띠 「결정」 — 남은 카드의 차례는 그대로, 바꾸려면 조우 덱 찾기로). */
+  function effectPeekDiscard(table, seat, item, effect) {
+    const pick = { from: 'encTop', top: effect.top, count: effect.count };
+    const count = Math.min(effect.count, table.enc.deck.slice(0, effect.top).length);
+    if (count) {
+      pushDecide(table, seat, item, { pick, left: count });
+      log(table, seat.name + ': 조우 덱 위 ' + effect.top + '장을 봐요 — 버릴 ' + count + '장을 판 위 띠의 「결정」에서 골라 주세요.');
+    }
+  }
+
+  /* 마법이 걸린 해골: 덱 맨 위 카드를 이 카드 밑에 뒷면으로(붙은 카드 hidden). */
+  function effectDeckUnder(table, seat, item) {
+    const code = seat.deck.shift();
+    if (code) {
+      item.attached = (item.attached || []).concat({ code, owner: seat.id, hidden: true });
+      log(table, seat.name + ': 덱 맨 위 카드를 「' + nameOf(item.code) + '」 밑에 놓았어요(밑 ' + item.attached.length + '장).');
+    }
+  }
+
+  function effectTestModAttached(table, seat, item) {
+    const count = (item.attached || []).length;
+    if (table.test && count) {
+      table.test.mod += count;
+      log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 판정 +' + count + '.');
+    }
+  }
+
+  function effectDropAttachedRandom(table, seat, item, effect) {
+    Array.from({ length: Math.min(effect.count, (item.attached || []).length) }).forEach(() => {
+      const [card] = item.attached.splice(Math.floor(Math.random() * item.attached.length), 1);
+      attachedPile(table, card).push(card.code);
+      moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」 밑의 「' + nameOf(card.code) + '」을(를) 버렸어요.', card.code, { seat });
+    });
   }

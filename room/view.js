@@ -689,7 +689,7 @@ MKH.tableview = (function () {
   function startAskHtml(table) {
     const waiting = rules()
       .seatList(table)
-      .filter((seat) => !seat.at && !seat.defeated);
+      .filter((seat) => !seat.at && !seat.defeated && !seat.portal);
     if (!waiting.length || !table.places.length) {
       return '';
     }

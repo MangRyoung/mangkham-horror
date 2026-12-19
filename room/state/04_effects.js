@@ -678,12 +678,15 @@
   }
 
   /* 적 피해의 후보: 같은 장소(기본), 「@ 장소 특성 X」면 그 특성 장소의 적(「빼고 Y」 특성 적은 빼고). */
+  /* 12-19 「교전한 적」(engagedOnly)이면 나와 교전한 적만. 「빼고」 특성은 어느 쪽이든 뺀다(정예 빼고). */
   function enemyInReach(table, seat, effect, enemy) {
-    if (!effect.placeTrait) {
-      return Boolean(seat.at) && enemy.at === seat.at;
-    }
     const place = placeOf(table, enemy.at);
-    return Boolean(place) && hasTraitCode(place.code, effect.placeTrait) && !(effect.notTrait && hasTraitCode(enemy.code, effect.notTrait));
+    const near = effect.engagedOnly
+      ? enemy.engaged === seat.id
+      : effect.placeTrait
+        ? Boolean(place) && hasTraitCode(place.code, effect.placeTrait)
+        : Boolean(seat.at) && enemy.at === seat.at;
+    return near && !(effect.notTrait && hasTraitCode(enemy.code, effect.notTrait));
   }
 
   /* 「인원」이 붙은 수(조사자당)는 조사자 수만큼, 아니면 1. */
@@ -1726,6 +1729,13 @@
     attachNearestFaction: effectAttachNearestFaction,
     huntDown: effectHuntDown,
     findSpawnIf: effectFindSpawnIf,
+    exhaustEngaged: effectExhaustEngaged,
+    portalIn: effectPortalIn,
+    enemyToDeck: effectEnemyToDeck,
+    peekDiscard: effectPeekDiscard,
+    deckUnder: effectDeckUnder,
+    testModAttached: effectTestModAttached,
+    dropAttachedRandom: effectDropAttachedRandom,
     aroundClue: effectAroundClue,
     wardAdd: effectWardAdd,
     ravage: effectRavage,
@@ -1835,9 +1845,11 @@
   /* 조건의 한쪽 값: 「토큰」 = 그 카드에 놓인 토큰(탄약 · 충전) 수, 그 밖은 주머니의 토큰 수(숫자는 숫자 그대로).
      12-09 감우 조사자 시험: 본보기 「필요 토큰 > 0」 이 주머니만 세어 늘 「조건이 안 맞아요」 였다. */
   const CARD_TOKENS = '토큰';
+  /* 12-19 마법이 걸린 해골: 「필요 붙은 > 0」 = 이 카드 밑(붙은) 카드 수. */
+  const CARD_COUNTS = { [CARD_TOKENS]: (card) => card.tokens || 0, 붙은: (card) => (card.attached || []).length };
 
   function needCount(table, card, word) {
-    return word === CARD_TOKENS ? card.tokens || 0 : bagCount(table, word);
+    return CARD_COUNTS[word] ? CARD_COUNTS[word](card) : bagCount(table, word);
   }
 
   /* 평행 짐 컬버의 복수심에 불타는 암령 — 저편에 영혼이 붙을 때마다 공격(카드 글). */
@@ -1855,6 +1867,7 @@
     needPlaceTrait: '그 특성의 장소에 있을 때만 써요',
     needTraitEnemy: '그 특성의 적이 판에 있을 때만 써요',
     needTest: '그 능력으로 판정 중일 때만 써요',
+    needMyTest: '내가 판정 중일 때만 써요',
     needUpgrade: '시트에서 그 향상을 열어야 써요',
   };
 
@@ -1877,6 +1890,7 @@
     needResources: (table, card, effect, seat) => seat.resources >= effect.count * perInvestigators(table, effect),
     needTraitEnemy: (table, card, effect) => table.enemies.some((enemy) => hasTraitCode(enemy.code, effect.trait)),
     needPlaceTrait: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && hasTraitCode(placeOf(table, seat.at).code, effect.trait),
+    needMyTest: (table, card, effect, seat) => Boolean(table.test && table.test.seat === seat.id),
     needTest: (table, card, effect, seat) =>
       Boolean(
         table.test && table.test.seat === seat.id && table.test.skill === effect.skill && (!effect.kinds || effect.kinds.includes(table.test.kind)),

@@ -80,11 +80,11 @@
       item,
       act.effects.filter((effect) => !NEEDS[effect.op]),
     );
-    openActTest(table, seat, item.code, act, targetUid);
+    openActTest(table, seat, item.code, act, targetUid, item);
   }
 
   /* 행동 능력의 꾸밈대로 판정을 연다(startTest 가 행동 1 을 쓴다). 「능력 더하기 민첩」은 그 능력치만큼 보정에 더한다. */
-  function openActTest(table, seat, code, act, targetUid) {
+  function openActTest(table, seat, code, act, targetUid, item = null) {
     const actions = seat.actions;
     startTest(table, seat, act.kind, targetUid);
     /* 12-16 23:51: [fast] 판정 능력(교살용 와이어 · 루거)은 행동을 쓰지 않는다. */
@@ -94,7 +94,8 @@
     const test = table.test;
     Object.assign(test, {
       skill: act.skill || test.skill,
-      mod: test.mod + act.mod + (act.addSkill ? seatStat(seat, act.addSkill) : 0),
+      mod: test.mod + act.mod + (act.addSkill ? seatStat(seat, act.addSkill) : 0) + (act.perToken && item ? item.tokens || 0 : 0),
+      tokenExtra: act.tokenExtra && item ? { uid: item.uid, max: act.tokenExtra } : null,
       amount: 1 + act.extra,
       onSymbol: act.onSymbol,
       source: code,
@@ -298,8 +299,10 @@
   /* 판정 띠에 띄울 단추인가: 그 능력으로 판정 중일 때 쓰는 단추(재능), 또는 「때 …」가 지금 판정과 맞는 반응 단추.
      12-10 01:20 망령 「계속 해」로 뽑은 뒤 반응 단추를 모두 띄웠다가, 01:40 「692 노트 읽고 계속」으로 맞는 자리에만 —
      언제 터지는지 못 읽은 반응(「때」 없음)은 판정 띠에 띄우지 않고 카드 위 단추로만 둔다. */
+  const TEST_NEEDS = ['needTest', 'needMyTest'];
+
   function forThisTest(table, item, button, seat) {
-    const talent = button.effects.some((effect) => effect.op === 'needTest' && NEEDS.needTest(table, item, effect, seat));
+    const talent = button.effects.some((effect) => TEST_NEEDS.includes(effect.op) && NEEDS[effect.op](table, item, effect, seat));
     const whens = button.effects.filter((effect) => effect.op === 'when');
     return (talent || (whens.length > 0 && whens.every((effect) => whenNow(table, effect)))) && fitsChoice(table, item, button, seat);
   }
