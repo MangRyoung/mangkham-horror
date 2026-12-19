@@ -1065,6 +1065,7 @@ MKH.table = (function () {
     const health = rules().enemyHealth(current, card, enemy);
     const dead = Boolean(health) && enemy.damage >= health;
     const bonus = rules().enemyBonus(current, enemy);
+    const strike = rules().enemyStrike(current, enemy);
     const withBonus = (base, by) => (base == null ? '—' : by ? base + by + ' (' + base + (by > 0 ? '+' : '') + by + ')' : base);
     ui.focus = { reopen: () => openEnemy(uid), uid };
     openDialog('sheet', {
@@ -1074,12 +1075,13 @@ MKH.table = (function () {
         ['전투', withBonus(card.enemy_fight, bonus.fight)],
         ['체력', health || '—'],
         ['회피', withBonus(card.enemy_evade, bonus.evade)],
-        ['공격', '피해 ' + (card.enemy_damage || 0) + ' · 공포 ' + (card.enemy_horror || 0)],
+        ['공격', '피해 ' + strike.damage + ' · 공포 ' + strike.horror],
       ],
       body:
         view().trackHtml('hp', 'damage', 'enemyDamage', '받은 피해 / 체력', enemy.damage, health) +
         view().counter('enemyClue', enemy.clues || 0, '단서', 0, '', 'clue') +
         view().counter('enemyDoom', enemy.doom || 0, '파멸', 0, '', 'doom') +
+        mutationCounter(enemy) +
         `<div class="statechips">${enemyChips(current, enemy)}</div>`,
       primary: [
         ['enemyFight', '전투 판정', { primary: !dead }],
@@ -1087,7 +1089,7 @@ MKH.table = (function () {
         ['enemyDefeat', dead ? '쓰러뜨림 — 체력이 다 됐어요' : '쓰러뜨림', { primary: dead, tone: 'kill' }],
       ],
       secondary: [
-        ['enemyAttackOpen', '공격 — 피해 ' + (card.enemy_damage || 0) + ' · 공포 ' + (card.enemy_horror || 0)],
+        ['enemyAttackOpen', '공격 — 피해 ' + strike.damage + ' · 공포 ' + strike.horror],
         ['enemyExhaust', enemy.exhausted ? '준비시키기' : '소진시키기'],
         ['enemyEngageOpen', '교전 상대 바꾸기'],
         ['enemyMoveOpen', '다른 장소로'],
@@ -1100,6 +1102,13 @@ MKH.table = (function () {
         .concat(findButtons([enemy.code]))
         .concat(host().canSpeakAs() ? [['enemySpeak', '이 적으로 말하기']] : []),
     });
+  }
+
+  /* 12-19 13:10 외부 신들의 전쟁 변이(적 위의 자원): 변이체 적이거나 변이가 놓인 적만 칸을 보인다. 손으로 고칠 때는 「변이 더」를 붙이지 않는다. */
+  function mutationCounter(enemy) {
+    return enemy.mutations || rules().hasTraitCode(enemy.code, 'Mutated')
+      ? view().counter('enemyMutation', enemy.mutations || 0, '변이', 0, '', 'resource')
+      : '';
   }
 
   /* 12-19 망령 「무리는 수동 처리 시킬 수 있음?」: 무리 카드를 손으로 더하고 빼기(트라일로고그 「무리 2 하나 더」 · 변형 · 웅웅대는 무리). */
@@ -3636,6 +3645,7 @@ MKH.table = (function () {
     enemyDamage: (data) => change((next) => (focusEnemy(next).damage = step(focusEnemy(next).damage, data.by))),
     enemyClue: (data) => change((next) => (focusEnemy(next).clues = step(focusEnemy(next).clues || 0, data.by))),
     enemyDoom: (data) => change((next) => doomChange(next, focusEnemy(next), data.by)),
+    enemyMutation: (data) => change((next) => (focusEnemy(next).mutations = step(focusEnemy(next).mutations || 0, data.by))),
     enemyRandomMove: () => change((next) => rules().moveEnemyRandom(next, focusEnemy(next))),
     boardZoom: (data) => stepZoom(Number(data.by)),
     boardZoomFit: zoomFit,
@@ -3937,6 +3947,7 @@ MKH.table = (function () {
     'enemyDamage',
     'enemyClue',
     'enemyDoom',
+    'enemyMutation',
     'enemyExhaust',
     'cardToken',
     'cardExhaust',

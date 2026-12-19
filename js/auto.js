@@ -341,6 +341,44 @@ MKH.auto = (function () {
       (found) => ({ by: Number(found[1]) }),
       ['다른 세력 적이 판에 없을 때만 이 카드 세력에 파멸', '다른 세력 적 없으면 세력 파멸 +1'],
     ],
+    /* 12-19 13:10 망령 「그 외에도 손으로 남은거 검토」(외부 신들의 전쟁 변이): 적 위의 자원(room/state 076_mutations.js). */
+    [/^변이 ([+-]\d+)$/, 'mutate', (found) => ({ by: Number(found[1]) }), ['이 적에 변이(적 위의 자원)', '변이 +1']],
+    [
+      /^변이 \+(\d+) (가장 가까운|모든) (.+)$/,
+      'mutateTrait',
+      (found) => ({ count: Number(found[1]), nearest: found[2] === '가장 가까운', trait: found[3] }),
+      ['가장 가까운 · 모든 그 특성(영어) 적에 변이', '변이 +1 가장 가까운 Mutated'],
+    ],
+    [
+      /^같은 장소 특성 적 변이 \+(\d+) (.+)$/,
+      'mutateHere',
+      (found) => ({ count: Number(found[1]), trait: found[2] }),
+      ['이 적과 같은 장소의 그 특성 적마다 변이', '같은 장소 특성 적 변이 +1 Mutated'],
+    ],
+    [
+      /^같은 장소 조사자마다 피해 변이만큼$/,
+      'hitHereByMutations',
+      () => ({}),
+      ['이 적의 변이만큼 같은 장소 조사자마다 피해', '같은 장소 조사자마다 피해 변이만큼'],
+    ],
+    [
+      /^변이 (\d+) 이상이면 (\d+) 덜고 세력 파멸 \+(\d+)$/,
+      'mutationCash',
+      (found) => ({ at: Number(found[1]), take: Number(found[2]), doom: Number(found[3]) }),
+      ['변이가 n 이상이면 덜고 세력 주요사건에 파멸', '변이 3 이상이면 2 덜고 세력 파멸 +2'],
+    ],
+    [
+      /^버린 더미 맨 위 특성 (.+) 뽑기$/,
+      'drawDiscardTrait',
+      (found) => ({ trait: found[1] }),
+      ['조우 버린 더미 맨 위의 그 특성 카드 뽑기(판정 중이면 끝낸 뒤)', '버린 더미 맨 위 특성 Hex 뽑기'],
+    ],
+    [
+      /^올린 카드 (하나|모두) 특성 적 (.+) 밑 무리로$/,
+      'committedToSwarm',
+      (found) => ({ all: found[1] === '모두', trait: found[2] }),
+      ['판정에 올린 카드를 그 특성 적 밑 무리 카드로', '올린 카드 하나 특성 적 Insect 밑 무리로'],
+    ],
     [/^결계 \+(\d+) (\S+)$/, 'wardAdd', (found) => ({ by: Number(found[1]), name: found[2] }), ['그 세력 주요사건에 결계', '결계 +1 파랑']],
     [
       /^둘레 단서 \+(\d+) (\S+)$/,
@@ -778,7 +816,7 @@ MKH.auto = (function () {
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
        때는 차례 끝(그 카드를 가진 조사자) · 라운드 끝(정비 단계를 마칠 때) · 조사 성공 뒤(부착된 장소를 조사에 성공했을 때). */
     [
-      /^강제 (차례 끝 여기|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|마지막 단서|들어올 때|교전하면|조사 시작|조사 끝|적 시작|적 끝): (.+)$/,
+      /^강제 (차례 끝 여기|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|마지막 단서|들어올 때|교전하면|조사 시작|조사 끝|적 시작|적 끝|공격할 때): (.+)$/,
       'forced',
       (found) => ({ when: found[1], effects: parseEffects(found[2]) }),
       ['강제 효과(차례 끝 · 라운드 끝 · 부착된 장소 조사 성공 뒤)', '강제 차례 끝: 판정 의지 3; 성공하면 이 카드 버리기'],
@@ -973,6 +1011,9 @@ MKH.auto = (function () {
     [/^출현 열쇠: (\d+)$/, 'spawnKey', (found) => ({ count: Number(found[1]) }), ['나타날 때 이 적 위에 열쇠', '출현 열쇠: 1']],
     /* 12-19 망령 「계속 해」: 외부 신들의 전쟁 — 적 · 재앙의 세력(전쟁 키워드 적은 다른 세력 적 쪽으로 움직이고 공격한다), 인쇄되지 않은 파멸 한도(「그룹마다 6」),
        마지막 주요사건이 그 세력 적에게서 냉담 · 전쟁을 빼고 사냥꾼을 준다. */
+    [/^변이 더: (\d+)$/, 'mutationExtra', (found) => ({ by: Number(found[1]) }), ['변이를 놓을 때마다 n 더(판에 있는 동안)', '변이 더: 1']],
+    [/^체력 변이마다: \+(\d+)$/, 'mutationHealth', (found) => ({ by: Number(found[1]) }), ['변이마다 체력 +n', '체력 변이마다: +1']],
+    [/^피해 변이마다: \+(\d+)$/, 'mutationDamage', (found) => ({ by: Number(found[1]) }), ['변이마다 공격 피해 +n', '피해 변이마다: +1']],
     [/^세력: (\S+)$/, 'faction', (found) => ({ name: found[1] }), ['적 · 재앙의 세력(외부 신들의 전쟁)', '세력: 파랑']],
     [/^파멸 한도: (\d+)$/, 'doomFixed', (found) => ({ count: Number(found[1]) }), ['카드에 인쇄되지 않은 파멸 한도', '파멸 한도: 6']],
     [
@@ -1357,6 +1398,13 @@ MKH.auto = (function () {
     /* 12-17 09:34 「경보 수치를 쓰는 시나리오」(달의 어두운 면 · 카지노): 탁자에 경보 칸을 켠다. 참조 카드 토큰 X = 경보 절반(올림)은 「토큰 X <토큰>: 경보 절반」. */
     [/^세팅: 경보 쓰기$/, 'step', () => ({ op: 'alarmOn' })],
     [/^토큰 X (\S+): 경보 절반$/, 'tokenAlarm', (found) => ({ token: found[1] })],
+    /* 12-19 외부 신들의 전쟁 참조 카드: 기호 토큰이 하는 일(실패하면 · 뽑자마자) — 일은 표 EFFECTS(변이 · 버린 더미 뽑기 · 올린 카드 무리로). */
+    [
+      /^토큰 (실패|공개) (앞|뒤) (\S+): 일 (.+)$/,
+      'tokenDo',
+      (found) => ({ when: found[1], side: found[2], token: found[3], effects: parseEffects(found[4]) }),
+      ['기호 토큰의 일(실패하면 · 뽑자마자)', '토큰 실패 앞 cultist: 일 변이 +1 가장 가까운 Mutated'],
+    ],
     /* 12-19 망령 「손으로 남은거 검토」: 참조 카드의 「-n for each …」 — TTS 자료는 한 개 몫(-n)만 적혀 고정값처럼 들어갔다(외부 신들의 전쟁 해골 등 9장).
        「토큰 마다 앞|뒤 <토큰>: <셈> -n( 최대 -m)」 = 판정할 때 셈만큼 곱한다(셈은 room/state.js TOKEN_COUNTS 표). 셀 수 없는 것은 「손으로」(판정 띠에서 보정). */
     [
@@ -1518,6 +1566,9 @@ MKH.auto = (function () {
     'beneath',
     'spawnKey',
     'faction',
+    'mutationExtra',
+    'mutationHealth',
+    'mutationDamage',
     'doomFixed',
     'factionHunts',
     'locusStat',
@@ -1616,6 +1667,9 @@ MKH.auto = (function () {
     beneath: '밑 카드',
     spawnKey: '나타날 때 열쇠',
     faction: '세력',
+    mutationExtra: '변이 더',
+    mutationHealth: '변이마다 체력',
+    mutationDamage: '변이마다 피해',
     doomFixed: '파멸 한도',
     factionHunts: '세력 적이 사냥꾼으로',
     locusStat: '거점 밖 능력치',
@@ -2182,6 +2236,15 @@ MKH.auto = (function () {
   }
 
   /* 조사자마다 더하는 체력 · 파멸 한도(구문 「체력 조사자마다: +N」 · 「파멸 한도 조사자마다: +N」)에 조사자 수를 곱한 값. */
+  /* 변이 줄(「변이 더」 · 「체력 변이마다」 · 「피해 변이마다」)의 합. 없으면 0. */
+  function perMutation(code, kind) {
+    return effects('cards', code, kind).reduce((sum, line) => sum + line.by, 0);
+  }
+
+  function mutationExtra(code) {
+    return perMutation(code, 'mutationExtra');
+  }
+
   function perInvestigator(code, kind, players) {
     return effects('cards', code, kind).reduce((sum, line) => sum + line.count, 0) * players;
   }
@@ -2275,6 +2338,13 @@ MKH.auto = (function () {
   }
 
   /* 그 기호 토큰을 뽑고 실패했을 때 받는 것들(구문 「토큰 실패 …」): [{ take, count } | { dropClues }] */
+  /* 「토큰 실패|공개 …: 일 …」 — when = '실패' | '공개'. */
+  function tokenDos(referenceCode, side, token, when) {
+    return effects('scen', referenceCode, 'tokenDo').filter(
+      (effect) => effect.side === SIDE_WORDS[side] && effect.token === token && effect.when === when,
+    );
+  }
+
   function tokenFails(referenceCode, side, token) {
     return effects('scen', referenceCode, 'tokenFail').filter((effect) => effect.side === SIDE_WORDS[side] && effect.token === token);
   }
@@ -2465,6 +2535,9 @@ MKH.auto = (function () {
     flipGives,
     failChoice,
     tokenFails,
+    tokenDos,
+    perMutation,
+    mutationExtra,
     finds,
     findLabel,
     spawnPick,

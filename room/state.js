@@ -3968,6 +3968,13 @@ MKH.tablestate = (function () {
     successDiscard: effectSuccessDiscard,
     successDo: effectSuccessDo,
     traitEnemyHit: effectTraitEnemyHit,
+    mutate: effectMutate,
+    mutateTrait: effectMutateTrait,
+    mutateHere: effectMutateHere,
+    hitHereByMutations: effectHitHereByMutations,
+    mutationCash: effectMutationCash,
+    drawDiscardTrait: effectDrawDiscardTrait,
+    committedToSwarm: effectCommittedToSwarm,
     aroundClue: effectAroundClue,
     wardAdd: effectWardAdd,
     ravage: effectRavage,
@@ -4360,6 +4367,7 @@ MKH.tablestate = (function () {
       log(table, seat.name + ': 「' + nameOf(test.source) + '」 — 판정에 실패해 ' + TAKE_WORDS[rule.take] + ' ' + count + '.');
     });
     tokenFailRules(table).forEach((rule) => takeTokenFail(table, seat, rule));
+    runTokenDos(table, '실패', table.drawn || []);
     failToThreat(table);
     test.failTaken = true;
   }
@@ -6120,7 +6128,8 @@ MKH.tablestate = (function () {
     const players = Math.max(1, table.order.length);
     const bonus = enemy ? enemyBonus(table, enemy).health : 0;
     const printed = Math.max(0, card.health || 0);
-    return printed * (card.health_per_investigator ? players : 1) + MKH.auto.perInvestigator(card.code, 'healthPer', players) + bonus;
+    const mutated = enemy ? (enemy.mutations || 0) * MKH.auto.perMutation(card.code, 'mutationHealth') : 0;
+    return printed * (card.health_per_investigator ? players : 1) + MKH.auto.perInvestigator(card.code, 'healthPer', players) + bonus + mutated;
   }
 
   /* 12-17 05:16 팀원 제보(지하 세계의 포식자 주요사건 2a 「모든 적은 +1 전투와 +1 회피」): 판의 카드가 적에게 늘 붙여 주는 수치(구문 「적 보정( 여기): …」).
@@ -6416,8 +6425,9 @@ MKH.tablestate = (function () {
   }
 
   function warStrike(table, enemy, target) {
-    const card = MKH.data.card(enemy.code) || {};
-    const hit = (card.enemy_damage || 0) + (card.enemy_horror || 0);
+    runForced(table, null, { code: enemy.code, uid: enemy.uid }, '공격할 때');
+    const strike = enemyStrike(table, enemy);
+    const hit = strike.damage + strike.horror;
     target.damage += hit;
     autoLog(table, '전쟁 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(target.code) + '」에게 ' + hit + ' 피해를 줬어요.');
     const before = table.enemies.length;
@@ -6593,6 +6603,178 @@ MKH.tablestate = (function () {
     changeWards(table, track.deck, effect.by);
     log(table, '「' + nameOf(item.code) + '」 — ' + track.name + ' 주요사건에 결계 ' + effect.by + '(결계 ' + table[track.deck].wards + ').');
   }
+  /* ── 조각 076_mutations.js — 변이(적 위의 자원) · 올린 카드를 무리 카드로 · 기호 토큰의 일 ── */
+  /* 12-19 13:10 망령 「그 외에도 손으로 남은거 검토 하란 뜻이야」(외부 신들의 전쟁): 변이 = 적 위에 놓인 자원(enemy.mutations, 적 창의 − + 로도 고친다).
+     놓을 때 판에 「변이 더: n」 적(사악한 무리 어미)이 있으면 n 을 더 놓는다. 수치는 「체력 변이마다: +n」 · 「피해 변이마다: +n」(enemyHealth · enemyStrike). */
+  function addMutations(table, enemy, count) {
+    const extra = count > 0 ? table.enemies.reduce((sum, other) => sum + MKH.auto.mutationExtra(other.code), 0) : 0;
+    const before = enemy.mutations || 0;
+    enemy.mutations = Math.max(0, before + count + extra);
+    if (enemy.mutations !== before) {
+      log(table, '변이 — 「' + nameOf(enemy.code) + '」 ' + before + ' → ' + enemy.mutations + (extra ? '(변이 더 +' + extra + ')' : '') + '.');
+    }
+  }
+
+  /* 적이 한 번 공격할 때의 피해 · 공포(인쇄 수치 + 변이마다 더하는 피해). */
+  function enemyStrike(table, enemy) {
+    const card = MKH.data.card(enemy.code) || {};
+    const fromMutations = (enemy.mutations || 0) * MKH.auto.perMutation(enemy.code, 'mutationDamage');
+    return { damage: (card.enemy_damage || 0) + fromMutations, horror: card.enemy_horror || 0 };
+  }
+
+  function itemEnemy(table, item) {
+    return table.enemies.find((enemy) => enemy.uid === item.uid);
+  }
+
+  /* 「변이 ±n」: 이 카드(적)에. */
+  function effectMutate(table, seat, item, effect) {
+    const enemy = itemEnemy(table, item);
+    if (enemy) {
+      addMutations(table, enemy, effect.by);
+    }
+  }
+
+  /* 「변이 +n 가장 가까운|모든 <영어 특성>」: 조사자에게서 가장 가까운(같은 거리가 여럿이면 첫 적에 넣고 알림) · 판의 모든 그 특성 적에. */
+  function effectMutateTrait(table, seat, item, effect) {
+    const pool = table.enemies.filter((enemy) => hasTraitCode(enemy.code, effect.trait));
+    if (!pool.length) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: ' + MKH.data.traitName(effect.trait) + ' 적이 판에 없어 변이를 놓지 않았어요.');
+      return;
+    }
+    if (!effect.nearest) {
+      pool.forEach((enemy) => addMutations(table, enemy, effect.count));
+      return;
+    }
+    const here = seat && placeOf(table, seat.at);
+    const far = here ? distancesFrom(table, [here]) : new Map();
+    const reach = (enemy) => (far.has(enemy.at) ? far.get(enemy.at) : Infinity);
+    const best = Math.min(...pool.map(reach));
+    const near = pool.filter((enemy) => reach(enemy) === best);
+    addMutations(table, near[0], effect.count);
+    if (near.length > 1) {
+      log(table, '알림 — 가장 가까운 ' + MKH.data.traitName(effect.trait) + ' 적이 여럿이에요. 다른 적이면 적 창의 변이 − + 로 옮겨 주세요.');
+    }
+  }
+
+  /* 「같은 장소 특성 적 변이 +n <영어 특성>」: 이 적과 같은 장소의 그 특성 적마다(자기도). */
+  function effectMutateHere(table, seat, item, effect) {
+    const self = itemEnemy(table, item);
+    if (self) {
+      table.enemies
+        .filter((enemy) => enemy.at === self.at && hasTraitCode(enemy.code, effect.trait))
+        .forEach((enemy) => addMutations(table, enemy, effect.count));
+    }
+  }
+
+  /* 「같은 장소 조사자마다 피해 변이만큼」: 이 적 위의 변이 수만큼 같은 장소의 조사자마다 피해. */
+  function effectHitHereByMutations(table, seat, item) {
+    const self = itemEnemy(table, item);
+    const count = self ? self.mutations || 0 : 0;
+    if (!count) {
+      return;
+    }
+    standingSeats(table)
+      .filter((other) => other.at && other.at === self.at)
+      .forEach((other) => {
+        other.damage += count;
+        log(table, other.name + ': 「' + nameOf(self.code) + '」의 변이 ' + count + '만큼 피해 ' + count + '.');
+      });
+  }
+
+  /* 「변이 n 이상이면 m 덜고 세력 파멸 +k」(낙원의 인도자). */
+  function effectMutationCash(table, seat, item, effect) {
+    const self = itemEnemy(table, item);
+    if (!self || (self.mutations || 0) < effect.at) {
+      return;
+    }
+    self.mutations -= effect.take;
+    log(table, '변이 — 「' + nameOf(self.code) + '」에서 ' + effect.take + '을(를) 덜었어요(남은 ' + self.mutations + ').');
+    factionDoom(table, MKH.auto.faction(self.code), effect.doom, self.code);
+  }
+
+  /* ── 기호 토큰의 일(구문 「토큰 실패|공개 앞|뒤 <토큰>: 일 …」) ──
+     실패는 「실패 효과 받기」 때(takeFailEffects), 공개는 판정 중에 뽑은 그 자리에서(drawToken). 하는 사람은 판정하는 조사자, 카드는 참조 카드. */
+  function tokenDoRules(table, when, tokens) {
+    const side = ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front';
+    return tokens.flatMap((token) => MKH.auto.tokenDos(table.ref, side, token, when));
+  }
+
+  function runTokenDos(table, when, tokens) {
+    const seat = table.test && table.seats[table.test.seat];
+    if (!seat || !autoOn(table)) {
+      return;
+    }
+    tokenDoRules(table, when, tokens).forEach((rule) => {
+      autoLog(
+        table,
+        seat.name + ': ' + (MKH.text.ICONS[rule.token] || rule.token) + ' 토큰 — ' + (when === '실패' ? '판정에 실패해 ' : '') + '참조 카드의 일.',
+      );
+      runEffects(table, seat, { code: table.ref }, rule.effects);
+    });
+  }
+
+  /* 「버린 더미 맨 위 특성 <영어 특성> 뽑기」: 조우 버린 더미에서 맨 위의 그 특성 카드를 뽑는다 — 판정 중이면 판정을 끝낸 뒤에(drawAfterTest). */
+  function effectDrawDiscardTrait(table, seat, item, effect) {
+    if (table.test) {
+      table.test.drawAfter = { seat: seat.id, trait: effect.trait };
+      return;
+    }
+    drawDiscardTrait(table, seat, effect.trait);
+  }
+
+  function drawDiscardTrait(table, seat, trait) {
+    const index = table.enc.discard.map((code) => hasTraitCode(code, trait)).lastIndexOf(true);
+    if (index < 0) {
+      log(table, '알림 — 조우 버린 더미에 ' + MKH.data.traitName(trait) + ' 카드가 없어요.');
+      return;
+    }
+    const [code] = table.enc.discard.splice(index, 1);
+    table.enc.deck.unshift(code);
+    autoLog(table, seat.name + ': 조우 버린 더미 맨 위의 ' + MKH.data.traitName(trait) + ' 카드 「' + nameOf(code) + '」를 뽑아요.');
+    drawEncounter(table, seat, true);
+  }
+
+  function drawAfterTest(table, pending) {
+    const seat = pending && table.seats[pending.seat];
+    if (seat) {
+      drawDiscardTrait(table, seat, pending.trait);
+    }
+  }
+
+  /* 「올린 카드 하나|모두 특성 적 <영어 특성> 밑 무리로」: 판정을 끝낼 때 올린 카드를 버리지 않고 그 특성 적 밑에 무리 카드로.
+     적이 여럿이면 첫 적(알림), 「하나」인데 올린 카드가 여럿이면 처음 올린 카드(알림 — 다른 카드면 손으로). */
+  function effectCommittedToSwarm(table, seat, item, effect) {
+    if (table.test) {
+      table.test.toSwarm = { all: effect.all, trait: effect.trait };
+    }
+  }
+
+  function swarmTargets(table, seat) {
+    const rule = table.test.toSwarm;
+    const picked = rule ? (rule.all ? table.test.committed : table.test.committed.slice(0, 1)) : [];
+    const insects = picked.length ? table.enemies.filter((enemy) => hasTraitCode(enemy.code, rule.trait)) : [];
+    if (picked.length && !insects.length) {
+      log(table, '알림 — ' + MKH.data.traitName(rule.trait) + ' 적이 판에 없어 올린 카드는 그대로 버려요.');
+    }
+    if (!insects.length) {
+      return new Map();
+    }
+    const host = insects[0];
+    host.swarm = host.swarm || [];
+    log(
+      table,
+      seat.name +
+        ': 올린 카드 ' +
+        picked.length +
+        '장을 「' +
+        nameOf(host.code) +
+        '」 밑에 무리 카드로 놓아요.' +
+        (insects.length > 1 ? ' ' + MKH.data.traitName(rule.trait) + ' 적이 여럿이라 첫 적에 — 다른 적이면 손으로.' : '') +
+        (!rule.all && table.test.committed.length > 1 ? ' 처음 올린 카드로 했어요 — 다른 카드면 손으로.' : ''),
+    );
+    return new Map(picked.map((handIndex) => [handIndex, host]));
+  }
+
   /* ── 조각 07_cards.js — 주요목적의 목표 · 카드 옮기기 · 뒷면 카드 · 뒷면 고르기 ── */
   /* ── 주요목적의 목표(구문 「목표: …」 — 12-17 00:17 망령 「단서 외의 주요 목적 진행도 검토」) ──
      목표를 이루면 자동 처리가 켜진 동안 주요목적을 넘긴다(넘기면 구문 · 뒷면 고르기는 손으로 넘길 때와 같이). 마지막 장이면 알림만.
@@ -7139,6 +7321,7 @@ MKH.tablestate = (function () {
     table.drawn.push(token);
     log(table, '혼돈 토큰: ' + (MKH.text.ICONS[token] || token));
     symbolHit(table, token);
+    runTokenDos(table, '공개', [token]);
     revealAnother(table, token);
     return token;
   }
@@ -7867,10 +8050,18 @@ MKH.tablestate = (function () {
     const seat = table.seats[table.test.seat];
     const result = testResult(table);
     const cards = committedCards(table);
+    const toSwarm = swarmTargets(table, seat);
     table.test.committed
       .slice()
       .sort((left, right) => right - left)
-      .forEach((handIndex) => seat.discard.push(...seat.hand.splice(handIndex, 1)));
+      .forEach((handIndex) => {
+        const [code] = seat.hand.splice(handIndex, 1);
+        if (toSwarm.has(handIndex)) {
+          toSwarm.get(handIndex).swarm.push({ code, owner: seat.id });
+        } else {
+          seat.discard.push(code);
+        }
+      });
     (table.test.assist || [])
       .filter((item) => !item.beneath)
       .forEach((item) => table.seats[item.seat] && table.seats[item.seat].discard.push(item.code));
@@ -7889,7 +8080,9 @@ MKH.tablestate = (function () {
       flee(table, attacked);
     }
     returnTokens(table);
+    const drawAfter = table.test.drawAfter;
     delete table.test;
+    drawAfterTest(table, drawAfter);
   }
 
   /* 판정에 성공했으니 「성공하면 이 카드 버리기」로 걸어 둔 카드를 버린다(그 사이 영역을 떠났으면 그대로). */
@@ -7922,16 +8115,18 @@ MKH.tablestate = (function () {
   }
 
   /* 적 하나가 조사자 하나를 공격한다: 그 적의 피해 · 공포를 준다. 소진은 부르는 쪽이 정한다(적 단계의 공격만 소진). */
+  /* 12-19: 공격할 때의 강제(「강제 공격할 때: 변이 +1」 — 끔찍한 쇼고스)를 먼저 하고, 피해는 변이까지 센 값(enemyStrike). */
   function enemyHits(table, enemy, seat) {
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
-    seat.damage += card.enemy_damage || 0;
-    seat.horror += card.enemy_horror || 0;
+    if (autoOn(table)) {
+      runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '공격할 때');
+    }
+    const strike = enemyStrike(table, enemy);
+    seat.damage += strike.damage;
+    seat.horror += strike.horror;
     /* 12-17 09:34 「공격을 취소한다」 사건(포위 · 몸으로 막기 …)이 무르도록 가장 최근 공격을 적어 둔다. */
-    table.lastAttack = { seat: seat.id, enemy: enemy.uid, damage: card.enemy_damage || 0, horror: card.enemy_horror || 0, logN: table.logN || 0 };
-    log(
-      table,
-      '「' + card.name + '」이(가) ' + seat.name + '을(를) 공격: 피해 ' + (card.enemy_damage || 0) + ' · 공포 ' + (card.enemy_horror || 0) + '.',
-    );
+    table.lastAttack = { seat: seat.id, enemy: enemy.uid, damage: strike.damage, horror: strike.horror, logN: table.logN || 0 };
+    log(table, '「' + card.name + '」이(가) ' + seat.name + '을(를) 공격: 피해 ' + strike.damage + ' · 공포 ' + strike.horror + '.');
   }
 
   /* 12-09 「회합」 2인 시험: 브라니티가 피해 8/8 · 공포 7/6 이 됐는데 아무 표시가 없었다 — 체력이나 정신력이 다하면 쓰러짐으로 적고 알린다.
@@ -8339,6 +8534,10 @@ MKH.tablestate = (function () {
     customOf,
     checkObjective,
     payBlocker,
+    addMutations,
+    hasTraitCode,
+    tokenDoRules,
+    enemyStrike,
     canPay,
     payPlace,
     reviveSeat,

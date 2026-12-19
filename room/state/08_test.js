@@ -657,10 +657,18 @@
     const seat = table.seats[table.test.seat];
     const result = testResult(table);
     const cards = committedCards(table);
+    const toSwarm = swarmTargets(table, seat);
     table.test.committed
       .slice()
       .sort((left, right) => right - left)
-      .forEach((handIndex) => seat.discard.push(...seat.hand.splice(handIndex, 1)));
+      .forEach((handIndex) => {
+        const [code] = seat.hand.splice(handIndex, 1);
+        if (toSwarm.has(handIndex)) {
+          toSwarm.get(handIndex).swarm.push({ code, owner: seat.id });
+        } else {
+          seat.discard.push(code);
+        }
+      });
     (table.test.assist || [])
       .filter((item) => !item.beneath)
       .forEach((item) => table.seats[item.seat] && table.seats[item.seat].discard.push(item.code));
@@ -679,7 +687,9 @@
       flee(table, attacked);
     }
     returnTokens(table);
+    const drawAfter = table.test.drawAfter;
     delete table.test;
+    drawAfterTest(table, drawAfter);
   }
 
   /* 판정에 성공했으니 「성공하면 이 카드 버리기」로 걸어 둔 카드를 버린다(그 사이 영역을 떠났으면 그대로). */
@@ -712,16 +722,18 @@
   }
 
   /* 적 하나가 조사자 하나를 공격한다: 그 적의 피해 · 공포를 준다. 소진은 부르는 쪽이 정한다(적 단계의 공격만 소진). */
+  /* 12-19: 공격할 때의 강제(「강제 공격할 때: 변이 +1」 — 끔찍한 쇼고스)를 먼저 하고, 피해는 변이까지 센 값(enemyStrike). */
   function enemyHits(table, enemy, seat) {
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
-    seat.damage += card.enemy_damage || 0;
-    seat.horror += card.enemy_horror || 0;
+    if (autoOn(table)) {
+      runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '공격할 때');
+    }
+    const strike = enemyStrike(table, enemy);
+    seat.damage += strike.damage;
+    seat.horror += strike.horror;
     /* 12-17 09:34 「공격을 취소한다」 사건(포위 · 몸으로 막기 …)이 무르도록 가장 최근 공격을 적어 둔다. */
-    table.lastAttack = { seat: seat.id, enemy: enemy.uid, damage: card.enemy_damage || 0, horror: card.enemy_horror || 0, logN: table.logN || 0 };
-    log(
-      table,
-      '「' + card.name + '」이(가) ' + seat.name + '을(를) 공격: 피해 ' + (card.enemy_damage || 0) + ' · 공포 ' + (card.enemy_horror || 0) + '.',
-    );
+    table.lastAttack = { seat: seat.id, enemy: enemy.uid, damage: strike.damage, horror: strike.horror, logN: table.logN || 0 };
+    log(table, '「' + card.name + '」이(가) ' + seat.name + '을(를) 공격: 피해 ' + strike.damage + ' · 공포 ' + strike.horror + '.');
   }
 
   /* 12-09 「회합」 2인 시험: 브라니티가 피해 8/8 · 공포 7/6 이 됐는데 아무 표시가 없었다 — 체력이나 정신력이 다하면 쓰러짐으로 적고 알린다.
@@ -1129,6 +1141,10 @@
     customOf,
     checkObjective,
     payBlocker,
+    addMutations,
+    hasTraitCode,
+    tokenDoRules,
+    enemyStrike,
     canPay,
     payPlace,
     reviveSeat,

@@ -463,6 +463,7 @@ MKH.tableview = (function () {
       (boosted ? `<span class="tok boost" title="판의 카드가 붙여 주는 수치">${escape(boosted)}</span>` : '') +
       (enemy.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${enemy.clues}</span>` : '') +
       (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '') +
+      (enemy.mutations ? `<span class="tok res" title="변이(적 위의 자원)">${glyph('resource')}변이 ${enemy.mutations}</span>` : '') +
       ((enemy.swarm || []).length ? `<span class="tok swarm" title="무리 카드 — 하나하나가 같은 수치의 적">무리 ${enemy.swarm.length}</span>` : '') +
       (enemy.shadow ? '<span class="tok shadow" title="은폐 — 그림자 속(장소의 은폐 카드를 드러내면 나와요)">그림자 속</span>' : '');
     /* 09:31 망령 「교전은 … 작게 토큰 띄울 게 아니라 서로 교전 선으로 묶어줘」: 판 위의 적은 교전 상대와 선으로 잇는다(room/table.js drawEngagements). 판 밖의 적만 얼굴 딱지. */
@@ -772,8 +773,10 @@ MKH.tableview = (function () {
     const drops = tokenRules
       .filter((rule) => rule.dropClues)
       .map((rule) => '단서 ' + rule.dropClues + ' 장소에 ' + (test.failTaken ? '놓음' : '놓기'));
+    const dos = rules().tokenDoRules(table, '실패', table.drawn || []).length ? ['기호 토큰의 일 ' + (test.failTaken ? '함' : '하기')] : [];
     const parts = (takes.length ? [takes.join(' · ') + (test.failTaken ? ' 받음' : ' 받기')] : []).concat(
       drops,
+      dos,
       test.onFailThreat ? ['위협 영역에 ' + (test.failTaken ? '놓음' : '놓기')] : [],
     );
     const finds = tokenRules

@@ -194,8 +194,9 @@
   }
 
   function warStrike(table, enemy, target) {
-    const card = MKH.data.card(enemy.code) || {};
-    const hit = (card.enemy_damage || 0) + (card.enemy_horror || 0);
+    runForced(table, null, { code: enemy.code, uid: enemy.uid }, '공격할 때');
+    const strike = enemyStrike(table, enemy);
+    const hit = strike.damage + strike.horror;
     target.damage += hit;
     autoLog(table, '전쟁 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(target.code) + '」에게 ' + hit + ' 피해를 줬어요.');
     const before = table.enemies.length;

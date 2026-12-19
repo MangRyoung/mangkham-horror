@@ -158,6 +158,7 @@
       log(table, seat.name + ': 「' + nameOf(test.source) + '」 — 판정에 실패해 ' + TAKE_WORDS[rule.take] + ' ' + count + '.');
     });
     tokenFailRules(table).forEach((rule) => takeTokenFail(table, seat, rule));
+    runTokenDos(table, '실패', table.drawn || []);
     failToThreat(table);
     test.failTaken = true;
   }
