@@ -1815,6 +1815,7 @@
     selfClueGive: effectSelfClueGive,
     selfIf: effectSelfIf,
     cluesPer: effectCluesPer,
+    groupClues: effectGroupClues,
     traitEnemyHit: effectTraitEnemyHit,
     mutate: effectMutate,
     mutateTrait: effectMutateTrait,

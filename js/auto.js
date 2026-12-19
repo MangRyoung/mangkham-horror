@@ -220,9 +220,9 @@ MKH.auto = (function () {
     [/^회피 자동 (모두|1)$/, 'autoEvade', (found) => ({ all: found[1] === '모두' }), ['같은 장소의 적을 판정 없이 회피', '회피 자동 모두']],
     /* 12-19 피터 클로버 「같은 장소의 [[범죄자]] 적 하나를 자동으로 회피」. */
     [
-      /^회피 자동 1 특성 (\S+)$/,
+      /^회피 자동 (1|모두) 특성 (\S+)$/,
       'autoEvade',
-      (found) => ({ all: false, trait: found[1] }),
+      (found) => ({ all: found[1] === '모두', trait: found[2] }),
       ['같은 장소의 그 특성 적 하나를 판정 없이 회피', '회피 자동 1 특성 Criminal'],
     ],
     [/^피해 (\d)마다 공포 1$/, 'horrorPerDamage', (found) => ({ per: Number(found[1]) })],
@@ -762,6 +762,19 @@ MKH.auto = (function () {
       ['지금 주요목적이 그 장일 때만', '필요 주요목적 1'],
     ],
     [/^단서 -(\d+)인원$/, 'cluesPer', (found) => ({ count: Number(found[1]) }), ['조사자당 단서 내기', '단서 -1인원']],
+    /* 12-20 망령 「어 뭐 해봐」([행동] 카드 단추): 같은 장소의 조사자들이 모아 내는 단서(「…, as a group」). */
+    [
+      /^필요 같은 장소 단서 (\d+)(인원)?$/,
+      'needGroupClues',
+      (found) => ({ count: Number(found[1]), per: Boolean(found[2]) }),
+      ['같은 장소 조사자들의 단서를 합쳐 그만큼 있을 때만', '필요 같은 장소 단서 1인원'],
+    ],
+    [
+      /^같은 장소 단서 -(\d+)(인원)?$/,
+      'groupClues',
+      (found) => ({ count: Number(found[1]), per: Boolean(found[2]) }),
+      ['같은 장소 조사자들이 단서를 모아 내기(많이 가진 사람부터)', '같은 장소 단서 -1인원'],
+    ],
     /* 「실패하면 피해 +1」 · 「실패하면 고르기 …」처럼 꼴이 정해진 줄이 먼저 읽힌다. 그 밖의 일(「이 적의 공격」 …)은 판정에 실패하면 탁자가 한다(endTest → failDoEffects). */
     [/^실패하면 (.+)$/, 'failDo', (found) => ({ effects: parseLinked(found[1]) }), ['단추가 연 판정에 실패하면', '실패하면 이 적의 공격']],
   ];

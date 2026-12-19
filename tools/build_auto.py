@@ -2154,6 +2154,14 @@ PARLEY_COSTS = (
      lambda found: (['필요 내 장소 단서 없음', TAKE_WORDS[found.group(2)] + ' +' + found.group(1)], '단서 없을 때 · ' + TAKE_WORDS[found.group(2)] + ' ' + found.group(1))),
     (re.compile(r'^Exhaust THIS$'), lambda found: (['필요 준비됨', '소진'], '소진')),
     (re.compile(r'^Discard an asset you control(?: from play)?$'), lambda found: (['자산 골라 버리기'], '자산 1장 버리기')),
+    # 12-20 망령 「어 뭐 해봐」([행동] 카드 전용 단추): 같은 장소의 조사자들이 모아 내는 단서(많이 가진 사람부터 — room/state groupPay).
+    (re.compile(r'^(?:Investigators at (?:THIS|this location|your location|[A-Z][\w\'. -]+?) )?[Ss]pend (\d+) (\[per_investigator\] )?clues?,? as a group$'),
+     lambda found: (['필요 같은 장소 단서 %s%s' % (found.group(1), '인원' if found.group(2) else ''), '같은 장소 단서 -%s%s' % (found.group(1), '인원' if found.group(2) else '')],
+                    '함께 단서 %s%s' % (found.group(1), '인원' if found.group(2) else ''))),
+    (re.compile(r'^Place (\d+) of your clues on (?:attached|your) location$'), lambda found: (['필요 단서 ' + found.group(1), '단서 놓기 ' + found.group(1)], '단서 %s 놓기' % found.group(1))),
+    (re.compile(r'^Spend (\d+) clues? and (\d+) resources?$'),
+     lambda found: (['필요 단서 ' + found.group(1), '필요 자원 ' + found.group(2), '단서 -' + found.group(1), '자원 -' + found.group(2)],
+                    '단서 %s · 자원 %s' % (found.group(1), found.group(2)))),
 )
 PARLEY_TEST = re.compile(
     r'^(?:[Yy]ou may )?[Tt]est (?:either )?\[(\w+)\] ?(?:\((\d+|X)\) )?(?:or \[(\w+)\] ?)?\((\d+|X)\)(?: to [^.]+| \(X is [^)]*\))?\.$'
@@ -2200,6 +2208,20 @@ PARLEY_DOES = (
     (re.compile(r'^[Ff]lip %s(?: over)? and resolve (?:its|his|her|the) (?:text|other side)(?: on (?:its|his|her) other side)?$' % PARLEY_SELF),
      lambda card, found: ['알림 카드를 뒤집어 뒷면 글대로 해 주세요']),
     (re.compile(r'^CODEX:(\w+)$'), lambda card, found: ['알림 캠페인 안내의 「%s」 항목을 읽어 주세요' % found.group(1)]),
+    # 12-20 망령 「어 뭐 해봐」([행동] 카드 전용 단추 — action_line): 교섭 · 판정이 아닌 [행동] 능력에 자주 나오는 문장.
+    (re.compile(r'^[Hh]eal (\d+) (damage|horror)$'), lambda card, found: [TAKE_WORDS[found.group(2)] + ' -' + found.group(1)]),
+    (re.compile(r'^[Hh]eal (\d+) damage and (\d+) horror$'), lambda card, found: ['피해 -' + found.group(1), '공포 -' + found.group(2)]),
+    (re.compile(r'^[Dd]raw the top card of the encounter deck$'), lambda card, found: ['조우 카드 뽑기 1']),
+    (re.compile(r'^[Dd]iscard the top (\d+) cards? of the encounter deck$'), lambda card, found: ['조우 덱 위 버리기 ' + found.group(1)]),
+    (re.compile(r'^[Ss]earch the encounter deck and discard pile for an? \[\[(\w+)\]\] enemy and draw it$'), lambda card, found: ['특성 적 찾아 뽑기 ' + found.group(1)]),
+    (re.compile(r'^[Pp]lace (\d+) doom (?:here|on (?:THIS|this location))$'), lambda card, found: ['이 카드 파멸 +' + found.group(1)]),
+    (re.compile(r'^[Dd]iscover (\d+) clues? (?:at|from) (?:THIS|this location)$'),
+     lambda card, found: ['단서 발견 ' + found.group(1)] if card.get('type_code') == 'location' else None),
+    (re.compile(r'^[Aa]utomatically evade each \[\[(\w+)\]\] enemy(?: at your location)?$'), lambda card, found: ['회피 자동 모두 특성 ' + found.group(1)]),
+    (re.compile(r'^[Aa]utomatically evade each enemy(?: at your location)?$'), lambda card, found: ['회피 자동 모두']),
+    (re.compile(r'^[Dd]raw (\d+) cards? and take (\d+) (damage|horror)$'), lambda card, found: ['카드 뽑기 ' + found.group(1), TAKE_WORDS[found.group(3)] + ' +' + found.group(2)]),
+    (re.compile(r'^[Gg]ain (\d+) resources? and draw (\d+) cards?$'), lambda card, found: ['자원 +' + found.group(1), '카드 뽑기 ' + found.group(2)]),
+    (re.compile(r'^[Mm]ove to a connecting location$'), lambda card, found: ['이어진 장소로 이동']),
 )
 # 탁자에 할 일이 없는 문장(누가 쓸 수 있는지 · 기회 공격 없음 — 창의 단추는 같은 장소에서 누른다).
 PARLEY_SKIP = re.compile(r'^(?:Any investigator(?: at [^.]+?)? may (?:trigger|activate) this (?:ability|action)|This (?:ability|action) (?:may be triggered|does not provoke)[^.]*)\.$')
@@ -2309,12 +2331,16 @@ def parley_label(done):
         return '캠페인 안내 ' + re.search(r'「\w+」', codex).group(0)
     if first.startswith('조종하기 '):
         return '조종하기'
+    # 12-20: 「이 카드 단서 +2」(카드 위에 놓기)는 「단서 2 얻기」가 아니다.
+    placed = re.match(r'^이 카드 (단서|자원|파멸) \+(\d+)$', first)
+    if placed:
+        return '이 카드에 %s %s' % placed.groups()
     plain = re.sub(r'^이 (?:카드|적) ', '', first)
     worded = next((re.sub(pattern, word, plain) for pattern, word in PARLEY_LABELS if re.match(pattern, plain)), plain)
     return worded or '카드 글대로'
 
 
-PARLEY_LABELS = ((r'^(단서|자원) \+(\d+)$', r'\1 \2 얻기'), (r'^(피해|공포) \+(\d+)$', r'\1 \2 받기'), (r'^단서 가져오기 (\d+)$', r'단서 \1 가져오기'))
+PARLEY_LABELS = ((r'^(단서|자원) \+(\d+)$', r'\1 \2 얻기'), (r'^(피해|공포) \+(\d+)$', r'\1 \2 받기'), (r'^(피해|공포) -(\d+)$', r'\1 \2 치유'), (r'^단서 가져오기 (\d+)$', r'단서 \1 가져오기'))
 
 
 def parley_lines(card, text, made):
@@ -2332,14 +2358,54 @@ def parley_lines(card, text, made):
         bare = re.sub(r'<[^>]+>', '', line).strip()
         quoted = PARLEY_QUOTED.search(bare.replace('\u201c', '"').replace('\u201d', '"'))
         ability = quoted.group(1) if quoted else bare
-        if not ability.startswith('[action]') or not ('Parley' in ability or 'Test ' in ability or 'test ' in ability):
+        if not ability.startswith('[action]') or 'Resign' in ability:
             continue
-        if PLACE_TEST.match(ability) or TREACHERY_TEST.match(ability) or (kind == 'location' and place_button_lines(card, ability)):
+        # 12-20: 장소 판정 · 재앙 판정 단추가 실제로 읽은 능력만 건너뛴다(전에는 꼴만 맞으면 다른 종류 카드도 건너뛰어 꿈속의 르뤼에 · 불이야! 등 26장이 빠졌다).
+        if (kind == 'location' and (PLACE_TEST.match(ability) or place_button_lines(card, ability))) or treachery_action_lines(card, ability):
             continue
         if kind in ('treachery', 'act', 'agenda') and any(line.startswith('단추 ') for line in made):
             continue
-        out += parley_line(card, ability)
+        tested = 'Parley' in ability or 'Test ' in ability or 'test ' in ability
+        # 손으로 단추를 적은 카드(auto_manual.json — 클로버 클럽 바 · 과외 활동 1막 등)는 그 단추가 이 능력의 몫이다.
+        if not tested and any(line.startswith('단추 ') for line in manual_card_lines(card['code'])):
+            continue
+        out += parley_line(card, ability) if tested else action_line(card, ability)
     return out
+
+
+# 12-20 망령 「어 뭐 해봐」(전용 단추가 없던 [행동] 조우 카드 529장): 교섭 · 판정이 아닌 [행동] 능력도 같은 틀의 단추 「단추 능력 — …」로.
+# 앞에서부터 읽히는 문장까지 탁자가 하고(대가 · 행동 · 일), 처음 못 읽은 문장부터는 「알림」(그 뒤는 앞 문장에 기대는 일이 많아 읽지 않는다).
+# 대가도 일도 하나도 못 읽으면 만들지 않는다 — 그런 카드는 탁자의 「[행동] 능력 쓰기 — 행동 1만 빼기」(room/table.js manualActOffer)로.
+ACTION_ONCE = re.compile(r' ?\((Group limit|Limit|Max) once per (round|turn|game)\.?\)\.?$')
+
+
+def action_line(card, ability):
+    found = PARLEY_ABILITY.match(ability)
+    actions, rest = found.group(1).count('[action]'), found.group(2).strip()
+    cost, body = ('', rest[1:].strip()) if rest.startswith(':') else (rest.split(': ', 1) if ': ' in rest else (None, rest))
+    if cost is None:
+        return []
+    once = ACTION_ONCE.search(body)
+    body = body[:once.start()] if once else body
+    paid = next((build(hit) for pattern, build in PARLEY_COSTS for hit in [pattern.match(cost.strip())] if hit), None)
+    body = re.sub(r'\([^)]*\)', '', re.sub(r'\(\[codex\] (\w+)\)', r'CODEX:\1', body))
+    steps, tell = [], False
+    for sentence in sentences(body):
+        if PARLEY_SKIP.match(sentence) or PARLEY_FLAVOR.match(sentence):
+            continue
+        made = parley_does(card, sentence)
+        if made is None:
+            tell = True
+            break
+        steps += made
+    real = [step for step in steps if not step.startswith('알림 ')]
+    if not real and not (paid and paid[1]):
+        return []
+    notes = ([paid[1]] if paid and paid[1] else []) + ['행동 %d' % actions] + ([] if paid else ['대가 · 조건은 카드 글'])
+    limit = ' (' + ('모두 ' if once.group(1) == 'Group limit' else '') + ('게임' if once.group(2) == 'game' else '라운드') + ' 1회)' if once else ''
+    after = ['알림 「%s」의 나머지 글은 카드대로 해 주세요' % (card.get('name') or '')] if tell else []
+    label = parley_label(real) if real else '카드 글대로'
+    return ['단추 능력 — %s (%s)%s: %s' % (label, ' · '.join(notes), limit, '; '.join((paid[0] if paid else []) + ['행동 -%d' % actions] + steps + after))]
 
 
 # 12-17 07:59: 먹잇감(105장) — 같은 장소에 조사자가 여럿일 때 교전할 사람. 수로 견주는 꼴만(가장 높은/낮은 능력 · 많은/적은 단서 · 손 · 남은 체력/정신력 · 피해 · 공포).
@@ -2458,7 +2524,7 @@ PLAYER_FORCED = tuple('강제 ' + when + ': ' for when in ('라운드 끝', '차
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('이야기: ',), ('쓰러지면 뒤집기',), ('쓰러지면 알림: ',), ('적 피해 막기: ',), ('쓰러뜨린 특성 적 경보',), ('토큰 X ',), ('광차',), ('바다 이동 행동',), ('판 연결: ',), ('신화 조우 없음',), ('판에 들어옴',), ('범람 최대 ',), ('시작 손에 있으면 내기',), ('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 교섭 — ', '단추 판정 — '), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('이야기: ',), ('쓰러지면 뒤집기',), ('쓰러지면 알림: ',), ('적 피해 막기: ',), ('쓰러뜨린 특성 적 경보',), ('토큰 X ',), ('광차',), ('바다 이동 행동',), ('판 연결: ',), ('신화 조우 없음',), ('판에 들어옴',), ('범람 최대 ',), ('시작 손에 있으면 내기',), ('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 교섭 — ', '단추 판정 — ', '단추 능력 — '), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -3140,7 +3206,7 @@ def refresh_flips(kept, made, code):
     return len(new)
 
 
-PARLEY_HEADS = ('단추 교섭 — ', '단추 판정 — ')
+PARLEY_HEADS = ('단추 교섭 — ', '단추 판정 — ', '단추 능력 — ')
 
 
 def refresh_parley(kept, made, code):

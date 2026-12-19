@@ -4139,6 +4139,7 @@ MKH.tablestate = (function () {
     selfClueGive: effectSelfClueGive,
     selfIf: effectSelfIf,
     cluesPer: effectCluesPer,
+    groupClues: effectGroupClues,
     traitEnemyHit: effectTraitEnemyHit,
     mutate: effectMutate,
     mutateTrait: effectMutateTrait,
@@ -8393,10 +8394,25 @@ MKH.tablestate = (function () {
     log(table, seat.name + ': 「' + nameOf(code) + '」의 [행동] 능력을 썼어요(행동 1). 나머지는 카드 글대로 손으로 해 주세요.');
   }
 
+  /* 12-20 망령 「어 뭐 해봐」([행동] 카드 단추): 「(그 장소의) 조사자들이 단서 n[인원]을 모아 낸다」 — 누른 사람의 장소에 선 조사자들이 많이 가진 사람부터(groupPay). */
+  function hereClues(table, seat) {
+    return standingSeats(table)
+      .filter((other) => seat.at && other.at === seat.at)
+      .reduce((sum, other) => sum + other.clues, 0);
+  }
+
+  function effectGroupClues(table, seat, item, effect) {
+    const need = effect.count * perInvestigators(table, effect);
+    const paid = seat.at ? groupPay(table, seat.at, need) : 0;
+    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 같은 장소의 조사자들이 단서 ' + paid + '을(를) 모아 냈어요.');
+  }
+
   Object.assign(NEEDS, {
     needActAt: (table, card, effect) => effect.stages.includes(table.act.at + 1),
+    needGroupClues: (table, card, effect, seat) => hereClues(table, seat) >= effect.count * perInvestigators(table, effect),
   });
   NEED_WORDS.needActAt = '지금 주요목적에서만 써요';
+  NEED_WORDS.needGroupClues = '같은 장소의 조사자들 단서가 모자라요';
   /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
   /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.
      공개한 카드(item.shown)를 옮기는 것이라 공개한 카드 창이 닫혔으면(이미 옮겼으면) 아무것도 하지 않는다.
