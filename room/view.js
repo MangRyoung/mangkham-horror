@@ -537,6 +537,9 @@ MKH.tableview = (function () {
         ? '<span class="tok tag" title="단서가 없으면 그 장소의 조사자가 뒤집어 읽어요">장막</span>'
         : '') +
       (place.infested ? '<span class="tok tag" title="감염된 장소(깨어난 악몽) — 장소 창에서 풀기">감염</span>' : '') +
+      (place.civilians
+        ? `<span class="tok tag" title="이 장소의 민간인(죽음과 혹서) — 장소 창에서 구하기 · 고치기">민간인 ${place.civilians}</span>`
+        : '') +
       ((place.under || []).length ? `<span class="tok under" title="밑에 뒤집힌 카드">밑 ${place.under.length}</span>` : '') +
       minisHtml(table, place);
     return (

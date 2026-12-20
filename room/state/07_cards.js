@@ -45,6 +45,11 @@
     '단서 낼 곳': () => false,
     /* 12-20 창궐을 억제하라(깨어난 악몽): 감염된 장소가 하나도 없으면(room/state 0799_more_hooks.js). */
     '감염 없음': (table) => Boolean(table.infest) && !infestedPlaces(table).length,
+    /* 12-20 생명과 죽음의 의식 「희생된 민간인이 4[인원] 이상이면 넘긴다」 — 탁자 수치 칸. */
+    수치: (table, goal) => {
+      const counter = (table.counters || []).find((item) => item.name === goal.name);
+      return Boolean(counter) && counter.value >= goal.count * (goal.per ? Math.max(1, table.order.length) : 1);
+    },
     '둘레 단서': (table, goal) => {
       const place = table.places.find((one) => one.code === goal.name);
       return Boolean(place) && (place.around || 0) >= goal.count * (goal.per ? Math.max(1, table.order.length) : 1);

@@ -680,3 +680,102 @@
   }
 
   Object.assign(SETUP_STEPS, { shedPlaceAttach: stepShedPlaceAttach });
+
+  /* ── 민간인(죽음과 혹서 — 12-20 같은 검토) ──
+     장소 위의 자원 토큰 = 민간인(place.civilians). 구한 수 · 희생된 수는 탁자 수치 칸(구한 민간인 · 희생된 민간인 — 판 위 수치 칸에서 손으로도 고친다).
+     장소 줄 「민간인 없으면 바꾸기」: 민간인이 다 떨어지면 따로 둔(더미의) 같은 이름 장소(버려진 판)로 바꾼다 — 토큰 · 조사자 · 적은 그대로. */
+  const CIV_SAVED = '구한_민간인';
+  const CIV_SLAIN = '희생된_민간인';
+
+  function civCounter(table, name) {
+    table.counters = table.counters || [];
+    if (!table.counters.some((item) => item.name === name)) {
+      table.counters.push({ name, value: 0 });
+    }
+    return table.counters.find((item) => item.name === name);
+  }
+
+  function civSlain(table) {
+    return (table.counters || []).reduce((sum, item) => sum + (item.name === CIV_SLAIN ? item.value : 0), 0);
+  }
+
+  /* 세팅 「민간인 놓기 <수>」: 판의 장소마다(인원+1 등). */
+  function stepCiviliansPlace(table, step) {
+    const each = MKH.auto.count(step.count, Math.max(1, table.order.length));
+    table.places.forEach((place) => (place.civilians = each));
+    civCounter(table, CIV_SAVED);
+    civCounter(table, CIV_SLAIN);
+    autoLog(table, '장소마다 민간인 ' + each + '명을 놓았어요.');
+  }
+
+  /* 세팅 「민간인 희생 <수>」: 판의 모든 장소에서 고르게(많은 곳부터). */
+  function stepCiviliansSlay(table, step) {
+    let left = MKH.auto.count(step.count, Math.max(1, table.order.length));
+    while (left > 0 && table.places.some((place) => place.civilians > 0)) {
+      const most = table.places.filter((place) => place.civilians > 0).sort((a, b) => b.civilians - a.civilians)[0];
+      civLose(table, most, CIV_SLAIN);
+      left -= 1;
+    }
+    autoLog(table, '민간인이 고르게 희생됐어요(희생 ' + civSlain(table) + ').');
+  }
+
+  /* 장소의 민간인 하나를 구함 · 희생으로. 다 떨어지면 버려진 판으로. */
+  function civLose(table, place, name) {
+    place.civilians -= 1;
+    civCounter(table, name).value += 1;
+    if (!place.civilians && MKH.auto.civiliansSwap(place.code)) {
+      civSwap(table, place);
+    }
+  }
+
+  function civSwap(table, place) {
+    const name = nameOf(place.code);
+    const spare = (table.piles || [])
+      .flatMap((pile) => pile.codes)
+      .concat(table.aside)
+      .find((code) => code !== place.code && nameOf(code) === name && !MKH.auto.civiliansSwap(code));
+    if (!spare) {
+      log(table, '알림 — 「' + name + '」에 민간인이 없어요. 버려진 판으로 손으로 바꿔 주세요.');
+      return;
+    }
+    if (!takeFromPiles(table, spare)) {
+      table.aside.splice(table.aside.indexOf(spare), 1);
+    }
+    table.aside.push(place.code);
+    place.code = spare;
+    autoLog(table, '「' + name + '」에 민간인이 남지 않아 버려진 판으로 바꿨어요.');
+  }
+
+  function effectCivRescue(table, seat) {
+    const place = placeOf(table, seat.at);
+    if (!place || !(place.civilians > 0)) {
+      log(table, '알림 — ' + seat.name + ': 내 장소에 민간인이 없어요.');
+      return;
+    }
+    const name = nameOf(place.code);
+    civLose(table, place, CIV_SAVED);
+    autoLog(table, seat.name + ': 「' + name + '」의 민간인 1명을 구했어요(구함 ' + civCounter(table, CIV_SAVED).value + ').');
+  }
+
+  /* 「민간인 희생 n」: 내 장소의 민간인. */
+  function effectCivSlay(table, seat, item, effect) {
+    const place = placeOf(table, (seat || {}).at);
+    const count = Math.min(effect.count, (place && place.civilians) || 0);
+    if (!count) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 내 장소에 민간인이 없어 희생되지 않았어요.');
+      return;
+    }
+    const name = nameOf(place.code);
+    Array.from({ length: count }).forEach(() => civLose(table, place, CIV_SLAIN));
+    autoLog(table, '「' + name + '」의 민간인 ' + count + '명이 희생됐어요(희생 ' + civSlain(table) + ').');
+    checkObjective(table);
+  }
+
+  /* 장소 창의 민간인 수 − +(손으로 — 구함 · 희생으로 세지 않음). */
+  function setCivilians(place, by) {
+    place.civilians = Math.max(0, (place.civilians || 0) + by);
+  }
+
+  Object.assign(SETUP_STEPS, { civiliansPlace: stepCiviliansPlace, civiliansSlay: stepCiviliansSlay });
+  Object.assign(NEEDS, { needCivilians: (table, card, effect, seat) => ((placeOf(table, seat.at) || {}).civilians || 0) > 0 });
+  Object.assign(NEED_WORDS, { needCivilians: '내 장소에 민간인이 있을 때만' });

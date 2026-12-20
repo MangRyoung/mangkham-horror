@@ -973,7 +973,11 @@ MKH.table = (function () {
       title: cardOf(item.code).name,
       code: item.code,
       note: '주요사건 옆에 놓인 카드. 라운드 끝에 버리는 카드는 탁자가 버려요(자동 처리가 켜져 있을 때).',
-      primary: [['sideDiscard', '조우 버린 더미로', { primary: true }]],
+      /* 12-20 민간인을 구하라(주요사건 옆 이야기 카드): 그 카드의 능력 단추도 여기서. */
+      primary: MKH.auto
+        .buttons(item.code)
+        .map((button, index) => ['sideButton', '능력 — ' + button.label, { id: String(index), primary: true }])
+        .concat([['sideDiscard', '조우 버린 더미로', { primary: true }]]),
       secondary: rules()
         .seatList(table())
         .map((seat) => ['sideThreat', seat.name + '의 위협 영역으로', { id: seat.id }])
@@ -1065,6 +1069,7 @@ MKH.table = (function () {
         view().counter('placeClue', place.clues, '단서', 0, '', 'clue') +
         view().counter('placeDoom', place.doom, '파멸', 0, '', 'doom') +
         view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)') +
+        (place.civilians !== undefined ? view().counter('placeCivilians', place.civilians, '민간인') : '') +
         view().counter('placeMark', place.marks || 0, '표시 토큰') +
         (place.around !== undefined || rules().aroundGoal(table(), place.code) ? view().counter('placeAround', place.around || 0, '둘레 단서') : ''),
       note: (place.revealed ? '' : '공개 전 — 이동해 들어오면 공개하고 단서를 놓아요. ') + (under ? '밑에 뒤집힌 카드 ' + under + '장.' : ''),
@@ -3805,6 +3810,7 @@ MKH.table = (function () {
     placeReveal: () => change((next) => rules().toggleReveal(next, focusPlace(next))),
     placeClue: (data) => change((next) => (focusPlace(next).clues = step(focusPlace(next).clues, data.by))),
     placeFlood: (data) => change((next) => rules().setFlood(focusPlace(next), (focusPlace(next).flood || 0) + Number(data.by))),
+    placeCivilians: (data) => change((next) => rules().setCivilians(focusPlace(next), Number(data.by))),
     placeMark: (data) => change((next) => (focusPlace(next).marks = step(focusPlace(next).marks || 0, data.by))),
     threadRes: (data) => change((next) => (next[data.id].res = step(next[data.id].res || 0, data.by))),
     placeExpose: () => change((next) => rules().exposeMini(next, ui.focus.uid, actor(next))),
@@ -3880,6 +3886,15 @@ MKH.table = (function () {
     vehicleRemove: () => {
       change((next) => rules().removeVehicle(next, ui.focus.vehicle));
       dialogs().close();
+    },
+    sideButton: (data) => {
+      const uid = ui.focus.side;
+      changeActor((seat, next) => {
+        const item = (next.agendaSide || []).find((entry) => entry.uid === uid);
+        if (item) {
+          rules().pressButton(next, seat, { code: item.code, uid: item.uid }, Number(data.id));
+        }
+      });
     },
     placeMirage: () => {
       const uid = ui.focus.uid;

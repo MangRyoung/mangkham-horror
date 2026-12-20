@@ -1832,6 +1832,8 @@
     tekeliShuffle: effectTekeliShuffle,
     actionDebt: effectActionDebt,
     sceneStep: effectSceneStep,
+    civRescue: effectCivRescue,
+    civSlay: effectCivSlay,
     tekeliDraw: effectTekeliDraw,
     tekeliBottom: effectTekeliBottom,
     tekeliReturn: effectTekeliReturn,

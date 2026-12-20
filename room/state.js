@@ -4175,6 +4175,8 @@ MKH.tablestate = (function () {
     tekeliShuffle: effectTekeliShuffle,
     actionDebt: effectActionDebt,
     sceneStep: effectSceneStep,
+    civRescue: effectCivRescue,
+    civSlay: effectCivSlay,
     tekeliDraw: effectTekeliDraw,
     tekeliBottom: effectTekeliBottom,
     tekeliReturn: effectTekeliReturn,
@@ -9807,6 +9809,105 @@ MKH.tablestate = (function () {
   }
 
   Object.assign(SETUP_STEPS, { shedPlaceAttach: stepShedPlaceAttach });
+
+  /* ── 민간인(죽음과 혹서 — 12-20 같은 검토) ──
+     장소 위의 자원 토큰 = 민간인(place.civilians). 구한 수 · 희생된 수는 탁자 수치 칸(구한 민간인 · 희생된 민간인 — 판 위 수치 칸에서 손으로도 고친다).
+     장소 줄 「민간인 없으면 바꾸기」: 민간인이 다 떨어지면 따로 둔(더미의) 같은 이름 장소(버려진 판)로 바꾼다 — 토큰 · 조사자 · 적은 그대로. */
+  const CIV_SAVED = '구한_민간인';
+  const CIV_SLAIN = '희생된_민간인';
+
+  function civCounter(table, name) {
+    table.counters = table.counters || [];
+    if (!table.counters.some((item) => item.name === name)) {
+      table.counters.push({ name, value: 0 });
+    }
+    return table.counters.find((item) => item.name === name);
+  }
+
+  function civSlain(table) {
+    return (table.counters || []).reduce((sum, item) => sum + (item.name === CIV_SLAIN ? item.value : 0), 0);
+  }
+
+  /* 세팅 「민간인 놓기 <수>」: 판의 장소마다(인원+1 등). */
+  function stepCiviliansPlace(table, step) {
+    const each = MKH.auto.count(step.count, Math.max(1, table.order.length));
+    table.places.forEach((place) => (place.civilians = each));
+    civCounter(table, CIV_SAVED);
+    civCounter(table, CIV_SLAIN);
+    autoLog(table, '장소마다 민간인 ' + each + '명을 놓았어요.');
+  }
+
+  /* 세팅 「민간인 희생 <수>」: 판의 모든 장소에서 고르게(많은 곳부터). */
+  function stepCiviliansSlay(table, step) {
+    let left = MKH.auto.count(step.count, Math.max(1, table.order.length));
+    while (left > 0 && table.places.some((place) => place.civilians > 0)) {
+      const most = table.places.filter((place) => place.civilians > 0).sort((a, b) => b.civilians - a.civilians)[0];
+      civLose(table, most, CIV_SLAIN);
+      left -= 1;
+    }
+    autoLog(table, '민간인이 고르게 희생됐어요(희생 ' + civSlain(table) + ').');
+  }
+
+  /* 장소의 민간인 하나를 구함 · 희생으로. 다 떨어지면 버려진 판으로. */
+  function civLose(table, place, name) {
+    place.civilians -= 1;
+    civCounter(table, name).value += 1;
+    if (!place.civilians && MKH.auto.civiliansSwap(place.code)) {
+      civSwap(table, place);
+    }
+  }
+
+  function civSwap(table, place) {
+    const name = nameOf(place.code);
+    const spare = (table.piles || [])
+      .flatMap((pile) => pile.codes)
+      .concat(table.aside)
+      .find((code) => code !== place.code && nameOf(code) === name && !MKH.auto.civiliansSwap(code));
+    if (!spare) {
+      log(table, '알림 — 「' + name + '」에 민간인이 없어요. 버려진 판으로 손으로 바꿔 주세요.');
+      return;
+    }
+    if (!takeFromPiles(table, spare)) {
+      table.aside.splice(table.aside.indexOf(spare), 1);
+    }
+    table.aside.push(place.code);
+    place.code = spare;
+    autoLog(table, '「' + name + '」에 민간인이 남지 않아 버려진 판으로 바꿨어요.');
+  }
+
+  function effectCivRescue(table, seat) {
+    const place = placeOf(table, seat.at);
+    if (!place || !(place.civilians > 0)) {
+      log(table, '알림 — ' + seat.name + ': 내 장소에 민간인이 없어요.');
+      return;
+    }
+    const name = nameOf(place.code);
+    civLose(table, place, CIV_SAVED);
+    autoLog(table, seat.name + ': 「' + name + '」의 민간인 1명을 구했어요(구함 ' + civCounter(table, CIV_SAVED).value + ').');
+  }
+
+  /* 「민간인 희생 n」: 내 장소의 민간인. */
+  function effectCivSlay(table, seat, item, effect) {
+    const place = placeOf(table, (seat || {}).at);
+    const count = Math.min(effect.count, (place && place.civilians) || 0);
+    if (!count) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 내 장소에 민간인이 없어 희생되지 않았어요.');
+      return;
+    }
+    const name = nameOf(place.code);
+    Array.from({ length: count }).forEach(() => civLose(table, place, CIV_SLAIN));
+    autoLog(table, '「' + name + '」의 민간인 ' + count + '명이 희생됐어요(희생 ' + civSlain(table) + ').');
+    checkObjective(table);
+  }
+
+  /* 장소 창의 민간인 수 − +(손으로 — 구함 · 희생으로 세지 않음). */
+  function setCivilians(place, by) {
+    place.civilians = Math.max(0, (place.civilians || 0) + by);
+  }
+
+  Object.assign(SETUP_STEPS, { civiliansPlace: stepCiviliansPlace, civiliansSlay: stepCiviliansSlay });
+  Object.assign(NEEDS, { needCivilians: (table, card, effect, seat) => ((placeOf(table, seat.at) || {}).civilians || 0) > 0 });
+  Object.assign(NEED_WORDS, { needCivilians: '내 장소에 민간인이 있을 때만' });
   /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
   /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.
      공개한 카드(item.shown)를 옮기는 것이라 공개한 카드 창이 닫혔으면(이미 옮겼으면) 아무것도 하지 않는다.
@@ -9999,6 +10100,11 @@ MKH.tablestate = (function () {
     '단서 낼 곳': () => false,
     /* 12-20 창궐을 억제하라(깨어난 악몽): 감염된 장소가 하나도 없으면(room/state 0799_more_hooks.js). */
     '감염 없음': (table) => Boolean(table.infest) && !infestedPlaces(table).length,
+    /* 12-20 생명과 죽음의 의식 「희생된 민간인이 4[인원] 이상이면 넘긴다」 — 탁자 수치 칸. */
+    수치: (table, goal) => {
+      const counter = (table.counters || []).find((item) => item.name === goal.name);
+      return Boolean(counter) && counter.value >= goal.count * (goal.per ? Math.max(1, table.order.length) : 1);
+    },
     '둘레 단서': (table, goal) => {
       const place = table.places.find((one) => one.code === goal.name);
       return Boolean(place) && (place.around || 0) >= goal.count * (goal.per ? Math.max(1, table.order.length) : 1);
@@ -10952,6 +11058,8 @@ MKH.tablestate = (function () {
     '특성 장소': (table, seat, arg) => table.places.filter((place) => hasTraitCode(place.code, arg)).length,
     /* 12-20 깨어난 악몽 「X 는 감염된 장소 수(어려움 · 전문가 +1)」 — 「감염 장소 +1 -1」의 +n 은 더하는 수. */
     '감염 장소': (table, seat, plus) => infestedPlaces(table).length + (Number(plus) || 0),
+    /* 12-20 죽음과 혹서 「희생된 민간인 1[인원]명마다」. */
+    '희생 민간인': (table) => Math.floor(civSlain(table) / Math.max(1, table.order.length)),
   };
 
   /* 12-19 20:00 망령 「엘더 사인 효과도 공식 조사자들 거 자동화」: 고대 표식 「X = <셈>」의 셈 — 판정하는 조사자 기준(구문 js/auto.js ELDER_COUNT_NAMES).
@@ -12043,6 +12151,7 @@ MKH.tablestate = (function () {
     toggleInfest,
     mirageOffer,
     mirageFlip,
+    setCivilians,
     moveEnemyRandom,
     moveEnemyTo,
     moveSeat,

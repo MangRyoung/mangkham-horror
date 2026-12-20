@@ -509,6 +509,10 @@ MKH.auto = (function () {
       (found) => ({ text: found[1], step: sceneStep(found[1]) }),
       ['카드 효과 안에서 세팅 일 하나', '판 일: 장소 이어 놓기 08557 @ 여기'],
     ],
+    /* 12-20 죽음과 혹서: 장소의 민간인(자원 토큰) 구하기 · 희생(room/state 0799_more_hooks.js). */
+    [/^민간인 구하기$/, 'civRescue', () => ({}), ['내 장소의 민간인 하나를 구함(구한 민간인 +1)', '민간인 구하기']],
+    [/^민간인 희생 (\d+)$/, 'civSlay', (found) => ({ count: Number(found[1]) }), ['내 장소의 민간인 n명 희생(희생된 민간인 +n)', '민간인 희생 1']],
+    [/^필요 내 장소 민간인$/, 'needCivilians', () => ({}), ['내 장소에 민간인이 있을 때만', '필요 내 장소 민간인']],
     [/^유령 처리$/, 'hauntDo', () => ({}), ['내 장소의 유령 능력을 모두(장소 · 거기 적 · 붙은 카드 · 주요사건 옆)', '유령 처리']],
     [
       /^자원 -(\d+) 모자란 만큼 공포$/,
@@ -1524,6 +1528,7 @@ MKH.auto = (function () {
       (found) => ({ value: Number(found[1]), per: Boolean(found[2]), codes: found[3].split('|') }),
       ['신기루 장소(뒤집는 데 드는 단서 · 괄호 안의 카드)', '신기루: 1 인원 08557|08558|08559'],
     ],
+    [/^민간인 없으면 바꾸기$/, 'civiliansSwap', () => ({}), ['민간인이 다 떨어지면 따로 둔 같은 이름 장소(버려진 판)로', '민간인 없으면 바꾸기']],
     [
       /^신기루 뒤집으면: (.+)$/,
       'mirageFlip',
@@ -1698,9 +1703,9 @@ MKH.auto = (function () {
     ],
     /* 12-19 외부 신들의 전쟁 주요목적 2: 「차원문 둘레에 조사자당 6 이상이면 봉인」. */
     [
-      /^목표: 둘레 단서 (\S+) (\d+)(인원)?$/,
+      /^목표: (둘레 단서|수치) (\S+) (\d+)(인원)?$/,
       'objective',
-      (found) => ({ goal: '둘레 단서', name: found[1], count: Number(found[2]), per: Boolean(found[3]) }),
+      (found) => ({ goal: found[1], name: found[2], count: Number(found[3]), per: Boolean(found[4]) }),
       ['주요목적 — 그 장소 둘레의 단서가 n(조사자당) 이상이면 넘김', '목표: 둘레 단서 86024 6인원'],
     ],
     /* 12-19 외부 신들의 전쟁 주요목적 1 「추종자 적이 판에 없을 때만 단서를 낸다」: 그 특성의 적이 판에 있으면 단서 지불 창을 막는다. */
@@ -1927,6 +1932,8 @@ MKH.auto = (function () {
     [/^세팅: 감염 시작 (\d+) 3인이상 (\d+)$/, 'step', (found) => ({ op: 'infestStart', count: Number(found[1]), many: Number(found[2]) })],
     [/^세팅: 감염 주머니에 넣기 (.+)$/, 'step', (found) => ({ op: 'infestAdd', tokens: found[1].split(' ') })],
     [/^세팅: 감염 판정$/, 'step', () => ({ op: 'infestTest' })],
+    [/^세팅: 민간인 놓기 (\S+)$/, 'step', (found) => ({ op: 'civiliansPlace', count: found[1] })],
+    [/^세팅: 민간인 희생 (\S+)$/, 'step', (found) => ({ op: 'civiliansSlay', count: found[1] })],
     [/^세팅: 장소 붙은 카드 버리기 (\S+)$/, 'step', (found) => ({ op: 'shedPlaceAttach', codes: found[1].split('|') })],
     /* 12-20 땅끝: 「(아직 조사자 덱의 일부가 아닌) 모든 테켈리리 약점 카드를 섞어 테켈리리 덱을 만든다」 · 뒷면 「조사자마다 테켈리리 맨 위 n장을 덱에 섞는다」. */
     [/^세팅: 테켈리리 덱 만들기 (.+)$/, 'step', (found) => ({ op: 'tekeliBuild', codes: found[1].split('|') })],
@@ -2238,6 +2245,7 @@ MKH.auto = (function () {
     'tekeliRule',
     'mirage',
     'mirageFlip',
+    'civiliansSwap',
     'oceanToll',
     'noBoardEngaged',
     'boardLink',
@@ -2352,6 +2360,7 @@ MKH.auto = (function () {
     tekeliRule: '테켈리리',
     mirage: '신기루',
     mirageFlip: '신기루 뒤집으면',
+    civiliansSwap: '민간인 없으면 바꾸기',
     oceanToll: '바다 이동 행동',
     noBoardEngaged: '교전 중 탑승 막기',
     boardLink: '판 전체 연결',
@@ -3204,6 +3213,10 @@ MKH.auto = (function () {
   const tekeliKeep = (code) => tekeliRuleOf(code, '내 덱에 다시 섞기');
   const tekeliMist = (code) => tekeliRuleOf(code, '섞는 대신 뽑기');
 
+  function civiliansSwap(code) {
+    return effects('cards', code, 'civiliansSwap').length > 0;
+  }
+
   function mirage(code) {
     return effects('cards', code, 'mirage')[0] || null;
   }
@@ -3593,6 +3606,7 @@ MKH.auto = (function () {
     tekeliReturnSpec,
     mirage,
     mirageFlipEffects,
+    civiliansSwap,
     oceanToll,
     noBoardEngaged,
     noMythosDraw,

@@ -299,6 +299,8 @@
     '특성 장소': (table, seat, arg) => table.places.filter((place) => hasTraitCode(place.code, arg)).length,
     /* 12-20 깨어난 악몽 「X 는 감염된 장소 수(어려움 · 전문가 +1)」 — 「감염 장소 +1 -1」의 +n 은 더하는 수. */
     '감염 장소': (table, seat, plus) => infestedPlaces(table).length + (Number(plus) || 0),
+    /* 12-20 죽음과 혹서 「희생된 민간인 1[인원]명마다」. */
+    '희생 민간인': (table) => Math.floor(civSlain(table) / Math.max(1, table.order.length)),
   };
 
   /* 12-19 20:00 망령 「엘더 사인 효과도 공식 조사자들 거 자동화」: 고대 표식 「X = <셈>」의 셈 — 판정하는 조사자 기준(구문 js/auto.js ELDER_COUNT_NAMES).
@@ -1390,6 +1392,7 @@
     toggleInfest,
     mirageOffer,
     mirageFlip,
+    setCivilians,
     moveEnemyRandom,
     moveEnemyTo,
     moveSeat,
