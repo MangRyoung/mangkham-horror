@@ -43,6 +43,8 @@
     '단서 모이면 바로': (table) =>
       actNeed(table) > 0 && standingSeats(table).reduce((sum, seat) => sum + seat.clues, 0) + (table.act.clues || 0) >= actNeed(table),
     '단서 낼 곳': () => false,
+    /* 12-20 창궐을 억제하라(깨어난 악몽): 감염된 장소가 하나도 없으면(room/state 0799_more_hooks.js). */
+    '감염 없음': (table) => Boolean(table.infest) && !infestedPlaces(table).length,
     '둘레 단서': (table, goal) => {
       const place = table.places.find((one) => one.code === goal.name);
       return Boolean(place) && (place.around || 0) >= goal.count * (goal.per ? Math.max(1, table.order.length) : 1);

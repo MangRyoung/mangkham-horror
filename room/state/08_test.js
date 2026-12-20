@@ -297,6 +297,8 @@
     '내 단서': (table, seat) => seat.clues || 0,
     '이름 적': (table, seat, arg) => table.enemies.filter((enemy) => englishName(enemy.code) === arg.toLowerCase().replace(/^the /, '')).length,
     '특성 장소': (table, seat, arg) => table.places.filter((place) => hasTraitCode(place.code, arg)).length,
+    /* 12-20 깨어난 악몽 「X 는 감염된 장소 수(어려움 · 전문가 +1)」 — 「감염 장소 +1 -1」의 +n 은 더하는 수. */
+    '감염 장소': (table, seat, plus) => infestedPlaces(table).length + (Number(plus) || 0),
   };
 
   /* 12-19 20:00 망령 「엘더 사인 효과도 공식 조사자들 거 자동화」: 고대 표식 「X = <셈>」의 셈 — 판정하는 조사자 기준(구문 js/auto.js ELDER_COUNT_NAMES).
@@ -1164,7 +1166,8 @@
     }
     /* 12-17 02:52 붉은 장갑을 낀 남자 「신화 단계 끝에 버린다」: 조사자의 플레이 영역 카드도 — 12-19 부터 판 전체(boardForced). */
     boardForced(table, '신화 끝');
-    tellDoomFull(table);
+    /* 12-20 감염이 퍼진다(06065) 「신화 단계 끝에 감염 판정」: 지금 주요사건 · 목적의 신화 끝 강제도. */
+    threadForced(table, '신화 끝');
   }
 
   function endTurn(table, seat) {
@@ -1384,6 +1387,7 @@
     revealUnder,
     drawUnder,
     liftVeil,
+    toggleInfest,
     moveEnemyRandom,
     moveEnemyTo,
     moveSeat,

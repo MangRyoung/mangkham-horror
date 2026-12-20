@@ -1117,7 +1117,9 @@ MKH.table = (function () {
             ? [['placeUnderDraw', '밑의 조우 카드 뽑기 (단서가 없을 때 · 모두 합쳐 라운드에 한 번)', { primary: true }]]
             : [],
         )
-        .concat(under ? [['placeUnder', '밑의 카드 꺼내기']] : []),
+        .concat(under ? [['placeUnder', '밑의 카드 꺼내기']] : [])
+        /* 12-20 깨어난 악몽: 감염 주머니가 있는 탁자만 — 감염이 여러 곳으로 갈릴 때 손으로 고른다. */
+        .concat(table().infest ? [['placeInfest', place.infested ? '감염 풀기' : '감염시키기 (깨어난 악몽)']] : []),
     });
   }
 
@@ -3864,6 +3866,10 @@ MKH.table = (function () {
     vehicleMoveFree: () => pickVehiclePlace(true),
     vehicleRemove: () => {
       change((next) => rules().removeVehicle(next, ui.focus.vehicle));
+      dialogs().close();
+    },
+    placeInfest: () => {
+      change((next) => rules().toggleInfest(next, rules().placeOf(next, ui.focus.uid)));
       dialogs().close();
     },
     placeVeil: () => {

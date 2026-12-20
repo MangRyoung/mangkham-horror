@@ -1829,6 +1829,8 @@
     actionOrHorror: effectActionOrHorror,
     topEnemyDraw: effectTopEnemyDraw,
     hauntDo: effectHauntDo,
+    infestTest: effectInfestTest,
+    infestSeal: effectInfestSeal,
     resourceShortHorror: effectResourceShortHorror,
     traitEnemyHit: effectTraitEnemyHit,
     mutate: effectMutate,

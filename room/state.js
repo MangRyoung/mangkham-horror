@@ -4170,6 +4170,8 @@ MKH.tablestate = (function () {
     actionOrHorror: effectActionOrHorror,
     topEnemyDraw: effectTopEnemyDraw,
     hauntDo: effectHauntDo,
+    infestTest: effectInfestTest,
+    infestSeal: effectInfestSeal,
     resourceShortHorror: effectResourceShortHorror,
     traitEnemyHit: effectTraitEnemyHit,
     mutate: effectMutate,
@@ -9278,6 +9280,182 @@ MKH.tablestate = (function () {
     seat.horror += effect.count - paid;
     autoLog(table, seat.name + ': 자원 ' + paid + ' 잃음' + (effect.count > paid ? ', 모자란 ' + (effect.count - paid) + '만큼 공포.' : '.'));
   }
+
+  /* ── 감염(깨어난 악몽) ──
+     12-20 망령 「시나리오 기믹들도 다 되고 있는건지 검토하고」: 「창궐이 시작된다」(06078)의 감염 주머니(해골 1 · 석판 4 · 추종자 2 — 혼돈 토큰이 아니다)와
+     감염된 장소(place.infested — 카드의 피해 토큰 자리). 감염 판정은 주머니에서 하나를 꺼내 옆에 두고:
+     해골 = 조우 덱 · 버린 더미의 [[거미]] 적을 조사자에게 가장 가까운 감염 장소에 출현(여럿이면 판 위 띠), 석판 = 그냥 둠,
+     추종자 = 감염 장소와 이어진 장소 하나를 감염(하나면 저절로, 여럿이면 알림 → 장소 창 「감염시키기」) · 옆에 둔 추종자가 둘 이상이면 모두 주머니로. */
+  const INFEST_BAG = ['skull', 'tablet', 'tablet', 'tablet', 'tablet', 'cultist', 'cultist'];
+
+  function infestWords(tokens) {
+    return tokens.map((token) => MKH.text.ICONS[token] || token).join(' ');
+  }
+
+  /* 세팅 일 「감염 시작 n( 3인이상 m)」: 단서가 가장 많은 장소 n곳을 감염시키고 주머니를 만든다. */
+  function stepInfestStart(table, step) {
+    const count = table.order.length >= 3 ? step.many : step.count;
+    table.infest = { bag: INFEST_BAG.slice(), aside: [] };
+    const ranked = table.places
+      .filter((place) => place.revealed)
+      .slice()
+      .sort((left, right) => (right.clues || 0) - (left.clues || 0));
+    const cut = ranked[count - 1] ? ranked[count - 1].clues || 0 : 0;
+    const sure = ranked.filter((place) => (place.clues || 0) > cut);
+    const tied = ranked.filter((place) => (place.clues || 0) === cut);
+    if (sure.length + tied.length === count || !tied.length) {
+      sure.concat(tied).forEach((place) => (place.infested = true));
+      autoLog(
+        table,
+        '감염 시작 — ' +
+          sure
+            .concat(tied)
+            .map((place) => '「' + nameOf(place.code) + '」')
+            .join(' · ') +
+          ' 감염. 감염 주머니: ' +
+          infestWords(table.infest.bag) +
+          '.',
+      );
+      return;
+    }
+    sure.forEach((place) => (place.infested = true));
+    log(
+      table,
+      '알림 — 감염 주머니를 만들었어요. 단서가 가장 많은 장소가 같아요(' +
+        tied.map((place) => '「' + nameOf(place.code) + '」').join(' · ') +
+        ') — ' +
+        (count - sure.length) +
+        '곳을 골라 장소 창 「감염시키기」로 감염시켜 주세요.',
+    );
+  }
+
+  /* 세팅 일 「감염 주머니에 넣기 <토큰> …」(감염이 퍼진다 — 해골 · 추종자). */
+  function stepInfestAdd(table, step) {
+    if (!table.infest) {
+      table.infest = { bag: INFEST_BAG.slice(), aside: [] };
+    }
+    table.infest.bag.push(...step.tokens);
+    autoLog(table, '감염 주머니에 ' + infestWords(step.tokens) + '을(를) 넣었어요.');
+  }
+
+  function isEnemyCode(code) {
+    return (MKH.data.card(code) || {}).type_code === 'enemy';
+  }
+
+  function infestedPlaces(table) {
+    return table.places.filter((place) => place.infested);
+  }
+
+  function infestSpider(table, seat) {
+    const zone = [table.enc.deck, table.enc.discard].find((cards) => cards.some((code) => isEnemyCode(code) && hasTraitCode(code, 'Spider')));
+    if (!zone) {
+      log(table, '알림 — 조우 덱 · 버린 더미에 거미 적이 없어요.');
+      return;
+    }
+    const code = zone.splice(
+      zone.findIndex((one) => isEnemyCode(one) && hasTraitCode(one, 'Spider')),
+      1,
+    )[0];
+    table.enc.deck = shuffle(table.enc.deck);
+    const near = distancesFrom(
+      table,
+      standingSeats(table)
+        .map((one) => placeOf(table, one.at))
+        .filter(Boolean),
+    );
+    const infested = infestedPlaces(table).filter((place) => near.has(place.uid));
+    const least = Math.min(...infested.map((place) => near.get(place.uid)));
+    const spots = infested.filter((place) => near.get(place.uid) === least);
+    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: '', engaged: '' };
+    if (spots.length === 1) {
+      enemy.at = spots[0].uid;
+      table.enemies.push(enemy);
+      autoLog(table, '감염 — 「' + nameOf(code) + '」이(가) 「' + nameOf(spots[0].code) + '」에 출현했어요.');
+      engageIfAlone(table, enemy, seat);
+      return;
+    }
+    table.enemies.push(askSpawn(table, enemy, spots.length ? spots : table.places, '조사자에게 가장 가까운 감염 장소'));
+  }
+
+  function infestSpread(table) {
+    const infested = infestedPlaces(table);
+    const seen = new Set();
+    const next = infested
+      .flatMap((place) => neighbors(table, place))
+      .filter((place) => !place.infested && !place.infestSealed && !seen.has(place.uid) && seen.add(place.uid));
+    if (next.length === 1) {
+      next[0].infested = true;
+      autoLog(table, '감염 — 「' + nameOf(next[0].code) + '」이(가) 감염됐어요.');
+    } else {
+      log(
+        table,
+        '알림 — 감염이 퍼져요: ' +
+          (next.length ? next.map((place) => '「' + nameOf(place.code) + '」').join(' · ') + ' 중 한 곳을 골라' : '이어진 장소를 골라') +
+          ' 장소 창 「감염시키기」를 눌러 주세요.',
+      );
+    }
+    const infest = table.infest;
+    if (infest.aside.filter((token) => token === 'cultist').length >= 2) {
+      infest.bag.push(...infest.aside);
+      infest.aside = [];
+      autoLog(table, '옆에 둔 감염 토큰을 모두 감염 주머니로 되돌렸어요.');
+    }
+  }
+
+  /* 「감염 판정( 감염 장소면 석판은 해골)」 — 창궐(06083). */
+  function infestTest(table, seat, tabletSkull) {
+    const infest = table.infest;
+    if (!infest || !infest.bag.length) {
+      log(table, '알림 — 감염 주머니가 ' + (infest ? '비었어요.' : '아직 없어요(「창궐이 시작된다」 뒤에).'));
+      return;
+    }
+    const [drawn] = infest.bag.splice(Math.floor(Math.random() * infest.bag.length), 1);
+    infest.aside.push(drawn);
+    const here = seat && placeOf(table, seat.at);
+    const token = tabletSkull && drawn === 'tablet' && here && here.infested ? 'skull' : drawn;
+    autoLog(
+      table,
+      (seat ? seat.name + ': ' : '') +
+        '감염 판정 — ' +
+        infestWords([drawn]) +
+        (token !== drawn ? '(감염 장소라 해골로)' : '') +
+        '. 남은 감염 토큰 ' +
+        infest.bag.length +
+        '개.',
+    );
+    if (token === 'skull') {
+      infestSpider(table, seat);
+    } else if (token === 'cultist') {
+      infestSpread(table);
+    }
+  }
+
+  function effectInfestTest(table, seat, item, effect) {
+    infestTest(table, seat, effect.tabletSkull);
+  }
+
+  function stepInfestTest(table) {
+    infestTest(table, table.seats[table.active] || table.seats[table.order[0]], false);
+  }
+
+  /* 장소 창 「감염시키기 · 감염 풀기」(손으로) · 「창궐을 억제하라」의 봉인(감염을 풀고 다시는 감염되지 않음). */
+  function toggleInfest(table, place) {
+    place.infested = !place.infested;
+    log(table, '「' + nameOf(place.code) + '」 ' + (place.infested ? '감염됐어요.' : '감염을 풀었어요.'));
+  }
+
+  function effectInfestSeal(table, seat) {
+    const place = placeOf(table, seat.at);
+    if (place && place.infested) {
+      place.infested = false;
+      place.infestSealed = true;
+      autoLog(table, seat.name + ': 「' + nameOf(place.code) + '」의 균열을 봉인했어요 — 이제 감염되지 않아요.');
+    }
+  }
+
+  Object.assign(SETUP_STEPS, { infestStart: stepInfestStart, infestAdd: stepInfestAdd, infestTest: stepInfestTest });
+  Object.assign(NEEDS, { needInfested: (table, card, effect, seat) => Boolean((placeOf(table, seat.at) || {}).infested) });
+  Object.assign(NEED_WORDS, { needInfested: '감염된 장소에서만 써요' });
   /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
   /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.
      공개한 카드(item.shown)를 옮기는 것이라 공개한 카드 창이 닫혔으면(이미 옮겼으면) 아무것도 하지 않는다.
@@ -9468,6 +9646,8 @@ MKH.tablestate = (function () {
     '단서 모이면 바로': (table) =>
       actNeed(table) > 0 && standingSeats(table).reduce((sum, seat) => sum + seat.clues, 0) + (table.act.clues || 0) >= actNeed(table),
     '단서 낼 곳': () => false,
+    /* 12-20 창궐을 억제하라(깨어난 악몽): 감염된 장소가 하나도 없으면(room/state 0799_more_hooks.js). */
+    '감염 없음': (table) => Boolean(table.infest) && !infestedPlaces(table).length,
     '둘레 단서': (table, goal) => {
       const place = table.places.find((one) => one.code === goal.name);
       return Boolean(place) && (place.around || 0) >= goal.count * (goal.per ? Math.max(1, table.order.length) : 1);
@@ -10419,6 +10599,8 @@ MKH.tablestate = (function () {
     '내 단서': (table, seat) => seat.clues || 0,
     '이름 적': (table, seat, arg) => table.enemies.filter((enemy) => englishName(enemy.code) === arg.toLowerCase().replace(/^the /, '')).length,
     '특성 장소': (table, seat, arg) => table.places.filter((place) => hasTraitCode(place.code, arg)).length,
+    /* 12-20 깨어난 악몽 「X 는 감염된 장소 수(어려움 · 전문가 +1)」 — 「감염 장소 +1 -1」의 +n 은 더하는 수. */
+    '감염 장소': (table, seat, plus) => infestedPlaces(table).length + (Number(plus) || 0),
   };
 
   /* 12-19 20:00 망령 「엘더 사인 효과도 공식 조사자들 거 자동화」: 고대 표식 「X = <셈>」의 셈 — 판정하는 조사자 기준(구문 js/auto.js ELDER_COUNT_NAMES).
@@ -11286,7 +11468,8 @@ MKH.tablestate = (function () {
     }
     /* 12-17 02:52 붉은 장갑을 낀 남자 「신화 단계 끝에 버린다」: 조사자의 플레이 영역 카드도 — 12-19 부터 판 전체(boardForced). */
     boardForced(table, '신화 끝');
-    tellDoomFull(table);
+    /* 12-20 감염이 퍼진다(06065) 「신화 단계 끝에 감염 판정」: 지금 주요사건 · 목적의 신화 끝 강제도. */
+    threadForced(table, '신화 끝');
   }
 
   function endTurn(table, seat) {
@@ -11506,6 +11689,7 @@ MKH.tablestate = (function () {
     revealUnder,
     drawUnder,
     liftVeil,
+    toggleInfest,
     moveEnemyRandom,
     moveEnemyTo,
     moveSeat,

@@ -536,6 +536,7 @@ MKH.tableview = (function () {
       (MKH.auto.veiled(place.code) && !place.veilDone
         ? '<span class="tok tag" title="단서가 없으면 그 장소의 조사자가 뒤집어 읽어요">장막</span>'
         : '') +
+      (place.infested ? '<span class="tok tag" title="감염된 장소(깨어난 악몽) — 장소 창에서 풀기">감염</span>' : '') +
       ((place.under || []).length ? `<span class="tok under" title="밑에 뒤집힌 카드">밑 ${place.under.length}</span>` : '') +
       minisHtml(table, place);
     return (

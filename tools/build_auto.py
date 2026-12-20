@@ -2370,7 +2370,9 @@ def parley_lines(card, text, made):
             continue
         tested = 'Parley' in ability or 'Test ' in ability or 'test ' in ability
         # 손으로 단추를 적은 카드(auto_manual.json — 클로버 클럽 바 · 과외 활동 1막 등)는 그 단추가 이 능력의 몫이다.
-        if not tested and any(line.startswith('단추 ') for line in manual_card_lines(card['code'])):
+        # 12-20 창궐을 억제하라(감염 장소가 얻는 봉인 능력): 주요사건 · 주요목적은 손으로 적은 단추가 있으면 판정 능력도 그 단추의 몫이다.
+        manual_button = any(line.startswith('단추 ') for line in manual_card_lines(card['code']))
+        if manual_button and (not tested or kind in ('act', 'agenda')):
             continue
         out += parley_line(card, ability) if tested else action_line(card, ability)
     return out
