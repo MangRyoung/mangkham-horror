@@ -1044,3 +1044,10 @@
       attached.code = to;
     }
   }
+
+  /* 12-20 망령 「계속 해」(적 강제): 「이 적을 회피한 뒤 · 회피당한 뒤」(루스 터너 승점 · 밤의 기수 버리기) — 판정 회피 · 판정 없는 회피 모두. */
+  function evadedForced(table, seat, enemy) {
+    if (autoOn(table) && seat && table.enemies.includes(enemy)) {
+      runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '회피당하면');
+    }
+  }

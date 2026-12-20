@@ -2720,6 +2720,7 @@ MKH.tablestate = (function () {
       enemy.exhausted = true;
       enemy.engaged = '';
     });
+    here.forEach((enemy) => evadedForced(table, seat, enemy));
     log(
       table,
       seat.name +
@@ -6583,7 +6584,8 @@ MKH.tablestate = (function () {
     /* 12-20 땅끝 「이 적을 쓰러뜨릴 때」(설원을 가르는 괴형체): 판정한 조사자(없으면 교전했던 · 차례인 조사자)에게. */
     const killer = table.seats[(table.test && table.test.seat) || enemy.engaged || table.active];
     if (killer && autoOn(table)) {
-      runForced(table, killer, { code: enemy.code, uid: enemy.uid }, '쓰러뜨리면');
+      /* 12-20: 판을 떠난 뒤라 「이 카드 장소」는 쓰러진 자리(place)로 센다(염소 새끼 「이 장소의 조사자마다 공포 1」). */
+      runForced(table, killer, { code: enemy.code, uid: enemy.uid, place: enemy.at }, '쓰러뜨리면');
     }
     alarmOnDefeat(table, enemy);
     if (enemy.body) {
@@ -10223,6 +10225,13 @@ MKH.tablestate = (function () {
       attached.code = to;
     }
   }
+
+  /* 12-20 망령 「계속 해」(적 강제): 「이 적을 회피한 뒤 · 회피당한 뒤」(루스 터너 승점 · 밤의 기수 버리기) — 판정 회피 · 판정 없는 회피 모두. */
+  function evadedForced(table, seat, enemy) {
+    if (autoOn(table) && seat && table.enemies.includes(enemy)) {
+      runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '회피당하면');
+    }
+  }
   /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
   /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.
      공개한 카드(item.shown)를 옮기는 것이라 공개한 카드 창이 닫혔으면(이미 옮겼으면) 아무것도 하지 않는다.
@@ -11771,6 +11780,7 @@ MKH.tablestate = (function () {
       enemy.exhausted = true;
       enemy.engaged = '';
       noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」을(를) 회피했어요(소진 · 교전 해제).');
+      evadedForced(table, seat, enemy);
     } else if (outcome === 'strikeBack' && enemy) {
       log(table, '「' + nameOf(enemy.code) + '」의 ' + strikeBack(table) + '!');
       enemyHits(table, enemy, seat);
@@ -11928,6 +11938,10 @@ MKH.tablestate = (function () {
     /* 12-17 09:34 「공격을 취소한다」 사건(포위 · 몸으로 막기 …)이 무르도록 가장 최근 공격을 적어 둔다. */
     table.lastAttack = { seat: seat.id, enemy: enemy.uid, damage: strike.damage, horror: strike.horror, logN: table.logN || 0 };
     log(table, '「' + card.name + '」이(가) ' + seat.name + '을(를) 공격: 피해 ' + strike.damage + ' · 공포 ' + strike.horror + '.');
+    /* 12-20 망령 「계속 해」(적 강제): 「이 적이 공격한 뒤」(어린 늑대 혼종 치유 · 순례자 시종 파멸 · 매복하는 그림자 …). */
+    if (autoOn(table)) {
+      runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '공격 뒤');
+    }
   }
 
   /* 12-09 「회합」 2인 시험: 브라니티가 피해 8/8 · 공포 7/6 이 됐는데 아무 표시가 없었다 — 체력이나 정신력이 다하면 쓰러짐으로 적고 알린다.

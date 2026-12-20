@@ -2510,7 +2510,8 @@ def lines_from_text(card):
         out = [line for line in out if not line.startswith('강제 조사 시작: ')]
     elif card.get('type_code') == 'enemy' or (card.get('type_code') in ('location', 'asset', 'story') and card.get('encounter_code')):
         # 12-19 「계속」: 플레이어 덱의 약점 적(형체 없는 세포 덩어리 …)도 판의 적.
-        out += [line for line in forced_lines(own_name(card, text), board=card.get('type_code') in ('enemy', 'location')) if not line.startswith('강제 조사 시작: ')]
+        enemy = card.get('type_code') == 'enemy'
+        out += [line for line in forced_lines(own_name(card, text), board=enemy or card.get('type_code') == 'location', enemy=enemy) if not line.startswith('강제 조사 시작: ')]
     elif card.get('type_code') in ('agenda', 'act'):
         # 12-19 「계속」: 주요사건 · 목적의 「차례를 끝낼 때」(그 차례의 조사자에게 — 인스머스 「완전 범람한 곳이면」).
         out += [line for line in forced_lines(own_name(card, text)) if line.startswith('강제 차례 끝: ')]
@@ -2561,6 +2562,22 @@ FORCED_WHEN = {
     'At the start of the investigation phase': '조사 시작',
     'At the beginning of the investigation phase': '조사 시작',
 }
+# 12-20 망령 「계속 해」(적 강제 384장): 그 적에게 일어난 일의 때 — 조사자(쓰러뜨린 · 교전한 · 공격받은 · 회피한 사람)가 있어 조사자 일도 읽는다.
+ENEMY_WHEN = {
+    'When THIS is defeated': '쓰러뜨리면',
+    'After THIS is defeated': '쓰러뜨리면',
+    'When you defeat THIS': '쓰러뜨리면',
+    'After you defeat THIS': '쓰러뜨리면',
+    'After THIS engages you': '교전하면',
+    # 「After THIS enters play: Place n doom on it.」는 「출현 파멸: n」이 이미 한다 — 출현 뒤는 읽지 않는다.
+    'When THIS attacks': '공격할 때',
+    'When THIS attacks you': '공격할 때',
+    'After THIS attacks': '공격 뒤',
+    'After THIS attacks you': '공격 뒤',
+    'After you evade THIS': '회피당하면',
+    'After THIS is evaded': '회피당하면',
+}
+ENEMY_SEAT_WHEN = ('쓰러뜨리면', '교전하면', '공격할 때', '공격 뒤', '회피당하면')
 # 때 뒤의 조건(「…, if THIS is ready」) → 첫 일 「조건 …」(안 맞으면 뒤의 일을 하지 않는다).
 FORCED_IF = (
     (re.compile(r'^(?:THIS|this enemy|it|he|she) is ready$'), '이 적 준비됨'),
@@ -2636,34 +2653,50 @@ FORCED_SENTENCES = (
     (re.compile(r'^Each investigator at THIS must either take (\d) damage or (\d) horror\.$'),
      lambda found: ['결정 같은 장소 조사자마다: 피해 +' + found.group(1) + ' | 공포 +' + found.group(2)]),
     (re.compile(r'^If there are no investigators at (?:the )?attached location, discard THIS\.$'), lambda found: ['조건 여기 조사자 없음', '이 카드 버리기']),
+    # 12-20 「계속 해」(적 강제 — 쓰러뜨리면 · 교전하면 · 공격 뒤 · 회피당하면의 「당신」 일).
+    (re.compile(r'^Lose (\d) resources?\.$'), lambda found: ['자원 -' + found.group(1)]),
+    (re.compile(r'^Lose (\d) actions?\.$'), lambda found: ['행동 -' + found.group(1)]),
+    (re.compile(r'^Discard the top (?:card|(\d) cards) of your deck\.$'), lambda found: ['덱 버리기 ' + (found.group(1) or '1')]),
+    (re.compile(r'^Discard (\d) random cards? from your hand\.$'), lambda found: ['손 무작위 버리기 ' + found.group(1)]),
+    (re.compile(r'^Choose and discard (\d) cards? from your hand\.$'), lambda found: ['손 ' + found.group(1) + '장 골라 버리기']),
+    (re.compile(r'^Draw the top card of the encounter deck\.$'), lambda found: ['조우 카드 뽑기 1']),
+    (re.compile(r'^Place (\d) doom on the (?:current )?agenda\.$'), lambda found: ['파멸 +' + found.group(1)]),
+    (re.compile(r'^Add (?:THIS|it|him|her) to the victory display\.$'), lambda found: ['이 카드 승점 더미로']),
+    (re.compile(r'^Discard (?:it|him|her)\.$'), lambda found: ['이 카드 버리기']),
+    (re.compile(r'^Take (\d) damage and deal (\d) damage to THIS\.$'), lambda found: ['피해 +' + found.group(1), '이 적 피해 ' + found.group(2)]),
+    (re.compile(r'^Move (\d) of your clues to (?:THIS|it|him|her)\.$'), lambda found: ['이 카드에 내 단서 ' + found.group(1)]),
+    (re.compile(r'^Resolve each haunted ability on your location\.$'), lambda found: ['유령 처리']),
+    (re.compile(r'^(\d) civilians? at your location (?:is|are) slain\.$'), lambda found: ['민간인 희생 ' + found.group(1)]),
 )
 # 「if there are fewer than N clues (per investigator) on THIS」 → 채우기와 같은 일이라 조건 없이 읽는다.
 FORCED_FILL_IF = re.compile(r'^(.+?), if there are fewer than \d+ clues(?: per investigator)? on (?:THIS|it|this location)$')
 
 
-def forced_when(head):
-    """「At the end of the round, if …」 → (때, 조건 줄 목록) · 모르면 (None, None)."""
+def forced_when(head, enemy=False):
+    """「At the end of the round, if …」 → (때, 조건 줄 목록) · 모르면 (None, None). enemy = 적 카드(ENEMY_WHEN 도 읽는다)."""
+    whens = dict(FORCED_WHEN, **ENEMY_WHEN) if enemy else FORCED_WHEN
+    head = head.replace('this enemy', 'THIS')
     fill = FORCED_FILL_IF.match(head)
-    if fill and fill.group(1) in FORCED_WHEN:
-        return FORCED_WHEN[fill.group(1)], []
-    if head in FORCED_WHEN:
-        return FORCED_WHEN[head], []
+    if fill and fill.group(1) in whens:
+        return whens[fill.group(1)], []
+    if head in whens:
+        return whens[head], []
     found = re.match(r'^(.+?), if (.+)$', head)
-    if not found or found.group(1) not in FORCED_WHEN:
+    if not found or found.group(1) not in whens:
         return None, None
     cond = next(((word(hit) if callable(word) else word) for pattern, word in FORCED_IF for hit in [pattern.match(found.group(2))] if hit), None)
-    return (FORCED_WHEN[found.group(1)], ['조건 ' + cond]) if cond else (None, None)
+    return (whens[found.group(1)], ['조건 ' + cond]) if cond else (None, None)
 
 
-def forced_lines(text, board=False):
-    """board = 판의 장소 · 적(조사자 없이 도는 강제) — 조사자 일(받기 · 판정)은 읽지 않는다."""
+def forced_lines(text, board=False, enemy=False):
+    """board = 판의 장소 · 적(조사자 없이 도는 강제) — 조사자 일(받기 · 판정)은 읽지 않는다. 적에게 일어난 일의 때(ENEMY_SEAT_WHEN)는 그 조사자가 있어 읽는다."""
     out = []
     for line in text.split('\n'):
         found = FORCED_LINE.match(line)
-        when, cond = forced_when(found.group(1)) if found else (None, None)
+        when, cond = forced_when(found.group(1), enemy) if found else (None, None)
         parts = when and read_sentences(sentences(found.group(2)), FORCED_SENTENCES)
         tested = parts and any(part.startswith('판정 ') for part in parts)
-        if board and parts and not all(part.startswith(BOARD_ONLY) for part in parts):
+        if board and parts and when not in ENEMY_SEAT_WHEN and not all(part.startswith(BOARD_ONLY) for part in parts):
             continue
         if board and when == '차례 끝':
             continue

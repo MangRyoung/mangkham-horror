@@ -377,6 +377,7 @@
       enemy.exhausted = true;
       enemy.engaged = '';
     });
+    here.forEach((enemy) => evadedForced(table, seat, enemy));
     log(
       table,
       seat.name +
