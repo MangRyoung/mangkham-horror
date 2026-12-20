@@ -718,6 +718,7 @@
       return;
     }
     autoLog(table, seat.name + ': 약점 「' + card.name + '」 폭로.');
+    tekeliAgain(table, seat, code, effects);
     runEffects(table, seat, { code, fromHand: true }, effects);
     if (seat.hand.includes(code)) {
       seat.hand.splice(seat.hand.lastIndexOf(code), 1);

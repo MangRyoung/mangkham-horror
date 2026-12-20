@@ -493,7 +493,8 @@
   /* 정비 단계: 행동 채우기 → 소진한 카드 준비 → 카드 1장 · 자원 1개. */
   function upkeep(table) {
     standingSeats(table).forEach((seat) => {
-      seat.actions = turnActions(seat);
+      seat.actions = Math.max(0, turnActions(seat) - (seat.actionDebt || 0));
+      delete seat.actionDebt;
       seat.once = false;
       seat.done = false;
       seat.play.forEach((item) => (item.exhausted = false));

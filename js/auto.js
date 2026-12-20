@@ -470,6 +470,8 @@ MKH.auto = (function () {
         '토큰 공개해 skull|cultist|tablet|elder_thing|auto_fail 이면: 피해 +1 그리고 행동 -1',
       ],
     ],
+    /* 12-20 테켈리리 「차례면 행동 1을 잃고, 아니면 다음 차례에 1을 잃는다」 — 남은 행동이 없거나 차례를 마쳤으면 다음 정비 뒤에 덜어 둔다(seat.actionDebt). */
+    [/^행동 -1 다음 차례까지$/, 'actionDebt', () => ({}), ['행동 하나 — 지금 남은 게 없으면 다음 차례에', '행동 -1 다음 차례까지']],
     [/^행동 -1 없으면 공포 \+1$/, 'actionOrHorror', () => ({}), ['행동 하나를 잃고, 남은 행동이 없으면 공포 1', '행동 -1 없으면 공포 +1']],
     /* 12-20 깨어난 악몽 감염(room/state 0799_more_hooks.js). */
     [
@@ -480,6 +482,26 @@ MKH.auto = (function () {
     ],
     [/^내 장소 감염 봉인$/, 'infestSeal', () => ({}), ['내 장소의 감염을 풀고 다시는 감염되지 않게', '내 장소 감염 봉인']],
     [/^필요 내 장소 감염$/, 'needInfested', () => ({}), ['감염된 장소에 있을 때만', '필요 내 장소 감염']],
+    /* 12-20 땅끝 테켈리리 덱(room/state 0799_more_hooks.js) — 덱은 세팅 「테켈리리 덱 만들기」의 더미 「테켈리리」. */
+    [
+      /^테켈리리 섞기 (\d+|모자란 만큼)( 못 섞은 만큼 공포| 못 섞으면 이 적의 공격| 못 섞은 만큼 피해 공포 \+1)?$/,
+      'tekeliShuffle',
+      (found) => ({ count: Number(found[1]) || 0, short: found[1] === '모자란 만큼', lack: TEKELI_LACKS[(found[2] || '').trim()] || '' }),
+      ['테켈리리 덱 맨 위 n장을 보지 않고 내 덱에 섞기(못 섞은 만큼 받는 것)', '테켈리리 섞기 1 못 섞은 만큼 공포'],
+    ],
+    [
+      /^테켈리리 뽑기 (\d+)( 못 뽑으면 이 적의 공격)?( 내 덱에 섞기)?( 없으면 급증)?$/,
+      'tekeliDraw',
+      (found) => ({ count: Number(found[1]), lack: found[2] ? 'attack' : '', toDeck: Boolean(found[3]), surge: Boolean(found[4]) }),
+      ['테켈리리 덱 맨 위 n장을 뽑아 처리(약점처럼 폭로)', '테켈리리 뽑기 1 못 뽑으면 이 적의 공격'],
+    ],
+    [/^테켈리리 덱 밑으로$/, 'tekeliBottom', () => ({}), ['폭로를 마친 이 테켈리리 카드를 테켈리리 덱 밑으로', '테켈리리 덱 밑으로']],
+    [
+      /^테켈리리 돌려놓기 (덱|위 \d+)( 하나)?( 섞기)?$/,
+      'tekeliReturn',
+      (found) => tekeliReturnSpec(found[0]),
+      ['내 덱(위 n장)의 테켈리리를 처리하지 않고 테켈리리 덱으로(하나 · 모두)', '테켈리리 돌려놓기 위 9'],
+    ],
     [/^유령 처리$/, 'hauntDo', () => ({}), ['내 장소의 유령 능력을 모두(장소 · 거기 적 · 붙은 카드 · 주요사건 옆)', '유령 처리']],
     [
       /^자원 -(\d+) 모자란 만큼 공포$/,
@@ -1340,7 +1362,7 @@ MKH.auto = (function () {
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
        때는 차례 끝(그 카드를 가진 조사자) · 라운드 끝(정비 단계를 마칠 때) · 조사 성공 뒤(부착된 장소를 조사에 성공했을 때). */
     [
-      /^강제 (차례 끝 여기|손 차례 끝|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|마지막 단서|들어올 때|교전하면|조사 시작|조사 끝|적 시작|적 끝|공격할 때|출현 뒤|떠날 때|차례 시작 여기|토큰 공개|탐사할 때|탐사 뒤): (.+)$/,
+      /^강제 (차례 끝 여기|손 차례 끝|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|마지막 단서|들어올 때|교전하면|조사 시작|조사 끝|적 시작|적 끝|공격할 때|출현 뒤|떠날 때|차례 시작 여기|토큰 공개|탐사할 때|탐사 뒤|쓰러뜨리면): (.+)$/,
       'forced',
       (found) => ({ when: found[1], effects: parseEffects(found[2]) }),
       ['강제 효과(차례 끝 · 라운드 끝 · 부착된 장소 조사 성공 뒤)', '강제 차례 끝: 판정 의지 3; 성공하면 이 카드 버리기'],
@@ -1478,6 +1500,13 @@ MKH.auto = (function () {
     [/^광차 들어오면 한 칸 더$/, 'mineCartAgain', () => ({}), ['광차가 이 장소에 들어오면 한 칸 더', '광차 들어오면 한 칸 더']],
     /* 12-20 망령 「시나리오 기믹들도 다 되고 있는건지 검토하고」(미완의 순환): 장소 · 적 · 붙은 카드의 「유령 — …」. 그 장소를 조사하다 실패하면,
        또 카드 일 「유령 처리」가 내 장소의 유령 능력을 모두 한다(room/state 0799_more_hooks.js hauntsAt). */
+    /* 12-20 땅끝: 테켈리리를 다르게 처리하게 하는 카드 — 리버뷰 극장 · 신성모독적인 환상(한 번 더), 어수선한 기숙사(내 덱에 다시), 동질적인 안개(섞는 대신 뽑기). */
+    [
+      /^테켈리리: (한 번 더|내 덱에 다시 섞기|섞는 대신 뽑기)$/,
+      'tekeliRule',
+      (found) => ({ rule: found[1] }),
+      ['테켈리리 처리를 바꾸는 카드(그 장소에 있을 때 · 위협 영역에 있을 때)', '테켈리리: 한 번 더'],
+    ],
     [/^유령: (.+)$/, 'haunted', (found) => ({ effects: parseEffects(found[1]) }), ['유령 능력(조사 실패 · 「유령 처리」 때)', '유령: 행동 -1']],
     [
       /^바다 이동 행동 (\d+)$/,
@@ -1875,6 +1904,13 @@ MKH.auto = (function () {
     [/^세팅: 감염 시작 (\d+) 3인이상 (\d+)$/, 'step', (found) => ({ op: 'infestStart', count: Number(found[1]), many: Number(found[2]) })],
     [/^세팅: 감염 주머니에 넣기 (.+)$/, 'step', (found) => ({ op: 'infestAdd', tokens: found[1].split(' ') })],
     [/^세팅: 감염 판정$/, 'step', () => ({ op: 'infestTest' })],
+    /* 12-20 땅끝: 「(아직 조사자 덱의 일부가 아닌) 모든 테켈리리 약점 카드를 섞어 테켈리리 덱을 만든다」 · 뒷면 「조사자마다 테켈리리 맨 위 n장을 덱에 섞는다」. */
+    [/^세팅: 테켈리리 덱 만들기 (.+)$/, 'step', (found) => ({ op: 'tekeliBuild', codes: found[1].split('|') })],
+    [
+      /^세팅: (남은 )?조사자마다 테켈리리 섞기 (\d+)$/,
+      'step',
+      (found) => ({ op: 'tekeliEach', standing: Boolean(found[1]), count: Number(found[2]) }),
+    ],
     /* 12-20 헴록 베일: 「조사자마다 단서를 2개만 남기고 잃는다」(광산 깊은 곳을 향해). */
     [/^세팅: 조사자 단서 (\d+)개만 남기기$/, 'step', (found) => ({ op: 'seatCluesKeep', count: Number(found[1]) })],
     /* 12-20 헴록 베일 산산조각난 기억: 「공개한 장소마다 단서 값까지 단서를 놓는다」. */
@@ -2175,6 +2211,7 @@ MKH.auto = (function () {
     'mineCart',
     'mineCartAgain',
     'haunted',
+    'tekeliRule',
     'oceanToll',
     'noBoardEngaged',
     'boardLink',
@@ -2286,6 +2323,7 @@ MKH.auto = (function () {
     mineCart: '광차',
     mineCartAgain: '광차 한 칸 더',
     haunted: '유령',
+    tekeliRule: '테켈리리',
     oceanToll: '바다 이동 행동',
     noBoardEngaged: '교전 중 탑승 막기',
     boardLink: '판 전체 연결',
@@ -3122,6 +3160,22 @@ MKH.auto = (function () {
     return effects('cards', code, 'payBlock')[0] || null;
   }
 
+  const TEKELI_LACKS = { '못 섞은 만큼 공포': 'horror', '못 섞으면 이 적의 공격': 'attack', '못 섞은 만큼 피해 공포 +1': 'hit' };
+
+  /* 「테켈리리 돌려놓기 덱|위 n( 하나)( 섞기)」 — 효과 표와 이야기 카드 줄이 같이 읽는다. */
+  function tekeliReturnSpec(text) {
+    const found = String(text).match(/^테켈리리 돌려놓기 (덱|위 (\d+))( 하나)?( 섞기)?$/) || [];
+    return { top: Number(found[2]) || 0, one: Boolean(found[3]), shuffle: Boolean(found[4]) };
+  }
+
+  function tekeliRuleOf(code, rule) {
+    return effects('cards', code, 'tekeliRule').some((line) => line.rule === rule);
+  }
+
+  const tekeliTwice = (code) => tekeliRuleOf(code, '한 번 더');
+  const tekeliKeep = (code) => tekeliRuleOf(code, '내 덱에 다시 섞기');
+  const tekeliMist = (code) => tekeliRuleOf(code, '섞는 대신 뽑기');
+
   function haunted(code) {
     return effects('cards', code, 'haunted').map((line) => line.effects);
   }
@@ -3497,6 +3551,10 @@ MKH.auto = (function () {
     mineCart,
     mineCartAgain,
     haunted,
+    tekeliTwice,
+    tekeliKeep,
+    tekeliMist,
+    tekeliReturnSpec,
     oceanToll,
     noBoardEngaged,
     noMythosDraw,

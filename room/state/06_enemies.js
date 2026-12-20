@@ -1131,6 +1131,11 @@
     (card.victory || enemy.body ? table.victory : table.enc.discard).push(enemy.code);
     log(table, '「' + card.name + '」을(를) 쓰러뜨렸어요.' + (card.victory ? ' 승점 ' + card.victory + '.' : ''));
     MKH.auto.defeatNotes(enemy.code).forEach((text) => log(table, '알림 — 「' + card.name + '」: ' + text));
+    /* 12-20 땅끝 「이 적을 쓰러뜨릴 때」(설원을 가르는 괴형체): 판정한 조사자(없으면 교전했던 · 차례인 조사자)에게. */
+    const killer = table.seats[(table.test && table.test.seat) || enemy.engaged || table.active];
+    if (killer && autoOn(table)) {
+      runForced(table, killer, { code: enemy.code, uid: enemy.uid }, '쓰러뜨리면');
+    }
     alarmOnDefeat(table, enemy);
     if (enemy.body) {
       enemyLocationDown(table, enemy);

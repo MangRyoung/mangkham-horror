@@ -2213,6 +2213,7 @@ MKH.tablestate = (function () {
       return;
     }
     autoLog(table, seat.name + ': 약점 「' + card.name + '」 폭로.');
+    tekeliAgain(table, seat, code, effects);
     runEffects(table, seat, { code, fromHand: true }, effects);
     if (seat.hand.includes(code)) {
       seat.hand.splice(seat.hand.lastIndexOf(code), 1);
@@ -4170,6 +4171,11 @@ MKH.tablestate = (function () {
     actionOrHorror: effectActionOrHorror,
     topEnemyDraw: effectTopEnemyDraw,
     hauntDo: effectHauntDo,
+    tekeliShuffle: effectTekeliShuffle,
+    actionDebt: effectActionDebt,
+    tekeliDraw: effectTekeliDraw,
+    tekeliBottom: effectTekeliBottom,
+    tekeliReturn: effectTekeliReturn,
     infestTest: effectInfestTest,
     infestSeal: effectInfestSeal,
     resourceShortHorror: effectResourceShortHorror,
@@ -4961,7 +4967,8 @@ MKH.tablestate = (function () {
   /* 정비 단계: 행동 채우기 → 소진한 카드 준비 → 카드 1장 · 자원 1개. */
   function upkeep(table) {
     standingSeats(table).forEach((seat) => {
-      seat.actions = turnActions(seat);
+      seat.actions = Math.max(0, turnActions(seat) - (seat.actionDebt || 0));
+      delete seat.actionDebt;
       seat.once = false;
       seat.done = false;
       seat.play.forEach((item) => (item.exhausted = false));
@@ -6565,6 +6572,11 @@ MKH.tablestate = (function () {
     (card.victory || enemy.body ? table.victory : table.enc.discard).push(enemy.code);
     log(table, '「' + card.name + '」을(를) 쓰러뜨렸어요.' + (card.victory ? ' 승점 ' + card.victory + '.' : ''));
     MKH.auto.defeatNotes(enemy.code).forEach((text) => log(table, '알림 — 「' + card.name + '」: ' + text));
+    /* 12-20 땅끝 「이 적을 쓰러뜨릴 때」(설원을 가르는 괴형체): 판정한 조사자(없으면 교전했던 · 차례인 조사자)에게. */
+    const killer = table.seats[(table.test && table.test.seat) || enemy.engaged || table.active];
+    if (killer && autoOn(table)) {
+      runForced(table, killer, { code: enemy.code, uid: enemy.uid }, '쓰러뜨리면');
+    }
     alarmOnDefeat(table, enemy);
     if (enemy.body) {
       enemyLocationDown(table, enemy);
@@ -9456,6 +9468,226 @@ MKH.tablestate = (function () {
   Object.assign(SETUP_STEPS, { infestStart: stepInfestStart, infestAdd: stepInfestAdd, infestTest: stepInfestTest });
   Object.assign(NEEDS, { needInfested: (table, card, effect, seat) => Boolean((placeOf(table, seat.at) || {}).infested) });
   Object.assign(NEED_WORDS, { needInfested: '감염된 장소에서만 써요' });
+
+  /* ── 테켈리리 덱(땅끝 — 12-20 망령 「시나리오 기믹들도 다 되고 있는건지 검토하고」) ──
+     캠페인 내내 쓰는 약점 덱: 펼 때 조사자 덱에 아직 없는 테켈리리 카드를 모두 섞어 더미 「테켈리리」로(맨 위 = codes[0]).
+     조사자 덱에 섞은 카드는 seat.gained 에도 — 끝내기 창이 정산 칸의 얻은 카드로 넣는다(캠페인 동안 그 덱에 남는다).
+     뽑으면 약점처럼 폭로(revealWeakness), 폭로 끝의 「테켈리리 덱 밑으로」가 더미 밑으로 돌려놓는다. */
+  const TEKELI = '테켈리리';
+  const TEKELI_SET = 'tekelili';
+
+  function isTekeli(code) {
+    return encounterSetOf(code) === TEKELI_SET;
+  }
+
+  function seatCards(seat) {
+    return (seat.deck || []).concat(seat.hand || [], seat.discard || []);
+  }
+
+  /* 세팅 「테켈리리 덱 만들기 <번호>|…」: 카드마다 인쇄 장수에서 조사자 덱 · 손 · 버린 더미에 이미 있는 장수를 빼고 쌓는다. */
+  function stepTekeliBuild(table, step) {
+    const held = seatList(table).flatMap(seatCards);
+    const codes = step.codes.flatMap((code) => {
+      const copies = Number((MKH.data.card(code) || {}).quantity) || 1;
+      const have = held.filter((other) => sameCard(other, code)).length;
+      return Array.from({ length: Math.max(0, copies - have) }, () => code);
+    });
+    pileOf(table, TEKELI).splice(0, pileOf(table, TEKELI).length, ...shuffle(codes));
+    autoLog(table, '테켈리리 덱 ' + codes.length + '장을 만들었어요(조사자 덱에 이미 있는 ' + (held.filter(isTekeli).length || 0) + '장 빼고).');
+  }
+
+  /* 덱에 무작위로 섞어 넣는다. */
+  function shuffleInto(seat, code) {
+    seat.deck.splice(Math.floor(Math.random() * (seat.deck.length + 1)), 0, code);
+  }
+
+  /* 동질적인 안개(08691)가 붙은 장소에서는 섞는 대신 뽑는다(돌려놓는 곳은 내 덱 밑). */
+  function mistHere(table, seat) {
+    const place = placeOf(table, seat.at);
+    return Boolean(place && (place.attach || []).some((entry) => MKH.auto.tekeliMist((entry && entry.code) || entry)));
+  }
+
+  /* 「테켈리리 섞기 n|모자란 만큼( 못 섞은 만큼 공포| 못 섞으면 이 적의 공격| 못 섞은 만큼 피해 공포 +1)」 */
+  function effectTekeliShuffle(table, seat, item, effect) {
+    if (!seat) {
+      return;
+    }
+    const want = effect.short ? (table.test ? shortfall(table) : 0) : effect.count;
+    const pile = pileOf(table, TEKELI);
+    const taken = pile.splice(0, Math.min(want, pile.length));
+    if (taken.length && mistHere(table, seat)) {
+      autoLog(table, seat.name + ': 동질적인 안개 — 테켈리리 ' + taken.length + '장을 섞는 대신 뽑아요.');
+      taken.forEach((code) => tekeliReveal(table, seat, code, { ownBottom: true }));
+    } else if (taken.length) {
+      taken.forEach((code) => shuffleInto(seat, code));
+      seat.gained = (seat.gained || []).concat(taken);
+      autoLog(table, seat.name + ': 테켈리리 덱 맨 위 ' + taken.length + '장을 보지 않고 덱에 섞었어요(테켈리리 덱 ' + pile.length + '장).');
+    }
+    tekeliLack(table, seat, item, effect, want - taken.length);
+  }
+
+  /* 못 섞은(못 뽑은) 만큼: 공포 · 그 적의 공격 · 이번 공격 피해 · 공포 +1. */
+  function tekeliLack(table, seat, item, effect, lack) {
+    if (lack <= 0 || !effect.lack) {
+      return;
+    }
+    if (effect.lack === 'horror') {
+      seat.horror += lack;
+      autoLog(table, seat.name + ': 테켈리리 덱이 모자라 공포 ' + lack + '.');
+    } else if (effect.lack === 'hit') {
+      seat.damage += lack;
+      seat.horror += lack;
+      autoLog(table, seat.name + ': 테켈리리 덱이 모자라 이번 공격 피해 · 공포 +' + lack + '.');
+    } else if (itemEnemy(table, item)) {
+      autoLog(table, '테켈리리 덱이 비어 「' + nameOf(item.code) + '」이(가) ' + seat.name + '을(를) 공격해요.');
+      enemyHits(table, itemEnemy(table, item), seat);
+    } else {
+      const strike = MKH.data.card(item.code) || {};
+      seat.damage += strike.enemy_damage || 0;
+      seat.horror += strike.enemy_horror || 0;
+      autoLog(
+        table,
+        '테켈리리 덱이 비어 「' + nameOf(item.code) + '」의 공격(피해 ' + (strike.enemy_damage || 0) + ' · 공포 ' + (strike.enemy_horror || 0) + ').',
+      );
+    }
+  }
+
+  /* 테켈리리 덱에서 한 장을 뽑아 폭로한다(손으로 받고 약점처럼 — revealWeakness). how = 돌려놓을 곳(내 덱 밑 · 내 덱에 섞기). */
+  function tekeliReveal(table, seat, code, how = {}) {
+    seat.hand.push(code);
+    moveLog(table, seat.name + ': 테켈리리 「' + nameOf(code) + '」을(를) 뽑았어요.', '', { seat });
+    table.tekeliHow = how;
+    revealWeakness(table, seat, code);
+    delete table.tekeliHow;
+  }
+
+  /* 테켈리리를 폭로하기 전(revealWeakness): 리버뷰 극장에 있거나 신성모독적인 환상이 위협 영역에 있으면 효과를 한 번 더(극장은 단서 1 발견) —
+     덱에서 뽑았든 테켈리리 덱에서 뽑았든. 돌려놓기(「테켈리리 덱 밑으로」)는 한 번만. */
+  function tekeliAgain(table, seat, code, effects) {
+    if (!isTekeli(code)) {
+      return;
+    }
+    const here = placeOf(table, seat.at);
+    const theatre = Boolean(here && MKH.auto.tekeliTwice(here.code));
+    const extra = (theatre ? 1 : 0) + seat.threat.filter((entry) => MKH.auto.tekeliTwice(entry.code)).length;
+    const again = effects.filter((effect) => effect.op !== 'tekeliBottom');
+    Array.from({ length: extra }).forEach(() => {
+      autoLog(table, seat.name + ': 테켈리리 「' + nameOf(code) + '」 — 한 번 더 처리해요.');
+      runEffects(table, seat, { code, fromHand: true }, again);
+    });
+    if (theatre) {
+      effectDiscover(table, seat, { code: here.code }, { count: 1 });
+    }
+  }
+
+  /* 「테켈리리 뽑기 n( 못 뽑으면 이 적의 공격)( 내 덱에 섞기)( 없으면 급증)」 */
+  function effectTekeliDraw(table, seat, item, effect) {
+    if (!seat) {
+      return;
+    }
+    const pile = pileOf(table, TEKELI);
+    const taken = pile.splice(0, Math.min(effect.count, pile.length));
+    taken.forEach((code) => tekeliReveal(table, seat, code, { toDeck: effect.toDeck }));
+    tekeliLack(table, seat, item, effect, effect.count - taken.length);
+    if (effect.surge && !taken.length) {
+      surgeFor(table, seat, item, '테켈리리를 뽑지 못해');
+    }
+  }
+
+  /* 폭로 끝 「테켈리리 덱 밑으로」: 손(폭로 중)에서 테켈리리 덱 밑으로. 어수선한 기숙사에 있으면 내 덱에 다시 섞고, 동질적인 안개로 뽑은 것은 내 덱 밑,
+     형언치 못할 것을 목도하다로 뽑은 것은 내 덱에 섞는다(「아무 조사자의 덱」 — 다른 덱이면 옮기기로). */
+  function effectTekeliBottom(table, seat, item) {
+    const at = seat ? seat.hand.lastIndexOf(item.code) : -1;
+    if (at < 0) {
+      return;
+    }
+    seat.hand.splice(at, 1);
+    const how = table.tekeliHow || {};
+    const here = placeOf(table, seat.at);
+    if (how.ownBottom) {
+      seat.deck.push(item.code);
+      autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 내 덱 밑에 놓았어요(동질적인 안개).');
+    } else if (how.toDeck || (here && MKH.auto.tekeliKeep(here.code))) {
+      shuffleInto(seat, item.code);
+      autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 테켈리리 덱 대신 내 덱에 다시 섞었어요.');
+    } else {
+      pileOf(table, TEKELI).push(item.code);
+      tekeliLeaves(table, seat, item.code);
+      autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 테켈리리 덱 밑에 놓았어요.');
+    }
+  }
+
+  /* 내 덱을 떠나 테켈리리 덱으로 간 카드: 이번에 얻은 것이면 정산에서 빼고, 시트의 덱에 있던 것이면 시트에서 빼라고 알린다. */
+  function tekeliLeaves(table, seat, code) {
+    const at = (seat.gained || []).lastIndexOf(code);
+    if (at >= 0) {
+      seat.gained.splice(at, 1);
+      return;
+    }
+    log(
+      table,
+      '알림 — ' + seat.name + ': 시트 덱에 있던 「' + nameOf(code) + '」이(가) 테켈리리 덱으로 돌아갔어요. 시나리오가 끝나면 시트 덱에서 빼 주세요.',
+    );
+  }
+
+  /* 「테켈리리 돌려놓기 덱|위 n( 하나)( 섞기)」: 내 덱(위 n장)에서 테켈리리를 찾아(하나 · 모두) 처리하지 않고 테켈리리 덱 밑으로(섞기면 테켈리리 덱에 섞음), 내 덱을 섞는다. */
+  function tekeliReturn(table, seat, effect) {
+    const range = effect.top ? seat.deck.slice(0, effect.top) : seat.deck.slice();
+    const found = range.filter(isTekeli).slice(0, effect.one ? 1 : undefined);
+    found.forEach((code) => {
+      seat.deck.splice(seat.deck.indexOf(code), 1);
+      tekeliLeaves(table, seat, code);
+    });
+    const pile = pileOf(table, TEKELI);
+    pile.push(...found);
+    if (effect.shuffle) {
+      pile.splice(0, pile.length, ...shuffle(pile.slice()));
+    }
+    seat.deck = shuffle(seat.deck);
+    autoLog(
+      table,
+      seat.name +
+        ': 덱' +
+        (effect.top ? ' 위 ' + effect.top + '장' : '') +
+        '에서 테켈리리 ' +
+        found.length +
+        '장을 찾아 테켈리리 덱' +
+        (effect.shuffle ? '에 섞고' : ' 밑에 놓고') +
+        ' 덱을 섞었어요.',
+    );
+  }
+
+  function effectTekeliReturn(table, seat, item, effect) {
+    if (seat) {
+      tekeliReturn(table, seat, effect);
+    }
+  }
+
+  /* 이야기 카드(한밤중의 실종 — 갈라진 얼음 · 해부된 탐험가 …)의 「이야기: 테켈리리 돌려놓기 …」 — 차례인 조사자의 덱에서. */
+  function storyTekeliReturn(table, ctx, found) {
+    const seat = table.seats[table.active] || table.seats[table.order[0]];
+    if (seat) {
+      tekeliReturn(table, seat, MKH.auto.tekeliReturnSpec(found[0]));
+    }
+  }
+
+  /* 세팅 「(남은 )조사자마다 테켈리리 섞기 n」(뒷면 — 「남은」이 없으면 쓰러진 조사자까지). */
+  function stepTekeliEach(table, step) {
+    (step.standing ? standingSeats(table) : seatList(table)).forEach((seat) => effectTekeliShuffle(table, seat, { code: '' }, { count: step.count }));
+  }
+
+  STORY_STEPS.push([/^테켈리리 돌려놓기 .+$/, storyTekeliReturn]);
+  Object.assign(SETUP_STEPS, { tekeliBuild: stepTekeliBuild, tekeliEach: stepTekeliEach });
+
+  /* 「행동 -1 다음 차례까지」: 남은 행동이 있고 차례를 마치지 않았으면 지금, 아니면 다음 정비에 채운 행동에서 덜어 둔다. */
+  function effectActionDebt(table, seat) {
+    if (seat.actions > 0 && !seat.done) {
+      seat.actions -= 1;
+      return;
+    }
+    seat.actionDebt = (seat.actionDebt || 0) + 1;
+    autoLog(table, seat.name + ': 다음 차례에 행동 1을 잃어요.');
+  }
   /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
   /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.
      공개한 카드(item.shown)를 옮기는 것이라 공개한 카드 창이 닫혔으면(이미 옮겼으면) 아무것도 하지 않는다.
