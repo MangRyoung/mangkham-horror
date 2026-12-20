@@ -301,6 +301,8 @@
     '감염 장소': (table, seat, plus) => infestedPlaces(table).length + (Number(plus) || 0),
     /* 12-20 죽음과 혹서 「희생된 민간인 1[인원]명마다」. */
     '희생 민간인': (table) => Math.floor(civSlain(table) / Math.max(1, table.order.length)),
+    /* 12-20 진홍색 열쇠 「X 는 당신이 소유한 따로 둔 공허 수」(어려움 · 전문가 「1 + …」은 「내 공허 +1 -1」). */
+    '내 공허': (table, seat, plus) => ownedHollows(table, seat).length + (Number(plus) || 0),
   };
 
   /* 12-19 20:00 망령 「엘더 사인 효과도 공식 조사자들 거 자동화」: 고대 표식 「X = <셈>」의 셈 — 판정하는 조사자 기준(구문 js/auto.js ELDER_COUNT_NAMES).
@@ -623,6 +625,10 @@
 
   function testResult(table) {
     const test = table.test;
+    /* 12-20 판정을 끝내는 동안(올린 카드를 손에서 뺀 뒤)은 끝내기 전의 결과로 — 「모자란 만큼」 · 「차이만큼」이 엇갈리지 않게(endTest). */
+    if (test.endResult) {
+      return test.endResult;
+    }
     const seat = table.seats[test.seat];
     const base = seatStat(seat, test.skill, test.kind);
     const icons = committedCards(table).reduce(
@@ -740,6 +746,7 @@
     const seat = table.seats[table.test.seat];
     const result = testResult(table);
     const cards = committedCards(table);
+    table.test.endResult = result;
     const toSwarm = swarmTargets(table, seat);
     table.test.committed
       .slice()
@@ -748,10 +755,15 @@
         const [code] = seat.hand.splice(handIndex, 1);
         if (toSwarm.has(handIndex)) {
           toSwarm.get(handIndex).swarm.push({ code, owner: seat.id });
+        } else if (committedHollow(table, handIndex, code)) {
+          addHollow(table, seat, code);
+          autoLog(table, seat.name + ': 올린 「' + nameOf(code) + '」을(를) 공허로 따로 뒀어요.');
         } else {
           seat.discard.push(code);
         }
       });
+    /* 올린 카드는 손에서 빠졌다 — 뒤의 일(「손 n장 골라 …」)이 옛 자리를 올린 카드로 여기지 않게 비운다(결과는 endResult). */
+    table.test.committed = [];
     (table.test.assist || [])
       .filter((item) => !item.beneath)
       .forEach((item) => table.seats[item.seat] && table.seats[item.seat].discard.push(item.code));
@@ -1110,6 +1122,11 @@
     const here = placeOf(table, seat.at);
     if (here && autoOn(table)) {
       runForced(table, seat, { code: here.code, place: here.uid }, '차례 끝 여기');
+      /* 12-20 진홍색 열쇠: 장소에 붙은 카드(뒤틀린 현실) · 그 장소의 적(패러다임 말소자)의 「차례를 끝낼 때 여기」. */
+      (here.attach || []).forEach((code) => runForced(table, seat, { code, place: here.uid }, '차례 끝 여기'));
+      table.enemies
+        .filter((enemy) => enemy.at === here.uid)
+        .forEach((enemy) => runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '차례 끝 여기'));
     }
     seat.play.concat(seat.threat).forEach((item) => {
       if (autoOn(table) && MKH.auto.forced(item.code, '차례 끝').length) {
@@ -1393,6 +1410,9 @@
     mirageOffer,
     mirageFlip,
     setCivilians,
+    hollowByHand,
+    hollowFromSeat,
+    hollowChoices,
     moveEnemyRandom,
     moveEnemyTo,
     moveSeat,

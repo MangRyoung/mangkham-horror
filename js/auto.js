@@ -641,19 +641,37 @@ MKH.auto = (function () {
       ['하나 고르기(판 위 띠 「결정」)', '결정: 세력 파멸 +1 | 단서 놓기 1 | 공포 +2'],
     ],
     [
-      /^(?:(같은 장소 조사자마다|조사자마다) )?(?:손 (\d+)장|자산(?: 특성 (\S+))?) 골라 (게임에서 빼기|버리기|특성 적 (.+) 밑 무리로)$/,
+      /^(?:(같은 장소 조사자마다|조사자마다) )?(?:손 (\d+)장|손 (모자란 만큼)|버린 더미 (\d+)장|(손 또는 )?자산(?: 특성 (\S+))?) 골라 (게임에서 빼기|버리기|공허로|특성 적 (.+?) 밑 무리로)(?: 없으면 (.+))?$/,
       'pick',
       (found) => ({
         scope: found[1] || '',
-        from: found[2] ? 'hand' : 'asset',
-        count: Number(found[2] || 1),
-        trait: found[3] || '',
-        swarm: found[5] || '',
+        from: found[2] || found[3] ? 'hand' : found[4] ? 'discard' : found[5] ? 'handAsset' : 'asset',
+        count: Number(found[2] || found[4] || 1),
+        short: Boolean(found[3]),
+        trait: found[6] || '',
+        swarm: found[8] || '',
         /* 12-19 교섭의 대가 「손에서 n장 골라 버린다」(허먼 콜린스). */
-        discard: found[4] === '버리기',
+        discard: found[7] === '버리기',
+        /* 12-20 진홍색 열쇠 「약점이 아닌 카드를 골라 공허로 따로 둔다」(room/state 0799 공허) — 「없으면 <일>」 = 고를 것이 없을 때(신체 강탈 「대신 공포 2」). */
+        hollow: found[7] === '공허로',
+        otherwise: found[9] ? parseEffects(found[9]) : null,
       }),
-      ['손 · 자산에서 골라 게임에서 빼기 · 그 특성 적 밑 무리 카드로', '손 3장 골라 게임에서 빼기'],
+      ['손 · 버린 더미 · 자산에서 골라 게임에서 빼기 · 버리기 · 공허로 · 그 특성 적 밑 무리 카드로', '손 3장 골라 게임에서 빼기'],
     ],
+    /* 12-20 진홍색 열쇠의 공허(hollow): 비플레이 상태로 따로 둔 조사자 카드 — 주인이 있고, 효과로 주인 손에 돌아가거나 게임에서 빠진다(room/state 0799). */
+    [
+      /^덱 위 공허로( 이 적 치유)?$/,
+      'deckTopHollow',
+      (found) => ({ heal: Boolean(found[1]) }),
+      ['덱 맨 위 카드를 보고 약점이 아니면 공허로(「이 적 치유」 = 그 카드의 비용만큼 이 적 치유)', '덱 위 공허로'],
+    ],
+    [
+      /^공허 돌려주기( 게임에서 빼기)?(?: (\d+))?$/,
+      'hollowReturn',
+      (found) => ({ gone: Boolean(found[1]), count: Number(found[2] || 1) }),
+      ['따로 둔 공허 하나를 골라 주인의 손으로(「게임에서 빼기」면 게임에서 뺌)', '공허 돌려주기'],
+    ],
+    [/^올린 카드 모두 공허로$/, 'committedToHollow', () => ({}), ['판정에 올린 약점 아닌 카드를 버리지 않고 공허로', '올린 카드 모두 공허로']],
     [/^손 모두 게임에서 빼기$/, 'handPurge', () => ({}), ['손의 카드를 모두 게임에서 빼기', '손 모두 게임에서 빼기']],
     [
       /^덱 위 (\d+)장 게임에서 빼기 \(약점 섞기\)$/,
@@ -794,7 +812,7 @@ MKH.auto = (function () {
     [/^이 적 피해 (-?\d+)$/, 'selfHit', (found) => ({ count: Number(found[1]) }), ['이 적에게 피해(- 면 치유)', '이 적 피해 1']],
     /* 12-19 망령 「강제 「라운드 · 단계 끝 / 들어오면」 약 120장」: 강제의 조건 · 이 카드가 있는 장소의 조사자마다(room/state 0785_board_forced.js). */
     [
-      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|행동 없음|행동 있음|중독됨|여기 특성|여기 열쇠 없음|여기 탑승물 있음|토큰|조사 중|회피 중|전투 또는 회피 중|판정 차이 이상|판정 차이 이하|실패 차이 이상|내 열쇠 없음|내 장소 범람)(?: (.+))?$/,
+      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|행동 없음|행동 있음|중독됨|여기 특성|여기 열쇠 없음|여기 탑승물 있음|토큰|조사 중|회피 중|전투 또는 회피 중|판정 차이 이상|판정 차이 이하|실패 차이 이상|내 열쇠 없음|내 장소 범람|내 공허 이상)(?: (.+))?$/,
       'forcedIf',
       (found) => ({ when: found[1], arg: found[2] || '' }),
       ['조건이 안 맞으면 뒤의 일을 하지 않기(강제)', '조건 이 적 준비됨'],
@@ -1528,6 +1546,13 @@ MKH.auto = (function () {
       (found) => ({ value: Number(found[1]), per: Boolean(found[2]), codes: found[3].split('|') }),
       ['신기루 장소(뒤집는 데 드는 단서 · 괄호 안의 카드)', '신기루: 1 인원 08557|08558|08559'],
     ],
+    /* 12-20 진홍색 열쇠 「공허가 n[인원] 이상이면 m[인원]을 골라 게임에서 빼고 이 주요사건에 파멸 1(넘길 수 있음)」(침묵이 말해주는 것 · 손쉬운 사냥감 · 눈의 배신). */
+    [
+      /^공허 한도: (\d+)(인원)? 빼기 (\d+)(인원)?$/,
+      'hollowCap',
+      (found) => ({ at: Number(found[1]), atEach: Boolean(found[2]), take: Number(found[3]), takeEach: Boolean(found[4]) }),
+      ['따로 둔 공허가 n 이상이면 m을 골라 게임에서 빼고 주요사건 파멸 +1', '공허 한도: 5인원 빼기 3인원'],
+    ],
     [/^민간인 없으면 바꾸기$/, 'civiliansSwap', () => ({}), ['민간인이 다 떨어지면 따로 둔 같은 이름 장소(버려진 판)로', '민간인 없으면 바꾸기']],
     [
       /^신기루 뒤집으면: (.+)$/,
@@ -1932,6 +1957,9 @@ MKH.auto = (function () {
     [/^세팅: 감염 시작 (\d+) 3인이상 (\d+)$/, 'step', (found) => ({ op: 'infestStart', count: Number(found[1]), many: Number(found[2]) })],
     [/^세팅: 감염 주머니에 넣기 (.+)$/, 'step', (found) => ({ op: 'infestAdd', tokens: found[1].split(' ') })],
     [/^세팅: 감염 판정$/, 'step', () => ({ op: 'infestTest' })],
+    /* 12-20 진홍색 열쇠: 공허 쓰기(손 카드 창 「공허로 따로 두기」) · 「공허를 모두 게임에서 빼고, 이 시나리오에서 뺀 공허 가운데 경험치가 가장 높은 것을 추방」. */
+    [/^세팅: 공허 쓰기$/, 'step', () => ({ op: 'hollowOn' })],
+    [/^세팅: 공허 모두 게임에서 빼고 추방$/, 'step', () => ({ op: 'hollowExile' })],
     [/^세팅: 민간인 놓기 (\S+)$/, 'step', (found) => ({ op: 'civiliansPlace', count: found[1] })],
     [/^세팅: 민간인 희생 (\S+)$/, 'step', (found) => ({ op: 'civiliansSlay', count: found[1] })],
     [/^세팅: 장소 붙은 카드 버리기 (\S+)$/, 'step', (found) => ({ op: 'shedPlaceAttach', codes: found[1].split('|') })],
@@ -2246,6 +2274,7 @@ MKH.auto = (function () {
     'mirage',
     'mirageFlip',
     'civiliansSwap',
+    'hollowCap',
     'oceanToll',
     'noBoardEngaged',
     'boardLink',
@@ -2361,6 +2390,7 @@ MKH.auto = (function () {
     mirage: '신기루',
     mirageFlip: '신기루 뒤집으면',
     civiliansSwap: '민간인 없으면 바꾸기',
+    hollowCap: '공허 한도',
     oceanToll: '바다 이동 행동',
     noBoardEngaged: '교전 중 탑승 막기',
     boardLink: '판 전체 연결',
@@ -3217,6 +3247,10 @@ MKH.auto = (function () {
     return effects('cards', code, 'civiliansSwap').length > 0;
   }
 
+  function hollowCap(code) {
+    return effects('cards', code, 'hollowCap')[0] || null;
+  }
+
   function mirage(code) {
     return effects('cards', code, 'mirage')[0] || null;
   }
@@ -3607,6 +3641,7 @@ MKH.auto = (function () {
     mirage,
     mirageFlipEffects,
     civiliansSwap,
+    hollowCap,
     oceanToll,
     noBoardEngaged,
     noMythosDraw,

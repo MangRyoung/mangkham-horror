@@ -1376,13 +1376,50 @@ MKH.table = (function () {
         ],
         playForButtons(current, seat, card.code, cost),
       ),
-      secondary: commit.concat(assist, cost ? free : [], beneathOffer(seat), [
-        ['handAttachAny', '내며 적 · 자산에 붙이기…', { by: String(cost) }],
-        ['handDiscard', '버리기'],
-        ['handToDeck', '덱 위로', { id: 'top' }],
-        ['handToDeck', '덱 밑으로', { id: 'bottom' }],
-      ]),
+      secondary: commit.concat(
+        assist,
+        cost ? free : [],
+        beneathOffer(seat),
+        [
+          ['handAttachAny', '내며 적 · 자산에 붙이기…', { by: String(cost) }],
+          ['handDiscard', '버리기'],
+          ['handToDeck', '덱 위로', { id: 'top' }],
+          ['handToDeck', '덱 밑으로', { id: 'bottom' }],
+        ],
+        hollowOffer(current, 'handHollow'),
+      ),
     });
+  }
+
+  function hollowDo(data, how) {
+    const one = (table().hollows || [])[Number(data.id)];
+    dialogs().close();
+    if (one) {
+      change((next) => rules().hollowByHand(next, one.uid, how));
+    }
+  }
+
+  /* 12-20 진홍색 열쇠: 공허를 쓰는 시나리오면 손 · 플레이 영역 카드 창에 「공허로 따로 두기」(카드 글대로 고른 것을 손으로). */
+  function hollowOffer(current, action) {
+    return current.hollowOn ? [[action, '공허로 따로 두기 (비플레이)']] : [];
+  }
+
+  /* 공허 창: 주인 이름은 알림 줄에, 카드마다 주인 손 · 주인 덱에 섞기 · 게임에서 빼기 · 옮기기. */
+  function openHollows() {
+    const hollows = table().hollows || [];
+    openPile(
+      '공허 (따로 둔 조사자 카드)',
+      hollows.map((one) => one.code),
+      [
+        ['hollowHand', '주인 손으로'],
+        ['hollowDeck', '주인 덱에 섞기'],
+        ['hollowGone', '게임에서 빼기'],
+        ['hollowMove', '옮기기…'],
+      ],
+      hollows.length
+        ? '주인: ' + hollows.map((one) => cardOf(one.code).name + ' — ' + ((table().seats[one.owner] || {}).name || '?')).join(' · ')
+        : '따로 둔 공허가 없어요.',
+    );
   }
 
   /* 12-19 명민한 거래 수완: 같은 장소의 다른 조사자 영역에 내는 단추(비용은 내가 낸다). */
@@ -1726,7 +1763,7 @@ MKH.table = (function () {
         : [
             ['zoneReturn', '손으로 되돌리기'],
             ['zoneDiscard', '버리기'],
-          ]
+          ].concat(hollowOffer(table(), 'zoneHollow'))
       ).concat(canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : [], [['zoneAttachAny', '판의 적 · 자산에 옮겨 붙이기…']]),
     });
   }
@@ -2137,6 +2174,7 @@ MKH.table = (function () {
     ['threat', '조사자의 위협 영역', 'seat'],
     ['seatDeck', '조사자의 덱에 섞기', 'seat'],
     ['seatDiscard', '조사자의 버린 더미', 'seat'],
+    ['hollow', '조사자의 공허로 (비플레이)', 'seat'],
     ['spawn', '적으로 판에 출현', 'place', 'enemy'],
     ['attach', '장소에 부착', 'place'],
     ['vehicle', '판에 탑승물로 놓기', 'place', 'asset'],
@@ -2607,6 +2645,20 @@ MKH.table = (function () {
     });
   }
 
+  /* 고르기 창의 「무엇을 고르나」. */
+  function pickWhat(pick) {
+    if (pick.from === 'hollows') {
+      return pick.gone ? '게임에서 뺄 공허' : '주인 손으로 돌려줄 공허';
+    }
+    if (pick.from === 'encTop') {
+      return '버릴 조우 카드';
+    }
+    if (pick.swarm) {
+      return MKH.data.traitName(pick.swarm) + ' 적 밑에 무리 카드로 놓을 카드';
+    }
+    return pick.hollow ? '공허로 따로 둘 카드' : pick.discard ? '버릴 카드' : '게임에서 뺄 카드';
+  }
+
   /* 12-19 결정 창: 선택지마다 단추 — 할 수 없는 것은 흐리게(누르면 탁자가 까닭을 기록에). 고르는 것은 그 조사자다. */
   function openDecide(id) {
     const entry = (table().decides || []).find((one) => one.id === id);
@@ -2615,13 +2667,7 @@ MKH.table = (function () {
     }
     const seat = table().seats[entry.seat];
     const pick = entry.pick;
-    const what = !pick
-      ? '하나'
-      : pick.from === 'encTop'
-        ? '버릴 조우 카드'
-        : pick.swarm
-          ? MKH.data.traitName(pick.swarm) + ' 적 밑에 무리 카드로 놓을 카드'
-          : '게임에서 뺄 카드';
+    const what = !pick ? '하나' : pickWhat(pick);
     openDialog('sheet', {
       title: cardOf(entry.code).name + (pick ? ' — 고르기' : ' — 결정'),
       code: entry.code,
@@ -4177,6 +4223,24 @@ MKH.table = (function () {
     seatButtonTarget: (data) => changeSeat((seat, next) => rules().pressButton(next, seat, null, ui.pendingButton, data.id)),
     tokenRedraw: (data) => change((next) => rules().redrawToken(next, data.id)),
     cardRelease: (data) => changeSeat((seat, next) => rules().releaseToken(next, seat, focusItem(next), Number(data.id))),
+    zoneHollow: () => {
+      dialogs().close();
+      changeSeat((seat, next) => rules().hollowFromSeat(next, seat.id, 'play', ui.focus.uid));
+    },
+    handHollow: () => {
+      dialogs().close();
+      changeSeat((seat, next) => rules().hollowFromSeat(next, seat.id, 'hand', seat.hand[ui.focus.index]));
+    },
+    hollowOpen: () => openHollows(),
+    hollowHand: (data) => hollowDo(data, 'hand'),
+    hollowDeck: (data) => hollowDo(data, 'deck'),
+    hollowGone: (data) => hollowDo(data, 'gone'),
+    hollowMove: (data) => {
+      const one = (table().hollows || [])[Number(data.id)];
+      if (one) {
+        openMove({ from: 'hollow', uid: one.uid, code: one.code });
+      }
+    },
     zoneDiscard: () => changeSeat((seat, next) => rules().leaveZone(next, seat, ui.focus.zone, ui.focus.uid, false)),
     zoneAttachAny: () => {
       const item = rules().zoneItem(shownSeat(table()), ui.focus.zone, ui.focus.uid);

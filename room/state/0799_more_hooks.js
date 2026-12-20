@@ -779,3 +779,204 @@
   Object.assign(SETUP_STEPS, { civiliansPlace: stepCiviliansPlace, civiliansSlay: stepCiviliansSlay });
   Object.assign(NEEDS, { needCivilians: (table, card, effect, seat) => ((placeOf(table, seat.at) || {}).civilians || 0) > 0 });
   Object.assign(NEED_WORDS, { needCivilians: '내 장소에 민간인이 있을 때만' });
+
+  /* ── 공허(진홍색 열쇠 — 12-20 망령 「시나리오 기믹들도 다 되고 있는건지 검토하고」) ──
+     「약점이 아닌 카드를 비플레이 상태로 따로 둔다, 공허로」: 탁자 `table.hollows` [{ uid, code, owner }](주인 = 그 카드의 조사자),
+     효과로 게임에서 뺀 공허는 `table.hollowGone`(시나리오 끝의 추방이 함께 센다). 따로 둔 카드 칸 옆 「공허」 창에서 손으로도 옮긴다. */
+  function addHollow(table, seat, code) {
+    table.hollowOn = true;
+    table.hollows = (table.hollows || []).concat({ uid: nextUid(table), code, owner: seat.id });
+  }
+
+  function ownedHollows(table, seat) {
+    return (table.hollows || []).filter((one) => one.owner === seat.id);
+  }
+
+  function hollowWho(table, one) {
+    return (table.seats[one.owner] || {}).name || '?';
+  }
+
+  function stepHollowOn(table) {
+    table.hollowOn = true;
+  }
+
+  /* 「덱 위 공허로( 이 적 치유)」: 덱 맨 위를 보고 약점이 아니면 공허로(인과를 벗어난 존재 · 공허 키메라 · 패러다임 말소자 · 석상의 광야 · 살얼음판). */
+  function effectDeckTopHollow(table, seat, item, effect) {
+    const code = seat.deck[0];
+    if (!code) {
+      log(table, '알림 — ' + seat.name + ': 덱이 비어 공허로 둘 카드가 없어요.');
+      return;
+    }
+    if (isWeakness(code)) {
+      autoLog(table, seat.name + ': 덱 맨 위 「' + nameOf(code) + '」은(는) 약점이라 그대로 둬요.');
+      return;
+    }
+    seat.deck.shift();
+    addHollow(table, seat, code);
+    autoLog(table, seat.name + ': 덱 맨 위 「' + nameOf(code) + '」을(를) 공허로 따로 뒀어요(공허 ' + ownedHollows(table, seat).length + ').');
+    const enemy = effect.heal && itemEnemy(table, item);
+    const cost = Number((MKH.data.card(code) || {}).cost) || 0;
+    if (enemy && cost && enemy.damage) {
+      const healed = Math.min(cost, enemy.damage);
+      enemy.damage -= healed;
+      autoLog(table, '「' + nameOf(enemy.code) + '」의 피해를 ' + healed + ' 치유했어요(공허의 비용 ' + cost + ').');
+    }
+  }
+
+  /* 「공허 돌려주기( 게임에서 빼기)( n)」: 따로 둔 공허를 골라 주인 손으로(앵커리지 · 하르디네스) — 고르는 것은 이 효과를 쓴 조사자. */
+  function effectHollowReturn(table, seat, item, effect) {
+    const count = Math.min(effect.count, (table.hollows || []).length);
+    if (!count) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 따로 둔 공허가 없어요.');
+      return;
+    }
+    pushDecide(table, seat, item, { pick: { from: 'hollows', gone: effect.gone }, left: count });
+  }
+
+  function hollowChoices(table) {
+    return (table.hollows || []).map((one) => ({ text: nameOf(one.code) + ' — ' + hollowWho(table, one), ref: one.uid }));
+  }
+
+  /* 공허 하나를 꺼내 주인 손으로 · 게임 밖(hollowGone)으로. */
+  function takeHollow(table, uid, gone) {
+    const one = (table.hollows || []).find((entry) => entry.uid === uid);
+    if (!one) {
+      return null;
+    }
+    table.hollows = table.hollows.filter((entry) => entry !== one);
+    const owner = table.seats[one.owner];
+    if (gone) {
+      table.hollowGone = (table.hollowGone || []).concat(one);
+    } else if (owner) {
+      owner.hand.push(one.code);
+    }
+    return one;
+  }
+
+  function hollowTaken(table, seat, uid, gone) {
+    const one = takeHollow(table, uid, gone);
+    if (one) {
+      log(
+        table,
+        seat.name + ': 공허 「' + nameOf(one.code) + '」을(를) ' + (gone ? '게임에서 뺐어요.' : hollowWho(table, one) + '의 손으로 돌려줬어요.'),
+      );
+    }
+    return Boolean(one);
+  }
+
+  /* 「올린 카드 모두 공허로」(춤추는 광기 석판): 판정을 끝낼 때 올린 약점 아닌 카드를 버리지 않고 공허로 — endTest 가 묻는다. */
+  function effectCommittedToHollow(table) {
+    if (table.test) {
+      table.test.toHollow = true;
+    }
+  }
+
+  function committedHollow(table, handIndex, code) {
+    return Boolean(table.test && table.test.toHollow && !isWeakness(code));
+  }
+
+  /* 주요사건 「공허 한도: n(인원) 빼기 m(인원)」: 따로 둔 공허가 n 이상이면 대표 조사자가 m 장을 골라 게임에서 빼고 이 주요사건에 파멸 1(넘길 수 있음).
+     고르기가 걸린 동안은 다시 걸지 않는다(checkObjective 마다 본다). */
+  function hollowCapCheck(table) {
+    const code = table.agenda && !table.agenda.done && (table.agenda.codes || [])[table.agenda.at];
+    const cap = code && MKH.auto.hollowCap(code);
+    const people = Math.max(1, table.order.length);
+    if (!cap || !autoOn(table) || (table.hollows || []).length < cap.at * (cap.atEach ? people : 1)) {
+      return;
+    }
+    if ((table.decides || []).some((entry) => entry.pick && entry.pick.cap)) {
+      return;
+    }
+    const lead = table.seats[table.order[0]];
+    const take = Math.min(cap.take * (cap.takeEach ? people : 1), table.hollows.length);
+    pushDecide(table, lead, { code }, { pick: { from: 'hollows', gone: true, cap: true }, left: take });
+    autoLog(
+      table,
+      '「' +
+        nameOf(code) +
+        '」 강제 — 공허가 ' +
+        table.hollows.length +
+        '장이라 ' +
+        lead.name +
+        '이(가) ' +
+        take +
+        '장을 골라 게임에서 빼요(판 위 띠 「고르기」).',
+    );
+    effectDoom(table, lead, { code }, { by: 1, advance: true });
+  }
+
+  /* 세팅 「공허 모두 게임에서 빼고 추방」(눈의 배신 · 절멸): 남은 공허를 모두 빼고, 이 시나리오에서 뺀 공허 가운데 조사자마다 경험치가 가장 높은 것을 추방(seat.exiled).
+     경험치가 같은 것이 여럿이면 탁자가 고르지 않고 알린다. 기록지 「존재에서 지워짐」은 사람이. */
+  function stepHollowExile(table) {
+    table.hollowGone = (table.hollowGone || []).concat(table.hollows || []);
+    table.hollows = [];
+    seatList(table).forEach((seat) => {
+      const mine = table.hollowGone.filter((one) => one.owner === seat.id);
+      const xpOf = (one) => Number((MKH.data.card(one.code) || {}).xp) || 0;
+      const top = mine.length ? Math.max(...mine.map(xpOf)) : -1;
+      const tied = mine.filter((one) => xpOf(one) === top);
+      if (!mine.length) {
+        return;
+      }
+      if (new Set(tied.map((one) => nameOf(one.code))).size > 1) {
+        log(
+          table,
+          '알림 — ' +
+            seat.name +
+            ': 경험치가 가장 높은(' +
+            top +
+            ') 공허가 여럿이에요(' +
+            tied.map((one) => '「' + nameOf(one.code) + '」').join(' · ') +
+            ') — 하나를 골라 추방해 주세요(옮기기 · 끝내기 창).',
+        );
+        return;
+      }
+      seat.exiled = (seat.exiled || []).concat(tied[0].code);
+      autoLog(table, seat.name + ': 공허 「' + nameOf(tied[0].code) + '」(경험치 ' + top + ')을(를) 추방했어요.');
+    });
+    log(table, '알림 — 기록지에 「존재에서 지워짐:」과 추방된 고유 카드 이름을 적어 주세요.');
+  }
+
+  Object.assign(SETUP_STEPS, { hollowOn: stepHollowOn, hollowExile: stepHollowExile });
+
+  /* 공허 창(손으로): 주인 손 · 주인 덱에 섞기 · 게임에서 빼기. */
+  function hollowByHand(table, uid, how) {
+    const one = (table.hollows || []).find((entry) => entry.uid === uid);
+    const owner = one && table.seats[one.owner];
+    if (!one) {
+      return;
+    }
+    if (how === 'deck' && owner) {
+      table.hollows = table.hollows.filter((entry) => entry !== one);
+      owner.deck = shuffle(owner.deck.concat(one.code));
+      log(table, '공허 「' + nameOf(one.code) + '」을(를) ' + owner.name + '의 덱에 섞었어요.');
+      return;
+    }
+    hollowTaken(table, owner || { name: '?' }, uid, how === 'gone');
+  }
+
+  /* 손 카드 · 플레이 영역 카드 창의 「공허로 따로 두기」(손으로 — 카드 글대로 고른 것). */
+  function hollowFromSeat(table, seatId, where, ref) {
+    const seat = table.seats[seatId];
+    if (!seat) {
+      return;
+    }
+    let code = '';
+    if (where === 'hand') {
+      code = seat.hand.includes(ref) ? takeFromHand(table, seat, ref) : '';
+    } else {
+      const item = seat.play.find((one) => one.uid === ref);
+      if (item) {
+        seat.play = seat.play.filter((one) => one !== item);
+        shedAttached(table, item);
+        code = item.code;
+      }
+    }
+    if (code) {
+      addHollow(table, seat, code);
+      log(table, seat.name + ': 「' + nameOf(code) + '」을(를) 공허로 따로 뒀어요(공허 ' + ownedHollows(table, seat).length + ').');
+    }
+  }
+
+  /* 패러다임 말소자 「그 뒤 당신이 소유한 따로 둔 공허가 3장 이상이면」. */
+  Object.assign(FORCED_IF, { '내 공허 이상': (table, item, seat, count) => Boolean(seat) && ownedHollows(table, seat).length >= Number(count) });

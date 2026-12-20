@@ -60,6 +60,7 @@
      「목표: … → 결말 Rn」은 넘기지 않고 결말을 적어 둔다. 주요사건은 결말이 적힌 목표만 본다(뒷면으로 넘기면 다른 결말이라). */
   function checkObjective(table, event = {}) {
     ['act', 'agenda'].forEach((deck) => checkDeckObjective(table, deck, event));
+    hollowCapCheck(table);
   }
 
   function checkDeckObjective(table, deck, event) {
@@ -180,6 +181,11 @@
     discard: (table, src) => table.enc.discard.splice(src.index, 1)[0],
     pile: (table, src) => pileOf(table, src.name).splice(src.index, 1)[0],
     collection: (table, src) => src.code,
+    hollow: (table, src) => {
+      const one = (table.hollows || []).find((entry) => entry.uid === src.uid);
+      table.hollows = (table.hollows || []).filter((entry) => entry !== one);
+      return one ? one.code : '';
+    },
     enemy: (table, src) => {
       const enemy = table.enemies.find((item) => item.uid === src.uid);
       if (!enemy) {
@@ -200,6 +206,7 @@
     discard: '조우 버린 더미',
     pile: '시나리오 더미',
     collection: '보유 카드',
+    hollow: '공허',
     enemy: '판',
   };
 
@@ -216,6 +223,10 @@
     seatDeck: (table, code, seatId) => {
       table.seats[seatId].deck = shuffle(table.seats[seatId].deck.concat(code));
       return table.seats[seatId].name + '의 덱(섞음)';
+    },
+    hollow: (table, code, seatId) => {
+      addHollow(table, table.seats[seatId], code);
+      return table.seats[seatId].name + '의 공허';
     },
     seatDiscard: (table, code, seatId) => {
       table.seats[seatId].discard.push(code);

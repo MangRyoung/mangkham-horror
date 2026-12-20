@@ -409,6 +409,8 @@ MKH.tableview = (function () {
       '<div class="sidepiles">' +
       backHtml('따로 둠', table.aside.length, 'asideOpen') +
       `<span class="victorydrop" data-drop="victory" title="승점 더미 — 장소에 부착한 카드를 끌어 놓으면 승점 더미로">${backHtml('승점', table.victory.length, 'victoryOpen')}</span>` +
+      /* 12-20 진홍색 열쇠의 공허(따로 둔 조사자 카드 — 주인이 있다). */
+      (table.hollowOn ? backHtml('공허', (table.hollows || []).length, 'hollowOpen') : '') +
       '</div>'
     );
   }

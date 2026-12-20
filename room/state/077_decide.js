@@ -128,12 +128,32 @@
     if (pick.from === 'encTop') {
       return table.enc.deck.slice(0, pick.top).map((code) => ({ text: nameOf(code), ref: code }));
     }
-    if (pick.from === 'hand') {
-      return seat.hand.map((code) => ({ text: nameOf(code), ref: code }));
+    if (pick.from === 'hollows') {
+      return hollowChoices(table);
     }
-    return seat.play
-      .filter((item) => (!pick.trait || hasTraitCode(item.code, pick.trait)) && !isPermanent(item.code))
-      .map((item) => ({ text: nameOf(item.code), ref: item.uid }));
+    /* 12-20 공허는 약점이 아닌 카드만, 손에서는 지금 판정에 올린 카드를 빼고(올린 카드는 판정이 끝날 때 버린 더미로). */
+    const fits = (code) => (!pick.hollow || !isWeakness(code)) && (!pick.trait || hasTraitCode(code, pick.trait));
+    const hand = seat.hand
+      .map((code, at) => ({ code, at }))
+      .filter((one) => fits(one.code) && !committedAt(table, seat, one.at))
+      .map((one) => ({ text: nameOf(one.code) + (pick.from === 'handAsset' ? ' (손)' : ''), ref: one.code }));
+    if (pick.from === 'hand') {
+      return hand;
+    }
+    if (pick.from === 'discard') {
+      return seat.discard.filter(fits).map((code) => ({ text: nameOf(code), ref: code }));
+    }
+    const assets = seat.play.filter((item) => fits(item.code) && !isPermanent(item.code)).map((item) => ({ text: nameOf(item.code), ref: item.uid }));
+    /* 「손 또는 자산 특성 X」 = 손의 그 특성 자산 + 플레이 영역의 그 특성 자산, 특성이 없으면 손의 아무 카드 + 플레이 영역 자산(궤멸의 전조). */
+    return pick.from === 'handAsset' ? hand.filter((one) => !pick.trait || isAssetCode(one.ref)).concat(assets) : assets;
+  }
+
+  function committedAt(table, seat, at) {
+    return Boolean(table.test && table.test.seat === seat.id && table.test.committed.includes(at));
+  }
+
+  function isAssetCode(code) {
+    return (MKH.data.card(code) || {}).type_code === 'asset';
   }
 
   /* 무리 카드를 받을 적: 이 카드가 그 특성 적이면 이 카드, 아니면 조사자에게서 가장 가까운 그 특성 적(같은 거리면 첫 적). */
@@ -148,9 +168,15 @@
 
   function effectPick(table, seat, item, effect) {
     decideSeats(table, seat, item, effect.scope).forEach((one) => {
-      const count = Math.min(effect.count, pickChoices(table, one, effect).length);
+      const want = effect.short ? (table.test ? shortfall(table) : 0) : effect.count;
+      const count = Math.min(want, pickChoices(table, one, effect).length);
       if (effect.swarm && !swarmHostFor(table, one, item, effect.swarm)) {
         log(table, '알림 — 「' + nameOf(item.code) + '」: ' + MKH.data.traitName(effect.swarm) + ' 적이 판에 없어요.');
+      } else if (!count && effect.otherwise && want) {
+        autoLog(table, one.name + ': 「' + nameOf(item.code) + '」 — 고를 카드가 없어 대신 해요.');
+        runEffects(table, one, item, effect.otherwise);
+      } else if (!count && effect.short) {
+        return;
       } else if (!count) {
         log(table, '알림 — 「' + nameOf(item.code) + '」: ' + one.name + '은(는) 고를 카드가 없어요.');
       } else {
@@ -165,8 +191,14 @@
     if (!pickChoices(table, seat, pick).some((choice) => choice.ref === ref) || (pick.swarm && !host)) {
       return false;
     }
+    if (pick.from === 'hollows') {
+      return hollowTaken(table, seat, ref, pick.gone);
+    }
     const code = takePicked(table, seat, pick, ref);
-    if (pick.from === 'encTop') {
+    if (pick.hollow) {
+      addHollow(table, seat, code);
+      log(table, seat.name + ': 「' + nameOf(code) + '」을(를) 공허로 따로 뒀어요(공허 ' + ownedHollows(table, seat).length + ').');
+    } else if (pick.from === 'encTop') {
       table.enc.discard.push(code);
       log(table, seat.name + ': 조우 덱 위의 「' + nameOf(code) + '」을(를) 버렸어요.');
     } else if (host) {
@@ -188,8 +220,11 @@
     if (pick.from === 'encTop') {
       return table.enc.deck.splice(table.enc.deck.indexOf(ref), 1)[0];
     }
-    if (pick.from === 'hand') {
-      return seat.hand.splice(seat.hand.indexOf(ref), 1)[0];
+    if (pick.from === 'discard') {
+      return seat.discard.splice(seat.discard.lastIndexOf(ref), 1)[0];
+    }
+    if (pick.from === 'hand' || (pick.from === 'handAsset' && !seat.play.some((one) => one.uid === ref))) {
+      return takeFromHand(table, seat, ref);
     }
     const [item] = seat.play.splice(
       seat.play.findIndex((one) => one.uid === ref),
@@ -197,6 +232,18 @@
     );
     shedAttached(table, item);
     return item.code;
+  }
+
+  /* 손에서 그 카드 한 장(판정에 올린 사본은 건드리지 않고) — 뒤의 올린 카드 자리는 한 칸씩 당긴다. */
+  function takeFromHand(table, seat, code) {
+    const at = seat.hand.findIndex((one, index) => one === code && !committedAt(table, seat, index));
+    if (at < 0) {
+      return seat.hand.splice(seat.hand.indexOf(code), 1)[0];
+    }
+    if (table.test && table.test.seat === seat.id) {
+      table.test.committed = table.test.committed.map((index) => (index > at ? index - 1 : index));
+    }
+    return seat.hand.splice(at, 1)[0];
   }
 
   /* ── 결정의 선택지에 자주 나오는 일 ── */
