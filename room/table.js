@@ -1458,18 +1458,12 @@ MKH.table = (function () {
   /* 12-20 16:24 추격 영역(판 밖의 적 — 잊힌 시대 요스의 심연 · 헴록 베일 뒤틀린 숲). 수치는 적 카드 그대로, 같으면 사람이 고른다. */
   function openPursuit() {
     const list = table().pursuit || [];
+    /* 자료의 -2 는 X(셀 수 없는 값), 비면 —. */
+    const shown = (value) => (value === -2 ? 'X' : value == null ? '—' : value);
     const stat = (enemy) => {
       const card = cardOf(enemy.code);
-      return (
-        card.name +
-        ' — 전투 ' +
-        (card.enemy_fight || 0) +
-        ' · 회피 ' +
-        (card.enemy_evade || 0) +
-        ' · 체력 ' +
-        Math.max(0, card.health || 0) +
-        (enemy.damage ? ' (피해 ' + enemy.damage + ')' : '')
-      );
+      const hurt = enemy.damage ? ' (피해 ' + enemy.damage + ')' : '';
+      return card.name + ' — 전투 ' + shown(card.enemy_fight) + ' · 회피 ' + shown(card.enemy_evade) + ' · 체력 ' + shown(card.health) + hurt;
     };
     openPile(
       '추격 영역 (판 밖의 적)',
@@ -2347,10 +2341,10 @@ MKH.table = (function () {
     choose(
       '「' + cardOf(code).name + '」을(를) 어디로 옮길까요?',
       'moveTo',
-      MOVE_DESTS.filter(([dest, , , only]) => (!only || only === type) && !(MOVE_SKIP[src.from] || []).includes(dest)).map(([dest, label]) => [
-        dest,
-        label,
-      ]),
+      /* 12-20 16:36 그 종류만 받는 갈 곳(주요사건 덱 · 판에 장소로 · 적으로 출현 …)을 맨 앞에 — 목록이 길어 아래에 묻혔다. */
+      MOVE_DESTS.filter(([dest, , , only]) => (!only || only === type) && !(MOVE_SKIP[src.from] || []).includes(dest))
+        .sort((a, b) => Number(Boolean(b[3])) - Number(Boolean(a[3])))
+        .map(([dest, label]) => [dest, label]),
       '카드 효과대로 손으로 옮길 때 써요. 옮긴 일은 기록 · 채팅에 남고, 되돌리기로 무를 수 있어요.',
     );
   }
