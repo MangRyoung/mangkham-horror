@@ -1222,7 +1222,15 @@ MKH.table = (function () {
     const dead = Boolean(health) && enemy.damage >= health;
     const bonus = rules().enemyBonus(current, enemy);
     const strike = rules().enemyStrike(current, enemy);
-    const withBonus = (base, by) => (base == null ? '—' : by ? base + by + ' (' + base + (by > 0 ? '+' : '') + by + ')' : base);
+    /* 12-20 16:42 자료의 -2 는 X(셀 수 없는 값 — 무저갱의 포식자 회피 등). */
+    const withBonus = (base, by) =>
+      base == null
+        ? '—'
+        : base === -2
+          ? 'X' + (by ? ' ' + (by > 0 ? '+' : '') + by : '')
+          : by
+            ? base + by + ' (' + base + (by > 0 ? '+' : '') + by + ')'
+            : base;
     ui.focus = { reopen: () => openEnemy(uid), uid };
     openDialog('sheet', {
       title: card.name,
