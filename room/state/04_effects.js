@@ -1841,6 +1841,7 @@
     civRescue: effectCivRescue,
     civSlay: effectCivSlay,
     tekeliDraw: effectTekeliDraw,
+    pursuitSpawn: effectPursuitSpawn,
     tekeliBottom: effectTekeliBottom,
     tekeliReturn: effectTekeliReturn,
     infestTest: effectInfestTest,

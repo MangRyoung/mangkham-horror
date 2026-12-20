@@ -272,6 +272,8 @@
   };
 
   const MOVE_TO = {
+    /* 12-20 16:24 추격 영역(잊힌 시대 · 헴록 베일 — 0799 toPursuit). */
+    pursuit: (table, code) => codeToPursuit(table, code),
     hand: (table, code, seatId) => table.seats[seatId].hand.push(code) && table.seats[seatId].name + '의 손',
     play: (table, code, seatId) => {
       putInPlay(table, table.seats[seatId], playItem(table, code));
@@ -343,6 +345,11 @@
   function moveCard(table, src, dest, arg) {
     if (src.from === 'zone' && ZONE_WORDS[dest]) {
       passZoneItem(table, src, dest, arg);
+      return;
+    }
+    /* 12-20 16:24 판의 적을 추격 영역으로: 피해 · 파멸을 남긴 채(새 적으로 만들지 않는다). */
+    if (src.from === 'enemy' && dest === 'pursuit') {
+      toPursuit(table, src.uid);
       return;
     }
     /* 들어내기 전에 이름을 적어 둔다(손 · 덱의 자리가 바뀐다). */

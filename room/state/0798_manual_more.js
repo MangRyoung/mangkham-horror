@@ -16,6 +16,10 @@
     if (codes.includes('대표')) {
       return lead ? placeOf(table, lead.at) : null;
     }
+    /* 12-20 16:24 요스의 심연 「이 깊이 단계에서 조사자들이 시작한 장소」(0799 stepPursuitStart). */
+    if (codes.includes('출발')) {
+      return placeOf(table, table.pursuitStart) || null;
+    }
     const place = table.places.find((one) => codes.some((code) => one.code === code || sameLocation(one.code, code)));
     /* 12-20 꿈속의 카르코사 「창백한 가면을 쓴 남자가 있는 장소에 하스터 출현」: 장소가 아니라 판의 적 번호면 그 적이 있는 장소. */
     const foe = place ? null : table.enemies.find((enemy) => enemy.at && codes.some((code) => sameCard(enemy.code, code)));
@@ -934,4 +938,27 @@
     from[kind] -= amount;
     to[kind] = (to[kind] || 0) + amount;
     log(table, from.name + ' → ' + to.name + ': ' + GIVE_WORDS[kind] + ' ' + amount + '개를 넘겼어요.');
+  }
+
+  /* 12-20 16:24 망령 「계 속 계 속 해」(손 조작 빈 곳): 조사자 카드 바꾸기 — 이스인의 육신(04244) · 기억을 잃은 조사자(05046 ~ 05049) · 산산이 조각난 자아(10661)처럼
+     시나리오가 조사자 카드를 갈아 끼우는 때. 능력치 · 체력 · 정신력 · 고대 표식 · 조사자 단추는 모두 seat.code 를 따르니 그것만 바꾸고, 처음 카드는 seat.origCode 에 둔다
+     (처음 카드로 돌아오면 지움). 피해 · 공포 · 손 · 덱은 그대로 — 시나리오 글이 옮기라는 것은 사람이 한다. */
+  function swapInvestigator(table, seat, code) {
+    const card = MKH.data.card(code);
+    if (!card || (card.type_code !== 'investigator' && code !== seat.origCode) || code === seat.code) {
+      return false;
+    }
+    const before = seat.code;
+    seat.origCode = seat.origCode || before;
+    if (code === seat.origCode) {
+      delete seat.origCode;
+    }
+    seat.code = code;
+    log(table, seat.name + ': 조사자 카드를 「' + nameOf(before) + '」에서 「' + nameOf(code) + '」(으)로 바꿨어요.');
+    return true;
+  }
+
+  /* 손에서 무작위로 n장 버리기 — 카드 효과(「무작위로 1장 버린다」)를 손으로 할 때. 구문 일 「손 무작위 버리기 n」과 한 벌(버린 카드마다 기록은 discardFromHand). */
+  function discardHandRandom(table, seat, count) {
+    effectDiscardRandom(table, seat, null, { count });
   }

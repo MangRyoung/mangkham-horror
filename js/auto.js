@@ -495,6 +495,12 @@ MKH.auto = (function () {
       (found) => ({ count: Number(found[1]), lack: found[2] ? 'attack' : '', toDeck: Boolean(found[3]), surge: Boolean(found[4]) }),
       ['테켈리리 덱 맨 위 n장을 뽑아 처리(약점처럼 폭로)', '테켈리리 뽑기 1 못 뽑으면 이 적의 공격'],
     ],
+    [
+      /^추격에서 출현 (회피|전투|체력) (최고|최저)( 교전)?( 없으면 조우 카드 뽑기)?$/,
+      'pursuitSpawn',
+      (found) => ({ stat: found[1], dir: found[2], engage: Boolean(found[3]), orDraw: Boolean(found[4]) }),
+      ['추격 영역에서 그 수치가 가장 높은(낮은) 적을 내 장소에 출현(교전이면 나와)', '추격에서 출현 회피 최고 교전'],
+    ],
     [/^테켈리리 덱 밑으로$/, 'tekeliBottom', () => ({}), ['폭로를 마친 이 테켈리리 카드를 테켈리리 덱 밑으로', '테켈리리 덱 밑으로']],
     [
       /^테켈리리 돌려놓기 (덱|위 \d+)( 하나)?( 섞기)?$/,
@@ -2000,6 +2006,20 @@ MKH.auto = (function () {
       (found) => ({ op: 'tekeliEach', standing: Boolean(found[1]), count: Number(found[2]) }),
     ],
     /* 12-20 헴록 베일: 「조사자마다 단서를 2개만 남기고 잃는다」(광산 깊은 곳을 향해). */
+    /* 12-20 16:24 추격 영역(잊힌 시대 요스의 심연 · 헴록 베일 뒤틀린 숲 — room/state 0799 toPursuit). */
+    [/^세팅: 추격 영역 쓰기$/, 'step', () => ({ op: 'pursuitOn' })],
+    [/^세팅: 추격 출발 장소 @ (\S+)$/, 'step', (found) => ({ op: 'pursuitStart', places: found[1].split('|') })],
+    [
+      /^세팅: 추격 영역으로 판의 적 모두( 교전 안 한)?(?: 특성 장소 (\S+))?$/,
+      'step',
+      (found) => ({ op: 'pursuitAll', unengaged: Boolean(found[1]), trait: found[2] || '' }),
+    ],
+    [/^세팅: 추격 영역으로 (\S+)$/, 'step', (found) => ({ op: 'pursuitCard', code: found[1] })],
+    [
+      /^세팅: 추격에서 출현 (회피|전투|체력) (최고|최저) @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'pursuitSpawn', stat: found[1], dir: found[2], places: found[3].split('|') }),
+    ],
     [/^세팅: 조사자 단서 (\d+)개만 남기기$/, 'step', (found) => ({ op: 'seatCluesKeep', count: Number(found[1]) })],
     /* 12-20 헴록 베일 산산조각난 기억: 「공개한 장소마다 단서 값까지 단서를 놓는다」. */
     /* 12-20 불타는 대학 「미스캐토닉 대학 안마당에 단서 3[인원]」. */

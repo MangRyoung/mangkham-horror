@@ -1130,6 +1130,12 @@ MKH.table = (function () {
           ['placeMoveCard', '장소 카드 옮기기… (승점 더미 · 게임에서 빼기 · 시나리오 더미 …)'],
         ])
         .concat(rules().barrierSides(table(), place).length ? [['placeBarrierOpen', '이어진 길에 방벽 놓기…']] : [])
+        /* 12-20 16:24 요스의 심연 「이 깊이 단계에서 조사자들이 시작한 장소」 — 추격 영역의 적이 나오는 곳. */
+        .concat(
+          table().pursuitOn && table().pursuitStart !== place.uid
+            ? [['placePursuitStart', '이 깊이의 출발 장소로 적기 (추격 영역의 적이 나오는 곳)']]
+            : [],
+        )
         .concat(
           MKH.auto.veiled(place.code) && !place.veilDone
             ? [['placeVeil', '장막 걷기 — 뒤집어 뒷면 이야기 읽기 (여기 서 있고 단서가 없을 때)', { primary: true }]]
@@ -1223,7 +1229,9 @@ MKH.table = (function () {
         view().trackHtml('hp', 'damage', 'enemyDamage', '받은 피해 / 체력', enemy.damage, health) +
         view().counter('enemyClue', enemy.clues || 0, '단서', 0, '', 'clue') +
         view().counter('enemyDoom', enemy.doom || 0, '파멸', 0, '', 'doom') +
-        (enemy.res || cardButtonsUse(enemy.code, 'res') ? view().counter('enemyRes', enemy.res || 0, '자원', 0, '', 'resource') : '') +
+        (enemy.res || cardButtonsUse(enemy.code, 'res') || ui.enemyMods === uid
+          ? view().counter('enemyRes', enemy.res || 0, '자원', 0, '', 'resource')
+          : '') +
         mutationCounter(enemy) +
         enemyModCounters(enemy) +
         `<div class="statechips">${enemyChips(current, enemy)}</div>`,
@@ -1241,7 +1249,8 @@ MKH.table = (function () {
         ['enemyDiscard', '조우 버린 더미로'],
         ['enemyMoveAny', '옮기기… (따로 두기 · 승점 · 조우 덱 · 위협 영역 …)'],
       ]
-        .concat(ui.enemyMods === uid || hasEnemyMods(enemy) ? [] : [['enemyModsOpen', '수치 보정 (손으로 — 전투 · 회피 · 체력 · 공격)']])
+        .concat(current.pursuitOn ? [['enemyPursuit', '추격 영역으로 (피해 · 파멸은 남기고 교전만 풀어요)']] : [])
+        .concat(ui.enemyMods === uid || hasEnemyMods(enemy) ? [] : [['enemyModsOpen', '수치 보정 · 자원 칸 (손으로 — 전투 · 회피 · 체력 · 공격)']])
         .concat(enemyKeyButtons(current, enemy))
         /* 12-20 붙은 카드도 적 창에서 한 장씩 열기(떼기 · 버리기 · 소진) — 판의 「붙음 n」 딱지와 같은 창. */
         .concat(
@@ -1438,6 +1447,34 @@ MKH.table = (function () {
   }
 
   /* 공허 창: 주인 이름은 알림 줄에, 카드마다 주인 손 · 주인 덱에 섞기 · 게임에서 빼기 · 옮기기. */
+  /* 12-20 16:24 추격 영역(판 밖의 적 — 잊힌 시대 요스의 심연 · 헴록 베일 뒤틀린 숲). 수치는 적 카드 그대로, 같으면 사람이 고른다. */
+  function openPursuit() {
+    const list = table().pursuit || [];
+    const stat = (enemy) => {
+      const card = cardOf(enemy.code);
+      return (
+        card.name +
+        ' — 전투 ' +
+        (card.enemy_fight || 0) +
+        ' · 회피 ' +
+        (card.enemy_evade || 0) +
+        ' · 체력 ' +
+        Math.max(0, card.health || 0) +
+        (enemy.damage ? ' (피해 ' + enemy.damage + ')' : '')
+      );
+    };
+    openPile(
+      '추격 영역 (판 밖의 적)',
+      list.map((enemy) => enemy.code),
+      [
+        ['pursuitHere', '내 장소에 출현 (나와 교전)'],
+        ['pursuitPlace', '장소 골라 출현'],
+        ['pursuitDiscard', '조우 버린 더미로'],
+      ],
+      list.length ? list.map(stat).join(' · ') : '추격 영역에 적이 없어요. 적 창의 「추격 영역으로」나 옮기기 → 「추격 영역」으로 놓아요.',
+    );
+  }
+
   function openHollows() {
     const hollows = table().hollows || [];
     openPile(
@@ -2275,6 +2312,7 @@ MKH.table = (function () {
     ['deckShuffle', '조우 덱에 섞기'],
     ['discard', '조우 버린 더미'],
     ['aside', '따로 두기'],
+    ['pursuit', '추격 영역 (판 밖의 적)', '', 'enemy'],
     ['victory', '승점 더미'],
     ['agendaAttach', '주요사건에 붙이기'],
     ['actAttach', '주요목적에 붙이기'],
@@ -2424,6 +2462,28 @@ MKH.table = (function () {
         : [],
       note: '본 카드는 채팅 기록에 이름이 남아요. 다 봤으면 창을 닫으면 그대로 둬요.',
     });
+  }
+
+  /* 12-20 16:24 조사자 카드 바꾸기: 시나리오가 주는 조사자 카드(조우 자료의 investigator — 이스인의 육신 · 기억을 잃은 넷 · 산산이 조각난 자아),
+     같은 이름의 다른 판(평행 · 다시 나온 판), 처음 카드. 고르면 능력치 · 체력 · 정신력 · 고대 표식이 그 카드를 따른다(state swapInvestigator). */
+  function openSwap(seat) {
+    const name = (MKH.data.card(seat.origCode || seat.code) || {}).name_en;
+    const story = (MKH.data.state.encounter || []).filter((card) => card.type_code === 'investigator');
+    const twins = (MKH.data.state.player || []).filter((card) => card.type_code === 'investigator' && !card.hidden && name && card.name_en === name);
+    const codes = [seat.origCode]
+      .concat(
+        story.map((card) => card.code),
+        twins.map((card) => card.code),
+      )
+      .filter((code, index, all) => code && code !== seat.code && all.indexOf(code) === index);
+    ui.swapCodes = codes;
+    openPile(
+      seat.name + ' — 조사자 카드 바꾸기',
+      codes,
+      [['swapTo', '이 카드로']],
+      '능력치 · 체력 · 정신력 · 고대 표식 · 조사자 능력이 고른 카드를 따라요. 피해 · 공포 · 손 · 덱은 그대로예요.' +
+        (seat.origCode ? ' 맨 앞이 처음 카드예요.' : ''),
+    );
   }
 
   function openPile(title, codes, takes, note) {
@@ -3659,6 +3719,7 @@ MKH.table = (function () {
       const item = rules().zoneItem(seat, ui.focus.zone, ui.focus.uid);
       openMove({ from: 'zone', seat: seat.id, zone: ui.focus.zone, uid: item.uid, code: item.code });
     },
+    placePursuitStart: () => change((next) => rules().setPursuitStart(next, focusPlace(next).uid)),
     placeMoveCard: () => {
       const place = focusPlace(table());
       openMove({ from: 'place', uid: place.uid, code: place.code });
@@ -3683,6 +3744,34 @@ MKH.table = (function () {
       const name = ui.focus.pile;
       openMove({ from: 'pile', name, index: Number(data.id), code: table().piles.find((pile) => pile.name === name).codes[Number(data.id)] });
     },
+    enemyPursuit: () => change((next) => rules().toPursuit(next, focusEnemy(next).uid)),
+    pursuitOpen: () => openPursuit(),
+    pursuitHere: (data) => {
+      const seat = actor(table());
+      const one = (table().pursuit || [])[Number(data.id)];
+      if (!seat || !one || !seat.at) {
+        MKH.app.status('판에 선 조사자가 없어요.');
+        return;
+      }
+      change((next) => rules().fromPursuit(next, one.uid, seat.at, seat.id));
+    },
+    pursuitPlace: (data) => {
+      const one = (table().pursuit || [])[Number(data.id)];
+      if (one) {
+        pickPlace(MKH.text.josa('「' + cardOf(one.code).name + '」을(를) 출현시킬 장소를 판에서 눌러 주세요.'), (next, placeUid) =>
+          rules().fromPursuit(next, one.uid, placeUid),
+        );
+      }
+    },
+    pursuitDiscard: (data) =>
+      change((next) => {
+        const one = (next.pursuit || [])[Number(data.id)];
+        if (one) {
+          next.pursuit = next.pursuit.filter((item) => item !== one);
+          next.enc.discard.push(one.code);
+          rules().log(next, '추격 영역의 「' + cardOf(one.code).name + '」을(를) 조우 버린 더미로 버렸어요.');
+        }
+      }),
     enemyMoveAny: () => {
       const enemy = focusEnemy(table());
       openMove({ from: 'enemy', uid: enemy.uid, code: enemy.code });
@@ -4510,11 +4599,21 @@ MKH.table = (function () {
         ['shuffle', '덱 섞기'],
         ['shuffleAll', '버린 더미까지 넣어 섞기'],
         ['weakness', '무작위 기본 약점 넣기 (특성 골라 — 끝낼 때 시트 덱에도)'],
+        ['handRandom', '손에서 무작위로 n장 버리기'],
+        ['swap', '조사자 카드 바꾸기 (이스인의 육신 등)'],
       ]),
     deckDo: (data) => {
       const seat = shownSeat(table());
       if (data.id === 'weakness') {
         chooseWeaknessTrait();
+      } else if (data.id === 'handRandom') {
+        choose(
+          '손에서 무작위로 몇 장을 버릴까요?',
+          'handRandom',
+          MILL_COUNTS.filter((count) => count <= seat.hand.length).map((count) => [String(count), count + '장']),
+        );
+      } else if (data.id === 'swap') {
+        openSwap(seat);
       } else if (data.id === 'look' && canSeeHand(seat)) {
         choose(
           '덱 맨 위에서 몇 장을 볼까요?',
@@ -4537,6 +4636,8 @@ MKH.table = (function () {
         changeSeat((mine, next) => rules().shuffleDeck(next, mine, data.id === 'shuffleAll'));
       }
     },
+    handRandom: (data) => changeSeat((mine, next) => rules().discardHandRandom(next, mine, Number(data.id))),
+    swapTo: (data) => changeSeat((mine, next) => rules().swapInvestigator(next, mine, ui.swapCodes[Number(data.id)])),
     deckMill: (data) => changeSeat((mine, next) => rules().discardDeckTop(next, mine, Number(data.id))),
     deckLook: (data) => {
       const seat = shownSeat(table());

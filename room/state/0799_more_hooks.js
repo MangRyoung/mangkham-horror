@@ -1162,3 +1162,167 @@
     const held = Object.keys(place.barriers || {});
     return table.places.filter((other) => other !== place && (linked.includes(other.uid) || held.includes(other.uid)));
   }
+
+  /* 12-20 16:24 망령 「계 속 계 속 해」(손 조작 빈 곳): 추격 영역 — 잊힌 시대 요스의 심연 · 헴록 베일 뒤틀린 숲의 판 밖 적 자리(약 20장이 「추격 중인 적 가운데
+     회피가 가장 높은 적을 찾아 출현」 · 「판의 적을 모두 추격 영역으로」). 탁자 table.pursuit [적 그대로 — 피해 · 파멸은 남기고 교전 · 소진만 푼다].
+     붙은 카드 · 무리는 판을 떠날 때처럼 버린다. 같은 수치가 여럿이면 탁자가 고르지 않고 알린다(추격 영역 창에서 고른다). */
+  const PURSUIT_STATS = { 회피: 'enemy_evade', 전투: 'enemy_fight', 체력: 'health' };
+
+  function toPursuit(table, uid) {
+    const enemy = table.enemies.find((item) => item.uid === uid);
+    if (!enemy) {
+      return false;
+    }
+    shedAttached(table, enemy);
+    shedSwarm(table, enemy);
+    table.enemies = table.enemies.filter((item) => item !== enemy);
+    table.pursuit = (table.pursuit || []).concat([Object.assign({}, enemy, { at: '', engaged: '', exhausted: false })]);
+    table.pursuitOn = true;
+    moveLog(table, '「' + nameOf(enemy.code) + '」을(를) 추격 영역으로 옮겼어요.', enemy.code);
+    return true;
+  }
+
+  /* 판 밖의 카드(따로 둔 카드 · 조우 덱 · 버린 더미 · 승점)를 추격 영역에 새 적으로 — 옮기기 갈 곳 「추격 영역」과 세팅 일. */
+  function codeToPursuit(table, code) {
+    table.pursuit = (table.pursuit || []).concat([{ uid: nextUid(table), code, damage: 0, exhausted: false, at: '', engaged: '' }]);
+    table.pursuitOn = true;
+    return '추격 영역';
+  }
+
+  /* 추격 영역의 적을 그 장소에 출현 — seatId 가 있고 그 조사자가 거기 있으면 그 조사자와 교전, 아니면 규칙대로(engageIfAlone). */
+  function fromPursuit(table, uid, placeUid, seatId = '') {
+    const enemy = (table.pursuit || []).find((item) => item.uid === uid);
+    const place = placeOf(table, placeUid);
+    if (!enemy || !place) {
+      return false;
+    }
+    const seat = table.seats[seatId];
+    table.pursuit = table.pursuit.filter((item) => item !== enemy);
+    enemy.at = place.uid;
+    enemy.engaged = seat && seat.at === place.uid ? seat.id : '';
+    table.enemies.push(enemy);
+    log(
+      table,
+      '추격 영역의 「' +
+        nameOf(enemy.code) +
+        '」이(가) 「' +
+        nameOf(place.code) +
+        '」에 출현했어요' +
+        (enemy.engaged ? ' — ' + seat.name + '와(과) 교전.' : '.'),
+    );
+    if (!enemy.engaged) {
+      engageIfAlone(table, enemy, null);
+    }
+    return true;
+  }
+
+  /* 「추격 중인 적 가운데 회피가 가장 높은 적」: 하나로 정해지면 그 적, 없거나 같은 수치가 여럿이면 알리고 null. */
+  function pursuitPick(table, stat, dir) {
+    const field = PURSUIT_STATS[stat];
+    const value = (enemy) => Math.max(0, (MKH.data.card(enemy.code) || {})[field] || 0);
+    const list = table.pursuit || [];
+    if (!list.length) {
+      log(table, '알림 — 추격 영역에 적이 없어요.');
+      return null;
+    }
+    const best = (dir === '최저' ? Math.min : Math.max)(...list.map(value));
+    const top = list.filter((enemy) => value(enemy) === best);
+    if (top.length > 1) {
+      log(
+        table,
+        '알림 — 추격 영역에서 ' +
+          stat +
+          ' 수치가 ' +
+          best +
+          '(으)로 같은 적이 여럿이에요(' +
+          top.map((enemy) => nameOf(enemy.code)).join(' · ') +
+          '). 추격 영역 창에서 골라 주세요.',
+      );
+      return null;
+    }
+    return top[0];
+  }
+
+  /* 세팅 일 「추격 영역으로 판의 적 모두( 교전 안 한)( 특성 장소 <영어>)」(요스의 심연 다음 깊이 · 버티는 어디 있지?) · 「추격 영역으로 <카드>」(판 · 판 밖 어디서든). */
+  function stepPursuitAll(table, step) {
+    /* 12-20 헴록 베일 깊어지는 어둠 「어둠(Dark) 장소의, 교전하지 않은 적」: 특성 장소 X. */
+    table.enemies
+      .filter((enemy) => !step.unengaged || !enemy.engaged)
+      .filter((enemy) => !step.trait || hasTrait(placeOf(table, enemy.at) || { code: '' }, step.trait))
+      .map((enemy) => enemy.uid)
+      .forEach((uid) => toPursuit(table, uid));
+    table.pursuitOn = true;
+  }
+
+  function stepPursuitCard(table, step) {
+    const enemy = table.enemies.find((item) => sameCard(item.code, step.code));
+    if (enemy) {
+      toPursuit(table, enemy.uid);
+      return;
+    }
+    const zone = [table.aside, table.enc.deck, table.enc.discard, table.victory].find((cards) => cards.some((code) => sameCard(code, step.code)));
+    if (!zone) {
+      log(table, '알림 — 「' + nameOf(step.code) + '」을(를) 찾지 못했어요. 추격 영역에는 손으로 놓아 주세요(옮기기 → 추격 영역).');
+      return;
+    }
+    const code = zone.find((one) => sameCard(one, step.code));
+    zone.splice(zone.indexOf(code), 1);
+    codeToPursuit(table, code);
+    log(table, '「' + nameOf(code) + '」을(를) 추격 영역에 놓았어요.');
+  }
+
+  /* 세팅 일 「추격에서 출현 <회피|전투|체력> <최고|최저> @ <장소|대표|여기>」 — 「여기」는 공개한 장소 · 넘긴 카드(hereStep). */
+  function stepPursuitSpawn(table, step) {
+    const place = boardPlaceOf(table, step.places);
+    if (!place) {
+      log(table, '알림 — 추격 영역의 적이 나올 장소가 판에 없어요. 손으로 해 주세요.');
+      return;
+    }
+    const enemy = pursuitPick(table, step.stat, step.dir);
+    if (enemy) {
+      fromPursuit(table, enemy.uid, place.uid, step.places.includes('대표') ? table.order[0] : '');
+    }
+  }
+
+  /* 카드 일 「추격에서 출현 <회피|전투|체력> <최고|최저>( 교전)( 없으면 조우 카드 뽑기)」 — 내 장소에(교전이면 나와). 판 밖이면 알림.
+     곰 굴(10620) 「If you cannot, draw the top card of the encounter deck」: 추격 영역이 비었을 때만 뽑는다(같은 수치가 여럿이면 알림 — 고른 뒤 사람이). */
+  function effectPursuitSpawn(table, seat, item, effect) {
+    if (effect.orDraw && !(table.pursuit || []).length) {
+      log(table, '추격 영역에 적이 없어 ' + seat.name + '이(가) 조우 카드를 뽑아요.');
+      effectDrawEncounter(table, seat, item, { count: 1 });
+      return;
+    }
+    const place = placeOf(table, seat.at);
+    if (!place) {
+      log(table, '알림 — ' + seat.name + '이(가) 판에 없어 추격 영역의 적을 놓지 못했어요.');
+      return;
+    }
+    const enemy = pursuitPick(table, effect.stat, effect.dir);
+    if (enemy) {
+      fromPursuit(table, enemy.uid, place.uid, effect.engage ? seat.id : '');
+    }
+  }
+
+  /* 「이 깊이 단계에서 조사자들이 시작한 장소」(요스의 심연 주요사건 뒷면): table.pursuitStart — 세팅 일 「추격 출발 장소 @ <장소|대표|처음>」(처음 = 판의 첫 장소)
+     · 장소 창 「이 깊이의 출발 장소로」. 자리 칸의 「출발」은 boardPlaceOf 가 읽는다. */
+  function stepPursuitStart(table, step) {
+    const place = step.places.includes('처음') ? table.places[0] : boardPlaceOf(table, step.places);
+    if (place) {
+      table.pursuitStart = place.uid;
+      log(table, '「' + nameOf(place.code) + '」을(를) 이 깊이의 출발 장소로 적어 뒀어요.');
+    }
+  }
+
+  function setPursuitStart(table, placeUid) {
+    stepPursuitStart(table, { places: [(placeOf(table, placeUid) || {}).code || ''] });
+  }
+
+  Object.assign(SETUP_STEPS, {
+    pursuitStart: stepPursuitStart,
+    pursuitOn: (table) => {
+      table.pursuitOn = true;
+    },
+    pursuitAll: stepPursuitAll,
+    pursuitCard: stepPursuitCard,
+    pursuitSpawn: stepPursuitSpawn,
+  });

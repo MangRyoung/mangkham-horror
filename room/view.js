@@ -424,6 +424,8 @@ MKH.tableview = (function () {
       `<span class="victorydrop" data-drop="victory" title="승점 더미 — 장소에 부착한 카드를 끌어 놓으면 승점 더미로">${backHtml('승점', table.victory.length, 'victoryOpen')}</span>` +
       /* 12-20 진홍색 열쇠의 공허(따로 둔 조사자 카드 — 주인이 있다). */
       (table.hollowOn ? backHtml('공허', (table.hollows || []).length, 'hollowOpen') : '') +
+      /* 12-20 16:24 추격 영역(판 밖 적 — 잊힌 시대 · 헴록 베일). */
+      (table.pursuitOn || (table.pursuit || []).length ? backHtml('추격', (table.pursuit || []).length, 'pursuitOpen') : '') +
       '</div>'
     );
   }
