@@ -1828,6 +1828,8 @@
     tokenPeek: effectTokenPeek,
     actionOrHorror: effectActionOrHorror,
     topEnemyDraw: effectTopEnemyDraw,
+    hauntDo: effectHauntDo,
+    resourceShortHorror: effectResourceShortHorror,
     traitEnemyHit: effectTraitEnemyHit,
     mutate: effectMutate,
     mutateTrait: effectMutateTrait,

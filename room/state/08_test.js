@@ -767,6 +767,7 @@
       laterEffects(table, table.test.failDo);
       table.lastMargin = -shortfall(table);
       investigateFailedForced(table);
+      hauntedOnFail(table);
       delete table.lastMargin;
     }
     const attacked = table.test.kind === 'fight' && table.enemies.find((enemy) => enemy.uid === table.test.target);

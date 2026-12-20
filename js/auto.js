@@ -471,6 +471,13 @@ MKH.auto = (function () {
       ],
     ],
     [/^행동 -1 없으면 공포 \+1$/, 'actionOrHorror', () => ({}), ['행동 하나를 잃고, 남은 행동이 없으면 공포 1', '행동 -1 없으면 공포 +1']],
+    [/^유령 처리$/, 'hauntDo', () => ({}), ['내 장소의 유령 능력을 모두(장소 · 거기 적 · 붙은 카드 · 주요사건 옆)', '유령 처리']],
+    [
+      /^자원 -(\d+) 모자란 만큼 공포$/,
+      'resourceShortHorror',
+      (found) => ({ count: Number(found[1]) }),
+      ['자원을 잃고, 못 잃은 만큼 공포', '자원 -2 모자란 만큼 공포'],
+    ],
     [/^조우 덱 위 버려 적이면 뽑기$/, 'topEnemyDraw', () => ({}), ['조우 덱 맨 위 한 장을 버리고, 적이면 뽑기', '조우 덱 위 버려 적이면 뽑기']],
     [/^범람 올리기$/, 'floodUp', () => ({}), ['이 장소의 범람 한 단계 올리기', '범람 올리기']],
     [/^이 카드 손으로$/, 'returnToHand', () => ({}), ['올린 이 카드를 버리지 않고 손으로', '이 카드 손으로']],
@@ -745,7 +752,7 @@ MKH.auto = (function () {
     [/^이 적 피해 (-?\d+)$/, 'selfHit', (found) => ({ count: Number(found[1]) }), ['이 적에게 피해(- 면 치유)', '이 적 피해 1']],
     /* 12-19 망령 「강제 「라운드 · 단계 끝 / 들어오면」 약 120장」: 강제의 조건 · 이 카드가 있는 장소의 조사자마다(room/state 0785_board_forced.js). */
     [
-      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|행동 없음|행동 있음|중독됨|여기 특성|여기 열쇠 없음|여기 탑승물 있음|토큰|조사 중|회피 중|판정 차이 이상|판정 차이 이하|실패 차이 이상|내 열쇠 없음|내 장소 범람)(?: (.+))?$/,
+      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|행동 없음|행동 있음|중독됨|여기 특성|여기 열쇠 없음|여기 탑승물 있음|토큰|조사 중|회피 중|전투 또는 회피 중|판정 차이 이상|판정 차이 이하|실패 차이 이상|내 열쇠 없음|내 장소 범람)(?: (.+))?$/,
       'forcedIf',
       (found) => ({ when: found[1], arg: found[2] || '' }),
       ['조건이 안 맞으면 뒤의 일을 하지 않기(강제)', '조건 이 적 준비됨'],
@@ -1460,6 +1467,9 @@ MKH.auto = (function () {
     [/^광차$/, 'mineCart', () => ({}), ['적 단계 끝에 바라보는 쪽으로 한 칸', '광차']],
     /* 12-20 바위에 새겨진 글 비틀린 선로: 「광차가 이 장소에 들어온 뒤 광차를 한 번 더 움직인다」. */
     [/^광차 들어오면 한 칸 더$/, 'mineCartAgain', () => ({}), ['광차가 이 장소에 들어오면 한 칸 더', '광차 들어오면 한 칸 더']],
+    /* 12-20 망령 「시나리오 기믹들도 다 되고 있는건지 검토하고」(미완의 순환): 장소 · 적 · 붙은 카드의 「유령 — …」. 그 장소를 조사하다 실패하면,
+       또 카드 일 「유령 처리」가 내 장소의 유령 능력을 모두 한다(room/state 0799_more_hooks.js hauntsAt). */
+    [/^유령: (.+)$/, 'haunted', (found) => ({ effects: parseEffects(found[1]) }), ['유령 능력(조사 실패 · 「유령 처리」 때)', '유령: 행동 -1']],
     [
       /^바다 이동 행동 (\d+)$/,
       'oceanToll',
@@ -2152,6 +2162,7 @@ MKH.auto = (function () {
     'vehicleLaunch',
     'mineCart',
     'mineCartAgain',
+    'haunted',
     'oceanToll',
     'noBoardEngaged',
     'boardLink',
@@ -2262,6 +2273,7 @@ MKH.auto = (function () {
     vehicleLaunch: '탑승물 발사',
     mineCart: '광차',
     mineCartAgain: '광차 한 칸 더',
+    haunted: '유령',
     oceanToll: '바다 이동 행동',
     noBoardEngaged: '교전 중 탑승 막기',
     boardLink: '판 전체 연결',
@@ -3098,6 +3110,10 @@ MKH.auto = (function () {
     return effects('cards', code, 'payBlock')[0] || null;
   }
 
+  function haunted(code) {
+    return effects('cards', code, 'haunted').map((line) => line.effects);
+  }
+
   function forced(code, when) {
     return effects('cards', code, 'forced')
       .filter((line) => line.when === when)
@@ -3468,6 +3484,7 @@ MKH.auto = (function () {
     vehicleLaunch,
     mineCart,
     mineCartAgain,
+    haunted,
     oceanToll,
     noBoardEngaged,
     noMythosDraw,
