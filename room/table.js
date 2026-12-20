@@ -2262,6 +2262,8 @@ MKH.table = (function () {
     ['play', '조사자의 플레이 영역', 'seat'],
     ['threat', '조사자의 위협 영역', 'seat'],
     ['seatDeck', '조사자의 덱에 섞기', 'seat'],
+    ['seatDeckTop', '조사자의 덱 맨 위', 'seat'],
+    ['seatDeckBottom', '조사자의 덱 맨 밑', 'seat'],
     ['seatDiscard', '조사자의 버린 더미', 'seat'],
     ['hollow', '조사자의 공허로 (비플레이)', 'seat'],
     ['spawn', '적으로 판에 출현', 'place', 'enemy'],
@@ -3641,6 +3643,13 @@ MKH.table = (function () {
       const seat = shownSeat(table());
       openMove({ from: 'seatDiscard', seat: seat.id, index: Number(data.id), code: seat.discard[Number(data.id)] });
     },
+    /* 12-20 덱 살펴보기에서 순서 바꾸기 — 맨 위로를 차례대로 누르면 마지막에 누른 것이 맨 위. 누를 때마다 같은 장수로 다시 그린다. */
+    deckTo: (data) => {
+      const seat = shownSeat(table());
+      const [dest, index] = data.id.split(':');
+      change((next) => rules().moveCard(next, { from: 'seatDeck', seat: seat.id, index: Number(index) }, dest, seat.id));
+      ACTIONS.deckLook({ id: String(ui.deckLook) });
+    },
     deckMove: (data) => {
       const seat = shownSeat(table());
       openMove({ from: 'seatDeck', seat: seat.id, index: Number(data.id), code: seat.deck[Number(data.id)] });
@@ -4532,12 +4541,15 @@ MKH.table = (function () {
     deckLook: (data) => {
       const seat = shownSeat(table());
       const count = Number(data.id);
+      ui.deckLook = count;
       const whole = count >= seat.deck.length;
       openPile(
         seat.name + '의 덱 — ' + (whole ? '전체' : '맨 위 ' + count + '장'),
         seat.deck.slice(0, count),
         [
           ['deckTake', '손으로'],
+          ['deckTo', '맨 위로', 'seatDeckTop'],
+          ['deckTo', '맨 밑으로', 'seatDeckBottom'],
           ['deckMove', '옮기기…'],
         ],
         '위에서부터 차례예요.' +

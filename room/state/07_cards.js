@@ -289,6 +289,9 @@
       addHollow(table, table.seats[seatId], code);
       return table.seats[seatId].name + '의 공허';
     },
+    /* 12-20 「덱 맨 위에 놓는다」 · 「원하는 순서로 되돌린다」(조사자 덱 — 섞지 않고). */
+    seatDeckTop: (table, code, seatId) => table.seats[seatId].deck.unshift(code) && table.seats[seatId].name + '의 덱 맨 위',
+    seatDeckBottom: (table, code, seatId) => table.seats[seatId].deck.push(code) && table.seats[seatId].name + '의 덱 맨 밑',
     seatDiscard: (table, code, seatId) => {
       table.seats[seatId].discard.push(code);
       return table.seats[seatId].name + '의 버린 더미';
