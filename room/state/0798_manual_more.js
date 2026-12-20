@@ -398,16 +398,32 @@
       log(table, '알림 — 더미 「' + step.name + '」의 카드를 놓을 기준 장소가 판에 없어요. 손으로 놓아 주세요.');
       return;
     }
-    const pile = pileOf(table, step.name);
-    step.sides.forEach((side) => {
+    pileAround(table, step.name, place, step.sides, autoLog);
+  }
+
+  /* 더미 맨 위 카드를 그 장소의 위 · 아래 · 왼쪽 · 오른쪽 빈 칸에 차례로(차 있는 쪽은 건너뜀). 12-20 16:28 망령 「시나리오 조작도 검토」:
+     장소 창 「시나리오 더미에서 둘레에 놓기」(헴록 베일 숲 더미 · 탐사 뒤 둘레 채우기)도 이 한 벌 — 손으로 할 때는 log. 놓은 장수를 돌려준다. */
+  const AROUND = ['위', '아래', '왼쪽', '오른쪽'];
+
+  function pileAround(table, name, place, sides = AROUND, write = log) {
+    const pile = pileOf(table, name);
+    return sides.filter((side) => {
       const [row, col] = [place.row + SIDES[side][0], place.col + SIDES[side][1]];
       if (!pile.length || cellTaken(table, row, col)) {
-        return;
+        return false;
       }
       const code = pile.shift();
       table.places.push(newPlace(table, code, row, col));
-      autoLog(table, '더미 「' + step.name + '」 맨 위 카드를 「' + nameOf(place.code) + '」 ' + side + '에 놓았어요.');
-    });
+      write(table, '더미 「' + name + '」 맨 위 카드를 「' + nameOf(place.code) + '」 ' + side + '에 놓았어요.');
+      return true;
+    }).length;
+  }
+
+  function pileAroundPlace(table, name, placeUid) {
+    const place = placeOf(table, placeUid);
+    if (place && !pileAround(table, name, place)) {
+      log(table, '알림 — 「' + nameOf(place.code) + '」 둘레에 빈 칸이 없거나 더미 「' + name + '」이(가) 비었어요.');
+    }
   }
 
   /* 따로 둔 장소를 그 장소에서 (줄, 칸)만큼 떨어진 자리에 — 자리가 차 있으면 알림. */

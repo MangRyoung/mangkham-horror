@@ -274,6 +274,24 @@
   const MOVE_TO = {
     /* 12-20 16:24 추격 영역(잊힌 시대 · 헴록 베일 — 0799 toPursuit). */
     pursuit: (table, code) => codeToPursuit(table, code),
+    /* 12-20 16:28 망령 「시나리오 조작도 검토」: 바꿔 쓰는 장(요스의 심연 3g · 죄의 대가 1a 다른 판 …) · 특수 주요사건(다시 헴록 베일로!)을 덱에 넣기. */
+    /* 「X 를 Y 로 바꾼다」(장소 갈아 끼우기): 같은 자리 · 같은 장소로 카드만 — 조사자 · 적 · 단서 · 붙은 카드는 그대로, 원래 카드는 따로 둔다. */
+    replace: (table, code, placeUid) => {
+      const place = placeOf(table, placeUid);
+      if (!place) {
+        table.aside.push(code);
+        return '따로 둔 카드(바꿀 장소가 없어요)';
+      }
+      const before = place.code;
+      place.code = code;
+      delete place.revealDone;
+      table.aside.push(before);
+      return '판의 「' + nameOf(before) + '」 자리(원래 카드는 따로 둠 — 단서 · 토큰은 그대로)';
+    },
+    agendaNext: (table, code) => threadInsert(table, 'agenda', code),
+    actNext: (table, code) => threadInsert(table, 'act', code),
+    agendaSwap: (table, code) => threadSwap(table, 'agenda', code),
+    actSwap: (table, code) => threadSwap(table, 'act', code),
     hand: (table, code, seatId) => table.seats[seatId].hand.push(code) && table.seats[seatId].name + '의 손',
     play: (table, code, seatId) => {
       putInPlay(table, table.seats[seatId], playItem(table, code));
@@ -361,6 +379,31 @@
     }
     const where = MOVE_TO[dest](table, code, arg);
     moveLog(table, from + '에서 「' + nameOf(code) + '」을(를) ' + where + '(으)로 옮겼어요.', code);
+  }
+
+  /* 지금 장 바로 다음에 넣는다(넘기면 그 장이 나온다). 덱이 없으면 따로 둔다. */
+  function threadInsert(table, deckName, code) {
+    const deck = table[deckName];
+    if (!deck || !deck.codes) {
+      table.aside.push(code);
+      return '따로 둔 카드(그 덱이 없어요)';
+    }
+    deck.codes.splice(deck.at + 1, 0, code);
+    return threadWord(deckName) + ' 덱의 다음 장';
+  }
+
+  /* 지금 장을 그 카드로 바꾸고 원래 장은 따로 둔다 — 파멸 · 낸 단서 · 자원은 그대로. */
+  function threadSwap(table, deckName, code) {
+    const deck = table[deckName];
+    if (!deck || !deck.codes || !deck.codes.length) {
+      table.aside.push(code);
+      return '따로 둔 카드(그 덱이 없어요)';
+    }
+    const before = deck.codes[deck.at];
+    deck.codes[deck.at] = code;
+    delete deck.done;
+    table.aside.push(before);
+    return '지금 ' + threadWord(deckName) + '(「' + nameOf(before) + '」은(는) 따로 둠)';
   }
 
   /* 주요사건 · 주요목적을 그 장으로 바로(「agenda 2a 로 곧바로 넘긴다(1b 는 처리하지 않는다)」 · 잘못 넘긴 것 고치기) — 뒷면 일은 하지 않는다. */

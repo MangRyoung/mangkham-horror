@@ -841,6 +841,7 @@ MKH.table = (function () {
         .concat([['zoomBack', '뒷면 보기 — 스포일러 주의', { id: code }]])
         .concat(manualActOffer(code))
         .concat([['threadJumpOpen', '다른 장으로 바로 가기', { id: deckName }]])
+        .concat([['threadAddOpen', '바꿔 쓸 장 넣기 · 바꾸기… (따로 둔 카드 · 보유 카드에서)', { id: deckName }]])
         .concat(
           MKH.auto.flipChoices(code).length && !(current.flipChosen || []).includes(code)
             ? [['flipOpen', '뒷면에서 고르기 — 스포일러 주의', { id: code }]]
@@ -1130,6 +1131,12 @@ MKH.table = (function () {
           ['placeMoveCard', '장소 카드 옮기기… (승점 더미 · 게임에서 빼기 · 시나리오 더미 …)'],
         ])
         .concat(rules().barrierSides(table(), place).length ? [['placeBarrierOpen', '이어진 길에 방벽 놓기…']] : [])
+        /* 12-20 16:28 망령 「시나리오 조작도 검토」: 헴록 베일 숲 더미 「위 · 아래 · 왼쪽 · 오른쪽에 숲 더미의 장소를」 — 손으로는 더미마다 칸을 네 번 골라야 했다. */
+        .concat(
+          (table().piles || []).some((pile) => pile.codes.length)
+            ? [['placePileAroundOpen', '시나리오 더미에서 이 장소 둘레(위 · 아래 · 왼쪽 · 오른쪽 빈 칸)에 놓기…']]
+            : [],
+        )
         /* 12-20 16:24 요스의 심연 「이 깊이 단계에서 조사자들이 시작한 장소」 — 추격 영역의 적이 나오는 곳. */
         .concat(
           table().pursuitOn && table().pursuitStart !== place.uid
@@ -2307,6 +2314,7 @@ MKH.table = (function () {
     ['attach', '장소에 부착', 'place'],
     ['vehicle', '판에 탑승물로 놓기', 'place', 'asset'],
     ['board', '판에 장소로 놓기', 'cell', 'location'],
+    ['replace', '판의 장소와 바꾸기 (조사자 · 적 · 토큰은 그대로)', 'place', 'location'],
     ['deckTop', '조우 덱 맨 위'],
     ['deckBottom', '조우 덱 맨 밑'],
     ['deckShuffle', '조우 덱에 섞기'],
@@ -2314,6 +2322,10 @@ MKH.table = (function () {
     ['aside', '따로 두기'],
     ['pursuit', '추격 영역 (판 밖의 적)', '', 'enemy'],
     ['victory', '승점 더미'],
+    ['agendaNext', '주요사건 덱 — 지금 장 다음에 넣기', '', 'agenda'],
+    ['agendaSwap', '지금 주요사건과 바꾸기 (원래 장은 따로 두기)', '', 'agenda'],
+    ['actNext', '주요목적 덱 — 지금 장 다음에 넣기', '', 'act'],
+    ['actSwap', '지금 주요목적과 바꾸기 (원래 장은 따로 두기)', '', 'act'],
     ['agendaAttach', '주요사건에 붙이기'],
     ['actAttach', '주요목적에 붙이기'],
     ['cardAttach', '판의 적 · 조사자 자산에 붙이기', 'host'],
@@ -2325,7 +2337,7 @@ MKH.table = (function () {
   ];
 
   /* 꺼낸 곳과 같은 일이라 고를 까닭이 없는 갈 곳(판의 적 → 출현 · 판의 장소 → 판에 장소로는 「다른 칸으로 옮기기」). */
-  const MOVE_SKIP = { enemy: ['spawn'], place: ['board'] };
+  const MOVE_SKIP = { enemy: ['spawn'], place: ['board', 'replace'] };
 
   function openMove(src) {
     const code = src.code;
@@ -2351,9 +2363,8 @@ MKH.table = (function () {
       ui.moveDest = dest;
       openTargets('moveSeat', src.code, whoTargets(rules().seatList(table())), { title: label + ' — 누구?' });
     } else if (need === 'place') {
-      pickPlace(MKH.text.josa('「' + name + '」을(를) 둘 장소를 판에서 눌러 주세요.'), (next, placeUid) =>
-        rules().moveCard(next, src, dest, placeUid),
-      );
+      const ask = dest === 'replace' ? '」와(과) 바꿀 판의 장소를 눌러 주세요.' : '」을(를) 둘 장소를 판에서 눌러 주세요.';
+      pickPlace(MKH.text.josa('「' + name + ask), (next, placeUid) => rules().moveCard(next, src, dest, placeUid));
     } else if (need === 'host') {
       ui.moveDest = dest;
       openHosts('moveSeat', src.code);
@@ -3693,6 +3704,26 @@ MKH.table = (function () {
       ui.asideGive = false;
     },
     victoryOpen: () => openPile('승점 더미', table().victory, [['victoryMove', '옮기기…']]),
+    /* 12-20 16:28 망령 「시나리오 조작도 검토」: 따로 둔 주요사건 · 주요목적(다른 판 · 특수 장)을 덱에 넣거나 지금 장과 바꾸기 — 따로 둔 것이 없으면 보유 카드 찾기. */
+    threadAddOpen: (data) => {
+      const type = rules().isAgendaDeck(data.id) ? 'agenda' : 'act';
+      const picks = table()
+        .aside.map((code, index) => ({ code, index }))
+        .filter((item) => cardOf(item.code).type_code === type);
+      if (!picks.length) {
+        openCollection('');
+        MKH.app.status('따로 둔 ' + (type === 'agenda' ? '주요사건' : '주요목적') + '이 없어요. 이름으로 찾아 「옮기기…」로 넣어 주세요.');
+        return;
+      }
+      ui.threadPicks = picks.map((item) => item.index);
+      openPile(
+        '따로 둔 ' + (type === 'agenda' ? '주요사건' : '주요목적'),
+        picks.map((item) => item.code),
+        [['threadPickMove', '옮기기… (다음 장으로 · 지금 장과 바꾸기)']],
+        '보유 카드에 있는 다른 장은 탁자 메뉴 「보유 카드에서 찾아 들이기」로 찾아 같은 「옮기기…」로 넣어요.',
+      );
+    },
+    threadPickMove: (data) => ACTIONS.asideMove({ id: String(ui.threadPicks[Number(data.id)]) }),
     asideMove: (data) => openMove({ from: 'aside', index: Number(data.id), code: table().aside[Number(data.id)] }),
     /* 12-20 16:05 손 조작 빈 곳: 조사자의 손 · 버린 더미 · 덱 · 영역의 카드와 판의 장소도 「옮기기…」(state.js MOVE_FROM). */
     handMove: () => {
@@ -3719,6 +3750,18 @@ MKH.table = (function () {
       const item = rules().zoneItem(seat, ui.focus.zone, ui.focus.uid);
       openMove({ from: 'zone', seat: seat.id, zone: ui.focus.zone, uid: item.uid, code: item.code });
     },
+    placePileAroundOpen: () => {
+      ui.aroundPlace = focusPlace(table()).uid;
+      choose(
+        '어느 더미의 맨 위 카드를 놓을까요?',
+        'placePileAround',
+        table()
+          .piles.filter((pile) => pile.codes.length)
+          .map((pile) => [pile.name, pileLabel(pile.name) + ' (' + pile.codes.length + '장)']),
+        '위 · 아래 · 왼쪽 · 오른쪽 차례로, 차 있는 칸은 건너뛰어요.',
+      );
+    },
+    placePileAround: (data) => change((next) => rules().pileAroundPlace(next, data.id, ui.aroundPlace)),
     placePursuitStart: () => change((next) => rules().setPursuitStart(next, focusPlace(next).uid)),
     placeMoveCard: () => {
       const place = focusPlace(table());

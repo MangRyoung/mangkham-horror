@@ -1461,6 +1461,7 @@
     toPursuit,
     fromPursuit,
     setPursuitStart,
+    pileAroundPlace,
     discardHandRandom,
     jumpThread,
     startPlaceTest,
