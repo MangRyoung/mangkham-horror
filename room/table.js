@@ -1125,6 +1125,7 @@ MKH.table = (function () {
         .concat(placeStory(place) && !MKH.auto.veiled(place.code) ? [['placeStoryRead', '뒷면 이야기 읽기 · 처리']] : [])
         .concat([
           ['placeMoveFree', '행동 없이 이동 (카드 효과)'],
+          ['placeAllHere', '모든 조사자를 여기로 옮기기 (시나리오 지시 — 행동 없이)'],
           ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
           ['placeShift', '다른 칸으로 옮기기'],
           ['placeRemove', '판에서 치우기'],
@@ -4051,6 +4052,8 @@ MKH.table = (function () {
         ['look', '맨 위 n장 살펴보기 (차례 그대로 · 순서 바꾸기)'],
         ['shuffle', '덱 섞기'],
         ['shuffleAll', '버린 더미까지 넣어 섞기'],
+        ['setAside', '조우 세트 통째로 따로 두기… (덱 · 버린 더미에서)'],
+        ['setGone', '조우 세트 통째로 게임에서 빼기… (판 · 위협 영역 · 승점 더미도)'],
         ...MILL_COUNTS.map((count) => ['top' + count, '맨 위 ' + count + '장 버리기']),
       ]),
     encounterDo: (data) => {
@@ -4063,12 +4066,23 @@ MKH.table = (function () {
           'encTopLook',
           LOOK_COUNTS.filter((count) => count < table().enc.deck.length).map((count) => [String(count), '맨 위 ' + count + '장']),
         );
+      } else if (data.id === 'setAside' || data.id === 'setGone') {
+        choose(
+          data.id === 'setAside' ? '어느 조우 세트를 따로 둘까요?' : '어느 조우 세트를 게임에서 뺄까요?',
+          data.id === 'setAside' ? 'encSetAside' : 'encSetGone',
+          rules()
+            .encounterSets(table())
+            .map((item) => [item.set, item.name + ' — ' + item.count + '장']),
+          '조우 덱과 버린 더미에 있는 세트만 보여요.',
+        );
       } else if (data.id === 'search' || data.id === 'discard' || data.id === 'both') {
         openEncounterSearch(data.id === 'search' ? 'deck' : data.id);
       } else {
         change((next) => rules().shuffleEncounter(next, data.id === 'shuffleAll'));
       }
     },
+    encSetAside: (data) => change((next) => rules().asideSetByHand(next, data.id)),
+    encSetGone: (data) => change((next) => rules().purgeSetByHand(next, data.id)),
     encTopLook: (data) => openEncTop(Number(data.id)),
     encTopTo: (data) => {
       const [dest, index] = data.id.split(':');
@@ -4152,6 +4166,14 @@ MKH.table = (function () {
     pickOutside: () => finishPlacePick(''),
     asideGive: (data) => change((next) => rules().giveAside(next, ui.focus.index, data.id)),
     placeMove: () => changeActor((seat, next) => rules().moveSeat(next, seat, ui.focus.uid, true)),
+    /* 12-20 16:28 망령 「시나리오 조작도 검토」: 「모든 조사자를 X 로 옮긴다」 — 행동 없이, 교전한 적은 따라오고 들어온 뒤 효과는 그대로. */
+    placeAllHere: () =>
+      change((next) =>
+        rules()
+          .standingSeats(next)
+          .filter((seat) => seat.at && seat.at !== ui.focus.uid)
+          .forEach((seat) => rules().moveSeat(next, seat, ui.focus.uid, false)),
+      ),
     placeMoveFree: () => changeActor((seat, next) => rules().moveSeat(next, seat, ui.focus.uid, false)),
     /* 12-14 망령 「정확힌 지정해서 배치할 수 있는 버튼」: 판 위 띠의 단추 — 판에서 장소를 눌러 시작 장소를 정한다(data.id 가 있으면 그 조사자만). */
     startPick: (data) =>

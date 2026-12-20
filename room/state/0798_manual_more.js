@@ -784,7 +784,7 @@
   }
 
   /* 그 조우 세트의 카드를 어디에 있든(조우 덱 · 버린 더미 · 따로 둔 곳 · 더미 · 판의 적 · 위협 영역 · 승점 더미) 게임에서 뺀다. */
-  function stepPurgeSets(table, step) {
+  function stepPurgeSets(table, step, write = autoLog) {
     const fits = (code) => step.sets.includes(encounterSetOf(code));
     const stays = (code) => !fits(code);
     const before = table.enc.deck.length + table.enc.discard.length + table.aside.length + table.enemies.length;
@@ -797,7 +797,32 @@
     table.enc.discard = table.enc.discard.filter(stays);
     seatList(table).forEach((seat) => (seat.threat = seat.threat.filter((item) => stays(item.code || item))));
     const after = table.enc.deck.length + table.enc.discard.length + table.aside.length + table.enemies.length;
-    autoLog(table, '조우 세트 ' + step.sets.join(' · ') + '의 카드 ' + (before - after) + '장을 게임에서 뺐어요(위협 영역 · 승점 더미도).');
+    write(
+      table,
+      '조우 세트 ' + step.sets.map(encounterSetName).join(' · ') + '의 카드 ' + (before - after) + '장을 게임에서 뺐어요(위협 영역 · 승점 더미도).',
+    );
+  }
+
+  /* 12-20 16:28 망령 「시나리오 조작도 검토」: 조우 덱 · 버린 더미에 섞인 세트를 통째로 — 「X 세트를 조우 덱과 버린 더미에서 찾아 게임에서 뺀다 / 따로 둔다」.
+     조우 덱 메뉴 「조우 세트 통째로 …」(같은 세팅 일 「세트 게임에서 빼기」와 한 벌). */
+  function encounterSets(table) {
+    const codes = table.enc.deck.concat(table.enc.discard);
+    return [...new Set(codes.map(encounterSetOf).filter(Boolean))]
+      .map((set) => ({ set, name: encounterSetName(set), count: codes.filter((code) => encounterSetOf(code) === set).length }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  function purgeSetByHand(table, set) {
+    stepPurgeSets(table, { sets: [set] }, log);
+  }
+
+  function asideSetByHand(table, set) {
+    const fits = (code) => encounterSetOf(code) === set;
+    const taken = table.enc.deck.filter(fits).concat(table.enc.discard.filter(fits));
+    table.enc.deck = table.enc.deck.filter((code) => !fits(code));
+    table.enc.discard = table.enc.discard.filter((code) => !fits(code));
+    table.aside = table.aside.concat(taken);
+    log(table, '조우 세트 ' + encounterSetName(set) + '의 카드 ' + taken.length + '장을 조우 덱 · 버린 더미에서 따로 뒀어요.');
   }
 
   function stepLeadDo(table, step) {
