@@ -10159,6 +10159,70 @@ MKH.tablestate = (function () {
 
   /* 패러다임 말소자 「그 뒤 당신이 소유한 따로 둔 공허가 3장 이상이면」. */
   Object.assign(FORCED_IF, { '내 공허 이상': (table, item, seat, count) => Boolean(seat) && ownedHollows(table, seat).length >= Number(count) });
+
+  /* 12-20 12:09 망령 「열쇠 같은 카드 앞면 뒷면 뒤집을 수 있어?」: 양면 카드(진홍색 열쇠의 안정 · 불안정 면 09519a ↔ 09519b, 행운의 원천 88045 ↔ 88045b …)를 손으로 뒤집는다.
+     다른 면이 제 번호를 가진 카드만(back_link, 또는 그 면을 back_link 로 가리키는 카드) — 그림만 있는 뒷면은 「뒷면 크게 보기」로 본다. 변환(Shift)의 글은 사람이 한다. */
+  let faceOwners = null;
+
+  function otherFace(code) {
+    const card = MKH.data.card(code);
+    if (!card) {
+      return '';
+    }
+    if (card.back_link && MKH.data.card(card.back_link)) {
+      return card.back_link;
+    }
+    if (!faceOwners) {
+      faceOwners = new Map();
+      (MKH.data.state.byCode || new Map()).forEach((one) => one.back_link && faceOwners.set(one.back_link, one.code));
+    }
+    return faceOwners.get(code) || '';
+  }
+
+  /* 두 면 이름이 같으면(열쇠) 앞면 · 뒷면으로 적는다 — 뒷면 = 다른 카드의 back_link 가 가리키는 면. */
+  function flipLog(table, from, to, where) {
+    const side = MKH.data.card(from).back_link === to ? '뒷면' : '앞면';
+    const words = nameOf(from) === nameOf(to) ? '을(를) ' + side + '으로' : '을(를) 다른 면 「' + nameOf(to) + '」(으)로';
+    log(table, where + '「' + nameOf(from) + '」' + words + ' 뒤집었어요.');
+  }
+
+  /* 플레이 · 위협 영역의 카드. */
+  function flipZoneItem(table, seat, zone, uid) {
+    const item = zoneItem(seat, zone, uid);
+    const to = item && otherFace(item.code);
+    if (to) {
+      flipLog(table, item.code, to, seat.name + ': ');
+      item.code = to;
+    }
+  }
+
+  /* 장소에 붙은 카드(place.attach — 칸이 번호 그대로인 옛 꼴도). */
+  function flipPlaceAttached(table, placeUid, index) {
+    const place = placeOf(table, placeUid);
+    const item = place && (place.attach || [])[index];
+    const code = item && (item.code || item);
+    const to = code && otherFace(code);
+    if (!to) {
+      return;
+    }
+    flipLog(table, code, to, '「' + nameOf(place.code) + '」에 붙은 ');
+    if (typeof item === 'string') {
+      place.attach[index] = to;
+    } else {
+      item.code = to;
+    }
+  }
+
+  /* 적 · 자산에 붙은 카드(적이 쥔 열쇠). */
+  function flipCardAttached(table, target, index) {
+    const host = cardHost(table, target);
+    const attached = host && (host.attached || [])[index];
+    const to = attached && otherFace(attached.code);
+    if (to) {
+      flipLog(table, attached.code, to, '「' + nameOf(host.code) + '」에 붙은 ');
+      attached.code = to;
+    }
+  }
   /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
   /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.
      공개한 카드(item.shown)를 옮기는 것이라 공개한 카드 창이 닫혔으면(이미 옮겼으면) 아무것도 하지 않는다.
@@ -12433,6 +12497,10 @@ MKH.tablestate = (function () {
     setCivilians,
     hollowByHand,
     hollowFromSeat,
+    otherFace,
+    flipZoneItem,
+    flipPlaceAttached,
+    flipCardAttached,
     hollowChoices,
     moveEnemyRandom,
     moveEnemyTo,

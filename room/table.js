@@ -909,7 +909,7 @@ MKH.table = (function () {
           ['attachedVictory', '승점 더미로'],
           ['attachedDiscard', owner ? owner.name + '의 버린 더미로' : '조우 버린 더미로'],
         ])
-        .concat(manualActOffer(code)),
+        .concat(manualActOffer(code), faceOffer(code, 'attachedFlip')),
     });
   }
 
@@ -1543,7 +1543,10 @@ MKH.table = (function () {
         ['cardAttachedExhaust', attached.exhausted ? '준비하기' : '소진하기', { primary: !playable }],
         ['cardAttachedDiscard', '떼어서 버리기'],
       ]),
-      secondary: (table().seats[attached.owner] ? [['attachedToHand', '주인의 손으로']] : []).concat([['zoom', '크게 보기', { id: attached.code }]]),
+      secondary: (table().seats[attached.owner] ? [['attachedToHand', '주인의 손으로']] : []).concat(
+        [['zoom', '크게 보기', { id: attached.code }]],
+        faceOffer(attached.code, 'cardAttachedFlip'),
+      ),
     });
   }
 
@@ -1764,8 +1767,21 @@ MKH.table = (function () {
             ['zoneReturn', '손으로 되돌리기'],
             ['zoneDiscard', '버리기'],
           ].concat(hollowOffer(table(), 'zoneHollow'))
-      ).concat(canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : [], [['zoneAttachAny', '판의 적 · 자산에 옮겨 붙이기…']]),
+      ).concat(
+        canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : [],
+        [['zoneAttachAny', '판의 적 · 자산에 옮겨 붙이기…']],
+        faceOffer(item.code, 'zoneFlip'),
+      ),
     });
+  }
+
+  /* 12-20 12:09 망령 「열쇠 같은 카드 앞면 뒷면 뒤집을 수 있어?」: 다른 면이 제 번호를 가진 카드는 「다른 면으로 뒤집기」, 그림만 있는 뒷면은 「뒷면 크게 보기」. */
+  function faceOffer(code, action) {
+    const to = rules().otherFace(code);
+    if (to) {
+      return [[action, '다른 면 「' + cardOf(to).name + '」(으)로 뒤집기']];
+    }
+    return MKH.locmap.hasBack(code) ? [['zoomBack', '뒷면 크게 보기', { id: code }]] : [];
   }
 
   /* 12-10 00:35 망령 「응 계속 해」(대상 고르기): 카드 단추가 대상을 골라야 하면(「적 피해 1」 · 「치유 …」) 후보를 묻는다 — 하나뿐이어도 누구에게인지 보여 주고 고르게 한다. */
@@ -4155,6 +4171,9 @@ MKH.table = (function () {
     cardAttachedOpen: (data) => openAttachedCard(data.id),
     cardAttachedDiscard: () => change((next) => rules().detachCard(next, ui.focus.host, ui.focus.attached, false)),
     attachedToHand: () => change((next) => rules().detachCard(next, ui.focus.host, ui.focus.attached, true)),
+    cardAttachedFlip: () => change((next) => rules().flipCardAttached(next, ui.focus.host, ui.focus.attached)),
+    attachedFlip: () => change((next) => rules().flipPlaceAttached(next, ui.focus.uid, ui.focus.attached)),
+    zoneFlip: () => changeSeat((seat, next) => rules().flipZoneItem(next, seat, ui.focus.zone, ui.focus.uid)),
     cardAttachedExhaust: () => change((next) => rules().exhaustAttached(next, ui.focus.host, ui.focus.attached)),
     handAct: (data) => pressHandAct(Number(data.by), Number(data.id || 0)),
     handActTarget: (data) => runHandAct(ui.pendingAct, data.id),
