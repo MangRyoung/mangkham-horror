@@ -605,7 +605,10 @@
     const shown = code || (table[deckName] ? table[deckName].codes[table[deckName].at] : '');
     const fixed = MKH.auto.doomFixed(shown);
     const base = fixed || (MKH.data.card(shown) || {}).doom || 0;
-    return base > 0 ? base + MKH.auto.perInvestigator(shown, 'doomPer', Math.max(1, table.order.length)) : 0;
+    /* 12-20 손으로 건 한도 보정(주요사건 창 — 「이 주요사건의 파멸 한도 +1」 같은 효과). 지금 장에만, 넘기면 지운다. */
+    const deck = table[deckName];
+    const by = deck && deck.codes && shown === deck.codes[deck.at] ? deck.limitBy || 0 : 0;
+    return base > 0 ? Math.max(1, base + MKH.auto.perInvestigator(shown, 'doomPer', Math.max(1, table.order.length)) + by) : 0;
   }
 
   /* 파멸이 주요사건의 한도에 닿았나(한도가 적히지 않은 주요사건은 아니다). */

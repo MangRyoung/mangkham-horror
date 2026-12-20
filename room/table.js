@@ -830,7 +830,8 @@ MKH.table = (function () {
             ['조사자들이 가진 단서', held],
           ],
       body: agenda
-        ? view().counter('agendaDoom', rules().totalDoom(current, deckName), '파멸', rules().doomLimit(current, '', deckName), deckName, 'doom')
+        ? view().counter('agendaDoom', rules().totalDoom(current, deckName), '파멸', rules().doomLimit(current, '', deckName), deckName, 'doom') +
+          view().counter('agendaLimitBy', deck.limitBy || 0, '한도 보정 (손으로 — 넘기면 0)', 0, deckName)
         : view().counter('actClues', deck.clues || 0, '낸 단서', rules().actNeed(current), '', 'clue'),
       note: '카드 글이 한국어 자료에 없으면 그림에서 읽어 주세요(그림을 누르면 더 크게). 팀 번역을 적어 두면 여기에 떠요.',
       primary: (agenda ? [] : [['payOpen', '단서 지불', { primary: true }]]).concat(threadButtons(deckName, code), [
@@ -1126,6 +1127,7 @@ MKH.table = (function () {
           ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
           ['placeShift', '다른 칸으로 옮기기'],
           ['placeRemove', '판에서 치우기'],
+          ['placeMoveCard', '장소 카드 옮기기… (승점 더미 · 게임에서 빼기 · 시나리오 더미 …)'],
         ])
         .concat(rules().barrierSides(table(), place).length ? [['placeBarrierOpen', '이어진 길에 방벽 놓기…']] : [])
         .concat(
@@ -1168,6 +1170,30 @@ MKH.table = (function () {
     );
   }
 
+  /* 12-20 16:05 손 조작 빈 곳: 카드 효과로 적의 수치가 바뀌는 것(「이번 라운드 전투 +1」 · 「체력 +2」)을 손으로 — enemy.mods 를 state.js enemyBonus 가 더한다.
+     체력을 손으로 올리지 못하면 판정 피해가 인쇄 체력에 닿자마자 저절로 쓰러뜨렸다. */
+  const ENEMY_MODS = [
+    ['fight', '전투 보정'],
+    ['evade', '회피 보정'],
+    ['health', '체력 보정'],
+    ['damage', '공격 피해 보정'],
+    ['horror', '공격 공포 보정'],
+  ];
+
+  function hasEnemyMods(enemy) {
+    return Object.values(enemy.mods || {}).some(Boolean);
+  }
+
+  function enemyModCounters(enemy) {
+    if (ui.enemyMods !== enemy.uid && !hasEnemyMods(enemy)) {
+      return '';
+    }
+    return (
+      `<div class="bar"><small>손으로 건 보정 — 효과가 끝나면 0 으로</small></div>` +
+      ENEMY_MODS.map(([key, label]) => view().counter('enemyMod', (enemy.mods || {})[key] || 0, label, 0, key)).join('')
+    );
+  }
+
   /* 12-19 외부 신들의 전쟁: 적의 세력(구문 「세력: 파랑」). */
   function factionChip(code) {
     const name = MKH.auto.faction(code);
@@ -1199,6 +1225,7 @@ MKH.table = (function () {
         view().counter('enemyDoom', enemy.doom || 0, '파멸', 0, '', 'doom') +
         (enemy.res || cardButtonsUse(enemy.code, 'res') ? view().counter('enemyRes', enemy.res || 0, '자원', 0, '', 'resource') : '') +
         mutationCounter(enemy) +
+        enemyModCounters(enemy) +
         `<div class="statechips">${enemyChips(current, enemy)}</div>`,
       primary: [
         ['enemyFight', '전투 판정', { primary: !dead }],
@@ -1214,6 +1241,7 @@ MKH.table = (function () {
         ['enemyDiscard', '조우 버린 더미로'],
         ['enemyMoveAny', '옮기기… (따로 두기 · 승점 · 조우 덱 · 위협 영역 …)'],
       ]
+        .concat(ui.enemyMods === uid || hasEnemyMods(enemy) ? [] : [['enemyModsOpen', '수치 보정 (손으로 — 전투 · 회피 · 체력 · 공격)']])
         .concat(enemyKeyButtons(current, enemy))
         /* 12-20 붙은 카드도 적 창에서 한 장씩 열기(떼기 · 버리기 · 소진) — 판의 「붙음 n」 딱지와 같은 창. */
         .concat(
@@ -1389,6 +1417,7 @@ MKH.table = (function () {
           ['handDiscard', '버리기'],
           ['handToDeck', '덱 위로', { id: 'top' }],
           ['handToDeck', '덱 밑으로', { id: 'bottom' }],
+          ['handMove', '옮기기… (남의 손 · 위협 영역 · 조우 덱 · 게임에서 빼기 …)'],
         ],
         hollowOffer(current, 'handHollow'),
       ),
@@ -1782,6 +1811,7 @@ MKH.table = (function () {
         : [
             ['zoneReturn', '손으로 되돌리기'],
             ['zoneDiscard', '버리기'],
+            ['zoneMove', '옮기기… (다른 조사자에게 그대로 · 조우 덱 · 승점 더미 …)'],
           ].concat(hollowOffer(table(), 'zoneHollow'))
       ).concat(
         canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : [],
@@ -2243,6 +2273,9 @@ MKH.table = (function () {
     ['pileShuffle', '시나리오 더미에 섞기', 'pile'],
   ];
 
+  /* 꺼낸 곳과 같은 일이라 고를 까닭이 없는 갈 곳(판의 적 → 출현 · 판의 장소 → 판에 장소로는 「다른 칸으로 옮기기」). */
+  const MOVE_SKIP = { enemy: ['spawn'], place: ['board'] };
+
   function openMove(src) {
     const code = src.code;
     const type = cardOf(code).type_code;
@@ -2250,7 +2283,7 @@ MKH.table = (function () {
     choose(
       '「' + cardOf(code).name + '」을(를) 어디로 옮길까요?',
       'moveTo',
-      MOVE_DESTS.filter(([dest, , , only]) => (!only || only === type) && !(src.from === 'enemy' && dest === 'spawn')).map(([dest, label]) => [
+      MOVE_DESTS.filter(([dest, , , only]) => (!only || only === type) && !(MOVE_SKIP[src.from] || []).includes(dest)).map(([dest, label]) => [
         dest,
         label,
       ]),
@@ -3568,6 +3601,28 @@ MKH.table = (function () {
     },
     victoryOpen: () => openPile('승점 더미', table().victory, [['victoryMove', '옮기기…']]),
     asideMove: (data) => openMove({ from: 'aside', index: Number(data.id), code: table().aside[Number(data.id)] }),
+    /* 12-20 16:05 손 조작 빈 곳: 조사자의 손 · 버린 더미 · 덱 · 영역의 카드와 판의 장소도 「옮기기…」(state.js MOVE_FROM). */
+    handMove: () => {
+      const seat = shownSeat(table());
+      openMove({ from: 'seatHand', seat: seat.id, index: ui.focus.index, code: seat.hand[ui.focus.index] });
+    },
+    discardMove: (data) => {
+      const seat = shownSeat(table());
+      openMove({ from: 'seatDiscard', seat: seat.id, index: Number(data.id), code: seat.discard[Number(data.id)] });
+    },
+    deckMove: (data) => {
+      const seat = shownSeat(table());
+      openMove({ from: 'seatDeck', seat: seat.id, index: Number(data.id), code: seat.deck[Number(data.id)] });
+    },
+    zoneMove: () => {
+      const seat = shownSeat(table());
+      const item = rules().zoneItem(seat, ui.focus.zone, ui.focus.uid);
+      openMove({ from: 'zone', seat: seat.id, zone: ui.focus.zone, uid: item.uid, code: item.code });
+    },
+    placeMoveCard: () => {
+      const place = focusPlace(table());
+      openMove({ from: 'place', uid: place.uid, code: place.code });
+    },
     victoryMove: (data) => openMove({ from: 'victory', index: Number(data.id), code: table().victory[Number(data.id)] }),
     collectionMove: (data) => openMove({ from: 'collection', code: ui.collection[Number(data.id)] }),
     collectionOpen: () => openCollection(''),
@@ -3950,6 +4005,7 @@ MKH.table = (function () {
     placeFlood: (data) => change((next) => rules().setFlood(focusPlace(next), (focusPlace(next).flood || 0) + Number(data.by))),
     placeCivilians: (data) => change((next) => rules().setCivilians(focusPlace(next), Number(data.by))),
     placeMark: (data) => change((next) => (focusPlace(next).marks = step(focusPlace(next).marks || 0, data.by))),
+    agendaLimitBy: (data) => change((next) => (next[data.id].limitBy = step(next[data.id].limitBy || 0, data.by, -9))),
     threadRes: (data) => change((next) => (next[data.id].res = step(next[data.id].res || 0, data.by))),
     placeExpose: () => change((next) => rules().exposeMini(next, ui.focus.uid, actor(next))),
     placeDoom: (data) => change((next) => doomChange(next, focusPlace(next), data.by)),
@@ -4099,6 +4155,15 @@ MKH.table = (function () {
     boardZoomFit: zoomFit,
     enemyAttackOpen: () => openEnemyAttack(),
     enemyAttack: (data) => change((next) => enemyAttackSays(next, data.id)),
+    enemyModsOpen: () => {
+      ui.enemyMods = ui.focus.uid;
+      openEnemy(ui.focus.uid);
+    },
+    enemyMod: (data) =>
+      change((next) => {
+        const enemy = focusEnemy(next);
+        enemy.mods = Object.assign({}, enemy.mods, { [data.id]: step((enemy.mods || {})[data.id] || 0, data.by, -9) });
+      }),
     enemyExhaust: () => change((next) => (focusEnemy(next).exhausted = !focusEnemy(next).exhausted)),
     enemyEngageOpen: () =>
       openTargets('enemyEngage', focusEnemy(table()).code, whoTargets(rules().seatList(table()), [['', '교전 해제']]), {
@@ -4392,7 +4457,10 @@ MKH.table = (function () {
       openPile(
         seat.name + '의 덱 — ' + (whole ? '전체' : '맨 위 ' + count + '장'),
         seat.deck.slice(0, count),
-        [['deckTake', '손으로']],
+        [
+          ['deckTake', '손으로'],
+          ['deckMove', '옮기기…'],
+        ],
         '위에서부터 차례예요.' +
           (whole ? ' 다 보고 나면 덱을 섞어 주세요.' : ' 고르고 남은 카드는 그 자리에 그대로 있어요 — 섞으라는 효과면 덱 메뉴의 「덱 섞기」.'),
       );
@@ -4419,6 +4487,7 @@ MKH.table = (function () {
           ['discardTake', '손으로'],
           ['discardToDeck', '덱 위로'],
           ['discardToBottom', '덱 밑으로'],
+          ['discardMove', '옮기기…'],
         ],
         foot: seat.discard.length ? '<button data-do="discardShuffleIn">모두 덱에 넣고 섞기</button>' : '',
       });
@@ -4456,6 +4525,8 @@ MKH.table = (function () {
     'attachedRes',
     'enemyDoom',
     'enemyMutation',
+    'enemyMod',
+    'agendaLimitBy',
     'enemyExhaust',
     'cardToken',
     'cardExhaust',

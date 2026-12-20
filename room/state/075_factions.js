@@ -73,6 +73,7 @@
       deck.at += 1;
       deck.doom = excess;
       deck.res = 0;
+      delete deck.limitBy;
       log(table, track.name + ' 주요사건이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요(남은 파멸 ' + excess + ' 옮김).');
       enterBack(table, code);
       flipEffects(table, code);

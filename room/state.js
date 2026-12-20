@@ -5092,7 +5092,10 @@ MKH.tablestate = (function () {
     const shown = code || (table[deckName] ? table[deckName].codes[table[deckName].at] : '');
     const fixed = MKH.auto.doomFixed(shown);
     const base = fixed || (MKH.data.card(shown) || {}).doom || 0;
-    return base > 0 ? base + MKH.auto.perInvestigator(shown, 'doomPer', Math.max(1, table.order.length)) : 0;
+    /* 12-20 손으로 건 한도 보정(주요사건 창 — 「이 주요사건의 파멸 한도 +1」 같은 효과). 지금 장에만, 넘기면 지운다. */
+    const deck = table[deckName];
+    const by = deck && deck.codes && shown === deck.codes[deck.at] ? deck.limitBy || 0 : 0;
+    return base > 0 ? Math.max(1, base + MKH.auto.perInvestigator(shown, 'doomPer', Math.max(1, table.order.length)) + by) : 0;
   }
 
   /* 파멸이 주요사건의 한도에 닿았나(한도가 적히지 않은 주요사건은 아니다). */
@@ -6427,13 +6430,18 @@ MKH.tablestate = (function () {
   }
 
   function removePlace(table, place) {
+    table.aside.push(liftPlace(table, place).code);
+    log(table, '장소 「' + nameOf(place.code) + '」을(를) 판에서 치웠어요.');
+  }
+
+  /* 판에서 장소를 들어낸다 — 거기 있던 조사자 · 적은 자리 없음(판 위 띠 「시작 장소」로 다시 세운다). */
+  function liftPlace(table, place) {
     table.places = table.places.filter((item) => item !== place);
-    table.aside.push(place.code);
     seatList(table)
       .filter((seat) => seat.at === place.uid)
       .forEach((seat) => (seat.at = ''));
     table.enemies.filter((enemy) => enemy.at === place.uid).forEach((enemy) => (enemy.at = ''));
-    log(table, '장소 「' + nameOf(place.code) + '」을(를) 판에서 치웠어요.');
+    return place;
   }
 
   /* 조사자를 옮긴다. 교전 중인 적이 따라오고, 공개 전 장소면 공개한다. asAction 이면 행동 1(처음 자리 잡기는 행동이 아니다). */
@@ -6549,6 +6557,8 @@ MKH.tablestate = (function () {
       (place.attach || []).forEach((item) => add(item.code || item, place.uid));
     });
     seatList(table).forEach((seat) => (seat.threat || []).forEach((item) => add(item.code || item, '')));
+    /* 12-20 손으로 건 보정(적 창 「수치 보정」). */
+    Object.keys(sum).forEach((key) => (sum[key] += (enemy.mods || {})[key] || 0));
     return sum;
   }
 
@@ -6702,6 +6712,7 @@ MKH.tablestate = (function () {
       deck.at += 1;
       deck.doom = excess;
       deck.res = 0;
+      delete deck.limitBy;
       log(table, track.name + ' 주요사건이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요(남은 파멸 ' + excess + ' 옮김).');
       enterBack(table, code);
       flipEffects(table, code);
@@ -10716,7 +10727,63 @@ MKH.tablestate = (function () {
       table.enemies = table.enemies.filter((item) => item !== enemy);
       return enemy.code;
     },
+    /* 12-20 16:05 망령 「일단 계속 해」(손 조작 빈 곳): 조사자의 손 · 버린 더미 · 덱 · 플레이/위협 영역의 카드와 판의 장소도 어디로든 —
+       남에게 넘기기 · 조우 덱에 섞기 · 승점 더미 · 게임에서 빼기 · 시나리오 더미. */
+    seatHand: (table, src) => table.seats[src.seat].hand.splice(src.index, 1)[0],
+    seatDiscard: (table, src) => table.seats[src.seat].discard.splice(src.index, 1)[0],
+    seatDeck: (table, src) => table.seats[src.seat].deck.splice(src.index, 1)[0],
+    zone: (table, src) => {
+      const item = liftZoneItem(table, table.seats[src.seat], src.zone, src.uid);
+      if (item) {
+        table.bag.push(...(item.sealed || []));
+        shedAttached(table, item);
+      }
+      return item ? item.code : '';
+    },
+    place: (table, src) => {
+      const place = placeOf(table, src.uid);
+      return place ? liftPlace(table, place).code : '';
+    },
   };
+
+  /* 영역에서 카드 하나를 들어낸다(영구 카드는 떠나지 않는다 — 알리고 null). */
+  function liftZoneItem(table, seat, zone, uid) {
+    const item = zoneItem(seat, zone, uid);
+    if (!item) {
+      return null;
+    }
+    if (isPermanent(item.code)) {
+      refusePermanent(table, item.code);
+      return null;
+    }
+    seat[zone] = seat[zone].filter((one) => one !== item);
+    return item;
+  }
+
+  /* 플레이 · 위협 영역의 카드를 다른 조사자의 영역으로 그대로(토큰 · 피해 · 봉인 · 붙은 카드 · 소진 그대로 — 「협동」 · 넘겨주기). */
+  function passZoneItem(table, src, dest, seatId) {
+    const from = table.seats[src.seat];
+    const item = liftZoneItem(table, from, src.zone, src.uid);
+    if (!item) {
+      return;
+    }
+    const to = table.seats[seatId];
+    to[dest].push(item);
+    moveLog(
+      table,
+      from.name +
+        '의 ' +
+        ZONE_WORDS[src.zone] +
+        '에서 「' +
+        nameOf(item.code) +
+        '」을(를) ' +
+        to.name +
+        '의 ' +
+        ZONE_WORDS[dest] +
+        '(으)로 옮겼어요.',
+      item.code,
+    );
+  }
 
   const MOVE_FROM_WORDS = {
     aside: '따로 둔 카드',
@@ -10727,6 +10794,11 @@ MKH.tablestate = (function () {
     collection: '보유 카드',
     hollow: '공허',
     enemy: '판',
+    seatHand: (table, src) => table.seats[src.seat].name + '의 손',
+    seatDiscard: (table, src) => table.seats[src.seat].name + '의 버린 더미',
+    seatDeck: (table, src) => table.seats[src.seat].name + '의 덱',
+    zone: (table, src) => table.seats[src.seat].name + '의 ' + ZONE_WORDS[src.zone],
+    place: '판(장소)',
   };
 
   const MOVE_TO = {
@@ -10796,12 +10868,19 @@ MKH.tablestate = (function () {
   };
 
   function moveCard(table, src, dest, arg) {
+    if (src.from === 'zone' && ZONE_WORDS[dest]) {
+      passZoneItem(table, src, dest, arg);
+      return;
+    }
+    /* 들어내기 전에 이름을 적어 둔다(손 · 덱의 자리가 바뀐다). */
+    const word = MOVE_FROM_WORDS[src.from];
+    const from = typeof word === 'function' ? word(table, src) : word;
     const code = MOVE_FROM[src.from](table, src);
     if (!code) {
       return;
     }
     const where = MOVE_TO[dest](table, code, arg);
-    moveLog(table, MOVE_FROM_WORDS[src.from] + '에서 「' + nameOf(code) + '」을(를) ' + where + '(으)로 옮겼어요.', code);
+    moveLog(table, from + '에서 「' + nameOf(code) + '」을(를) ' + where + '(으)로 옮겼어요.', code);
   }
 
   /* 주요사건 · 주요목적을 그 장으로 바로(「agenda 2a 로 곧바로 넘긴다(1b 는 처리하지 않는다)」 · 잘못 넘긴 것 고치기) — 뒷면 일은 하지 않는다. */
@@ -10811,6 +10890,7 @@ MKH.tablestate = (function () {
     deck.at = Math.max(0, Math.min(deck.codes.length - 1, at));
     deck.clues = 0;
     deck.res = 0;
+    delete deck.limitBy;
     if (isAgendaDeck(deckName)) {
       deck.doom = 0;
     }
@@ -10946,6 +11026,7 @@ MKH.tablestate = (function () {
       }
       deck.clues = 0;
       deck.res = 0;
+      delete deck.limitBy;
       log(table, threadWord(deckName) + '이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요.');
       markFlipShow(table, deck.codes[deck.at - 1], deckName);
       enterBack(table, deck.codes[deck.at - 1]);

@@ -963,13 +963,18 @@
   }
 
   function removePlace(table, place) {
+    table.aside.push(liftPlace(table, place).code);
+    log(table, '장소 「' + nameOf(place.code) + '」을(를) 판에서 치웠어요.');
+  }
+
+  /* 판에서 장소를 들어낸다 — 거기 있던 조사자 · 적은 자리 없음(판 위 띠 「시작 장소」로 다시 세운다). */
+  function liftPlace(table, place) {
     table.places = table.places.filter((item) => item !== place);
-    table.aside.push(place.code);
     seatList(table)
       .filter((seat) => seat.at === place.uid)
       .forEach((seat) => (seat.at = ''));
     table.enemies.filter((enemy) => enemy.at === place.uid).forEach((enemy) => (enemy.at = ''));
-    log(table, '장소 「' + nameOf(place.code) + '」을(를) 판에서 치웠어요.');
+    return place;
   }
 
   /* 조사자를 옮긴다. 교전 중인 적이 따라오고, 공개 전 장소면 공개한다. asAction 이면 행동 1(처음 자리 잡기는 행동이 아니다). */
@@ -1085,6 +1090,8 @@
       (place.attach || []).forEach((item) => add(item.code || item, place.uid));
     });
     seatList(table).forEach((seat) => (seat.threat || []).forEach((item) => add(item.code || item, '')));
+    /* 12-20 손으로 건 보정(적 창 「수치 보정」). */
+    Object.keys(sum).forEach((key) => (sum[key] += (enemy.mods || {})[key] || 0));
     return sum;
   }
 
