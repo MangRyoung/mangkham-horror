@@ -678,15 +678,19 @@
       if (spent) {
         spendTokenExtra(table, spent);
       }
-      enemy.damage += amount;
-      noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + amount + '.');
+      const dealt = cappedDamage(table, enemy, amount, true);
+      enemy.damage += dealt;
+      noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + dealt + '.');
       defeatIfDead(table, enemy);
       test.defeated = !table.enemies.includes(enemy);
     } else if (outcome === 'evade' && enemy) {
       enemy.exhausted = true;
       enemy.engaged = '';
       noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」을(를) 회피했어요(소진 · 교전 해제).');
+      /* 12-20 「n 이상(이하) 차로 회피하면」(할리 호수의 피조물 · 할런 언스톤 · 네이선 윅): 회피당하면 강제 동안 판정 차이를 적어 둔다. */
+      table.lastMargin = testMargin(table, testResult(table));
       evadedForced(table, seat, enemy);
+      delete table.lastMargin;
     } else if (outcome === 'strikeBack' && enemy) {
       log(table, '「' + nameOf(enemy.code) + '」의 ' + strikeBack(table) + '!');
       enemyHits(table, enemy, seat);
@@ -834,7 +838,12 @@
     if (autoOn(table)) {
       runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '공격할 때');
     }
-    const strike = enemyStrike(table, enemy);
+    const strike = Object.assign({}, enemyStrike(table, enemy));
+    /* 12-20 「이 공격 피해 +n」(공격할 때의 강제가 적어 둔 것) — 이 공격 한 번만. */
+    const extra = table.attackExtra || {};
+    delete table.attackExtra;
+    strike.damage += extra.damage || 0;
+    strike.horror += extra.horror || 0;
     if (autoOn(table) && MKH.auto.strikeOne(enemy.code)) {
       strikeOneAsk(table, enemy, seat, strike);
       return;
@@ -1418,6 +1427,7 @@
     hollowByHand,
     hollowFromSeat,
     otherFace,
+    runForced,
     flipZoneItem,
     flipPlaceAttached,
     flipCardAttached,

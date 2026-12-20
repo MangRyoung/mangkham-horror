@@ -52,6 +52,8 @@
     '판정 차이 이하': (table, item, seat, most) => marginNow(table) !== null && marginNow(table) >= 0 && marginNow(table) <= Number(most),
     '실패 차이 이상': (table, item, seat, least) => marginNow(table) !== null && marginNow(table) < 0 && -marginNow(table) >= Number(least),
     '내 열쇠 없음': (table, item, seat) => Boolean(seat) && !(seat.keys || []).length,
+    '내 열쇠 있음': (table, item, seat) => Boolean(seat) && (seat.keys || []).length > 0,
+    '적 단계': (table) => table.phase === ENEMY_PHASE,
     '내 장소 범람': (table, item, seat) => Boolean(seat) && ((placeOf(table, seat.at) || {}).flood || 0) > 0,
   });
 
@@ -663,7 +665,8 @@
       log(table, '알림 — 「' + nameOf(item.code) + '」: 「' + effect.text + '」은(는) 손으로 해 주세요.');
       return;
     }
-    const place = item.place ? placeOf(table, item.place) : placeOf(table, (seat || {}).at);
+    /* 12-20 「남은 것도 계속」: 적의 강제(어미 심해인 「이 장소에 출현」)면 그 적의 장소. */
+    const place = hereOf(table, item) || placeOf(table, (seat || {}).at);
     const step = place ? hereStep(effect.step, place.code) : effect.step;
     if (stepApplies(table, step)) {
       SETUP_STEPS[step.op](table, step);
@@ -1050,4 +1053,52 @@
     if (autoOn(table) && seat && table.enemies.includes(enemy)) {
       runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '회피당하면');
     }
+  }
+
+  /* 12-20 망령 「남은 것도 계속」(적 강제): 「이 공격은 피해 · 공포 +n」 — 「강제 공격할 때」가 적어 두면 enemyHits 가 이 공격에 더하고 지운다. */
+  function effectAttackExtra(table, seat, item, effect) {
+    const extra = (table.attackExtra = table.attackExtra || {});
+    extra[effect.take] = (extra[effect.take] || 0) + effect.count;
+    autoLog(table, '「' + nameOf(item.code) + '」 — 이 공격은 ' + (effect.take === 'damage' ? '피해' : '공포') + ' +' + effect.count + '.');
+  }
+
+  /* 「무리 +n 특성|이름 X」: 판의 무리 적(밑에 무리 카드를 둔 숙주) 가운데 그 특성 · 그 카드마다 무리 카드를 더한다(고대의 주그 · 렝 거미). */
+  function effectSwarmMore(table, seat, item, effect) {
+    const hosts = table.enemies.filter(
+      (enemy) => Array.isArray(enemy.swarm) && (effect.byName ? enemy.code === effect.who : hasTraitCode(enemy.code, effect.who.replace(/_/g, ' '))),
+    );
+    hosts.forEach((enemy) => addSwarmCards(table, enemy, effect.count));
+    if (!hosts.length) {
+      autoLog(table, '「' + nameOf(item.code) + '」 — 무리 카드를 더할 적이 판에 없어요. 그때의 일은 카드 글대로 해 주세요.');
+    }
+  }
+
+  /* 「이 적 파멸 장소로」: 쓰러진 이 적에 있던 파멸(defeatEnemy 가 item.doom 으로 넘긴다)을 그 장소에. */
+  function effectDoomToPlace(table, seat, item) {
+    const place = hereOf(table, item);
+    const doom = item.doom || 0;
+    if (place && doom) {
+      place.doom = (place.doom || 0) + doom;
+      autoLog(table, '「' + nameOf(item.code) + '」 — 파멸 ' + doom + '개를 「' + nameOf(place.code) + '」에 옮겼어요.');
+    }
+  }
+
+  /* 「특성 적 모두 피해 -n X( 이 적 빼고)」: 판의 그 특성 적을 모두 치유. */
+  function effectHealTrait(table, seat, item, effect) {
+    table.enemies
+      .filter((enemy) => enemy.damage && hasTraitCode(enemy.code, effect.trait.replace(/_/g, ' ')) && !(effect.notSelf && enemy.uid === item.uid))
+      .forEach((enemy) => {
+        enemy.damage = Math.max(0, enemy.damage - effect.count);
+        autoLog(table, '「' + nameOf(enemy.code) + '」 — 피해 ' + effect.count + ' 치유(남은 피해 ' + enemy.damage + ').');
+      });
+  }
+
+  /* 카드 줄 「받는 피해 최대 n( 공격만)」(털갈이하는 혼종 조류 · 혼종 말 · 혼종 가재 낮): 한 번에 받는 피해를 줄인다. attack = 판정 공격인지. */
+  function cappedDamage(table, enemy, amount, attack) {
+    const cap = autoOn(table) && MKH.auto.damageCap(enemy.code);
+    if (!cap || (cap.attackOnly && !attack) || amount <= cap.most) {
+      return amount;
+    }
+    autoLog(table, '「' + nameOf(enemy.code) + '」 — 받는 피해 ' + amount + ' → ' + cap.most + '(카드 효과).');
+    return cap.most;
   }

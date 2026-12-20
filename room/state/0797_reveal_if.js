@@ -15,6 +15,7 @@
     noSanity: (table, seat) => seat.horror >= seatStat(seat, 'sanity'),
     lowEither: (table, seat, cond) => seatStat(seat, 'health') - seat.damage <= cond.count || seatStat(seat, 'sanity') - seat.horror <= cond.count,
     hand: (table, seat) => seat.hand.length > 0,
+    resources: (table, seat) => seat.resources > 0,
     doomInPlay: (table) => totalDoom(table) > 0,
     floodSeats: (table) => standingSeats(table).some((one) => ((placeOf(table, one.at) || {}).flood || 0) > 0),
     riding: (table, seat) => Boolean(vehicleOf(table, seat)),

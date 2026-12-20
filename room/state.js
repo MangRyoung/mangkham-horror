@@ -3021,8 +3021,9 @@ MKH.tablestate = (function () {
     if (enemy && enemyImmune(table, enemy)) {
       log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요.');
     } else if (enemy) {
-      enemy.damage += effect.count;
-      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + effect.count + '.');
+      const dealt = cappedDamage(table, enemy, effect.count, false);
+      enemy.damage += dealt;
+      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + dealt + '.');
       defeatIfDead(table, enemy);
     }
   }
@@ -4170,6 +4171,10 @@ MKH.tablestate = (function () {
     handKeep: effectHandKeep,
     horrorOverHand: effectHorrorOverHand,
     tokenPeek: effectTokenPeek,
+    attackExtra: effectAttackExtra,
+    swarmMore: effectSwarmMore,
+    doomToPlace: effectDoomToPlace,
+    healTrait: effectHealTrait,
     actionOrHorror: effectActionOrHorror,
     topEnemyDraw: effectTopEnemyDraw,
     hauntDo: effectHauntDo,
@@ -6585,7 +6590,7 @@ MKH.tablestate = (function () {
     const killer = table.seats[(table.test && table.test.seat) || enemy.engaged || table.active];
     if (killer && autoOn(table)) {
       /* 12-20: 판을 떠난 뒤라 「이 카드 장소」는 쓰러진 자리(place)로 센다(염소 새끼 「이 장소의 조사자마다 공포 1」). */
-      runForced(table, killer, { code: enemy.code, uid: enemy.uid, place: enemy.at }, '쓰러뜨리면');
+      runForced(table, killer, { code: enemy.code, uid: enemy.uid, place: enemy.at, doom: enemy.doom || 0 }, '쓰러뜨리면');
     }
     alarmOnDefeat(table, enemy);
     if (enemy.body) {
@@ -7987,6 +7992,7 @@ MKH.tablestate = (function () {
     noSanity: (table, seat) => seat.horror >= seatStat(seat, 'sanity'),
     lowEither: (table, seat, cond) => seatStat(seat, 'health') - seat.damage <= cond.count || seatStat(seat, 'sanity') - seat.horror <= cond.count,
     hand: (table, seat) => seat.hand.length > 0,
+    resources: (table, seat) => seat.resources > 0,
     doomInPlay: (table) => totalDoom(table) > 0,
     floodSeats: (table) => standingSeats(table).some((one) => ((placeOf(table, one.at) || {}).flood || 0) > 0),
     riding: (table, seat) => Boolean(vehicleOf(table, seat)),
@@ -9233,6 +9239,8 @@ MKH.tablestate = (function () {
     '판정 차이 이하': (table, item, seat, most) => marginNow(table) !== null && marginNow(table) >= 0 && marginNow(table) <= Number(most),
     '실패 차이 이상': (table, item, seat, least) => marginNow(table) !== null && marginNow(table) < 0 && -marginNow(table) >= Number(least),
     '내 열쇠 없음': (table, item, seat) => Boolean(seat) && !(seat.keys || []).length,
+    '내 열쇠 있음': (table, item, seat) => Boolean(seat) && (seat.keys || []).length > 0,
+    '적 단계': (table) => table.phase === ENEMY_PHASE,
     '내 장소 범람': (table, item, seat) => Boolean(seat) && ((placeOf(table, seat.at) || {}).flood || 0) > 0,
   });
 
@@ -9844,7 +9852,8 @@ MKH.tablestate = (function () {
       log(table, '알림 — 「' + nameOf(item.code) + '」: 「' + effect.text + '」은(는) 손으로 해 주세요.');
       return;
     }
-    const place = item.place ? placeOf(table, item.place) : placeOf(table, (seat || {}).at);
+    /* 12-20 「남은 것도 계속」: 적의 강제(어미 심해인 「이 장소에 출현」)면 그 적의 장소. */
+    const place = hereOf(table, item) || placeOf(table, (seat || {}).at);
     const step = place ? hereStep(effect.step, place.code) : effect.step;
     if (stepApplies(table, step)) {
       SETUP_STEPS[step.op](table, step);
@@ -10231,6 +10240,54 @@ MKH.tablestate = (function () {
     if (autoOn(table) && seat && table.enemies.includes(enemy)) {
       runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '회피당하면');
     }
+  }
+
+  /* 12-20 망령 「남은 것도 계속」(적 강제): 「이 공격은 피해 · 공포 +n」 — 「강제 공격할 때」가 적어 두면 enemyHits 가 이 공격에 더하고 지운다. */
+  function effectAttackExtra(table, seat, item, effect) {
+    const extra = (table.attackExtra = table.attackExtra || {});
+    extra[effect.take] = (extra[effect.take] || 0) + effect.count;
+    autoLog(table, '「' + nameOf(item.code) + '」 — 이 공격은 ' + (effect.take === 'damage' ? '피해' : '공포') + ' +' + effect.count + '.');
+  }
+
+  /* 「무리 +n 특성|이름 X」: 판의 무리 적(밑에 무리 카드를 둔 숙주) 가운데 그 특성 · 그 카드마다 무리 카드를 더한다(고대의 주그 · 렝 거미). */
+  function effectSwarmMore(table, seat, item, effect) {
+    const hosts = table.enemies.filter(
+      (enemy) => Array.isArray(enemy.swarm) && (effect.byName ? enemy.code === effect.who : hasTraitCode(enemy.code, effect.who.replace(/_/g, ' '))),
+    );
+    hosts.forEach((enemy) => addSwarmCards(table, enemy, effect.count));
+    if (!hosts.length) {
+      autoLog(table, '「' + nameOf(item.code) + '」 — 무리 카드를 더할 적이 판에 없어요. 그때의 일은 카드 글대로 해 주세요.');
+    }
+  }
+
+  /* 「이 적 파멸 장소로」: 쓰러진 이 적에 있던 파멸(defeatEnemy 가 item.doom 으로 넘긴다)을 그 장소에. */
+  function effectDoomToPlace(table, seat, item) {
+    const place = hereOf(table, item);
+    const doom = item.doom || 0;
+    if (place && doom) {
+      place.doom = (place.doom || 0) + doom;
+      autoLog(table, '「' + nameOf(item.code) + '」 — 파멸 ' + doom + '개를 「' + nameOf(place.code) + '」에 옮겼어요.');
+    }
+  }
+
+  /* 「특성 적 모두 피해 -n X( 이 적 빼고)」: 판의 그 특성 적을 모두 치유. */
+  function effectHealTrait(table, seat, item, effect) {
+    table.enemies
+      .filter((enemy) => enemy.damage && hasTraitCode(enemy.code, effect.trait.replace(/_/g, ' ')) && !(effect.notSelf && enemy.uid === item.uid))
+      .forEach((enemy) => {
+        enemy.damage = Math.max(0, enemy.damage - effect.count);
+        autoLog(table, '「' + nameOf(enemy.code) + '」 — 피해 ' + effect.count + ' 치유(남은 피해 ' + enemy.damage + ').');
+      });
+  }
+
+  /* 카드 줄 「받는 피해 최대 n( 공격만)」(털갈이하는 혼종 조류 · 혼종 말 · 혼종 가재 낮): 한 번에 받는 피해를 줄인다. attack = 판정 공격인지. */
+  function cappedDamage(table, enemy, amount, attack) {
+    const cap = autoOn(table) && MKH.auto.damageCap(enemy.code);
+    if (!cap || (cap.attackOnly && !attack) || amount <= cap.most) {
+      return amount;
+    }
+    autoLog(table, '「' + nameOf(enemy.code) + '」 — 받는 피해 ' + amount + ' → ' + cap.most + '(카드 효과).');
+    return cap.most;
   }
   /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
   /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.
@@ -11772,15 +11829,19 @@ MKH.tablestate = (function () {
       if (spent) {
         spendTokenExtra(table, spent);
       }
-      enemy.damage += amount;
-      noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + amount + '.');
+      const dealt = cappedDamage(table, enemy, amount, true);
+      enemy.damage += dealt;
+      noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + dealt + '.');
       defeatIfDead(table, enemy);
       test.defeated = !table.enemies.includes(enemy);
     } else if (outcome === 'evade' && enemy) {
       enemy.exhausted = true;
       enemy.engaged = '';
       noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」을(를) 회피했어요(소진 · 교전 해제).');
+      /* 12-20 「n 이상(이하) 차로 회피하면」(할리 호수의 피조물 · 할런 언스톤 · 네이선 윅): 회피당하면 강제 동안 판정 차이를 적어 둔다. */
+      table.lastMargin = testMargin(table, testResult(table));
       evadedForced(table, seat, enemy);
+      delete table.lastMargin;
     } else if (outcome === 'strikeBack' && enemy) {
       log(table, '「' + nameOf(enemy.code) + '」의 ' + strikeBack(table) + '!');
       enemyHits(table, enemy, seat);
@@ -11928,7 +11989,12 @@ MKH.tablestate = (function () {
     if (autoOn(table)) {
       runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '공격할 때');
     }
-    const strike = enemyStrike(table, enemy);
+    const strike = Object.assign({}, enemyStrike(table, enemy));
+    /* 12-20 「이 공격 피해 +n」(공격할 때의 강제가 적어 둔 것) — 이 공격 한 번만. */
+    const extra = table.attackExtra || {};
+    delete table.attackExtra;
+    strike.damage += extra.damage || 0;
+    strike.horror += extra.horror || 0;
     if (autoOn(table) && MKH.auto.strikeOne(enemy.code)) {
       strikeOneAsk(table, enemy, seat, strike);
       return;
@@ -12512,6 +12578,7 @@ MKH.tablestate = (function () {
     hollowByHand,
     hollowFromSeat,
     otherFace,
+    runForced,
     flipZoneItem,
     flipPlaceAttached,
     flipCardAttached,

@@ -678,8 +678,9 @@
     if (enemy && enemyImmune(table, enemy)) {
       log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요.');
     } else if (enemy) {
-      enemy.damage += effect.count;
-      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + effect.count + '.');
+      const dealt = cappedDamage(table, enemy, effect.count, false);
+      enemy.damage += dealt;
+      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + dealt + '.');
       defeatIfDead(table, enemy);
     }
   }
@@ -1827,6 +1828,10 @@
     handKeep: effectHandKeep,
     horrorOverHand: effectHorrorOverHand,
     tokenPeek: effectTokenPeek,
+    attackExtra: effectAttackExtra,
+    swarmMore: effectSwarmMore,
+    doomToPlace: effectDoomToPlace,
+    healTrait: effectHealTrait,
     actionOrHorror: effectActionOrHorror,
     topEnemyDraw: effectTopEnemyDraw,
     hauntDo: effectHauntDo,

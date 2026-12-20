@@ -1136,7 +1136,7 @@
     const killer = table.seats[(table.test && table.test.seat) || enemy.engaged || table.active];
     if (killer && autoOn(table)) {
       /* 12-20: 판을 떠난 뒤라 「이 카드 장소」는 쓰러진 자리(place)로 센다(염소 새끼 「이 장소의 조사자마다 공포 1」). */
-      runForced(table, killer, { code: enemy.code, uid: enemy.uid, place: enemy.at }, '쓰러뜨리면');
+      runForced(table, killer, { code: enemy.code, uid: enemy.uid, place: enemy.at, doom: enemy.doom || 0 }, '쓰러뜨리면');
     }
     alarmOnDefeat(table, enemy);
     if (enemy.body) {

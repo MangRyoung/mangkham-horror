@@ -692,6 +692,27 @@ MKH.auto = (function () {
       ['그 장소 둘레의 단서 덜기', '둘레 단서 -2 86024'],
     ],
     [/^이 적의 공격$/, 'selfAttack', () => ({}), ['이 카드(적)가 나를 공격', '이 적의 공격']],
+    /* 12-20 망령 「남은 것도 계속」(적 강제): 「이 공격은 피해 +n」(공격할 때 — 이스인 관찰자 · 추격해오는 자동차) · 무리 카드 더하기(고대의 주그 · 렝 거미) ·
+       쓰러진 적의 파멸을 그 장소로(실종된 연구원) · 그 특성 적 모두 치유(고대 심해인). */
+    [
+      /^이 공격 (피해|공포) \+(\d+)$/,
+      'attackExtra',
+      (found) => ({ take: TAKE_KEYS[found[1]], count: Number(found[2]) }),
+      ['지금 하는 적의 공격에 더하기(「강제 공격할 때」)', '이 공격 피해 +1'],
+    ],
+    [
+      /^무리 \+(\d+) (특성|이름) (\S+)$/,
+      'swarmMore',
+      (found) => ({ count: Number(found[1]), byName: found[2] === '이름', who: found[3] }),
+      ['판의 무리 적(그 특성 · 그 카드)마다 무리 카드 더하기', '무리 +1 특성 Zoog'],
+    ],
+    [/^이 적 파멸 장소로$/, 'doomToPlace', () => ({}), ['쓰러진 이 적의 파멸을 그 장소로', '이 적 파멸 장소로']],
+    [
+      /^특성 적 모두 피해 -(\d+) (\S+)( 이 적 빼고)?$/,
+      'healTrait',
+      (found) => ({ count: Number(found[1]), trait: found[2], notSelf: Boolean(found[3]) }),
+      ['판의 그 특성 적 모두 치유', '특성 적 모두 피해 -1 Deep_One 이 적 빼고'],
+    ],
     [
       /^가장 가까운 세력 적에 붙이기 (\S+)(?: 변이체면 변이 \+(\d+))?$/,
       'attachNearestFaction',
@@ -812,7 +833,7 @@ MKH.auto = (function () {
     [/^이 적 피해 (-?\d+)$/, 'selfHit', (found) => ({ count: Number(found[1]) }), ['이 적에게 피해(- 면 치유)', '이 적 피해 1']],
     /* 12-19 망령 「강제 「라운드 · 단계 끝 / 들어오면」 약 120장」: 강제의 조건 · 이 카드가 있는 장소의 조사자마다(room/state 0785_board_forced.js). */
     [
-      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|행동 없음|행동 있음|중독됨|여기 특성|여기 열쇠 없음|여기 탑승물 있음|토큰|조사 중|회피 중|전투 또는 회피 중|판정 차이 이상|판정 차이 이하|실패 차이 이상|내 열쇠 없음|내 장소 범람|내 공허 이상)(?: (.+))?$/,
+      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|행동 없음|행동 있음|중독됨|여기 특성|여기 열쇠 없음|여기 탑승물 있음|토큰|조사 중|회피 중|전투 또는 회피 중|판정 차이 이상|판정 차이 이하|실패 차이 이상|내 열쇠 없음|내 열쇠 있음|적 단계|내 장소 범람|내 공허 이상)(?: (.+))?$/,
       'forcedIf',
       (found) => ({ when: found[1], arg: found[2] || '' }),
       ['조건이 안 맞으면 뒤의 일을 하지 않기(강제)', '조건 이 적 준비됨'],
@@ -1076,6 +1097,7 @@ MKH.auto = (function () {
     [/^남은 정신력 없음$/, () => ({ kind: 'noSanity', want: true })],
     [/^남은 체력 또는 정신력 (\d+) 이하$/, (found) => ({ kind: 'lowEither', want: true, count: Number(found[1]) })],
     [/^손 (있음|없음)$/, (found) => ({ kind: 'hand', want: found[1] === '있음' })],
+    [/^자원 (있음|없음)$/, (found) => ({ kind: 'resources', want: found[1] === '있음' })],
     [/^판 파멸 (있음|없음)$/, (found) => ({ kind: 'doomInPlay', want: found[1] === '있음' })],
     [/^범람 장소 조사자 (있음|없음)$/, (found) => ({ kind: 'floodSeats', want: found[1] === '있음' })],
     [/^탑승물에 탐$/, () => ({ kind: 'riding', want: true })],
@@ -1461,6 +1483,13 @@ MKH.auto = (function () {
       ['적-장소 면으로 뒤집힐 때 그 장소의 조사자마다', '뒤집히면: 이 장소 적의 공격'],
     ],
     [/^피해 안 받음$/, 'noDamage', () => ({}), ['이 적은 피해를 받지 않음(카드 효과로만)', '피해 안 받음']],
+    /* 12-20 망령 「남은 것도 계속」(적 강제): 「피해를 받을 때 그 양을 1로 줄인다」(털갈이하는 혼종 조류 · 혼종 말 · 혼종 가재 낮 — 공격만). */
+    [
+      /^받는 피해 최대 (\d+)( 공격만)?$/,
+      'damageCap',
+      (found) => ({ most: Number(found[1]), attackOnly: Boolean(found[2]) }),
+      ['이 적이 한 번에 받는 피해의 최대(「공격만」이면 판정 공격만)', '받는 피해 최대 1'],
+    ],
     [
       /^적 피해 막기: (\S+)$/,
       'shieldEnemies',
@@ -2260,6 +2289,7 @@ MKH.auto = (function () {
     'onFlipEnemy',
     'assistIcons',
     'noDamage',
+    'damageCap',
     'shieldEnemies',
     'defeatNote',
     'alarmOn',
@@ -2376,6 +2406,7 @@ MKH.auto = (function () {
     onFlipEnemy: '적-장소로 뒤집히면',
     assistIcons: '남의 판정 아이콘',
     noDamage: '피해 안 받음',
+    damageCap: '받는 피해 최대',
     shieldEnemies: '적 피해 막기',
     defeatNote: '쓰러지면 알림',
     alarmOn: '경보 수치 씀',
@@ -3004,6 +3035,10 @@ MKH.auto = (function () {
     return effects('cards', code, 'noDamage').length > 0;
   }
 
+  function damageCap(code) {
+    return effects('cards', code, 'damageCap')[0] || null;
+  }
+
   function shieldEnemies(code) {
     return effects('cards', code, 'shieldEnemies').map((line) => line.who);
   }
@@ -3620,6 +3655,7 @@ MKH.auto = (function () {
     vehicleToll,
     flipOnDefeat,
     noDamage,
+    damageCap,
     assistIcons,
     enemyFlipLines,
     iconRules,
