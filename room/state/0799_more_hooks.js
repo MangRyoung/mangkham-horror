@@ -1005,7 +1005,9 @@
 
   /* 두 면 이름이 같으면(열쇠) 앞면 · 뒷면으로 적는다 — 뒷면 = 다른 카드의 back_link 가 가리키는 면. */
   function flipLog(table, from, to, where) {
-    const side = MKH.data.card(from).back_link === to ? '뒷면' : '앞면';
+    /* 12-20 데이곤(07292a 에는 back_link 가 없다): 번호 끝 글자가 a/b 면 그것으로, 아니면 back_link 로. */
+    const tail = /([ab])$/.exec(to);
+    const side = tail ? (tail[1] === 'b' ? '뒷면' : '앞면') : MKH.data.card(from).back_link === to ? '뒷면' : '앞면';
     const words = nameOf(from) === nameOf(to) ? '을(를) ' + side + '으로' : '을(를) 다른 면 「' + nameOf(to) + '」(으)로';
     log(table, where + '「' + nameOf(from) + '」' + words + ' 뒤집었어요.');
   }
@@ -1101,4 +1103,62 @@
     }
     autoLog(table, '「' + nameOf(enemy.code) + '」 — 받는 피해 ' + amount + ' → ' + cap.most + '(카드 효과).');
     return cap.most;
+  }
+
+  /* 12-20 15:56 망령 「없으면 진행이 불가하거나 심각하게 불편한 것들 … 수동 조작이 불가한 것들」: 판의 적 · 장소를 다른 면(제 번호가 있는 면)으로 뒤집기 —
+     데이곤 · 하이드라 · 크툴루 · 낮/밤 혼종 · 기생충 / 혼령 면 장소(죄의 대가) · 크느 얀의 아가리 · 진창 소택지 …. 피해 · 파멸 · 단서 · 교전 · 붙은 카드는 그대로 두고, 뒤집힐 때의 글은 사람이 한다. */
+  function flipFaceOf(code, type) {
+    const to = otherFace(code);
+    return to && (MKH.data.card(to) || {}).type_code === type ? to : '';
+  }
+
+  function flipEnemy(table, uid) {
+    const enemy = table.enemies.find((item) => item.uid === uid);
+    const to = enemy && flipFaceOf(enemy.code, 'enemy');
+    if (to) {
+      flipLog(table, enemy.code, to, '판의 적 ');
+      enemy.code = to;
+    }
+  }
+
+  function flipPlace(table, uid) {
+    const place = placeOf(table, uid);
+    const to = place && flipFaceOf(place.code, 'location');
+    if (to) {
+      flipLog(table, place.code, to, '장소 ');
+      place.code = to;
+      place.revealed = true;
+    }
+  }
+
+  /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 두 장소 사이의 방벽(깊은 곳으로 · 기나긴 밤 …). 양쪽 장소의 place.barriers[상대 uid] 에 같은 수를 둔다.
+     판의 길 위에 수를 그리고(js/locmap.js linesSvg), 이동 행동으로는 건너지 못한다(moveSeat — 「행동 없이 이동」은 손으로 넘을 때). 놓고 치우는 것은 사람이. */
+  function barrierBetween(table, fromUid, toUid) {
+    const place = placeOf(table, fromUid);
+    return ((place && place.barriers) || {})[toUid] || 0;
+  }
+
+  function setBarrier(table, fromUid, toUid, by) {
+    const ends = [placeOf(table, fromUid), placeOf(table, toUid)];
+    if (!ends[0] || !ends[1]) {
+      return;
+    }
+    const count = Math.max(0, barrierBetween(table, fromUid, toUid) + by);
+    ends.forEach((place, index) => {
+      const other = ends[1 - index].uid;
+      place.barriers = Object.assign({}, place.barriers);
+      if (count) {
+        place.barriers[other] = count;
+      } else {
+        delete place.barriers[other];
+      }
+    });
+    log(table, '「' + nameOf(ends[0].code) + '」 ↔ 「' + nameOf(ends[1].code) + '」 사이 방벽 ' + count + '개.');
+  }
+
+  /* 방벽을 놓을 수 있는 상대: 이어진 장소 + 이미 방벽이 있는 장소. */
+  function barrierSides(table, place) {
+    const linked = neighbors(table, place).map((other) => other.uid);
+    const held = Object.keys(place.barriers || {});
+    return table.places.filter((other) => other !== place && (linked.includes(other.uid) || held.includes(other.uid)));
   }

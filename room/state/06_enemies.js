@@ -226,7 +226,9 @@
   /* 조사자가 있는 가장 가까운 장소로 가는 첫 걸음들(너비 우선 — 같은 거리의 길이 여럿이면 여럿). 갈 길이 없으면 빈 배열. */
   function stepsToward(table, from, goals) {
     const seen = new Set([from.uid]);
-    let frontier = neighbors(table, from).map((place) => [place, place]);
+    /* 12-20 방벽이 있는 길은 건너지 않는다(깊은 곳으로 · 기나긴 밤 — 사냥꾼 · 순찰). */
+    const open = (place) => neighbors(table, place).filter((next) => !barrierBetween(table, place.uid, next.uid));
+    let frontier = open(from).map((place) => [place, place]);
     while (frontier.length) {
       frontier.forEach(([place]) => seen.add(place.uid));
       const hits = frontier.filter(([place]) => goals.includes(place.uid)).map(([, first]) => first);
@@ -234,7 +236,7 @@
         return Array.from(new Set(hits));
       }
       frontier = frontier.flatMap(([place, first]) =>
-        neighbors(table, place)
+        open(place)
           .filter((next) => !seen.has(next.uid))
           .map((next) => [next, first]),
       );
@@ -979,6 +981,17 @@
       return;
     }
     if (asAction && !oceanTollPaid(table, seat, place)) {
+      return;
+    }
+    if (asAction && seat.at && barrierBetween(table, seat.at, placeUid)) {
+      log(
+        table,
+        '알림 — 「' +
+          nameOf(placeOf(table, seat.at).code) +
+          '」과(와) 「' +
+          nameOf(place.code) +
+          '」 사이에 방벽이 있어 이동할 수 없어요. 카드 효과로 넘을 때는 장소 창의 「행동 없이 이동」.',
+      );
       return;
     }
     const from = seat.at;

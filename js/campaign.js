@@ -14,7 +14,10 @@ MKH.campaign = (function () {
     ['-6', '−6'],
     ['-8', '−8'],
   ].concat(
-    ['skull', 'cultist', 'tablet', 'elder_thing', 'auto_fail', 'elder_sign', 'bless', 'curse', 'frost'].map((code) => [code, MKH.text.ICONS[code]]),
+    ['skull', 'cultist', 'tablet', 'elder_thing', 'auto_fail', 'elder_sign', 'bless', 'curse', 'frost', 'blood'].map((code) => [
+      code,
+      MKH.text.ICONS[code],
+    ]),
   );
   let currentId = '';
 

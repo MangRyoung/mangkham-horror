@@ -2843,6 +2843,15 @@ img.gi {
 .usebadge b {
   font-size: 24px;
 }
+.usebadge.doombadge {
+  top: 16%;
+  flex-direction: row;
+  gap: 4px;
+  border-color: #b8322a;
+}
+.usebadge.doombadge b {
+  font-size: 18px;
+}
 .usebadge small {
   margin-top: 2px;
   font-size: 10px;

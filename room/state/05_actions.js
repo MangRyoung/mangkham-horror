@@ -587,7 +587,17 @@
       return table[deckName] ? table[deckName].doom : 0;
     }
     const onBoard = table.places.concat(table.enemies).reduce((sum, item) => sum + (item.doom || 0), 0);
-    return table.agenda.doom + onBoard;
+    return table.agenda.doom + onBoard + zoneDoom(table);
+  }
+
+  /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 조사자 영역(플레이 · 위협)의 카드 위 파멸 — 비전 입문자 · 흉측한 융합체가 무기에 놓는 파멸 …
+     규칙대로 판의 파멸에 넣어 세고, 파멸이 차서 주요사건이 넘어갈 때 같이 치운다. 파멸이 쓰임새인 카드(usesLabel 「파멸」)의 토큰은 그 카드의 몫이라 세지 않는다(세력 덱 playerDoom). */
+  function zoneItems(table) {
+    return seatList(table).flatMap((seat) => seat.play.concat(seat.threat));
+  }
+
+  function zoneDoom(table) {
+    return zoneItems(table).reduce((sum, item) => sum + (item.doom || 0), 0);
   }
 
   /* 12-19: 카드에 인쇄되지 않은 한도(구문 「파멸 한도: n」 — 외부 신들의 전쟁 「그룹마다 6」)가 먼저. */
@@ -626,7 +636,7 @@
       const cleared = totalDoom(table, deckName);
       const board = !table.tracks;
       if (board) {
-        table.places.concat(table.enemies).forEach((item) => (item.doom = 0));
+        table.places.concat(table.enemies, zoneItems(table)).forEach((item) => (item.doom = 0));
       }
       advance(table, deckName);
       autoLog(

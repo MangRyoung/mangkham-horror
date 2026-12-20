@@ -1071,6 +1071,7 @@ MKH.table = (function () {
         view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)') +
         (place.civilians !== undefined ? view().counter('placeCivilians', place.civilians, '민간인') : '') +
         view().counter('placeMark', place.marks || 0, '표시 토큰') +
+        barrierCounters(place) +
         (place.around !== undefined || rules().aroundGoal(table(), place.code) ? view().counter('placeAround', place.around || 0, '둘레 단서') : ''),
       note: (place.revealed ? '' : '공개 전 — 이동해 들어오면 공개하고 단서를 놓아요. ') + (under ? '밑에 뒤집힌 카드 ' + under + '장.' : ''),
       /* 12-09 망령 「시작 장소 … 해봐」: 시작 장소가 구문에 없는 시나리오(158 중 141)는 조사자가 「장소 없음」으로 앉는다 —
@@ -1117,6 +1118,7 @@ MKH.table = (function () {
           ]),
         )
         .concat(enemyLocationOffer(place))
+        .concat(otherFaceOffer(place.code, 'location', 'placeFlip'))
         .concat(place.revealed ? manualActOffer(place.code) : [])
         .concat(placeStory(place) && !MKH.auto.veiled(place.code) ? [['placeStoryRead', '뒷면 이야기 읽기 · 처리']] : [])
         .concat([
@@ -1125,6 +1127,7 @@ MKH.table = (function () {
           ['placeShift', '다른 칸으로 옮기기'],
           ['placeRemove', '판에서 치우기'],
         ])
+        .concat(rules().barrierSides(table(), place).length ? [['placeBarrierOpen', '이어진 길에 방벽 놓기…']] : [])
         .concat(
           MKH.auto.veiled(place.code) && !place.veilDone
             ? [['placeVeil', '장막 걷기 — 뒤집어 뒷면 이야기 읽기 (여기 서 있고 단서가 없을 때)', { primary: true }]]
@@ -1222,6 +1225,7 @@ MKH.table = (function () {
         )
         .concat(swarmButtons(enemy))
         .concat(manualActOffer(enemy.code))
+        .concat(otherFaceOffer(enemy.code, 'enemy', 'enemyFlip'))
         .concat(findButtons([enemy.code]))
         .concat(host().canSpeakAs() ? [['enemySpeak', '이 적으로 말하기']] : []),
     });
@@ -1733,6 +1737,16 @@ MKH.table = (function () {
     return shown ? [['attachedCards', '붙은 카드 ' + shown + '장 — 내기 · 보기', { primary: true, id: shownSeat(table()).id + ':' + item.uid }]] : [];
   }
 
+  /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 체력 · 정신력이 있는 자산에 직접 놓는 피해 · 공포(광란에 빠진 광부 「주민 자산마다 피해 1」 · 직접 공포 …) —
+     피해 나누기 창은 조사자가 받은 것을 옮기는 길이라, 카드 효과로 자산에 바로 놓을 때는 여기서. 다 차면 버리는 것은 사람이. */
+  function assetHurtCounters(item, id) {
+    const max = (kind) => rules().soakLimit(item, kind);
+    return (
+      (max('damage') ? view().counter('cardHurt', item.damage || 0, '피해', max('damage'), id + '|damage') : '') +
+      (max('horror') ? view().counter('cardHurt', item.horror || 0, '공포', max('horror'), id + '|horror') : '')
+    );
+  }
+
   function openZoneCard(id) {
     const [zone, uid] = id.split(':');
     const item = rules().zoneItem(shownSeat(table()), zone, uid);
@@ -1752,6 +1766,8 @@ MKH.table = (function () {
       code: item.code,
       body:
         view().counter('cardToken', item.tokens || 0, '토큰(탄약 · 충전 · 피해)', 0, id) +
+        view().counter('cardDoom', item.doom || 0, '파멸 (판의 파멸로 셈)', 0, id, 'doom') +
+        assetHurtCounters(item, id) +
         view().upgradesHtml(shownSeat(table()), item.code) +
         view().tabooNote(item.code) +
         (sealed.length ? `<div class="bar"><small>봉인한 토큰</small>${sealed.join('')}</div>` : ''),
@@ -1776,6 +1792,22 @@ MKH.table = (function () {
   }
 
   /* 12-20 12:09 망령 「열쇠 같은 카드 앞면 뒷면 뒤집을 수 있어?」: 다른 면이 제 번호를 가진 카드는 「다른 면으로 뒤집기」, 그림만 있는 뒷면은 「뒷면 크게 보기」. */
+  /* 12-20 15:56 방벽: 방벽이 놓인 길만 장소 창에 − + 칸으로(새로 놓는 것은 「이어진 길에 방벽 놓기…」). */
+  function barrierCounters(place) {
+    return Object.entries(place.barriers || {})
+      .map(([uid, count]) => {
+        const other = rules().placeOf(table(), uid);
+        return other ? view().counter('placeBarrier', count, '방벽 — 「' + cardOf(other.code).name + '」 쪽', 0, uid) : '';
+      })
+      .join('');
+  }
+
+  /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 판의 적 · 장소를 제 번호가 있는 다른 면으로(같은 종류의 면일 때만 — 적-장소는 enemyLocationOffer). */
+  function otherFaceOffer(code, type, action) {
+    const to = rules().flipFaceOf(code, type);
+    return to ? [[action, '다른 면 「' + cardOf(to).name + '」(으)로 뒤집기']] : [];
+  }
+
   function faceOffer(code, action) {
     const to = rules().otherFace(code);
     if (to) {
@@ -2205,6 +2237,10 @@ MKH.table = (function () {
     ['actAttach', '주요목적에 붙이기'],
     ['cardAttach', '판의 적 · 조사자 자산에 붙이기', 'host'],
     ['gone', '게임에서 빼기'],
+    /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 시나리오 더미(단서 덱 · 크툴루 덱 · 테켈리리 …)로. 어느 더미인지는 다음 창에서. */
+    ['pileTop', '시나리오 더미 맨 위', 'pile'],
+    ['pileBottom', '시나리오 더미 맨 밑', 'pile'],
+    ['pileShuffle', '시나리오 더미에 섞기', 'pile'],
   ];
 
   function openMove(src) {
@@ -2237,6 +2273,15 @@ MKH.table = (function () {
     } else if (need === 'host') {
       ui.moveDest = dest;
       openHosts('moveSeat', src.code);
+    } else if (need === 'pile') {
+      ui.moveDest = dest;
+      const names = (table().piles || []).map((pile) => pile.name);
+      choose(
+        label + ' — 어느 더미?',
+        'movePile',
+        names.map((pile) => [pile, pileLabel(pile)]).concat(names.includes(NEW_PILE) ? [] : [[NEW_PILE, '새 더미']]),
+        '시나리오 더미는 라운드 · 단계 칸 안에 있어요.',
+      );
     } else if (need === 'cell') {
       pickSlot(MKH.text.josa('「' + name + '」을(를) 놓을 칸을 골라 주세요.'), (next, row, col) => rules().moveCard(next, src, dest, [row, col]));
     } else {
@@ -3531,6 +3576,10 @@ MKH.table = (function () {
       dialogs().close();
       change((next) => rules().moveCard(next, ui.move, ui.moveDest, data.id));
     },
+    movePile: (data) => {
+      dialogs().close();
+      change((next) => rules().moveCard(next, ui.move, ui.moveDest, data.id));
+    },
     encFindMove: (data) => {
       const entry = ui.encFind.entries[Number(data.id)];
       openMove({ from: entry.pile, index: entry.index, code: entry.code });
@@ -3757,6 +3806,14 @@ MKH.table = (function () {
     },
     sceneButton: (data) => change((next) => pressSceneButton(next, Number(data.id))),
     tableCounter: (data) => change((next) => (next.counters[Number(data.id)].value += Number(data.by))),
+    /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 시나리오가 두지 않은 수치(깊이 · 심연의 힘 · 소란 · 날짜 …)를 손으로 — 손으로 더한 것만 이름 고치기 · 지우기. */
+    tableCounterAdd: () => {
+      dialogs().close();
+      change((next) => (next.counters = (next.counters || []).concat({ name: '수치', value: 0, manual: true })));
+    },
+    tableCounterName: (data) =>
+      change((next) => next.counters[Number(data.id)] && (next.counters[Number(data.id)].name = data.text.trim() || '수치')),
+    tableCounterDrop: (data) => change((next) => (next.counters = next.counters.filter((item, index) => index !== Number(data.id)))),
     pileMenu: (data) => openPileMenu(data.id),
     pileDo: (data) => PILE_DOES[data.id](ui.focus.pile),
     encounterMenu: () =>
@@ -3870,6 +3927,25 @@ MKH.table = (function () {
     placeKeyDrop: (data) => changeActor((seat, next) => rules().dropKey(next, seat, Number(data.id))),
     placeTest: (data) => changeActor((seat, next) => rules().startPlaceTest(next, seat, ui.focus.uid, Number(data.id))),
     placeReveal: () => change((next) => rules().toggleReveal(next, focusPlace(next))),
+    placeFlip: () => change((next) => rules().flipPlace(next, ui.focus.uid)),
+    placeBarrier: (data) => change((next) => rules().setBarrier(next, ui.focus.uid, data.id, Number(data.by))),
+    placeBarrierOpen: () => {
+      const place = rules().placeOf(table(), ui.focus.uid);
+      const uid = place.uid;
+      choose(
+        '「' + cardOf(place.code).name + '」에서 어느 쪽 길에 방벽을 놓을까요?',
+        'placeBarrierAdd',
+        rules()
+          .barrierSides(table(), place)
+          .map((other) => [other.uid, '「' + cardOf(other.code).name + '」 쪽 (지금 ' + rules().barrierBetween(table(), uid, other.uid) + '개)']),
+        '방벽이 있는 길은 이동 행동으로 건널 수 없어요. 치울 때는 장소 창의 방벽 칸 − 로.',
+      );
+    },
+    placeBarrierAdd: (data) => {
+      const uid = ui.focus.uid;
+      dialogs().close();
+      change((next) => rules().setBarrier(next, uid, data.id, 1));
+    },
     placeClue: (data) => change((next) => (focusPlace(next).clues = step(focusPlace(next).clues, data.by))),
     placeFlood: (data) => change((next) => rules().setFlood(focusPlace(next), (focusPlace(next).flood || 0) + Number(data.by))),
     placeCivilians: (data) => change((next) => rules().setCivilians(focusPlace(next), Number(data.by))),
@@ -4048,6 +4124,7 @@ MKH.table = (function () {
     },
     enemyDefeat: () => change(defeatEnemy),
     /* 12-13 망령 「GM 으로 진행할 때 화자 변경 좀 편했으면」: 적 창에서 바로 그 적을 채팅 화자로(웹툴 화자 줄에도 판 위의 적이 선다). */
+    enemyFlip: () => change((next) => rules().flipEnemy(next, ui.focus.uid)),
     enemySpeak: () => {
       dialogs().close();
       host().speakAs(cardOf(focusEnemy(table()).code).name);
@@ -4188,6 +4265,11 @@ MKH.table = (function () {
     zoneCard: (data) => openZoneCard(data.id),
     cardExhaust: (data) => change((next) => exhaustCard(next, data.id)),
     cardToken: (data) => change((next) => (itemOf(next, data.id).tokens = step(itemOf(next, data.id).tokens || 0, data.by))),
+    cardHurt: (data) => {
+      const [id, kind] = data.id.split('|');
+      change((next) => (itemOf(next, id)[kind] = step(itemOf(next, id)[kind] || 0, data.by)));
+    },
+    cardDoom: (data) => change((next) => (itemOf(next, data.id).doom = step(itemOf(next, data.id).doom || 0, data.by))),
     seatPip: (data) => changeSeat((seat) => (seat.actions = Number(data.id) < seat.actions ? Number(data.id) : Number(data.id) + 1)),
     zoneReturn: () => changeSeat((seat, next) => rules().leaveZone(next, seat, ui.focus.zone, ui.focus.uid, true)),
     cardSealOpen: () => {

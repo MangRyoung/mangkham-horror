@@ -245,6 +245,14 @@
     actAttach: (table, code) => attachToThread(table, 'act', code) && '주요목적에 붙임',
     cardAttach: moveToCard,
     gone: () => '게임 밖(빼기)',
+    /* 12-20 15:56 망령 「없으면 진행이 불가하거나 … 수동 조작이 불가한 것들」: 시나리오 더미(단서 덱 · 크툴루 덱 · 탐사 덱 · 테켈리리 …)로 — 맨 위 · 맨 밑 · 섞기. */
+    pileTop: (table, code, name) => pileOf(table, name).unshift(code) && '더미 「' + name.replace(/_/g, ' ') + '」 맨 위',
+    pileBottom: (table, code, name) => pileOf(table, name).push(code) && '더미 「' + name.replace(/_/g, ' ') + '」 맨 밑',
+    pileShuffle: (table, code, name) => {
+      const codes = pileOf(table, name);
+      codes.splice(0, codes.length, ...shuffle(codes.concat(code)));
+      return '더미 「' + name.replace(/_/g, ' ') + '」(섞음)';
+    },
     spawn: (table, code, placeUid) => {
       const place = placeOf(table, placeUid);
       const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: placeUid, engaged: '' };

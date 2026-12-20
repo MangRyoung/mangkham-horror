@@ -1408,6 +1408,16 @@ input.title {
 .roads marker path {
   fill: #e9dfc6;
 }
+.roads .barrier rect {
+  fill: #7a2e1f;
+  stroke: #e9dfc6;
+  stroke-width: 2;
+}
+.roads .barrier text {
+  fill: #fff4dc;
+  font-size: 16px;
+  font-weight: 700;
+}
 .place {
   position: absolute;
   width: 190px;

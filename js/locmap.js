@@ -103,10 +103,28 @@ MKH.locmap = (function () {
     return { x: place.col * CELL.width + CELL.width / 2, y: place.row * CELL.height + CELL.height / 2 };
   }
 
+  function barrierMark(x, y, count) {
+    return (
+      '<g class="barrier" transform="translate(' +
+      x +
+      ',' +
+      y +
+      ')"><title>방벽 ' +
+      count +
+      '</title>' +
+      '<rect x="-22" y="-14" width="44" height="28" rx="6"/><text y="6" text-anchor="middle">▥' +
+      count +
+      '</text></g>'
+    );
+  }
+
   function linesSvg(places, width, height) {
     const paths = connections(places).map((line) => {
       const start = center(line.from);
       const end = center(line.to);
+      /* 12-20 방벽(탁자 place.barriers): 길 가운데에 수를 그린다. */
+      const barrier =
+        ((line.from.barriers || {})[line.to.uid] || 0) && barrierMark((start.x + end.x) / 2, (start.y + end.y) / 2, line.from.barriers[line.to.uid]);
       return (
         '<line x1="' +
         start.x +
@@ -120,7 +138,8 @@ MKH.locmap = (function () {
         (line.mutual ? 'road' : 'road oneway') +
         '"' +
         (line.mutual ? '' : ' marker-end="url(#roadArrow)"') +
-        '/>'
+        '/>' +
+        (barrier || '')
       );
     });
     return (

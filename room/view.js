@@ -299,8 +299,21 @@ MKH.tableview = (function () {
 
   /* 시나리오가 둔 수치 칸들(깊이 · 경보 단계 …). 없으면 칸도 없다. */
   function countersHtml(table) {
-    const rows = (table.counters || []).map((item, index) => counter('tableCounter', item.value, item.name.replace(/_/g, ' '), 0, String(index)));
+    const rows = (table.counters || []).map((item, index) =>
+      item.manual ? manualCounter(item, index) : counter('tableCounter', item.value, item.name.replace(/_/g, ' '), 0, String(index)),
+    );
     return rows.length ? `<div class="bpanel"><div class="bhead"><b>수치</b></div><div class="bar">${rows.join('')}</div></div>` : '';
+  }
+
+  /* 12-20 손으로 더한 수치(탁자 메뉴 「시나리오 수치 더하기」): 이름 칸 · − + · ✕. 시나리오가 둔 수치는 구문이 이름으로 찾으니 이름을 고치지 않는다. */
+  function manualCounter(item, index) {
+    const id = String(index);
+    return (
+      `<span class="ctr"><input class="ctrname" value="${escape(item.name)}" data-text="tableCounterName" data-id="${id}" aria-label="수치 이름">` +
+      `<button class="ctl" data-do="tableCounter" data-id="${id}" data-by="-1">−</button><b>${numberInput('tableCounter', item.value, id)}</b>` +
+      `<button class="ctl" data-do="tableCounter" data-id="${id}" data-by="1">+</button>` +
+      `<button class="ctl ctrx" data-do="tableCounterDrop" data-id="${id}" aria-label="수치 지우기">✕</button></span>`
+    );
   }
 
   /* 12-09 망령 「시나리오 진행 중 단추」: 시나리오가 진행 중에 누르라고 둔 단추들(구문 「진행 단추 …」). 한 번짜리는 누르면 흐려진다. 없으면 칸도 없다. */
@@ -1374,6 +1387,11 @@ MKH.tableview = (function () {
     return `<span class="usebadge${count ? '' : ' empty'}"><b>${count}</b><small>${escape(label || '토큰')}</small></span>`;
   }
 
+  /* 12-20 카드 위 파멸(item.doom — 판의 파멸로 센다). */
+  function doomBadge(item) {
+    return item.doom ? `<span class="usebadge doombadge" title="파멸">${glyph('doom')}<b>${item.doom}</b></span>` : '';
+  }
+
   /* 붙은 카드(item.attached — 12-15 16:13 「다른 카드에 부착」): 카드 밑에 이름 딱지 한 줄씩. 누르면 그 카드 창(떼어서 버리기 · 주인의 손으로), 마우스를 올리면 크게 보기. host = 대상 id. */
   function attachedChipsHtml(item, host) {
     const attached = item.attached || [];
@@ -1405,7 +1423,7 @@ MKH.tableview = (function () {
       id,
       tilt: item.exhausted,
       fx: 'play:' + item.uid,
-      badge: tokenBadge(item) + soakBadge(item),
+      badge: tokenBadge(item) + doomBadge(item) + soakBadge(item),
     });
     const drag = canAct && !rules().isPermanent(item.code) ? ' data-drag="zone"' : '';
     const attached = owner ? attachedChipsHtml(item, owner + ':' + item.uid) : '';
@@ -1610,7 +1628,7 @@ MKH.tableview = (function () {
         .filter(isPermanentItem)
         .map(
           (item) =>
-            cardHtml(item.code, { action: 'zoneCard', id: zone + ':' + item.uid, tilt: item.exhausted, badge: tokenBadge(item) }) +
+            cardHtml(item.code, { action: 'zoneCard', id: zone + ':' + item.uid, tilt: item.exhausted, badge: tokenBadge(item) + doomBadge(item) }) +
             attachedCountHtml(seat, item),
         ),
     );

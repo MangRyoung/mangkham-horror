@@ -5074,7 +5074,17 @@ MKH.tablestate = (function () {
       return table[deckName] ? table[deckName].doom : 0;
     }
     const onBoard = table.places.concat(table.enemies).reduce((sum, item) => sum + (item.doom || 0), 0);
-    return table.agenda.doom + onBoard;
+    return table.agenda.doom + onBoard + zoneDoom(table);
+  }
+
+  /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 조사자 영역(플레이 · 위협)의 카드 위 파멸 — 비전 입문자 · 흉측한 융합체가 무기에 놓는 파멸 …
+     규칙대로 판의 파멸에 넣어 세고, 파멸이 차서 주요사건이 넘어갈 때 같이 치운다. 파멸이 쓰임새인 카드(usesLabel 「파멸」)의 토큰은 그 카드의 몫이라 세지 않는다(세력 덱 playerDoom). */
+  function zoneItems(table) {
+    return seatList(table).flatMap((seat) => seat.play.concat(seat.threat));
+  }
+
+  function zoneDoom(table) {
+    return zoneItems(table).reduce((sum, item) => sum + (item.doom || 0), 0);
   }
 
   /* 12-19: 카드에 인쇄되지 않은 한도(구문 「파멸 한도: n」 — 외부 신들의 전쟁 「그룹마다 6」)가 먼저. */
@@ -5113,7 +5123,7 @@ MKH.tablestate = (function () {
       const cleared = totalDoom(table, deckName);
       const board = !table.tracks;
       if (board) {
-        table.places.concat(table.enemies).forEach((item) => (item.doom = 0));
+        table.places.concat(table.enemies, zoneItems(table)).forEach((item) => (item.doom = 0));
       }
       advance(table, deckName);
       autoLog(
@@ -5680,7 +5690,9 @@ MKH.tablestate = (function () {
   /* 조사자가 있는 가장 가까운 장소로 가는 첫 걸음들(너비 우선 — 같은 거리의 길이 여럿이면 여럿). 갈 길이 없으면 빈 배열. */
   function stepsToward(table, from, goals) {
     const seen = new Set([from.uid]);
-    let frontier = neighbors(table, from).map((place) => [place, place]);
+    /* 12-20 방벽이 있는 길은 건너지 않는다(깊은 곳으로 · 기나긴 밤 — 사냥꾼 · 순찰). */
+    const open = (place) => neighbors(table, place).filter((next) => !barrierBetween(table, place.uid, next.uid));
+    let frontier = open(from).map((place) => [place, place]);
     while (frontier.length) {
       frontier.forEach(([place]) => seen.add(place.uid));
       const hits = frontier.filter(([place]) => goals.includes(place.uid)).map(([, first]) => first);
@@ -5688,7 +5700,7 @@ MKH.tablestate = (function () {
         return Array.from(new Set(hits));
       }
       frontier = frontier.flatMap(([place, first]) =>
-        neighbors(table, place)
+        open(place)
           .filter((next) => !seen.has(next.uid))
           .map((next) => [next, first]),
       );
@@ -6433,6 +6445,17 @@ MKH.tablestate = (function () {
       return;
     }
     if (asAction && !oceanTollPaid(table, seat, place)) {
+      return;
+    }
+    if (asAction && seat.at && barrierBetween(table, seat.at, placeUid)) {
+      log(
+        table,
+        '알림 — 「' +
+          nameOf(placeOf(table, seat.at).code) +
+          '」과(와) 「' +
+          nameOf(place.code) +
+          '」 사이에 방벽이 있어 이동할 수 없어요. 카드 효과로 넘을 때는 장소 창의 「행동 없이 이동」.',
+      );
       return;
     }
     const from = seat.at;
@@ -10192,7 +10215,9 @@ MKH.tablestate = (function () {
 
   /* 두 면 이름이 같으면(열쇠) 앞면 · 뒷면으로 적는다 — 뒷면 = 다른 카드의 back_link 가 가리키는 면. */
   function flipLog(table, from, to, where) {
-    const side = MKH.data.card(from).back_link === to ? '뒷면' : '앞면';
+    /* 12-20 데이곤(07292a 에는 back_link 가 없다): 번호 끝 글자가 a/b 면 그것으로, 아니면 back_link 로. */
+    const tail = /([ab])$/.exec(to);
+    const side = tail ? (tail[1] === 'b' ? '뒷면' : '앞면') : MKH.data.card(from).back_link === to ? '뒷면' : '앞면';
     const words = nameOf(from) === nameOf(to) ? '을(를) ' + side + '으로' : '을(를) 다른 면 「' + nameOf(to) + '」(으)로';
     log(table, where + '「' + nameOf(from) + '」' + words + ' 뒤집었어요.');
   }
@@ -10288,6 +10313,64 @@ MKH.tablestate = (function () {
     }
     autoLog(table, '「' + nameOf(enemy.code) + '」 — 받는 피해 ' + amount + ' → ' + cap.most + '(카드 효과).');
     return cap.most;
+  }
+
+  /* 12-20 15:56 망령 「없으면 진행이 불가하거나 심각하게 불편한 것들 … 수동 조작이 불가한 것들」: 판의 적 · 장소를 다른 면(제 번호가 있는 면)으로 뒤집기 —
+     데이곤 · 하이드라 · 크툴루 · 낮/밤 혼종 · 기생충 / 혼령 면 장소(죄의 대가) · 크느 얀의 아가리 · 진창 소택지 …. 피해 · 파멸 · 단서 · 교전 · 붙은 카드는 그대로 두고, 뒤집힐 때의 글은 사람이 한다. */
+  function flipFaceOf(code, type) {
+    const to = otherFace(code);
+    return to && (MKH.data.card(to) || {}).type_code === type ? to : '';
+  }
+
+  function flipEnemy(table, uid) {
+    const enemy = table.enemies.find((item) => item.uid === uid);
+    const to = enemy && flipFaceOf(enemy.code, 'enemy');
+    if (to) {
+      flipLog(table, enemy.code, to, '판의 적 ');
+      enemy.code = to;
+    }
+  }
+
+  function flipPlace(table, uid) {
+    const place = placeOf(table, uid);
+    const to = place && flipFaceOf(place.code, 'location');
+    if (to) {
+      flipLog(table, place.code, to, '장소 ');
+      place.code = to;
+      place.revealed = true;
+    }
+  }
+
+  /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 두 장소 사이의 방벽(깊은 곳으로 · 기나긴 밤 …). 양쪽 장소의 place.barriers[상대 uid] 에 같은 수를 둔다.
+     판의 길 위에 수를 그리고(js/locmap.js linesSvg), 이동 행동으로는 건너지 못한다(moveSeat — 「행동 없이 이동」은 손으로 넘을 때). 놓고 치우는 것은 사람이. */
+  function barrierBetween(table, fromUid, toUid) {
+    const place = placeOf(table, fromUid);
+    return ((place && place.barriers) || {})[toUid] || 0;
+  }
+
+  function setBarrier(table, fromUid, toUid, by) {
+    const ends = [placeOf(table, fromUid), placeOf(table, toUid)];
+    if (!ends[0] || !ends[1]) {
+      return;
+    }
+    const count = Math.max(0, barrierBetween(table, fromUid, toUid) + by);
+    ends.forEach((place, index) => {
+      const other = ends[1 - index].uid;
+      place.barriers = Object.assign({}, place.barriers);
+      if (count) {
+        place.barriers[other] = count;
+      } else {
+        delete place.barriers[other];
+      }
+    });
+    log(table, '「' + nameOf(ends[0].code) + '」 ↔ 「' + nameOf(ends[1].code) + '」 사이 방벽 ' + count + '개.');
+  }
+
+  /* 방벽을 놓을 수 있는 상대: 이어진 장소 + 이미 방벽이 있는 장소. */
+  function barrierSides(table, place) {
+    const linked = neighbors(table, place).map((other) => other.uid);
+    const held = Object.keys(place.barriers || {});
+    return table.places.filter((other) => other !== place && (linked.includes(other.uid) || held.includes(other.uid)));
   }
   /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
   /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.
@@ -10681,6 +10764,14 @@ MKH.tablestate = (function () {
     actAttach: (table, code) => attachToThread(table, 'act', code) && '주요목적에 붙임',
     cardAttach: moveToCard,
     gone: () => '게임 밖(빼기)',
+    /* 12-20 15:56 망령 「없으면 진행이 불가하거나 … 수동 조작이 불가한 것들」: 시나리오 더미(단서 덱 · 크툴루 덱 · 탐사 덱 · 테켈리리 …)로 — 맨 위 · 맨 밑 · 섞기. */
+    pileTop: (table, code, name) => pileOf(table, name).unshift(code) && '더미 「' + name.replace(/_/g, ' ') + '」 맨 위',
+    pileBottom: (table, code, name) => pileOf(table, name).push(code) && '더미 「' + name.replace(/_/g, ' ') + '」 맨 밑',
+    pileShuffle: (table, code, name) => {
+      const codes = pileOf(table, name);
+      codes.splice(0, codes.length, ...shuffle(codes.concat(code)));
+      return '더미 「' + name.replace(/_/g, ' ') + '」(섞음)';
+    },
     spawn: (table, code, placeUid) => {
       const place = placeOf(table, placeUid);
       const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: placeUid, engaged: '' };
@@ -12578,6 +12669,12 @@ MKH.tablestate = (function () {
     hollowByHand,
     hollowFromSeat,
     otherFace,
+    barrierBetween,
+    setBarrier,
+    barrierSides,
+    flipFaceOf,
+    flipEnemy,
+    flipPlace,
     runForced,
     flipZoneItem,
     flipPlaceAttached,
