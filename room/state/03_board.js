@@ -826,6 +826,9 @@
 
   function sealToken(table, seat, item, token) {
     const source = sealSource(table, item);
+    if (!source.includes(token)) {
+      return;
+    }
     source.splice(source.indexOf(token), 1);
     item.sealed = (item.sealed || []).concat(token);
     log(table, seat.name + ': 「' + nameOf(item.code) + '」에 토큰을 봉인했어요.');

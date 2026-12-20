@@ -2322,6 +2322,9 @@ MKH.tablestate = (function () {
 
   function sealToken(table, seat, item, token) {
     const source = sealSource(table, item);
+    if (!source.includes(token)) {
+      return;
+    }
     source.splice(source.indexOf(token), 1);
     item.sealed = (item.sealed || []).concat(token);
     log(table, seat.name + ': 「' + nameOf(item.code) + '」에 토큰을 봉인했어요.');
@@ -9219,6 +9222,25 @@ MKH.tablestate = (function () {
     '여기 열쇠 없음': (table, item, seat, key) =>
       Boolean(hereOf(table, item)) && !standingSeats(table).some((one) => one.at === hereOf(table, item).uid && (one.keys || []).includes(key)),
   });
+
+  /* 12-20 16:14 망령 「남은거 계속 해」(손 조작 빈 곳): 조사자끼리 자원 · 단서 넘기기 — 전에는 내 − 와 상대 + 를 따로 눌러야 했다(카드 효과로 넘길 때 · 실수 고치기).
+     n 이 'all' 이면 가진 것 모두. 규칙상 넘기는 것은 카드 효과가 있을 때뿐 — 탁자는 막지 않고 기록만 남긴다. */
+  const GIVE_WORDS = { resources: '자원', clues: '단서' };
+
+  function giveTo(table, fromId, toId, kind, count) {
+    const from = table.seats[fromId];
+    const to = table.seats[toId];
+    if (!from || !to || from === to || !GIVE_WORDS[kind]) {
+      return;
+    }
+    const amount = Math.min(from[kind] || 0, count === 'all' ? from[kind] || 0 : Number(count) || 0);
+    if (!amount) {
+      return;
+    }
+    from[kind] -= amount;
+    to[kind] = (to[kind] || 0) + amount;
+    log(table, from.name + ' → ' + to.name + ': ' + GIVE_WORDS[kind] + ' ' + amount + '개를 넘겼어요.');
+  }
   /* ── 조각 0799_more_hooks.js — 장소 강제의 때 더(떠날 때 · 차례 시작 · 토큰 공개 · 탐사) · 판정 차이 조건 · 보급품 결정 ── */
   /* 12-20 망령 「남은 것 더 진행」(구문이 없던 185장 — 잊힌 시대 · 꿈을 먹는 자 · 카르코사 · 진홍색 열쇠 · 땅끝 …의 장소 강제):
      장소 카드의 「강제 <때>: …」를 그 장소에 선 조사자에게 — 떠날 때(옮긴 뒤 떠난 장소의 줄을 돈다 · 「이동을 취소」는 알림으로) · 차례를 거기서 시작할 때 ·
@@ -12779,6 +12801,7 @@ MKH.tablestate = (function () {
     zoneToCard,
     placeAttachedToCard,
     moveCard,
+    giveTo,
     jumpThread,
     startPlaceTest,
     ANY_TRAIT,

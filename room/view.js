@@ -1647,7 +1647,7 @@ MKH.tableview = (function () {
   ];
 
   /* 12-09 09:14 망령 「턴은 순서대로가 아니니까 턴 끝내기 옆에 턴 시작하기 버튼도 있어야지」: 지금 턴이 아닌 조사자의 매트에는 「턴 시작하기」가 뜬다. */
-  function matActionsHtml(seat, isActive) {
+  function matActionsHtml(seat, isActive, others) {
     const startButton = isActive ? '' : '<button class="startturn" data-do="startTurn">턴 시작하기</button>';
     /* 12-17 00:01 망령 「쓰러진 거 복구시키는 기능」: 쓰러진 조사자는 「쓰러짐 되돌리기」, 자산에 나누면 버틸 수 있는 위태한 조사자는 「쓰러짐 처리」. */
     const fall = seat.defeated
@@ -1665,7 +1665,9 @@ MKH.tableview = (function () {
         (button, index) =>
           `<button class="act card" data-do="seatButton" data-id="${index}" title="조사자 카드의 단추">${escape(button.label)}</button>`,
       );
-    return `<div class="matacts">${buttons.concat(own).join('')}${fall}<span class="sp"></span>${startButton}<button class="ghost mini moodbtn" data-do="moodToggle" title="표정 · 감정 표현 줄을 펴고 접어요">표정</button><button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
+    /* 12-20 16:14 조사자끼리 자원 · 단서 넘기기(여럿이 앉았을 때만). */
+    const give = others ? '<button class="act" data-do="giveOpen" title="카드 효과로 다른 조사자에게 자원 · 단서를 넘겨요">넘겨주기</button>' : '';
+    return `<div class="matacts">${buttons.concat(own).join('')}${give}${fall}<span class="sp"></span>${startButton}<button class="ghost mini moodbtn" data-do="moodToggle" title="표정 · 감정 표현 줄을 펴고 접어요">표정</button><button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
   }
 
   /* 표정 · 감정 줄: 이 조사자의 표정(스탠딩)을 바꾸고, 대사 없이 감정 연출을 낸다 — 판 양옆 대사창에 뜬다.
@@ -1725,7 +1727,7 @@ MKH.tableview = (function () {
     const classes =
       'rmat f-' + escape(cardOf(seat.code).faction_code || 'neutral') + (seat.done ? ' done' : '') + (seat.id === table.active ? ' turn' : '');
     return (
-      `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(table, seat, canAct)}${canAct ? matActionsHtml(seat, seat.id === table.active && !seat.done) + moodBarHtml(seat) : ''}` +
+      `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(table, seat, canAct)}${canAct ? matActionsHtml(seat, seat.id === table.active && !seat.done, table.order.length > 1) + moodBarHtml(seat) : ''}` +
       `<div class="matbody">${playAreaHtml(seat, canAct, threatHtml(seat, canAct))}</div>` +
       '</section>'
     );

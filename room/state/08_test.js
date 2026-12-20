@@ -1456,6 +1456,7 @@
     zoneToCard,
     placeAttachedToCard,
     moveCard,
+    giveTo,
     jumpThread,
     startPlaceTest,
     ANY_TRAIT,

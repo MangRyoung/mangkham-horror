@@ -1814,7 +1814,7 @@ MKH.table = (function () {
             ['zoneMove', '옮기기… (다른 조사자에게 그대로 · 조우 덱 · 승점 더미 …)'],
           ].concat(hollowOffer(table(), 'zoneHollow'))
       ).concat(
-        canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : [],
+        canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : [['cardSealAnyOpen', '혼돈 토큰 봉인 (손으로 — 주머니에서 아무거나)']],
         [['zoneAttachAny', '판의 적 · 자산에 옮겨 붙이기…']],
         faceOffer(item.code, 'zoneFlip'),
       ),
@@ -2246,6 +2246,17 @@ MKH.table = (function () {
     );
   }
 
+  /* 넘겨주기 창의 고를 것: [칸, 수, 글] — 가진 것보다 많은 줄은 뺀다. */
+  const GIVE_AMOUNTS = [
+    ['resources', 1, '자원 1'],
+    ['resources', 2, '자원 2'],
+    ['resources', 3, '자원 3'],
+    ['resources', 'all', '자원 모두'],
+    ['clues', 1, '단서 1'],
+    ['clues', 2, '단서 2'],
+    ['clues', 'all', '단서 모두'],
+  ];
+
   const MOVE_DESTS = [
     ['hand', '조사자의 손', 'seat'],
     ['play', '조사자의 플레이 영역', 'seat'],
@@ -2391,6 +2402,26 @@ MKH.table = (function () {
 
   function choose(title, action, items, note) {
     openDialog('choose', { title, action, items, note });
+  }
+
+  /* 12-20 손 조작 빈 곳: 「조우 덱 맨 위 n장을 본다(순서를 바꿔 되돌린다 · 하나를 버린다)」 — 덱 전체를 펴는 찾기 창 말고 위에서부터 그 장수만.
+     맨 위로 · 맨 밑으로 · 버리기를 누를 때마다 다시 그린다(맨 위로를 차례대로 누르면 마지막에 누른 것이 맨 위). */
+  function openEncTop(count) {
+    ui.encTop = count;
+    const codes = table().enc.deck.slice(0, count);
+    openDialog('pile', {
+      title: '조우 덱 — 맨 위 ' + codes.length + '장 (왼쪽이 맨 위)',
+      codes,
+      takes: codes.length
+        ? [
+            ['encTopTo', '맨 위로', 'deckTop'],
+            ['encTopTo', '맨 밑으로', 'deckBottom'],
+            ['encTopTo', '버리기', 'discard'],
+            ['encTopMove', '옮기기…'],
+          ]
+        : [],
+      note: '본 카드는 채팅 기록에 이름이 남아요. 다 봤으면 창을 닫으면 그대로 둬요.',
+    });
   }
 
   function openPile(title, codes, takes, note) {
@@ -3876,6 +3907,7 @@ MKH.table = (function () {
         ['both', '덱 · 버린 더미에서 카드 찾기'],
         ['search', '덱에서만 찾기'],
         ['discard', '버린 더미 보기 · 찾기'],
+        ['look', '맨 위 n장 살펴보기 (차례 그대로 · 순서 바꾸기)'],
         ['shuffle', '덱 섞기'],
         ['shuffleAll', '버린 더미까지 넣어 섞기'],
         ...MILL_COUNTS.map((count) => ['top' + count, '맨 위 ' + count + '장 버리기']),
@@ -3884,12 +3916,25 @@ MKH.table = (function () {
       const top = /^top(\d+)$/.exec(data.id);
       if (top) {
         change((next) => rules().discardEncounterTop(next, Number(top[1])));
+      } else if (data.id === 'look') {
+        choose(
+          '조우 덱 맨 위에서 몇 장을 볼까요?',
+          'encTopLook',
+          LOOK_COUNTS.filter((count) => count < table().enc.deck.length).map((count) => [String(count), '맨 위 ' + count + '장']),
+        );
       } else if (data.id === 'search' || data.id === 'discard' || data.id === 'both') {
         openEncounterSearch(data.id === 'search' ? 'deck' : data.id);
       } else {
         change((next) => rules().shuffleEncounter(next, data.id === 'shuffleAll'));
       }
     },
+    encTopLook: (data) => openEncTop(Number(data.id)),
+    encTopTo: (data) => {
+      const [dest, index] = data.id.split(':');
+      change((next) => rules().moveCard(next, { from: 'deck', index: Number(index) }, dest));
+      openEncTop(ui.encTop);
+    },
+    encTopMove: (data) => openMove({ from: 'deck', index: Number(data.id), code: table().enc.deck[Number(data.id)] }),
     enemyAttacks: () => change((next) => rules().enemyAttacks(next) || says().lastLog('적 단계', next)),
     tokenDraw: () => change(drawToken),
     drawnToken: (data) => {
@@ -4201,6 +4246,30 @@ MKH.table = (function () {
     },
     seatDamage: (data) => changeSeat((seat) => (seat.damage = step(seat.damage, data.by))),
     seatHorror: (data) => changeSeat((seat) => (seat.horror = step(seat.horror, data.by))),
+    giveOpen: () => {
+      const seat = shownSeat(table());
+      const options = GIVE_AMOUNTS.filter(([kind, count]) => (count === 'all' ? seat[kind] > 1 : seat[kind] >= count)).map(([kind, count, label]) => [
+        kind + ':' + count,
+        label,
+      ]);
+      if (!options.length) {
+        MKH.app.status('넘길 자원 · 단서가 없어요.');
+        return;
+      }
+      choose(seat.name + ' — 무엇을 넘길까요?', 'givePick', options, '카드 효과로 넘길 때 써요. 받을 사람은 다음 창에서 골라요.');
+    },
+    givePick: (data) => {
+      ui.give = { from: shownSeat(table()).id, what: data.id };
+      const others = rules()
+        .seatList(table())
+        .filter((one) => one.id !== ui.give.from);
+      openTargets('giveTo', shownSeat(table()).code, whoTargets(others), { title: '누구에게 넘길까요?' });
+    },
+    giveTo: (data) => {
+      dialogs().close();
+      const [kind, count] = ui.give.what.split(':');
+      change((next) => rules().giveTo(next, ui.give.from, data.id, kind, count));
+    },
     seatResources: (data) => changeSeat((seat) => (seat.resources = step(seat.resources, data.by))),
     seatClues: (data) => changeSeat((seat) => (seat.clues = step(seat.clues, data.by))),
     seatAlarm: (data) => changeSeat((seat) => (seat.alarm = step(seat.alarm || 0, data.by))),
@@ -4343,6 +4412,16 @@ MKH.table = (function () {
         '어느 토큰을 봉인할까요?',
         'cardSeal',
         tokens.map((token) => [token, view().tokenLabel(token)]),
+      );
+    },
+    /* 12-20 손 조작 빈 곳: 봉인 구문이 없는 카드(고대 문명의 봉인 · 마테오 신부 · 시나리오 효과)도 주머니의 토큰을 손으로 봉인한다(풀기는 전처럼). */
+    cardSealAnyOpen: () => {
+      const tokens = Array.from(new Set(table().bag));
+      choose(
+        '어느 토큰을 봉인할까요?',
+        'cardSeal',
+        tokens.map((token) => [token, view().tokenLabel(token)]),
+        '카드 글대로 골라 주세요. 카드가 플레이 영역을 떠나면 주머니로 돌아가요.',
       );
     },
     cardSeal: (data) => changeSeat((seat, next) => rules().sealToken(next, seat, focusItem(next), data.id)),

@@ -916,3 +916,22 @@
     '여기 열쇠 없음': (table, item, seat, key) =>
       Boolean(hereOf(table, item)) && !standingSeats(table).some((one) => one.at === hereOf(table, item).uid && (one.keys || []).includes(key)),
   });
+
+  /* 12-20 16:14 망령 「남은거 계속 해」(손 조작 빈 곳): 조사자끼리 자원 · 단서 넘기기 — 전에는 내 − 와 상대 + 를 따로 눌러야 했다(카드 효과로 넘길 때 · 실수 고치기).
+     n 이 'all' 이면 가진 것 모두. 규칙상 넘기는 것은 카드 효과가 있을 때뿐 — 탁자는 막지 않고 기록만 남긴다. */
+  const GIVE_WORDS = { resources: '자원', clues: '단서' };
+
+  function giveTo(table, fromId, toId, kind, count) {
+    const from = table.seats[fromId];
+    const to = table.seats[toId];
+    if (!from || !to || from === to || !GIVE_WORDS[kind]) {
+      return;
+    }
+    const amount = Math.min(from[kind] || 0, count === 'all' ? from[kind] || 0 : Number(count) || 0);
+    if (!amount) {
+      return;
+    }
+    from[kind] -= amount;
+    to[kind] = (to[kind] || 0) + amount;
+    log(table, from.name + ' → ' + to.name + ': ' + GIVE_WORDS[kind] + ' ' + amount + '개를 넘겼어요.');
+  }
