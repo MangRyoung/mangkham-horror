@@ -1388,6 +1388,8 @@
     drawUnder,
     liftVeil,
     toggleInfest,
+    mirageOffer,
+    mirageFlip,
     moveEnemyRandom,
     moveEnemyTo,
     moveSeat,

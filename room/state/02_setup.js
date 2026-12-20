@@ -623,13 +623,14 @@
     /* 12-19 19:26 망령 「의식 장소는 … 가운데 장소랑 연결된 건데, 위쪽 아컴 숲이랑 일자로 연결된 것처럼 헷갈리게 배치해요」:
        이어진 장소의 위아래 · 옆이 다 차 있으면 이어지지 않은 다른 장소 옆(일자로 늘어선 것처럼 보인다)이 아니라 이어진 장소의 대각선 칸에 놓는다. */
     const roomy = (place) => cellsNear(table, place).length > 0;
-    const linked = table.places.filter((place) => linkedPlaces(place.code, code));
+    /* 12-20 신기루 「따로 둔 장소를 판에」: 「@ 여기」면 뒤집은 그 장소 옆에(신기루 장소에는 연결 기호가 없다). */
+    const linked = step.where ? placesWith(table, [step.where]) : table.places.filter((place) => linkedPlaces(place.code, code));
     const beside = linked.find(roomy);
     const corner = beside ? null : linked.find((place) => cornersNear(table, place).length);
     const near = beside || corner || table.places.find(roomy);
     const cells = corner ? cornersNear(table, corner) : near ? cellsNear(table, near) : [];
     const [row, col] = cells[0] || [0, Math.max(-1, ...table.places.map((place) => place.col)) + 1];
-    table.places.push(newPlace(table, code, row, col));
+    table.places.push(mirageEnters(table, newPlace(table, code, row, col)));
     log(
       table,
       '장소 「' + nameOf(code) + '」을(를) ' + (near ? '「' + nameOf(near.code) + '」 ' + (corner ? '대각선 옆에' : '옆에') : '판에') + ' 놓았어요.',

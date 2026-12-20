@@ -1364,13 +1364,14 @@ MKH.tablestate = (function () {
     /* 12-19 19:26 망령 「의식 장소는 … 가운데 장소랑 연결된 건데, 위쪽 아컴 숲이랑 일자로 연결된 것처럼 헷갈리게 배치해요」:
        이어진 장소의 위아래 · 옆이 다 차 있으면 이어지지 않은 다른 장소 옆(일자로 늘어선 것처럼 보인다)이 아니라 이어진 장소의 대각선 칸에 놓는다. */
     const roomy = (place) => cellsNear(table, place).length > 0;
-    const linked = table.places.filter((place) => linkedPlaces(place.code, code));
+    /* 12-20 신기루 「따로 둔 장소를 판에」: 「@ 여기」면 뒤집은 그 장소 옆에(신기루 장소에는 연결 기호가 없다). */
+    const linked = step.where ? placesWith(table, [step.where]) : table.places.filter((place) => linkedPlaces(place.code, code));
     const beside = linked.find(roomy);
     const corner = beside ? null : linked.find((place) => cornersNear(table, place).length);
     const near = beside || corner || table.places.find(roomy);
     const cells = corner ? cornersNear(table, corner) : near ? cellsNear(table, near) : [];
     const [row, col] = cells[0] || [0, Math.max(-1, ...table.places.map((place) => place.col)) + 1];
-    table.places.push(newPlace(table, code, row, col));
+    table.places.push(mirageEnters(table, newPlace(table, code, row, col)));
     log(
       table,
       '장소 「' + nameOf(code) + '」을(를) ' + (near ? '「' + nameOf(near.code) + '」 ' + (corner ? '대각선 옆에' : '옆에') : '판에') + ' 놓았어요.',
@@ -4173,6 +4174,7 @@ MKH.tablestate = (function () {
     hauntDo: effectHauntDo,
     tekeliShuffle: effectTekeliShuffle,
     actionDebt: effectActionDebt,
+    sceneStep: effectSceneStep,
     tekeliDraw: effectTekeliDraw,
     tekeliBottom: effectTekeliBottom,
     tekeliReturn: effectTekeliReturn,
@@ -6094,7 +6096,7 @@ MKH.tablestate = (function () {
   /* 따로 둔 카드를 판에 올린다: 장소는 고른 칸에, 적은 고른 장소(없으면 판 밖)에. */
   function placeAside(table, asideIndex, row, col) {
     const [code] = table.aside.splice(asideIndex, 1);
-    table.places.push(newPlace(table, code, row, col));
+    table.places.push(mirageEnters(table, newPlace(table, code, row, col)));
     log(table, '장소 「' + nameOf(code) + '」을(를) 놓았어요.');
   }
 
@@ -6125,7 +6127,7 @@ MKH.tablestate = (function () {
   function toggleReveal(table, place) {
     place.revealed = !place.revealed;
     if (place.revealed) {
-      place.clues = clueCount(table, MKH.data.card(place.code) || {});
+      place.clues = mirageClues(table, place, clueCount(table, MKH.data.card(place.code) || {}));
       log(table, '장소 「' + nameOf(place.code) + '」을(를) 공개했어요. 단서 ' + place.clues + '.');
       revealEffects(table, place);
     }
@@ -6148,7 +6150,8 @@ MKH.tablestate = (function () {
     if (fixed.place === HERE) {
       fixed.place = code;
     }
-    ['codes', 'places']
+    /* 12-20 신기루 「이 장소의 조사자 · 적을 기억의 감옥으로」(장소 비우기 여기 → …): from · to 칸도. */
+    ['codes', 'places', 'from', 'to']
       .filter((key) => Array.isArray(fixed[key]) && fixed[key].includes(HERE))
       .forEach((key) => {
         fixed[key] = fixed[key].map((item) => (item === HERE ? code : item));
@@ -8407,6 +8410,8 @@ MKH.tablestate = (function () {
   /* 12-20 「남은 것 더 진행」: 컬렉션에서(따로 둔 곳에 없으면 그 번호로 새로 — 발루시아의 선봉장 · 애슐리 클라크),
      장소 「파멸최다」(파멸이 가장 많은 장소) · 「먼곳」(모든 조사자에게서 가장 먼 장소) — 후보가 여럿이면 판 위 띠 「출현 장소 고르기」. */
   function stepAsideSpawn(table, step) {
+    /* 12-20 치명적인 신기루: 따로 둔 적이 시나리오 더미(「기억」 적)에 있으면 거기서 꺼내 온다. */
+    pileToAside(table, step.codes);
     const kept = table.aside.find((item) => step.codes.some((wanted) => sameCard(item, wanted)));
     const code = kept || (step.collection && MKH.data.card(step.codes[0]) ? step.codes[0] : '');
     const picks = asidePickPlaces(table, step.places);
@@ -8445,6 +8450,13 @@ MKH.tablestate = (function () {
     );
     if (!step.exhausted) {
       engageIfAlone(table, enemy, null);
+    }
+  }
+
+  function pileToAside(table, codes) {
+    const piled = (table.piles || []).flatMap((pile) => pile.codes).find((item) => codes.some((wanted) => sameCard(item, wanted)));
+    if (piled && !table.aside.some((item) => codes.some((wanted) => sameCard(item, wanted))) && takeFromPiles(table, piled)) {
+      table.aside.push(piled);
     }
   }
 
@@ -9688,6 +9700,113 @@ MKH.tablestate = (function () {
     seat.actionDebt = (seat.actionDebt || 0) + 1;
     autoLog(table, seat.name + ': 다음 차례에 행동 1을 잃어요.');
   }
+
+  /* ── 신기루(땅끝 — 치명적인 신기루, 12-20 같은 검토) ──
+     장소 줄 「신기루: n( 인원) <번호>|…」(괄호 안의 카드) · 「신기루 뒤집으면: <일>」(뒷면 이야기의 일 — 고르는 것은 「결정:」).
+     미공개 면이 없어 판에 들어오면 바로 공개하고(펼 때는 조사자가 들어올 때), 괄호 안의 카드가 판 · 승점 더미에 있는 만큼 단서값을 신기루값씩 낮춘다.
+     [신속] 그 장소의 조사자들이 신기루값만큼 단서를 모아 내고 뒤집는다 — 모두의 화면에 뒷면 창, 「신기루 뒤집으면」의 일. 괄호 안의 카드가 모두 나왔으면 사라진 신기루(못 뒤집음). */
+  function mirageCount(table, mirage) {
+    return mirage.value * (mirage.per ? Math.max(1, table.order.length) : 1);
+  }
+
+  /* 괄호 안의 카드 가운데 판(장소 · 적 · 조사자 영역) · 승점 더미에 있는 수. */
+  function mirageShown(table, mirage) {
+    const inPlay = (code) =>
+      table.places.some((place) => sameCard(place.code, code)) ||
+      table.enemies.some((enemy) => sameCard(enemy.code, code)) ||
+      table.victory.some((other) => sameCard(other, code)) ||
+      seatList(table).some((seat) => seat.play.some((item) => sameCard(item.code, code)));
+    return mirage.codes.filter(inPlay).length;
+  }
+
+  /* 공개할 때의 단서(toggleReveal): 신기루 장소면 나와 있는 괄호 카드마다 신기루값씩 덜어 낸다. */
+  function mirageClues(table, place, clues) {
+    const mirage = MKH.auto.mirage(place.code);
+    if (!mirage) {
+      return clues;
+    }
+    const cut = mirageShown(table, mirage) * mirageCount(table, mirage);
+    if (cut) {
+      autoLog(
+        table,
+        '「' + nameOf(place.code) + '」 신기루 — 이미 나온 기억 ' + mirageShown(table, mirage) + '개만큼 단서값을 ' + cut + ' 낮췄어요.',
+      );
+    }
+    return Math.max(0, clues - cut);
+  }
+
+  /* 판에 들어오는 신기루 장소는 공개 면으로(펼 때는 조사자가 아직 없어 들어갈 때 공개). */
+  function mirageEnters(table, place) {
+    if (MKH.auto.mirage(place.code) && table.order && table.order.length) {
+      toggleReveal(table, place);
+    }
+    return place;
+  }
+
+  /* 장소 창 「신기루 뒤집기」를 띄울지: 신기루 장소 · 그 장소에 선 조사자 · 사라지지 않음. */
+  function mirageOffer(table, place, seat) {
+    const mirage = place && MKH.auto.mirage(place.code);
+    if (!mirage || !seat || seat.at !== place.uid) {
+      return null;
+    }
+    return { cost: mirageCount(table, mirage), gone: mirageShown(table, mirage) >= mirage.codes.length };
+  }
+
+  function mirageFlip(table, place, seat) {
+    const offer = mirageOffer(table, place, seat);
+    if (!offer) {
+      return;
+    }
+    const pool = standingSeats(table)
+      .filter((other) => other.at === place.uid)
+      .reduce((sum, other) => sum + other.clues, 0);
+    if (offer.gone || pool < offer.cost) {
+      log(
+        table,
+        '알림 — 「' +
+          nameOf(place.code) +
+          '」: ' +
+          (offer.gone ? '신기루가 사라져 다시 뒤집을 수 없어요.' : '이 장소의 조사자들 단서가 ' + offer.cost + '개 모자라요.'),
+      );
+      return;
+    }
+    groupPay(table, place.uid, offer.cost);
+    const card = MKH.data.card(place.code) || {};
+    if (card.back_link) {
+      table.backShow = { code: card.back_link, from: place.code, stamp: Date.now() + ':' + Math.random().toString(36).slice(2, 6) };
+    }
+    log(table, seat.name + ': 「' + nameOf(place.code) + '」 신기루 — 단서 ' + offer.cost + '개를 모아 내고 뒤집었어요.');
+    const effects = MKH.auto.mirageFlipEffects(place.code);
+    if (effects.length && autoOn(table)) {
+      runEffects(table, seat, placeItem(place), effects);
+    } else {
+      log(table, '알림 — 뒷면 글대로 해 주세요(신기루 장소는 다시 앞면으로).');
+    }
+  }
+
+  /* 일 「판 일: <세팅 일>」 — 카드 효과 안에서 세팅 일을 한다(「여기」 = 이 카드의 장소). */
+  function effectSceneStep(table, seat, item, effect) {
+    if (effect.step.kind !== 'step') {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 「' + effect.text + '」은(는) 손으로 해 주세요.');
+      return;
+    }
+    const place = item.place ? placeOf(table, item.place) : placeOf(table, (seat || {}).at);
+    const step = place ? hereStep(effect.step, place.code) : effect.step;
+    if (stepApplies(table, step)) {
+      SETUP_STEPS[step.op](table, step);
+    }
+  }
+
+  /* 세팅 일 「장소 붙은 카드 버리기 <장소>」. */
+  function stepShedPlaceAttach(table, step) {
+    placesWith(table, step.codes).forEach((place) => {
+      while ((place.attach || []).length) {
+        moveAttached(table, place, 0, 'discard');
+      }
+    });
+  }
+
+  Object.assign(SETUP_STEPS, { shedPlaceAttach: stepShedPlaceAttach });
   /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
   /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.
      공개한 카드(item.shown)를 옮기는 것이라 공개한 카드 창이 닫혔으면(이미 옮겼으면) 아무것도 하지 않는다.
@@ -11922,6 +12041,8 @@ MKH.tablestate = (function () {
     drawUnder,
     liftVeil,
     toggleInfest,
+    mirageOffer,
+    mirageFlip,
     moveEnemyRandom,
     moveEnemyTo,
     moveSeat,

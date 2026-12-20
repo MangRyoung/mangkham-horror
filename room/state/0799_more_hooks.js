@@ -573,3 +573,110 @@
     seat.actionDebt = (seat.actionDebt || 0) + 1;
     autoLog(table, seat.name + ': 다음 차례에 행동 1을 잃어요.');
   }
+
+  /* ── 신기루(땅끝 — 치명적인 신기루, 12-20 같은 검토) ──
+     장소 줄 「신기루: n( 인원) <번호>|…」(괄호 안의 카드) · 「신기루 뒤집으면: <일>」(뒷면 이야기의 일 — 고르는 것은 「결정:」).
+     미공개 면이 없어 판에 들어오면 바로 공개하고(펼 때는 조사자가 들어올 때), 괄호 안의 카드가 판 · 승점 더미에 있는 만큼 단서값을 신기루값씩 낮춘다.
+     [신속] 그 장소의 조사자들이 신기루값만큼 단서를 모아 내고 뒤집는다 — 모두의 화면에 뒷면 창, 「신기루 뒤집으면」의 일. 괄호 안의 카드가 모두 나왔으면 사라진 신기루(못 뒤집음). */
+  function mirageCount(table, mirage) {
+    return mirage.value * (mirage.per ? Math.max(1, table.order.length) : 1);
+  }
+
+  /* 괄호 안의 카드 가운데 판(장소 · 적 · 조사자 영역) · 승점 더미에 있는 수. */
+  function mirageShown(table, mirage) {
+    const inPlay = (code) =>
+      table.places.some((place) => sameCard(place.code, code)) ||
+      table.enemies.some((enemy) => sameCard(enemy.code, code)) ||
+      table.victory.some((other) => sameCard(other, code)) ||
+      seatList(table).some((seat) => seat.play.some((item) => sameCard(item.code, code)));
+    return mirage.codes.filter(inPlay).length;
+  }
+
+  /* 공개할 때의 단서(toggleReveal): 신기루 장소면 나와 있는 괄호 카드마다 신기루값씩 덜어 낸다. */
+  function mirageClues(table, place, clues) {
+    const mirage = MKH.auto.mirage(place.code);
+    if (!mirage) {
+      return clues;
+    }
+    const cut = mirageShown(table, mirage) * mirageCount(table, mirage);
+    if (cut) {
+      autoLog(
+        table,
+        '「' + nameOf(place.code) + '」 신기루 — 이미 나온 기억 ' + mirageShown(table, mirage) + '개만큼 단서값을 ' + cut + ' 낮췄어요.',
+      );
+    }
+    return Math.max(0, clues - cut);
+  }
+
+  /* 판에 들어오는 신기루 장소는 공개 면으로(펼 때는 조사자가 아직 없어 들어갈 때 공개). */
+  function mirageEnters(table, place) {
+    if (MKH.auto.mirage(place.code) && table.order && table.order.length) {
+      toggleReveal(table, place);
+    }
+    return place;
+  }
+
+  /* 장소 창 「신기루 뒤집기」를 띄울지: 신기루 장소 · 그 장소에 선 조사자 · 사라지지 않음. */
+  function mirageOffer(table, place, seat) {
+    const mirage = place && MKH.auto.mirage(place.code);
+    if (!mirage || !seat || seat.at !== place.uid) {
+      return null;
+    }
+    return { cost: mirageCount(table, mirage), gone: mirageShown(table, mirage) >= mirage.codes.length };
+  }
+
+  function mirageFlip(table, place, seat) {
+    const offer = mirageOffer(table, place, seat);
+    if (!offer) {
+      return;
+    }
+    const pool = standingSeats(table)
+      .filter((other) => other.at === place.uid)
+      .reduce((sum, other) => sum + other.clues, 0);
+    if (offer.gone || pool < offer.cost) {
+      log(
+        table,
+        '알림 — 「' +
+          nameOf(place.code) +
+          '」: ' +
+          (offer.gone ? '신기루가 사라져 다시 뒤집을 수 없어요.' : '이 장소의 조사자들 단서가 ' + offer.cost + '개 모자라요.'),
+      );
+      return;
+    }
+    groupPay(table, place.uid, offer.cost);
+    const card = MKH.data.card(place.code) || {};
+    if (card.back_link) {
+      table.backShow = { code: card.back_link, from: place.code, stamp: Date.now() + ':' + Math.random().toString(36).slice(2, 6) };
+    }
+    log(table, seat.name + ': 「' + nameOf(place.code) + '」 신기루 — 단서 ' + offer.cost + '개를 모아 내고 뒤집었어요.');
+    const effects = MKH.auto.mirageFlipEffects(place.code);
+    if (effects.length && autoOn(table)) {
+      runEffects(table, seat, placeItem(place), effects);
+    } else {
+      log(table, '알림 — 뒷면 글대로 해 주세요(신기루 장소는 다시 앞면으로).');
+    }
+  }
+
+  /* 일 「판 일: <세팅 일>」 — 카드 효과 안에서 세팅 일을 한다(「여기」 = 이 카드의 장소). */
+  function effectSceneStep(table, seat, item, effect) {
+    if (effect.step.kind !== 'step') {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 「' + effect.text + '」은(는) 손으로 해 주세요.');
+      return;
+    }
+    const place = item.place ? placeOf(table, item.place) : placeOf(table, (seat || {}).at);
+    const step = place ? hereStep(effect.step, place.code) : effect.step;
+    if (stepApplies(table, step)) {
+      SETUP_STEPS[step.op](table, step);
+    }
+  }
+
+  /* 세팅 일 「장소 붙은 카드 버리기 <장소>」. */
+  function stepShedPlaceAttach(table, step) {
+    placesWith(table, step.codes).forEach((place) => {
+      while ((place.attach || []).length) {
+        moveAttached(table, place, 0, 'discard');
+      }
+    });
+  }
+
+  Object.assign(SETUP_STEPS, { shedPlaceAttach: stepShedPlaceAttach });

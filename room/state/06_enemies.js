@@ -653,7 +653,7 @@
   /* 따로 둔 카드를 판에 올린다: 장소는 고른 칸에, 적은 고른 장소(없으면 판 밖)에. */
   function placeAside(table, asideIndex, row, col) {
     const [code] = table.aside.splice(asideIndex, 1);
-    table.places.push(newPlace(table, code, row, col));
+    table.places.push(mirageEnters(table, newPlace(table, code, row, col)));
     log(table, '장소 「' + nameOf(code) + '」을(를) 놓았어요.');
   }
 
@@ -684,7 +684,7 @@
   function toggleReveal(table, place) {
     place.revealed = !place.revealed;
     if (place.revealed) {
-      place.clues = clueCount(table, MKH.data.card(place.code) || {});
+      place.clues = mirageClues(table, place, clueCount(table, MKH.data.card(place.code) || {}));
       log(table, '장소 「' + nameOf(place.code) + '」을(를) 공개했어요. 단서 ' + place.clues + '.');
       revealEffects(table, place);
     }
@@ -707,7 +707,8 @@
     if (fixed.place === HERE) {
       fixed.place = code;
     }
-    ['codes', 'places']
+    /* 12-20 신기루 「이 장소의 조사자 · 적을 기억의 감옥으로」(장소 비우기 여기 → …): from · to 칸도. */
+    ['codes', 'places', 'from', 'to']
       .filter((key) => Array.isArray(fixed[key]) && fixed[key].includes(HERE))
       .forEach((key) => {
         fixed[key] = fixed[key].map((item) => (item === HERE ? code : item));

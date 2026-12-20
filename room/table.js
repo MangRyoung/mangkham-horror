@@ -1013,6 +1013,18 @@ MKH.table = (function () {
       : [];
   }
 
+  /* 12-20 치명적인 신기루: 신기루 장소에 선 내 조사자에게 「신기루 뒤집기」(이 장소 조사자들이 단서를 모아 냄 — 신속). */
+  function mirageOffer(place) {
+    const offer = rules().mirageOffer(table(), place, actor(table()));
+    if (!offer) {
+      return [];
+    }
+    const label = offer.gone
+      ? '신기루가 사라졌어요 (괄호 안의 카드가 모두 나옴)'
+      : '신기루 뒤집기 — 이 장소 조사자들이 단서 ' + offer.cost + '개를 모아 내고 (신속)';
+    return [['placeMirage', label, { primary: !offer.gone }]];
+  }
+
   /* 12-19 망령 「장소에 다는 단추 … 비슷한 것들 좀 있지 않나?」: 공개한 장소의 능력 단추(구문 「단추 …」) — 그 장소에 서 있는 내 조사자만. */
   function placeButtonOffer(place) {
     const me = actor(table());
@@ -1084,6 +1096,7 @@ MKH.table = (function () {
         .concat(placeButtonOffer(place))
         .concat(resignOffer(place))
         .concat(exploreOffer(place))
+        .concat(mirageOffer(place))
         .concat((place.keys || []).map((key, index) => ['placeKeyTake', '열쇠(' + key + ') 가져가기', { id: String(index), primary: true }])),
       /* 12-09 「회합」 2인 시험: 질풍각의 [자유] 이동 · 도피 · 지름길처럼 카드로 옮길 때 행동이 빠졌다 — 행동 없이 옮기는 단추(들어온 뒤 효과는 그대로 걸린다). */
       secondary: findButtons(place.revealed ? [place.code] : [])
@@ -3866,6 +3879,11 @@ MKH.table = (function () {
     vehicleMoveFree: () => pickVehiclePlace(true),
     vehicleRemove: () => {
       change((next) => rules().removeVehicle(next, ui.focus.vehicle));
+      dialogs().close();
+    },
+    placeMirage: () => {
+      const uid = ui.focus.uid;
+      changeActor((seat, next) => rules().mirageFlip(next, rules().placeOf(next, uid), seat));
       dialogs().close();
     },
     placeInfest: () => {

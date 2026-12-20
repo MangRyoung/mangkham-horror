@@ -201,6 +201,8 @@
   /* 12-20 「남은 것 더 진행」: 컬렉션에서(따로 둔 곳에 없으면 그 번호로 새로 — 발루시아의 선봉장 · 애슐리 클라크),
      장소 「파멸최다」(파멸이 가장 많은 장소) · 「먼곳」(모든 조사자에게서 가장 먼 장소) — 후보가 여럿이면 판 위 띠 「출현 장소 고르기」. */
   function stepAsideSpawn(table, step) {
+    /* 12-20 치명적인 신기루: 따로 둔 적이 시나리오 더미(「기억」 적)에 있으면 거기서 꺼내 온다. */
+    pileToAside(table, step.codes);
     const kept = table.aside.find((item) => step.codes.some((wanted) => sameCard(item, wanted)));
     const code = kept || (step.collection && MKH.data.card(step.codes[0]) ? step.codes[0] : '');
     const picks = asidePickPlaces(table, step.places);
@@ -239,6 +241,13 @@
     );
     if (!step.exhausted) {
       engageIfAlone(table, enemy, null);
+    }
+  }
+
+  function pileToAside(table, codes) {
+    const piled = (table.piles || []).flatMap((pile) => pile.codes).find((item) => codes.some((wanted) => sameCard(item, wanted)));
+    if (piled && !table.aside.some((item) => codes.some((wanted) => sameCard(item, wanted))) && takeFromPiles(table, piled)) {
+      table.aside.push(piled);
     }
   }
 

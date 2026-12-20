@@ -502,6 +502,13 @@ MKH.auto = (function () {
       (found) => tekeliReturnSpec(found[0]),
       ['내 덱(위 n장)의 테켈리리를 처리하지 않고 테켈리리 덱으로(하나 · 모두)', '테켈리리 돌려놓기 위 9'],
     ],
+    /* 12-20 치명적인 신기루: 카드 효과 안에서 세팅 일(「여기」 = 이 카드의 장소) — 뒷면 이야기의 「따로 둔 장소를 판에」 · 「따로 둔 적 출현」. */
+    [
+      /^판 일: (.+)$/,
+      'sceneStep',
+      (found) => ({ text: found[1], step: sceneStep(found[1]) }),
+      ['카드 효과 안에서 세팅 일 하나', '판 일: 장소 이어 놓기 08557 @ 여기'],
+    ],
     [/^유령 처리$/, 'hauntDo', () => ({}), ['내 장소의 유령 능력을 모두(장소 · 거기 적 · 붙은 카드 · 주요사건 옆)', '유령 처리']],
     [
       /^자원 -(\d+) 모자란 만큼 공포$/,
@@ -1113,8 +1120,11 @@ MKH.auto = (function () {
   }
 
   /* 「실패하면 고르기」의 선택지 하나: 보이는 글은 적힌 그대로, 일은 ` 그리고 ` 로 나눠 읽는다. */
+  /* 12-20 치명적인 신기루: 앞에 「라벨」을 달면 보이는 글은 라벨(「살아 있음」 · 「지워짐」), 일은 그 뒤. */
   function failOption(text) {
-    return Object.assign(parseOption(text.split(' 그리고 ').join('; ')), { text });
+    const labeled = /^「([^」]+)」 (.+)$/.exec(text);
+    const does = labeled ? labeled[2] : text;
+    return Object.assign(parseOption(does.split(' 그리고 ').join('; ')), { text: labeled ? labeled[1] : text });
   }
 
   function parseEffects(text) {
@@ -1506,6 +1516,19 @@ MKH.auto = (function () {
       'tekeliRule',
       (found) => ({ rule: found[1] }),
       ['테켈리리 처리를 바꾸는 카드(그 장소에 있을 때 · 위협 영역에 있을 때)', '테켈리리: 한 번 더'],
+    ],
+    /* 12-20 치명적인 신기루: 「신기루 n [인원] (카드들)」 · 뒤집으면 하는 뒷면 이야기의 일. */
+    [
+      /^신기루: (\d+)( 인원)? (\S+)$/,
+      'mirage',
+      (found) => ({ value: Number(found[1]), per: Boolean(found[2]), codes: found[3].split('|') }),
+      ['신기루 장소(뒤집는 데 드는 단서 · 괄호 안의 카드)', '신기루: 1 인원 08557|08558|08559'],
+    ],
+    [
+      /^신기루 뒤집으면: (.+)$/,
+      'mirageFlip',
+      (found) => ({ effects: parseEffects(found[1]) }),
+      ['신기루를 뒤집으면 하는 뒷면 이야기의 일', '신기루 뒤집으면: 결정: …'],
     ],
     [/^유령: (.+)$/, 'haunted', (found) => ({ effects: parseEffects(found[1]) }), ['유령 능력(조사 실패 · 「유령 처리」 때)', '유령: 행동 -1']],
     [
@@ -1904,6 +1927,7 @@ MKH.auto = (function () {
     [/^세팅: 감염 시작 (\d+) 3인이상 (\d+)$/, 'step', (found) => ({ op: 'infestStart', count: Number(found[1]), many: Number(found[2]) })],
     [/^세팅: 감염 주머니에 넣기 (.+)$/, 'step', (found) => ({ op: 'infestAdd', tokens: found[1].split(' ') })],
     [/^세팅: 감염 판정$/, 'step', () => ({ op: 'infestTest' })],
+    [/^세팅: 장소 붙은 카드 버리기 (\S+)$/, 'step', (found) => ({ op: 'shedPlaceAttach', codes: found[1].split('|') })],
     /* 12-20 땅끝: 「(아직 조사자 덱의 일부가 아닌) 모든 테켈리리 약점 카드를 섞어 테켈리리 덱을 만든다」 · 뒷면 「조사자마다 테켈리리 맨 위 n장을 덱에 섞는다」. */
     [/^세팅: 테켈리리 덱 만들기 (.+)$/, 'step', (found) => ({ op: 'tekeliBuild', codes: found[1].split('|') })],
     [
@@ -2057,9 +2081,9 @@ MKH.auto = (function () {
     ],
     /* 따로 둔 장소를 이어진(연결 기호) 장소 옆 빈 칸에 — 이미 판에 있으면 그대로(「플레이 중이 아니면 따로 둔 의식 장소를 놓는다」). */
     [
-      /^세팅: 장소 이어 놓기 (\S+)$/,
+      /^세팅: 장소 이어 놓기 (\S+)(?: @ (\S+))?$/,
       'step',
-      (found) => ({ op: 'placeLinked', codes: found[1].split('|') }),
+      (found) => ({ op: 'placeLinked', codes: found[1].split('|'), where: found[2] || '' }),
       ['따로 둔 장소를 이어진 곳 옆에(판이 여럿이면 |)', '세팅: 장소 이어 놓기 <장소>'],
     ],
     [
@@ -2212,6 +2236,8 @@ MKH.auto = (function () {
     'mineCartAgain',
     'haunted',
     'tekeliRule',
+    'mirage',
+    'mirageFlip',
     'oceanToll',
     'noBoardEngaged',
     'boardLink',
@@ -2324,6 +2350,8 @@ MKH.auto = (function () {
     mineCartAgain: '광차 한 칸 더',
     haunted: '유령',
     tekeliRule: '테켈리리',
+    mirage: '신기루',
+    mirageFlip: '신기루 뒤집으면',
     oceanToll: '바다 이동 행동',
     noBoardEngaged: '교전 중 탑승 막기',
     boardLink: '판 전체 연결',
@@ -3176,6 +3204,14 @@ MKH.auto = (function () {
   const tekeliKeep = (code) => tekeliRuleOf(code, '내 덱에 다시 섞기');
   const tekeliMist = (code) => tekeliRuleOf(code, '섞는 대신 뽑기');
 
+  function mirage(code) {
+    return effects('cards', code, 'mirage')[0] || null;
+  }
+
+  function mirageFlipEffects(code) {
+    return (effects('cards', code, 'mirageFlip')[0] || { effects: [] }).effects;
+  }
+
   function haunted(code) {
     return effects('cards', code, 'haunted').map((line) => line.effects);
   }
@@ -3555,6 +3591,8 @@ MKH.auto = (function () {
     tekeliKeep,
     tekeliMist,
     tekeliReturnSpec,
+    mirage,
+    mirageFlipEffects,
     oceanToll,
     noBoardEngaged,
     noMythosDraw,
