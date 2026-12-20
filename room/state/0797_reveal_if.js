@@ -68,6 +68,7 @@
     hand: (table, seat) => seat.hand.length,
     horror: (table, seat) => seat.horror,
     actStage: (table) => ((MKH.data.card(table.act.codes[table.act.at]) || {}).stage || 0) + 1,
+    vengeance: (table) => table.victory.reduce((sum, code) => sum + ((MKH.data.card(code) || {}).vengeance || 0), 1),
   });
 
   function enemyValue(table, enemy, stat) {
@@ -282,8 +283,9 @@
 
   function effectPlaceCluesHere(table, seat, item, effect) {
     const place = placeOf(table, seat.at);
+    const by = effect.by * (effect.per ? Math.max(1, table.order.length) : 1);
     if (place) {
-      place.clues = (place.clues || 0) + effect.by;
-      autoLog(table, '「' + nameOf(place.code) + '」에 단서 +' + effect.by + '.');
+      place.clues = (place.clues || 0) + by;
+      autoLog(table, '「' + nameOf(place.code) + '」에 단서 +' + by + '.');
     }
   }

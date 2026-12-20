@@ -302,11 +302,15 @@
       log(table, seat.name + ': 탐사 — 맞는 카드가 없어요.');
       return -1;
     }
+    /* 12-20 흔들다리 · 무너진 통로 · 갈림길 「탐사하려 할 때」 · 뱀 소굴 「탐사한 뒤」: 떠나기 전 장소의 강제. */
+    exploreForced(table, seat, here, '탐사할 때');
     const [code] = pile.splice(index, 1);
     pile.splice(0, pile.length, ...shuffle(pile));
     spendAction(seat, true);
     log(table, seat.name + ': 탐사 — ' + index + '장을 넘기고 「' + nameOf(code) + '」을(를) 찾았어요.');
-    return exploreFound(table, seat, here, code);
+    const found = exploreFound(table, seat, here, code);
+    exploreForced(table, seat, here, '탐사 뒤');
+    return found;
   }
 
   /* 12-17 04:16 망령 「잊힌 시대 탐험이라던지 등등도」: 탐사로 찾은 카드 — 장소면 지금 장소 옆 빈 칸에 놓고 그리로 이동(단서도 — 공개 면으로 들어온다),

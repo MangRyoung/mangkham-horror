@@ -198,15 +198,29 @@
   }
 
   /* 따로 둔 카드의 적 하나를 그 장소(「무작위」 = 판의 장소 중 무작위 · 「대표」 = 대표 조사자 장소)에 — 피해를 얹을 수 있다(인원 = 조사자 수만큼). */
+  /* 12-20 「남은 것 더 진행」: 컬렉션에서(따로 둔 곳에 없으면 그 번호로 새로 — 발루시아의 선봉장 · 애슐리 클라크),
+     장소 「파멸최다」(파멸이 가장 많은 장소) · 「먼곳」(모든 조사자에게서 가장 먼 장소) — 후보가 여럿이면 판 위 띠 「출현 장소 고르기」. */
   function stepAsideSpawn(table, step) {
-    const code = table.aside.find((item) => step.codes.some((wanted) => sameCard(item, wanted)));
-    const place = step.places.includes('무작위') ? shuffle(table.places.slice())[0] : boardPlaceOf(table, step.places);
+    const kept = table.aside.find((item) => step.codes.some((wanted) => sameCard(item, wanted)));
+    const code = kept || (step.collection && MKH.data.card(step.codes[0]) ? step.codes[0] : '');
+    const picks = asidePickPlaces(table, step.places);
+    const place = picks
+      ? picks.length === 1 && picks[0]
+      : step.places.includes('무작위')
+        ? shuffle(table.places.slice())[0]
+        : boardPlaceOf(table, step.places);
+    if (code && picks && picks.length > 1) {
+      takeAsideCode(table, kept);
+      const enemy = { uid: nextUid(table), code, damage: spawnDamage(table, step), exhausted: Boolean(step.exhausted), at: '', engaged: '' };
+      table.enemies.push(askSpawn(table, enemy, picks, ASIDE_PICKS[step.places[0]].name));
+      return;
+    }
     if (!code || !place) {
       log(table, '알림 — ' + (code ? '적이 나올 장소가 판에 없어요.' : '따로 둔 그 적이 없어요.') + ' 손으로 해 주세요.');
       return;
     }
-    table.aside.splice(table.aside.indexOf(code), 1);
-    const damage = step.damage * (step.per ? Math.max(1, table.order.length) : 1);
+    takeAsideCode(table, kept);
+    const damage = spawnDamage(table, step);
     /* 12-20 대니얼 체스터필드(03182 — 앞 자산 · 뒤 적): 적힌 번호가 면(a · b)까지 적혀 있으면 그 면으로. */
     const face = step.codes.find((wanted) => /[ab]$/.test(wanted) && sameCard(code, wanted)) || code;
     /* 12-20 달 도마뱀 · 인스머스 쇼고스 · 오세이로스 마쉬 「소진된 채로」: 소진이면 교전하지 않는다. */
@@ -214,7 +228,7 @@
     table.enemies.push(enemy);
     autoLog(
       table,
-      '따로 둔 「' +
+      (kept ? '따로 둔 「' : '컬렉션의 「') +
         nameOf(face) +
         '」을(를) 「' +
         nameOf(place.code) +
@@ -226,6 +240,37 @@
     if (!step.exhausted) {
       engageIfAlone(table, enemy, null);
     }
+  }
+
+  function spawnDamage(table, step) {
+    return step.damage * (step.per ? Math.max(1, table.order.length) : 1);
+  }
+
+  function takeAsideCode(table, code) {
+    if (code) {
+      table.aside.splice(table.aside.indexOf(code), 1);
+    }
+  }
+
+  /* 출현 장소 낱말: 맞는 장소들(없으면 판의 모든 장소). 낱말이 아니면 null. */
+  const ASIDE_PICKS = {
+    파멸최다: {
+      name: '파멸이 가장 많은 장소',
+      find: (table) => {
+        const most = Math.max(0, ...table.places.map((place) => place.doom || 0));
+        return table.places.filter((place) => (place.doom || 0) === most);
+      },
+    },
+    먼곳: { name: '모든 조사자에게서 가장 먼 장소', find: (table) => SPAWN_PICKS['모두에게서 가장 먼 장소'](table) },
+  };
+
+  function asidePickPlaces(table, places) {
+    const pick = ASIDE_PICKS[places[0]];
+    if (!pick) {
+      return null;
+    }
+    const found = pick.find(table);
+    return found.length ? found : table.places.slice();
   }
 
   /* 카드 효과로 쓰러진 조사자: 외상은 카드 · 결말 글대로(탁자는 적지 않는다). 「card」는 피해 · 공포 한도와 상관없어 저절로 일어서지 않는다. */
@@ -833,6 +878,11 @@
   }
 
   function stepPlaceClues(table, step) {
+    /* 12-20 크느 얀 정찰 「판의 장소마다 단서 1」: @ 모두. */
+    if (step.places.includes('모두')) {
+      table.places.forEach((place) => stepPlaceClues(table, Object.assign({}, step, { places: [place.code] })));
+      return;
+    }
     const place = boardPlaceOf(table, step.places);
     if (!place) {
       log(table, '알림 — 단서를 놓을 장소가 판에 없어요. 손으로 해 주세요.');

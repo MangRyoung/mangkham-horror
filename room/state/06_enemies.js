@@ -992,6 +992,7 @@
     }
     log(table, seat.name + ': 「' + nameOf(place.code) + '」(으)로 이동했어요.');
     if (from && from !== placeUid) {
+      leaveEffects(table, seat, from);
       enterEffects(table, seat, place);
     }
     engageAt(table, placeUid);

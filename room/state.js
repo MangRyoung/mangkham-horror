@@ -1043,11 +1043,15 @@ MKH.tablestate = (function () {
       log(table, seat.name + ': 탐사 — 맞는 카드가 없어요.');
       return -1;
     }
+    /* 12-20 흔들다리 · 무너진 통로 · 갈림길 「탐사하려 할 때」 · 뱀 소굴 「탐사한 뒤」: 떠나기 전 장소의 강제. */
+    exploreForced(table, seat, here, '탐사할 때');
     const [code] = pile.splice(index, 1);
     pile.splice(0, pile.length, ...shuffle(pile));
     spendAction(seat, true);
     log(table, seat.name + ': 탐사 — ' + index + '장을 넘기고 「' + nameOf(code) + '」을(를) 찾았어요.');
-    return exploreFound(table, seat, here, code);
+    const found = exploreFound(table, seat, here, code);
+    exploreForced(table, seat, here, '탐사 뒤');
+    return found;
   }
 
   /* 12-17 04:16 망령 「잊힌 시대 탐험이라던지 등등도」: 탐사로 찾은 카드 — 장소면 지금 장소 옆 빈 칸에 놓고 그리로 이동(단서도 — 공개 면으로 들어온다),
@@ -4159,6 +4163,12 @@ MKH.tablestate = (function () {
     groupClues: effectGroupClues,
     digDraw: effectDigDraw,
     findDraw: effectFindDraw,
+    ignoreNote: effectIgnoreNote,
+    handKeep: effectHandKeep,
+    horrorOverHand: effectHorrorOverHand,
+    tokenPeek: effectTokenPeek,
+    actionOrHorror: effectActionOrHorror,
+    topEnemyDraw: effectTopEnemyDraw,
     traitEnemyHit: effectTraitEnemyHit,
     mutate: effectMutate,
     mutateTrait: effectMutateTrait,
@@ -6412,6 +6422,7 @@ MKH.tablestate = (function () {
     }
     log(table, seat.name + ': 「' + nameOf(place.code) + '」(으)로 이동했어요.');
     if (from && from !== placeUid) {
+      leaveEffects(table, seat, from);
       enterEffects(table, seat, place);
     }
     engageAt(table, placeUid);
@@ -7121,6 +7132,10 @@ MKH.tablestate = (function () {
   function decideSeats(table, seat, item, scope) {
     if (scope === '조사자마다') {
       return standingSeats(table);
+    }
+    /* 12-20 고대의 전당 「그 장소의 조사자 누구든 자원 3을 내 취소」: 그 장소에 선 첫 조사자 한 사람이 고른다(다른 사람이 내면 그 사람이 손으로). */
+    if (scope === '같은 장소 한 사람') {
+      return decideSeats(table, seat, item, '같은 장소 조사자마다').slice(0, 1);
     }
     if (scope === '같은 장소 조사자마다') {
       const enemy = itemEnemy(table, item);
@@ -7952,6 +7967,7 @@ MKH.tablestate = (function () {
     hand: (table, seat) => seat.hand.length,
     horror: (table, seat) => seat.horror,
     actStage: (table) => ((MKH.data.card(table.act.codes[table.act.at]) || {}).stage || 0) + 1,
+    vengeance: (table) => table.victory.reduce((sum, code) => sum + ((MKH.data.card(code) || {}).vengeance || 0), 1),
   });
 
   function enemyValue(table, enemy, stat) {
@@ -8166,9 +8182,10 @@ MKH.tablestate = (function () {
 
   function effectPlaceCluesHere(table, seat, item, effect) {
     const place = placeOf(table, seat.at);
+    const by = effect.by * (effect.per ? Math.max(1, table.order.length) : 1);
     if (place) {
-      place.clues = (place.clues || 0) + effect.by;
-      autoLog(table, '「' + nameOf(place.code) + '」에 단서 +' + effect.by + '.');
+      place.clues = (place.clues || 0) + by;
+      autoLog(table, '「' + nameOf(place.code) + '」에 단서 +' + by + '.');
     }
   }
   /* ── 조각 0798_manual_more.js — 따로 둔 조우 세트 · 더미 통째로 · 장소에 카드 놓기 · 장소 비우기 · 장 동안 특성 적 키워드 ── */
@@ -8371,15 +8388,29 @@ MKH.tablestate = (function () {
   }
 
   /* 따로 둔 카드의 적 하나를 그 장소(「무작위」 = 판의 장소 중 무작위 · 「대표」 = 대표 조사자 장소)에 — 피해를 얹을 수 있다(인원 = 조사자 수만큼). */
+  /* 12-20 「남은 것 더 진행」: 컬렉션에서(따로 둔 곳에 없으면 그 번호로 새로 — 발루시아의 선봉장 · 애슐리 클라크),
+     장소 「파멸최다」(파멸이 가장 많은 장소) · 「먼곳」(모든 조사자에게서 가장 먼 장소) — 후보가 여럿이면 판 위 띠 「출현 장소 고르기」. */
   function stepAsideSpawn(table, step) {
-    const code = table.aside.find((item) => step.codes.some((wanted) => sameCard(item, wanted)));
-    const place = step.places.includes('무작위') ? shuffle(table.places.slice())[0] : boardPlaceOf(table, step.places);
+    const kept = table.aside.find((item) => step.codes.some((wanted) => sameCard(item, wanted)));
+    const code = kept || (step.collection && MKH.data.card(step.codes[0]) ? step.codes[0] : '');
+    const picks = asidePickPlaces(table, step.places);
+    const place = picks
+      ? picks.length === 1 && picks[0]
+      : step.places.includes('무작위')
+        ? shuffle(table.places.slice())[0]
+        : boardPlaceOf(table, step.places);
+    if (code && picks && picks.length > 1) {
+      takeAsideCode(table, kept);
+      const enemy = { uid: nextUid(table), code, damage: spawnDamage(table, step), exhausted: Boolean(step.exhausted), at: '', engaged: '' };
+      table.enemies.push(askSpawn(table, enemy, picks, ASIDE_PICKS[step.places[0]].name));
+      return;
+    }
     if (!code || !place) {
       log(table, '알림 — ' + (code ? '적이 나올 장소가 판에 없어요.' : '따로 둔 그 적이 없어요.') + ' 손으로 해 주세요.');
       return;
     }
-    table.aside.splice(table.aside.indexOf(code), 1);
-    const damage = step.damage * (step.per ? Math.max(1, table.order.length) : 1);
+    takeAsideCode(table, kept);
+    const damage = spawnDamage(table, step);
     /* 12-20 대니얼 체스터필드(03182 — 앞 자산 · 뒤 적): 적힌 번호가 면(a · b)까지 적혀 있으면 그 면으로. */
     const face = step.codes.find((wanted) => /[ab]$/.test(wanted) && sameCard(code, wanted)) || code;
     /* 12-20 달 도마뱀 · 인스머스 쇼고스 · 오세이로스 마쉬 「소진된 채로」: 소진이면 교전하지 않는다. */
@@ -8387,7 +8418,7 @@ MKH.tablestate = (function () {
     table.enemies.push(enemy);
     autoLog(
       table,
-      '따로 둔 「' +
+      (kept ? '따로 둔 「' : '컬렉션의 「') +
         nameOf(face) +
         '」을(를) 「' +
         nameOf(place.code) +
@@ -8399,6 +8430,37 @@ MKH.tablestate = (function () {
     if (!step.exhausted) {
       engageIfAlone(table, enemy, null);
     }
+  }
+
+  function spawnDamage(table, step) {
+    return step.damage * (step.per ? Math.max(1, table.order.length) : 1);
+  }
+
+  function takeAsideCode(table, code) {
+    if (code) {
+      table.aside.splice(table.aside.indexOf(code), 1);
+    }
+  }
+
+  /* 출현 장소 낱말: 맞는 장소들(없으면 판의 모든 장소). 낱말이 아니면 null. */
+  const ASIDE_PICKS = {
+    파멸최다: {
+      name: '파멸이 가장 많은 장소',
+      find: (table) => {
+        const most = Math.max(0, ...table.places.map((place) => place.doom || 0));
+        return table.places.filter((place) => (place.doom || 0) === most);
+      },
+    },
+    먼곳: { name: '모든 조사자에게서 가장 먼 장소', find: (table) => SPAWN_PICKS['모두에게서 가장 먼 장소'](table) },
+  };
+
+  function asidePickPlaces(table, places) {
+    const pick = ASIDE_PICKS[places[0]];
+    if (!pick) {
+      return null;
+    }
+    const found = pick.find(table);
+    return found.length ? found : table.places.slice();
   }
 
   /* 카드 효과로 쓰러진 조사자: 외상은 카드 · 결말 글대로(탁자는 적지 않는다). 「card」는 피해 · 공포 한도와 상관없어 저절로 일어서지 않는다. */
@@ -9006,6 +9068,11 @@ MKH.tablestate = (function () {
   }
 
   function stepPlaceClues(table, step) {
+    /* 12-20 크느 얀 정찰 「판의 장소마다 단서 1」: @ 모두. */
+    if (step.places.includes('모두')) {
+      table.places.forEach((place) => stepPlaceClues(table, Object.assign({}, step, { places: [place.code] })));
+      return;
+    }
     const place = boardPlaceOf(table, step.places);
     if (!place) {
       log(table, '알림 — 단서를 놓을 장소가 판에 없어요. 손으로 해 주세요.');
@@ -9030,6 +9097,131 @@ MKH.tablestate = (function () {
     '여기 열쇠 없음': (table, item, seat, key) =>
       Boolean(hereOf(table, item)) && !standingSeats(table).some((one) => one.at === hereOf(table, item).uid && (one.keys || []).includes(key)),
   });
+  /* ── 조각 0799_more_hooks.js — 장소 강제의 때 더(떠날 때 · 차례 시작 · 토큰 공개 · 탐사) · 판정 차이 조건 · 보급품 결정 ── */
+  /* 12-20 망령 「남은 것 더 진행」(구문이 없던 185장 — 잊힌 시대 · 꿈을 먹는 자 · 카르코사 · 진홍색 열쇠 · 땅끝 …의 장소 강제):
+     장소 카드의 「강제 <때>: …」를 그 장소에 선 조사자에게 — 떠날 때(옮긴 뒤 떠난 장소의 줄을 돈다 · 「이동을 취소」는 알림으로) · 차례를 거기서 시작할 때 ·
+     거기서 판정하다 혼돈 토큰이 나왔을 때(조건 「토큰 a|b」 · 「조사 중」 · 「회피 중」) · 거기서 탐사할 때 · 탐사한 뒤. */
+  function placeItem(place) {
+    return { code: place.code, place: place.uid };
+  }
+
+  function leaveEffects(table, seat, fromUid) {
+    const place = placeOf(table, fromUid);
+    if (place && autoOn(table)) {
+      runForced(table, seat, placeItem(place), '떠날 때');
+    }
+  }
+
+  function turnBeginsHere(table, seat) {
+    const place = placeOf(table, seat.at);
+    if (place && autoOn(table)) {
+      runForced(table, seat, placeItem(place), '차례 시작 여기');
+    }
+  }
+
+  /* 판정 중 토큰이 나오면 판정하는 조사자가 선 장소의 「강제 토큰 공개:」(조건 「토큰 …」이 방금 나온 토큰을 본다 — table.lastToken). */
+  function placeTokenForced(table, token) {
+    const seat = table.test && table.seats[table.test.seat];
+    const place = seat && placeOf(table, seat.at);
+    if (!place || !autoOn(table)) {
+      return;
+    }
+    table.lastToken = token;
+    runForced(table, seat, placeItem(place), '토큰 공개');
+    delete table.lastToken;
+  }
+
+  function exploreForced(table, seat, place, when) {
+    if (place && autoOn(table)) {
+      runForced(table, seat, placeItem(place), when);
+    }
+  }
+
+  /* 판정 차이(성공이면 +, 실패면 − 모자란 수): endTest 가 조사 성공 뒤 · 조사 실패 강제 동안 table.lastMargin 에 적어 둔다. */
+  function marginNow(table) {
+    return typeof table.lastMargin === 'number' ? table.lastMargin : null;
+  }
+
+  Object.assign(FORCED_IF, {
+    토큰: (table, item, seat, tokens) => Boolean(table.lastToken) && tokens.split('|').includes(table.lastToken),
+    '조사 중': (table) => Boolean(table.test) && table.test.kind === 'investigate',
+    '회피 중': (table) => Boolean(table.test) && table.test.kind === 'evade',
+    '판정 차이 이상': (table, item, seat, least) => marginNow(table) !== null && marginNow(table) >= Number(least),
+    '판정 차이 이하': (table, item, seat, most) => marginNow(table) !== null && marginNow(table) >= 0 && marginNow(table) <= Number(most),
+    '실패 차이 이상': (table, item, seat, least) => marginNow(table) !== null && marginNow(table) < 0 && -marginNow(table) >= Number(least),
+    '내 열쇠 없음': (table, item, seat) => Boolean(seat) && !(seat.keys || []).length,
+    '내 장소 범람': (table, item, seat) => Boolean(seat) && ((placeOf(table, seat.at) || {}).flood || 0) > 0,
+  });
+
+  /* 「무시: <까닭>」 — 보급품(밧줄 · 분필 · 지도 …)이 있어 효과를 받지 않는 선택지. 탁자는 까닭만 적는다. */
+  function effectIgnoreNote(table, seat, item, effect) {
+    log(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(item.code) + '」 효과를 받지 않아요(' + effect.why + ').');
+  }
+
+  /* 「손 n장만 남기기」 — 손이 n장이 될 때까지 골라 버린다(판 위 띠의 고르기). */
+  function effectHandKeep(table, seat, item, effect) {
+    const over = seat ? seat.hand.length - effect.keep : 0;
+    if (over > 0) {
+      effectPick(table, seat, item, { scope: '', from: 'hand', count: over, trait: '', swarm: '', discard: true });
+    }
+  }
+
+  function effectHorrorOverHand(table, seat, item, effect) {
+    const over = seat ? Math.max(0, seat.hand.length - effect.over) : 0;
+    if (over) {
+      seat.horror += over;
+      autoLog(table, seat.name + ': 손이 ' + effect.over + '장을 ' + over + '장 넘어 공포 ' + over + '(「' + nameOf(item.code) + '」).');
+    }
+  }
+
+  /* 「토큰 공개해 a|b 이면: …」 — 판정 밖에서 혼돈 토큰 하나를 공개해 보고 곧바로 주머니에 둔다. 맞는 토큰이면 뒤의 일. */
+  function effectTokenPeek(table, seat, item, effect) {
+    if (!table.bag.length) {
+      return;
+    }
+    const token = table.bag[Math.floor(Math.random() * table.bag.length)];
+    const hit = effect.tokens.includes(token);
+    autoLog(
+      table,
+      (seat ? seat.name + ': ' : '') +
+        '「' +
+        nameOf(item.code) +
+        '」 — 혼돈 토큰 ' +
+        (MKH.text.ICONS[token] || token) +
+        (hit ? ' → 효과를 받아요.' : ' → 아무 일 없어요.'),
+    );
+    if (hit) {
+      runEffects(table, seat, item, effect.effects);
+    }
+  }
+
+  function effectActionOrHorror(table, seat) {
+    if (!seat) {
+      return;
+    }
+    if (seat.actions > 0) {
+      seat.actions -= 1;
+      autoLog(table, seat.name + ': 행동 1을 잃었어요.');
+    } else {
+      seat.horror += 1;
+      autoLog(table, seat.name + ': 잃을 행동이 없어 공포 1.');
+    }
+  }
+
+  /* 「조우 덱 위 버려 적이면 뽑기」(안뜰): 맨 위 한 장을 버리고, 적이면 그 적을 뽑는다. */
+  function effectTopEnemyDraw(table, seat) {
+    const top = table.enc.deck.shift();
+    if (!top) {
+      return;
+    }
+    if ((MKH.data.card(top) || {}).type_code === 'enemy' && seat) {
+      autoLog(table, seat.name + ': 조우 덱 맨 위 「' + nameOf(top) + '」 — 적이라 뽑아요.');
+      drawThisFor(table, seat, top);
+      return;
+    }
+    table.enc.discard.push(top);
+    autoLog(table, '조우 덱 맨 위 「' + nameOf(top) + '」을(를) 버렸어요.');
+  }
   /* ── 조각 079_reveal_put.js — 폭로 「판에 내기 · 붙이기」 ── */
   /* 12-19 망령 「폭로 「판에 내기 · 붙이기」 약 80장」: 조우 덱에서 나온 자산 · 장소 · 재앙을 판에 놓는 일.
      공개한 카드(item.shown)를 옮기는 것이라 공개한 카드 창이 닫혔으면(이미 옮겼으면) 아무것도 하지 않는다.
@@ -9799,6 +9991,7 @@ MKH.tablestate = (function () {
     log(table, '혼돈 토큰: ' + (MKH.text.ICONS[token] || token));
     symbolHit(table, token);
     runTokenDos(table, '공개', [token]);
+    placeTokenForced(table, token);
     if (token === 'elder_sign') {
       runElder(table, '공개');
     }
@@ -10631,12 +10824,16 @@ MKH.tablestate = (function () {
       }
       discardOnSuccess(table);
       successDoEffects(table);
+      table.lastMargin = testMargin(table, result);
       investigatedForced(table);
+      delete table.lastMargin;
     }
     if (result.drawn && !result.success && autoOn(table)) {
       commitFailEffects(table, cards);
       laterEffects(table, table.test.failDo);
+      table.lastMargin = -shortfall(table);
       investigateFailedForced(table);
+      delete table.lastMargin;
     }
     const attacked = table.test.kind === 'fight' && table.enemies.find((enemy) => enemy.uid === table.test.target);
     if (attacked && result.drawn && !attacked.exhausted) {
@@ -10916,6 +11113,7 @@ MKH.tablestate = (function () {
       return;
     }
     portalOut(table, seat);
+    turnBeginsHere(table, seat);
     delete seat.air;
     const place = placeOf(table, seat.at);
     const ride = vehicleOf(table, seat);

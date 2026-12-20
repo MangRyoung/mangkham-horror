@@ -6,6 +6,10 @@
     if (scope === '조사자마다') {
       return standingSeats(table);
     }
+    /* 12-20 고대의 전당 「그 장소의 조사자 누구든 자원 3을 내 취소」: 그 장소에 선 첫 조사자 한 사람이 고른다(다른 사람이 내면 그 사람이 손으로). */
+    if (scope === '같은 장소 한 사람') {
+      return decideSeats(table, seat, item, '같은 장소 조사자마다').slice(0, 1);
+    }
     if (scope === '같은 장소 조사자마다') {
       const enemy = itemEnemy(table, item);
       /* 12-19 「계속」: 판의 장소(뼈 구덩이 — 「이 장소의 조사자마다 결정」)는 그 장소. */

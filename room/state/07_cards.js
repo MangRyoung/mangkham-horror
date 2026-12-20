@@ -622,6 +622,7 @@
     log(table, '혼돈 토큰: ' + (MKH.text.ICONS[token] || token));
     symbolHit(table, token);
     runTokenDos(table, '공개', [token]);
+    placeTokenForced(table, token);
     if (token === 'elder_sign') {
       runElder(table, '공개');
     }

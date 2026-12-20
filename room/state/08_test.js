@@ -758,12 +758,16 @@
       }
       discardOnSuccess(table);
       successDoEffects(table);
+      table.lastMargin = testMargin(table, result);
       investigatedForced(table);
+      delete table.lastMargin;
     }
     if (result.drawn && !result.success && autoOn(table)) {
       commitFailEffects(table, cards);
       laterEffects(table, table.test.failDo);
+      table.lastMargin = -shortfall(table);
       investigateFailedForced(table);
+      delete table.lastMargin;
     }
     const attacked = table.test.kind === 'fight' && table.enemies.find((enemy) => enemy.uid === table.test.target);
     if (attacked && result.drawn && !attacked.exhausted) {
@@ -1043,6 +1047,7 @@
       return;
     }
     portalOut(table, seat);
+    turnBeginsHere(table, seat);
     delete seat.air;
     const place = placeOf(table, seat.at);
     const ride = vehicleOf(table, seat);
