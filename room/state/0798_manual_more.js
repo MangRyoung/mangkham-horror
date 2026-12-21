@@ -54,7 +54,7 @@
         label +
         ' ' +
         names.length +
-        '개 중 「' +
+        ' 가운데 「' +
         picked +
         '」.',
     );
