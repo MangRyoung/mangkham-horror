@@ -8467,6 +8467,12 @@ MKH.tablestate = (function () {
     if (codes.includes('출발')) {
       return placeOf(table, table.pursuitStart) || null;
     }
+    /* 12-21 돌아온 에식스 카운티 특급열차 「차장」 「출현 — 가장 왼쪽에 있는 장소」: 가장 왼쪽 칸의 장소가 하나일 때만. */
+    if (codes.includes('가장왼쪽')) {
+      const col = Math.min(...table.places.map((one) => one.col));
+      const edge = table.places.filter((one) => one.col === col);
+      return edge.length === 1 ? edge[0] : null;
+    }
     const place = table.places.find((one) => codes.some((code) => one.code === code || sameLocation(one.code, code)));
     /* 12-20 꿈속의 카르코사 「창백한 가면을 쓴 남자가 있는 장소에 하스터 출현」: 장소가 아니라 판의 적 번호면 그 적이 있는 장소. */
     const foe = place ? null : table.enemies.find((enemy) => enemy.at && codes.some((code) => sameCard(enemy.code, code)));
@@ -8852,8 +8858,9 @@ MKH.tablestate = (function () {
     }
   }
 
+  /* 12-21 「조사자마다 외상 n」(쓰러뜨리지 않음): 카드 효과는 판에 남은 조사자에게만 — 이미 후퇴하거나 쓰러진 조사자는 받지 않는다. */
   function stepAllTrauma(table, step) {
-    seatList(table).forEach((seat) => addTrauma(table, seat, step.trauma, step.count));
+    standingSeats(table).forEach((seat) => addTrauma(table, seat, step.trauma, step.count));
   }
 
   /* 12-21 뒷면의 「기록지에 ○○를 적는다」: 탁자에 적어 두고(table.logNotes) 끝내기 창이 진행 기록에 같이 적는다 — 다음 시나리오 펴기 창이 그 글로 답을 먼저 고른다. */

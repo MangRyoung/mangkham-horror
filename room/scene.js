@@ -220,7 +220,20 @@ MKH.roomscene = (function () {
     const mixed = returned.flatMap((step) =>
       step.op === 'pile' && !fixedBottom.includes(step.name) ? [step, { op: 'pileShuffle', name: step.name }] : [step],
     );
-    return base.concat(mixed).map((step) => withReturnTwins(step, scene));
+    return hoistPiles(base, mixed).map((step) => withReturnTwins(step, scene));
+  }
+
+  /* 12-21 (돌아온 에식스 카운티 특급열차 — 「돌아온」 객차가 한 번도 안 놓였다): 「돌아온」 상자가 더미에 얹는 줄은 본편이 그 더미를 쌓는 줄 바로 뒤로 올린다.
+     뒤에 이어 붙이면 본편 줄이 더미에서 장소를 다 뽑아 놓은 뒤에야 얹혔다. 본편이 그 더미에서 판에 놓기만 할 때만(더미끼리 옮기는 시나리오는 차례가 얽혀 그대로) —
+     본편에 없는 더미 · 그 밖의 줄은 전처럼 끝에. */
+  function hoistPiles(base, returned) {
+    const builds = (step, name) => (step.op === 'pile' || step.op === 'pileBottom') && step.name === name;
+    const placed = (name) => base.some((own) => own.op === 'pilePlace' && own.name === name);
+    const moved = (name) => base.some((own) => own.op !== 'pilePlace' && isPileStep(own) && !builds(own, name) && [own.name, own.to].includes(name));
+    const early = returned.filter((step) => isPileStep(step) && base.some((own) => builds(own, step.name)) && placed(step.name) && !moved(step.name));
+    const late = returned.filter((step) => !early.includes(step));
+    const lastBuild = (name) => base.reduce((found, own, index) => (builds(own, name) ? index : found), -1);
+    return base.flatMap((own, index) => [own].concat(early.filter((step) => lastBuild(step.name) === index))).concat(late);
   }
 
   function returnPick(reference, answers) {

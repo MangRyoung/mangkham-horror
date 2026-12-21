@@ -39,7 +39,11 @@ RESOLUTION_ID = re.compile(r'^R(\d+)$')
 WHO = {'all': 'all', 'lead_investigator': 'lead'}
 TRAUMA_KEYS = ('physical', 'mental')
 # 앱 안에서만 뜻이 있는 물음(덱 고치기 화면 · 다른 캠페인에 알리기) — 할 일로 치지 않는다.
-QUIET_INPUTS = ('upgrade_decks', 'send_campaign_link')
+QUIET_INPUTS = ('upgrade_decks', 'send_campaign_link', 'receive_campaign_link', 'save_decks')
+# 12-21 망령 「계속 해봐 그럼」(못 옮긴 갈림 211개 줄이기): 할 일이 없는 차례 종류(이야기 · 테두리 · 조우 세트 안내) — 효과가 달려 있으면 그 효과는 읽는다.
+QUIET_STEPS = ('story', 'border', 'encounter_sets')
+# 수가 정해지지 않은 외상(사망 · 광기)은 글 줄로 — 차례의 글이 한국어로 없을 때 쓰는 말.
+FATES = {('all', 'killed'): '살아남은 조사자는 모두 사망합니다.', ('all', 'insane'): '살아남은 조사자는 모두 광기에 빠집니다.', ('lead', 'killed'): '대표 조사자가 사망합니다.', ('lead', 'insane'): '대표 조사자가 광기에 빠집니다.'}
 SAID_BY = ('card', 'bag', 'text')
 # 효과 종류 → 줄의 종류(글은 그 차례의 글을 쓴다). 표에 없는 효과(campaign_data 등 앱 안쪽 것)는 줄을 만들지 않는다.
 TEXT_KINDS = {'add_card': 'card', 'remove_card': 'card', 'add_weakness': 'card', 'replace_card': 'card', 'add_chaos_token': 'bag', 'remove_chaos_token': 'bag'}
@@ -87,6 +91,9 @@ def effect_lines(step, effect, words):
     who = WHO.get(effect.get('investigator'))
     text = korean(step.get('text'), words)
     if kind == 'campaign_log':
+        # 앱이 속으로만 쓰는 표시(hidden 묶음)는 사람이 할 일이 아니다.
+        if effect.get('section') in APP_SECTIONS:
+            return [], False
         logged = korean(effect.get('text'), words)
         return ([{'kind': 'log', 'text': logged}], False) if logged else ([], bool(effect.get('text')))
     if kind == 'earn_xp' and effect.get('bonus'):
@@ -102,6 +109,9 @@ def effect_lines(step, effect, words):
         for token, by in text_changes(step.get('text')).items():
             changes.setdefault(token, by)
         return [{'kind': 'bag', 'text': text or plain_words(step.get('text') or ''), 'bag': changes}], False
+    fate = next((FATES.get((who, key)) for key in ('killed', 'insane') if effect.get(key)), None) if kind == 'trauma' else None
+    if fate and not text:
+        return [{'kind': 'text', 'text': fate}], False
     if kind == 'trauma' or kind in TEXT_KINDS:
         return ([{'kind': TEXT_KINDS.get(kind, 'text'), 'text': text}] if text else [], not text)
     return [], False
@@ -126,6 +136,14 @@ YES, NO = '예', '아니요'
 # 앱이 속으로만 쓰는 기록지 묶음(글이 「더미」 같은 자리 표시) — 물음으로 쓰지 않는다.
 APP_SECTIONS = ('hidden',)
 LOG_QUESTION = '기록지에 「{}」(이)라고 적혀 있나요?'
+# 12-21 못 옮긴 갈림 줄이기: 기록지의 이름 붙은 칸 · 쓰러진 조사자 · 수 칸 견주기는 우리가 물음을 짓는다.
+LISTED_QUESTION = '기록지의 「{}」 칸에 ‘{}’이(가) 적혀 있나요?'
+STATUS_ASKS = {'defeated': '이번 시나리오에서 쓰러진 조사자가 있나요?', 'resigned': '이번 시나리오에서 후퇴한 조사자가 있나요?'}
+COMPARE_QUESTION = '기록지의 「{}」과(와) 「{}」을(를) 견줘 주세요.'
+DIFFICULTY_QUESTION = '이 캠페인의 난이도는 무엇인가요?'
+DIFFICULTIES = {'easy': '쉬움', 'standard': '보통', 'hard': '어려움', 'expert': '전문가'}
+NO_TOKEN_QUESTION = '혼돈 주머니에 [{}] 토큰이 하나도 없나요?'
+COMPARE_LESS, COMPARE_SAME, COMPARE_MORE = '「{}」이(가) 「{}」보다 적다', '둘이 같다', '「{}」이(가) 「{}」보다 많다'
 PICK_ONE = '하나를 골라 주세요.'
 MAX_DEPTH = 4
 CARD_ASKS = {'has_card': '‘{}’ 카드를 덱에 가진 조사자가 있나요?', 'campaign_log_section_exists': '조사자 ‘{}’이(가) 이 캠페인에 있나요?'}
@@ -134,8 +152,9 @@ CARD_ASKS = {'has_card': '‘{}’ 카드를 덱에 가진 조사자가 있나�
 class Reader:
     """시나리오 하나의 결말 차례를 줄로 읽는다."""
 
-    def __init__(self, scenario, words, entries, names):
+    def __init__(self, scenario, words, entries, names, titles=None):
         self.names = names
+        self.titles = {key: title for key, title in (titles or {}).items() if HANGUL.search(title or '')}
         self.by_id = {step.get('id'): step for step in scenario['steps']}
         self.by_resolution = {resolution.get('id'): resolution for resolution in scenario.get('resolutions') or []}
         self.words = words
@@ -185,7 +204,69 @@ class Reader:
         # 카드를 가졌나 · 그 조사자가 캠페인에 있나: 카드 이름(우리 자료의 한국어 이름)으로 물음을 짓는다.
         named = CARD_ASKS.get(condition.get('type'))
         card = self.names.get(condition.get('card') or condition.get('section')) if named else ''
-        return own or (LOG_QUESTION.format(entry) if entry else '') or (named.format(card) if card else '')
+        return own or (LOG_QUESTION.format(entry) if entry else '') or (named.format(card) if card else '') or self.listed_question(condition) or STATUS_ASKS.get(self.status_of(condition), '')
+
+    def status_of(self, condition):
+        return condition.get('investigator') if condition.get('type') == 'scenario_data' and condition.get('scenario_data') == 'investigator_status' else None
+
+    def listed_question(self, condition):
+        """기록지의 이름 붙은 칸(제물로 바쳐진 자 · 살해된 VIP)에 카드 이름이 적혔나를 보는 갈림 — 칸 이름과 카드 이름이 한국어로 있을 때."""
+        title = self.titles.get(condition.get('section')) if condition.get('type') == 'campaign_log' else ''
+        card = self.names.get(condition.get('id')) or self.names.get(str(condition.get('id'))[:5])
+        return LISTED_QUESTION.format(title, card) if title and card else ''
+
+    def compare_question(self, step):
+        """기록지의 수 칸 둘(또는 수 칸과 정해진 수)을 견주는 갈림 → 물음 글과 (더 적다 · 같다 · 더 많다) 답 글. 칸 이름이 한국어로 없으면 None."""
+        condition = step.get('condition') or {}
+        if step.get('type') != 'branch' or condition.get('type') != 'math' or condition.get('operation') != 'compare':
+            return None
+        sides = [self.side_name(condition.get(key) or {}) for key in ('opA', 'opB')]
+        if not all(sides):
+            return None
+        return COMPARE_QUESTION.format(*sides), {-1: COMPARE_LESS.format(*sides), 0: COMPARE_SAME, 1: COMPARE_MORE.format(*sides)}
+
+    def side_name(self, side):
+        if side.get('type') == 'constant':
+            return str(side.get('value'))
+        entry = self.entries.get((side.get('section'), side.get('id'))) if side.get('id') else ''
+        return entry or (self.titles.get(side.get('section'), '') if side.get('type') == 'campaign_log_count' and not side.get('id') else '')
+
+    def ask_compare(self, step, seen, depth):
+        asked = self.compare_question(step)
+        options = (step.get('condition') or {}).get('options') or []
+        if not asked or depth >= MAX_DEPTH or any('numCondition' not in option for option in options):
+            return None
+        text, labels = asked
+        by_sign = {option['numCondition']: option for option in options}
+        return {'kind': 'ask', 'id': step['id'], 'text': text, 'options': [self.option(labels[sign], by_sign.get(sign) or {}, seen, depth) for sign in (-1, 0, 1)]}
+
+    def ask_difficulty(self, step, seen, depth):
+        """난이도로 갈리는 갈림 → 난이도를 묻는다."""
+        condition = step.get('condition') or {}
+        options = condition.get('options') or []
+        if step.get('type') != 'branch' or condition.get('type') != 'campaign_data' or condition.get('campaign_data') != 'difficulty' or depth >= MAX_DEPTH:
+            return None
+        if any(option.get('condition') not in DIFFICULTIES for option in options) or condition.get('default_option'):
+            return None
+        return {'kind': 'ask', 'id': step['id'], 'text': DIFFICULTY_QUESTION, 'options': [self.option(DIFFICULTIES[option['condition']], option, seen, depth) for option in options]}
+
+    def ask_no_token(self, step, seen, depth):
+        """「혼돈 주머니에 그 토큰이 하나도 없으면」 갈림 → 예 · 아니요."""
+        condition = step.get('condition') or {}
+        options = condition.get('options') or []
+        if step.get('type') != 'branch' or condition.get('type') != 'campaign_data' or condition.get('campaign_data') != 'chaos_bag' or depth >= MAX_DEPTH:
+            return None
+        if len(options) != 1 or options[0].get('numCondition') != 0 or condition.get('default_option') or not condition.get('token'):
+            return None
+        text = NO_TOKEN_QUESTION.format(condition['token'])
+        return {'kind': 'ask', 'id': step['id'], 'text': text, 'options': [self.option(YES, options[0], seen, depth), {'label': NO, 'lines': [], 'more': False}]}
+
+    def app_version_steps(self, step):
+        """앱 판 번호로 갈리는 갈림(옛 저장 자료 맞추기): 새 판 쪽 차례를 그대로 잇는다. 그런 갈림이 아니면 None."""
+        condition = step.get('condition') or {}
+        if step.get('type') != 'branch' or condition.get('type') != 'campaign_data' or condition.get('campaign_data') != 'version':
+            return None
+        return next((option for option in condition.get('options') or [] if option.get('boolCondition') is True), {})
 
     def ask_branch(self, step, seen, depth):
         condition = step.get('condition') or {}
@@ -207,16 +288,29 @@ class Reader:
         text = korean(step.get('text'), self.words) or PICK_ONE
         return {'kind': 'ask', 'id': step['id'], 'text': text, 'options': [self.option(label, choice, seen, depth) for label, choice in zip(labels, choices)]}
 
+    def branch_has_work(self, step, seen, depth):
+        """물음으로 못 옮긴 갈림: 어느 갈래에도 할 일(줄 · 못 읽은 것)이 없으면 False — 이야기만 갈리는 갈림 · 앱 안쪽 설정만 바꾸는 갈림은 「안내서를 마저」로 알리지 않는다."""
+        condition = step.get('condition') or {}
+        sides = list(condition.get('options') or []) + ([condition['default_option']] if condition.get('default_option') else [])
+        for side in sides:
+            made = self.option('', side, seen, depth + 1)
+            lines, missed = tidy(made['lines'])
+            if lines or made['more'] or missed:
+                return True
+        return False
+
     def step(self, step, seen, depth):
         """차례 하나 → 줄들과 「마저 봐야 하나」."""
         kind = step.get('type')
         input_kind = (step.get('input') or {}).get('type')
-        if kind in ('story', 'border') or input_kind in QUIET_INPUTS:
+        if (kind in QUIET_STEPS and not step.get('effects')) or input_kind in QUIET_INPUTS:
             return [], False
-        asked = self.ask_branch(step, seen, depth) if kind == 'branch' else self.ask_choice(step, seen, depth) if input_kind == 'choose_one' else None
+        asked = (self.ask_branch(step, seen, depth) or self.ask_compare(step, seen, depth) or self.ask_difficulty(step, seen, depth) or self.ask_no_token(step, seen, depth)) if kind == 'branch' else self.ask_choice(step, seen, depth) if input_kind == 'choose_one' else None
         if asked:
             # 줄이 없는 물음도 일단 둔다 — 뒤의 갈림이 이 물음의 답(앱 안쪽 표시)으로 갈릴 수 있다. 끝까지 빈 것은 tidy 가 걷는다.
             return [asked], False
+        if kind == 'branch' and not self.branch_has_work(step, seen, depth):
+            return [], False
         effects = (step.get('effects') or []) + ((step.get('input') or {}).get('effects') or [] if input_kind == 'counter' else [])
         lines, more = ([], True) if kind and not effects else effects_lines(step, effects, self.words)
         # 줄로 못 옮긴 차례라도 그 차례의 글(할 일을 말로 적은 것)이 한국어로 있으면 그 글을 싣는다 — 사람이 글대로 한다.
@@ -240,6 +334,7 @@ class Reader:
             if self.follow_flag(step, lines, seen, depth + 1):
                 continue
             chosen = self.by_resolution_steps(step)
+            chosen = self.app_version_steps(step) if chosen is None else chosen
             if chosen is not None:
                 made, missed = effects_lines({}, chosen.get('effects') or [], self.words)
                 lines += [line for line in made if line not in lines]
@@ -297,8 +392,8 @@ def log_entries(scenarios, words):
     return found
 
 
-def scenario_resolutions(scenario, words, entries, names):
-    reader = Reader(scenario, words, entries, names)
+def scenario_resolutions(scenario, words, entries, names, titles=None):
+    reader = Reader(scenario, words, entries, names, titles)
     out = []
     for resolution in scenario.get('resolutions') or []:
         name = resolution_name(resolution)
@@ -879,7 +974,7 @@ def main():
             for reference in references[key] if told else []:
                 guides.setdefault(os.path.basename(folder), {}).setdefault(reference + '#' + resolution['id'], told)
         ids_to_refs.setdefault(folder, {})[scenario.get('id')] = references[key]
-        made = scenario_resolutions(scenario, words, campaign_entries[folder], names)
+        made = scenario_resolutions(scenario, words, campaign_entries[folder], names, section_titles(source, folder, words))
         asked = setup_questions(scenario, words, campaign_entries[folder], place_names(cards, key, (scenes.get(references[key][0]) or {}).get('aside') or ()))
         for reference in references[key] if asked else []:
             questions[reference] = asked
@@ -935,7 +1030,7 @@ def write_interludes(source, ids_to_refs, names, set_names, campaign_entries, gu
             after = next((refs[item] for item in order[at + 1 :] if item in refs), [])
             mine = dict(words, **load_po(os.path.join(source, 'i18n', 'ko', os.path.relpath(other, source)[:-5] + '.po')))
             entries = campaign_entries.get(folder) or {}
-            reader = Reader(scenario, mine, entries, names)
+            reader = Reader(scenario, mine, entries, names, section_titles(source, folder, mine))
             lines, more = reader.walk(list(scenario.get('setup') or []), set())
             lines, missed = tidy(lines)
             story = Guide(scenario, mine, entries, names, set_names).walk(scenario.get('setup') or [])
