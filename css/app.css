@@ -2843,7 +2843,18 @@ input.title {
     grid-template-columns: minmax(0, 1fr);
   }
   .opchips {
+    order: 1;
     margin-left: 0;
+  }
+  .opfaces {
+    zoom: min(1, calc((100vw - 74px) / 308px));
+  }
+  /* 12-22 휴대폰: 닫기가 수치 칸 아랫줄로 밀려났다 — 이름 옆(오른쪽 위)에 두고 수치 칸을 아랫줄로. */
+  .ophead {
+    gap: 8px 14px;
+  }
+  .opname {
+    flex: 1 1 0;
   }
   .opgrid {
     grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));

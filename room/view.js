@@ -168,7 +168,7 @@ MKH.tableview = (function () {
       ? `<button class="ghost mini" data-do="advance" data-id="${deckName}">다음 장</button>`
       : deck.done
         ? `<button class="mini" data-do="finishOpen">시나리오 끝내기</button>`
-        : `<button class="ghost mini" data-do="advance" data-id="${deckName}">마지막 장 뒤집기</button>`;
+        : `<button class="ghost mini" data-do="advance" data-id="${deckName}" title="마지막 장 뒤집기">뒤집기</button>`;
     const face = deck.done
       ? `<button class="tcard sideways" data-do="zoomBack" data-id="${escape(code)}" data-wide="1">${MKH.locmap.sprite(code, { back: true })}</button>`
       : sidewaysHtml(code, 'threadOpen', deckName);

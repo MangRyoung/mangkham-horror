@@ -4297,9 +4297,11 @@ img.gi {
 }
 @media (min-width: 1200px) {
   /* 12-19 20:13 망령 「이거 왜 밀려서 화면 좁아졌어. 어느정도 판 너비 고정시켜둬」: 웹툴의 채팅 칸을 넓히면 가운데(판 · 매트)가 끝없이 좁아졌다 —
-     가운데 칸은 --board-min 밑으로 줄지 않고, 그보다 좁으면 웹툴 화면(.scene)이 옆으로 넘긴다. */
+     가운데 칸은 --board-min 밑으로 줄지 않고, 그보다 좁으면 웹툴 화면(.scene)이 옆으로 넘긴다.
+     12-22 (망령 「1번 2번 해보고」 — 화면 점검): 노트북 폭(1200 ~ 1740px)에서는 채팅 칸이 기본 너비여도 1000px 가 안 들어가 맵 · 보드의 오른쪽이 늘 채팅 칸 뒤로 잘렸다 —
+     하한은 채팅 칸이 기본 너비(380px)일 때 남는 폭까지만(744px = 왼쪽 띠 306 + 채팅 칸 386 + 여백 52). 채팅 칸을 더 넓히면 전처럼 옆으로 넘긴다. */
   #roomTable {
-    --board-min: 1000px;
+    --board-min: clamp(560px, calc(100vw - 744px), 1000px);
     display: grid;
     grid-template-columns: 296px minmax(var(--board-min), 1fr);
     column-gap: 10px;
@@ -5295,7 +5297,7 @@ img.gi {
   flex-direction: row;
   flex-wrap: nowrap;
 }
-/* 단추 이름: 띠가 넓으면 긴 이름, 아니면 짧은 이름(room/view.js REFERENCE_BUTTONS). 좁은 화면(띠가 접히는 폭)은 긴 이름 그대로. */
+/* 단추 이름: 띠가 넓으면 긴 이름, 아니면 짧은 이름(room/view.js REFERENCE_BUTTONS). 12-22 휴대폰도 짧은 이름(긴 이름은 「캠…」 「탁…」으로 끊겨 무슨 단추인지 안 보였다). */
 .rphase .phmain {
   min-width: 0;
 }
@@ -5303,14 +5305,6 @@ img.gi {
   display: none;
 }
 @container (min-width: 1180px) {
-  .rphase .lfull {
-    display: inline;
-  }
-  .rphase .lshort {
-    display: none;
-  }
-}
-@media (max-width: 760px) {
   .rphase .lfull {
     display: inline;
   }
@@ -5741,5 +5735,315 @@ img.gi {
     position: static;
     float: right;
     margin: 0 0 6px 8px;
+  }
+}
+
+/* ── 12-22 휴대폰 폭 점검(망령 「1번 2번 해보고」 — 밝은 테마 · 휴대폰 폭 전체 점검) ──
+   「줄 수 줄이기 · 빈 칸 없애기」(12-21 망령)를 휴대폰의 단계 띠 · 참조 · 조우 덱 · 현황판 · 매트 · 손 줄에도. */
+.bpanel.enc .shownrow:has(> .hint) {
+  min-height: 0;
+}
+@media (max-width: 760px) {
+  /* 단계 띠: 단추 여섯이 한 줄을 나눠 갖고, 혼돈 주머니는 폭을 다 쓴다. */
+  .rphase .phmain,
+  .rphase .phrow,
+  .rphase .phrow > .phasebtns,
+  .phbag {
+    flex: 1 1 100%;
+  }
+  .rphase .phrow > .phasebtns {
+    display: flex;
+  }
+  .rphase .phrow > .phasebtns button {
+    flex: 1 1 auto;
+    padding-inline: 4px;
+  }
+  .rphase .bpanel.bag {
+    max-width: none;
+  }
+  /* 시나리오 참조: 카드는 글 왼쪽에. */
+  .tpanel.reference {
+    --cw: 64px;
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .refcard {
+    align-self: flex-start;
+  }
+  /* 확대 단추 줄과 더미 줄은 따로 한 줄씩(폭 360 에서 더미가 확대 단추를 덮었다). */
+  .rboard .zoombar {
+    float: none;
+    justify-content: center;
+    margin: 0 0 6px;
+  }
+  /* 조사자 현황판: 한 사람에 세 줄(이름 · 장소 / 피해와 공포 / 나머지). */
+  .rseats {
+    gap: 6px;
+  }
+  .seatcard {
+    gap: 3px;
+    padding: 5px 10px 6px;
+    border-top-width: 3px;
+  }
+  .seatcard .seatname {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .seatcard .seatname b {
+    flex: 0 1 auto;
+  }
+  .seatcard .seatname small {
+    flex: 1 1 0;
+  }
+  .seatcard .scbars {
+    flex-direction: row;
+    gap: 12px;
+  }
+  .seatcard .minibar {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .seatcard .minibar b {
+    min-width: 0;
+  }
+  /* 매트 머리: 이름 옆에 단추 둘 · 능력치는 폭을 넷으로 · 최대치의 빈 보정 자리는 걷는다 · 구슬 옆에 표시. */
+  .rmat {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .rmat .matmain {
+    gap: 6px 10px;
+    justify-content: space-between;
+  }
+  .rmat .face.big {
+    width: 36px;
+    height: 36px;
+  }
+  .rmat .whois {
+    flex: 1 1 0;
+    min-width: 120px;
+  }
+  .rmat .matname small {
+    display: none;
+  }
+  .rmat .headbtns {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .rmat .mathead .onepagebtn {
+    margin: 0;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  .rmat .skills {
+    flex: 1 1 100%;
+  }
+  .rmat .skill {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 3px 2px;
+  }
+  .rmat .vitals {
+    flex: 1 1 100%;
+  }
+  .rmat .maxadj em:empty {
+    display: none;
+  }
+  .rmat .matacts {
+    padding: 6px;
+  }
+  .rmat .matacts .act,
+  .rmat .matacts .endturn {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 36px;
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+  /* 플레이 · 위협 영역: 카드 폭 안에 토큰 − 수 + 만 두고 「소진」은 카드 위 딱지로(넓은 화면과 같은 꼴 — 손가락에 맞게 26px). 한 줄에 석 장에서 넉 장. */
+  .rmat .slotbox,
+  .rmat .slotbox.free,
+  .rmat .threatarea {
+    min-width: 0;
+    max-width: 100%;
+    padding: 4px 6px 6px;
+  }
+  .rmat .playarea .cards {
+    gap: 6px 4px;
+    min-height: 0;
+  }
+  .rmat .cardctl {
+    justify-content: center;
+    width: var(--cw);
+    gap: 0;
+  }
+  .rmat .cardctl .uselabel {
+    display: none;
+  }
+  .rmat .cardctl .ctl {
+    flex: none;
+    min-width: 26px;
+    height: 26px;
+    padding: 0;
+  }
+  .rmat .cardctl b {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .rmat .cardctl .numin {
+    width: 100%;
+  }
+  .rmat .cardctl .exh {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    z-index: 2;
+    height: 24px;
+    padding: 0 6px;
+    border-color: rgba(217, 184, 106, 0.6);
+    background: rgba(12, 16, 15, 0.85);
+    font-size: 11px;
+  }
+  /* 손 줄: 덱 · 버린 더미는 왼쪽에 세로로, 손 카드는 넉 장씩 접어 다 보이게(전에는 한 줄에 한 장 반만 보였다). */
+  .handwho small {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .handwho .sp {
+    display: none;
+  }
+  .rhand .handrow {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    gap: 6px 8px;
+    padding: 6px;
+  }
+  .rhand .handrow .pilebox {
+    --cw: 52px;
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .rhand .handrow .discardbox {
+    grid-row: 2;
+  }
+  .rhand .discardbox .ghostcard small {
+    font-size: 10px;
+    text-align: center;
+    word-break: keep-all;
+  }
+  .rhand .hand {
+    --cw: calc((min(100vw, 760px) - 142px) / 4);
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    flex-wrap: wrap;
+    gap: 6px 4px;
+    padding: 0;
+    overflow: visible;
+  }
+  .rhand .hand.closed {
+    --cw: 44px;
+  }
+}
+@media (min-width: 521px) and (max-width: 760px) {
+  .rhand .hand {
+    --cw: calc((100vw - 140px) / 7);
+  }
+}
+
+/* 12-22 노트북 폭(가운데 칸이 1000px 가 안 되는 창 — --board-min 참고): 혼돈 주머니는 단계 줄 오른쪽에(안 들어가면 아랫줄을 다 쓴다),
+   영구 카드 넉 장부터는 매트 머리 아래 제 줄, 확대 단추와 더미 줄은 겹치지 않게, 판정 중에는 맵 왼쪽을 덜 비운다. */
+@media (min-width: 1200px) and (max-width: 1740px) {
+  .rphase .phmain {
+    flex: 1 1 440px;
+  }
+  .phbag {
+    flex: 1 1 230px;
+  }
+  .rphase .bpanel.bag {
+    max-width: none;
+  }
+  .mkh-room:not(.mat-side) .rmat .mathead:has(.permrow > .tcard:nth-child(5)) {
+    flex-wrap: wrap;
+  }
+  .mkh-room:not(.mat-side) .rmat .permrow:has(> .tcard:nth-child(5)) {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    padding: 3px 0 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-left: 0;
+  }
+  .rboard > .boardpiles {
+    max-width: calc(100% - 410px);
+  }
+  .rboard {
+    --testw: 270px;
+  }
+  .rboard.testing .felt {
+    padding-left: 12px;
+  }
+  .rboard.testing:has(.bcorner.left:not(.folded)) .felt {
+    padding-left: 252px;
+  }
+  /* 판정 중에는 왼쪽 아래로 옮기던 더미 줄이 현황판을 덮는다 — 판정이 끝날 때까지 접어 둔다. */
+  .rboard.testing > .boardpiles {
+    display: none;
+  }
+}
+/* 12-22 맵 칸이 낮으면 판정 띠의 「토큰 뽑기」가 굴려야만 보였다 — 띠 아래쪽에 붙여 둔다. */
+@media (min-width: 1200px) {
+  .rboard > .rtest > .bar:has([data-do='tokenDraw']) {
+    position: sticky;
+    bottom: -6px;
+    z-index: 1;
+    margin: 0 -10px;
+    padding: 5px 10px 6px;
+    background: #24221a;
+  }
+}
+@media (min-width: 1200px) and (max-width: 1480px) {
+  .rboard > .boardpiles {
+    bottom: 54px;
+    max-width: calc(100% - 28px);
+  }
+  .rboard.testing:has(.bcorner.left:not(.folded)) .felt {
+    padding-left: 12px;
+  }
+}
+/* 12-22 창: 제목이 길면 「닫기」가 두 줄로 꺾이고(주요사건 창), 휴대폰의 단서 지불 창은 이름이 두 글자만 남았다. */
+.dhead > button {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .payrow {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .payrow .payname {
+    flex: 1 1 calc(100% - 50px);
+  }
+  .payrow .hint {
+    flex: 1 1 auto;
+  }
+}
+
+/* 12-22 휴대폰 판정 띠: 이름이 세 줄로 접히던 머리 — 이름은 첫 줄에 온전히, 끝내기 단추는 다음 줄에 나란히. */
+@media (max-width: 760px) {
+  .rtest > .testhead {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+  .rtest > .testhead > b {
+    flex: 1 1 calc(100% - 90px);
+    min-width: 0;
+  }
+  .rtest > .testhead > button:not([data-do='testFold']) {
+    flex: 1 1 40%;
   }
 }
