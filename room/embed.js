@@ -177,18 +177,32 @@ MKH.room = (function () {
     placeMat();
   }
 
-  /* 12-21 15:43 망령 「보드를 본인이 원하면 저기 세션/잡담 쪽에 보드 탭으로 넘겨서 화면을 더 넓게 쓸 수도 있으면」: 채팅을 오른쪽에 따로 둔 넓은 화면이면
-     채팅 탭 줄(#ctabs — 세션 · 잡담 옆)에 「보드」 탭을 세운다. 누르면 보드 칸(내 조사자의 매트 · 플레이 영역 .rmat)이 채팅 기록 자리로 옮겨 가고
-     가운데는 맵이 다 쓴다(css .mat-side — 손 줄처럼 묶음 안에 둔 채 자리만 화면에 고정). 세션 · 잡담을 누르거나 「보드」를 다시 누르면 돌아온다. 이 브라우저에 기억한다. */
+  /* 12-21 15:43 망령 「보드를 본인이 원하면 저기 세션/잡담 쪽에 보드 탭으로 넘겨서 화면을 더 넓게 쓸 수도 있으면」 ·
+     16:35 「세션/잡담 가면 보드가 아래 막 생기는거 좀 불편함. 그냥 체크로 보드판 고정을 시킬지 말지 고를 수 있게 해」:
+     판 왼쪽 아래의 체크 「보드 고정」(기본 켜짐 = 보드 칸이 맵 아래)을 끄면 보드 칸(내 조사자의 매트 · 플레이 영역 .rmat)은 맵 아래에서 빠지고
+     채팅 탭 줄(#ctabs — 세션 · 잡담 옆)의 「보드」 탭에서만 보인다(css .mat-side — 손 줄처럼 묶음 안에 둔 채 자리만 화면에 고정, 채팅 기록 자리).
+     세션 · 잡담 탭을 보는 동안은 보드 칸을 숨기고(.mat-off) 맵은 그대로 넓게 둔다. 체크는 이 브라우저에 기억, 어느 탭을 보고 있었는지는 이 화면에서만.
+     채팅을 오른쪽에 따로 둔 넓은 화면에서만 — 아니면 체크도 탭도 없고 보드 칸은 늘 맵 아래. */
   const MAT_KEY = 'mkh.room.matside';
   const watchedTabs = new WeakSet();
+  let matTabOn = true;
 
-  function matWanted() {
+  function matFloating() {
     return localStorage.getItem(MAT_KEY) === '1';
   }
 
-  function setMat(on) {
-    localStorage.setItem(MAT_KEY, on ? '1' : '0');
+  function matPin() {
+    return { can: Boolean(handSlot()), pinned: !matFloating() };
+  }
+
+  function toggleMatPin() {
+    localStorage.setItem(MAT_KEY, matFloating() ? '0' : '1');
+    matTabOn = true;
+    redraw();
+  }
+
+  function showMatTab(on) {
+    matTabOn = on;
     redraw();
   }
 
@@ -209,7 +223,7 @@ MKH.room = (function () {
       button.type = 'button';
       button.className = 'mkh-mattab';
       button.textContent = '보드';
-      button.title = '내 조사자 보드(매트 · 플레이 영역)를 채팅 칸에 띄우고 맵을 넓게 써요. 다시 누르거나 세션 · 잡담을 누르면 돌아와요.';
+      button.title = '내 조사자 보드(매트 · 플레이 영역). 맵 아래에 두려면 판 왼쪽 아래의 「보드 고정」을 켜요.';
       tabs.insertBefore(button, tabs.querySelector('.tkadd'));
     }
     button.classList.toggle('on', on);
@@ -221,9 +235,9 @@ MKH.room = (function () {
           const mine = event.target.closest('.mkh-mattab');
           if (mine) {
             event.stopPropagation();
-            setMat(!matWanted());
-          } else if (matWanted() && event.target.closest('button')) {
-            setMat(false);
+            showMatTab(true);
+          } else if (matFloating() && matTabOn && event.target.closest('button')) {
+            showMatTab(false);
           }
         },
         true,
@@ -241,18 +255,20 @@ MKH.room = (function () {
     const tabs = document.getElementById('ctabs');
     const log = document.getElementById('log');
     const slot = shadow.querySelector('.rmat') ? handSlot() : null;
-    const on = Boolean(slot && tabs && matWanted());
-    syncMatTab(tabs, Boolean(slot), on);
+    const floating = Boolean(slot && tabs && matFloating());
+    const shown = floating && matTabOn;
+    syncMatTab(tabs, floating, shown);
     if (frame) {
-      frame.classList.toggle('mat-side', on);
+      frame.classList.toggle('mat-side', floating);
+      frame.classList.toggle('mat-off', floating && !shown);
     }
     if (tabs) {
-      tabs.classList.toggle('mkh-maton', on);
+      tabs.classList.toggle('mkh-maton', shown);
     }
     if (log) {
-      log.style.visibility = on ? 'hidden' : '';
+      log.style.visibility = shown ? 'hidden' : '';
     }
-    if (on) {
+    if (shown) {
       const box = slot.log.getBoundingClientRect();
       host.style.setProperty('--mat-left', box.left + 'px');
       host.style.setProperty('--mat-top', box.top + 'px');
@@ -409,6 +425,8 @@ MKH.room = (function () {
 
   return {
     placeHand,
+    matPin,
+    toggleMatPin,
     mount,
     warm,
     redraw,

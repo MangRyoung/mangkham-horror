@@ -816,6 +816,8 @@
     boardZoom: (data) => stepZoom(Number(data.by)),
     boardZoomFit: zoomFit,
     /* 12-21: 장소 끌기 = 판 넘기기(기본) ↔ 장소 옮기기. 이 화면에서만, 새로 열면 꺼져 있다. */
+    /* 12-21 「보드 고정」 체크: 보드 칸을 맵 아래에 둘지, 채팅 칸의 「보드」 탭에 둘지(room/embed.js toggleMatPin — 이 브라우저에 기억). */
+    matPinToggle: () => MKH.room.toggleMatPin(),
     placeMoveToggle: () => {
       ui.movePlaces = !ui.movePlaces;
       show();

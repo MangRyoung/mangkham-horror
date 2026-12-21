@@ -647,7 +647,7 @@ MKH.tableview = (function () {
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + spawnAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + spawnAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:
@@ -745,7 +745,7 @@ MKH.tableview = (function () {
   }
 
   /* 12-13 망령 「판 확대 · 축소 — 하자」: 판 오른쪽 위의 − 배율 + 맞춤(배율 글은 room/table.js fitBoard 가 그린 뒤 채운다). 장소가 없으면 없다. */
-  function zoomBarHtml(places, movePlaces) {
+  function zoomBarHtml(places, movePlaces, matPin) {
     if (!places.length) {
       return '';
     }
@@ -753,10 +753,16 @@ MKH.tableview = (function () {
     const move =
       `<button class="ghost mini movetoggle${movePlaces ? ' on' : ''}" data-do="placeMoveToggle" aria-pressed="${movePlaces ? 'true' : 'false'}" ` +
       'title="켜면 장소를 끌어 자리를 옮겨요. 끄면 장소를 잡고 끌어도 판이 넘어가요(Shift + 끌기는 늘 장소 옮기기).">장소 옮기기</button>';
+    /* 12-21 16:35 망령 「체크로 보드판 고정을 시킬지 말지 고를 수 있게」: 켜면 보드 칸이 맵 아래, 끄면 채팅 칸의 「보드」 탭에서만(room/embed.js matPin — 채팅을 오른쪽에 따로 둔 넓은 화면에서만 뜬다). */
+    const pin =
+      matPin && matPin.can
+        ? `<label class="pincheck" title="켜면 보드 칸(조사자 매트 · 플레이 영역)이 맵 아래에 있어요. 끄면 채팅 칸의 「보드」 탭에서만 보이고 맵을 넓게 써요.">` +
+          `<input type="checkbox" data-do="matPinToggle"${matPin.pinned ? ' checked' : ''}>보드 고정</label>`
+        : '';
     return (
       '<div class="zoombar" title="판 크기 — Ctrl + 휠로도 바꿔요"><button class="ghost mini" data-do="boardZoom" data-by="-1" aria-label="판 줄이기">−</button>' +
       '<b></b><button class="ghost mini" data-do="boardZoom" data-by="1" aria-label="판 키우기">+</button>' +
-      `<button class="ghost mini" data-do="boardZoomFit">맞춤</button>${move}</div>`
+      `<button class="ghost mini" data-do="boardZoomFit">맞춤</button>${move}${pin}</div>`
     );
   }
 

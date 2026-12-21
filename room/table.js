@@ -536,6 +536,7 @@ MKH.table = (function () {
         ),
         testFolded: testFolded(current),
         movePlaces: Boolean(ui.movePlaces),
+        matPin: MKH.room && MKH.room.matPin ? MKH.room.matPin() : null,
         seatsFolded: switchOn('seatsFold'),
         interlude: interludeBoard(current),
       }) +
@@ -565,6 +566,7 @@ MKH.table = (function () {
     placeHand();
     refit(current);
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
+    applyPan(root().querySelector('.felt'));
     MKH.tablepeek.hide();
     MKH.tablefx.play(root(), seat ? seat.id : '');
     dialogs().refresh(current);
@@ -718,6 +720,7 @@ MKH.table = (function () {
 
   function zoomFit() {
     localStorage.removeItem(ZOOM_KEY);
+    ui.pan = null;
     show();
   }
 
@@ -757,12 +760,31 @@ MKH.table = (function () {
     return Boolean(blocker) && !place;
   }
 
+  /* 12-21 16:35 망령 「잡고 드래그는 여전히 안되는 것 같고」: 판 넘기기가 판 칸의 스크롤이라, 맵이 칸 안에 다 들어와 있으면(대부분 — 맞춤) 끌어도 아무 일이 없었다 —
+     끈 만큼 맵 자체를 옮긴다(ui.pan — 이 화면에서만, 「맞춤」을 누르면 제자리). 맵이 칸 밖으로 다 나가지는 않게 PAN_KEEP 만큼은 남긴다. */
+  const PAN_KEEP = 120;
+
+  function applyPan(felt) {
+    const map = felt && felt.querySelector('.mapbox');
+    if (!map) {
+      return;
+    }
+    const shift = ui.pan || { x: 0, y: 0 };
+    const limitX = Math.max(0, felt.clientWidth - PAN_KEEP);
+    const limitY = Math.max(0, felt.clientHeight - PAN_KEEP);
+    shift.x = Math.max(-limitX, Math.min(limitX, shift.x));
+    shift.y = Math.max(-limitY, Math.min(limitY, shift.y));
+    map.style.translate = shift.x || shift.y ? shift.x + 'px ' + shift.y + 'px' : '';
+    felt.classList.toggle('panned', Boolean(shift.x || shift.y));
+  }
+
   function startPan(event) {
     const felt = event.button === 0 && event.pointerType === 'mouse' && event.target.closest && event.target.closest('.felt');
     if (!felt || panBlocked(event)) {
       return;
     }
-    const from = { x: event.clientX, y: event.clientY, left: felt.scrollLeft, top: felt.scrollTop, moved: false };
+    const shift = ui.pan || { x: 0, y: 0 };
+    const from = { x: event.clientX, y: event.clientY, shiftX: shift.x, shiftY: shift.y, moved: false };
     const move = (moving) => {
       const dx = moving.clientX - from.x;
       const dy = moving.clientY - from.y;
@@ -771,7 +793,8 @@ MKH.table = (function () {
       }
       from.moved = true;
       felt.classList.add('panning');
-      felt.scrollTo(from.left - dx, from.top - dy);
+      ui.pan = { x: from.shiftX + dx, y: from.shiftY + dy };
+      applyPan(felt);
     };
     const stop = () => {
       window.removeEventListener('pointermove', move);
@@ -4463,6 +4486,8 @@ MKH.table = (function () {
     boardZoom: (data) => stepZoom(Number(data.by)),
     boardZoomFit: zoomFit,
     /* 12-21: 장소 끌기 = 판 넘기기(기본) ↔ 장소 옮기기. 이 화면에서만, 새로 열면 꺼져 있다. */
+    /* 12-21 「보드 고정」 체크: 보드 칸을 맵 아래에 둘지, 채팅 칸의 「보드」 탭에 둘지(room/embed.js toggleMatPin — 이 브라우저에 기억). */
+    matPinToggle: () => MKH.room.toggleMatPin(),
     placeMoveToggle: () => {
       ui.movePlaces = !ui.movePlaces;
       show();

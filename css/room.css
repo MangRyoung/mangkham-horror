@@ -5346,10 +5346,37 @@ img.gi {
     margin: 0;
     overflow-y: auto;
     scrollbar-width: thin;
-    border-radius: 12px;
+    /* 16:35 망령 「보드탭은 좀 더 이 탭 양식에 맞춰서 다듬어야」: 탭 안의 한 장 — 떠 있는 카드 꼴(둥근 모서리 · 금색 테 · 차례 테두리)을 걷고 채팅 기록 자리를 반듯하게 채운다. */
+    padding: 8px 10px 10px;
+    border: 0;
+    border-top: 3px solid var(--fc);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .mat-side.mat-off .rmat {
+    display: none;
   }
   /* 맵이 커지면 왼쪽 위의 조사자 현황판이 첫 장소를 덮는다 — 현황판을 펴 둔 동안은 맵이 그만큼 오른쪽에서 시작한다(판정 중에는 전부터 양쪽을 비운다). */
   .mat-side .rboard:not(.testing):has(.bcorner.left:not(.folded)) .felt {
     padding-left: 256px;
   }
+}
+/* 12-21 판을 끌어 옮겨 둔 동안(table.js applyPan)은 판 칸에 스크롤 막대를 띄우지 않는다 — 옮긴 만큼 넘친 것으로 세어져 막대가 깜빡였다. */
+.rboard .felt.panned {
+  overflow: hidden;
+}
+/* 12-21 「보드 고정」 체크(판 크기 단추 옆 — room/view.js zoomBarHtml). */
+.zoombar .pincheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  color: #f1e6c8;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.zoombar .pincheck input {
+  margin: 0;
+  accent-color: var(--gold);
 }
