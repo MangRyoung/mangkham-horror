@@ -2222,6 +2222,16 @@ PARLEY_DOES = (
     (re.compile(r'^[Dd]raw (\d+) cards? and take (\d+) (damage|horror)$'), lambda card, found: ['카드 뽑기 ' + found.group(1), TAKE_WORDS[found.group(3)] + ' +' + found.group(2)]),
     (re.compile(r'^[Gg]ain (\d+) resources? and draw (\d+) cards?$'), lambda card, found: ['자원 +' + found.group(1), '카드 뽑기 ' + found.group(2)]),
     (re.compile(r'^[Mm]ove to a connecting location$'), lambda card, found: ['이어진 장소로 이동']),
+    # 12-21 검토(장소 [행동] 능력 남은 것): 덱 찾기 · 띄어 쓴 특성 · 이 장소에 단서 놓기 · 이 장소 단서 발견.
+    (re.compile(r'^[Ss]earch the top (\d+) cards of your deck for .+? and (?:add it to your hand|draw it)$'), lambda card, found: ['덱 검색 ' + found.group(1)]),
+    (re.compile(r'^[Ss]earch your deck for .+? and (?:add it to your hand|draw it)$'), lambda card, found: ['덱 검색 모두']),
+    (re.compile(r'^[Ss]huffle your deck$'), lambda card, found: []),
+    (re.compile(r'^[Aa]utomatically evade each \[\[(\w+ \w+)\]\] enemy(?: at your location)?$'), lambda card, found: ['회피 자동 모두 특성 ' + found.group(1).replace(' ', '_')]),
+    (re.compile(r'^[Ss]earch the encounter deck and discard pile for an? \[\[(\w+ \w+)\]\] enemy and draw it$'),
+     lambda card, found: ['특성 적 찾아 뽑기 ' + found.group(1).replace(' ', '_')]),
+    (re.compile(r'^[Pp]lace (\d+) (\[per_investigator\] )?clues? on (?:THIS|this location) ?$'),
+     lambda card, found: ['내 장소 단서 +%s%s' % (found.group(1), '인원' if found.group(2) else '')] if card.get('type_code') == 'location' else None),
+    (re.compile(r'^[Dd]iscover (?:a|1) clue (?:at|from) this location$'), lambda card, found: ['단서 발견 1'] if card.get('type_code') == 'location' else None),
 )
 # 탁자에 할 일이 없는 문장(누가 쓸 수 있는지 · 기회 공격 없음 — 창의 단추는 같은 장소에서 누른다).
 PARLEY_SKIP = re.compile(r'^(?:Any investigator(?: at [^.]+?)? may (?:trigger|activate) this (?:ability|action)|This (?:ability|action) (?:may be triggered|does not provoke)[^.]*)\.$')
