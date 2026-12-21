@@ -5512,13 +5512,58 @@ img.gi {
   .mat-side .rmat .mathead {
     display: flow-root;
   }
+  /* 17:10 망령 「여기 더 압축해. 꼴이 왜 저래」(피해 공포 칸 혼자 한 줄 · 오른쪽이 빔): 칸을 작게 줄여 한 줄에 둘씩 들어가게 하고, 줄마다 양끝을 맞춘다(text-align-last). */
   .mat-side .rmat .matmain {
     display: block;
+    text-align: justify;
+    text-align-last: justify;
   }
   .mat-side .rmat .matmain > * {
     display: inline-flex;
     vertical-align: middle;
-    margin: 0 8px 4px 0;
+    margin: 0 4px 4px 0;
+  }
+  .mat-side .rmat .matmain .ctl {
+    min-width: 22px;
+    height: 23px;
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  .mat-side .rmat .matmain .numin {
+    width: 2em;
+  }
+  .mat-side .rmat .skills {
+    gap: 3px;
+  }
+  .mat-side .rmat .vitals {
+    gap: 4px;
+  }
+  .mat-side .rmat .vital .track {
+    gap: 2px;
+  }
+  .mat-side .rmat .vital .trackbar b {
+    font-size: 14px;
+  }
+  .mat-side .rmat .pools {
+    gap: 4px;
+  }
+  .mat-side .rmat .pool {
+    gap: 3px;
+    padding: 2px 6px;
+  }
+  .mat-side .rmat .actions {
+    gap: 3px;
+  }
+  .mat-side .rmat .actions .apip,
+  .mat-side .rmat .actions .atok {
+    width: 24px;
+    height: 24px;
+  }
+  .mat-side .rmat .oncemark,
+  .mat-side .rmat .ctradd {
+    height: 26px;
+    padding: 0 9px;
+    font-size: 12px;
   }
   .mat-side .rmat .headbtns {
     gap: 6px;
@@ -5552,7 +5597,7 @@ img.gi {
     white-space: nowrap;
   }
   .mat-side .rmat .skill {
-    padding: 4px 9px;
+    padding: 3px 6px;
   }
   /* 영구 카드는 한 줄로만(많으면 옆으로 굴림) — 두 줄로 쌓이면 그 옆 왼쪽이 통째로 빈다(17:03 폭 380 · 영구 4장 시험). */
   .mat-side .rmat .permrow {
