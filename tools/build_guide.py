@@ -106,8 +106,6 @@ def effect_lines(step, effect, words):
         changes = {}
         for token in effect.get('tokens') or []:
             changes[token] = changes.get(token, 0) + sign
-        for token, by in text_changes(step.get('text')).items():
-            changes.setdefault(token, by)
         return [{'kind': 'bag', 'text': text or plain_words(step.get('text') or ''), 'bag': changes}], False
     fate = next((FATES.get((who, key)) for key in ('killed', 'insane') if effect.get(key)), None) if kind == 'trauma' else None
     if fate and not text:
@@ -117,6 +115,27 @@ def effect_lines(step, effect, words):
     return [], False
 
 
+def merged_bags(step, lines):
+    """12-21 망령 「같은 주머니 글이 두 줄로 보이는 것 … 처리」: 한 차례의 넣기 · 빼기 효과가 같은 글을 한 줄씩 냈다(끝내기 창에 같은 글 두 줄, 글에서 읽은 토큰은 두 번 더해졌다) —
+    같은 글의 주머니 줄은 한 줄로 합치고(효과의 토큰은 더한다), 글에서 읽은 토큰은 효과가 말하지 않은 것만 한 번 보탠다."""
+    kept, by_text = [], {}
+    for line in lines:
+        if line['kind'] != 'bag':
+            kept.append(line)
+            continue
+        if line['text'] not in by_text:
+            by_text[line['text']] = dict(line, bag={})
+            kept.append(by_text[line['text']])
+        bag = by_text[line['text']]['bag']
+        for token, by in line['bag'].items():
+            bag[token] = bag.get(token, 0) + by
+    for line in by_text.values():
+        for token, by in text_changes(step.get('text')).items():
+            line['bag'].setdefault(token, by)
+        line['bag'] = {token: by for token, by in line['bag'].items() if by}
+    return kept
+
+
 def effects_lines(step, effects, words):
     """효과들 → 줄들과 「글을 못 실었나」."""
     lines, more = [], False
@@ -124,6 +143,7 @@ def effects_lines(step, effects, words):
         made, missed = effect_lines(step, effect, words)
         lines += [line for line in made if line not in lines]
         more = more or missed
+    lines = merged_bags(step, lines)
     # 그 차례의 글이 줄로 실렸으면 같은 차례의 「기록지」 줄은 그 글이 이미 말한다 — 화면에는 겹쳐 보이지 않게 표시해 둔다(said — 진행 기록에는 넣는다).
     if any(line['kind'] in SAID_BY for line in lines):
         lines = [dict(line, said=True) if line['kind'] == 'log' else line for line in lines]

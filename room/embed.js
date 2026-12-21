@@ -164,6 +164,7 @@ MKH.room = (function () {
       if (log) {
         log.style.marginBottom = '';
       }
+      placeMat();
       return;
     }
     const column = slot.log.getBoundingClientRect();
@@ -173,6 +174,91 @@ MKH.room = (function () {
     const atBottom = nearBottom(slot.log);
     slot.log.style.marginBottom = hand.offsetHeight + HAND_GAP + 'px';
     followLog(slot.log, atBottom);
+    placeMat();
+  }
+
+  /* 12-21 15:43 망령 「보드를 본인이 원하면 저기 세션/잡담 쪽에 보드 탭으로 넘겨서 화면을 더 넓게 쓸 수도 있으면」: 채팅을 오른쪽에 따로 둔 넓은 화면이면
+     채팅 탭 줄(#ctabs — 세션 · 잡담 옆)에 「보드」 탭을 세운다. 누르면 보드 칸(내 조사자의 매트 · 플레이 영역 .rmat)이 채팅 기록 자리로 옮겨 가고
+     가운데는 맵이 다 쓴다(css .mat-side — 손 줄처럼 묶음 안에 둔 채 자리만 화면에 고정). 세션 · 잡담을 누르거나 「보드」를 다시 누르면 돌아온다. 이 브라우저에 기억한다. */
+  const MAT_KEY = 'mkh.room.matside';
+  const watchedTabs = new WeakSet();
+
+  function matWanted() {
+    return localStorage.getItem(MAT_KEY) === '1';
+  }
+
+  function setMat(on) {
+    localStorage.setItem(MAT_KEY, on ? '1' : '0');
+    redraw();
+  }
+
+  /* 탭 줄에 「보드」 단추를 세우거나 거둔다. 웹툴이 탭 줄을 다시 그리면 단추가 사라지므로 지켜보다 다시 세운다. */
+  function syncMatTab(tabs, can, on) {
+    if (!tabs) {
+      return;
+    }
+    let button = tabs.querySelector('.mkh-mattab');
+    if (!can) {
+      if (button) {
+        button.remove();
+      }
+      return;
+    }
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'mkh-mattab';
+      button.textContent = '보드';
+      button.title = '내 조사자 보드(매트 · 플레이 영역)를 채팅 칸에 띄우고 맵을 넓게 써요. 다시 누르거나 세션 · 잡담을 누르면 돌아와요.';
+      tabs.insertBefore(button, tabs.querySelector('.tkadd'));
+    }
+    button.classList.toggle('on', on);
+    if (!watchedTabs.has(tabs)) {
+      watchedTabs.add(tabs);
+      tabs.addEventListener(
+        'click',
+        (event) => {
+          const mine = event.target.closest('.mkh-mattab');
+          if (mine) {
+            event.stopPropagation();
+            setMat(!matWanted());
+          } else if (matWanted() && event.target.closest('button')) {
+            setMat(false);
+          }
+        },
+        true,
+      );
+      new MutationObserver(() => {
+        if (!tabs.querySelector('.mkh-mattab')) {
+          placeMat();
+        }
+      }).observe(tabs, { childList: true });
+    }
+  }
+
+  function placeMat() {
+    const frame = shadow.querySelector('.mkh-room');
+    const tabs = document.getElementById('ctabs');
+    const log = document.getElementById('log');
+    const slot = shadow.querySelector('.rmat') ? handSlot() : null;
+    const on = Boolean(slot && tabs && matWanted());
+    syncMatTab(tabs, Boolean(slot), on);
+    if (frame) {
+      frame.classList.toggle('mat-side', on);
+    }
+    if (tabs) {
+      tabs.classList.toggle('mkh-maton', on);
+    }
+    if (log) {
+      log.style.visibility = on ? 'hidden' : '';
+    }
+    if (on) {
+      const box = slot.log.getBoundingClientRect();
+      host.style.setProperty('--mat-left', box.left + 'px');
+      host.style.setProperty('--mat-top', box.top + 'px');
+      host.style.setProperty('--mat-width', box.width + 'px');
+      host.style.setProperty('--mat-height', box.height + 'px');
+    }
   }
 
   /* 12-15 망령 「카드 보고 있을 땐 채팅이 자동으로 안 내려가서 매번 스크롤 해야되는거 불편함」: 손 칸 높이만큼 채팅 기록이 줄었다 늘었다 하면서 맨 아래에서 밀려나,

@@ -534,6 +534,7 @@ MKH.table = (function () {
           testFolded(current),
         ),
         testFolded: testFolded(current),
+        movePlaces: Boolean(ui.movePlaces),
         seatsFolded: switchOn('seatsFold'),
         interlude: interludeBoard(current),
       }) +
@@ -609,7 +610,8 @@ MKH.table = (function () {
     }
     fitRail(rail);
     const grid = root();
-    const parts = BELOW_BOARD.map((selector) => root().querySelector(selector)).filter(Boolean);
+    /* 12-21 「보드 탭」: 보드 칸이 채팅 칸으로 옮겨 가 있으면(화면에 고정 — css .mat-side) 맵 아래에 없는 것으로 친다. */
+    const parts = BELOW_BOARD.map((selector) => root().querySelector(selector)).filter((part) => part && getComputedStyle(part).position !== 'fixed');
     const extra = extraRows(root().querySelector('.rmat'));
     const below =
       parts.reduce((sum, part) => sum + part.getBoundingClientRect().height + (parseFloat(getComputedStyle(part).marginTop) || 0), 0) - extra;
@@ -745,9 +747,17 @@ MKH.table = (function () {
   const PAN_SLOP = 4;
   const PAN_SKIP = 'button, input, select, textarea, a, [data-do], [data-drag], .rtest, .bcorner, .zoombar';
 
+  /* 12-21 15:43 망령 「보드에서 드래그 제대로 안되는 것 같고」: 장소가 판을 다 덮어 「빈 곳」이 거의 없었고, 장소를 잡고 끌면 장소가 옮겨졌다 —
+     장소를 잡고 끌어도 판이 넘어간다(장소 옮기기는 판 왼쪽 아래 「장소 옮기기」를 켜거나 Shift + 끌기). 장소 안의 적 · 조사자 · 붙은 카드 · 단추는 전처럼 제 일. */
+  function panBlocked(event) {
+    const blocker = event.target.closest(PAN_SKIP);
+    const place = blocker && blocker.matches('[data-drag="place"]') && !(ui.movePlaces || event.shiftKey);
+    return Boolean(blocker) && !place;
+  }
+
   function startPan(event) {
     const felt = event.button === 0 && event.pointerType === 'mouse' && event.target.closest && event.target.closest('.felt');
-    if (!felt || event.target.closest(PAN_SKIP)) {
+    if (!felt || panBlocked(event)) {
       return;
     }
     const from = { x: event.clientX, y: event.clientY, left: felt.scrollLeft, top: felt.scrollTop, moved: false };

@@ -93,7 +93,7 @@
   - 움직임 · 효과음(12-09 망령 「효과음이나 모션 작업도」): 화면 조각에 `data-fx="종류:무엇"` 만 달면 `fx.js` 가 앞 화면과 견줘 새로 생긴 것에 움직임 class 를 붙이고 소리 하나를 낸다(종류 표 `KINDS`, 소리 표 `sound.js` 의 `SOUNDS` — 웹툴 `sfx/` 의 효과음 파일, 한 번에 한 소리). 카드 조각의 `data-code` 는 마우스를 올리면 크게 보여 주는 데 쓴다(`peek.js`).
   - 끌어서 놓기(`drag.js`): 화면 조각에 `data-drag="종류"`(끄는 것) · `data-drop="자리"`(놓는 곳 — 장소 칸은 저절로)만 달고, 하는 일은 `table.js` 의 표 `DROPS`(`'종류>자리'`)에 줄을 더한다. 마우스일 때만.
   - 카드를 옮기는 규칙 동작은 `log` 대신 `moveLog` 로 적는다 — `change()` 가 그 조작의 채팅 줄 「카드 이동」으로 보낸다(조작이 제 줄을 돌려주면 그 줄이 우선, 12-10 08:48 망령 「이런 카드 움직임 들은 로그 나와줘야지」).
-  - 장소 · 적 · 붙은 카드를 다른 장소로 옮기는 고르기는 그림 타일 창이 아니라 판 위에서 누른다(`pickPlace` — 12-17 02:25 망령 「이동도 비슷하게」; 조사자 이동은 장소 창 · 끌어 놓기). `ACTIONS` 에 같은 이름을 두 번 두지 않는다(뒤의 것이 덮는다 — 12-17 `attachedOpen` 사고, 확인은 `npx eslint@9 --no-config-lookup --ignore-pattern 'room/state/' --ignore-pattern 'room/table/' --rule '{"no-dupe-keys":"error"}' room js notes`).
+  - 장소 · 적 · 붙은 카드를 다른 장소로 옮기는 고르기는 그림 타일 창이 아니라 판 위에서 누른다(`pickPlace` — 12-17 02:25 망령 「이동도 비슷하게」; 조사자 이동은 장소 창 · 끌어 놓기). `ACTIONS` 에 같은 이름을 두 번 두지 않는다(뒤의 것이 덮는다 — 12-17 `attachedOpen` 사고, 확인은 `npx eslint@9 --no-config-lookup --ignore-pattern 'room/state/' --ignore-pattern 'room/table/' --ignore-pattern 'js/auto/' --rule '{"no-dupe-keys":"error"}' room js notes`).
   - 장소에 부착한 카드(`place.attach`)는 누르면 그 카드 창(`table.js` `openAttached` — 누구의 플레이 · 위협 영역 · 다른 장소 · 승점 더미 · 버리기), 끌면 `attached>play|threat|victory|place|encdiscard`(실행 `state.js` `takeAttached` · `moveAttached` — 12-10 08:44 망령 「쟬 어떻게 들고가」). 시나리오 더미는 라운드 · 단계 칸 안(`view.js` `pilesHtml`), 더미 창은 카드 창 꼴(`openPileMenu` — `sheetHtml` 의 `art`).
   - 값을 적는 칸(`view.js` `numberInput`)은 적은 값과 전 값의 차이를 그 − + 동작에 넘긴다(`table.js` `onChange`) — 값 넣기 동작을 따로 만들지 않는다.
   - 자리의 일시 보정은 `seat.mods`(능력치 · 체력 · 정신력 최대치 — `state.js` `seatStat`), 슬롯 칸은 기본 + 구문 「칸: 조력자 +1」 + `seat.slots`(`slotBonus`).
@@ -125,7 +125,8 @@
 
 - 12-19 망령 「자잘한 정리 진행하고」: `room/state.js`(7,800줄)는 `room/state/` 의 조각(01_base · 02_setup · 03_board · 04_effects · 05_actions · 06_enemies · 075_factions · 076_mutations · 077_decide · 07_cards · 08_test)을 `node tools/parts.js` 가 이어 붙여 만든다. **합친 파일을 직접 고치지 않는다**(첫 줄 「⚠ 만들어지는 파일」 — 다음에 만들 때 사라진다). 웹툴(oremas) `tools/parts.js` 와 같은 방식.
 - 12-21 망령 「1~4 다 하고」(검토 — `room/table.js` 5,053줄): `room/table.js` 도 `room/table/` 의 조각(01_base · 02_board · 03_cards · 04_flow · 05_actions(동작 표 `ACTIONS`) · 06_events)에서 고친다 — 같은 `node tools/parts.js`(표 `TARGETS`).
-- 조각은 이름 차례대로 그대로 이어 붙을 뿐이라 조각 하나는 온전한 js 가 아니다(문법 · 정렬 확인은 합친 파일로 — `.prettierignore` 에 `room/state/` · `room/table/`). 문장 중간에서 가르지 않는다. 조각 첫 줄의 `── 조각 이름.js — 설명 ──` 주석은 지우지 않는다. 한 조각이 4,000줄을 넘기면 번호 붙은 새 조각으로 가른다.
+- 12-21 15:43 망령 「`js/auto.js` 조각 나누기 … 처리 해놓고」(3,807줄): `js/auto.js` 도 `js/auto/` 의 조각(01_effects(일의 표 `EFFECTS`) · 02_parts · 03_syntax(구문 표 `SYNTAX`) · 04_check · 05_read)에서 고친다. 제작기 사이트 · 세션 노트 · 탁자가 부르는 파일은 전처럼 합친 `js/auto.js` 하나.
+- 조각은 이름 차례대로 그대로 이어 붙을 뿐이라 조각 하나는 온전한 js 가 아니다(문법 · 정렬 확인은 합친 파일로 — `.prettierignore` 에 `room/state/` · `room/table/` · `js/auto/`). 문장 중간에서 가르지 않는다. 조각 첫 줄의 `── 조각 이름.js — 설명 ──` 주석은 지우지 않는다. 한 조각이 4,000줄을 넘기면 번호 붙은 새 조각으로 가른다.
 - 합친 파일을 통째로 정렬했을 때만 `node tools/parts.js --split` 으로 조각에 되돌린다.
 
 ## push 전 점검
@@ -134,5 +135,5 @@
 1. 바뀐 js 마다 `node --check`
 2. `npx prettier@3 --check .`
 3. `sh tools/bump.sh` (판 번호: index.html 의 `?v=` · `mkh-version` 과 `version.json`)
-4. 같은 이름 열쇠 검사: `npx eslint@9 --no-config-lookup --ignore-pattern 'room/state/' --ignore-pattern 'room/table/' --rule '{"no-dupe-keys":"error"}' room js notes` 에 「Duplicate key」 없음.
+4. 같은 이름 열쇠 검사: `npx eslint@9 --no-config-lookup --ignore-pattern 'room/state/' --ignore-pattern 'room/table/' --ignore-pattern 'js/auto/' --rule '{"no-dupe-keys":"error"}' room js notes` 에 「Duplicate key」 없음.
 5. push → 라이브(https://mangryoung.github.io/mangkham-horror/)에서 데스크톱 · 모바일 둘 다 확인, 콘솔 오류 없음.

@@ -5224,3 +5224,128 @@ img.gi {
 .rphase .round[data-do] {
   cursor: pointer;
 }
+/* 12-21 15:43 망령 「이거 줄 안밀리게 하고」: 맵 위 띠는 늘 두 줄 — 윗줄(이름 · 라운드 · 단계 · 다음 단계), 아랫줄(.phrow = 탁자 단추들 + 오른쪽 끝에 더미 알약).
+   더미(시나리오 더미 · 따로 둠 · 승점 · 공허 · 추격)는 카드 꼴 대신 「수 이름」 알약 — 셋째 줄로 밀리지 않는다. 모자라면 단추 글이 먼저 줄고 더미 줄은 옆으로 넘긴다. */
+.rphase .phrow {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.rphase .phrow > .phasebtns {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.rphase .phrow > .phasebtns button {
+  flex: 0 1 auto;
+  min-width: 34px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rphase .phrow > .phpiles {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin-left: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.phpiles .tcard.pile {
+  width: auto;
+}
+.phpiles .tcard.pile .cardback {
+  flex-direction: row;
+  gap: 5px;
+  width: auto;
+  height: 24px;
+  aspect-ratio: auto;
+  padding: 0 9px;
+  border-width: 1px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.phpiles .tcard.pile .cardback b {
+  font-size: 13px;
+}
+.phpiles .tcard.pile .pcname {
+  position: static;
+  max-width: 96px;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  background: none;
+}
+@media (max-width: 760px) {
+  .rphase .phrow {
+    flex-wrap: wrap;
+  }
+}
+.phpiles .phasepiles,
+.phpiles .phasepiles .piles {
+  flex-direction: row;
+  flex-wrap: nowrap;
+}
+/* 단추 이름: 띠가 넓으면 긴 이름, 아니면 짧은 이름(room/view.js REFERENCE_BUTTONS). 좁은 화면(띠가 접히는 폭)은 긴 이름 그대로. */
+.rphase .phmain {
+  min-width: 0;
+}
+.rphase .lfull {
+  display: none;
+}
+@container (min-width: 1180px) {
+  .rphase .lfull {
+    display: inline;
+  }
+  .rphase .lshort {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .rphase .lfull {
+    display: inline;
+  }
+  .rphase .lshort {
+    display: none;
+  }
+}
+@media (min-width: 1200px) {
+  /* 12-21 15:45 망령 「조우덱 이거 좀 틀이 이상한데」: 띠 높이가 모자라면 조우 덱 칸만 줄어 공개한 카드 자리가 틀 밖으로 삐져나왔다 —
+     칸은 내용만큼은 늘 차지하고(min-height: auto), 모자란 높이는 띠가 굴려서 본다(스크롤 막대는 숨김 그대로). */
+  .rtop .rbar,
+  .rtop .bpanel.enc,
+  .rtop .encmain {
+    flex-shrink: 0;
+    min-height: auto;
+  }
+  .rtop .bpanel.enc .shownrow:has(> .hint) {
+    padding: 2px 6px;
+  }
+}
+/* 12-21 「장소 옮기기」 단추(판 크기 단추 옆): 켜져 있으면 금색. 넓은 화면에서 장소 위의 손 모양도 판 넘기기(grab)로. */
+.zoombar .movetoggle.on {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #241a08;
+}
+/* ── 12-21 15:43 망령 「보드를 … 세션/잡담 쪽에 보드 탭으로 넘겨서 화면을 더 넓게」: 보드 칸(.rmat)을 채팅 기록 자리에 띄운다(room/embed.js placeMat 가 자리를 잰다).
+   묶음 안에 그대로 두고 자리만 화면에 고정 — 눌림 · 끌기가 한 벌. 폭이 좁으니 카드 줄은 옆으로 넘기지 않고 아래로 접는다. */
+@media (min-width: 1200px) {
+  .mat-side .rmat {
+    position: fixed;
+    left: var(--mat-left);
+    top: var(--mat-top);
+    z-index: 39;
+    box-sizing: border-box;
+    width: var(--mat-width);
+    height: var(--mat-height);
+    margin: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    border-radius: 12px;
+  }
+}

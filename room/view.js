@@ -248,8 +248,10 @@ MKH.tableview = (function () {
       `<section class="rphase"><div class="phmain"><div class="phline"><b class="phname">${escape(table.name)}</b>` +
       `<span class="round" data-do="phaseFixOpen" title="눌러서 단계 · 라운드를 손으로 고치기"><small>라운드</small><b>${table.round}</b></span><div class="steps">${steps.join('')}</div>` +
       `${helpers.join('')}<button data-do="nextPhase">다음 단계</button></div>` +
-      `<div class="phasebtns">${menuButtonsHtml()}<button class="ghost mini" data-do="tableMenu">탁자 메뉴</button></div></div>` +
-      `<div class="phbag">${bagHtml(table, bag.open, bag.folded)}</div><div class="phpiles">${pilesHtml(table)}${sidePilesHtml(table)}</div></section>`
+      /* 12-21 15:43 망령 「이거 줄 안밀리게 하고」: 더미들이 셋째 줄로 밀려 띠가 세 줄이 됐다 — 더미는 작은 알약 꼴로 줄여 탁자 단추와 같은 줄(.phrow) 오른쪽 끝에. 띠는 늘 두 줄. */
+      `<div class="phrow"><div class="phasebtns">${menuButtonsHtml()}</div>` +
+      `<div class="phpiles">${pilesHtml(table)}${sidePilesHtml(table)}</div></div></div>` +
+      `<div class="phbag">${bagHtml(table, bag.open, bag.folded)}</div></section>`
     );
   }
 
@@ -373,12 +375,14 @@ MKH.tableview = (function () {
      맨 윗줄 셋째 칸 = 시나리오 참조. 참조 카드 그림(난이도에 맞는 면 — 누르면 크게)과 기호 토큰 넷의 효과 줄을 늘 보여 주고, 아래에 자주 여는 것(기록지 · 조사자 · 끝내기 · 탁자 메뉴)을 단추로 둔다.
      (08:28 「자주 봐야 하는 것들은 따로 빼 둬」로 만든 단추 묶음 칸을 이 칸으로 바꿨다. 따로 둔 카드 · 승점 더미는 혼돈 주머니 칸 아래로.) */
   const REFERENCE_TOKENS = ['skull', 'cultist', 'tablet', 'elder_thing'];
+  /* [동작, 이름, 띠가 좁을 때의 짧은 이름] — 12-21 「줄 안밀리게」: 띠 폭이 모자라면 짧은 이름으로(css 의 .lfull · .lshort, 긴 이름은 title 로). */
   const REFERENCE_BUTTONS = [
-    ['guideOpen', '캠페인 안내'],
-    ['sheetOpen', '캠페인 기록지'],
-    ['seatAddOpen', '조사자 · 그림'],
-    ['finishOpen', '시나리오 끝내기'],
-    ['logOpen', '탁자 기록'],
+    ['guideOpen', '캠페인 안내', '안내'],
+    ['sheetOpen', '캠페인 기록지', '기록지'],
+    ['seatAddOpen', '조사자 · 그림', '조사자'],
+    ['finishOpen', '시나리오 끝내기', '끝내기'],
+    ['logOpen', '탁자 기록', '기록'],
+    ['tableMenu', '탁자 메뉴', '메뉴'],
   ];
   const HANGUL = /[가-힣]/;
 
@@ -413,7 +417,10 @@ MKH.tableview = (function () {
      라운드 · 단계 칸의 아래쪽에 두 더미(따로 둔 카드 · 승점 더미)와 자주 여는 단추(기록지 · 조사자 · 끝내기)를 둔다.
      09:27 「글자 안 잘리게 한 줄씩 배치하자. 탁자 메뉴는 오른쪽 위로」: 단추는 한 줄에 하나씩, 탁자 메뉴는 칸 머리 오른쪽. */
   function menuButtonsHtml() {
-    return REFERENCE_BUTTONS.map(([action, label]) => `<button class="ghost mini" data-do="${action}">${label}</button>`).join('');
+    return REFERENCE_BUTTONS.map(
+      ([action, label, short]) =>
+        `<button class="ghost mini" data-do="${action}" title="${label}"><span class="lfull">${label}</span><span class="lshort">${short}</span></button>`,
+    ).join('');
   }
 
   /* 라운드 칸 아래의 두 더미: 따로 둔 카드 · 승점 더미. */
@@ -640,7 +647,7 @@ MKH.tableview = (function () {
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + spawnAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + spawnAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:
@@ -738,14 +745,18 @@ MKH.tableview = (function () {
   }
 
   /* 12-13 망령 「판 확대 · 축소 — 하자」: 판 오른쪽 위의 − 배율 + 맞춤(배율 글은 room/table.js fitBoard 가 그린 뒤 채운다). 장소가 없으면 없다. */
-  function zoomBarHtml(places) {
+  function zoomBarHtml(places, movePlaces) {
     if (!places.length) {
       return '';
     }
+    /* 12-21: 장소를 잡고 끌면 판이 넘어간다 — 장소를 옮기려면 이 단추를 켠다(Shift + 끌기도). */
+    const move =
+      `<button class="ghost mini movetoggle${movePlaces ? ' on' : ''}" data-do="placeMoveToggle" aria-pressed="${movePlaces ? 'true' : 'false'}" ` +
+      'title="켜면 장소를 끌어 자리를 옮겨요. 끄면 장소를 잡고 끌어도 판이 넘어가요(Shift + 끌기는 늘 장소 옮기기).">장소 옮기기</button>';
     return (
       '<div class="zoombar" title="판 크기 — Ctrl + 휠로도 바꿔요"><button class="ghost mini" data-do="boardZoom" data-by="-1" aria-label="판 줄이기">−</button>' +
       '<b></b><button class="ghost mini" data-do="boardZoom" data-by="1" aria-label="판 키우기">+</button>' +
-      '<button class="ghost mini" data-do="boardZoomFit">맞춤</button></div>'
+      `<button class="ghost mini" data-do="boardZoomFit">맞춤</button>${move}</div>`
     );
   }
 

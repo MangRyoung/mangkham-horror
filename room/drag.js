@@ -7,6 +7,9 @@ MKH.tabledrag = (function () {
   let frame = null;
   let onDrop = null;
   let held = null;
+  /* 12-21 15:43 망령 「보드에서 드래그 제대로 안되는 것 같고」: 탁자가 정하는 둘 — allow(종류, 이벤트) = 지금 그것을 끌어도 되나(장소는 「장소 옮기기」를 켰거나 Shift 를 눌렀을 때만 —
+     아니면 판 넘기기), onEnemy(종류) = 그 종류를 판의 적 위에 놓을 수 있나(공개한 조우 카드 · 영역 카드 · 장소에 붙은 카드 → 그 적에 붙이기). */
+  let rules = { allow: () => true, onEnemy: () => false };
 
   /* 끌 수 있는 것: 손의 카드 한 장(묶음에 data-drag, 카드에 data-id) 또는 data-drag 가 바로 달린 것(스탠디). */
   function grabbable(target) {
@@ -18,6 +21,9 @@ MKH.tabledrag = (function () {
     const piece = target.closest('.tcard[data-id]') || (item.dataset.id ? item : null);
     return piece ? { kind: item.dataset.drag, id: piece.dataset.id, piece } : null;
   }
+
+  /* 판의 적 카드(장소 칸 안의 것). */
+  const FOE = '.foes .tcard[data-id]';
 
   function makeGhost(piece) {
     const rect = piece.getBoundingClientRect();
@@ -40,7 +46,8 @@ MKH.tabledrag = (function () {
   /* 놓을 수 있는 자리: data-drop 이 달린 칸 또는 판의 장소. */
   function spotAt(event) {
     const under = frame.getRootNode().elementFromPoint(event.clientX, event.clientY);
-    return under && under.closest ? under.closest('[data-drop], .place[data-id], .mapbox, .felt') : null;
+    const foe = under && under.closest && rules.onEnemy(held.kind) ? under.closest(FOE) : null;
+    return foe || (under && under.closest ? under.closest('[data-drop], .place[data-id], .mapbox, .felt') : null);
   }
 
   function mark(spot) {
@@ -56,7 +63,8 @@ MKH.tabledrag = (function () {
   }
 
   function onDown(event) {
-    const grabbed = event.pointerType === 'mouse' && event.button === 0 ? grabbable(event.target) : null;
+    const found = event.pointerType === 'mouse' && event.button === 0 ? grabbable(event.target) : null;
+    const grabbed = found && rules.allow(found.kind, event) ? found : null;
     held = grabbed ? Object.assign(grabbed, { x: event.clientX, y: event.clientY, ghost: null, over: null }) : null;
   }
 
@@ -108,7 +116,9 @@ MKH.tabledrag = (function () {
     if (!done || !done.ghost) {
       return;
     }
+    held = done;
     const spot = spotAt(event);
+    held = null;
     done.ghost.remove();
     done.piece.classList.remove('dragging');
     frame.classList.remove('dragmode', 'dragplace');
@@ -119,15 +129,20 @@ MKH.tabledrag = (function () {
     if (spot) {
       onDrop(
         { kind: done.kind, id: done.id },
-        { drop: spot.dataset.drop || (spot.matches('.mapbox, .felt') ? 'cell' : 'place'), id: spot.dataset.id || '', cell: cellAt(spot, event) },
+        {
+          drop: spot.dataset.drop || (spot.matches(FOE) ? 'enemy' : spot.matches('.mapbox, .felt') ? 'cell' : 'place'),
+          id: spot.dataset.id || '',
+          cell: cellAt(spot, event),
+        },
       );
     }
   }
 
-  /* drop(끈 것 { kind, id }, 놓은 자리 { drop, id }) */
-  function init(root, drop) {
+  /* drop(끈 것 { kind, id }, 놓은 자리 { drop, id }), options = { allow, onEnemy } */
+  function init(root, drop, options = {}) {
     frame = root;
     onDrop = drop;
+    rules = Object.assign(rules, options);
     frame.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);

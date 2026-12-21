@@ -570,3 +570,9 @@ html[data-lt] .mkw-face {
   flex-wrap: wrap;
   margin-top: 4px;
 }
+/* 12-21 채팅 탭 줄의 「보드」 탭(room/embed.js syncMatTab — 웹툴 문서의 #ctabs 에 세운다): 모양은 웹툴의 탭 단추 그대로 물려받고,
+   보드 탭이 켜져 있는 동안은 웹툴이 켜 둔 탭(세션 · 잡담)의 켜진 표시를 흐리게 한다. */
+#ctabs.mkh-maton > button.on:not(.mkh-mattab) {
+  border-bottom-color: transparent;
+  opacity: 0.65;
+}

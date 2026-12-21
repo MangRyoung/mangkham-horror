@@ -191,6 +191,15 @@
       }
     },
     'shown>place': (index, placeUid) => change((next) => rules().shownTo(next, index, 'place', placeUid)),
+    /* 12-21 15:43 망령 「보드에서 드래그 제대로 안되는 것 같고」(어둠의 피조물을 적 위에 끌어 놓았더니 그 장소에 붙었다): 판의 적 위에 놓으면 그 적에 붙인다 —
+       공개한 조우 카드 · 플레이/위협 영역 카드 · 장소에 붙은 카드. 손 카드는 전처럼 장소에(적에 붙이며 내기는 손 카드 창 — 비용 · 행동을 묻는다). */
+    'shown>enemy': (index, uid) => change((next) => rules().shownToCard(next, index, 'enemy:' + uid)),
+    'zone>enemy': (id, uid) => changeSeat((seat, next) => rules().zoneToCard(next, seat, ...id.split(':'), 'enemy:' + uid)),
+    'attached>enemy': (id, uid) =>
+      change((next) => {
+        const [place, index] = attachedRef(next, id);
+        rules().placeAttachedToCard(next, place.uid, index, 'enemy:' + uid);
+      }),
     'shown>hand': (index) => changeSeat((seat, next) => rules().shownTo(next, index, 'hand', seat.id)),
     'shown>threat': (index) => changeSeat((seat, next) => rules().shownTo(next, index, 'threat', seat.id)),
     /* 12-19 20:16 공개한 조우 카드를 주요사건 · 주요목적 칸에 끌어 놓으면 그 장에 붙인다. */
@@ -221,6 +230,10 @@
     const [uid, index] = id.split(':');
     return [rules().placeOf(next, uid), Number(index)];
   }
+
+  /* 적 위에 놓을 수 있는 종류(DROPS 의 「…>enemy」 줄) · 장소를 끌어 옮겨도 되는 때(「장소 옮기기」를 켰거나 Shift — 아니면 장소를 잡고 끌면 판이 넘어간다 startPan). */
+  const ON_ENEMY = ['shown', 'zone', 'attached'];
+  const movesPlaces = (event) => Boolean(ui.movePlaces || event.shiftKey);
 
   /* 끈 것의 id 가 차례 번호인 종류(손 · 공개한 조우 카드). */
   const NUMBERED_DRAGS = ['hand', 'shown'];
@@ -272,7 +285,7 @@
     frame.addEventListener('click', onClick);
     frame.addEventListener('input', onInput);
     frame.addEventListener('change', onChange);
-    MKH.tabledrag.init(frame, onDrop);
+    MKH.tabledrag.init(frame, onDrop, { allow: (kind, event) => kind !== 'place' || movesPlaces(event), onEnemy: (kind) => ON_ENEMY.includes(kind) });
     MKH.tablepeek.init(frame);
     MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));
     MKH.dom.byId('roomDialog').addEventListener('cancel', (event) => dialogs().onCancel(event));

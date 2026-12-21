@@ -815,6 +815,11 @@
     enemyRandomMove: () => change((next) => rules().moveEnemyRandom(next, focusEnemy(next))),
     boardZoom: (data) => stepZoom(Number(data.by)),
     boardZoomFit: zoomFit,
+    /* 12-21: 장소 끌기 = 판 넘기기(기본) ↔ 장소 옮기기. 이 화면에서만, 새로 열면 꺼져 있다. */
+    placeMoveToggle: () => {
+      ui.movePlaces = !ui.movePlaces;
+      show();
+    },
     enemyAttackOpen: () => openEnemyAttack(),
     enemyAttack: (data) => change((next) => enemyAttackSays(next, data.id)),
     enemyModsOpen: () => {
