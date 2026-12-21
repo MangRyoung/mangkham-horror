@@ -5356,8 +5356,9 @@ img.gi {
   .mat-side.mat-off .rmat {
     display: none;
   }
-  /* 맵이 커지면 왼쪽 위의 조사자 현황판이 첫 장소를 덮는다 — 현황판을 펴 둔 동안은 맵이 그만큼 오른쪽에서 시작한다(판정 중에는 전부터 양쪽을 비운다). */
-  .mat-side .rboard:not(.testing):has(.bcorner.left:not(.folded)) .felt {
+  /* 맵이 커지면 왼쪽 위의 조사자 현황판이 첫 장소를 덮는다 — 현황판을 펴 둔 동안은 맵이 그만큼 오른쪽에서 시작한다(판정 중에는 전부터 양쪽을 비운다).
+     보드 칸이 맵 아래에 없을 때(보드 탭 · GM 처럼 매트를 안 편 화면)마다 생겨서 넓은 화면이면 늘. */
+  .rboard:not(.testing):has(.bcorner.left:not(.folded)) .felt {
     padding-left: 256px;
   }
 }
