@@ -11,7 +11,10 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const TARGETS = [{ out: 'room/state.js', dir: 'room/state' }];
+const TARGETS = [
+  { out: 'room/state.js', dir: 'room/state' },
+  { out: 'room/table.js', dir: 'room/table' },
+];
 const MARK = /^[ \t]*\/\* ── 조각 (\d+_[A-Za-z0-9_]+\.js) — .* ── \*\/$/;
 const PART_FILE = /^\d+_.*\.js$/;
 

@@ -1,0 +1,1099 @@
+  /* ── 조각 04_flow.js — 판 위 고르기 · 뒷면 창 · 결정 · 펴기 · 끝내기 · 막간 ── */
+  /* 12-09 09:19 망령 「판정은 … 저 판정 ui 에서 한 번에 보고 설정해서 굴릴 수 있게」 → 09:20 「아 아니네 판정 칸이 있긴 있어야겠다」 · 「판정 자체는 냅두되 저 판정 ui 만 개선하고」:
+     「판정」을 누르면 종류를 고르는 창은 그대로 뜨고, 판정 띠 안에서도 종류 딱지로 바로 바꿀 수 있다(view testKindsHtml). 이미 판정 중이면 띠로 데려간다. */
+  function openTestMenu() {
+    const seat = actor(table());
+    if (!seat) {
+      return;
+    }
+    if (table().test) {
+      root().querySelector('.rtest').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
+    openDialog('testMenu', { table: table(), seatId: seat.id });
+  }
+
+  /* 빈 칸 고르기를 시작한다. done(next, row, col) 이 고른 칸으로 탁자를 고친다. */
+  /* 12-09 09:22 망령 (장소 이름 목록 창) 「이런 건 이미지를 띄워주던지 아님 걍 보드 클릭해서 배치할 수 있게 하면 되잖아」:
+     장소를 고르는 일은 이름 목록 대신 판에서 그 장소를 누른다. done(next, 장소 uid — 「판 밖」이면 빈 글). */
+  /* 12-17 02:13 망령 (출현 장소 그림 타일 창) 「맵 연결 구조를 알아먹을 수 없으니 … 이미 나와있는 맵에서 버튼 누르라고」: only 를 주면 그 장소들만 빛나고 그것만 눌린다(판 밖에 두기 없음). */
+  function pickPlace(hint, done, only = null) {
+    ui.placePick = { hint, done, only };
+    dialogs().close();
+    show();
+    root().querySelector('.rboard').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  function finishPlacePick(placeUid) {
+    const only = ui.placePick.only;
+    if (only && !only.includes(placeUid)) {
+      return;
+    }
+    const done = ui.placePick.done;
+    ui.placePick = null;
+    change((next) => done(next, placeUid));
+  }
+
+  function pickSlot(hint, done) {
+    ui.pick = { hint, done };
+    dialogs().close();
+    show();
+  }
+
+  /* 12-09 시트의 초상 · 스탠딩 · 표정을 바꿔도 이미 앉은 조사자는 옛 그림 그대로였다(「다시 펴기」는 덱과 손까지 새로 편다) —
+     시트를 다시 받을 때 앉아 있는 조사자의 초상과 화자(스탠딩 · 표정)만 새 그림으로 맞춘다. 덱 · 손 · 수치는 건드리지 않는다. */
+  function refreshSeatArt() {
+    const seated = MKH.store.list('sheets').filter((sheet) => table().seats[sheet.id]);
+    const stale = seated.filter((sheet) => sheet.portrait && table().seats[sheet.id].portrait !== sheet.portrait);
+    if (stale.length) {
+      change((next) => stale.forEach((sheet) => (next.seats[sheet.id].portrait = sheet.portrait)));
+    }
+    if (seated.length) {
+      host().putSpeakers(seated);
+    }
+  }
+
+  async function openSeatAdd() {
+    await MKH.store.load();
+    refreshSeatArt();
+    const items = MKH.store.list('sheets').map((sheet) => ({ id: sheet.id, sheet }));
+    openTargets('seatAdd', '', items, {
+      title: '조사자 불러오기',
+      hint: '세션 노트의 시트를 지금 다시 받았어요(앉아 있는 조사자의 그림도 새로 맞췄어요). 이미 앉은 조사자를 고르면 덱과 손을 새로 펴요.',
+    });
+  }
+
+  /* 이 브라우저에 기억하는 켜고 끄는 것들(방에 쓰지 않는다 — 사람마다 다르게). 기억하지 못하면 이 화면에서만(ui.switches).
+     12-15 15:17 망령 「혼돈 주머니는 접어둘 수 있게」 · 16:35 「빈 슬롯은 보드에서 숨김처리 … 체크」(기본은 숨김) · 17:01 「조사자 현황판 … 접었다 폈다」. */
+  const SWITCHES = { bagFold: 'mkh.room.bagFold', emptySlots: 'mkh.room.emptySlots', seatsFold: 'mkh.room.seatsFold' };
+
+  function switchOn(name) {
+    try {
+      return localStorage.getItem(SWITCHES[name]) === '1';
+    } catch (error) {
+      return Boolean(ui.switches[name]);
+    }
+  }
+
+  function flipSwitch(name) {
+    ui.switches[name] = !switchOn(name);
+    try {
+      localStorage.setItem(SWITCHES[name], ui.switches[name] ? '1' : '0');
+    } catch (error) {
+      /* 기억하지 못하면 이 화면에서만. */
+    }
+    show();
+  }
+
+  /* 12-15 망령 「시작할 때 캠페인 가이드도 안 띄워주고」 · 「캠페인 가이드는 어디서 보지?」: 캠페인 안내 창(라운드 칸의 「캠페인 안내」).
+     자료는 묶음마다 한 파일이라 열 때 받는다(index.json = 참조 카드 → 묶음). 탁자를 펴면 모두의 화면에 한 번 저절로 뜬다(table.opened 를 이 브라우저에 적어 둔다). */
+  const GUIDE_SEEN_KEY = 'mkh.room.guide';
+  const guideFiles = {};
+
+  function guideFile(name) {
+    guideFiles[name] =
+      guideFiles[name] || fetch(MKH.config.base + 'data/guide/' + name + '.json?v=' + MKH.config.version).then((response) => response.json());
+    return guideFiles[name];
+  }
+
+  async function guideNodes(reference) {
+    const own = MKH.roomscene.customGuide(table().scen, reference.split('#')[1]);
+    if (own) {
+      return own;
+    }
+    const folder = (await guideFile('index'))[reference.split('#')[0]];
+    return folder ? (await guideFile(folder))[reference] || [] : [];
+  }
+
+  async function openGuide(quiet) {
+    const current = table();
+    const nodes = await guideNodes(current.ref).catch(() => []);
+    if (nodes.length) {
+      openDialog('guide', { title: current.name, nodes });
+    } else if (!quiet) {
+      MKH.app.status('이 시나리오는 캠페인 안내 자료가 없어요(자료에 없는 묶음 — 오리지널이면 제작 화면 「④ 도입 · 결말」에 적어요).');
+    }
+  }
+
+  /* 12-17 02:39 망령 「라운드 시작시에 강제로 가설 고르게 창 띄우기」: 아직 안 고른 고르기 창(state.js buttonAsks)이 있으면 그 카드 주인의 화면에 한 번 띄운다.
+     그 창을 만든 조작을 한 화면에도(주인이 자리에 없을 때 — ui.askFresh). 닫으면 판 위 띠 「고를 것이 있어요」에서 다시 연다. */
+  /* 12-17 05:09 ~ 05:38 (팀원 제보 · 망령): 주요사건 · 주요목적을 넘기면(손으로든 파멸이 차서 저절로든) 모두의 화면에 넘긴 카드의 뒷면 창을 한 번 —
+     자동화한 일은 기록에, 못 한 일은 이 창의 글대로 손으로. 다른 창이 열려 있으면 그 창을 닫을 때(dialogClose → offerAsk). 본 것은 이 브라우저에 적어 둔다. */
+  const FLIP_SEEN_KEY = 'mkh.room.flipSeen';
+
+  function offerFlipShow(current) {
+    const shown = current.flipShow;
+    if (!shown || dialogs().isOpen() || localStorage.getItem(FLIP_SEEN_KEY) === shown.stamp) {
+      return false;
+    }
+    localStorage.setItem(FLIP_SEEN_KEY, shown.stamp);
+    openFlipShow();
+    return true;
+  }
+
+  function openFlipShow() {
+    const current = table();
+    const shown = current.flipShow;
+    if (!shown) {
+      return;
+    }
+    const agenda = rules().isAgendaDeck(shown.deck);
+    const deck = current[shown.deck];
+    const now = deck.done ? '' : deck.codes[deck.at];
+    const card = cardOf(shown.code);
+    const choosing = current.flipChoice === shown.code;
+    ui.focus = { reopen: openFlipShow };
+    openDialog('sheet', {
+      title: (agenda ? '주요사건' : '주요목적') + '을 넘겼어요 — 「' + card.name + '」 뒷면' + (card.back_name ? ' 「' + card.back_name + '」' : ''),
+      code: shown.code,
+      textSide: 'back',
+      art: `<div class="tcard sideways" data-wide="1" data-code="${MKH.text.escape(shown.code)}">${MKH.locmap.sprite(shown.code, { back: true, big: true })}</div>`,
+      note:
+        '탁자가 한 일은 기록 · 「자동 처리」 띠에 있어요. 글이 한국어 자료에 없으면 그림에서 읽어 주세요 — 자동으로 못 한 일은 뒷면 글대로 손으로 해요.' +
+        (now ? ' 새 ' + (agenda ? '주요사건' : '주요목적') + ': 「' + cardOf(now).name + '」.' : ''),
+      body: branchBodyHtml(current, shown.code),
+      primary: (choosing ? [['flipOpen', '뒷면에서 고르기', { id: shown.code, primary: true }]] : [])
+        .concat(branchButtons(current, shown.code))
+        .concat(now ? [['threadOpen', '새 ' + (agenda ? '주요사건' : '주요목적') + ' 보기', { id: shown.deck }]] : []),
+      secondary: [['zoomBack', '뒷면 크게 보기', { id: shown.code }]],
+    });
+  }
+
+  /* 12-17 08:19 망령 「자동화 할만한건 하자」: 기록지를 보고 갈리는 뒷면(table.flipBranch) — 물음 · 진행의 기록지 줄 · 답 단추. 탁자는 고르지 않는다. */
+  function pendingBranches(current, code) {
+    const done = current.branchDone || [];
+    return MKH.auto
+      .flipBranches(code)
+      .map((branch, index) => Object.assign({ index }, branch))
+      .filter((branch) => !done.includes(code + ':' + branch.index));
+  }
+
+  function branchButtons(current, code) {
+    if (!current.flipBranch || current.flipBranch.code !== code) {
+      return [];
+    }
+    return pendingBranches(current, code).flatMap((branch) =>
+      branch.options.map((option, at) => ['flipBranch', option.label, { id: code, by: branch.index + ':' + at, primary: true }]),
+    );
+  }
+
+  function branchBodyHtml(current, code) {
+    const branches = current.flipBranch && current.flipBranch.code === code ? pendingBranches(current, code) : [];
+    if (!branches.length) {
+      return '';
+    }
+    const run = current.run ? MKH.store.get('campaigns', current.run) : null;
+    const logged = Object.values((run && run.log) || {}).flatMap((entry) => entry.logged || []);
+    const escape = MKH.text.escape;
+    return (
+      branches.map((branch) => `<p class="branchq"><b>${escape(branch.question)}</b></p>`).join('') +
+      (logged.length
+        ? `<details class="branchlog"><summary>진행 기록지에 적힌 줄 ${logged.length}개</summary><ul>${logged
+            .map((line) => `<li>${escape(line)}</li>`)
+            .join('')}</ul></details>`
+        : '<p class="hint">이어 둔 진행의 기록지 줄이 없어요 — 세션 노트의 캠페인 기록지를 보고 답해 주세요.</p>')
+    );
+  }
+
+  const BRANCH_SEEN_KEY = 'mkh.room.branchSeen';
+
+  function openFlipBranch() {
+    const current = table();
+    const code = current.flipBranch && current.flipBranch.code;
+    if (!code) {
+      return;
+    }
+    ui.focus = { reopen: openFlipBranch };
+    openDialog('sheet', {
+      title: '「' + cardOf(code).name + '」 뒷면 — 기록지를 보고 답해요',
+      code,
+      textSide: 'back',
+      art: `<div class="tcard sideways" data-wide="1" data-code="${MKH.text.escape(code)}">${MKH.locmap.sprite(code, { back: true, big: true })}</div>`,
+      body: branchBodyHtml(current, code),
+      primary: branchButtons(current, code),
+      secondary: [['zoomBack', '뒷면 크게 보기', { id: code }]],
+    });
+  }
+
+  function offerFlipBranch(current) {
+    const branch = current.flipBranch;
+    if (!branch || dialogs().isOpen() || localStorage.getItem(BRANCH_SEEN_KEY) === branch.stamp) {
+      return false;
+    }
+    localStorage.setItem(BRANCH_SEEN_KEY, branch.stamp);
+    openFlipBranch();
+    return true;
+  }
+
+  /* 12-17 09:27 쓰러지면 뒤집는 적: 다른 면 카드 창을 모두에게 한 번(이 브라우저에 본 것을 적어 둔다). */
+  const BACK_SEEN_KEY = 'mkh.room.backSeen';
+
+  /* 12-17 11:43 망령 「해」(이야기 카드): 뒷면 창에 그 이야기 카드 줄의 일을 하는 단추 — 「뒷면 글대로 처리」 + 고르는 「주요목적 넘기기」. ctx 는 ui.story 에. */
+  const STORY_WORDS = { '승점 더미로': '승점 더미로', '붙은 카드 버리기': '붙은 카드 버리기', '모두 옮기기': '모두 옮기기' };
+
+  function storyButtons(ctx) {
+    const steps = MKH.auto.storySteps(ctx.story);
+    ui.story = ctx;
+    const doing = steps.filter((step) => step !== '주요목적 넘길 수 있음').map((step) => STORY_WORDS[step.split(' ').slice(0, 2).join(' ')] || step);
+    return (doing.length ? [['storyDo', '뒷면 글대로 처리 — ' + doing.join(' · '), { primary: true }]] : []).concat(
+      steps.includes('주요목적 넘길 수 있음') ? [['advance', '주요목적 넘기기 (넘기기로 했다면)', { id: 'act' }]] : [],
+    );
+  }
+
+  /* 장소 카드의 뒷면이 이야기 카드면 그 번호(장막이 아닌 것 — 장막은 「장막 걷기」로). */
+  function placeStory(place) {
+    const back = cardOf(place.code).back_link;
+    return back && cardOf(back).type_code === 'story' ? back : '';
+  }
+
+  function openPlaceStory(uid) {
+    const place = rules().placeOf(table(), uid);
+    const story = placeStory(place);
+    openDialog('sheet', {
+      title: '「' + cardOf(place.code).name + '」 뒷면 — 「' + cardOf(story).name + '」',
+      code: place.code,
+      textSide: 'back',
+      artBack: true,
+      note: '뒷면 글대로 해 주세요. 단추는 꼴이 정해진 일만 해요.',
+      secondary: storyButtons({ story, place: uid, front: place.code }).concat([['zoomBack', '뒷면 크게 보기', { id: place.code }]]),
+    });
+  }
+
+  function offerBackShow(current) {
+    const shown = current.backShow;
+    if (!shown || dialogs().isOpen() || localStorage.getItem(BACK_SEEN_KEY) === shown.stamp) {
+      return false;
+    }
+    localStorage.setItem(BACK_SEEN_KEY, shown.stamp);
+    openDialog('sheet', {
+      title: '「' + cardOf(shown.from).name + '」을(를) 쓰러뜨렸어요 — 다른 면 「' + cardOf(shown.code).name + '」',
+      code: shown.code,
+      art: `<div class="tcard" data-code="${MKH.text.escape(shown.code)}">${MKH.locmap.sprite(shown.from, { back: true, big: true })}</div>`,
+      note: '다른 면의 글대로 해 주세요. 단추는 꼴이 정해진 일만 해요.',
+      secondary: storyButtons({ story: shown.code, front: shown.from }).concat([['zoom', '크게 보기', { id: shown.code }]]),
+    });
+    return true;
+  }
+
+  function offerAsk(current) {
+    if (offerFlipShow(current) || offerFlipBranch(current) || offerBackShow(current)) {
+      return;
+    }
+    const mine = host().seatId();
+    const ask = rules()
+      .buttonAsks(current)
+      .find((item) => (item.seat.id === mine || ui.askFresh.has(askKey(item))) && !ui.asked.has(askKey(item)));
+    if (ask && !dialogs().isOpen()) {
+      ui.asked.add(askKey(ask));
+      openAsk(ask.seat.id + '|' + ask.uid);
+      return;
+    }
+    const attach = rules()
+      .attachAsks(current)
+      .find((item) => (item.seat.id === mine || openedHere(current)) && !ui.asked.has('붙이기|' + item.seat.id + '|' + item.uid));
+    if (attach && !dialogs().isOpen()) {
+      ui.asked.add('붙이기|' + attach.seat.id + '|' + attach.uid);
+      openAttachPick(attach.seat.id + '|' + attach.uid);
+    }
+  }
+
+  /* 12-17 03:51 망령 「카드 고르는 기능 어디갔어」: 시작에 붙일 카드 고르기 창은 그 조사자 주인의 화면에만 떴다 — 한 사람이 펴고 여럿을 맡거나
+     주인이 아직 자리에 앉지 않았으면 아무 데도 안 떴다. 탁자를 편 화면에도 띄운다(띠의 「고를 것이 있어요」는 누구나 누른다). */
+  function openedHere(current) {
+    return Boolean(current.opened) && ui.openedHere === current.opened;
+  }
+
+  function freshAsks(before, after) {
+    const old = new Set(rules().buttonAsks(before).map(askKey));
+    return new Set(
+      rules()
+        .buttonAsks(after)
+        .map(askKey)
+        .filter((key) => !old.has(key)),
+    );
+  }
+
+  function askKey(ask) {
+    return ask.seat.id + '|' + ask.uid + '|' + ask.round;
+  }
+
+  function openAsk(id) {
+    const [seatId, uid] = id.split('|');
+    const ask = rules()
+      .buttonAsks(table())
+      .find((item) => item.seat.id === seatId && item.uid === uid);
+    if (!ask) {
+      return;
+    }
+    const choices = rules()
+      .cardButtonsFor(ask.seat, ask.item)
+      .filter(({ button }) => button.label.startsWith(ask.prefix));
+    openDialog('sheet', {
+      title: cardOf(ask.item.code).name + ' — ' + ask.prefix,
+      code: ask.item.code,
+      note: ask.seat.name + '의 카드예요. 이번 라운드에 쓸 것을 하나 골라 주세요. 고른 것에 맞는 반응 단추만 판정 띠에 떠요.',
+      primary: choices.map(({ button, index }) => [
+        'askPress',
+        button.label.slice(ask.prefix.length).replace(/^\s*—\s*/, ''),
+        { id: id + '|' + index, primary: true },
+      ]),
+      secondary: [['dialogClose', '나중에']],
+    });
+  }
+
+  /* 고르기 창의 「무엇을 고르나」. */
+  function pickWhat(pick) {
+    if (pick.from === 'hollows') {
+      return pick.gone ? '게임에서 뺄 공허' : '주인 손으로 돌려줄 공허';
+    }
+    if (pick.from === 'encTop') {
+      return '버릴 조우 카드';
+    }
+    if (pick.swarm) {
+      return MKH.data.traitName(pick.swarm) + ' 적 밑에 무리 카드로 놓을 카드';
+    }
+    return pick.hollow ? '공허로 따로 둘 카드' : pick.discard ? '버릴 카드' : '게임에서 뺄 카드';
+  }
+
+  /* 12-19 결정 창: 선택지마다 단추 — 할 수 없는 것은 흐리게(누르면 탁자가 까닭을 기록에). 고르는 것은 그 조사자다. */
+  function openDecide(id) {
+    const entry = (table().decides || []).find((one) => one.id === id);
+    if (!entry) {
+      return;
+    }
+    const seat = table().seats[entry.seat];
+    const pick = entry.pick;
+    const what = !pick ? '하나' : pickWhat(pick);
+    openDialog('sheet', {
+      title: cardOf(entry.code).name + (pick ? ' — 고르기' : ' — 결정'),
+      code: entry.code,
+      note: seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.',
+      primary: rules()
+        .decideChoices(table(), entry)
+        .map((choice) => ['decidePick', choice.text + (choice.ok ? '' : ' (할 수 없어요)'), { id: id + '|' + choice.ref, primary: choice.ok }]),
+      secondary: [['dialogClose', '나중에']],
+    });
+  }
+
+  function pickDecide(data) {
+    const cut = data.id.indexOf('|');
+    const id = data.id.slice(0, cut);
+    change((next) => rules().chooseDecide(next, id, data.id.slice(cut + 1)) && '');
+    if ((table().decides || []).some((one) => one.id === id)) {
+      openDecide(id);
+    }
+  }
+
+  function offerGuide(current) {
+    const stamp = String(current.opened || '');
+    if (stamp && localStorage.getItem(GUIDE_SEEN_KEY) !== stamp) {
+      localStorage.setItem(GUIDE_SEEN_KEY, stamp);
+      openGuide(true);
+    }
+  }
+
+  /* 고른 결말의 글을 받아 끝내기 창에 싣는다(결말을 바꾸면 비웠다가 받는 대로 다시 그린다). */
+  async function loadResolutionStory(found) {
+    const pick = dialogs().finishPick;
+    pick.story = [];
+    const nodes = found ? await guideNodes(table().ref + '#' + found.id).catch(() => []) : [];
+    if (nodes.length && pick.resolution === found.name) {
+      pick.story = nodes;
+      dialogs().refresh(table());
+    }
+  }
+
+  /* ── 시나리오 펴기 ── */
+  function setupGo() {
+    const pick = dialogs().setupPick;
+    /* 12-17 04:08 「[난이도=…]」 조건(타오르는 혼돈의 여왕 등 난이도별 캠페인 토큰)은 펴는 난이도를 답으로. */
+    const level = (rules().DIFFICULTIES.find(([key]) => key === pick.difficulty) || [])[1];
+    const chosen = MKH.roomscene.pick(pick.ref, pick.edition, Object.assign({ 난이도: level }, dialogs().setupAnswers()));
+    const sheets = MKH.store.list('sheets').filter((sheet) => (pick.sheets || []).includes(sheet.id));
+    const made = rules().setup(
+      Object.assign(chosen, { sheets, run: MKH.store.get('campaigns', pick.run), difficulty: pick.difficulty, manualBag: pick.manualBag }),
+    );
+    made.opened = Date.now();
+    made.run = pick.run || '';
+    ui.openedHere = made.opened;
+    host().write(table(), made);
+    host().putSpeakers(sheets);
+    sayLine(says().line('아컴호러', '「' + chosen.name + '」 탁자를 폈어요.'));
+    ui.shown = '';
+    dialogs().close();
+    show();
+  }
+
+  function toggleSetupSheet(id) {
+    const pick = dialogs().setupPick;
+    pick.sheets = pick.sheets.includes(id) ? pick.sheets.filter((item) => item !== id) : pick.sheets.concat(id);
+  }
+
+  /* 시나리오의 진행 단추: 누른 단추 이름을 채팅에 남긴다(이미 누른 한 번짜리는 남기지 않는다). */
+  function pressSceneButton(next, index) {
+    const helper = next.helpers[index];
+    const fresh = !helper.done;
+    rules().pressSceneButton(next, index);
+    return fresh ? says().line('시나리오', helper.label) : '';
+  }
+
+  /* ── 캠페인 기록지 ── */
+  const SHEET_SAVE_WAIT = 1200;
+  let sheetTimer = 0;
+
+  async function openSheet() {
+    ui.opened = true;
+    await Promise.all([MKH.logsheet.load(), MKH.store.load()]);
+    openDialog('logsheet');
+  }
+
+  function saveRun(run) {
+    MKH.store.putRun(run).catch((error) => MKH.app.status('기록지를 저장하지 못했어요: ' + error.message));
+  }
+
+  /* 보고 있는 진행 문서를 고쳐 바로 올리고 창을 다시 그린다(기록지 고르기 · 바꾸기). */
+  function editRun(edit) {
+    const run = MKH.store.get('campaigns', dialogs().sheetPick.run);
+    edit(run);
+    saveRun(run);
+    openDialog('logsheet');
+  }
+
+  /* 기록지의 칸을 누르거나 적었을 때: 값만 고쳐 두고 잠깐 모았다가 올린다. 글 칸은 적던 것이 끊기지 않게 창을 다시 그리지 않는다. */
+  function onSheetInput(event) {
+    const data = event.target.dataset || {};
+    const run = data.ls && MKH.store.get('campaigns', dialogs().sheetPick.run);
+    const isText = data.ls === 't';
+    if (!run || (event.type === 'click') === isText) {
+      return false;
+    }
+    run.sheets = run.sheets || {};
+    run.sheets[run.sheet] = run.sheets[run.sheet] || {};
+    MKH.logsheet.apply(run.sheets[run.sheet], event.target);
+    clearTimeout(sheetTimer);
+    sheetTimer = setTimeout(() => saveRun(run), SHEET_SAVE_WAIT);
+    if (!isText) {
+      dialogs().open('logsheet');
+    }
+    return true;
+  }
+
+  /* ── 시나리오 끝내기 ── */
+  /* 쓰러진 모양 → [육체, 정신] 외상(후퇴는 없음). */
+  const DEFEAT_TRAUMA = { body: [1, 0], mind: [0, 1], both: [1, 1] };
+
+  /* 정산 칸의 바탕: 승점으로 센 경험치와, 쓰러진 조사자의 외상 1. */
+  function settleBase(xp) {
+    const seats = {};
+    rules()
+      .seatList(table())
+      .forEach((seat) => {
+        const [physical, mental] = DEFEAT_TRAUMA[seat.defeated] || [0, 0];
+        /* 12-17 05:40: 게임 중에 받은 기본 약점(seat.gained)은 정산 칸의 얻은 카드로 — 시트의 「정산 넣기」가 덱에 넣는다. */
+        seats[seat.id] = { xp, physical, mental, cards: (seat.gained || []).slice() };
+      });
+    return seats;
+  }
+
+  /* 12-14 망령 「시나리오마다 있는 선택지들은 자동화 다 되있어?」 → 「계속 계속 해」: 결말마다 할 일(data/resolutions.json — tools/build_guide.py).
+     한 번만 받아 둔다. 못 받으면 빈 표(전처럼 결말만 고른다). */
+  let resolutionData = null;
+
+  async function loadResolutions() {
+    resolutionData = resolutionData || (await MKH.data.fetchJson('resolutions').catch(() => ({})));
+    return resolutionData;
+  }
+
+  /* 결말의 줄 가운데 수가 정해진 것(모두 · 대표 조사자의 보너스 경험치 · 외상)을 정산 칸에 더한다 — 표: 줄의 종류 → 그 자리에 더할 것. */
+  const SETTLE_LINES = {
+    xp: (row, line) => (row.xp += line.by),
+    trauma: (row, line) => {
+      row.physical += line.physical || 0;
+      row.mental += line.mental || 0;
+    },
+  };
+
+  /* 결말을 고른다: 정산 칸을 바탕부터 다시 세고 그 결말의 수를 더한다(그 뒤에 손으로 고친 것은 결말을 다시 고르기 전까지 남는다).
+     진행 기록 칸은 손대지 않은 동안만 「고른 것 · 기록지에 적을 것」으로 채운다. 고르는 것은 사람이다 — 탁자는 결말을 정하지 않는다. */
+  function pickResolution(name) {
+    const pick = dialogs().finishPick;
+    const found = (pick.options || []).find((option) => option.name === name);
+    const lead = table().order[0];
+    /* 결말을 바꾸면 물음의 답은 비운다(같은 결말에서 답만 고를 때는 그대로 — finishAnswer). */
+    pick.answers = pick.resolution === name ? pick.answers || {} : {};
+    if (!pick.interlude && (pick.resolution !== name || !(pick.story || []).length)) {
+      loadResolutionStory(found);
+    }
+    pick.resolution = name;
+    pick.seats = settleBase(pick.xp);
+    const lines = found ? dialogs().answeredLines(found.lines) : [];
+    lines
+      .filter((line) => SETTLE_LINES[line.kind])
+      .forEach((line) =>
+        Object.entries(pick.seats)
+          .filter(([id]) => line.who === 'all' || id === lead)
+          .forEach(([, row]) => SETTLE_LINES[line.kind](row, line)),
+      );
+    giveStoryCards(pick, lines, lead);
+    pick.bag = finishBag(lines);
+    const logged = lines.filter((line) => line.kind === 'log').map((line) => line.text);
+    pick.logged = logged;
+    const made = [pick.chosen ? '고른 것: ' + pick.chosen : '', logged.length ? '기록지: ' + logged.join(' · ') : ''].filter(Boolean).join('\n');
+    if (!pick.notes || pick.notes === pick.autoNotes) {
+      pick.notes = made;
+    }
+    pick.autoNotes = made;
+  }
+
+  /* 12-17 03:51 캠페인 주머니 변화: 이 탁자에서 「캠페인이 끝날 때까지」 넣고 뺀 것(준비 · 주머니 창 — table.campaignBag) + 결말의 주머니 줄 →
+     진행 기록 log[시나리오].bag. 다음 시나리오를 펼 때 난이도 주머니에 더한다(state.js bagOf). */
+  function finishBag(lines) {
+    const changes = Object.assign({}, dialogs().finishPick.interlude ? {} : table().campaignBag || {});
+    lines
+      .filter((line) => line.kind === 'bag')
+      .forEach((line) =>
+        Object.entries(line.bag || rules().bagChangesInText(line.text)).forEach(([token, by]) => (changes[token] = (changes[token] || 0) + by)),
+      );
+    Object.keys(changes)
+      .filter((token) => !changes[token])
+      .forEach((token) => delete changes[token]);
+    return changes;
+  }
+
+  /* ── 막간(12-17 04:33 망령 「막간 진행 시켜」): 캠페인 안내의 막간(data/guide/interludes.json 목록 · <폴더>.json 「막간#<id>」)을 끝내기 창의 꼴로 ── */
+  async function interludesHere() {
+    const folder = (await guideFile('index'))[table().ref];
+    const listed = folder ? (await guideFile('interludes'))[folder] || [] : [];
+    return { folder, listed };
+  }
+
+  /* 탁자 메뉴의 「막간 진행」: 이 캠페인의 막간 목록(이 시나리오 바로 뒤의 것을 맨 위에). */
+  async function openInterludeList() {
+    const { listed } = await interludesHere().catch(() => ({ listed: [] }));
+    if (!listed.length) {
+      MKH.app.status('이 시나리오의 캠페인에는 탁자가 아는 막간이 없어요.');
+      return;
+    }
+    const after = (item) => (item.after || []).includes(table().ref);
+    const ordered = listed.filter(after).concat(listed.filter((item) => !after(item)));
+    openDialog('sheet', {
+      title: '막간 진행',
+      code: '',
+      note: '진행할 막간을 골라 주세요. 「이 시나리오 뒤」가 지금 탁자의 시나리오 바로 다음 막간이에요.',
+      primary: ordered.map((item) => ['interludeOpen', (after(item) ? '이 시나리오 뒤 — ' : '') + item.name, { id: item.id, primary: after(item) }]),
+      secondary: [['dialogClose', '닫기']],
+    });
+  }
+
+  /* 12-17 04:45 망령 「막간 진행은 다 같이 볼 수 있어야 해. 탁자 보드에 ui를 띄워 둬」: 막간을 열면 탁자에 적는다(table.interlude = { id, name, run, answers, done })
+     — 모두의 판 위에 막간 칸(dialogs.js interludeBoardHtml), 답 · 진행 · 그만두기도 탁자에. 막간 글은 화면마다 한 번 받아 둔다(ui.interludeItems). */
+  async function interludeItem(id) {
+    const { folder } = await interludesHere().catch(() => ({}));
+    return folder ? (await guideFile(folder))['막간#' + id] || null : null;
+  }
+
+  function interludeBoard(current) {
+    const asked = current.interlude;
+    if (!asked) {
+      return '';
+    }
+    const item = ui.interludeItems[asked.id];
+    if (item === undefined) {
+      ui.interludeItems[asked.id] = null;
+      interludeItem(asked.id).then((found) => {
+        ui.interludeItems[asked.id] = found || false;
+        show();
+      });
+    }
+    return item
+      ? dialogs().interludeBoardHtml(current, item, Boolean(ui.interludeFold))
+      : `<section class="interboard"><header><b>막간 — ${MKH.text.escape(asked.name)}</b></header><p class="hint">${item === false ? '막간 자료를 받지 못했어요.' : '막간 글을 받는 중…'}</p></section>`;
+  }
+
+  async function openInterlude(id) {
+    const item = await interludeItem(id);
+    if (!item) {
+      MKH.app.status('막간 자료를 받지 못했어요.');
+      return;
+    }
+    ui.interludeItems[id] = item;
+    ui.interludeFold = false;
+    dialogs().close();
+    const run = dialogs().finishPick.run || defaultRun() || (MKH.store.list('campaigns')[0] || {}).id || '';
+    change((next) => {
+      next.interlude = { id, name: item.name, run, answers: {}, done: false };
+    });
+    sayLine(says().line('막간', '「' + item.name + '」을(를) 판 위에 폈어요 — 다 같이 읽고 골라요.'));
+  }
+
+  /* 판 위 막간 칸의 「진행에 적기」: 끝내기 창과 같은 길(정산 · 기록지 · 주머니 → 진행 기록 「막간:<id>」)로 적고, 탁자에 「적었다」를 남긴다. */
+  async function writeInterlude() {
+    const asked = table().interlude;
+    const item = asked && ui.interludeItems[asked.id];
+    if (!item) {
+      return;
+    }
+    Object.assign(dialogs().finishPick, {
+      xp: 0,
+      seats: settleBase(0),
+      options: [{ name: item.name, lines: item.lines, more: item.more }],
+      chosen: '',
+      notes: '',
+      autoNotes: '',
+      logged: [],
+      answers: Object.assign({}, asked.answers),
+      /* 같은 이름이면 pickResolution 이 답을 비우지 않는다. */
+      resolution: item.name,
+      done: false,
+      run: asked.run,
+      interlude: item,
+      story: [],
+    });
+    pickResolution(item.name);
+    await finishGo();
+    dialogs().close();
+    if (dialogs().finishPick.done) {
+      change((next) => {
+        next.interlude = Object.assign({}, next.interlude, { done: true });
+      });
+    }
+  }
+
+  /* 12-17 02:03 팀원 제보 「시나리오에서 덱에 카드 넣어주는 게 구현이 안 된 듯? … 리타 챈들러」: 결말의 「‘…’ 카드를 얻습니다」 줄의 카드를
+     정산 칸의 그 조사자(기본 대표 조사자 — 끝내기 창에서 바꾼다)에게 적어 두면(row.cards), 세션 노트 시트의 「정산 넣기」가 덱에 넣는다. */
+  function giveStoryCards(pick, lines, lead) {
+    lines
+      .filter((line) => line.kind === 'card')
+      .forEach((line) => {
+        const code = MKH.data.storyCardInText(line.text);
+        const row = pick.seats[lead];
+        if (code && row) {
+          row.cards = (row.cards || []).concat(code);
+        }
+      });
+  }
+
+  /* 끝내기 창의 「→ 이름」: 그 카드를 그 조사자에게(이미 그 조사자면 아무도 안 받게). */
+  function finishCard(data) {
+    const [code, seatId] = data.id.split('|');
+    const seats = dialogs().finishPick.seats;
+    const had = (seats[seatId].cards || []).includes(code);
+    Object.values(seats).forEach((row) => (row.cards = (row.cards || []).filter((item) => item !== code)));
+    if (!had) {
+      seats[seatId].cards.push(code);
+    }
+    openDialog('finish', { table: table() });
+  }
+
+  async function openFinish() {
+    const xp = rules().victoryPoints(table());
+    const all = await loadResolutions();
+    /* 12-14 뒷면 고르기: 판에서 고른 결말 · 선택지를 미리 채워 둔다(고칠 수 있다). */
+    Object.assign(dialogs().finishPick, {
+      xp,
+      seats: settleBase(xp),
+      options: MKH.roomscene.customResolutions(table().scen) || all[table().scen] || [],
+      chosen: (table().choices || []).join(' / '),
+      notes: '',
+      autoNotes: '',
+      logged: [],
+      answers: {},
+      resolution: '',
+      done: false,
+      interlude: null,
+      nextInterlude: null,
+      story: [],
+    });
+    pickResolution(table().resolution || '');
+    openDialog('finish', { table: table() });
+    const { listed } = await interludesHere().catch(() => ({ listed: [] }));
+    dialogs().finishPick.nextInterlude = listed.find((item) => (item.after || []).includes(table().ref)) || null;
+  }
+
+  /* 정산 칸 하나를 − + 한다. key = xp · physical · mental */
+  function stepSettle(key, data) {
+    const row = dialogs().finishPick.seats[data.id];
+    row[key] = step(row[key], data.by);
+    openDialog('finish', { table: table() });
+  }
+
+  /* 12-10 미스캐토닉 박물관 2인 시험: 「다른 시나리오 펴기」가 늘 시트 전부를 골라 둬서 다섯 명을 하나씩 빼야 했다 —
+     처음 여는 창은 지금 탁자의 조사자 · 난이도로 고른 채 연다(창에서 고른 것은 그대로 남는다). */
+  /* 12-14 (테스트 플레이): 펴기 창의 혼돈 주머니가 늘 「기본 주머니」로 열려, 캠페인 진행 중인데 진행의 주머니(바뀐 토큰)를 놓치기 쉬웠다 —
+     아직 고르지 않았고 토큰이 든 진행이 하나뿐이면 그 진행을 미리 고른다(둘 이상이면 고르게 둔다). */
+  function defaultRun() {
+    const filled = MKH.store.list('campaigns').filter((run) => Object.values(run.bag || {}).some((count) => count > 0));
+    return filled.length === 1 ? filled[0].id : '';
+  }
+
+  function openSetup() {
+    const pick = dialogs().setupPick;
+    const current = table();
+    if (!pick.sheets && current && current.order.length) {
+      Object.assign(pick, { sheets: current.order.slice(), difficulty: current.difficulty || pick.difficulty });
+    }
+    pick.run = pick.run || defaultRun();
+    openDialog('setup');
+  }
+
+  /* 다음 시나리오: 세션 노트의 시트를 다시 받아(정산 · 덱 고친 것) 펴기 창을 그 시나리오 · 같은 진행 · 같은 난이도 · 같은 조사자로 연다. */
+  async function finishNext(data) {
+    const current = table();
+    ui.opened = true;
+    await MKH.store.load();
+    Object.assign(dialogs().setupPick, {
+      ref: data.id,
+      query: '',
+      answers: {},
+      run: dialogs().finishPick.run,
+      difficulty: current.difficulty,
+      sheets: current.order.slice(),
+    });
+    openDialog('setup');
+  }
+
+  /* 진행 문서를 지금 다시 받아(그 사이 세션 노트에서 고친 것을 덮지 않게) 이 시나리오의 기록만 바꿔 올린다. */
+  async function finishGo() {
+    const pick = Object.assign({}, dialogs().finishPick);
+    const current = table();
+    const settle = {};
+    Object.entries(pick.seats)
+      .filter(([id]) => current.seats[id])
+      /* 막간은 받은 것이 있는 조사자만(경험치 +0 정산이 세션 노트에 쌓이지 않게). */
+      .filter(([, row]) => !pick.interlude || row.xp || row.physical || row.mental || (row.cards || []).length)
+      .forEach(([id, row]) => (settle[id] = Object.assign({ name: current.seats[id].name }, row)));
+    const entry = {
+      done: true,
+      at: Date.now(),
+      name: pick.interlude ? pick.interlude.name : current.name,
+      xp: pick.xp,
+      resolution: pick.resolution,
+      notes: pick.notes,
+      logged: pick.logged || [],
+      bag: pick.bag || {},
+      settle,
+    };
+    ui.opened = true;
+    try {
+      await MKH.store.load();
+      const run = structuredClone(MKH.store.get('campaigns', pick.run));
+      const key = pick.interlude ? '막간:' + pick.interlude.id : current.scen;
+      run.log = Object.assign({}, run.log, { [key]: Object.assign({}, (run.log || {})[key], entry) });
+      await MKH.store.putRun(run);
+      const result = pick.interlude
+        ? '막간 「' + pick.interlude.name + '」'
+        : '「' + current.name + '」 — 경험치 ' + pick.xp + (pick.resolution ? ' · ' + pick.resolution : '');
+      sayLine(says().line(pick.interlude ? '막간' : '시나리오 끝', result + ' (진행 「' + run.name + '」에 적음)'));
+      dialogs().finishPick.done = true;
+      openDialog('finish', { table: current });
+    } catch (error) {
+      MKH.app.status('진행에 적지 못했어요: ' + error.message);
+    }
+  }
+
+  function drawToken(next) {
+    const token = rules().drawToken(next);
+    if (!token) {
+      MKH.app.status('주머니가 비었어요.');
+      return '';
+    }
+    return next.test ? says().test(next) : says().token(token);
+  }
+
+  /* 12-09 09:12 망령 「조우덱은 여러 장 뽑아서 늘어놓을 수 있어야 되고 드래그로 버린 더미로 보낼 수 있으면」: 한 장씩 뽑아도 공개한 줄에 쌓인다(전에는 새로 뽑으면 앞의 것이 사라졌다).
+     줄에서 치우는 것은 버린 더미로 끌거나 「치우기」, 그리고 단계가 넘어갈 때. 채팅에는 방금 뽑은 카드(급증으로 더 뽑은 것까지)만 알린다. */
+  function drawEncounter(next) {
+    return says().drawn(next, rules().drawEncounter(next, actor(next), true));
+  }
+
+  /* 12-14 뒷면 고르기: 고를 것이 걸려 있으면(table.flipChoice) 그 창을 연다 — 창만 열고 탁자는 안 바꾼다. 선택지 단추의 글은 카드 뒷면의 선택지 줄.
+     「나중에」는 걸린 것을 거둔다(주요사건 · 주요목적 창의 「뒷면에서 고르기」로 다시 연다). */
+  function offerFlip() {
+    const code = table().flipChoice;
+    if (!code) {
+      return;
+    }
+    const options = MKH.auto.flipChoices(code);
+    const labels = rules().flipLabels(code);
+    ui.focus = { reopen: offerFlip };
+    openDialog('sheet', {
+      title: cardOf(code).name + ' — 뒷면에서 하나 고르기',
+      code,
+      sideways: true,
+      textSide: 'back',
+      note: '다 같이 정한 뒤 눌러 주세요. 탁자는 고른 것을 기록하고, 결말로 가는 선택지는 결말을 적어 둬요. 그 밖의 일은 뒷면 글대로 손으로 해요.',
+      primary: options.map((option, at) => [
+        'flipChoose',
+        labels[at] + (option.resolution ? ' → 결말 ' + option.resolution : ''),
+        { id: String(at), primary: true },
+      ]),
+      secondary: [
+        ['zoomBack', '뒷면 크게 보기', { id: code }],
+        ['flipLater', '나중에'],
+      ],
+    });
+  }
+
+  /* 12-14 뒷면 맡기기(구문 「넘기면 맡기기: …」): 방금 넘긴 카드가 따로 둔 카드를 누구에게 맡기라고 하면 그 「누구에게 줄까요?」 창을 연다.
+     안 고르고 닫아도 된다 — 따로 둔 카드에서 그 카드를 눌러 언제든 준다. 뒷면 고르기가 같이 걸려 있으면 그 창이 먼저다. */
+  function offerGive(flipped) {
+    const current = table();
+    /* 마지막 장이라 안 넘어갔으면(그 카드가 아직 맨 위) 묻지 않는다. */
+    const moved = ![current.agenda, current.act].some((deck) => deck.codes[deck.at] === flipped);
+    const index = moved
+      ? MKH.auto
+          .flipGives(flipped)
+          .map((card) => current.aside.indexOf(card))
+          .find((at) => at >= 0)
+      : undefined;
+    if (index !== undefined && !current.flipChoice) {
+      pickAside(index);
+    }
+  }
+
+  function flipLine(next, optionIndex) {
+    const code = next.flipChoice;
+    return rules().chooseFlip(next, optionIndex) ? says().line('선택', (next.choices || []).slice(-1)[0] || cardOf(code).name) : '';
+  }
+
+  /* 방금 뽑은(줄의 마지막) 카드가 고르는 폭로이고 아직 안 골랐으면 그 카드 창을 연다 — 창만 열고 탁자는 안 바꾼다. */
+  function offerChoice() {
+    const shown = rules().shownList(table());
+    const last = shown[shown.length - 1];
+    if (last && !last.revealed && MKH.auto.revealChoices(last.code).length) {
+      openShownCard(shown.length - 1);
+    }
+  }
+
+  /* 차례를 끝낸다. 차례 끝에 처리할 강제 효과가 있으면(state.js turnEndReminders) 그 알림을 채팅에도 남긴다 — 탁자 기록은 접혀 있어 지나치기 쉽다(12-14). */
+  function endTurnLine(next, seat) {
+    const before = next.logN || 0;
+    rules().endTurn(next, seat);
+    const notes = next.log.slice(0, (next.logN || 0) - before).filter((entry) => entry.includes('알림 —'));
+    return notes.length ? says().line('알림', notes.map((entry) => entry.replace(/^.*?알림 — /, '')).join(' / ')) : '';
+  }
+
+  /* 고르는 폭로의 선택지 단추 하나. 단서를 내는 선택지인데 가진 단서가 모자라면 그렇다고 적고 흐리게(눌러도 못 고른다 — state.js chooseReveal). */
+  function choiceButton(option, at, seat) {
+    const short = rules().cannotPay(seat, option);
+    const label = option.manual ? '다른 선택지 — 손으로' : option.text + (short ? ' (낼 것이 모자라요)' : '');
+    return ['shownChoose', label, { id: String(at), primary: !option.manual && !short }];
+  }
+
+  /* 공개한 조우 카드를 눌렀을 때: 크게 보기와, 재앙이면 뽑은 조사자의 위협 영역에 놓기. */
+  function openShownCard(index) {
+    const item = rules().shownList(table())[index];
+    const seat = table().seats[item.seat];
+    const toThreat =
+      seat && cardOf(item.code).type_code === 'treachery' ? [['shownThreat', seat.name + '의 위협 영역에 놓기', { primary: true }]] : [];
+    const reveal =
+      seat && MKH.auto.reveal(item.code).length ? [['shownReveal', item.revealed ? '폭로 다시 처리' : '폭로 처리', { primary: !item.revealed }]] : [];
+    const toSide =
+      cardOf(item.code).type_code === 'treachery'
+        ? [
+            ['shownThread', '주요사건에 붙이기', { id: 'agenda' }],
+            ['shownThread', '주요목적에 붙이기', { id: 'act' }],
+            ['shownAgendaSide', '주요사건 옆에 놓기'],
+          ]
+        : [];
+    const toCard = MKH.auto.attachTarget(item.code)
+      ? [['shownAttachOpen', (MKH.auto.attachTarget(item.code) === '적' ? '적' : '자산') + '에 붙이기', { primary: true }]]
+      : [];
+    /* 12-14 망령 「계속 할거 해」: 고르는 폭로 — 선택지마다 단추(못 읽은 선택지는 「다른 선택지 — 손으로」). 고르는 것은 사람이다. */
+    const choices = seat && !item.revealed ? MKH.auto.revealChoices(item.code).map((option, at) => choiceButton(option, at, seat)) : [];
+    ui.focus = { index };
+    openDialog('sheet', {
+      title: cardOf(item.code).name,
+      code: item.code,
+      note: choices.length ? '하나를 골라 주세요. 단추가 없는 선택지는 「다른 선택지 — 손으로」를 누르고 카드 글대로 해요.' : '',
+      primary: choices.concat(reveal, toCard, toThreat, findButtons([item.code], cardOf(item.code).type_code === 'story' ? [item.code] : [])),
+      secondary: toSide.concat([['zoom', '크게 보기', { id: item.code }]]),
+    });
+  }
+
+  function nextPhase(next) {
+    rules().nextPhase(next);
+    return says().phase(next);
+  }
+
+  function startTest(kind, targetUid) {
+    changeActor((seat, next) => rules().startTest(next, seat, kind, targetUid));
+  }
+
+  /* 손에서 내고 채팅에 알린다. */
+  function playCard(next, seat, pay, target = '', index = ui.focus.index) {
+    const code = seat.hand[index];
+    rules().playCard(next, seat, index, pay, target);
+    return says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
+  }
+
+  /* 소진(사용)하면 채팅에 알리고, 준비시키는 것은 조용히. */
+  function exhaustCard(next, id) {
+    const item = itemOf(next, id);
+    item.exhausted = !item.exhausted;
+    return item.exhausted ? says().card('카드 사용', shownSeat(next), item.code, '소진') : '';
+  }
+
+  function defeatEnemy(next) {
+    const code = focusEnemy(next).code;
+    rules().defeatEnemy(next, ui.focus.uid);
+    return says().card('격파', actor(next), code, '', 'enemy');
+  }
+
+  function focusEnemy(next) {
+    return next.enemies.find((item) => item.uid === ui.focus.uid);
+  }
+
+  function focusPlace(next) {
+    return rules().placeOf(next, ui.focus.uid);
+  }
+
+  /* 장소에 붙은 카드 위의 단서 · 자원(교섭 카드 — 콘스탄스 듀메인 · 마리아 드실바 …). 번호로만 놓인 카드는 { code } 로 바꿔 얹는다. */
+  function attachedCount(next, kind, by) {
+    const place = focusPlace(next);
+    const index = ui.focus.attached;
+    if (!place || !(place.attach || [])[index]) {
+      return;
+    }
+    if (typeof place.attach[index] === 'string') {
+      place.attach[index] = { code: place.attach[index] };
+    }
+    place.attach[index][kind] = step(place.attach[index][kind] || 0, by);
+  }
+
+  /* 동작 창에 떠 있는 플레이 · 위협 영역의 카드. */
+  function focusItem(next) {
+    return rules().zoneItem(shownSeat(next), ui.focus.zone, ui.focus.uid);
+  }
+
+  const SEAT_CARD = 'seat';
+
+  /* id 'seat' = 조사자 카드(판정 띠의 조사자 능력 단추 — item 없이 누른다). */
+  function itemOfSeat(seat, id) {
+    if (id === SEAT_CARD) {
+      return null;
+    }
+    const [zone, uid] = id.split(':');
+    return rules().zoneItem(seat, zone, uid);
+  }
+
+  /* 플레이 · 위협 영역의 카드 하나. id = '영역:uid' (카드 위 단추와 동작 창이 같은 꼴로 알린다). */
+  function itemOf(next, id) {
+    const [zone, uid] = id.split(':');
+    return rules().zoneItem(shownSeat(next), zone, uid);
+  }
+
+  /* 따로 둔 카드를 판에 올린다: 장소는 빈 칸을, 적은 장소를 고른다. 그 밖의 카드는 크게 보기만. */
+  function pickAside(index) {
+    const code = table().aside[index];
+    const type = cardOf(code).type_code;
+    if (type === 'location') {
+      pickSlot(MKH.text.josa('「' + cardOf(code).name + '」을(를) 놓을 칸을 골라 주세요.'), (next, row, col) =>
+        rules().placeAside(next, index, row, col),
+      );
+    } else if (type === 'enemy') {
+      pickPlace(MKH.text.josa('「' + cardOf(code).name + '」이(가) 나타날 장소를 판에서 눌러 주세요.'), (next, placeUid) =>
+        rules().spawnAside(next, index, placeUid),
+      );
+    } else if (type === 'asset' && !ui.asideGive) {
+      /* 12-19 22:55 시험방 제보(피터 클로버 「플레이어 카드로 인식되어 그냥 꺼내려고 하면 손에 들라고 함」): 자산은 장소에 둘지 조사자에게 줄지 고른다. */
+      ui.focus = { index };
+      choose('「' + cardOf(code).name + '」을(를) 어디에 둘까요?', 'asideAssetTo', [
+        ['place', '판의 장소에 놓기(조종하는 사람 없이)'],
+        ['seat', '조사자에게 주기(플레이 영역)'],
+      ]);
+    } else {
+      ui.focus = { index };
+      openTargets('asideGive', code, whoTargets(rules().seatList(table())), {
+        title: '누구에게 줄까요?',
+        hint: '자산은 플레이 영역에, 그 밖의 카드는 손에 가요.',
+      });
+    }
+  }
+
+  /* 더미에서 뽑은 카드는 「따로 둔 카드」로 나오므로, 바로 이어서 놓을 자리를 고르게 한다. */
+  function drawPile(name, how = 'drawPile') {
+    let index = -1;
+    change((next) => {
+      index = rules()[how](next, ...(how === 'explorePile' ? [actor(next)] : []), name);
+    });
+    if (index >= 0) {
+      pickAside(index);
+    }
+  }
+
+  /* 따로 둔 카드를 새 더미로 보낼 때 그 더미의 이름. */
+  const NEW_PILE = '새_더미';
+
+  /* 「탐사」 동작이 붙는 더미의 이름(잊힌 시대의 탐사 덱 — tools/build_auto.py 의 PILE_NAMES 가 붙이는 이름). */
+  const EXPLORE_PILE = '탐사';
+
+  /* 더미 창의 동작: 고른 것 → 하는 일. */
+  function pileLabel(name) {
+    return name.replace(/_/g, ' ');
+  }
+
+  /* 12-10 08:45 망령 「이거 ui 보강 안되있고」: 시나리오 더미 창 — 글 목록 대신 카드 창 꼴(왼쪽 더미 뒷면 · 장수, 오른쪽 큰 단추 · 작은 단추). */
+  function openPileMenu(name) {
+    const pile = (table().piles || []).find((item) => item.name === name);
+    if (!pile) {
+      return;
+    }
+    ui.focus = { pile: name, reopen: () => openPileMenu(name) };
+    openDialog('sheet', {
+      title: '더미 「' + pileLabel(name) + '」',
+      code: '',
+      art: view().backHtml(pileLabel(name), pile.codes.length, 'dialogClose'),
+      stats: [['남은 카드', pile.codes.length + '장']],
+      note: '시나리오가 따로 쌓아 둔 더미예요. 뒷면이라 무엇이 있는지는 들여다보기로만 봐요.',
+      primary: [['pileDo', '맨 위 카드 뽑기', { id: 'draw', primary: true }]].concat(
+        name === EXPLORE_PILE ? [['pileDo', '탐사 — 이어진 장소나 재앙이 나올 때까지 (행동 1)', { id: 'explore', primary: true }]] : [],
+      ),
+      secondary: [
+        ['pileDo', '섞기', { id: 'shuffle' }],
+        ['pileDo', '들여다보기 (맨 위부터)', { id: 'look' }],
+        ['pileDo', '모두 조우 덱에 섞기', { id: 'allDeck' }],
+        ['pileDo', '모두 조우 버린 더미로', { id: 'allDiscard' }],
+        ['pileDo', '모두 따로 두기', { id: 'allAside' }],
+      ],
+    });
+  }
+
+  const PILE_DOES = {
+    draw: drawPile,
+    explore: (name) => drawPile(name, 'explorePile'),
+    shuffle: (name) => change((next) => rules().shufflePile(next, name)),
+    look: (name) =>
+      openPile('더미 「' + pileLabel(name) + '」 (맨 위부터)', table().piles.find((pile) => pile.name === name).codes, [['pileMove', '옮기기…']]),
+    /* 12-19 22:55 시험방 제보 「더미 클릭 - 확인하기 - 옮기기 - 조우 덱에 섞기 4단계를 카드 장수 만큼 개노가다」: 더미 통째로. */
+    allDeck: (name) => pileAll(name, 'deck'),
+    allDiscard: (name) => pileAll(name, 'discard'),
+    allAside: (name) => pileAll(name, 'aside'),
+  };
+
+  function pileAll(name, dest) {
+    dialogs().close();
+    change((next) => rules().pileAllTo(next, name, dest));
+  }
+
+  /* 따로 둔 카드 창 머리의 일괄 단추(조우 세트 통째로 · 세트에서 무작위 적). */
+  function asideHead() {
+    const sets = rules().asideSets(table());
+    if (!sets.length) {
+      return '';
+    }
+    return (
+      '<div class="bar wrap">' +
+      '<button class="mini" data-do="asideSetDeckOpen">조우 세트 통째로 조우 덱에 섞기…</button>' +
+      (sets.some((item) => item.enemies) ? '<button class="ghost mini" data-do="asideSetSpawnOpen">조우 세트에서 무작위 적 출현…</button>' : '') +
+      '</div>'
+    );
+  }
+
+  function asideSetItems(onlyEnemies) {
+    return rules()
+      .asideSets(table())
+      .filter((item) => !onlyEnemies || item.enemies)
+      .map((item) => [item.set, item.name + ' — ' + (onlyEnemies ? '적 ' + item.enemies : item.count) + '장']);
+  }
+

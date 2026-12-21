@@ -1,3 +1,5 @@
+/* ⚠ 만들어지는 파일 — room/table/ 의 조각을 고치고 `node tools/parts.js` 로 다시 만든다. 이 파일을 직접 고치면 다음에 만들 때 사라진다. */
+/* ── 조각 01_base.js — 화면 상태 · change() · 되돌리기 · 같은 순간 쓰기 · 판 확대와 맞춤 ── */
 /* 탁자의 눌림. 화면(room/view.js) · 창(room/dialogs.js)이 단 data-do 를 동작 표(ACTIONS)에서 찾아 실행한다.
    탁자를 바꾸는 동작은 모두 change() 를 거친다: 지금 탁자의 사본을 고친 뒤 바뀐 칸만 웹툴 방에 쓴다(room/host.js).
    12-09 망령 「다 같이 하는 거라 GM 이란 개념이 잘 없지」: GM 이든 자리에 앉은 PL 이든 판을 만진다. 남의 손패만 못 본다. */
@@ -792,6 +794,7 @@ MKH.table = (function () {
     return finds.map((find) => ['encFindFor', '조우 덱 · 버린 더미에서 찾기 — ' + view().encounterFindLabel(table(), find), { id: find }]);
   }
 
+  /* ── 조각 02_board.js — 파멸 · 장소 창 · 적 창 · 손 카드 내기 · 붙이기 · 시장 ── */
   /* 파멸을 올리고 내린다 — 올려서 한도에 닿으면 알린다(넘기는 것은 신화 단계의 파멸 확인 — state.js tellDoomFull, 12-19 19:26 망령). */
   function doomChange(next, holder, by, deckName = 'agenda') {
     holder.doom = step(holder.doom || 0, by);
@@ -1739,6 +1742,7 @@ MKH.table = (function () {
     });
   }
 
+  /* ── 조각 03_cards.js — 판정 고르기 · 카드 단추 · 덱 찾기 · 조우 덱 찾기 · 넘겨주기 · 고르기 창 ── */
   /* 17:11 망령 「전투/회피는 대상 지정도 편하면 좋겠지」: 판정 칸의 「전투」 · 「회피」를 누르면 상대를 고른다 — 같은 장소 · 교전한 적이 하나면 그 적으로 바로,
      둘 이상이면 적 그림 타일(지금 상대가 그 안에 있고 바꾸는 것이 아니면 그대로). 「대상: … ⇄」 단추는 늘 고르기 창. */
   function chooseTestKind(kind) {
@@ -2504,6 +2508,7 @@ MKH.table = (function () {
     openDialog('pile', { title, codes, takes, note });
   }
 
+  /* ── 조각 04_flow.js — 판 위 고르기 · 뒷면 창 · 결정 · 펴기 · 끝내기 · 막간 ── */
   /* 12-09 09:19 망령 「판정은 … 저 판정 ui 에서 한 번에 보고 설정해서 굴릴 수 있게」 → 09:20 「아 아니네 판정 칸이 있긴 있어야겠다」 · 「판정 자체는 냅두되 저 판정 ui 만 개선하고」:
      「판정」을 누르면 종류를 고르는 창은 그대로 뜨고, 판정 띠 안에서도 종류 딱지로 바로 바꿀 수 있다(view testKindsHtml). 이미 판정 중이면 띠로 데려간다. */
   function openTestMenu() {
@@ -3602,6 +3607,7 @@ MKH.table = (function () {
       .map((item) => [item.set, item.name + ' — ' + (onlyEnemies ? '적 ' + item.enemies : item.count) + '장']);
   }
 
+  /* ── 조각 05_actions.js — 동작 표 ACTIONS ── */
   /* 12-09 09:09 망령 「살펴보기는 덱 맨 위에서 X 장을 보고 ~ 같은 식이 많으니」: 덱 살펴보기에서 고르는 장수(카드 효과에 흔한 수). 덱보다 많은 수는 빼고 「덱 전체」를 덧붙인다. */
   const LOOK_COUNTS = [1, 2, 3, 5, 6, 9, 12];
   /* 12-19 20:15 덱 메뉴 「맨 위에서 n장 버리기」의 장수. */
@@ -4757,6 +4763,7 @@ MKH.table = (function () {
     handToDeck: (data) => changeSeat((seat, next) => rules().toDeck(next, seat, 'hand', ui.focus.index, data.id === 'bottom')),
     discardTake: (data) => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'discard', Number(data.id))),
   };
+  /* ── 조각 06_events.js — 다시 여는 동작 · 끌어 놓기 표 DROPS · 눌림 · 그리기 · 들머리 ── */
   /* 창을 닫지 않고 같은 대상의 창을 다시 여는 동작(수치를 연달아 누르는 것). */
   const REOPEN = [
     'vehicleCartStep',
