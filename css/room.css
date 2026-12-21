@@ -1172,6 +1172,7 @@ img.gi {
   --cw: 44px;
   display: flex;
   flex: none;
+  order: 1;
   align-items: center;
   gap: 4px;
   padding-left: 8px;
@@ -5499,29 +5500,33 @@ img.gi {
 }
 
 /* 12-21 16:46 망령 「보드는 지금 저 공백 때문에 줄에 비해 내용이 전혀 안 담겨 있는데(특히 올려 있는 카드, 또 행동 버튼들). 좀 제대로 공간 활용을」:
-   보드 탭(.mat-side — 채팅 칸 폭)의 머리는 짝지은 줄 — 이름 | 머리 단추 / 능력치 | 피해 · 공포 / 자원 · 단서 | 행동 구슬 / 표시 · 카운터. 영구 카드는 오른쪽 기둥이 아니라 머리 밑 한 줄(카드를 크게).
+   보드 탭(.mat-side — 채팅 칸 폭)의 머리는 빈틈없이 흘리고 영구 카드는 오른쪽 위(아래 17:00).
    행동 단추는 줄마다 폭을 나눠 채우고(턴 끝내기는 두 몫), 플레이 영역 칸은 줄을 채우게 늘이고 카드를 키운다. */
 @media (min-width: 1200px) {
   .mat-side .rmat {
     --cw: 66px;
     gap: 8px;
-    container-type: inline-size;
   }
+  /* 머리는 글처럼 흘린다: 영구 카드는 오른쪽 위에 띄우고(float), 나머지 칸(이름 · 머리 단추 · 능력치 · 피해 공포 · 자원 단서 · 행동 구슬 · 표시)은
+     늘리지 않고 줄마다 들어가는 만큼 빈틈없이 — 영구 카드 옆 줄은 그만큼 좁게, 그 아래는 넓게. */
   .mat-side .rmat .mathead {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
+    display: flow-root;
   }
   .mat-side .rmat .matmain {
-    gap: 8px 12px;
+    display: block;
   }
-  /* 짝의 오른쪽 칸(머리 단추 · 피해 공포 · 행동 구슬)이 줄의 남은 폭을 차지해 다음 짝은 새 줄로 — 칸이 더 좁으면 그 칸만 아래로 내려가 오른쪽에 붙는다. */
-  .mat-side .rmat .headbtns,
+  .mat-side .rmat .matmain > * {
+    display: inline-flex;
+    vertical-align: middle;
+    margin: 0 10px 6px 0;
+  }
+  .mat-side .rmat .headbtns {
+    gap: 6px;
+  }
   .mat-side .rmat .vitals,
-  .mat-side .rmat .actions {
-    display: flex;
-    flex: 1 1 auto;
-    justify-content: flex-end;
+  .mat-side .rmat .actions,
+  .mat-side .rmat .marks {
+    flex-wrap: nowrap;
     gap: 6px;
   }
   .mat-side .rmat .face.big {
@@ -5536,22 +5541,18 @@ img.gi {
   .mat-side .rmat .skill {
     padding: 4px 9px;
   }
-  .mat-side .rmat .marks {
-    flex: 1 1 100%;
-  }
   .mat-side .rmat .permrow {
-    --cw: 58px;
+    --cw: 54px;
+    float: right;
     flex-wrap: wrap;
-    gap: 6px;
-    padding: 6px 0 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    border-left: 0;
+    justify-content: flex-end;
+    max-width: 62%;
+    margin: 0 0 6px 10px;
+    gap: 5px;
   }
   .mat-side .rmat .permrow > small {
-    flex: none;
     color: var(--gold);
     font-size: 11px;
-    writing-mode: horizontal-tb;
   }
   .mat-side .rmat .matacts {
     gap: 5px;
@@ -5593,77 +5594,7 @@ img.gi {
     min-height: 34px;
   }
 }
-/* 보드 탭이 좁을 때(채팅 칸을 좁게 쓴 화면 — 400px 안팎): 이름 밑 조사자 이름은 빼고 머리 단추를 이름 옆에 그대로 둔다(한 줄 덜). */
-@container (max-width: 460px) {
-  .mat-side .rmat .whois {
-    min-width: 0;
-  }
-  .mat-side .rmat .whois .matname small {
-    display: none;
-  }
-  .mat-side .rmat .matname b {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .mat-side .rmat .headbtns {
-    flex: 0 1 auto;
-    margin-left: auto;
-  }
-}
-/* 12-21 16:56 망령 「영구를 오른쪽 위로 올려도 될 거 같은데」: 보드 탭이 넉넉하면(460px 넘게) 머리를 두 기둥 격자로 — 왼쪽에 이름 · 능력치 · 자원 단서 · 행동 구슬 · 표시 줄,
-   오른쪽에 머리 단추 · 피해 공포, 그 밑 세 줄 높이에 영구 카드(자원 줄 옆 빈자리). 좁으면 위의 짝지은 줄 그대로. */
-@container (min-width: 461px) {
-  .mat-side .rmat .mathead {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'who btns'
-      'skills vitals'
-      'pools perm'
-      'acts perm'
-      'marks perm';
-    align-items: center;
-    gap: 8px 12px;
-  }
-  .mat-side .rmat .matmain {
-    display: contents;
-  }
-  .mat-side .rmat .whois {
-    grid-area: who;
-  }
-  .mat-side .rmat .headbtns {
-    grid-area: btns;
-  }
-  .mat-side .rmat .skills {
-    grid-area: skills;
-  }
-  .mat-side .rmat .vitals {
-    grid-area: vitals;
-  }
-  .mat-side .rmat .pools {
-    grid-area: pools;
-  }
-  .mat-side .rmat .actions {
-    grid-area: acts;
-    justify-content: flex-start;
-  }
-  .mat-side .rmat .marks {
-    grid-area: marks;
-  }
-  .mat-side .rmat .permrow {
-    grid-area: perm;
-    align-self: stretch;
-    align-content: flex-start;
-    max-width: 280px;
-    padding: 0 0 0 10px;
-    border-top: 0;
-    border-left: 1px solid rgba(255, 255, 255, 0.1);
-  }
-  .mat-side .rmat .permrow > small {
-    flex: 0 0 100%;
-  }
-}
+
 /* 16:57 망령 「시나리오 단추도 저기 부근으로」: 넓은 화면은 시나리오 단추를 맵 칸 아래 더미 옆 묶음에(room/view.js boardHelpersHtml) — 왼쪽 띠의 칸은 숨겨 띠가 굴러가지 않게. */
 .boardscene {
   display: none;

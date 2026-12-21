@@ -1624,11 +1624,12 @@ MKH.tableview = (function () {
     );
   }
 
-  /* 12-21 16:46 망령 「저 공백 때문에 줄에 비해 내용이 전혀 안 담겨」: 머리 단추(한 장 보기 · 피해 나누기)는 한 묶음(.headbtns) — 보드 탭의 좁은 칸이 머리를 짝지은 줄로 짠다(css .mat-side .matmain). */
+  /* 12-21 16:46 망령 「저 공백 때문에 줄에 비해 내용이 전혀 안 담겨」 · 17:00 「빈 칸을 최대한 줄여서 줄을 압축해야」: 머리 단추는 한 묶음(.headbtns),
+     영구 카드(permrow)는 머리 맨 앞에 — 보드 탭은 그것을 오른쪽 위에 띄우고(float) 나머지 칸을 글처럼 빈틈없이 흘린다(css .mat-side .mathead). 맵 아래 매트는 css order 로 전처럼 오른쪽 끝. */
   function matHead(table, seat, canAct) {
     const card = cardOf(seat.code);
     return (
-      `<header class="mathead"><div class="matmain"><button class="whois" data-do="zoom" data-id="${escape(seat.code)}" title="조사자 카드 보기">${faceHtml(seat, 'big')}` +
+      `<header class="mathead">${permanentsHtml(seat)}<div class="matmain"><button class="whois" data-do="zoom" data-id="${escape(seat.code)}" title="조사자 카드 보기">${faceHtml(seat, 'big')}` +
       `<span class="matname"><b>${escape(seat.name)}</b><small>${escape(card.name)}${card.subname ? ' · ' + escape(card.subname) : ''}</small></span></button>` +
       `<span class="headbtns"><button class="ghost mini onepagebtn" data-do="seatOnePage" data-id="${escape(seat.id)}" title="조사자 카드 · 덱을 한눈에">한 장 보기</button>` +
       (rules().soakItems(seat, table).length
@@ -1640,7 +1641,7 @@ MKH.tableview = (function () {
       `<div class="pools">${poolHtml('res', 'resource', 'seatResources', '자원', seat.resources)}${poolHtml('clu', 'clue', 'seatClues', '단서', seat.clues)}` +
       (table.alarmOn || seat.alarm ? poolHtml('alarm', 'doom', 'seatAlarm', '경보', seat.alarm || 0) : '') +
       '</div>' +
-      `${actionPipsHtml(seat)}${marksHtml(seat)}</div>${permanentsHtml(seat)}</header>`
+      `${actionPipsHtml(seat)}${marksHtml(seat)}</div></header>`
     );
   }
 
