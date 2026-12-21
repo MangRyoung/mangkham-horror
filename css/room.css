@@ -5219,3 +5219,8 @@ img.gi {
   border-radius: 10px;
   font-size: 13px;
 }
+
+/* 12-21 라운드 딱지를 누르면 단계 · 라운드 손으로 고치기 */
+.rphase .round[data-do] {
+  cursor: pointer;
+}

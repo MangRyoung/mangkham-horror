@@ -246,7 +246,7 @@ MKH.tableview = (function () {
        16:40 「다음 단계 줄 안밀리도록」: 이름 · 라운드 · 단계 · 다음 단계는 한 줄 묶음(.phline — 접히지 않음), 탁자 단추들만 다음 줄로. */
     return (
       `<section class="rphase"><div class="phmain"><div class="phline"><b class="phname">${escape(table.name)}</b>` +
-      `<span class="round"><small>라운드</small><b>${table.round}</b></span><div class="steps">${steps.join('')}</div>` +
+      `<span class="round" data-do="phaseFixOpen" title="눌러서 단계 · 라운드를 손으로 고치기"><small>라운드</small><b>${table.round}</b></span><div class="steps">${steps.join('')}</div>` +
       `${helpers.join('')}<button data-do="nextPhase">다음 단계</button></div>` +
       `<div class="phasebtns">${menuButtonsHtml()}<button class="ghost mini" data-do="tableMenu">탁자 메뉴</button></div></div>` +
       `<div class="phbag">${bagHtml(table, bag.open, bag.folded)}</div><div class="phpiles">${pilesHtml(table)}${sidePilesHtml(table)}</div></section>`
@@ -822,7 +822,10 @@ MKH.tableview = (function () {
     const drops = tokenRules
       .filter((rule) => rule.dropClues)
       .map((rule) => '단서 ' + rule.dropClues + ' 장소에 ' + (test.failTaken ? '놓음' : '놓기'));
-    const dos = rules().tokenDoRules(table, '실패', table.drawn || []).length ? ['기호 토큰의 일 ' + (test.failTaken ? '함' : '하기')] : [];
+    /* 12-21: 무엇을 하는지 적는다(「경보 +1」 · 「변이 +1 …」 — 구문 줄의 일 그대로). */
+    const dos = rules()
+      .tokenDoRules(table, '실패', table.drawn || [])
+      .map((rule) => rule.line.split(': ').slice(1).join(': ').replace(/^일 /, '') + (test.failTaken ? ' 함' : ' 하기'));
     const parts = (takes.length ? [takes.join(' · ') + (test.failTaken ? ' 받음' : ' 받기')] : []).concat(
       drops,
       dos,

@@ -83,6 +83,16 @@
     );
   }
 
+  /* 12-21 자산이 받은 피해 · 공포를 다른 자산 · 조사자에게 1씩 옮기는 단추(받은 것이 있을 때만). */
+  function hurtMoveButtons(item, id) {
+    return [
+      ['damage', '피해'],
+      ['horror', '공포'],
+    ]
+      .filter(([kind]) => item[kind] > 0)
+      .map(([kind, word]) => ['cardHurtMoveOpen', '이 카드의 ' + word + ' 1 옮기기…', { id: id + '|' + kind }]);
+  }
+
   function openZoneCard(id) {
     const [zone, uid] = id.split(':');
     const item = rules().zoneItem(shownSeat(table()), zone, uid);
@@ -110,6 +120,7 @@
       primary: acts.concat(
         [['cardExhaust', item.exhausted ? '준비시키기' : '소진시키기(사용)', { primary: !acts.length, id }]],
         attachedButton(item),
+        hurtMoveButtons(item, id),
         buttons,
       ),
       /* 영구 카드는 손으로 · 버리기를 안 단다(state.js isPermanent). */

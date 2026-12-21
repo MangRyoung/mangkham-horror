@@ -274,6 +274,8 @@ MKH.roomdialogs = (function () {
       button('collectionOpen', '보유 카드에서 찾아 들이기 — 이름으로 찾아 손 · 판 · 덱 · 위협 영역 어디로든') +
       button('referenceOpen', '시나리오 참조 카드') +
       button('tableCounterAdd', '시나리오 수치 더하기 — 깊이 · 심연의 힘 · 소란 · 날짜처럼 이름을 붙여 세는 칸') +
+      button('phaseFixOpen', '단계 · 라운드 손으로 고치기 — 지금 라운드 ' + table.round) +
+      button('randomOpen', '무작위로 고르기 — 조사자 · 장소 · 적 · 손 카드') +
       button('finishOpen', '시나리오 끝내기 — 진행에 기록') +
       button('interludeList', '막간 진행 — 이야기 · 고르기 · 경험치 · 주머니를 진행에 기록') +
       button('sheetOpen', '캠페인 기록지') +

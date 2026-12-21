@@ -1,4 +1,105 @@
   /* ── 조각 0798_manual_more.js — 따로 둔 조우 세트 · 더미 통째로 · 장소에 카드 놓기 · 장소 비우기 · 장 동안 특성 적 키워드 ── */
+  /* 12-21 망령 「1~4 전부 다 해봐」(조작 검토의 넷):
+     ① 단계 · 라운드를 손으로 고친다 — 「다음 단계」를 잘못 눌렀을 때 · 효과로 단계를 건너뛸 때. 단계가 하는 일(파멸 · 정비 · 강제)은 하지 않는다(이미 생긴 일은 되돌리기 · − + 로). */
+  function setPhaseByHand(table, phase) {
+    if (!PHASES[phase] || table.phase === phase) {
+      return;
+    }
+    table.phase = phase;
+    log(table, '단계를 손으로 ' + PHASES[phase] + ' 단계로 바꿨어요(단계가 하는 일은 하지 않았어요).');
+  }
+
+  function setRoundByHand(table, by) {
+    const before = table.round;
+    table.round = Math.max(1, table.round + Number(by));
+    if (table.round !== before) {
+      log(table, '라운드 수를 손으로 ' + before + ' → ' + table.round + '(으)로 고쳤어요.');
+    }
+  }
+
+  /* ② 무작위 고르기 도우미(「무작위 조사자 · 장소 · 적 하나」 — 주사위 대신): 고르기만 하고 기록에 남긴다. 표: 종류 → [이름, 후보(table, seat) → 이름들]. */
+  const RANDOM_PICKS = {
+    seat: ['조사자', (table) => standingSeats(table).map((seat) => seat.name)],
+    place: ['공개한 장소', (table) => table.places.filter((place) => place.revealed).map((place) => nameOf(place.code))],
+    anyPlace: [
+      '판의 장소(공개 전 포함)',
+      (table) =>
+        table.places.map((place) => (place.revealed ? nameOf(place.code) : '공개 전 장소 (' + (place.row + 1) + '줄 ' + (place.col + 1) + '칸)')),
+    ],
+    enemy: [
+      '판의 적',
+      (table) => table.enemies.map((enemy) => nameOf(enemy.code) + (placeOf(table, enemy.at) ? ' @ ' + nameOf(placeOf(table, enemy.at).code) : '')),
+    ],
+    enemyHere: ['내 장소의 적', (table, seat) => table.enemies.filter((enemy) => seat && enemy.at === seat.at).map((enemy) => nameOf(enemy.code))],
+    hand: ['내 손 카드', (table, seat) => (seat ? seat.hand.map((code) => nameOf(code)) : [])],
+    asset: ['내 플레이 영역 카드', (table, seat) => (seat ? seat.play.map((item) => nameOf(item.code)) : [])],
+  };
+
+  function randomPickKinds() {
+    return Object.entries(RANDOM_PICKS).map(([kind, [label]]) => [kind, label]);
+  }
+
+  function randomPick(table, kind, seat) {
+    const [label, list] = RANDOM_PICKS[kind] || ['', () => []];
+    const names = list(table, seat);
+    if (!names.length) {
+      log(table, '알림 — 무작위로 고를 ' + label + '이(가) 없어요.');
+      return '';
+    }
+    const picked = names[Math.floor(Math.random() * names.length)];
+    log(
+      table,
+      (seat && ['hand', 'asset', 'enemyHere'].includes(kind) ? seat.name + ': ' : '') +
+        '무작위 — ' +
+        label +
+        ' ' +
+        names.length +
+        '개 중 「' +
+        picked +
+        '」.',
+    );
+    return picked;
+  }
+
+  /* ④ 자산이 받은 피해 · 공포 1을 다른 자산 · 조사자에게 옮긴다(「Move 1 horror from X to …」 — 네크로노미콘 · 얼어붙은 자의 서 …). 손으로 하는 일이라 거리를 따지지 않는다.
+     받을 곳: 조사자 누구든(「seat:<자리>」), 그 종류의 한도(체력 · 정신력)가 있는 다른 자산(「<자리>:<uid>」). */
+  function hurtMoveTargets(table, kind, skipUid) {
+    const seats = seatList(table).map((seat) => ({ id: 'seat:' + seat.id, who: seat.id }));
+    const assets = seatList(table).flatMap((seat) =>
+      seat.play
+        .filter((item) => item.uid !== skipUid && soakLimit(item, kind) > 0)
+        .map((item) => ({ id: seat.id + ':' + item.uid, card: item.code, owner: seat.id })),
+    );
+    return seats.concat(assets);
+  }
+
+  function moveHurt(table, seat, uid, kind, target) {
+    const item = seat.play.concat(seat.threat || []).find((entry) => entry.uid === uid);
+    const [where, rest] = String(target).split(':');
+    const toSeat = where === 'seat' ? table.seats[rest] : null;
+    const toItem = where === 'seat' ? null : (table.seats[where] || { play: [] }).play.find((entry) => entry.uid === rest) || null;
+    if (!item || !(item[kind] > 0) || (!toSeat && !toItem)) {
+      return;
+    }
+    item[kind] -= 1;
+    (toSeat || toItem)[kind] = ((toSeat || toItem)[kind] || 0) + 1;
+    const word = TAKE_WORDS[kind];
+    log(
+      table,
+      seat.name +
+        ': 「' +
+        nameOf(item.code) +
+        '」의 ' +
+        word +
+        ' 1을(를) ' +
+        (toSeat ? toSeat.name : '「' + nameOf(toItem.code) + '」') +
+        '(으)로 옮겼어요.',
+    );
+    if (toItem && soakFull(toItem)) {
+      log(table, '알림 — 「' + nameOf(toItem.code) + '」의 ' + word + '이(가) 한도에 닿았어요. 쓰러졌으니 버려 주세요.');
+    }
+  }
+
   /* 12-21 망령 「조작쪽도 더 개선할 만한 것이 있나 검토」: 대표 조사자를 손으로 바꾼다 — 대표는 차례 맨 앞 자리(table.order[0])라 그 조사자를 맨 앞으로 옮긴다
      (대표가 쓰러졌을 때 · 라운드마다 대표를 다시 정하는 팀 · 「대표 조사자가 …」 효과를 받을 사람을 바꿀 때). */
   function setLead(table, seatId) {

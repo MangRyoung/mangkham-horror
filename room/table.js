@@ -1837,6 +1837,16 @@ MKH.table = (function () {
     );
   }
 
+  /* 12-21 자산이 받은 피해 · 공포를 다른 자산 · 조사자에게 1씩 옮기는 단추(받은 것이 있을 때만). */
+  function hurtMoveButtons(item, id) {
+    return [
+      ['damage', '피해'],
+      ['horror', '공포'],
+    ]
+      .filter(([kind]) => item[kind] > 0)
+      .map(([kind, word]) => ['cardHurtMoveOpen', '이 카드의 ' + word + ' 1 옮기기…', { id: id + '|' + kind }]);
+  }
+
   function openZoneCard(id) {
     const [zone, uid] = id.split(':');
     const item = rules().zoneItem(shownSeat(table()), zone, uid);
@@ -1864,6 +1874,7 @@ MKH.table = (function () {
       primary: acts.concat(
         [['cardExhaust', item.exhausted ? '준비시키기' : '소진시키기(사용)', { primary: !acts.length, id }]],
         attachedButton(item),
+        hurtMoveButtons(item, id),
         buttons,
       ),
       /* 영구 카드는 손으로 · 버리기를 안 단다(state.js isPermanent). */
@@ -3904,6 +3915,54 @@ MKH.table = (function () {
         hint: '대표 조사자가 될 조사자를 눌러 주세요.',
       }),
     leadPick: (data) => change((next) => rules().setLead(next, data.id)),
+    /* 12-21 손 조작 넷: 단계 · 라운드 고치기, 무작위 고르기, 자산의 피해 · 공포 옮기기. */
+    phaseFixOpen: () =>
+      choose(
+        '단계 · 라운드 손으로 고치기 — 지금 라운드 ' + table().round + ' · ' + rules().PHASES[table().phase] + ' 단계',
+        'phaseFix',
+        rules()
+          .PHASES.map((name, index) => ['phase:' + index, name + ' 단계로' + (index === table().phase ? ' (지금)' : '')])
+          .concat([
+            ['round:-1', '라운드 수 −1'],
+            ['round:1', '라운드 수 +1'],
+          ]),
+        '「다음 단계」를 잘못 눌렀을 때 쓰는 곳이에요. 단계가 하는 일(파멸 · 정비 · 강제 효과)은 하지 않고 표시만 바꿔요 — 이미 생긴 일은 되돌리기나 − + 로 고쳐 주세요.',
+      ),
+    phaseFix: (data) => {
+      const [kind, value] = data.id.split(':');
+      dialogs().close();
+      change((next) => (kind === 'phase' ? rules().setPhaseByHand(next, Number(value)) : rules().setRoundByHand(next, Number(value))));
+    },
+    randomOpen: () =>
+      choose(
+        '무엇을 무작위로 고를까요?',
+        'randomPick',
+        rules().randomPickKinds(),
+        '고른 것은 기록 · 채팅에 남아요. 탁자는 바꾸지 않아요 — 고른 뒤의 일은 손으로.',
+      ),
+    randomPick: (data) => {
+      dialogs().close();
+      let picked = '';
+      change((next) => (picked = rules().randomPick(next, data.id, actor(next))));
+      MKH.app.status(picked ? '무작위 — 「' + picked + '」' : '무작위로 고를 것이 없어요.');
+    },
+    cardHurtMoveOpen: (data) => {
+      const [id, kind] = data.id.split('|');
+      const uid = id.split(':')[1];
+      ui.hurtMove = { seat: shownSeat(table()).id, uid, kind };
+      openTargets('cardHurtMove', '', rules().hurtMoveTargets(table(), kind, uid), {
+        title: (kind === 'damage' ? '피해' : '공포') + ' 1 옮기기',
+        hint: '받을 조사자나 자산을 눌러 주세요.',
+      });
+    },
+    cardHurtMove: (data) => {
+      const move = ui.hurtMove;
+      dialogs().close();
+      change((next) => rules().moveHurt(next, next.seats[move.seat], move.uid, move.kind, data.id));
+      if (ui.focus && ui.focus.reopen) {
+        ui.focus.reopen();
+      }
+    },
     tableClear: () => choose('탁자를 치울까요?', 'tableClearYes', [['yes', '치우기 — 판 · 덱 · 손이 모두 사라져요']]),
     finishDiscard: () =>
       choose(
