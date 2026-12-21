@@ -1,0 +1,818 @@
+  /* ── 조각 05_read.js — 카드 · 시나리오 구문을 읽어 주는 함수들 ── */
+  /* 혼돈 토큰을 봉인하는 카드: { tokens(봉인할 수 있는 것, null 이면 아무거나), except(안 되는 것), max(0 이면 제한 없음) }. 아니면 null. */
+  function seal(code) {
+    return effects('cards', code, 'seal')[0] || null;
+  }
+
+  /* 그 카드의 단추들: [{ label, effects }] */
+  function buttons(code) {
+    return effects('cards', code, 'button');
+  }
+
+  /* 장소에 들어온 조사자에게 거는 일들(구문 「들어오면: …」). 없으면 빈 배열. */
+  function onEnter(code) {
+    return effects('cards', code, 'onEnter').flatMap((line) => line.effects);
+  }
+
+  /* 장소를 공개할 때 하는 세팅 일들(구문 「공개하면: …」). */
+  function onReveal(code) {
+    return effects('cards', code, 'onReveal').flatMap((line) => sceneSteps(line.does));
+  }
+
+  /* 주요사건 · 목적을 넘길 때 그 카드 뒷면이 하는 세팅 일들(구문 「넘기면: …」). */
+  /* 넘기면 갈림: [{ question, options: [{ label, does }] }] */
+  function flipBranches(code) {
+    return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
+  }
+
+  function storySteps(code) {
+    return effects('cards', code, 'story').flatMap((line) => line.steps);
+  }
+
+  function commitRules(code) {
+    return effects('cards', code, 'commitRule').flatMap((line) => line.parts);
+  }
+
+  /* 12-19: 올릴 때 더 치르는 비용({ from: 자원|충전, max }) · 쓴 만큼 붙는 아이콘 — 없으면 null / 빈 목록. */
+  function commitSpend(code) {
+    return effects('cards', code, 'commitSpend')[0] || null;
+  }
+
+  function spentIcons(code) {
+    return effects('cards', code, 'spentIcons').flatMap((line) => line.icons);
+  }
+
+  /* 12-19 외부 신들의 전쟁 · 프로페시아 프로파나 · 비용 깎기 · 정신분석의 줄 읽기. */
+  function faction(code) {
+    const [line] = effects('cards', code, 'faction');
+    return line ? line.name : '';
+  }
+
+  function doomFixed(code) {
+    const [line] = effects('cards', code, 'doomFixed');
+    return line ? line.count : 0;
+  }
+
+  function traitKeywords(code) {
+    return effects('cards', code, 'traitKeyword');
+  }
+
+  function traitHurtAdvance(code) {
+    return effects('cards', code, 'traitHurtAdvance').map((line) => line.trait);
+  }
+
+  function factionHunts(code) {
+    return effects('cards', code, 'factionHunts').map((line) => line.name);
+  }
+
+  function locusStats(code) {
+    return effects('cards', code, 'locusStat');
+  }
+
+  function standingCuts(code) {
+    return effects('cards', code, 'standingCut');
+  }
+
+  function playsForOther(code) {
+    return effects('cards', code, 'playForOther');
+  }
+
+  function doomEcho(code) {
+    return effects('cards', code, 'doomEcho').length > 0;
+  }
+
+  function searchRule(code, kind) {
+    return effects('cards', code, kind)[0] || null;
+  }
+
+  function spawnKeys(code) {
+    return effects('cards', code, 'spawnKey').reduce((sum, line) => sum + line.count, 0);
+  }
+
+  function iconRules(code) {
+    return effects('cards', code, 'iconRule').filter((line) => line.cond);
+  }
+
+  function enemyFlipLines(code) {
+    return effects('cards', code, 'onFlipEnemy');
+  }
+
+  function assistIcons(code) {
+    return effects('cards', code, 'assistIcons').flatMap((line) => line.icons);
+  }
+
+  function noDamage(code) {
+    return effects('cards', code, 'noDamage').length > 0;
+  }
+
+  function damageCap(code) {
+    return effects('cards', code, 'damageCap')[0] || null;
+  }
+
+  function shieldEnemies(code) {
+    return effects('cards', code, 'shieldEnemies').map((line) => line.who);
+  }
+
+  function defeatNotes(code) {
+    return effects('cards', code, 'defeatNote').map((line) => line.text);
+  }
+
+  function alarmOn(code) {
+    return effects('cards', code, 'alarmOn').length > 0;
+  }
+
+  function alarmOnDefeat(code) {
+    return effects('cards', code, 'alarmOnDefeat');
+  }
+
+  function flipOnDefeat(code) {
+    return effects('cards', code, 'flipOnDefeat').length > 0;
+  }
+
+  function vehicleToll(code) {
+    return effects('cards', code, 'vehicleToll')[0] || null;
+  }
+
+  function vehicleLaunch(code) {
+    return effects('cards', code, 'vehicleLaunch')[0] || null;
+  }
+
+  function mineCart(code) {
+    return effects('cards', code, 'mineCart').length > 0;
+  }
+
+  function mineCartAgain(code) {
+    return effects('cards', code, 'mineCartAgain').length > 0;
+  }
+
+  function oceanToll(code) {
+    const line = effects('cards', code, 'oceanToll')[0];
+    return line ? line.actions : 0;
+  }
+
+  function noBoardEngaged(code) {
+    return effects('cards', code, 'noBoardEngaged').length > 0;
+  }
+
+  function boardLink(code) {
+    const line = effects('cards', code, 'boardLink')[0];
+    return line ? line.how : '';
+  }
+
+  function noMythosDraw(code) {
+    return effects('cards', code, 'noMythosDraw').length > 0;
+  }
+
+  function enterBoard(code) {
+    return effects('cards', code, 'enterBoard').length > 0;
+  }
+
+  function floodCap(code) {
+    const line = effects('cards', code, 'floodCap')[0];
+    return line ? line.max : null;
+  }
+
+  function linkRules(code) {
+    return effects('cards', code, 'linkRule');
+  }
+
+  /* 글로 적힌 연결(「연결: 좌우 · 위아래 · 왼쪽 · 오른쪽 · 같은 이름 · 특성 X」) — 두 장소 { code, row, col } 중 한쪽에 있으면 이어진 것으로.
+     탁자(room/state.js neighbors)와 판의 길 선(js/locmap.js)이 같이 쓴다. */
+  const TEXT_LINKS = {
+    위아래: (place, other) => place.col === other.col && Math.abs(place.row - other.row) === 1,
+    왼쪽: (place, other) => place.row === other.row && other.col === place.col - 1,
+    오른쪽: (place, other) => place.row === other.row && other.col === place.col + 1,
+    /* 고속 추격전의 길 n: 바로 뒤 · 앞 열의 장소와 이어지고 같은 열끼리는 안 이어진다(규칙서 「Road X」). */
+    '앞뒤 열': (place, other) => Math.abs(place.col - other.col) === 1,
+    '같은 이름': (place, other) => (MKH.data.card(place.code) || {}).name === (MKH.data.card(other.code) || {}).name,
+    특성: (place, other, rule) =>
+      String((MKH.data.card(other.code) || {}).traits_en || '')
+        .split(/\.\s*/)
+        .includes(rule.trait),
+  };
+
+  function oneWayLinked(place, other) {
+    const side = sideLinks(place.code) && place.row === other.row && Math.abs(place.col - other.col) === 1;
+    return side || linkRules(place.code).some((rule) => TEXT_LINKS[rule.how](place, other, rule));
+  }
+
+  function textLinked(place, other) {
+    return oneWayLinked(place, other) || oneWayLinked(other, place);
+  }
+
+  function openingPlay(code) {
+    return effects('cards', code, 'openingPlay').length > 0;
+  }
+
+  /* 탑승물: { limit, move: { trait, driver, drawFirst, oncePerRound } | null, flip, locked, dry } 또는 null */
+  function vehicle(code) {
+    const base = effects('cards', code, 'vehicle')[0];
+    if (!base) {
+      return null;
+    }
+    return {
+      limit: base.limit,
+      move: effects('cards', code, 'vehicleMove')[0] || null,
+      flip: effects('cards', code, 'vehicleFlip').length > 0,
+      locked: effects('cards', code, 'vehicleLocked').length > 0,
+      dry: effects('cards', code, 'vehicleDry').length > 0,
+    };
+  }
+
+  function veiled(code) {
+    return effects('cards', code, 'veiled').length > 0;
+  }
+
+  function sideLinks(code) {
+    return effects('cards', code, 'sideLinks').length > 0;
+  }
+
+  function placeTags(code) {
+    return effects('cards', code, 'placeTag').map((line) => line.text);
+  }
+
+  function underDraw(code) {
+    return effects('cards', code, 'underDraw').length > 0;
+  }
+
+  function guard(code) {
+    return effects('cards', code, 'guard')[0] || null;
+  }
+
+  function doomCarry(code) {
+    return effects('cards', code, 'doomCarry').length > 0;
+  }
+
+  /* 숨막힘: 지금 주요사건 · 목적의 것 — { damage, lowerOk, vehicle } 또는 null */
+  function airRule(code) {
+    return effects('cards', code, 'air')[0] || null;
+  }
+
+  function onFlip(code) {
+    return effects('cards', code, 'onFlip').flatMap((line) => sceneSteps(line.does));
+  }
+
+  /* 이 카드가 늘 붙여 주는 수치(구문 「능력치: …」). testKind 가 그 줄의 「… 중」과 같을 때만 「중」 줄도 센다. */
+  function statBonus(code, stat, testKind = '') {
+    return effects('cards', code, 'stat')
+      .filter((line) => line.stat === stat && (!line.during || line.during === testKind))
+      .reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* 시작 카드 전에 붙일 것(구문 「시작 붙이기: …」) — 없으면 null. */
+  function startAttach(code) {
+    const line = effects('cards', code, 'startAttach')[0];
+    return (line && line.spec) || null;
+  }
+
+  /* 시작 때 만들 따로 덱(구문 「시작 따로 덱: …」) — [{ name, spec, plus }]. */
+  function sideDecks(code) {
+    return effects('cards', code, 'sideDeck');
+  }
+
+  /* 붙은 카드를 손처럼 낼 수 있나(구문 「붙은 카드 내기」) — { exhaust } 또는 null. */
+  function attachedPlay(code) {
+    return effects('cards', code, 'attachedPlay')[0] || null;
+  }
+
+  /* 고른 능력에 붙는 수치 줄들(구문 「능력치 고른 것 …」). */
+  function choiceStats(code) {
+    return effects('cards', code, 'choiceStat');
+  }
+
+  /* 차례마다 더 얻는 행동 수(구문 「행동: +1」). */
+  function extraActions(code) {
+    return effects('cards', code, 'extraActions').reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* 플레이 · 위협 영역에 있는 동안 손 크기 한도에 더하는 수(구문 「손 크기: +2」). */
+  function handSize(code) {
+    return effects('cards', code, 'handSize').reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* 장소에 부착된 동안 그 장소에 더하는 장막값(구문 「부착된 장소 장막값: +N」). */
+  /* 「전투 +1; 회피 +1; 체력 +1」 → { fight, evade, health }. 못 읽는 조각이 있으면 빈 것(줄 전체를 모르는 구문으로). */
+  const ENEMY_MOD_KEYS = { 전투: 'fight', 회피: 'evade', 체력: 'health', 피해: 'damage', 공포: 'horror' };
+
+  function enemyModParts(text) {
+    const parts = { fight: 0, evade: 0, health: 0, damage: 0, horror: 0 };
+    const read = text.split('; ').every((part) => {
+      const found = /^(전투|회피|체력|피해|공포) ([+-]\d+)$/.exec(part);
+      if (found) {
+        parts[ENEMY_MOD_KEYS[found[1]]] += Number(found[2]);
+      }
+      return Boolean(found);
+    });
+    return read ? parts : { fight: 0, evade: 0, health: 0, damage: 0, horror: 0, bad: true };
+  }
+
+  function prey(code) {
+    return effects('cards', code, 'prey')[0] || null;
+  }
+
+  function placeTests(code) {
+    return effects('cards', code, 'placeTest');
+  }
+
+  function enemyMods(code) {
+    return effects('cards', code, 'enemyMod').filter((line) => !line.bad);
+  }
+
+  function attachShroud(code) {
+    return effects('cards', code, 'attachShroud').reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* 그 때(차례 끝 · 라운드 끝 · 조사 성공 뒤)에 하는 강제 효과(구문 「강제 <때>: …」): 줄마다 일 목록. */
+  /* 주요목적 카드의 목표(구문 「목표: …」) — 없으면 null. */
+  function objective(code) {
+    return effects('cards', code, 'objective')[0] || null;
+  }
+
+  function payBlock(code) {
+    return effects('cards', code, 'payBlock')[0] || null;
+  }
+
+  const TEKELI_LACKS = { '못 섞은 만큼 공포': 'horror', '못 섞으면 이 적의 공격': 'attack', '못 섞은 만큼 피해 공포 +1': 'hit' };
+
+  /* 「테켈리리 돌려놓기 덱|위 n( 하나)( 섞기)」 — 효과 표와 이야기 카드 줄이 같이 읽는다. */
+  function tekeliReturnSpec(text) {
+    const found = String(text).match(/^테켈리리 돌려놓기 (덱|위 (\d+))( 하나)?( 섞기)?$/) || [];
+    return { top: Number(found[2]) || 0, one: Boolean(found[3]), shuffle: Boolean(found[4]) };
+  }
+
+  function tekeliRuleOf(code, rule) {
+    return effects('cards', code, 'tekeliRule').some((line) => line.rule === rule);
+  }
+
+  const tekeliTwice = (code) => tekeliRuleOf(code, '한 번 더');
+  const tekeliKeep = (code) => tekeliRuleOf(code, '내 덱에 다시 섞기');
+  const tekeliMist = (code) => tekeliRuleOf(code, '섞는 대신 뽑기');
+
+  function civiliansSwap(code) {
+    return effects('cards', code, 'civiliansSwap').length > 0;
+  }
+
+  function hollowCap(code) {
+    return effects('cards', code, 'hollowCap')[0] || null;
+  }
+
+  function mirage(code) {
+    return effects('cards', code, 'mirage')[0] || null;
+  }
+
+  function mirageFlipEffects(code) {
+    return (effects('cards', code, 'mirageFlip')[0] || { effects: [] }).effects;
+  }
+
+  function haunted(code) {
+    return effects('cards', code, 'haunted').map((line) => line.effects);
+  }
+
+  function forced(code, when) {
+    return effects('cards', code, 'forced')
+      .filter((line) => line.when === when)
+      .map((line) => line.effects);
+  }
+
+  /* 카드의 조사 · 전투 · 회피 능력들: [{ label, kind, skill, mod, extra, onSymbol, effects }] */
+  function acts(code) {
+    return effects('cards', code, 'act').map((line) => line.act);
+  }
+
+  /* 고르는 폭로의 선택지들(구문 「폭로 고르기: …」). 없으면 빈 배열. */
+  function revealChoices(code) {
+    const [line] = effects('cards', code, 'revealChoice');
+    return line ? line.options : [];
+  }
+
+  /* 뒷면이 조사자에게 맡기라는 따로 둔 카드들(구문 「넘기면 맡기기: …」). */
+  function flipGives(code) {
+    return effects('cards', code, 'flipGive').flatMap((line) => line.codes);
+  }
+
+  /* 폭로가 연 판정에 실패했을 때 고르는 것(구문 「폭로: …; 실패하면 고르기: …」) — { each, options }. 없으면 null. */
+  function failChoice(code) {
+    /* 12-20 묘지(01133) 「들어온 뒤 의지 판정 — 실패하면 공포 2 또는 리버타운으로」: 들어오면 줄의 판정도 같은 고르기를 건다. */
+    const enter = effects('cards', code, 'onEnter').flatMap((line) => line.effects);
+    return (
+      reveal(code)
+        .concat(enter)
+        .find((effect) => effect.op === 'failChoose') || null
+    );
+  }
+
+  /* 주요사건 · 주요목적 뒷면의 선택지들(구문 「넘기면 고르기: …」). 없으면 빈 배열. */
+  function flipChoices(code) {
+    const [line] = effects('cards', code, 'flipChoice');
+    return line ? line.options : [];
+  }
+
+  /* 재앙을 뽑자마자 하는 일들(구문 「폭로: …」). 없으면 빈 배열. */
+  function reveal(code) {
+    return effects('cards', code, 'reveal').flatMap((line) => line.effects);
+  }
+
+  function hasKeyword(code, word) {
+    return effects('cards', code, 'keyword').some((line) => line.word === word);
+  }
+
+  /* 적이 출현하는 장소의 이름(구문 「출현: …」 — 공식 카드는 영어 이름). 없으면 빈 글. */
+  function spawnPlace(code) {
+    const [line] = effects('cards', code, 'spawn');
+    return line ? line.place : '';
+  }
+
+  /* 출현 장소의 특성(구문 「출현 특성: …」, 영어 특성 이름). 없으면 ''. */
+  /* 고르는 출현(구문 「출현 고르기: …」) — { pick, trait } 또는 null. */
+  function spawnPick(code) {
+    return effects('cards', code, 'spawnPick')[0] || null;
+  }
+
+  /* 나타날 때 이 적에 놓는 파멸(구문 「출현 파멸: n」). 없으면 0. */
+  function spawnDoom(code) {
+    return effects('cards', code, 'spawnDoom').reduce((sum, line) => sum + line.count, 0);
+  }
+
+  /* 조사자마다 더하는 체력 · 파멸 한도(구문 「체력 조사자마다: +N」 · 「파멸 한도 조사자마다: +N」)에 조사자 수를 곱한 값. */
+  /* 변이 줄(「변이 더」 · 「체력 변이마다」 · 「피해 변이마다」)의 합. 없으면 0. */
+  function perMutation(code, kind) {
+    return effects('cards', code, kind).reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* 판에 있는 동안 「결정」을 둘 고르게 하는 세력들(구문 「결정 둘: 파랑」). */
+  function decideTwice(code) {
+    return effects('cards', code, 'decideTwice').map((line) => line.name);
+  }
+
+  function strikeOne(code) {
+    return effects('cards', code, 'strikeOne').length > 0;
+  }
+
+  function mutationExtra(code) {
+    return perMutation(code, 'mutationExtra');
+  }
+
+  function perInvestigator(code, kind, players) {
+    return effects('cards', code, kind).reduce((sum, line) => sum + line.count, 0) * players;
+  }
+
+  /* 무리 · 은폐의 수(조사자마다면 곱해서). 없으면 0. */
+  function mobCount(code, kind, players) {
+    const [line] = effects('cards', code, kind);
+    return line ? line.count * (line.perInvestigator ? players : 1) : 0;
+  }
+
+  /* 순찰 갈 곳 { goal, named } 또는 null. */
+  function patrol(code) {
+    return effects('cards', code, 'patrol')[0] || null;
+  }
+
+  /* 파멸을 더 얹을지 고르는 적인가(「출현 파멸: 1 또는 2」). */
+  function spawnDoomMore(code) {
+    return effects('cards', code, 'spawnDoom').some((line) => line.more);
+  }
+
+  /* 나타날 때 이 적에 얹는 단서(구문 「출현 단서: n( 인원)」). */
+  function spawnClues(code, players) {
+    return effects('cards', code, 'spawnClues').reduce((sum, line) => sum + line.count * (line.perInvestigator ? players : 1), 0);
+  }
+
+  function spawnTrait(code) {
+    const [line] = effects('cards', code, 'spawnTrait');
+    return line ? line.trait : '';
+  }
+
+  /* 판정에 올린 카드가 하는 일들: [{ extra: { fight, investigate }, success: [일] }] */
+  function commits(code) {
+    return effects('cards', code, 'commit').map((line) => line.commit);
+  }
+
+  /* 손에서 냈을 때 하는 일들(구문 「내면: …」). */
+  function onPlay(code) {
+    return effects('cards', code, 'onPlay').flatMap((line) => line.effects);
+  }
+
+  /* 뽑은 혼돈 토큰을 무르고 다시 뽑게 하는 카드: { tokens(null 이면 아무거나), except }. 아니면 null. */
+  function redraw(code) {
+    return effects('cards', code, 'redraw')[0] || null;
+  }
+
+  /* 봉인한 토큰을 풀어 판정에 쓰는 카드: 풀 때 같이 하는 일들. 아니면 null. */
+  /* 덱에 있으면 시작 자원이 바뀌는 만큼(부채 −2 · 하루 벌어 하루 살기 +2). 없으면 0. */
+  function startResources(code) {
+    return effects('cards', code, 'startResources').reduce((sum, effect) => sum + effect.amount, 0);
+  }
+
+  /* 다른 카드에 붙는 카드면 붙는 대상('자산' · '적'), 아니면 빈 글. */
+  function attachTarget(code) {
+    const [effect] = effects('cards', code, 'attachTo');
+    return effect ? effect.target : '';
+  }
+
+  function sealUse(code) {
+    return effects('cards', code, 'sealUse')[0] || null;
+  }
+
+  /* 봉인할 토큰을 주머니가 아니라 방금 뽑은 토큰에서 가져오는 카드인가(「오큘라 옵스큐라」). */
+  function sealsDrawn(code) {
+    return effects('cards', code, 'sealFromDrawn').length > 0;
+  }
+
+  function has(code, kind) {
+    return effects('cards', code, kind).length > 0;
+  }
+
+  /* 조사자의 고대 표식 보정: 숫자, 글에서 세어야 하면 null, 자료가 없으면 undefined. */
+  function elderSign(code) {
+    const [effect] = effects('cards', code, 'elderSign');
+    return effect ? effect.modifier : undefined;
+  }
+
+  /* 12-19 고대 표식의 셈(「X = …」) · 자동 성공 조건들 · 뽑자마자 / 성공하면 하는 일. */
+  function elderCount(code) {
+    return effects('cards', code, 'elderCount')[0] || null;
+  }
+
+  function elderWins(code) {
+    return effects('cards', code, 'elderWin').map((effect) => effect.cond);
+  }
+
+  function elderEffects(code, when) {
+    return effects('cards', code, when === '성공' ? 'elderSuccess' : 'elderReveal').flatMap((line) => line.effects);
+  }
+
+  function bag(referenceCode, difficulty) {
+    const found = effects('scen', referenceCode, 'bag').find((effect) => effect.difficulty === DIFFICULTY_WORDS[difficulty]);
+    return found ? found.tokens.slice() : null;
+  }
+
+  /* 시나리오 기호 토큰의 보정: 숫자, 세어야 하면 null, 자료가 없으면 undefined. side = 'front'(쉬움 · 보통) | 'back'(어려움 · 전문가) */
+  function tokenModifier(referenceCode, side, token) {
+    const found = effects('scen', referenceCode, 'token').find((effect) => effect.side === SIDE_WORDS[side] && effect.token === token);
+    return found ? found.modifier : undefined;
+  }
+
+  /* 「토큰 마다 …」 — 그 토큰의 값을 셈으로 정하는 줄(없으면 null). */
+  function tokenEach(referenceCode, side, token) {
+    return effects('scen', referenceCode, 'tokenEach').find((effect) => effect.side === SIDE_WORDS[side] && effect.token === token) || null;
+  }
+
+  /* 그 기호 토큰을 뽑고 실패했을 때 받는 것들(구문 「토큰 실패 …」): [{ take, count } | { dropClues }] */
+  /* 「토큰 실패|공개 …: 일 …」 — when = '실패' | '공개'. */
+  function tokenDos(referenceCode, side, token, when) {
+    return effects('scen', referenceCode, 'tokenDo').filter(
+      (effect) => effect.side === SIDE_WORDS[side] && effect.token === token && effect.when === when,
+    );
+  }
+
+  function tokenFails(referenceCode, side, token) {
+    return effects('scen', referenceCode, 'tokenFail').filter((effect) => effect.side === SIDE_WORDS[side] && effect.token === token);
+  }
+
+  /* 12-16 23:34 팀원 제보(공개 전 장소의 구문이 스포일러): 주요사건 · 주요목적의 뒷면 일(넘기면 … · 찾기 뒷면) — 앞면만 보이는 자리에서는 뺀다. */
+  function backLine(line) {
+    return /^(넘기면|찾기 뒷면)/.test(line);
+  }
+
+  /* 카드 글의 「조우 덱 · 버린 더미에서 찾기」 값들(구문 「찾기: …」 · 뒷면 글이면 「찾기 뒷면: …」 — back 이면 뒷면 것만, 아니면 앞면 것만). */
+  function finds(code, back = false) {
+    return effects('cards', code, 'find')
+      .filter((effect) => effect.back === back)
+      .map((effect) => effect.find);
+  }
+
+  /* 찾을 것의 글: 아무 적 · [특성] 적 · 「이름」(영어 이름이면 codes 가운데 같은 영어 이름 카드의 한국어 이름으로). */
+  function findLabel(find, codes = []) {
+    if (find === '적') {
+      return '아무 적';
+    }
+    if (!find.startsWith('「')) {
+      return (
+        find
+          .split('|')
+          .map((trait) => '[' + MKH.data.traitName(trait) + ']')
+          .join(' · ') + ' 적'
+      );
+    }
+    const english = find.slice(1, -1).toLowerCase();
+    const same = codes.map((code) => MKH.data.card(code)).find((card) => card && String(card.name_en || '').toLowerCase() === english);
+    return '「' + (same ? same.name : find.slice(1, -1)) + '」';
+  }
+
+  /* 시나리오의 세팅 동작들(「세팅: …」 · 「시작 적: …」 · 「알림: …」)을 적힌 차례대로. */
+  /* 펴기 전에 묻는 것(기록지를 봐야 하는 갈림): [{ key, text, answers }] */
+  /* 「토큰 X <토큰>: 경보 절반」 — 그 토큰의 X 가 판정하는 조사자 경보의 절반(올림)인 토큰들. */
+  function alarmTokens(referenceCode) {
+    return effects('scen', referenceCode, 'tokenAlarm').map((line) => line.token);
+  }
+
+  function questions(referenceCode) {
+    return effects('scen', referenceCode, 'ask');
+  }
+
+  /* 12-14: 「기록 <키>=<답>: <기록지 글>」 — 끝낸 시나리오의 기록지 줄로 펴기 전 질문의 답을 먼저 골라 두는 데 쓴다(room/dialogs.js recordedAnswer). */
+  function records(referenceCode) {
+    return effects('scen', referenceCode, 'record');
+  }
+
+  /* answers = { 질문: 고른 답 } — 안 고른 질문은 첫 답으로 친다. 조건이 붙은 줄은 답이 맞을 때만 남긴다. */
+  function answered(referenceCode, answers) {
+    const chosen = (key) => answers[key] || (questions(referenceCode).find((ask) => ask.key === key) || { answers: [] }).answers[0];
+    return (effect) => (effect.guards || []).every((guard) => guard.answer.split('|').includes(chosen(guard.key)));
+  }
+
+  function setupSteps(referenceCode, answers = {}) {
+    return effects('scen', referenceCode, 'step').filter(answered(referenceCode, answers));
+  }
+
+  /* 12-09 망령 「시나리오 진행 중 단추」: 준비가 아니라 진행 중에 누르는 시나리오의 단추. 「진행 단추 <이름>: <일>; <일>」 — <일>은 세팅 줄에서
+     앞의 「세팅: 」을 뗀 것(「알림: …」 · 「시작 적: …」은 그대로). 이름 뒤에 「 (한 번)」을 붙이면 한 번 누르면 꺼진다.
+     주요목적이 넘어갈 때 놓는 장소 · 범람 단계 · 지역 이동처럼 TTS 도우미가 진행 중에 해 주던 일을 이 단추로 적는다. */
+  const WHOLE_STEP_HEADS = ['알림: ', '시작 적: '];
+
+  /* 일 앞의 조건 「[…] 」 표(실행은 room/state.js stepApplies 의 STEP_GUARDS). 줄마다 조건은 하나.
+     12-13 망령 「남은 일 해」(엑셀시어 주요목적 84004 뒷면 「단서 자산이 플레이 중이면 …」): 「[플레이 중 <카드>|<카드>] 」 — 조사자 누구든 그 카드를 플레이 영역에 두고 있을 때만.
+     12-17 05:16 지하 세계의 포식자 주요사건 3 「주요목적 1이면 … / 2나 3이면 …」: 「[주요목적 1|2] 」 — 지금 주요목적이 그 장일 때만(1부터). */
+  const STEP_GUARDS = [
+    [/^\[플레이 중 (\S+)\] (.+)$/, (found) => ({ inPlay: found[1].split('|') })],
+    /* 12-20 피의 제단 주요목적 3 「네크로노미콘(올라우스 웜미우스 번역본)이 플레이 중이면 R2, 아니면 R3」. */
+    [/^\[플레이 중 아님 (\S+)\] (.+)$/, (found) => ({ notInPlay: found[1].split('|') })],
+    [/^\[주요목적 ([\d|]+)\] (.+)$/, (found) => ({ actAt: found[1].split('|').map(Number) })],
+    /* 12-19 외부 신들의 전쟁 「이 장이 그 단계(1b · 2b)로 처음 넘어간 주요사건이면」 · 「따로 둔 ○○이 있으면」. */
+    [/^\[처음 넘김\] (.+)$/, () => ({ firstFlip: true })],
+    [/^\[따로 둠 (\S+)\] (.+)$/, (found) => ({ asideHas: found[1].split('|') })],
+    /* 12-19 22:55 시험방 제보(도박장 주요목적 1b 「주요사건 1이면 …」 · 과외 활동 「실험체가 판에 있으면 / 없으면」). */
+    [/^\[주요사건 ([\d|]+)\] (.+)$/, (found) => ({ agendaAt: found[1].split('|').map(Number) })],
+    [/^\[판에 없음 (\S+)\] (.+)$/, (found) => ({ offBoard: found[1].split('|') })],
+    [/^\[판에 (\S+)\] (.+)$/, (found) => ({ onBoard: found[1].split('|') })],
+  ];
+
+  function sceneStep(text) {
+    const guard = STEP_GUARDS.map(([pattern, read]) => [text.match(pattern), read]).find(([found]) => found);
+    const body = guard ? guard[0][guard[0].length - 1] : text;
+    const step = parsePlain(WHOLE_STEP_HEADS.some((head) => body.startsWith(head)) ? body : '세팅: ' + body);
+    return guard ? Object.assign(step, { line: text }, guard[1](guard[0])) : step;
+  }
+
+  /* 단추가 하는 일의 글 → 세팅 동작들(모르는 꼴은 kind 가 'unknown'). */
+  function sceneSteps(does) {
+    return does.split('; ').map(sceneStep);
+  }
+
+  /* 그 시나리오의 진행 단추들: [{ label, once, does }] — 조건이 붙은 줄은 답이 맞을 때만. 탁자에 그대로 적어 둔다. */
+  function sceneButtons(referenceCode, answers = {}) {
+    return effects('scen', referenceCode, 'sceneButton')
+      .filter(answered(referenceCode, answers))
+      .map((button) => ({ label: button.label, once: button.once, does: button.does }));
+  }
+
+  /* 수를 적는 꼴: 숫자, 「인원」, 「인원+1」, 「인원-1」. */
+  /* 「인원」 · 「인원-1」 · 「3인이상」(조사자가 3명 이상이면 1 — 「3~4명이면 하나 더」). */
+  function count(text, investigators) {
+    const found = String(text).match(/^인원([+-]\d+)?$/);
+    const atLeast = String(text).match(/^(\d+)인이상$/);
+    if (atLeast) {
+      return investigators >= Number(atLeast[1]) ? 1 : 0;
+    }
+    return found ? investigators + Number(found[1] || 0) : Number(text) || 0;
+  }
+
+  return {
+    commitSpend,
+    faction,
+    doomFixed,
+    factionHunts,
+    traitKeywords,
+    traitHurtAdvance,
+    locusStats,
+    standingCuts,
+    playsForOther,
+    searchRule,
+    doomEcho,
+    spentIcons,
+    spawnKeys,
+    startResources,
+    attachTarget,
+    load,
+    parse,
+    check,
+    cardGuide,
+    investigatorGuide,
+    suggestDetail,
+    suggestInvestigator,
+    sceneGuide,
+    PLACEHOLDER,
+    linesOf,
+    startingUses,
+    usesLabel,
+    slotBonus,
+    seal,
+    sealsDrawn,
+    sealUse,
+    buttons,
+    onEnter,
+    onReveal,
+    onFlip,
+    flipBranches,
+    airRule,
+    doomCarry,
+    guard,
+    underDraw,
+    veiled,
+    vehicle,
+    enterBoard,
+    boardLink,
+    vehicleToll,
+    flipOnDefeat,
+    noDamage,
+    damageCap,
+    assistIcons,
+    enemyFlipLines,
+    iconRules,
+    commitRules,
+    storySteps,
+    alarmTokens,
+    shieldEnemies,
+    defeatNotes,
+    alarmOn,
+    alarmOnDefeat,
+    vehicleLaunch,
+    mineCart,
+    mineCartAgain,
+    haunted,
+    tekeliTwice,
+    tekeliKeep,
+    tekeliMist,
+    tekeliReturnSpec,
+    mirage,
+    mirageFlipEffects,
+    civiliansSwap,
+    hollowCap,
+    oceanToll,
+    noBoardEngaged,
+    noMythosDraw,
+    floodCap,
+    linkRules,
+    textLinked,
+    openingPlay,
+    sideLinks,
+    placeTags,
+    statBonus,
+    enemyMods,
+    placeTests,
+    prey,
+    choiceStats,
+    startAttach,
+    attachedPlay,
+    sideDecks,
+    extraActions,
+    attachShroud,
+    handSize,
+    forced,
+    acts,
+    reveal,
+    revealChoices,
+    flipChoices,
+    flipGives,
+    failChoice,
+    tokenFails,
+    tokenDos,
+    perMutation,
+    decideTwice,
+    strikeOne,
+    mutationExtra,
+    finds,
+    findLabel,
+    spawnPick,
+    spawnDoom,
+    spawnDoomMore,
+    spawnClues,
+    perInvestigator,
+    mobCount,
+    patrol,
+    objective,
+    payBlock,
+    backLine,
+    hasKeyword,
+    spawnPlace,
+    spawnTrait,
+    commits,
+    onPlay,
+    redraw,
+    has,
+    elderSign,
+    elderCount,
+    elderWins,
+    elderEffects,
+    bag,
+    tokenModifier,
+    tokenEach,
+    questions,
+    records,
+    setupSteps,
+    sceneSteps,
+    sceneButtons,
+    count,
+    assets: () => db.assets,
+  };
+})();

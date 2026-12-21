@@ -1,3 +1,5 @@
+/* ⚠ 만들어지는 파일 — js/auto/ 의 조각을 고치고 `node tools/parts.js` 로 다시 만든다. 이 파일을 직접 고치면 다음에 만들 때 사라진다. */
+/* ── 조각 01_effects.js — 들머리 · 일의 표 EFFECTS ── */
 /* 자동화 구문 DB 읽기. data/auto.json 은 tools/build_auto.py 가 TTS 모드(SCED)의 자료에서 만들고, 손으로 보탠 줄은 tools/auto_manual.json 에 둔다.
    12-09 망령 「카드 중에 자동화 스크립트들 있는 거 … 구문 DB 에 넣어둬. 마찬가지로 시나리오 자동화도 기본 DB 에서 작업해」:
    카드 · 시나리오의 자동화는 코드에 박지 않고 구문 줄(한 줄 = 한 가지 일)로 DB 에 둔다. 탁자(room/)는 이 줄을 읽어 움직이고, 카드 DB · 시나리오 DB 는 그대로 보여 준다.
@@ -970,6 +972,7 @@ MKH.auto = (function () {
   const ACT_KINDS = { 조사: 'investigate', 전투: 'fight', 회피: 'evade' };
   const TAKE_KEYS = { 피해: 'damage', 공포: 'horror' };
 
+  /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [
     [/^(조사|전투|회피)$/, (found) => ({ kind: ACT_KINDS[found[1]] })],
@@ -1206,6 +1209,7 @@ MKH.auto = (function () {
     return { count: name || body, arg: name ? body.slice(name.length).trim() : '', per: Number(found[2] || 1), known: Boolean(name) };
   }
 
+  /* ── 조각 03_syntax.js — 구문 표 SYNTAX ── */
   const SYNTAX = [
     [
       /^사용: (\S+) 조사자당 (\d+)$/,
@@ -2331,6 +2335,7 @@ MKH.auto = (function () {
     return Object.assign(inner, { line, when: guards[0], guards });
   }
 
+  /* ── 조각 04_check.js — 줄 종류 · 추천기 · 본보기 · 구문 확인 ── */
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
@@ -2987,6 +2992,7 @@ MKH.auto = (function () {
       .reduce((sum, effect) => sum + effect.by, 0);
   }
 
+  /* ── 조각 05_read.js — 카드 · 시나리오 구문을 읽어 주는 함수들 ── */
   /* 혼돈 토큰을 봉인하는 카드: { tokens(봉인할 수 있는 것, null 이면 아무거나), except(안 되는 것), max(0 이면 제한 없음) }. 아니면 null. */
   function seal(code) {
     return effects('cards', code, 'seal')[0] || null;
