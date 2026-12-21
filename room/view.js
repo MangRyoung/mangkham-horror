@@ -249,8 +249,7 @@ MKH.tableview = (function () {
       `<span class="round" data-do="phaseFixOpen" title="눌러서 단계 · 라운드를 손으로 고치기"><small>라운드</small><b>${table.round}</b></span><div class="steps">${steps.join('')}</div>` +
       `${helpers.join('')}<button data-do="nextPhase">다음 단계</button></div>` +
       /* 12-21 15:43 망령 「이거 줄 안밀리게 하고」: 더미들이 셋째 줄로 밀려 띠가 세 줄이 됐다 — 더미는 작은 알약 꼴로 줄여 탁자 단추와 같은 줄(.phrow) 오른쪽 끝에. 띠는 늘 두 줄. */
-      `<div class="phrow"><div class="phasebtns">${menuButtonsHtml()}</div>` +
-      `<div class="phpiles">${pilesHtml(table)}${sidePilesHtml(table)}</div></div></div>` +
+      `<div class="phrow"><div class="phasebtns">${menuButtonsHtml()}</div></div></div>` +
       `<div class="phbag">${bagHtml(table, bag.open, bag.folded)}</div></section>`
     );
   }
@@ -630,6 +629,11 @@ MKH.tableview = (function () {
     return `<div class="bcorners"><div class="bcorner left${folded ? ' folded' : ''}">${head}${folded ? '' : seatsHtml(table, extra.shownId)}</div></div>`;
   }
 
+  /* 12-21 16:40 망령 「이런 류들 여기다가 쑤셔 박지 말고 그냥 보드 왼쪽 아래나 오른쪽 아래에 둬」: 시나리오 더미 · 따로 둔 카드 · 승점 더미 알약은 맵 위 띠가 아니라 맵 칸 오른쪽 아래(css .boardpiles — 좁은 화면은 맵 위 한 줄). */
+  function boardPilesHtml(table) {
+    return `<div class="phpiles boardpiles">${pilesHtml(table)}${sidePilesHtml(table)}</div>`;
+  }
+
   function boardHtml(table, picking, pickingPlace = false, extra = {}) {
     const only = extra.pickOnly;
     const places = table.places.map((place) =>
@@ -647,7 +651,7 @@ MKH.tableview = (function () {
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + spawnAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + spawnAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:

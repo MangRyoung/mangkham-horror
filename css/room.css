@@ -5381,3 +5381,31 @@ img.gi {
   margin: 0;
   accent-color: var(--gold);
 }
+
+/* 12-21 16:40 망령 「보드 왼쪽 아래나 오른쪽 아래에 둬」: 더미 알약(시나리오 더미 · 따로 둔 카드 · 승점)은 맵 칸 오른쪽 아래에 띄운다. 판정 칸이 오른쪽에 선 동안은 확대 단추 위(왼쪽 아래). */
+.boardpiles {
+  flex-wrap: wrap;
+  margin: 0 0 6px;
+}
+@media (min-width: 1200px) {
+  .rboard > .boardpiles {
+    position: absolute;
+    right: 14px;
+    bottom: 12px;
+    z-index: 6;
+    flex-wrap: nowrap;
+    max-width: 60%;
+    margin: 0;
+    padding: 3px 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border: 1px solid rgba(217, 184, 106, 0.35);
+    border-radius: 999px;
+    background: rgba(10, 14, 13, 0.72);
+  }
+  .rboard.testing > .boardpiles {
+    right: auto;
+    bottom: 50px;
+    left: 14px;
+  }
+}
