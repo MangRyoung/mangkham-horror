@@ -5518,7 +5518,7 @@ img.gi {
   .mat-side .rmat .matmain > * {
     display: inline-flex;
     vertical-align: middle;
-    margin: 0 10px 6px 0;
+    margin: 0 8px 4px 0;
   }
   .mat-side .rmat .headbtns {
     gap: 6px;
@@ -5538,21 +5538,39 @@ img.gi {
     color: var(--sub);
     font-size: 11px;
   }
+  /* 이름 칸은 반 폭까지 — 넘으면 말줄임(영구 카드 옆에서 밀려 아래로 떨어지지 않게). */
+  .mat-side .rmat .whois {
+    max-width: 50%;
+  }
+  .mat-side .rmat .matname {
+    min-width: 0;
+  }
+  .mat-side .rmat .matname b,
+  .mat-side .rmat .matname small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .mat-side .rmat .skill {
     padding: 4px 9px;
   }
+  /* 영구 카드는 한 줄로만(많으면 옆으로 굴림) — 두 줄로 쌓이면 그 옆 왼쪽이 통째로 빈다(17:03 폭 380 · 영구 4장 시험). */
   .mat-side .rmat .permrow {
-    --cw: 54px;
+    --cw: 50px;
     float: right;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    max-width: 62%;
-    margin: 0 0 6px 10px;
+    flex-wrap: nowrap;
+    max-width: 48%;
+    margin: 0 0 4px 10px;
     gap: 5px;
+    overflow-x: auto;
+    scrollbar-width: thin;
   }
   .mat-side .rmat .permrow > small {
     color: var(--gold);
     font-size: 11px;
+  }
+  .mat-side .rmat .permrow .tcard {
+    flex: none;
   }
   .mat-side .rmat .matacts {
     gap: 5px;
