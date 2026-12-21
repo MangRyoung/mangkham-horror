@@ -3471,6 +3471,10 @@ img.gi {
   align-self: center;
   flex: none;
 }
+/* 머리 단추 묶음(room/view.js matHead): 보통은 없는 셈(단추가 그대로 머리 줄의 칸) — 보드 탭에서만 한 칸으로 묶는다. */
+.headbtns {
+  display: contents;
+}
 .roomdialog.paper {
   width: min(1180px, 96vw);
   background: var(--card);
@@ -5407,5 +5411,184 @@ img.gi {
     right: auto;
     bottom: 50px;
     left: 14px;
+  }
+}
+
+/* 12-21 16:46 망령 「이거 이제 이렇게 안 좁게 해도 되고 조금 더 꾸며줘도 되잖아」: 맵 칸 구석으로 옮긴 더미(시나리오 더미 · 따로 둠 · 승점)는 맵 위 띠의 좁은 알약이 아니라
+   작은 카드 더미 꼴 — 뒷면 그림 한 장 위에 장수, 옆에 이름. 승점은 금빛. 판을 덜 가리게 묶음 테두리는 걷는다. */
+@media (min-width: 1200px) {
+  .rboard > .boardpiles {
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+  .boardpiles .phasepiles,
+  .boardpiles .phasepiles .piles,
+  .boardpiles .sidepiles {
+    gap: 6px;
+  }
+  .boardpiles .tcard.pile .cardback {
+    gap: 8px;
+    height: 46px;
+    padding: 4px 12px 4px 4px;
+    border: 1px solid rgba(217, 184, 106, 0.45);
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(36, 44, 42, 0.94), rgba(14, 18, 17, 0.94));
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    transition:
+      transform 0.15s,
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .boardpiles .tcard.pile:hover .cardback {
+    border-color: var(--gold);
+    box-shadow:
+      0 6px 16px rgba(0, 0, 0, 0.5),
+      0 0 10px rgba(217, 184, 106, 0.35);
+    transform: translateY(-2px);
+  }
+  /* 뒷면 그림 한 장(조우 카드 뒷면) — 장수는 그 위에 겹쳐 쓴다. */
+  .boardpiles .tcard.pile .cardback::before {
+    content: '';
+    flex: none;
+    width: 27px;
+    height: 38px;
+    border: 1px solid rgba(217, 184, 106, 0.55);
+    border-radius: 4px;
+    background:
+      linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.35)),
+      url(../img/cardart/back_encounter.webp) center / cover;
+    box-shadow:
+      2px 2px 0 -1px rgba(20, 24, 23, 0.95),
+      2px 2px 0 0 rgba(217, 184, 106, 0.35);
+  }
+  .boardpiles .tcard.pile .cardback b {
+    position: absolute;
+    left: 4px;
+    width: 27px;
+    color: #fff;
+    font-size: 17px;
+    text-align: center;
+    text-shadow:
+      0 0 3px #000,
+      0 1px 3px #000;
+  }
+  .boardpiles .tcard.pile .pcname {
+    max-width: 110px;
+    color: #f1e6c8;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .boardpiles .victorydrop {
+    display: flex;
+  }
+  .boardpiles .victorydrop .tcard.pile .cardback {
+    border-color: rgba(240, 205, 120, 0.7);
+    background: linear-gradient(180deg, rgba(74, 58, 24, 0.94), rgba(30, 24, 12, 0.94));
+  }
+  .boardpiles .victorydrop .tcard.pile .cardback::before {
+    background: radial-gradient(circle at 50% 40%, #f7dc8e, #b98a2c 70%, #6e4f12);
+  }
+  .boardpiles .victorydrop .tcard.pile .cardback b {
+    color: #2a1e05;
+    text-shadow: 0 1px 0 rgba(255, 240, 200, 0.7);
+  }
+}
+
+/* 12-21 16:46 망령 「보드는 지금 저 공백 때문에 줄에 비해 내용이 전혀 안 담겨 있는데(특히 올려 있는 카드, 또 행동 버튼들). 좀 제대로 공간 활용을」:
+   보드 탭(.mat-side — 채팅 칸 폭)의 머리는 짝지은 줄 — 이름 | 머리 단추 / 능력치 | 피해 · 공포 / 자원 · 단서 | 행동 구슬 / 표시 · 카운터. 영구 카드는 오른쪽 기둥이 아니라 머리 밑 한 줄(카드를 크게).
+   행동 단추는 줄마다 폭을 나눠 채우고(턴 끝내기는 두 몫), 플레이 영역 칸은 줄을 채우게 늘이고 카드를 키운다. */
+@media (min-width: 1200px) {
+  .mat-side .rmat {
+    --cw: 66px;
+    gap: 8px;
+  }
+  .mat-side .rmat .mathead {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .mat-side .rmat .matmain {
+    gap: 8px 12px;
+  }
+  /* 짝의 오른쪽 칸(머리 단추 · 피해 공포 · 행동 구슬)이 줄의 남은 폭을 차지해 다음 짝은 새 줄로 — 칸이 더 좁으면 그 칸만 아래로 내려가 오른쪽에 붙는다. */
+  .mat-side .rmat .headbtns,
+  .mat-side .rmat .vitals,
+  .mat-side .rmat .actions {
+    display: flex;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .mat-side .rmat .face.big {
+    width: 40px;
+    height: 40px;
+  }
+  .mat-side .rmat .whois .matname small {
+    display: block;
+    color: var(--sub);
+    font-size: 11px;
+  }
+  .mat-side .rmat .skill {
+    padding: 4px 9px;
+  }
+  .mat-side .rmat .marks {
+    flex: 1 1 100%;
+  }
+  .mat-side .rmat .permrow {
+    --cw: 58px;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 0 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-left: 0;
+  }
+  .mat-side .rmat .permrow > small {
+    flex: 0 0 100%;
+    color: var(--gold);
+    font-size: 11px;
+    writing-mode: horizontal-tb;
+  }
+  .mat-side .rmat .matacts {
+    gap: 5px;
+    padding: 6px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.28);
+  }
+  .mat-side .rmat .matacts > * {
+    flex: 1 1 auto;
+    white-space: nowrap;
+    justify-content: center;
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+  .mat-side .rmat .matacts .sp {
+    display: none;
+  }
+  .mat-side .rmat .matacts .endturn {
+    flex: 2 1 150px;
+    font-size: 14px;
+  }
+  .mat-side .rmat .playarea {
+    gap: 8px;
+  }
+  .mat-side .rmat .slotbox,
+  .mat-side .rmat .threatarea,
+  .mat-side .rmat .slotbox.free {
+    flex: 1 1 auto;
+    padding: 6px 8px;
+  }
+  .mat-side .rmat .threatarea:not(:has(.bcard)),
+  .mat-side .rmat .slotbox.free.empty {
+    flex: 1 1 90px;
+    min-width: 90px;
+  }
+  .mat-side .rmat .threatarea:not(:has(.bcard)) .cards,
+  .mat-side .rmat .slotbox.free.empty .cards {
+    min-height: 34px;
   }
 }

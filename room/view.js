@@ -1615,15 +1615,17 @@ MKH.tableview = (function () {
     );
   }
 
+  /* 12-21 16:46 망령 「저 공백 때문에 줄에 비해 내용이 전혀 안 담겨」: 머리 단추(한 장 보기 · 피해 나누기)는 한 묶음(.headbtns) — 보드 탭의 좁은 칸이 머리를 짝지은 줄로 짠다(css .mat-side .matmain). */
   function matHead(table, seat, canAct) {
     const card = cardOf(seat.code);
     return (
       `<header class="mathead"><div class="matmain"><button class="whois" data-do="zoom" data-id="${escape(seat.code)}" title="조사자 카드 보기">${faceHtml(seat, 'big')}` +
       `<span class="matname"><b>${escape(seat.name)}</b><small>${escape(card.name)}${card.subname ? ' · ' + escape(card.subname) : ''}</small></span></button>` +
-      `<button class="ghost mini onepagebtn" data-do="seatOnePage" data-id="${escape(seat.id)}" title="조사자 카드 · 덱을 한눈에">한 장 보기</button>` +
+      `<span class="headbtns"><button class="ghost mini onepagebtn" data-do="seatOnePage" data-id="${escape(seat.id)}" title="조사자 카드 · 덱을 한눈에">한 장 보기</button>` +
       (rules().soakItems(seat, table).length
         ? '<button class="ghost mini onepagebtn" data-do="soakOpen" title="조력자 · 방호구가 피해 · 공포를 대신 받아요">피해 나누기</button>'
         : '') +
+      '</span>' +
       `<div class="skills">${skillsHtml(seat, canAct)}</div>` +
       vitalsHtml(seat, canAct) +
       `<div class="pools">${poolHtml('res', 'resource', 'seatResources', '자원', seat.resources)}${poolHtml('clu', 'clue', 'seatClues', '단서', seat.clues)}` +
