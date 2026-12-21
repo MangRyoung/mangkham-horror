@@ -5348,4 +5348,8 @@ img.gi {
     scrollbar-width: thin;
     border-radius: 12px;
   }
+  /* 맵이 커지면 왼쪽 위의 조사자 현황판이 첫 장소를 덮는다 — 현황판을 펴 둔 동안은 맵이 그만큼 오른쪽에서 시작한다(판정 중에는 전부터 양쪽을 비운다). */
+  .mat-side .rboard:not(.testing):has(.bcorner.left:not(.folded)) .felt {
+    padding-left: 256px;
+  }
 }
