@@ -18,7 +18,8 @@
     if (kind === 'investigate') {
       const place = placeOf(table, targetUid);
       const attached = place ? (place.attach || []).reduce((sum, code) => sum + MKH.auto.attachShroud(code), 0) : 0;
-      return place ? ((MKH.data.card(place.code) || {}).shroud || 0) + attached : 0;
+      /* 12-21 손 보정(장소 창 「장막값 보정」 — 손전등 · 「이 장소의 장막값 -n」 효과를 손으로): 0 밑으로는 안 내려간다. */
+      return place ? Math.max(0, ((MKH.data.card(place.code) || {}).shroud || 0) + attached + (place.shroudBy || 0)) : 0;
     }
     const enemy = table.enemies.find((item) => item.uid === targetUid);
     if (!enemy) {
@@ -1429,6 +1430,7 @@
     otherFace,
     barrierBetween,
     setBarrier,
+    setLead,
     barrierSides,
     flipFaceOf,
     flipEnemy,

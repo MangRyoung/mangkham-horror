@@ -2607,6 +2607,9 @@ def player_button_lines(card, text):
         named = [step for step in steps if not step.startswith(('필요 ', '토큰 -'))]
         label = parley_label(named or [step for step in steps if not step.startswith('필요 ')])
         once = PLAYER_LIMIT_WORDS.get(limit.group(1), '') if limit else ''
+        skilled = [step[len('필요 판정 '):] for step in steps if step.startswith('필요 판정 ')]
+        boost = [step[len('판정 보정 '):] for step in steps if step.startswith('판정 보정 ')]
+        label = skilled[0] + ' ' + boost[0] if skilled and boost else label
         does = when + pay + (['행동 -%d' % actions] if actions else []) + steps + after + last
         out.append('%s%s (%s)%s: %s' % (PLAYER_HEAD, label, ' · '.join(tags), once, '; '.join(does)))
     names = [line.split(': ', 1)[0] for line in out]

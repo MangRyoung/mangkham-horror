@@ -279,6 +279,12 @@
     seatRemoveOpen: () =>
       openTargets('seatRemove', '', whoTargets(rules().seatList(table())), { title: '조사자 내리기', hint: '탁자에서 내릴 조사자를 눌러 주세요.' }),
     seatRemove: (data) => change((next) => rules().removeSeat(next, data.id)),
+    leadOpen: () =>
+      openTargets('leadPick', '', whoTargets(rules().seatList(table())), {
+        title: '대표 조사자 바꾸기',
+        hint: '대표 조사자가 될 조사자를 눌러 주세요.',
+      }),
+    leadPick: (data) => change((next) => rules().setLead(next, data.id)),
     tableClear: () => choose('탁자를 치울까요?', 'tableClearYes', [['yes', '치우기 — 판 · 덱 · 손이 모두 사라져요']]),
     finishDiscard: () =>
       choose(
@@ -612,6 +618,7 @@
     placeFlood: (data) => change((next) => rules().setFlood(focusPlace(next), (focusPlace(next).flood || 0) + Number(data.by))),
     placeCivilians: (data) => change((next) => rules().setCivilians(focusPlace(next), Number(data.by))),
     placeMark: (data) => change((next) => (focusPlace(next).marks = step(focusPlace(next).marks || 0, data.by))),
+    placeShroud: (data) => change((next) => (focusPlace(next).shroudBy = step(focusPlace(next).shroudBy || 0, data.by, -9))),
     agendaLimitBy: (data) => change((next) => (next[data.id].limitBy = step(next[data.id].limitBy || 0, data.by, -9))),
     threadRes: (data) => change((next) => (next[data.id].res = step(next[data.id].res || 0, data.by))),
     placeExpose: () => change((next) => rules().exposeMini(next, ui.focus.uid, actor(next))),

@@ -272,7 +272,16 @@
       /* 12-09 망령 「공개 눌러도 안 바뀌는데 여기?」: 창의 카드 그림이 늘 공개 전 면이었다 — 공개한 장소는 공개한 면 그림으로(판과 같은 규칙: 양면 그림의 뒤쪽이 공개 면). */
       artBack: Boolean(place.revealed && MKH.locmap.hasBack(place.code)),
       stats: place.revealed
-        ? [['장막', card.shroud == null ? '—' : card.shroud]].concat(card.victory ? [['승점', card.victory]] : [])
+        ? [
+            [
+              '장막',
+              card.shroud == null
+                ? '—'
+                : place.shroudBy
+                  ? rules().testDifficulty(table(), 'investigate', place.uid) + ' (보정 ' + (place.shroudBy > 0 ? '+' : '') + place.shroudBy + ')'
+                  : card.shroud,
+            ],
+          ].concat(card.victory ? [['승점', card.victory]] : [])
         : [['장막', '?']],
       body:
         view().counter('placeClue', place.clues, '단서', 0, '', 'clue') +
@@ -280,6 +289,7 @@
         view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)') +
         (place.civilians !== undefined ? view().counter('placeCivilians', place.civilians, '민간인') : '') +
         view().counter('placeMark', place.marks || 0, '표시 토큰') +
+        (place.revealed ? view().counter('placeShroud', place.shroudBy || 0, '장막값 보정 (손으로)') : '') +
         barrierCounters(place) +
         (place.around !== undefined || rules().aroundGoal(table(), place.code) ? view().counter('placeAround', place.around || 0, '둘레 단서') : ''),
       note: (place.revealed ? '' : '공개 전 — 이동해 들어오면 공개하고 단서를 놓아요. ') + (under ? '밑에 뒤집힌 카드 ' + under + '장.' : ''),

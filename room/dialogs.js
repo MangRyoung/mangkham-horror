@@ -279,6 +279,7 @@ MKH.roomdialogs = (function () {
       button('sheetOpen', '캠페인 기록지') +
       button('seatAddOpen', '조사자 불러오기 · 다시 받기') +
       button('seatRemoveOpen', '조사자 내리기') +
+      (table.order.length > 1 ? button('leadOpen', '대표 조사자 바꾸기 — 지금 ' + ((table.seats[table.order[0]] || {}).name || '없음')) : '') +
       button('setupOpen', '다른 시나리오 펴기') +
       button('chatDock', '채팅 창 자리: ' + MKH.room.chatDockLabel() + ' — 눌러서 바꾸기') +
       button(

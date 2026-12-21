@@ -1334,7 +1334,7 @@ MKH.tableview = (function () {
     return (
       `<button class="${classes}" data-do="seatShow" data-id="${escape(seat.id)}" title="눌러서 이 조사자의 매트 보기" data-fx="${escape(hurtKeys(seat))}">` +
       `<span class="sctop">${faceHtml(seat)}<span class="seatname"><b>${escape(seat.name)}</b>` +
-      `<small>${place ? escape(cardOf(place.code).name) : '장소 없음'}</small></span><span class="turntag">${turnLabel(table, seat)}</span>` +
+      `<small>${table.order.length > 1 && table.order[0] === seat.id ? '대표 · ' : ''}${place ? escape(cardOf(place.code).name) : '장소 없음'}</small></span><span class="turntag">${turnLabel(table, seat)}</span>` +
       `<span class="scone" data-do="seatOnePage" data-id="${escape(seat.id)}" title="한 장 보기 — 조사자 카드 · 덱을 한눈에">한 장</span></span>` +
       `<span class="scbars">${miniBarHtml('hp', 'damage', '피해', seat.damage, rules().seatStat(seat, 'health'))}${miniBarHtml('san', 'horror', '공포', seat.horror, rules().seatStat(seat, 'sanity'))}</span>` +
       `<span class="scstats">${miniStatHtml('res', 'resource', '자원', seat.resources)}${miniStatHtml('clu', 'clue', '단서', seat.clues)}` +

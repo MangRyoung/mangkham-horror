@@ -1,4 +1,14 @@
   /* ── 조각 0798_manual_more.js — 따로 둔 조우 세트 · 더미 통째로 · 장소에 카드 놓기 · 장소 비우기 · 장 동안 특성 적 키워드 ── */
+  /* 12-21 망령 「조작쪽도 더 개선할 만한 것이 있나 검토」: 대표 조사자를 손으로 바꾼다 — 대표는 차례 맨 앞 자리(table.order[0])라 그 조사자를 맨 앞으로 옮긴다
+     (대표가 쓰러졌을 때 · 라운드마다 대표를 다시 정하는 팀 · 「대표 조사자가 …」 효과를 받을 사람을 바꿀 때). */
+  function setLead(table, seatId) {
+    if (!table.seats[seatId] || table.order[0] === seatId) {
+      return;
+    }
+    table.order = [seatId].concat(table.order.filter((id) => id !== seatId));
+    log(table, '대표 조사자를 ' + table.seats[seatId].name + '(으)로 바꿨어요.');
+  }
+
   /* 12-19 22:55 시험방 제보(과외 활동 · 도박장은 언제나 이긴다) · 망령 「손 조작 자유도 좀 늘리고. 수동 처리는 다 할 수 있어야」:
      뒷면 · 장소 글이 쓰는 일을 세팅 일로 더하고(js/auto.js SYNTAX 의 「세팅: …」), 같은 일을 탁자의 손 조작(더미 창 · 따로 둔 카드 창)도 쓴다. */
   function encounterSetOf(code) {

@@ -14,6 +14,7 @@
     'placeDoom',
     'placeFlood',
     'placeMark',
+    'placeShroud',
     'placeAround',
     'enemySwarmAdd',
     'enemySwarmDrop',

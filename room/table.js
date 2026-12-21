@@ -1068,7 +1068,16 @@ MKH.table = (function () {
       /* 12-09 망령 「공개 눌러도 안 바뀌는데 여기?」: 창의 카드 그림이 늘 공개 전 면이었다 — 공개한 장소는 공개한 면 그림으로(판과 같은 규칙: 양면 그림의 뒤쪽이 공개 면). */
       artBack: Boolean(place.revealed && MKH.locmap.hasBack(place.code)),
       stats: place.revealed
-        ? [['장막', card.shroud == null ? '—' : card.shroud]].concat(card.victory ? [['승점', card.victory]] : [])
+        ? [
+            [
+              '장막',
+              card.shroud == null
+                ? '—'
+                : place.shroudBy
+                  ? rules().testDifficulty(table(), 'investigate', place.uid) + ' (보정 ' + (place.shroudBy > 0 ? '+' : '') + place.shroudBy + ')'
+                  : card.shroud,
+            ],
+          ].concat(card.victory ? [['승점', card.victory]] : [])
         : [['장막', '?']],
       body:
         view().counter('placeClue', place.clues, '단서', 0, '', 'clue') +
@@ -1076,6 +1085,7 @@ MKH.table = (function () {
         view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)') +
         (place.civilians !== undefined ? view().counter('placeCivilians', place.civilians, '민간인') : '') +
         view().counter('placeMark', place.marks || 0, '표시 토큰') +
+        (place.revealed ? view().counter('placeShroud', place.shroudBy || 0, '장막값 보정 (손으로)') : '') +
         barrierCounters(place) +
         (place.around !== undefined || rules().aroundGoal(table(), place.code) ? view().counter('placeAround', place.around || 0, '둘레 단서') : ''),
       note: (place.revealed ? '' : '공개 전 — 이동해 들어오면 공개하고 단서를 놓아요. ') + (under ? '밑에 뒤집힌 카드 ' + under + '장.' : ''),
@@ -3888,6 +3898,12 @@ MKH.table = (function () {
     seatRemoveOpen: () =>
       openTargets('seatRemove', '', whoTargets(rules().seatList(table())), { title: '조사자 내리기', hint: '탁자에서 내릴 조사자를 눌러 주세요.' }),
     seatRemove: (data) => change((next) => rules().removeSeat(next, data.id)),
+    leadOpen: () =>
+      openTargets('leadPick', '', whoTargets(rules().seatList(table())), {
+        title: '대표 조사자 바꾸기',
+        hint: '대표 조사자가 될 조사자를 눌러 주세요.',
+      }),
+    leadPick: (data) => change((next) => rules().setLead(next, data.id)),
     tableClear: () => choose('탁자를 치울까요?', 'tableClearYes', [['yes', '치우기 — 판 · 덱 · 손이 모두 사라져요']]),
     finishDiscard: () =>
       choose(
@@ -4221,6 +4237,7 @@ MKH.table = (function () {
     placeFlood: (data) => change((next) => rules().setFlood(focusPlace(next), (focusPlace(next).flood || 0) + Number(data.by))),
     placeCivilians: (data) => change((next) => rules().setCivilians(focusPlace(next), Number(data.by))),
     placeMark: (data) => change((next) => (focusPlace(next).marks = step(focusPlace(next).marks || 0, data.by))),
+    placeShroud: (data) => change((next) => (focusPlace(next).shroudBy = step(focusPlace(next).shroudBy || 0, data.by, -9))),
     agendaLimitBy: (data) => change((next) => (next[data.id].limitBy = step(next[data.id].limitBy || 0, data.by, -9))),
     threadRes: (data) => change((next) => (next[data.id].res = step(next[data.id].res || 0, data.by))),
     placeExpose: () => change((next) => rules().exposeMini(next, ui.focus.uid, actor(next))),
@@ -4779,6 +4796,7 @@ MKH.table = (function () {
     'placeDoom',
     'placeFlood',
     'placeMark',
+    'placeShroud',
     'placeAround',
     'enemySwarmAdd',
     'enemySwarmDrop',
