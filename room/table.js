@@ -613,13 +613,14 @@ MKH.table = (function () {
     const grid = root();
     /* 12-21 「보드 탭」: 보드 칸이 채팅 칸으로 옮겨 가 있으면(화면에 고정 — css .mat-side) 맵 아래에 없는 것으로 친다. */
     const parts = BELOW_BOARD.map((selector) => root().querySelector(selector)).filter((part) => part && getComputedStyle(part).position !== 'fixed');
-    const extra = extraRows(root().querySelector('.rmat'));
+    const mat = parts.find((part) => part.matches('.rmat')) || null;
+    const extra = extraRows(mat);
     const below =
       parts.reduce((sum, part) => sum + part.getBoundingClientRect().height + (parseFloat(getComputedStyle(part).marginTop) || 0), 0) - extra;
     const room = rail.getBoundingClientRect().height - (felt.getBoundingClientRect().top - grid.getBoundingClientRect().top) - below;
     setFeltHeight(felt, room);
     const last = parts[parts.length - 1] || felt.closest('.rboard');
-    const short = rail.getBoundingClientRect().bottom - (last.getBoundingClientRect().bottom - extraRows(root().querySelector('.rmat')));
+    const short = rail.getBoundingClientRect().bottom - (last.getBoundingClientRect().bottom - extraRows(mat));
     setFeltHeight(felt, felt.getBoundingClientRect().height + short);
   }
 
