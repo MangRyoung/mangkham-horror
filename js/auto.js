@@ -2181,6 +2181,13 @@ MKH.auto = (function () {
     /* 12-17 09:34 「경보 수치를 쓰는 시나리오」(달의 어두운 면 · 카지노): 탁자에 경보 칸을 켠다. 참조 카드 토큰 X = 경보 절반(올림)은 「토큰 X <토큰>: 경보 절반」. */
     [/^세팅: 경보 쓰기$/, 'step', () => ({ op: 'alarmOn' })],
     [/^토큰 X (\S+): 경보 절반$/, 'tokenAlarm', (found) => ({ token: found[1] })],
+    /* 12-21 검토: 참조 카드의 「실패하면 경보 +n」(달의 어두운 면 석판 · 한탕과 허탕 광신도) — 12-17 에 줄만 만들고 꼴을 표에 안 넣어 건너뛰던 것. 기호 토큰의 일과 한 벌로 읽는다. */
+    [
+      /^토큰 실패 (앞|뒤) (\S+): (경보 \+\d+)$/,
+      'tokenDo',
+      (found) => ({ when: '실패', side: found[1], token: found[2], effects: parseEffects(found[3]) }),
+      ['기호 토큰 — 실패하면 경보', '토큰 실패 앞 tablet: 경보 +1'],
+    ],
     /* 12-19 외부 신들의 전쟁 참조 카드: 기호 토큰이 하는 일(실패하면 · 뽑자마자) — 일은 표 EFFECTS(변이 · 버린 더미 뽑기 · 올린 카드 무리로). */
     [
       /^토큰 (실패|공개) (앞|뒤) (\S+): 일 (.+)$/,
@@ -2303,6 +2310,11 @@ MKH.auto = (function () {
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'payBlock',
+    'find',
+    'startAttach',
+    'sideDeck',
+    'attachedPlay',
     'story',
     'commitRule',
     'iconRule',
@@ -2420,6 +2432,8 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    payBlock: '단서 지불 막기',
+    find: '조우 덱 · 버린 더미에서 찾기',
     story: '이야기 카드의 일',
     commitRule: '올리기 조건',
     iconRule: '조건 아이콘',
