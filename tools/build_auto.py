@@ -419,7 +419,7 @@ COST_LINES = (
     (re.compile(r'^Exhaust (?!.* and )'), lambda found: ['필요 준비됨', '소진'], lambda found: '소진'),
     (re.compile(r'^Discard (?!.* and )'), lambda found: ['이 카드 버리기'], lambda found: '버림'),
 )
-COST_NAMES = {'ammo': '탄약', 'charge': '충전', 'charges': '충전', 'supply': '보급품', 'supplies': '보급품', 'secret': '비밀', 'secrets': '비밀'}
+COST_NAMES = {'ammo': '탄약', 'arrow': '화살', 'arrows': '화살', 'charge': '충전', 'charges': '충전', 'supply': '보급품', 'supplies': '보급품', 'secret': '비밀', 'secrets': '비밀'}
 # 행동 능력의 문장 하나 → 그 행동 줄에 더할 것들. 끝의 「(if …, instead)」 같은 괄호 조건은 떼고 기본 값만 읽는다(참고 줄을 단다).
 ACT_SENTENCES = (
     (re.compile(r'^You get \+(\d) \[(\w+)\] (?:for this (?:attack|investigation|evasion|evasion attempt|test)(?: and deal \+(\d) damage)?|and deal \+(\d) damage for this attack)\.$'),
@@ -948,10 +948,30 @@ def reveal_put_lines(card, text):
 HANGUL = re.compile('[가-힣]')
 
 
+# 12-21 17:10 망령 「자동화 남은 것도 체크」: 2026 개정판 상자(core_2026) · 그 뒤 묶음(car · and · mig · tom · mar)은 판정 능력을 「<b>Fight</b> ([combat]).」 꼴로 적는다 —
+# 옛 꼴 「<b>Fight.</b>」만 알던 표(ACT_LINE · EVENT_TEST …)가 전부 놓쳤다(마체테 · 결정타 · 허술한 감시를 틈타서 …). 읽기 전에 옛 꼴로 바꾸고, 괄호의 능력이
+# 그 판정의 기본 능력이 아니면(「Evade ([combat])」) 표가 이미 아는 문장 「This attack uses [X] instead of [combat].」을 뒤에 붙인다.
+NEW_ACT_FORM = re.compile(r'<b>(Fight|Investigate|Evade)</b> \(\[(willpower|intellect|combat|agility)\]\)\.')
+ACT_DEFAULT_SKILL = {'Fight': 'combat', 'Investigate': 'intellect', 'Evade': 'agility'}
+ACT_USES_SENTENCE = {
+    'Fight': ' This attack uses [{0}] instead of [combat].',
+    'Investigate': ' This investigation uses [{0}] instead of [intellect].',
+    'Evade': ' This evasion attempt uses [{0}] instead of [agility].',
+}
+
+
+def old_act_form(text):
+    def swap(found):
+        test, skill = found.group(1), found.group(2)
+        return '<b>' + test + '.</b>' + ('' if skill == ACT_DEFAULT_SKILL[test] else ACT_USES_SENTENCE[test].format(skill))
+
+    return NEW_ACT_FORM.sub(swap, text)
+
+
 def english_text(card):
     """영어 원문: 한국어 본문이 있는 카드는 text_en, 없는 카드(조우 카드 대부분)는 text 가 곧 원문."""
     text = card.get('text_en') or card.get('text') or ''
-    return '' if HANGUL.search(text) else text
+    return '' if HANGUL.search(text) else old_act_form(text)
 
 
 # 12-09 23:45 망령 「더 공통 자동화 할만한 것들이 있는지 검토하고 넣어봐」: 글에서 세어 보니 많이 걸리는 꼴 — 적 · 재앙의 키워드(사냥꾼 304 · 냉담 111 · 급증 34),
