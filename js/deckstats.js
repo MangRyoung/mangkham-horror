@@ -7,12 +7,8 @@ MKH.deckstats = (function () {
   const COST_LABELS = ['0', '1', '2', '3', '4', '5+', 'X'];
   const COST_X = -2;
   const BAR_MAX = 46;
-  /* 종류 표: [종류, 딱지]. 약점은 종류와 상관없이 따로 센다. */
-  const TYPES = [
-    ['asset', '자산'],
-    ['event', '사건'],
-    ['skill', '기술'],
-  ];
+  /* 세는 종류. 이름은 자료의 것(자산 · 이벤트 · 능력)을 쓴다. 약점은 종류와 상관없이 따로 센다. */
+  const TYPES = ['asset', 'event', 'skill'];
 
   /* 덱의 카드들: [카드, 장수]. 데이터에 없는 번호는 뺀다. */
   function entries(deck) {
@@ -71,7 +67,9 @@ MKH.deckstats = (function () {
   }
 
   function countsHtml(stats) {
-    const types = TYPES.map(([type, label]) => `<span class="dschip"><small>${label}</small><b>${stats.types[type] || 0}</b></span>`);
+    const types = TYPES.map(
+      (type) => `<span class="dschip"><small>${escape(MKH.data.nameOf('types', type))}</small><b>${stats.types[type] || 0}</b></span>`,
+    );
     const weakness = `<span class="dschip weak"><small>약점</small><b>${stats.weakness}</b></span>`;
     const slots = Object.entries(stats.slots)
       .sort((left, right) => right[1] - left[1])

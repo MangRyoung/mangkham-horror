@@ -5,8 +5,8 @@ MKH.sheetview = (function () {
   /* 덱 묶음 표: [이름, 맞는지]. 위에서부터 처음 맞는 묶음에 들어간다 — 약점은 종류와 상관없이 맨 끝 묶음. */
   const GROUPS = [
     ['자산', (card) => !card.subtype_code && card.type_code === 'asset'],
-    ['사건', (card) => !card.subtype_code && card.type_code === 'event'],
-    ['기술', (card) => !card.subtype_code && card.type_code === 'skill'],
+    ['이벤트', (card) => !card.subtype_code && card.type_code === 'event'],
+    ['능력', (card) => !card.subtype_code && card.type_code === 'skill'],
     ['약점', (card) => Boolean(card.subtype_code)],
     ['그 밖', () => true],
   ];

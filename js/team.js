@@ -178,9 +178,14 @@ MKH.team = (function () {
       (standing ? '<img class="standing" src="' + escape(standing) + '" alt="스탠딩">' : '') +
       '</div><div><div id="teamPeek" class="peek"></div>' +
       deckHtml(sheet) +
-      '</div></div>' +
-      (onePage ? MKH.sheetview.html(sheet, investigator) : '')
+      '</div></div>'
     );
+  }
+
+  /* 한 장 보기는 카드 밖에 둔다(js/sheet.js draw 와 같은 까닭). */
+  function onePageHtml() {
+    const sheet = onePage && (sheets || []).find((item) => item.id === opened);
+    return sheet ? MKH.sheetview.html(sheet, MKH.data.card(sheet.investigator)) : '';
   }
 
   function draw() {
@@ -198,7 +203,8 @@ MKH.team = (function () {
       addButton +
       '<button class="ghost mini" data-teamreload="1">새로 받기</button></div>' +
       body +
-      '</section>';
+      '</section>' +
+      onePageHtml();
   }
 
   async function reload() {
@@ -239,9 +245,12 @@ MKH.team = (function () {
       opened = opened === data.teamsheet ? '' : data.teamsheet;
       onePage = false;
       draw();
+    } else if (data.peekclose) {
+      MKH.peeksheet.close(root());
     } else if (data.code || data.opcode) {
       const peek = MKH.dom.byId('teamPeek');
       peek.innerHTML = MKH.cardview.render(MKH.data.card(data.code || data.opcode));
+      MKH.peeksheet.show(root(), peek.innerHTML);
       peek.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }

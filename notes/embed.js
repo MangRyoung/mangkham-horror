@@ -35,6 +35,7 @@ MKH.notes = (function () {
     'js/custom.js',
     'js/deckstats.js',
     'js/sheetver.js',
+    'js/peeksheet.js',
     'js/sheetview.js',
     'js/sheet.js',
     'js/team.js',
@@ -82,11 +83,13 @@ MKH.notes = (function () {
     );
   }
 
-  /* 세션 노트의 밝은 테마는 화면 전체를 뒤집어(filter) 만든다. 붙은 묶음은 한 번 더 뒤집어 제 색으로 돌리고 밝은 색 묶음을 쓴다. */
+  /* 세션 노트의 밝은 테마는 화면 전체를 뒤집어(filter) 만든다. 붙은 묶음은 한 번 더 뒤집어 제 색으로 돌리고 밝은 색 묶음을 쓴다.
+     12-22: 묶음을 통째로 뒤집으면 그 안의 고정 창(카드 넣기 · 한 장 보기)이 화면이 아니라 긴 본문에 붙어 안 보였다 — 표시(data-flip)만 달고
+     뒤집기는 조각마다 한다(css/app.css 의 :host([data-flip]) · 웹툴 방의 room/embed.js 와 같은 방식). */
   function followTheme() {
     const light = document.documentElement.hasAttribute('data-lt');
     host.style.colorScheme = light ? 'light' : 'dark';
-    host.style.filter = light ? 'invert(1) hue-rotate(180deg)' : '';
+    host.toggleAttribute('data-flip', light);
   }
 
   /* 세션 노트는 문서가 바뀔 때마다 본문 칸을 새로 갈아 끼운다. 묶음을 옮겨 붙이면 글 칸의 커서가 빠지므로 적던 칸을 기억해 두었다가 되돌린다. */

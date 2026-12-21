@@ -213,7 +213,7 @@ MKH.sheet = (function () {
     return (
       '<div class="bar"><h2>조사자 시트</h2>' +
       MKH.ui.chips('sheetpick', sheets, view.id) +
-      (canCreate ? '<button data-newsheet="1">새 시트</button>' : '') +
+      (canCreate ? '<button class="mini" data-newsheet="1">새 시트</button>' : '') +
       '<span class="sp"></span>' +
       own +
       '</div>' +
@@ -384,6 +384,7 @@ MKH.sheet = (function () {
     const weakness =
       left > 0 ? '<div class="weakbar"><span>무작위 기본 약점 ' + left + '장을 아직 안 뽑았어요.</span>' + WEAKNESS_BUTTONS + '</div>' : '';
     const offer = view.weakOffer.length ? weaknessOfferHtml() : '';
+    const spent = result.xp + customSpent(sheet);
     const sizeClass = result.size === result.need ? 'ok' : 'warn';
     const taboo = MKH.data.state.meta.taboo;
     /* 12-17 팀이 공식 금기를 모두에게 켰으면(팀 시트 탭의 금기 칸) 시트의 칸은 켜진 채 잠근다. */
@@ -406,8 +407,10 @@ MKH.sheet = (function () {
       result.size +
       ' / ' +
       result.need +
-      '</b></span><span class="meter"><small>쓴 경험치</small><b>' +
-      (result.xp + customSpent(sheet)) +
+      '</b></span><span class="meter' +
+      (spent > sheet.xp ? ' warn' : '') +
+      '"><small>쓴 경험치</small><b>' +
+      spent +
       ' / ' +
       sheet.xp +
       '</b></span></div><div class="meters">' +
@@ -882,7 +885,7 @@ MKH.sheet = (function () {
   }
 
   function builderHtml(sheet, investigator) {
-    return '<div class="cols sheetcols">' + deckPaneHtml(sheet, investigator) + sidePaneHtml(sheet) + '</div>' + poolModalHtml(sheet, investigator);
+    return '<div class="cols sheetcols">' + deckPaneHtml(sheet, investigator) + sidePaneHtml(sheet) + '</div>';
   }
 
   /* 조우 자료(시나리오 카드)를 한 번 받아 둔다 — 덱에 든 이야기 자산을 그리고, 이름 찾기에 시나리오 카드를 같이 띄우려고. */
@@ -890,6 +893,20 @@ MKH.sheet = (function () {
     if (!MKH.data.state.encounter && !view.storyLoading) {
       view.storyLoading = MKH.data.loadEncounter().then(draw, (error) => MKH.app.status(error.message));
     }
+  }
+
+  function overlaysHtml(sheet, investigator) {
+    return poolModalHtml(sheet, investigator) + (view.onepage ? MKH.sheetview.html(sheet, investigator) : '');
+  }
+
+  /* 카드 글을 옆 칸과(넓은 화면) 아래에서 올라온 판에(좁은 화면) 같이 채운다. */
+  function showPeek(sheet) {
+    const text = !view.peek ? '' : view.poolOpen ? MKH.cardview.render(MKH.data.card(view.peek)) : peekHtml(sheet, view.peek);
+    MKH.dom.byId(view.poolOpen ? 'sheetPeek' : 'deckPeek').innerHTML = text || '<p class="hint">카드를 누르면 여기에서 글로 읽어요.</p>';
+    MKH.peeksheet.show(root(), text);
+    root()
+      .querySelectorAll('.weakpick')
+      .forEach((tile) => tile.classList.toggle('on', tile.dataset.weak === view.peek));
   }
 
   function draw() {
@@ -908,10 +925,9 @@ MKH.sheet = (function () {
       /* 조사자를 고르는 중이어도 남긴 판이 있으면 판 접이를 위에 보인다(판을 불러와 조사자째 되돌릴 수 있게). */
       body = investigator ? builderHtml(sheet, investigator) : ((sheet.versions || []).length ? MKH.sheetver.html(sheet) : '') + pickerHtml();
     }
-    if (sheet && investigator && view.onepage) {
-      body += MKH.sheetview.html(sheet, investigator);
-    }
-    root().innerHTML = '<section class="card">' + topBarHtml() + body + '</section>';
+    /* 덮는 창(카드 넣기 · 한 장 보기)은 카드 밖에 둔다 — 세션 노트의 밝은 테마는 카드에 filter 가 걸려 그 안의 고정 창이 카드에 갇힌다. */
+    root().innerHTML =
+      '<section class="card">' + topBarHtml() + body + '</section>' + (sheet && investigator ? overlaysHtml(sheet, investigator) : '');
   }
 
   /* 덱 장수만 바뀌었을 때: 요약 · 덱 · 넣기 목록만 다시 그린다. */
@@ -1101,7 +1117,7 @@ MKH.sheet = (function () {
     } else if (data.custombox) {
       setCustomBox(sheet, data.custombox);
       MKH.store.put('sheets', sheet);
-      MKH.dom.byId('deckPeek').innerHTML = peekHtml(sheet, view.peek);
+      showPeek(sheet);
       MKH.dom.byId('sheetSummary').innerHTML = summaryHtml(sheet, investigatorOf(sheet));
       return;
     } else if (data.step) {
@@ -1115,21 +1131,13 @@ MKH.sheet = (function () {
       Object.assign(view, { poolOpen: false, peek: '' });
     } else if (data.moresheet) {
       view.shown = (view.shown || MKH.config.listPage) + MKH.config.listPage;
+    } else if (data.peekclose) {
+      view.peek = '';
+      showPeek(sheet);
+      return;
     } else if (data.code) {
       view.peek = view.peek === data.code ? '' : data.code;
-      const peek = MKH.dom.byId(view.poolOpen ? 'sheetPeek' : 'deckPeek');
-      peek.innerHTML = view.peek
-        ? view.poolOpen
-          ? MKH.cardview.render(MKH.data.card(view.peek))
-          : peekHtml(sheet, view.peek)
-        : '<p class="hint">카드를 누르면 여기에서 글로 읽어요.</p>';
-      root()
-        .querySelectorAll('.weakpick')
-        .forEach((tile) => tile.classList.toggle('on', tile.dataset.weak === view.peek));
-      /* 좁은 화면은 글 칸이 아래에 있어 보이지 않을 수 있다 — 약점 고르기에서 누른 것이면 그리로 데려간다. */
-      if (view.peek && view.weakOffer.includes(view.peek) && peek.getBoundingClientRect().top > window.innerHeight) {
-        peek.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      }
+      showPeek(sheet);
       return;
     } else {
       return;
