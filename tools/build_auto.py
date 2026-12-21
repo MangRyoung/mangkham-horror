@@ -1139,6 +1139,26 @@ def whole_text_line(card, text, kind, head, table):
     return ([head + '; '.join(parts)], plain != text) if parts else ([], False)
 
 
+# 12-21 망령 「자동화 더 할 수 있는거 하고」: 글 전체는 못 읽는 사건도 앞에서부터 읽히는 문장까지 「내면:」으로 하고 나머지는 알림(자산 단추와 같은 약속).
+# 읽힌 일이 하나도 없거나, 손으로 적은 줄이 있거나, 판정을 여는 사건(행동 줄의 몫)이면 만들지 않는다.
+def event_partial_lines(card, text):
+    if card.get('type_code') != 'event' or card.get('subtype_code') or manual_card_lines(card['code']) or re.search(r'<b>(?:Fight|Investigate|Evade)', text):
+        return []
+    steps, tell = [], bool(re.search(r'\([^)]*\binstead\b', text))
+    for sentence in [part for line in PARENS.sub('', own_name(card, text)).split('\n') for part in sentences(line)]:
+        made = read_sentences([sentence], PLAY_SENTENCES)
+        made = made if made is not None else player_does(re.sub(r'^Then,? ', '', sentence))
+        if made is None:
+            tell = True
+            break
+        steps += made
+    if not [step for step in steps if not step.startswith(('필요 ', '행동 -'))]:
+        return []
+    if not tell:
+        return ['내면: ' + '; '.join(steps)]
+    return ['내면: ' + '; '.join(steps + ['알림 「%s」의 나머지 글은 카드대로 해 주세요' % (card.get('name') or '')])]
+
+
 TALENT_LINE = re.compile(
     r'^\[fast\] Spend (\d) resources?: You get \+(\d) \[(willpower|intellect|combat|agility)\] for this skill test'
     r'(?: \(\+(\d) \[\w+\] instead if this is an? (investigation|attack|evasion)(?: or (?:an? )?(investigation|attack|evasion|parley))?\))?\.$'
@@ -2668,6 +2688,7 @@ def lines_from_text(card):
         made, loose = whole_text_line(card, text, kind, head, table)
         out += made
         conditional = conditional or loose
+    out += [] if any(line.startswith('내면: ') for line in out) else event_partial_lines(card, text)
     out += flip_lines(card)
     out += flip_choice_lines(card)
     out += flip_branch_lines(card)
