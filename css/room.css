@@ -5664,3 +5664,50 @@ img.gi {
     flex: 0 0 100%;
   }
 }
+/* 16:57 망령 「시나리오 단추도 저기 부근으로」: 넓은 화면은 시나리오 단추를 맵 칸 아래 더미 옆 묶음에(room/view.js boardHelpersHtml) — 왼쪽 띠의 칸은 숨겨 띠가 굴러가지 않게. */
+.boardscene {
+  display: none;
+}
+@media (min-width: 1200px) {
+  .rtop .bpanel.scene {
+    display: none;
+  }
+  .rboard > .boardpiles {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: flex-end;
+    max-width: 72%;
+  }
+  /* 시나리오 단추는 더미 줄 위의 한 줄(오른쪽 붙임) — 더미 셋이 둘로 갈라지지 않게. */
+  .boardscene {
+    display: flex;
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+  .boardscene .scenebox {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-width: 100%;
+    padding: 5px 8px 6px;
+    border: 1px solid rgba(217, 184, 106, 0.45);
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(36, 44, 42, 0.94), rgba(14, 18, 17, 0.94));
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  }
+  .boardscene small {
+    color: var(--gold);
+    font-size: 11px;
+  }
+  .boardscene .scenebar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+@media (min-width: 1200px) {
+  .rboard.testing > .boardpiles,
+  .rboard.testing > .boardpiles .boardscene {
+    justify-content: flex-start;
+  }
+}

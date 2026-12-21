@@ -630,8 +630,17 @@ MKH.tableview = (function () {
   }
 
   /* 12-21 16:40 망령 「이런 류들 여기다가 쑤셔 박지 말고 그냥 보드 왼쪽 아래나 오른쪽 아래에 둬」: 시나리오 더미 · 따로 둔 카드 · 승점 더미 알약은 맵 위 띠가 아니라 맵 칸 오른쪽 아래(css .boardpiles — 좁은 화면은 맵 위 한 줄). */
+  /* 16:57 망령 「시나리오 단추도 저기 부근으로 옮겨도 되지 않을까? 왼쪽 창 드래그 안 생기게」: 넓은 화면에서는 시나리오 단추도 더미 옆(맵 칸 아래) —
+     왼쪽 띠의 같은 칸은 css 가 숨긴다(.rtop .bpanel.scene). 좁은 화면은 전처럼 띠에. */
   function boardPilesHtml(table) {
-    return `<div class="phpiles boardpiles">${pilesHtml(table)}${sidePilesHtml(table)}</div>`;
+    return `<div class="phpiles boardpiles">${boardHelpersHtml(table)}${pilesHtml(table)}${sidePilesHtml(table)}</div>`;
+  }
+
+  function boardHelpersHtml(table) {
+    const buttons = (table.helpers || []).map(helperHtml);
+    return buttons.length
+      ? `<div class="boardscene"><div class="scenebox"><small>시나리오 단추</small><div class="scenebar">${buttons.join('')}</div></div></div>`
+      : '';
   }
 
   function boardHtml(table, picking, pickingPlace = false, extra = {}) {
