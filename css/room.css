@@ -5505,6 +5505,7 @@ img.gi {
   .mat-side .rmat {
     --cw: 66px;
     gap: 8px;
+    container-type: inline-size;
   }
   .mat-side .rmat .mathead {
     flex-direction: column;
@@ -5547,7 +5548,7 @@ img.gi {
     border-left: 0;
   }
   .mat-side .rmat .permrow > small {
-    flex: 0 0 100%;
+    flex: none;
     color: var(--gold);
     font-size: 11px;
     writing-mode: horizontal-tb;
@@ -5590,5 +5591,23 @@ img.gi {
   .mat-side .rmat .threatarea:not(:has(.bcard)) .cards,
   .mat-side .rmat .slotbox.free.empty .cards {
     min-height: 34px;
+  }
+}
+/* 보드 탭이 좁을 때(채팅 칸을 좁게 쓴 화면 — 400px 안팎): 이름 밑 조사자 이름은 빼고 머리 단추를 이름 옆에 그대로 둔다(한 줄 덜). */
+@container (max-width: 460px) {
+  .mat-side .rmat .whois {
+    min-width: 0;
+  }
+  .mat-side .rmat .whois .matname small {
+    display: none;
+  }
+  .mat-side .rmat .matname b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mat-side .rmat .headbtns {
+    flex: 0 1 auto;
+    margin-left: auto;
   }
 }
