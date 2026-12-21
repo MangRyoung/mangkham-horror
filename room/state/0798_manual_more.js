@@ -484,8 +484,46 @@
     });
   }
 
-  function stepAllDefeated(table) {
-    standingSeats(table).forEach((seat) => cardDefeat(table, seat));
+  /* 12-21: 외상이 적힌 꼴(「모두 쓰러짐 외상 육체 1」)이면 쓰러진 조사자의 자리에 외상을 적어 둔다 — 끝내기 창 정산 칸이 미리 넣는다(room/table settleBase). */
+  const TRAUMA_WORDS = { physical: '육체적', mental: '정신적' };
+
+  function addTrauma(table, seat, kind, count) {
+    seat.trauma = Object.assign({ physical: 0, mental: 0 }, seat.trauma);
+    seat.trauma[kind] += count;
+    autoLog(table, seat.name + ': ' + TRAUMA_WORDS[kind] + ' 외상 ' + count + ' — 끝내기 창의 정산 칸에 넣어 둘게요.');
+  }
+
+  function stepAllDefeated(table, step) {
+    standingSeats(table).forEach((seat) => {
+      cardDefeat(table, seat);
+      if (step && step.trauma) {
+        addTrauma(table, seat, step.trauma, step.count);
+      }
+    });
+  }
+
+  /* 12-21 「가장 왼쪽 장소를 공개하고 모두 거기서 시작」(에식스 카운티 특급열차): 가장 왼쪽 칸의 장소가 하나일 때만 — 여럿이면 알리고 띠로. */
+  function stepSeatsToLeft(table) {
+    const col = Math.min(...table.places.map((place) => place.col));
+    const edge = table.places.filter((place) => place.col === col);
+    if (edge.length !== 1) {
+      log(table, '알림 — 가장 왼쪽 장소가 하나가 아니라 시작 장소를 정하지 못했어요. 판 위 띠에서 골라 주세요.');
+      return;
+    }
+    seatList(table).forEach((seat) => (seat.at = edge[0].uid));
+    if (!edge[0].revealed) {
+      toggleReveal(table, edge[0]);
+    }
+  }
+
+  function stepAllTrauma(table, step) {
+    seatList(table).forEach((seat) => addTrauma(table, seat, step.trauma, step.count));
+  }
+
+  /* 12-21 뒷면의 「기록지에 ○○를 적는다」: 탁자에 적어 두고(table.logNotes) 끝내기 창이 진행 기록에 같이 적는다 — 다음 시나리오 펴기 창이 그 글로 답을 먼저 고른다. */
+  function stepLogNote(table, step) {
+    table.logNotes = (table.logNotes || []).filter((text) => text !== step.text).concat(step.text);
+    autoLog(table, '캠페인 기록지에 적을 것 — 「' + step.text + '」(끝내기 창이 진행에 적어요).');
   }
 
   function stepAllResign(table) {
@@ -582,6 +620,9 @@
     asideToEach: stepAsideToEach,
     discardHorror: stepDiscardHorror,
     allDefeated: stepAllDefeated,
+    allTrauma: stepAllTrauma,
+    seatsToLeft: stepSeatsToLeft,
+    logNote: stepLogNote,
     allResign: stepAllResign,
     pileBeside: stepPileBeside,
     asidePlaceAt: stepAsidePlaceAt,

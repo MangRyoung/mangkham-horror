@@ -3817,11 +3817,14 @@ ASKED_KEY = re.compile(r'^(?:질문 준비\d+: |\[준비\d+=)')
 def merge_questions(out):
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'setup_questions.json')
     added = 0
+    manual_scen = load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'auto_manual.json')).get('scen', {})
     for reference, asked in (load(path) if os.path.exists(path) else {}).items():
         lines = out['scen'].setdefault(reference, [])
         lines[:] = [line for line in lines if not ASKED_KEY.match(line)]
         if not any(line.startswith('질문 ') and not line.startswith('질문 선택') for line in lines):
             lines += asked
+            # 12-21 시작 장소 빈 곳(춤추는 광기): 저절로 만든 질문의 답에 손으로 건 줄(auto_manual 의 「[준비n=답] …」)은 질문 뒤에 다시 얹는다(위에서 같이 걷혔다).
+            lines += [line for line in manual_scen.get(reference, []) if line.startswith('[준비') and line not in lines]
             added += 1
     print('펴기 전 질문을 얹은 시나리오', added)
 

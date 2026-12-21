@@ -488,7 +488,10 @@
     rules()
       .seatList(table())
       .forEach((seat) => {
-        const [physical, mental] = DEFEAT_TRAUMA[seat.defeated] || [0, 0];
+        const [body, mind] = DEFEAT_TRAUMA[seat.defeated] || [0, 0];
+        /* 12-21: 카드 효과가 적어 둔 외상(seat.trauma — 뒷면 「남은 조사자는 쓰러지고 육체적 외상 1」)을 더한다. */
+        const physical = body + ((seat.trauma || {}).physical || 0);
+        const mental = mind + ((seat.trauma || {}).mental || 0);
         /* 12-17 05:40: 게임 중에 받은 기본 약점(seat.gained)은 정산 칸의 얻은 카드로 — 시트의 「정산 넣기」가 덱에 넣는다. */
         seats[seat.id] = { xp, physical, mental, cards: (seat.gained || []).slice() };
       });
@@ -536,7 +539,10 @@
       );
     giveStoryCards(pick, lines, lead);
     pick.bag = finishBag(lines);
-    const logged = lines.filter((line) => line.kind === 'log').map((line) => line.text);
+    /* 12-21: 게임 중 카드가 적어 둔 기록지 줄(table.logNotes — 세팅 일 「기록지 적기」)도 같이. */
+    const logged = Array.from(
+      new Set(((!pick.interlude && table().logNotes) || []).concat(lines.filter((line) => line.kind === 'log').map((line) => line.text))),
+    );
     pick.logged = logged;
     const made = [pick.chosen ? '고른 것: ' + pick.chosen : '', logged.length ? '기록지: ' + logged.join(' · ') : ''].filter(Boolean).join('\n');
     if (!pick.notes || pick.notes === pick.autoNotes) {
