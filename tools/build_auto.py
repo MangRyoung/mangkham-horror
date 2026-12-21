@@ -2413,6 +2413,176 @@ def action_line(card, ability):
     return ['단추 능력 — %s (%s)%s: %s' % (label, ' · '.join(notes), limit, '; '.join((paid[0] if paid else []) + ['행동 -%d' % actions] + steps + after))]
 
 
+# 12-21 망령 「자동화 더 할 수 있는거 하고」(검토 — 구문이 한 줄도 없던 플레이어 자산 402장 · 조우 자산의 반응 / 신속): 자산의 [행동] · [신속] · [반응] 능력을 단추로.
+# 대가(끝에서부터 읽히는 조각 — 소진 · 사용 토큰 · 자원 · 단서 · 피해/공포 받기 · 손 버리기 · 이 카드 버리기)는 표 PLAYER_COSTS, 하는 일은 표 PLAYER_DOES.
+# 앞에서부터 읽히는 문장까지 하고 못 읽은 데부터는 알림(action_line 과 같은 약속). 대가만 읽혀도 단추를 만든다(소진 · 토큰 셈은 탁자가, 나머지는 카드 글대로).
+# 언제 터지는지(반응의 때 · 「During …」)는 사람이 본다 — 읽힌 때만 「때 …」. 다른 읽기(행동 줄 · 재능 · 반응 자원/카드 · 덱 찾기 · 대상 고르기 · 결속 · 탑승물)가 읽은 능력은 건너뛴다.
+PLAYER_ABILITY = re.compile(r'^\[(action|fast|free|reaction)\]((?: ?\[action\])*) ?(.*?): (.+)$')
+PLAYER_USES = r'(charge|ammo|suppl(?:y|ies)|secret|offering|evidence|time|durability|lock|whistle|ticket|leyline|key|portent|wish|aether|inspiration|try|tries|depth|growth|truth|bounty|bounties|shell|rations?|study|studies|page|pages|gold|pen|charm|foresight|seal|energy|power)s?'
+PLAYER_USE_WORDS = {'charge': '충전', 'ammo': '탄약', 'supply': '보급품', 'supplies': '보급품', 'secret': '비밀', 'offering': '제물', 'evidence': '증거', 'time': '시간',
+                    'durability': '내구', 'lock': '자물쇠', 'whistle': '휘슬', 'ticket': '표', 'leyline': '지맥'}
+
+
+def use_need(count):
+    return ['필요 토큰 > 0' if count == '1' else '필요 토큰 >= ' + count, '토큰 -' + count]
+
+
+PLAYER_COSTS = (
+    (re.compile(r'^(?:[Ee]xhaust|exhausts?) (?:THIS|this card|it)$'), lambda found: (['필요 준비됨', '소진'], '소진', False)),
+    (re.compile(r'^[Ss]pend (\d+) %s$' % PLAYER_USES), lambda found: (use_need(found.group(1)), PLAYER_USE_WORDS.get(found.group(2), '토큰') + ' ' + found.group(1), False)),
+    (re.compile(r'^[Ss]pend (\d+) resources?$'), lambda found: (['필요 자원 ' + found.group(1), '자원 -' + found.group(1)], '자원 ' + found.group(1), False)),
+    (re.compile(r'^[Ss]pend (\d+) clues?$'), lambda found: (['필요 단서 ' + found.group(1), '단서 -' + found.group(1)], '단서 ' + found.group(1), False)),
+    (re.compile(r'^[Tt]ake (\d+) (damage|horror)$'), lambda found: ([TAKE_WORDS[found.group(2)] + ' +' + found.group(1)], TAKE_WORDS[found.group(2)] + ' ' + found.group(1), False)),
+    (re.compile(r'^(?:[Cc]hoose and )?[Dd]iscard (\d+|a|an) cards? from your hand$'),
+     lambda found: (['필요 손 ' + parley_count(found.group(1)), '손 ' + parley_count(found.group(1)) + '장 골라 버리기'], '손 ' + parley_count(found.group(1)) + '장 버리기', False)),
+    (re.compile(r'^[Dd]iscard (?:THIS|it)(?: from play)?$'), lambda found: (['이 카드 버리기'], '버림', True)),
+    (re.compile(r'^(?:[Dd]uring your turn|[Dd]uring your turn only)$'), lambda found: ([], '', False)),
+    (re.compile(r'^[Dd]uring a skill test you are performing$'), lambda found: (['필요 내 판정'], '', False)),
+    (re.compile(r'^[Tt]ake (\d+) direct (damage|horror)$'), lambda found: ([TAKE_WORDS[found.group(2)] + ' +' + found.group(1)], '직접 ' + TAKE_WORDS[found.group(2)] + ' ' + found.group(1), False)),
+    (re.compile(r'^[Dd]eal (\d+) (damage|horror) to (?:THIS|it|her|him)$'), lambda found: (['이 카드 %s +%s' % (TAKE_WORDS[found.group(2)], found.group(1))], '이 카드 %s %s' % (TAKE_WORDS[found.group(2)], found.group(1)), False)),
+    (re.compile(r'^[Dd]eal (?:her|him|it) (\d+) (damage|horror)$'), lambda found: (['이 카드 %s +%s' % (TAKE_WORDS[found.group(2)], found.group(1))], '이 카드 %s %s' % (TAKE_WORDS[found.group(2)], found.group(1)), False)),
+    (re.compile(r'^[Aa]dd (\d+) \[(bless|curse)\] tokens? to the chaos bag$'), lambda found: (['주머니 +' + found.group(2)] * int(found.group(1)), ('축복 ' if found.group(2) == 'bless' else '저주 ') + found.group(1), False)),
+    (re.compile(r'^[Aa]dd (\d+) doom to THIS$'), lambda found: (['이 카드 파멸 +' + found.group(1)], '파멸 ' + found.group(1), False)),
+    (re.compile(r'^[Pp]lace (\d+) of your clues on your location$'), lambda found: (['필요 단서 ' + found.group(1), '단서 놓기 ' + found.group(1)], '단서 %s 놓기' % found.group(1), False)),
+    (re.compile(r'^[Ii]f there are no clues on your location$'), lambda found: (['필요 내 장소 단서 없음'], '단서 없을 때', False)),
+)
+PLAYER_SELF = r'(?:THIS|it|this card|this asset)'
+PLAYER_TEST = re.compile(r'^Test \[(willpower|intellect|combat|agility)\] \((\d+)\)\. ')
+PLAYER_DOES = (
+    (re.compile(r'^[Gg]ain (\d+) resources?$'), lambda found: ['자원 +' + found.group(1)]),
+    (re.compile(r'^[Dd]raw (\d+) cards?$'), lambda found: ['카드 뽑기 ' + found.group(1)]),
+    (re.compile(r'^[Dd]raw (\d+) cards? and gain (\d+) resources?$'), lambda found: ['카드 뽑기 ' + found.group(1), '자원 +' + found.group(2)]),
+    (re.compile(r'^[Gg]ain (\d+) resources? and draw (\d+) cards?$'), lambda found: ['자원 +' + found.group(1), '카드 뽑기 ' + found.group(2)]),
+    (re.compile(r'^[Dd]iscover (\d+) clues? (?:at|from) your location$'), lambda found: ['단서 발견 ' + found.group(1)]),
+    (re.compile(r'^[Hh]eal (\d+) (damage|horror)(?: from yourself)?$'), lambda found: [TAKE_WORDS[found.group(2)] + ' -' + found.group(1)]),
+    (re.compile(r'^[Hh]eal (\d+) damage and (\d+) horror(?: from yourself)?$'), lambda found: ['피해 -' + found.group(1), '공포 -' + found.group(2)]),
+    (re.compile(r'^[Hh]eal (\d+) (damage|horror) from an investigator at your location$'), lambda found: ['치유 ' + TAKE_WORDS[found.group(2)] + ' ' + found.group(1)]),
+    (re.compile(r'^[Hh]eal (\d+) damage or horror from an investigator at your location$'), lambda found: ['치유 피해|공포 ' + found.group(1)]),
+    (re.compile(r'^[Dd]eal (\d+) damage to (?:an|that|the attacking|the engaged|the attacked) enemy(?: at your location| engaged with you)?$'), lambda found: ['적 피해 ' + found.group(1)]),
+    (re.compile(r'^[Mm]ove to a connecting location$'), lambda found: ['이어진 장소로 이동']),
+    (re.compile(r'^(?:[Aa]utomatically )?[Ee]vade (?:an?|that) (?:non-\[\[Elite\]\] )?enemy(?: at your location| engaged with you)?$'), lambda found: ['회피 자동 1']),
+    (re.compile(r'^[Yy]ou get \+(\d+) skill value for this (?:skill )?test$'), lambda found: ['필요 내 판정', '판정 보정 +' + found.group(1)]),
+    (re.compile(r'^[Yy]ou get \+(\d+) \[(willpower|intellect|combat|agility)\] for this (?:skill )?test$'),
+     lambda found: ['필요 판정 ' + SKILL_WORDS[found.group(2)], '판정 보정 +' + found.group(1)]),
+    (re.compile(r'^[Aa]dd (\d+) \[(bless|curse)\] tokens? to the chaos bag$'), lambda found: ['주머니 +' + found.group(2)] * int(found.group(1))),
+    (re.compile(r'^[Pp]lace (\d+) (?:\w+ )?(?:\(?from the token (?:bank|pool)\)? )?on %s(?:,? as (?:an? )?\w+)?$' % PLAYER_SELF), lambda found: ['토큰 +' + found.group(1)]),
+    (re.compile(r'^[Hh]eal (\d+) (damage|horror) from (?:THIS|it|her|him)$'), lambda found: ['이 카드 %s -%s' % (TAKE_WORDS[found.group(2)], found.group(1))]),
+    (re.compile(r'^[Cc]ancel that attack$'), lambda found: ['공격 취소']),
+    (re.compile(r"^[Cc]ancel that (?:treachery|card)'s revelation effect(?: and discard it)?$"), lambda found: ['폭로 취소']),
+    (re.compile(r'^[Rr]eturn %s to your hand$' % PLAYER_SELF), lambda found: ['이 카드 손에 되돌리기']),
+    (re.compile(r'^[Yy]ou get \+(\d+) \[\w+\] or \+\1 \[\w+\] for this (?:skill )?test$'), lambda found: ['필요 내 판정', '판정 보정 +' + found.group(1)]),
+    (re.compile(r'^[Yy]ou get \+(\d+) \[(willpower|intellect|combat|agility)\] until the end of the phase$'),
+     lambda found: ['단계 끝까지 %s +%s' % (SKILL_WORDS[found.group(2)], found.group(1))]),
+    (re.compile(r'^[Dd]iscard the top (\d+ )?cards? of your deck$'), lambda found: ['덱 버리기 ' + (found.group(1) or '1').strip()]),
+    (re.compile(r'^[Mm]ove (\d+) \w+ from %s to your resource pool(?:,? as (?:a )?resources?)?$' % PLAYER_SELF),
+     lambda found: use_need(found.group(1)) + ['자원 +' + found.group(1)]),
+    (re.compile(r'^[Rr]eady %s$' % PLAYER_SELF), lambda found: ['준비']),
+    (re.compile(r'^[Tt]ake (\d+) (damage|horror)$'), lambda found: [TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),
+    (re.compile(r'^(?:[Yy]ou may )?[Tt]ake an additional action(?: this turn| during your turn)?$'), lambda found: ['행동 +1']),
+    (re.compile(r'^[Ss]earch the top (\d+) cards of your deck for .+? and (?:draw it|add it to your hand)$'), lambda found: ['덱 검색 ' + found.group(1)]),
+    (re.compile(r'^[Ss]earch your deck for .+? and (?:draw it|add it to your hand)$'), lambda found: ['덱 검색 모두']),
+    (re.compile(r'^[Ss]huffle your deck$'), lambda found: []),
+    (re.compile(r'^[Dd]iscard %s$' % PLAYER_SELF), lambda found: ['이 카드 버리기']),
+    (re.compile(r'^[Dd]raw the top card of the encounter deck$'), lambda found: ['조우 카드 뽑기 1']),
+)
+PLAYER_LIMIT = re.compile(r' ?\((?:Group limit|Limit|Max) once per (round|turn|game|phase|test|skill test)\.?\)\.?$')
+PLAYER_LIMIT_WORDS = {'round': ' (라운드 1회)', 'turn': ' (라운드 1회)', 'game': ' (게임 1회)'}
+PLAYER_KIND_NOTES = {'fast': '신속', 'free': '신속', 'reaction': '반응'}
+PLAYER_SPLIT = re.compile(r',? and (?=(?:take|place|draw|discard|gain|deal|move|heal|ready|add|discover)\b)')
+PLAYER_COST_SPLIT = re.compile(r', and |, | and (?=(?:take|spend|exhaust|discard|choose|deal|add|place)\b)')
+PLAYER_HEAD = '단추 능력 — '
+
+
+def player_cost(head):
+    """「때, 대가, 대가」 → (치를 일, 끝에 할 일(이 카드 버리기), 이름 조각들, 남은 글(때 · 못 읽은 대가))."""
+    pieces = [piece.strip() for piece in PLAYER_COST_SPLIT.split(head) if piece.strip()]
+    pay, last, notes = [], [], []
+    while pieces:
+        made = next((build(hit) for pattern, build in PLAYER_COSTS for hit in [pattern.match(pieces[-1])] if hit), None)
+        if not made:
+            break
+        pieces.pop()
+        (last if made[2] else pay)[:0] = made[0]
+        notes[:0] = [made[1]] if made[1] else []
+    return pay, last, notes, ', '.join(pieces)
+
+
+def player_does(sentence):
+    out = []
+    for part in PLAYER_SPLIT.split(sentence.strip().rstrip('.')):
+        part = part.strip().rstrip('.')
+        made = next((build(hit) for pattern, build in PLAYER_DOES for hit in [pattern.match(part)] if hit), None)
+        if made is None:
+            return None
+        out += made
+    return out
+
+
+def player_test(test, rest):
+    """「Test [x] (n). If you succeed, …. If you fail, ….」 → (판정 일 + 성공하면 · 실패하면 일, 못 읽은 글이 있나)."""
+    steps, loose = ['판정 %s %s' % (SKILL_WORDS[test.group(1)], test.group(2))], False
+    for sentence in sentences(PARENS.sub('', rest)):
+        found = re.match(r'^If you (succeed|fail), (.+)$', sentence)
+        made = found and player_does(found.group(2))
+        if not made or any(step.startswith('필요 ') for step in made):
+            loose = True
+            continue
+        steps.append(('성공하면 ' if found.group(1) == 'succeed' else '실패하면 ') + ' 그리고 '.join(made))
+    return steps, loose
+
+
+def read_elsewhere(card, line):
+    """다른 읽기가 이 능력 줄을 이미 단추 · 행동 줄로 만드나."""
+    if ACT_LINE.match(line) or re.search(r': <b>(?:Fight|Investigate|Evade|Parley|Explore|Resign|Engage)\b', line):
+        return True
+    return bool(talent_lines(card, line) or reaction_lines(card, line) or search_lines(card, line) or target_lines(card, line)[0] or asset_extra_lines(card, line)
+                or vehicle_lines(card, line) or investigator_lines(card, line))
+
+
+def player_button_lines(card, text):
+    if card.get('type_code') != 'asset' or any(line.startswith(('단추 ', '행동 ')) for line in manual_card_lines(card['code'])):
+        return []
+    out = []
+    for line in own_name(card, text).split('\n'):
+        raw, line = line.strip(), re.sub(r'</?[bi]>', '', line.strip())
+        found = PLAYER_ABILITY.match(line)
+        if not found or read_elsewhere(card, raw.replace('THIS', card.get('name_en') or 'THIS')):
+            continue
+        kind, more, head, body = found.groups()
+        if kind == 'action' and card.get('encounter_code'):
+            continue
+        actions = (1 if kind == 'action' else 0) + more.count('[action]')
+        limit = PLAYER_LIMIT.search(body)
+        body = body[:limit.start()] if limit else body
+        pay, last, notes, rest = player_cost(head)
+        when = reaction_when(rest) if kind == 'reaction' else []
+        steps, tell = [], bool(re.search(r'\binstead\b', body))
+        test = PLAYER_TEST.match(body)
+        if test:
+            made, loose_test = player_test(test, body[test.end():])
+            steps, tell = made, tell or loose_test
+        for sentence in [] if test else sentences(PARENS.sub('', body)):
+            made = player_does(sentence)
+            if made is None:
+                tell = True
+                break
+            steps += made
+        if not [step for step in steps if not step.startswith('필요 ')]:
+            continue
+        loose = rest and not when
+        tags = notes + ([PLAYER_KIND_NOTES[kind]] if kind in PLAYER_KIND_NOTES else []) + (['행동 %d' % actions] if actions else [])
+        tags += ['때 · 조건은 카드 글'] if loose else []
+        tags += [{'phase': '단계 1회', 'test': '판정 1회', 'skill test': '판정 1회'}[limit.group(1)]] if limit and limit.group(1) not in PLAYER_LIMIT_WORDS else []
+        after = ['알림 「%s」의 나머지 글은 카드대로 해 주세요' % (card.get('name') or '')] if tell else []
+        named = [step for step in steps if not step.startswith(('필요 ', '토큰 -'))]
+        label = parley_label(named or [step for step in steps if not step.startswith('필요 ')])
+        once = PLAYER_LIMIT_WORDS.get(limit.group(1), '') if limit else ''
+        does = when + pay + (['행동 -%d' % actions] if actions else []) + steps + after + last
+        out.append('%s%s (%s)%s: %s' % (PLAYER_HEAD, label, ' · '.join(tags), once, '; '.join(does)))
+    names = [line.split(': ', 1)[0] for line in out]
+    return [line if names.count(name) == 1 else line.replace(name, name + ' ' + '①②③④⑤'[names[:index].count(name)], 1) for index, (line, name) in enumerate(zip(out, names))]
+
+
 # 12-17 07:59: 먹잇감(105장) — 같은 장소에 조사자가 여럿일 때 교전할 사람. 수로 견주는 꼴만(가장 높은/낮은 능력 · 많은/적은 단서 · 손 · 남은 체력/정신력 · 피해 · 공포).
 PREY_SKILL = re.compile(r'^(?:<b>)?Prey(?:</b>)? - (Highest|Lowest) \[(willpower|intellect|combat|agility)\]\.$')
 PREY_COUNT = re.compile(r'^(?:<b>)?Prey(?:</b>)? - (Most|Fewest|Least|Lowest) (clues|cards in hand|remaining health|remaining sanity|damage|horror)\.$')
@@ -2457,6 +2627,7 @@ def lines_from_text(card):
     out += place_button_lines(card, text)
     out += parley_lines(card, text, out)
     out += prey_lines(card, text)
+    out += player_button_lines(card, text)
     out += place_forced_lines(card, text)
     out += [line for line in reveal_put_lines(card, text) if line not in out]
     out += thread_forced_lines(card, text)
@@ -3295,9 +3466,10 @@ def merge_text_lines(out):
         made = [line for line in made if not line.startswith(ELDER_HEADS)]
         if card['code'] in manual_reveals():
             made = [line for line in made if not line.startswith(REVEAL_HEADS)]
+        before = list(kept)
         for heads in TEXT_KINDS:
-            mine = [line for line in made if line.startswith(heads)]
-            if mine and not any(line.startswith(heads) for line in kept):
+            mine = [line for line in made if line.startswith(heads) and line not in kept]
+            if mine and not any(line.startswith(heads) for line in before):
                 kept += mine
                 added += len(mine)
         if not kept:

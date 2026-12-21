@@ -2830,6 +2830,18 @@ MKH.tablestate = (function () {
 
   /* 이 카드 버리기: 주요사건 옆의 카드(item.side)면 조우 버린 더미로, 장소에 부착된 카드(item.place)면 그 장소에서 떼어,
      플레이 · 위협 영역의 카드면 그 영역에서 버린 더미로. */
+  /* 12-21 「Return X to your hand」(돋보기): 플레이 영역의 이 카드를 주인 손으로. 봉인한 토큰은 주머니로. */
+  function effectSelfBackToHand(table, seat, item) {
+    if (!seat || !seat.play.concat(seat.threat || []).includes(item)) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」은(는) 플레이 영역에 없어 손으로 되돌리지 못했어요.');
+      return;
+    }
+    removeFromZones(seat, item);
+    table.bag.push(...(item.sealed || []));
+    seat.hand.push(item.code);
+    moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 손으로 되돌렸어요.', item.code, { seat });
+  }
+
   function effectDiscardSelf(table, seat, item) {
     /* 12-19 교섭 단추: 판의 적이면 조우 버린 더미로, 판정 뒤(성공하면 …)에 받은 카드 자리 사본이면 진짜 카드를 찾아서(078_parley selfSpot). */
     const spot = item.uid && !item.side ? selfSpot(table, item) : null;
@@ -4085,6 +4097,7 @@ MKH.tablestate = (function () {
     attachEnemyCode: effectAttachEnemyCode,
     attachPlayedHere: effectAttachPlayedHere,
     discardSelf: effectDiscardSelf,
+    selfBackToHand: effectSelfBackToHand,
     drawEncounter: effectDrawEncounter,
     bondedFetch: effectBondedFetch,
     cancelAttack: effectCancelAttack,
@@ -4163,6 +4176,7 @@ MKH.tablestate = (function () {
     selfExhaust: effectSelfExhaust,
     selfHit: effectSelfHit,
     selfToken: effectSelfToken,
+    selfHurt: effectSelfHurt,
     selfClueTake: effectSelfClueTake,
     selfClueGive: effectSelfClueGive,
     selfIf: effectSelfIf,
@@ -7951,6 +7965,21 @@ MKH.tablestate = (function () {
       table,
       whoOf(seat) + '「' + nameOf(item.code) + '」의 ' + SELF_TOKEN_WORDS[effect.kind] + ' ' + before + ' → ' + spot.card[effect.kind] + '.',
     );
+  }
+
+  /* 12-21 「Exhaust X and deal 1 damage to it」 · 「Heal 1 horror from X」: 이 자산이 받은 피해 · 공포를 올리고 내린다(피해 나누기와 같은 칸 — 한도에 닿으면 버리라고 알린다). */
+  function effectSelfHurt(table, seat, item, effect) {
+    const spot = selfSpot(table, item);
+    if (!spot) {
+      lostSelf(table, item);
+      return;
+    }
+    const before = spot.card[effect.take] || 0;
+    spot.card[effect.take] = Math.max(0, before + effect.by);
+    log(table, whoOf(seat) + '「' + nameOf(item.code) + '」의 ' + TAKE_WORDS[effect.take] + ' ' + before + ' → ' + spot.card[effect.take] + '.');
+    if (effect.by > 0 && soakFull(spot.card)) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」의 ' + TAKE_WORDS[effect.take] + '이(가) 한도에 닿았어요. 쓰러졌으니 버려 주세요.');
+    }
   }
 
   /* 이 카드 위의 단서를 내 단서로(「Take control of 1 of the clues on …」). */

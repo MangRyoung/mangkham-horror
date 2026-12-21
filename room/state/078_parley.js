@@ -171,6 +171,21 @@
     );
   }
 
+  /* 12-21 「Exhaust X and deal 1 damage to it」 · 「Heal 1 horror from X」: 이 자산이 받은 피해 · 공포를 올리고 내린다(피해 나누기와 같은 칸 — 한도에 닿으면 버리라고 알린다). */
+  function effectSelfHurt(table, seat, item, effect) {
+    const spot = selfSpot(table, item);
+    if (!spot) {
+      lostSelf(table, item);
+      return;
+    }
+    const before = spot.card[effect.take] || 0;
+    spot.card[effect.take] = Math.max(0, before + effect.by);
+    log(table, whoOf(seat) + '「' + nameOf(item.code) + '」의 ' + TAKE_WORDS[effect.take] + ' ' + before + ' → ' + spot.card[effect.take] + '.');
+    if (effect.by > 0 && soakFull(spot.card)) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」의 ' + TAKE_WORDS[effect.take] + '이(가) 한도에 닿았어요. 쓰러졌으니 버려 주세요.');
+    }
+  }
+
   /* 이 카드 위의 단서를 내 단서로(「Take control of 1 of the clues on …」). */
   function effectSelfClueTake(table, seat, item, effect) {
     const spot = selfSpot(table, item);

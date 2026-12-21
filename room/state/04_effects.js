@@ -484,6 +484,18 @@
 
   /* 이 카드 버리기: 주요사건 옆의 카드(item.side)면 조우 버린 더미로, 장소에 부착된 카드(item.place)면 그 장소에서 떼어,
      플레이 · 위협 영역의 카드면 그 영역에서 버린 더미로. */
+  /* 12-21 「Return X to your hand」(돋보기): 플레이 영역의 이 카드를 주인 손으로. 봉인한 토큰은 주머니로. */
+  function effectSelfBackToHand(table, seat, item) {
+    if (!seat || !seat.play.concat(seat.threat || []).includes(item)) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」은(는) 플레이 영역에 없어 손으로 되돌리지 못했어요.');
+      return;
+    }
+    removeFromZones(seat, item);
+    table.bag.push(...(item.sealed || []));
+    seat.hand.push(item.code);
+    moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 손으로 되돌렸어요.', item.code, { seat });
+  }
+
   function effectDiscardSelf(table, seat, item) {
     /* 12-19 교섭 단추: 판의 적이면 조우 버린 더미로, 판정 뒤(성공하면 …)에 받은 카드 자리 사본이면 진짜 카드를 찾아서(078_parley selfSpot). */
     const spot = item.uid && !item.side ? selfSpot(table, item) : null;
@@ -1739,6 +1751,7 @@
     attachEnemyCode: effectAttachEnemyCode,
     attachPlayedHere: effectAttachPlayedHere,
     discardSelf: effectDiscardSelf,
+    selfBackToHand: effectSelfBackToHand,
     drawEncounter: effectDrawEncounter,
     bondedFetch: effectBondedFetch,
     cancelAttack: effectCancelAttack,
@@ -1817,6 +1830,7 @@
     selfExhaust: effectSelfExhaust,
     selfHit: effectSelfHit,
     selfToken: effectSelfToken,
+    selfHurt: effectSelfHurt,
     selfClueTake: effectSelfClueTake,
     selfClueGive: effectSelfClueGive,
     selfIf: effectSelfIf,
