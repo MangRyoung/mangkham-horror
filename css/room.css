@@ -5611,3 +5611,56 @@ img.gi {
     margin-left: auto;
   }
 }
+/* 12-21 16:56 망령 「영구를 오른쪽 위로 올려도 될 거 같은데」: 보드 탭이 넉넉하면(460px 넘게) 머리를 두 기둥 격자로 — 왼쪽에 이름 · 능력치 · 자원 단서 · 행동 구슬 · 표시 줄,
+   오른쪽에 머리 단추 · 피해 공포, 그 밑 세 줄 높이에 영구 카드(자원 줄 옆 빈자리). 좁으면 위의 짝지은 줄 그대로. */
+@container (min-width: 461px) {
+  .mat-side .rmat .mathead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'who btns'
+      'skills vitals'
+      'pools perm'
+      'acts perm'
+      'marks perm';
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .mat-side .rmat .matmain {
+    display: contents;
+  }
+  .mat-side .rmat .whois {
+    grid-area: who;
+  }
+  .mat-side .rmat .headbtns {
+    grid-area: btns;
+  }
+  .mat-side .rmat .skills {
+    grid-area: skills;
+  }
+  .mat-side .rmat .vitals {
+    grid-area: vitals;
+  }
+  .mat-side .rmat .pools {
+    grid-area: pools;
+  }
+  .mat-side .rmat .actions {
+    grid-area: acts;
+    justify-content: flex-start;
+  }
+  .mat-side .rmat .marks {
+    grid-area: marks;
+  }
+  .mat-side .rmat .permrow {
+    grid-area: perm;
+    align-self: stretch;
+    align-content: flex-start;
+    max-width: 280px;
+    padding: 0 0 0 10px;
+    border-top: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .mat-side .rmat .permrow > small {
+    flex: 0 0 100%;
+  }
+}
