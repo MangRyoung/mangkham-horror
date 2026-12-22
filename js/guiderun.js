@@ -195,6 +195,11 @@ MKH.guiderun = (function () {
     });
   }
 
+  /* 고를 수의 아래 · 위(수 그대로, 또는 { 늘 같은 수 · 기록지의 수 } 꼴 — 진실의 망령 · 기록물의 도시 …). 없으면 rest. */
+  function boundOf(walk, bound, rest) {
+    return bound && typeof bound === 'object' ? MKH.guidecond.countOf(walk, bound) : bound === undefined ? rest : bound;
+  }
+
   function counter(walk, one, ask, input) {
     if (ask.victory) {
       act(walk, ask.effects, Object.assign({}, input, { n: walk.ctx.victory || 0, victory: true }));
@@ -202,8 +207,9 @@ MKH.guiderun = (function () {
     }
     const key = walk.keyFor('count');
     const given = walk.answers[key];
-    const n = given === undefined ? ask.min || 0 : given;
-    walk.push({ kind: 'count', key, title: ask.text, n, min: ask.delta ? -99 : ask.min || 0, max: ask.max });
+    const least = boundOf(walk, ask.min, 0);
+    const n = given === undefined ? least : given;
+    walk.push({ kind: 'count', key, title: ask.text, n, min: ask.delta ? -99 : least, max: boundOf(walk, ask.max) });
     act(walk, ask.effects, Object.assign({}, input, { n }));
   }
 
