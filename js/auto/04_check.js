@@ -746,9 +746,27 @@
   }
 
   /* 카드(또는 시나리오 참조 카드)의 구문 줄: 기본 DB 의 것 + 커스텀 문서의 auto 칸. */
+  /* 12-23 헴록 베일 점검: 줄에 적힌 카드 번호 · 찾는 번호를 카드 자료의 번호로(js/data.js trueCode — 「10706」 ↔ 「10706a」). 조우 자료를 받기 전에 읽은 줄은 적어 두지 않는다. */
+  const LINE_CODES = /(?<![\dA-Za-z])\d{5}a?(?![\da-z])/g;
+  const trueLines = new Map();
+
+  function trueLine(line) {
+    if (trueLines.has(line)) {
+      return trueLines.get(line);
+    }
+    const codes = line.match(LINE_CODES) || [];
+    const made = codes.length ? line.replace(LINE_CODES, (code) => MKH.data.trueCode(code)) : line;
+    if (codes.every((code) => MKH.data.card(code))) {
+      trueLines.set(line, made);
+    }
+    return made;
+  }
+
+  const officialLines = (bucket, code) => (db[bucket][code] || db[bucket][MKH.data.trueCode(code)] || []).map(trueLine);
+
   function linesOf(bucket, code) {
     const custom = (MKH.data.card(code) || {}).auto || [];
-    return (db[bucket][code] || []).concat(custom.map(renamed));
+    return officialLines(bucket, code).concat(custom.map(renamed));
   }
 
   /* 12-22 점검: 같은 줄을 부를 때마다 표 전체와 다시 견줘 판정 하나에 0.1초 가까이 걸렸다 — 한 번 읽은 줄은 적어 두고, 쓰는 쪽이 고쳐도 되게 사본을 준다. */

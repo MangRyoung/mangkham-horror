@@ -80,7 +80,24 @@
   /* 카드 놓기의 자리: 장소 번호, 또는 「칸:행,열」(준비 때의 칸 — 무작위로 놓인 장소를 자리로 가리킬 때). */
   const CELL_MARK = '칸:';
 
+  /* 12-23 헴록 저택 「침실 가운데 가장 낮은 층」: 「아래:번호|번호」 — 적힌 장소 가운데 맨 아래 줄에 있는 곳. 그 줄에 둘이면 고르는 일이라 손으로. */
+  const LOWEST_MARK = '아래:';
+
+  function lowestPlaces(table, codes) {
+    const wanted = codes.map((code) => code.replace(LOWEST_MARK, ''));
+    const found = table.places.filter((place) => wanted.includes(place.code));
+    const row = Math.max(...found.map((place) => place.row));
+    const lowest = found.filter((place) => place.row === row);
+    if (lowest.length > 1) {
+      log(table, '맨 아래층의 「' + nameOf(lowest[0].code) + '」이(가) 둘이에요 — 놓을 카드는 따로 둔 카드에서 골라 놓아 주세요.');
+    }
+    return lowest.length === 1 ? lowest : [];
+  }
+
   function spreadPlaces(table, codes) {
+    if (codes.some((code) => code.startsWith(LOWEST_MARK))) {
+      return lowestPlaces(table, codes);
+    }
     const cells = codes
       .filter((code) => code.startsWith(CELL_MARK))
       .map((code) => cellOf(table, ...code.slice(CELL_MARK.length).split(',').map(Number)).join(','));
@@ -89,7 +106,8 @@
 
   /* 12-09 「회합」 2인 시험: 리타 챈들러(이야기 자산)가 적으로 놓였다 — 적이 아닌 카드는 그 장소에 부착한다(장소 창에서 조사자가 가져갈 수 있다). */
   function stepSpread(table, step) {
-    const cards = shuffle(step.cards.slice());
+    const dropped = (table.told || {}).dropped || [];
+    const cards = shuffle(step.cards.filter((code) => !dropped.includes(code)));
     spreadPlaces(table, step.codes).forEach((place) => {
       const code = cards.shift();
       if (!code) {

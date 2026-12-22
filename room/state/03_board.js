@@ -21,7 +21,8 @@
      12-09: 알림 글로 「자원을 얹어 주세요」 하던 것을 수치로. 적힌 수만큼(「인원」이면 조사자 수만큼) 얹는다. */
   function stepMark(table, step) {
     const cells = (step.cells || []).map(([row, col]) => cellOf(table, row, col).join(','));
-    const hit = (place) => (step.cells ? cells.includes(place.row + ',' + place.col) : step.codes.includes(place.code));
+    const hit = (place) =>
+      step.cells ? cells.includes(place.row + ',' + place.col) : step.codes.includes('모두') || step.codes.includes(place.code);
     const count = step.perInvestigator ? table.order.length : step.count;
     table.places.filter(hit).forEach((place) => (place.marks = (place.marks || 0) + count));
   }
@@ -587,7 +588,7 @@
   }
 
   /* 탁자를 편다. scene = MKH.data.sceneOf(참조 카드) — 조우 덱 구성 · 주요사건 · 주요목적 · 처음 놓이는 장소 · 따로 둔 카드. */
-  function setup({ id, name, reference, scene, steps, buttons, sheets, run, difficulty, manualBag, returned }) {
+  function setup({ id, name, reference, scene, steps, buttons, sheets, run, difficulty, manualBag, returned, carry }) {
     const table = {
       name,
       scen: id,
@@ -614,6 +615,9 @@
     };
     table.places = startPlaces(table, scene);
     sheets.forEach((sheet) => addSeat(table, sheet));
+    if (carry) {
+      takePrelude(table, carry);
+    }
     table.noted = MKH.campaign.bookHere(run, reference.code);
     table.told = MKH.campaign.toldHere(run, reference.code);
     bindKeys(table);

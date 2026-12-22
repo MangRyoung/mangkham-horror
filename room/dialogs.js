@@ -23,6 +23,8 @@ MKH.roomdialogs = (function () {
     here: '',
     manualBag: false,
     sheets: null,
+    /* 서막에서 이어받기: off = 새로 시작, keep = { 조사자 id: 유지할 자산 uid }. */
+    carry: { how: 'on', keep: {} },
   };
   /* 12-09 망령 「돌아온 시리즈로 하고 싶으면 돌아온으로 할 수 있게」: 「돌아온」 상자 자료가 있는 시나리오에서만 고르는 칸이 보인다. */
   const EDITIONS = [
@@ -432,15 +434,19 @@ MKH.roomdialogs = (function () {
     });
   }
 
+  /* 「기록 수 <키>: 칸 · 글 · 표시 …」 가 세는 곳. */
+  const RECORD_COUNTS = {
+    칸: (run, section) => MKH.logbook.countOf(run, MKH.campaign.campaignHere(run, setupPick.ref), section),
+    글: (run, pattern, logged) => MKH.logbook.countInLines(logged, pattern),
+    표시: (run, mark) => Number(MKH.campaign.toldHere(run, setupPick.ref).marks[mark]) || 0,
+  };
+
   function recordedCount(run, logged, ask) {
     const line = MKH.auto.records(setupPick.ref, 'recordCount').find((record) => record.key === ask.key);
     if (!line || !run) {
       return '';
     }
-    const count =
-      line.from === '칸'
-        ? MKH.logbook.countOf(run, MKH.campaign.campaignHere(run, setupPick.ref), line.what)
-        : MKH.logbook.countInLines(logged, line.what);
+    const count = RECORD_COUNTS[line.from](run, line.what, logged);
     if (count === null) {
       return '';
     }
@@ -450,6 +456,13 @@ MKH.roomdialogs = (function () {
   function finishedAnswer(run, ask) {
     const line = MKH.auto.records(setupPick.ref, 'recordDone').find((record) => record.key === ask.key);
     return line && MKH.campaign.wasDone(run, line.ref) ? line.answer : '';
+  }
+
+  /* 「기록 표시 …」: 진행이 세는 안쪽 수(헴록 베일의 날짜 — 아직 없으면 첫째)의 차례에 있는 답. */
+  function markedAnswer(run, ask) {
+    const line = run && MKH.auto.records(setupPick.ref, 'recordMark').find((record) => record.key === ask.key);
+    const answer = line && line.answers[(Number(MKH.campaign.toldHere(run, setupPick.ref).marks[line.mark]) || 1) - 1];
+    return ask.answers.includes(answer) ? answer : '';
   }
 
   /* 「질문 부: …」 — 끝낸 부 다음 것. */
@@ -463,7 +476,7 @@ MKH.roomdialogs = (function () {
     const tied = MKH.auto.records(setupPick.ref).find((record) => record.key === ask.key && ask.answers.includes(record.answer) && has(record.text));
     const found = LOG_ASK.exec(ask.text);
     const written = tied ? tied.answer : found && ask.answers.includes(YES) && has(found[1]) ? YES : '';
-    return written || recordedCount(run, logged, ask) || finishedAnswer(run, ask) || nextPart(run, ask);
+    return written || recordedCount(run, logged, ask) || markedAnswer(run, ask) || finishedAnswer(run, ask) || nextPart(run, ask);
   }
 
   /* 펴기에 넘길 답: 누른 답 → 진행 기록에서 읽은 답 → (없으면 구문 쪽에서 첫 답). */
@@ -577,12 +590,70 @@ MKH.roomdialogs = (function () {
     return `<small>캠페인 진행 (기록 · 혼돈 주머니)</small>${chips}${ask}${words[how] && setupPick.ref ? `<p class="hint">${escape(words[how])}</p>` : ''}`;
   }
 
+  /* ── 서막에서 이어받기(room/state 0769_carry.js) ── 이 탁자가 서막이고 고른 시나리오가 그날 낮이면. */
+  function carryFrom() {
+    const table = MKH.host.table();
+    const fits = rules().givesPrelude(table) && rules().takesPrelude(setupPick.ref, setupAnswers());
+    return fits ? table : null;
+  }
+
+  /* 펴기에 넘길 것(이어받지 않으면 null). */
+  function setupCarry() {
+    const from = setupPick.carry.how === 'off' ? null : carryFrom();
+    return from ? { from, keep: Object.fromEntries(from.order.map((id) => [id, keptAsset(from.seats[id])])) } : null;
+  }
+
+  /* 고른 자산. 하나뿐이면 그것. */
+  function keptAsset(seat) {
+    const assets = rules().carryAssets(seat);
+    const chosen = setupPick.carry.keep[seat.id];
+    return chosen !== undefined ? chosen : assets.length === 1 ? assets[0].uid : '';
+  }
+
+  function carrySeatHtml(seat) {
+    const keep = keptAsset(seat);
+    const tiles = rules()
+      .carryAssets(seat)
+      .map(
+        (item) =>
+          `<button class="carrytile${item.uid === keep ? ' on' : ''}" data-do="setupKeep" data-id="${escape(seat.id)}" data-uid="${escape(item.uid)}" aria-pressed="${item.uid === keep}">${MKH.locmap.sprite(item.code)}<small>${escape(cardOf(item.code).name)}</small></button>`,
+      );
+    return (
+      `<div class="carryrow"><p><b>${escape(seat.name)}</b><span class="hint">손 ${seat.hand.length}장 · 자원 ${seat.resources} · 단서 ${seat.clues}</span></p>` +
+      `<div class="carrytiles">${tiles.join('') || '<span class="hint">유지할 자산이 없어요.</span>'}</div></div>`
+    );
+  }
+
+  function carryHtml() {
+    const from = carryFrom();
+    if (!from) {
+      return '';
+    }
+    const { how } = setupPick.carry;
+    const seats = from.order.filter((id) => !setupPick.sheets || setupPick.sheets.includes(id)).map((id) => from.seats[id]);
+    return (
+      `<section class="carry"><small>서막에서 이어받기</small>${MKH.ui.chips(
+        'setup-carry',
+        [
+          ['on', '이어받기'],
+          ['off', '새로 시작하기'],
+        ],
+        how,
+      )}` +
+      (how === 'off'
+        ? ''
+        : `<p class="hint">손 카드 · 자원 · 단서는 그대로 들고 가요. 조사자마다 유지할 자산을 하나씩 골라 주세요.</p>${seats.map(carrySeatHtml).join('')}`) +
+      '</section>'
+    );
+  }
+
   function setupHtml() {
     const body =
       `<input id="setupQuery" placeholder="시나리오 이름으로 찾기" value="${escape(setupPick.query)}" aria-label="시나리오 찾기">` +
       `<div class="scenlist">${scenarioListHtml()}</div>` +
       (MKH.roomscene.hasReturn(setupPick.ref) ? '<small>판</small>' + MKH.ui.chips('setup-edition', EDITIONS, setupPick.edition) : '') +
       questionsHtml() +
+      carryHtml() +
       '<small>난이도</small>' +
       MKH.ui.chips('setup-difficulty', rules().DIFFICULTIES, setupPick.difficulty) +
       setupRunHtml() +
@@ -673,33 +744,50 @@ MKH.roomdialogs = (function () {
     return !told && !interludeButtons() && MKH.campaign.campaignHere(run) === MKH.atlas.CAMP;
   }
 
+  /* 결말 · 막간이 정해 준 다음 것(room/story.js nextOf)을 여는 단추: 막간이면 판 위 막간, 여러 부 가운데 하나면 그 부로 편다. */
+  function sceneButton(next) {
+    return next.interlude
+      ? `<button data-do="interludeOpen" data-id="${escape(next.id)}">막간 「${escape(next.name)}」 진행</button>`
+      : `<button data-do="finishNext" data-id="${escape(next.ref)}" data-part="${next.part}">다음 시나리오 「${escape(next.part < 0 ? cardOf(next.ref).name : next.name)}」 펴기</button>`;
+  }
+
+  /* 결말들이 「건너뛰고 다음으로」라고 한 막간 · 시나리오(진행 기록의 entry.skip — 장면 id). */
+  const skippedIn = (run) => Object.values((run && run.log) || {}).flatMap((entry) => entry.skip || []);
+
+  /* 같은 묶음의 다음 시나리오 — 건너뛰게 된 것은 넘어간다. */
+  function laterScene(id, run) {
+    const next = MKH.roomscene.nextOf(id);
+    const skipped = skippedIn(run).map((scene) => (MKH.tablestory.nextOf(finishPick.data, scene) || {}).ref);
+    return next && skipped.includes(next.id) ? laterScene(next.id, run) : next;
+  }
+
+  /* 결말이 다음을 정해 주지 않은 때: 남은 부 → 같은 묶음의 다음. */
+  function laterButton(table, run) {
+    const more = MKH.tablestory.morePart(finishPick.data, table, run);
+    const next = more ? { id: table.scen, name: finishPick.data.scenes[more].name } : laterScene(table.scen, run);
+    return next
+      ? `<button data-do="finishNext" data-id="${escape(next.id)}">다음 시나리오 「${escape(next.name)}」 펴기</button>`
+      : '<span class="hint">이 묶음의 마지막 시나리오예요.</span>';
+  }
+
   function finishDoneHtml(table) {
     const run = MKH.store.get('campaigns', finishPick.run) || { name: '' };
-    const told = MKH.tablestory.nextRef(finishPick.data, finishPick.lines);
-    const more = MKH.tablestory.morePart(finishPick.data, table, run);
-    const next = told
-      ? { id: told, name: cardOf(told).name }
-      : more
-        ? { id: table.scen, name: finishPick.data.scenes[more].name }
-        : MKH.roomscene.nextOf(table.scen);
-    const nextButton = atlasNext(told, run)
-      ? ATLAS_BUTTON
-      : next
-        ? `<button data-do="finishNext" data-id="${escape(next.id)}">다음 시나리오 「${escape(next.name)}」 펴기</button>`
-        : '<span class="hint">이 묶음의 마지막 시나리오예요.</span>';
+    const told = MKH.tablestory.nextOf(finishPick.data, MKH.tablestory.nextScene(finishPick.lines));
+    const nextButton = atlasNext(told, run) ? ATLAS_BUTTON : told ? sceneButton(told) : laterButton(table, run);
     return frame(
       '시나리오 끝내기',
       `<p>${MKH.text.josa('「' + escape(table.name) + '」을(를)')} 진행 「${escape(run.name)}」에 적었어요.</p>` +
         '<p class="hint">세션 노트의 조사자 시트마다 「정산 넣기」가 떠요 — 누르면 경험치 · 외상이 시트에 들어가요. 그다음 덱을 고치고 여기서 다음 시나리오를 펴면, 펼 때 시트를 다시 받아 고친 덱 · 외상으로 앉아요.</p>' +
-        `<div class="bar"><button class="ghost" data-do="setupOpen">다른 시나리오 고르기</button><span class="sp"></span>${interludeButtons()}${nextButton}</div>`,
+        `<div class="bar"><button class="ghost" data-do="setupOpen">다른 시나리오 고르기</button><span class="sp"></span>${told ? '' : interludeButtons()}${nextButton}</div>`,
     );
   }
 
   /* 이 시나리오 바로 뒤의 막간 가운데 이 진행에서 아직 안 한 것마다 「막간 진행」 단추. */
   function interludeButtons() {
-    const log = (MKH.store.get('campaigns', finishPick.run) || {}).log || {};
+    const run = MKH.store.get('campaigns', finishPick.run) || {};
+    const done = (id) => (run.log || {})[MKH.tablestory.interludeKey(id)] || skippedIn(run).includes(id);
     return finishPick.interludes
-      .filter((item) => !log[MKH.tablestory.interludeKey(item.id)])
+      .filter((item) => !done(item.id))
       .map((item) => `<button data-do="interludeOpen" data-id="${escape(item.id)}">막간 「${escape(item.name)}」 진행</button>`)
       .join('');
   }
@@ -874,13 +962,15 @@ MKH.roomdialogs = (function () {
   }
 
   function interludeDoneHtml(table) {
-    const { name, run, before } = table.interlude;
+    const { name, run, before, next: told } = table.interlude;
     const next = MKH.data.card((before || [])[0]);
-    const nextButton = next
-      ? `<button data-do="finishNext" data-id="${escape(next.code)}">다음 시나리오 「${escape(next.name)}」 펴기</button>`
-      : table.interlude.folder === MKH.atlas.FOLDER
-        ? ATLAS_BUTTON
-        : '';
+    const nextButton = told
+      ? sceneButton(told)
+      : next
+        ? `<button data-do="finishNext" data-id="${escape(next.code)}">다음 시나리오 「${escape(next.name)}」 펴기</button>`
+        : table.interlude.folder === MKH.atlas.FOLDER
+          ? ATLAS_BUTTON
+          : '';
     return (
       interludeHead(name, '', [['interludeClose', '닫기']]) +
       `<p>진행 「${escape((MKH.store.get('campaigns', run) || { name: '' }).name)}」에 적었어요. 얻은 카드 · 경험치 · 외상은 세션 노트 조사자 시트의 「정산 넣기」로, 혼돈 주머니 변화는 다음 시나리오를 펼 때 들어가요.</p>` +
@@ -906,7 +996,12 @@ MKH.roomdialogs = (function () {
           )
         : '';
     const live = here === bookPick.run ? table : null;
-    const book = MKH.logbook.html(MKH.store.get('campaigns', bookPick.run), { scen: live ? live.scen : '', live, chip: view().tokenChip });
+    const book = MKH.logbook.html(MKH.store.get('campaigns', bookPick.run), {
+      scen: live ? live.scen : '',
+      live,
+      chip: view().tokenChip,
+      go: (scene) => ` data-do="valeGo" data-id="${escape(scene)}"`,
+    });
     return frame('캠페인 기록지', runChips + book);
   }
 
@@ -1060,5 +1155,6 @@ MKH.roomdialogs = (function () {
     interludeBoardHtml,
     interludeWaitHtml,
     setupAnswers,
+    setupCarry,
   };
 })();

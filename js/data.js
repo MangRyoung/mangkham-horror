@@ -305,8 +305,21 @@ MKH.data = (function () {
     return side ? [side, side] : null;
   }
 
+  /* 12-23 헴록 베일 점검: TTS 자료와 카드 자료의 번호가 끝 글자 a 로 엇갈린 카드(「10706」 ↔ 「10706a」 — 예순네 장)는 구문이 하나도 안 걸리고, 줄에 적힌 번호와도 안 맞았다.
+     탁자가 쓰는 번호는 늘 카드 자료의 것으로 맞춘다(시나리오 구성은 여기서, 구문 줄은 js/auto trueLine 에서). 둘 다 있는 번호는 그대로. */
+  const FRONT_CODE = /^\d{5}a?$/;
+
+  function trueCode(code) {
+    if (!FRONT_CODE.test(code) || state.byCode.has(code)) {
+      return code;
+    }
+    const twin = letterTwinOf(code);
+    return state.byCode.has(twin) ? twin : code;
+  }
+
   function sceneOf(referenceCode) {
-    return (state.sced && state.sced.scen[referenceCode]) || null;
+    const scene = state.sced && state.sced.scen[referenceCode];
+    return scene ? JSON.parse(JSON.stringify(scene).replace(/"(\d{5}a?)"/g, (_, code) => '"' + trueCode(code) + '"')) : null;
   }
 
   /* TTS(SCED) 자료는 양면 카드를 번호 하나(10593)로 적고 ArkhamDB 는 면마다(10593a · 10593b) 적는다 — 번호가 없으면 앞면(a)을 찾는다. */
@@ -549,6 +562,7 @@ MKH.data = (function () {
     isParallel,
     locationLinks,
     sceneOf,
+    trueCode,
     card,
     nameOf,
     tabooOf,

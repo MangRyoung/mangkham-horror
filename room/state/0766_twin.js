@@ -97,7 +97,7 @@
   /* 화면이 「누구에게 줄까요?」 창을 연다(table 04_flow offerGive). */
   function stepGiveAsk(table, step) {
     step.codes.filter((code) => !table.aside.includes(code) && pullFace(table, code)).forEach((code) => table.aside.push(code));
-    table.giveAsk = step.codes.filter((code) => table.aside.includes(code));
+    table.giveAsk = Array.from(new Set((table.giveAsk || []).concat(step.codes))).filter((code) => table.aside.includes(code));
   }
 
   /* 돌아온 마녀의 시간 · 돌아온 죄악의 응보: 「두 장을 모두 놓고 두 글이 다 작용한다」 — 한 장은 칸에, 다른 장은 옆 덱(table.acts)으로. */

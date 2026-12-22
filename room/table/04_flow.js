@@ -611,11 +611,13 @@
     /* 12-23 02:25: 「[조사자수=1|2]」 조건(나오미의 도움 — 단서 1 또는 2)도 앉는 수를 답으로. */
     const known = { 난이도: level, 조사자수: String(sheets.length) };
     const chosen = MKH.roomscene.pick(pick.ref, pick.edition, Object.assign(known, answers));
-    const made = rules().setup(Object.assign(chosen, { sheets, run, difficulty: pick.difficulty, manualBag: pick.manualBag }));
+    const made = rules().setup(
+      Object.assign(chosen, { sheets, run, difficulty: pick.difficulty, manualBag: pick.manualBag, carry: dialogs().setupCarry() }),
+    );
     made.opened = Date.now();
     made.run = run ? run.id : '';
     made.answers = answers;
-    Object.assign(pick, { run: '', how: '' });
+    Object.assign(pick, { run: '', how: '', carry: { how: 'on', keep: {} } });
     ui.openedHere = made.opened;
     host().write(table(), made);
     host().putSpeakers(sheets);
@@ -862,9 +864,9 @@
 
   /* 12-17 04:45 망령 「막간 진행은 다 같이 볼 수 있어야 해. 탁자 보드에 ui를 띄워 둬」: 막간을 열면 탁자에 적는다
      (table.interlude = { id, folder, name, run, answers, done, before }) — 모두의 판 위에 막간 칸(dialogs.js interludeBoardHtml), 답 · 진행 · 그만두기도 탁자에. */
-  async function openInterlude(id) {
+  async function openInterlude(id, campaign = '') {
     const { folder, interludes } = await story()
-      .placeOf(table().ref)
+      .placeOf(table().ref, campaign)
       .catch(() => ({ interludes: [] }));
     const item = interludes.find((one) => one.id === id);
     if (!item) {
@@ -947,9 +949,9 @@
     await writeStory(asked, asked.run, walkInterlude(table(), data));
     dialogs().close();
     if (pick.done) {
-      const next = story().nextRef(data, pick.lines);
+      const next = story().nextOf(data, story().nextScene(pick.lines));
       change((after) => {
-        after.interlude = Object.assign({}, after.interlude, { done: true }, next ? { before: [next] } : {});
+        after.interlude = Object.assign({}, after.interlude, { done: true }, next ? { next } : {});
       });
     }
   }
@@ -1060,15 +1062,31 @@
     const current = table();
     ui.opened = true;
     await MKH.store.load();
+    /* 여러 부로 하는 시나리오의 몇 번째 부인지는 「질문 부」의 그 차례 답. */
+    const parts = MKH.roomscene.questions(data.id, 'base').find((ask) => ask.key === '부');
+    const part = parts && parts.answers[Number(data.part)];
     Object.assign(dialogs().setupPick, {
       ref: data.id,
       query: '',
-      answers: {},
+      answers: part ? { 부: part } : {},
+      carry: { how: 'on', keep: {} },
       run: dialogs().finishPick.run,
       difficulty: current.difficulty,
       sheets: current.order.slice(),
     });
     openDialog('setup');
+  }
+
+  /* 기록지 「다음에 할 일」(js/vale.js — 헴록 베일)을 누른 것: 막간이면 판 위에, 시나리오면 펴기 창으로. */
+  async function valeGo(data) {
+    const made = await story().load(MKH.vale.FOLDER);
+    const next = story().nextOf(made, data.id);
+    dialogs().finishPick.run = dialogs().bookPick.run;
+    if (next.interlude) {
+      await openInterlude(next.id, MKH.vale.FOLDER);
+    } else {
+      await finishNext({ id: next.ref, part: next.part });
+    }
   }
 
   /* 진행 문서를 지금 다시 받아(그 사이 세션 노트에서 고친 것을 덮지 않게) 이 시나리오의 기록만 바꿔 올린다. */
@@ -1087,6 +1105,8 @@
       name: pick.interlude ? pick.interlude.name : endingName(pick, current),
       xp: pick.xp,
       marks: pick.marks || {},
+      next: story().nextScene(pick.lines || []),
+      skip: story().skipScenes(pick.lines || []),
       resolution: pick.resolution,
       notes: pick.notes,
       logged: pick.logged || [],

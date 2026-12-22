@@ -49,7 +49,7 @@ PARTS = {
     '08501': ['ice_and_death_part_1', 'ice_and_death_part_2', 'ice_and_death_part_3'],
     '08549': ['fatal_mirage', 'fatal_mirage_2', 'fatal_mirage_3'],
     '08648': ['the_heart_of_madness_part_1', 'the_heart_of_madness_part_2'],
-    '10704': ['fhv_prologue', 'the_first_evening', 'dawn_of_the_second_day', 'the_second_evening', 'dawn_of_the_final_day', 'the_final_evening'],
+    '10704': ['fhv_prologue', 'dawn_of_the_second_day', 'dawn_of_the_final_day', 'the_final_evening'],
     '88001': ['fortune_and_folly_part_1', 'fortune_and_folly_part_2'],
 }
 PART_OF = {scene: reference for reference, scenes in PARTS.items() for scene in scenes}
@@ -283,6 +283,20 @@ def build_folder(source, folder, back_folder, refs_of):
     return made
 
 
+def start_marks(campaign):
+    """캠페인을 시작할 때 앱이 켜 두는 안쪽 표시(헴록 베일의 첫째 날 낮 · 오즈의 준비) — 탁자가 맨 처음 형편으로 삼는다(room/story.js contextOf)."""
+    campaign = campaign.get('campaign') or campaign
+    steps = {step['id']: step for step in campaign.get('steps') or []}
+    begins = [steps[name] for name in campaign.get('setup') or [] if name in steps and steps[name].get('hidden')]
+    marks = {}
+    for effect in (one for step in begins for one in step.get('effects') or [] if one.get('hidden')):
+        if effect['type'] == 'campaign_log':
+            marks[effect['section'] + '/' + effect['id']] = True
+        elif effect['type'] == 'campaign_log_count':
+            marks[effect['section'] + '/' + effect['id']] = effect['value']
+    return marks
+
+
 def interlude_rows(source, folder, scenes):
     """막간 목록 — 자리는 캠페인 목록(campaign.json scenarios)에서 바로 앞 시나리오의 참조 카드(after) · 바로 뒤(before). 목록에 없는 막간은 맨 뒤에."""
     campaign = load(os.path.join(source, folder, 'campaign.json'))
@@ -333,6 +347,9 @@ def main():
         made['parts'] = {reference: scenes for reference, scenes in PARTS.items() if scenes[0] in made['scenes']}
         for scene in made['scenes'].values():
             index['refs'].update({reference: name for reference in scene.get('refs') or []})
+        start = start_marks(load(path))
+        if start:
+            made['start'] = start
         rows = interlude_rows(source, folder, made['scenes'])
         if rows:
             index['interludes'][name] = rows

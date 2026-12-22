@@ -2,7 +2,7 @@
    judge(walk, cond) = 맞는 갈래들 [{ option, input }]. holds(walk, cond) = 맞는 갈래가 하나라도 있나(묶은 조건 · 선택지를 거르는 조건).
    사람이 고칠 수 있어야 하는 조건(기록지에 X 가 있나 · 몇 개인가)은 judge 가 walk.ask 에 알약 재료로 남긴다. */
 MKH.guidecond = (function () {
-  const { keyOf, nameOfCard } = MKH.guidestate;
+  const { keyOf, nameOfCard, wholeId, countKey } = MKH.guidestate;
   const list = (value) => (Array.isArray(value) ? value : []);
 
   /* ── 누구 ── */
@@ -81,9 +81,9 @@ MKH.guidecond = (function () {
   }
 
   function noteCount(walk, sec, id, n) {
-    const label = !walk.state.isHidden(sec) && factLabel(walk, sec, id);
+    const label = !walk.state.isHidden(sec) && factLabel(walk, sec, wholeId(id));
     if (label && label.text) {
-      walk.facts.push(Object.assign({ kind: 'num', key: 'num:' + keyOf(sec, id), n }, label));
+      walk.facts.push(Object.assign({ kind: 'num', key: countKey(sec, id), n }, label));
     }
   }
 

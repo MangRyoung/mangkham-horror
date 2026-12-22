@@ -52,6 +52,7 @@
     ['setupRun', () => dialogs().setupPick, 'run', 'setup'],
     ['finishRun', () => dialogs().finishPick, 'run', 'finish'],
     ['setupHow', () => dialogs().setupPick, 'how', 'setup'],
+    ['setupCarry', () => dialogs().setupPick.carry, 'how', 'setup'],
     ['bookRun', () => dialogs().bookPick, 'run', 'logbook'],
   ];
 
@@ -93,7 +94,7 @@
       return;
     }
     const target = event.target.closest(
-      '[data-do], [data-setup-difficulty], [data-setup-edition], [data-setup-run], [data-finish-run], [data-setup-how], [data-book-run]',
+      '[data-do], [data-setup-difficulty], [data-setup-edition], [data-setup-run], [data-finish-run], [data-setup-how], [data-setup-carry], [data-book-run]',
     );
     if (!target || target.disabled || onChip(target.dataset)) {
       return;

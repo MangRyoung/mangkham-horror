@@ -6,6 +6,20 @@ MKH.guidestate = (function () {
   const HIDDEN = 'hidden';
   const OUT = 'out';
   const keyOf = (sec, id) => sec + '/' + (id || '');
+  /* 칸 통째를 가리키는 앱의 이름(「$count」 …)은 빈 글로. */
+  const ENTRIES = '$num_entries';
+  const wholeId = (id) => (String(id || '').startsWith('$') ? '' : id);
+  const countKey = (sec, id) => 'num:' + keyOf(sec, id === ENTRIES ? id : wholeId(id));
+  /* 12-23 번역 글의 「#name#은/는」을 이름에 맞는 조사로 적는다(「로랜드 뱅크스은/는 식사를 마쳤다」로 적히던 것). */
+  const PARTICLES = [
+    ['은/는', '은(는)'],
+    ['이/가', '이(가)'],
+  ];
+
+  function fillName(text, name) {
+    return PARTICLES.reduce((made, [word, form]) => made.split('#name#' + word).join(MKH.text.josa(name + form)), text).replace('#name#', name);
+  }
+
   const list = (value) => (Array.isArray(value) ? value : []);
   const lineTexts = (value) =>
     list(value && value.lines ? value.lines : value)
@@ -60,7 +74,19 @@ MKH.guidestate = (function () {
     /* 앞 시나리오의 기록에 안쪽 표시가 없는(12-23 전에 끝낸) 진행이면, 안쪽 표시는 모르는 것 — 화면이 고칠 수 있는 알약으로 보인다. */
     const unknown = (sec, id) => sec === HIDDEN && !ctx.fresh && !(keyOf(sec, id) in over) && !(keyOf(sec, id) in marks);
 
-    /* ── 몇 개인가 ── */
+    /* ── 몇 개인가 ── 앱은 칸 통째의 수를 「$count · $relationship · $fatigue」, 적힌 것의 수를 「$num_entries」로 부른다.
+       12-23 05:00 헴록 베일을 이어서 해 보다 찾음: 둘 다 모르는 이름이라 늘 0 이었다(친밀도 · 기념품 · 유물 · 되찾은 기억의 수). */
+    function entryCount(sec) {
+      const inside = (from) => Object.keys(from).filter((key) => key.startsWith(sec + '/') && key !== keyOf(sec));
+      const before = inside(marks).filter((key) => marks[key]);
+      const now = inside(marks)
+        .concat(inside(over))
+        .filter((key, index, all) => all.indexOf(key) === index && (key in over ? over[key] : marks[key]));
+      const value = book[sec];
+      const listed = Array.isArray(value) || (value && value.lines);
+      return listed ? lineTexts(value).length + now.length - before.length : now.length;
+    }
+
     function recordedCount(sec, id) {
       const value = book[sec];
       if (!id) {
@@ -72,7 +98,12 @@ MKH.guidestate = (function () {
       return found === null ? list(marks[keyOf(sec, id)]).length || Number(marks[keyOf(sec, id)]) || 0 : found;
     }
 
-    function count(sec, id) {
+    function count(sec, called) {
+      if (called === ENTRIES) {
+        const told = answers[countKey(sec, called)];
+        return told === undefined ? entryCount(sec) : Number(told);
+      }
+      const id = wholeId(called);
       const key = keyOf(sec, id);
       const forced = answers['num:' + key];
       const now = over[key];
@@ -85,10 +116,12 @@ MKH.guidestate = (function () {
       textsOf(sec, id)
         .filter((text) => text.includes('#name#'))
         .forEach((pattern) => {
-          const [head, tail] = pattern.split('#name#');
+          const [head, whole] = pattern.split('#name#');
+          const slashed = PARTICLES.find(([word]) => whole.startsWith(word));
+          const tail = slashed ? whole.slice(slashed[0].length) : whole;
           ctx.lines
             .filter((line) => (head || tail) && line.startsWith(head) && line.endsWith(tail))
-            .forEach((line) => names.push(line.slice(head.length, line.length - tail.length)));
+            .forEach((line) => names.push(line.slice(head.length, line.length - tail.length - (slashed && !line.includes('/') ? 1 : 0))));
         });
       return names;
     }
@@ -164,5 +197,5 @@ MKH.guidestate = (function () {
     };
   }
 
-  return { make, keyOf, nameOfCard, HIDDEN, OUT };
+  return { make, keyOf, wholeId, countKey, fillName, nameOfCard, HIDDEN, OUT };
 })();

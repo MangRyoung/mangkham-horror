@@ -6446,6 +6446,42 @@ MKH.auto = (function () {
       ['끝낸 시나리오 · 막간이 남긴 안쪽 표시가 있을 때만(상태 보고서를 읽었나 …)', '세팅: 표시 read_sr_epsilon 이면 조우 덱에 섞기 09752'],
     ],
     [
+      /^세팅: 줄 그은 주민 빼기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'dropCrossed', pairs: found[1].split('|').map((pair) => pair.split('=')) }),
+      ['기록지에서 줄을 그은 칸의 카드를 따로 둔 카드에서 뺌', '세팅: 줄 그은 주민 빼기 leah=10694|simeon=10695'],
+    ],
+    [
+      /^세팅: 주민 세우기 (\S+)=(\S+) (\d+|적) @ (\S+)$/,
+      'step',
+      (found) => ({
+        op: 'standResident',
+        section: found[1],
+        code: found[2],
+        least: found[3] === '적' ? Infinity : Number(found[3]),
+        place: found[4],
+      }),
+      ['줄을 긋지 않은 주민을 그 장소에 — 친밀도가 그만큼이면 자산 면, 모자라면(「적」이면 늘) 적 면', '세팅: 주민 세우기 gideon=10698 4 @ 10712a'],
+    ],
+    [
+      /^세팅: 적혀 있으면 맡기기 (\S+): (.+)$/,
+      'step',
+      (found) => ({ op: 'giveIfTold', code: found[1], text: found[2] }),
+      ['기록지에 그 글이 있으면 따로 둔 카드로 꺼내 누구에게 줄지 고르기', '세팅: 적혀 있으면 맡기기 10694: 리아와 춤을 추었다'],
+    ],
+    [
+      /^세팅: 조사자 단서 받기 (\d+)$/,
+      'step',
+      (found) => ({ op: 'startClues', count: Number(found[1]) }),
+      ['조사자마다 토큰 더미에서 단서를 받고 시작', '세팅: 조사자 단서 받기 2'],
+    ],
+    [
+      /^세팅: 피로 토큰 (\d+)$/,
+      'step',
+      (found) => ({ op: 'tire', count: Number(found[1]) }),
+      ['기호가 아닌 토큰을 무작위로 골라 캠페인 동안 값이 1 낮은 것으로 바꿈', '세팅: 피로 토큰 2'],
+    ],
+    [
       /^세팅: 그림자 속 출현 (\S+)( 시작 장소 빼고)?(?: 미끼 \+(\S+))?$/,
       'step',
       (found) => ({ op: 'shadowSpawn', codes: found[1].split('|'), notStart: Boolean(found[2]), extra: found[3] || '0' }),
@@ -6512,9 +6548,10 @@ MKH.auto = (function () {
       ['진행 기록(기록지)에 이 글이 적혀 있으면 그 답을 먼저 골라 둠', '기록 길=숲: 조사자들이 숲길로 들어섰다'],
     ],
     /* 12-23 02:25 망령 「이 부분이 자동화 안 된 것도」(파멸이 기다리는 곳 — 새끼 n마리 · 형언할 수 없는 존재 — 제물 n명): 기록지의 수로 고르는 물음.
-       「칸 <기록지 칸>」 = 그 칸에 적힌 이름 수나 수 칸의 값, 「글 … #X# …」 = 그 글에 적힌 수. 「끝냄 <참조 카드>」 = 그 시나리오를 이 진행에서 끝냈으면 그 답. */
+       「칸 <기록지 칸>」 = 그 칸에 적힌 이름 수나 수 칸의 값, 「글 … #X# …」 = 그 글에 적힌 수,
+       「표시 <칸/이름>」 = 진행이 세는 안쪽 수. 「끝냄 <참조 카드>」 = 그 시나리오를 이 진행에서 끝냈으면 그 답. */
     [
-      /^기록 수 (\S+?): (칸|글) (.+?)(?: (\d+) 미만=(.+)\|(.+))?$/,
+      /^기록 수 (\S+?): (칸|글|표시) (.+?)(?: (\d+) 미만=(.+)\|(.+))?$/,
       'recordCount',
       (found) => ({
         key: found[1],
@@ -6523,6 +6560,19 @@ MKH.auto = (function () {
         below: found[4] ? { limit: Number(found[4]), yes: found[5], no: found[6] } : null,
       }),
       ['기록지에 적힌 수에 맞는 답(「2」 · 「0~1」 · 「4 이상」)을 먼저 골라 둠', '기록 수 제물: 칸 sacrificed'],
+    ],
+    /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」(헴록 베일의 사흘): 진행이 세고 있는 안쪽 수가 n 이면 n 번째 답. */
+    [
+      /^기록 표시 (\S+?): (\S+) = (.+)$/,
+      'recordMark',
+      (found) => ({ key: found[1], mark: found[2], answers: found[3].split('|') }),
+      ['진행이 세는 안쪽 수(헴록 베일의 날짜 …)의 차례에 맞는 답을 먼저 골라 둠', '기록 표시 시점: hidden/day = 1일 낮|1일 밤|2일 낮'],
+    ],
+    [
+      /^서막: (이어 주기|이어받기)(?: (\S+?)=(.+))?$/,
+      'prelude',
+      (found) => ({ gives: found[1] === '이어 주기', key: found[2] || '', answers: (found[3] || '').split('|') }),
+      ['서막을 마친 탁자의 손 카드 · 자원 · 단서 · 자산 하나를 다음 시나리오로 들고 감', '서막: 이어받기 시점=1일 낮|2일 낮'],
     ],
     [
       /^끝냄 (\S+?)=(.+?): (\S+)$/,
@@ -7577,9 +7627,27 @@ MKH.auto = (function () {
   }
 
   /* 카드(또는 시나리오 참조 카드)의 구문 줄: 기본 DB 의 것 + 커스텀 문서의 auto 칸. */
+  /* 12-23 헴록 베일 점검: 줄에 적힌 카드 번호 · 찾는 번호를 카드 자료의 번호로(js/data.js trueCode — 「10706」 ↔ 「10706a」). 조우 자료를 받기 전에 읽은 줄은 적어 두지 않는다. */
+  const LINE_CODES = /(?<![\dA-Za-z])\d{5}a?(?![\da-z])/g;
+  const trueLines = new Map();
+
+  function trueLine(line) {
+    if (trueLines.has(line)) {
+      return trueLines.get(line);
+    }
+    const codes = line.match(LINE_CODES) || [];
+    const made = codes.length ? line.replace(LINE_CODES, (code) => MKH.data.trueCode(code)) : line;
+    if (codes.every((code) => MKH.data.card(code))) {
+      trueLines.set(line, made);
+    }
+    return made;
+  }
+
+  const officialLines = (bucket, code) => (db[bucket][code] || db[bucket][MKH.data.trueCode(code)] || []).map(trueLine);
+
   function linesOf(bucket, code) {
     const custom = (MKH.data.card(code) || {}).auto || [];
-    return (db[bucket][code] || []).concat(custom.map(renamed));
+    return officialLines(bucket, code).concat(custom.map(renamed));
   }
 
   /* 12-22 점검: 같은 줄을 부를 때마다 표 전체와 다시 견줘 판정 하나에 0.1초 가까이 걸렸다 — 한 번 읽은 줄은 적어 두고, 쓰는 쪽이 고쳐도 되게 사본을 준다. */

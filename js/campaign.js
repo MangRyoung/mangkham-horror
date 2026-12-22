@@ -163,7 +163,7 @@ MKH.campaign = (function () {
     '07': '인스머스에 드리운 음모',
     '08': '지구의 끝자락',
     '09': '진홍색 열쇠',
-    10: '햄록 베일의 축일',
+    10: '헴록 베일의 축일',
     11: '수몰된 도시',
     12: '기본판 (2026)',
     13: '피의 강',
@@ -280,10 +280,11 @@ MKH.campaign = (function () {
      fresh = 모두 표시까지 적힌 기록인가(12-23 전에 끝낸 시나리오에는 안쪽 표시가 없다). */
   function historyOf(run, camp, skip = '') {
     const rows = timeline(run).filter((row) => row.camp === camp && row.code !== skip);
+    const byHand = camp === MKH.vale.CAMP ? MKH.vale.guideMarks(((run || {}).book || {})[camp], rows) : {};
     return {
       rows,
       lines: keptLines(rows).concat(MKH.logbook.handLines(run, camp)),
-      marks: Object.assign({}, ...rows.map(({ entry }) => entry.marks || {})),
+      marks: Object.assign({}, ...rows.map(({ entry }) => entry.marks || {}), byHand),
       fresh: rows.every(({ entry }) => entry.marks),
     };
   }

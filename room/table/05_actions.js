@@ -32,6 +32,12 @@
       toggleSetupSheet(data.id);
       openDialog('setup');
     },
+    /* 서막에서 유지할 자산 하나. 고른 것을 다시 누르면 아무것도 유지하지 않는다. */
+    setupKeep: (data) => {
+      const kept = (dialogs().setupCarry() || { keep: {} }).keep[data.id];
+      dialogs().setupPick.carry.keep[data.id] = kept === data.uid ? '' : data.uid;
+      openDialog('setup');
+    },
     setupGo,
     tableMenu: () => openDialog('menu', { table: table() }),
     guideOpen: () => openGuide(false),
@@ -336,6 +342,7 @@
       openDialog('finish', { table: table() });
     },
     finishNext,
+    valeGo,
     finishGo,
     seatAddOpen: openSeatAdd,
     seatAdd: (data) => {

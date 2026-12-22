@@ -32,9 +32,9 @@ MKH.tablestory = (function () {
   const ready = (name) => got[name];
 
   /* 참조 카드 → { folder, interludes }. 안내 자료가 없는 시나리오(오리지널 …)는 folder ''. */
-  async function placeOf(reference) {
+  async function placeOf(reference, campaign = '') {
     const index = await load('index');
-    const folder = index.refs[reference] || '';
+    const folder = campaign || index.refs[reference] || '';
     return { folder, interludes: index.interludes[folder] || [] };
   }
 
@@ -193,7 +193,7 @@ MKH.tablestory = (function () {
       bag: bagNow(table, run, skip, playing),
       book,
       trip,
-      marks: Object.assign({}, past.marks, MKH.atlas.guideMarks(book), marks),
+      marks: Object.assign({}, data.start, past.marks, MKH.atlas.guideMarks(book), marks),
       lines: past.lines,
       fresh: past.fresh,
       played,
@@ -240,9 +240,20 @@ MKH.tablestory = (function () {
   }
 
   /* 「다음은 이 시나리오」라고 적힌 줄(js/guideeffects.js next)이 있으면 그 참조 카드. */
-  function nextRef(data, lines) {
-    const line = lines.filter((one) => one.kind === 'next').pop();
-    return line ? list((data.scenes[line.scenario] || {}).refs)[0] || '' : '';
+  const nextScene = (lines) => (lines.filter((one) => one.kind === 'next').pop() || {}).scenario || '';
+  const skipScenes = (lines) => lines.filter((one) => one.kind === 'skip').map((one) => one.scenario);
+
+  /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비」(헴록 베일의 사흘 · 침수된 도시의 갈 곳): 결말이 정해 준 다음이 막간이거나 여러 부 가운데 하나일 수 있다.
+     { id(장면), name, interlude(막간인가), ref(참조 카드), part(몇 번째 부 — 없으면 -1) } 또는 null. */
+  function nextOf(data, scene) {
+    /* 「돌아온 …」 판의 결말은 다음도 「돌아온 …」으로 부른다 — 우리 자료에서는 같은 시나리오의 다른 판. */
+    const id = data.scenes[scene] ? scene : scene.replace(/^return_to_/, '');
+    const found = data.scenes[id];
+    const ref = found ? list(found.refs)[0] || '' : '';
+    if (!found || (!ref && !found.setup)) {
+      return null;
+    }
+    return { id, name: found.name, interlude: Boolean(found.setup), ref, part: partsOf(data, ref).indexOf(id) };
   }
 
   /* ── 답 ── */
@@ -602,7 +613,9 @@ MKH.tablestory = (function () {
     entryKey,
     linear,
     outcome,
-    nextRef,
+    nextScene,
+    skipScenes,
+    nextOf,
     press,
     lineHtml,
     nodesHtml,

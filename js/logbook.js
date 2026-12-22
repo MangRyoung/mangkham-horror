@@ -58,9 +58,12 @@ MKH.logbook = (function () {
     return true;
   }
 
-  /* 적힌 글이 그 줄인가(「#X#」 · 「#name#」 자리는 아무 글이나). */
+  /* 적힌 글이 그 줄인가(「#X#」 · 「#name#」 자리는 아무 글이나 — 뒤의 「은/는 · 이/가」도 이름에 맞춰 적힌다). */
   function isLine(pattern, text) {
-    const parts = pattern.split(/#X#|#name#/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const parts = pattern
+      .replace(/#name#(은\/는|이\/가)/, '#name#')
+      .split(/#X#|#name#/)
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     return new RegExp('^' + parts.join('.+') + '$').test(text);
   }
 
@@ -148,6 +151,14 @@ MKH.logbook = (function () {
 
   const EDITS = {
     map: (run, camp, data) => MKH.atlas.edit(run, data.what, data.id),
+    day: (run, camp, data) => {
+      openValue(run, camp, 'areas_surveyed', {});
+      MKH.vale.moveDay(run, Number(data.by));
+    },
+    cross: (run, camp, data) => {
+      openValue(run, camp, data.sec, { n: 0, lines: [] });
+      MKH.vale.crossOut(run, data.sec);
+    },
     add: (run, camp, data) => addLine(listFor(run, camp, data), String(data.text || '').trim()),
     drop: (run, camp, data) => {
       const list = listFor(run, camp, data);
@@ -274,11 +285,14 @@ MKH.logbook = (function () {
       .join('');
   }
 
+  const stepButton = (values, label, by, mark) =>
+    `<button class="lbstep"${attributes(Object.assign({}, values, { by }))} aria-label="${escape(label)} ${mark}">${mark}</button>`;
+
   function stepHtml(count, values, label = '') {
-    const button = (by, mark) =>
-      `<button class="lbstep"${attributes(Object.assign({}, values, { by }))} aria-label="${escape(label)} ${mark}">${mark}</button>`;
-    return `<span class="lbcount">${button(-1, '−')}<b>${count || 0}</b>${button(1, '+')}</span>`;
+    return `<span class="lbcount">${stepButton(values, label, -1, '−')}<b>${count || 0}</b>${stepButton(values, label, 1, '+')}</span>`;
   }
+
+  const stepsOnly = (values, label) => `<span class="lbcount">${stepButton(values, label, -1, '◀')}${stepButton(values, label, 1, '▶')}</span>`;
 
   function addHtml(values, placeholder) {
     const name = [values.camp, values.sec, values.id || ''].join('|');
@@ -582,8 +596,30 @@ MKH.logbook = (function () {
     );
   }
 
+  /* ── 헴록 베일의 사흘(js/vale.js) ── 날짜 · 갈 곳 · 조사한 지역 · 주민을 한 판에. go = 탁자에서 다음 것을 바로 여는 단추의 표시. */
+  function valeHtml(run, camp, go) {
+    return MKH.vale.html(run, {
+      go,
+      day: () => stepsOnly({ book: 'day', camp, sec: 'day' }, '날짜'),
+      area: (id) => attributes({ book: 'check', camp, sec: 'areas_surveyed', id }),
+      cross: (sec) => attributes({ book: 'cross', camp, sec }),
+      step: (sec) => stepHtml((valueOf(run, camp, sec) || {}).n, { book: 'rel', camp, sec }, '친밀도'),
+      lines: (sec) =>
+        handListHtml((valueOf(run, camp, sec) || {}).lines, { camp, sec }) +
+        `<details class="vlmore"><summary>있었던 일 적기</summary>${addHtml({ camp, sec }, '있었던 일')}</details>`,
+    });
+  }
+
+  /* 캠페인마다 제 판으로 그리는 칸은 아래의 보통 칸에서 뺀다. */
+  const VALE_SECTIONS = ['areas_surveyed', 'current_day'];
+
+  function boardedSections(camp) {
+    const vale = camp === MKH.vale.CAMP;
+    return sectionsOf(camp).filter(({ id }) => (hasAtlas(camp) ? id !== TIME : !vale || !(MKH.vale.isResident(id) || VALE_SECTIONS.includes(id))));
+  }
+
   /* 기록지 한 장. scen = 지금 펴 둔 시나리오(그 캠페인을 보인다), live = 탁자(없으면 끝낸 것만), chip = 토큰 그리는 함수(탁자). */
-  function html(run, { scen = '', live = null, chip = null } = {}) {
+  function html(run, { scen = '', live = null, chip = null, go = null } = {}) {
     const camp = campaign().campaignHere(run, scen);
     const all = campaign()
       .timeline(run)
@@ -591,15 +627,14 @@ MKH.logbook = (function () {
     const rows = live ? all.filter((row) => row.code !== scen) : all;
     const people = peopleOf(rows, live);
     const earned = rows.reduce((sum, { entry }) => sum + (entry.xp || 0), 0);
-    const map = hasAtlas(camp);
-    const shown = sectionsOf(camp).filter((section) => !map || section.id !== TIME);
-    const own = shown.map((section) => boxHtml(section.title, SECTIONS[section.type](run, camp, section, people)));
+    const own = boardedSections(camp).map((section) => boxHtml(section.title, SECTIONS[section.type](run, camp, section, people)));
     /* 제 칸이 많은 캠페인(헴록 베일의 주민 여덟 …)은 오른쪽 단에 쌓지 않고 아래에 여러 단으로 편다. */
     const beside = own.length > SIDE_SECTIONS ? '' : own.join('');
     return (
       `<div class="logbook"><header class="lbhead"><small>캠페인 기록지 · ${escape(run.name)}</small><h3>${escape(campaign().campaignName(camp))}</h3>` +
       `<p>끝낸 것 ${rows.length} · 얻은 경험치 ${earned}</p></header>` +
-      (map ? atlasHtml(run, camp) : '') +
+      (hasAtlas(camp) ? atlasHtml(run, camp) : '') +
+      (camp === MKH.vale.CAMP ? valeHtml(run, camp, go) : '') +
       `<div class="lbcols"><div>${mainHtml(run, camp, rows, live)}</div>` +
       `<div>${boxHtml('조사자', peopleHtml(rows, people))}${beside}${bagHtml(run, scen, live, chip)}</div></div>` +
       (beside || !own.length ? '' : `<div class="lbmany">${own.join('')}</div>`) +

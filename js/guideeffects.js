@@ -2,7 +2,7 @@
    받을 사람을 골라야 하는 효과는 화면에 고르기를 남긴다(walk.push) — 고르기 전에는 줄이 없다. 규칙은 안내서의 글 그대로만.
    줄: { kind: xp | trauma | card | drop | swap | log | strike | count | bag | person | key | supply | task | result | next | map, … } */
 MKH.guideeffects = (function () {
-  const { keyOf, nameOfCard, HIDDEN, OUT } = MKH.guidestate;
+  const { keyOf, wholeId, fillName, nameOfCard, HIDDEN, OUT } = MKH.guidestate;
   const { seatsOf } = MKH.guidecond;
   const list = (value) => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]);
   const MULTI = ['any', 'choice'];
@@ -155,8 +155,11 @@ MKH.guideeffects = (function () {
     return plain(effect.text || effect.masculine_text || walk.state.textsOf(sec, id)[0] || nameOfCard(id));
   }
 
+  /* 기록지가 제 띠로 보여 주는 것(헴록 베일의 지금 날 — js/vale.js)은 줄로 적지 않는다. */
+  const SHOWN_ELSEWHERE = ['current_day'];
+
   function writeLog(walk, sec, id, text, effect) {
-    if (text && !walk.state.isHidden(sec) && !(effect && effect.hidden && !effect.text)) {
+    if (text && !SHOWN_ELSEWHERE.includes(sec) && !walk.state.isHidden(sec) && !(effect && effect.hidden && !effect.text)) {
       add(walk, { kind: 'log', sec, key: keyOf(sec, id), text });
     }
   }
@@ -220,9 +223,7 @@ MKH.guideeffects = (function () {
       const key = keyOf(sec, id);
       const before = walk.state.cards(sec, id);
       walk.state.set(key, Array.from(new Set(before.concat(code))));
-      const text = (logText(walk, effect, sec, id) || '#name#')
-        .replace('#name#', walk.ctx.nameOf(code))
-        .replace('#X#', (input.counts || {})[code] || 1);
+      const text = fillName(logText(walk, effect, sec, id) || '#name#', walk.ctx.nameOf(code)).replace('#X#', (input.counts || {})[code] || 1);
       if (!walk.state.isHidden(sec)) {
         add(walk, { kind: 'log', sec, key: key + '/' + code, text });
       }
@@ -243,7 +244,8 @@ MKH.guideeffects = (function () {
   }
 
   function campaignLogCount(walk, effect, input) {
-    const { section, id } = effect;
+    const { section } = effect;
+    const id = wholeId(effect.id);
     const n = nextCount(effect, walk.state.count(section, id), input);
     walk.state.set(keyOf(section, id), n);
     if (!id) {
@@ -274,9 +276,7 @@ MKH.guideeffects = (function () {
   }
 
   function showCards(walk, effect, input) {
-    list(input.cards).forEach((code) =>
-      walk.push({ kind: 'bullet', text: String(effect.text || '#name#').replace('#name#', walk.ctx.nameOf(code)) }),
-    );
+    list(input.cards).forEach((code) => walk.push({ kind: 'bullet', text: fillName(String(effect.text || '#name#'), walk.ctx.nameOf(code)) }));
   }
 
   /* ── 혼돈 주머니 ── */

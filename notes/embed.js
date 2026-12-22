@@ -25,6 +25,7 @@ MKH.notes = (function () {
     'js/cardart.js',
     'js/cardedit.js',
     'js/atlas.js',
+    'js/vale.js',
     'js/logbook.js',
     'js/campaign.js',
     'js/results.js',

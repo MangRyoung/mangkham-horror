@@ -6579,3 +6579,50 @@ img.gi {
   flex: none;
   width: auto;
 }
+
+/* ── 펴기 창 「서막에서 이어받기」(헴록 베일 — room/dialogs.js carryHtml): 조사자마다 유지할 자산을 그림으로. ── */
+.carry .carryrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 6px 0;
+  border-top: 1px dotted var(--line);
+}
+.carry .carryrow p {
+  flex: none;
+  width: 150px;
+  margin: 0;
+}
+.carry .carryrow p .hint {
+  display: block;
+  margin: 0;
+}
+.carrytiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.carrytiles .carrytile {
+  width: 74px;
+  padding: 3px;
+  border: 2px solid transparent !important;
+  border-radius: 8px;
+  /* 탁자의 기본 단추 색이 세다(그림 타일과 같은 까닭). */
+  background: none !important;
+  color: var(--ink) !important;
+  line-height: 1.25;
+  text-align: center;
+}
+.carrytiles .carrytile small {
+  display: block;
+  margin: 3px 0 0;
+  word-break: keep-all;
+}
+.carrytiles .carrytile:hover {
+  border-color: var(--line) !important;
+}
+.carrytiles .carrytile.on {
+  border-color: var(--gold) !important;
+  background: color-mix(in srgb, var(--gold) 16%, transparent) !important;
+}
