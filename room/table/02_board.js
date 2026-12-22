@@ -420,8 +420,8 @@
             : [],
         )
         .concat(
-          under && MKH.auto.underDraw(place.code)
-            ? [['placeUnderDraw', '밑의 조우 카드 뽑기 (단서가 없을 때 · 모두 합쳐 라운드에 한 번)', { primary: true }]]
+          under && !place.underDrawn && MKH.auto.underDraw(place.code)
+            ? [['placeUnderDraw', '밑의 조우 카드 뽑기 (신속 · 단서가 없을 때 · 이 장소에서 게임에 한 번)', { primary: true }]]
             : [],
         )
         .concat(under ? [['placeUnder', '밑의 카드 꺼내기']] : [])

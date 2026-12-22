@@ -2276,7 +2276,8 @@
   function pressedSpot(table, seat, button, code) {
     const list = button.span === '게임' ? 'pressedGame' : 'pressed';
     const holder = button.span === '판정' && table.test ? table.test : button.group ? table : seat;
-    const key = code + (['차례', '단계'].includes(button.span) ? '@' + ONCE_STAMPS[button.span](table) : '');
+    const stamp = ['차례', '단계'].includes(button.span) ? '@' + ONCE_STAMPS[button.span](table) : '';
+    const key = code + stamp + (button.perPlace ? '@' + seat.at : '');
     return {
       count: () => (limitLifted(table, seat, button, code) ? 0 : (holder[list] || []).filter((one) => one === key).length),
       mark: () => (holder[list] = (holder[list] || []).concat(key)),
@@ -2287,7 +2288,7 @@
   function pressButton(table, seat, item, index, target = '') {
     const card = item || { code: seat.code };
     const button = MKH.auto.buttons(card.code)[index];
-    const used = pressedSpot(table, seat, button, card.code + ':' + index);
+    const used = pressedSpot(table, seat, button, card.code + ':' + (MKH.auto.sharedLimit(card.code) ? '함께' : index));
     if (button.times && used.count() >= button.times) {
       log(
         table,

@@ -1587,8 +1587,18 @@
     return true;
   }
 
+  /* 한도를 세는 단위: 보통은 카드 한 장에 모두 합쳐. 「조사자마다」는 사람마다, 「장소마다」는 그 일이 생긴 장소마다(떠난 뒤라면 떠난 장소). */
+  function onceKey(table, seat, cond, item) {
+    const event = table.event || {};
+    const spot = event.what === '떠남' ? event.from : seat && seat.at;
+    return [item.code, item.uid || item.place || item.host || '']
+      .concat(cond.perSeat && seat ? seat.id : [])
+      .concat(cond.perPlace && spot ? spot : [])
+      .join('/');
+  }
+
   function onceIn(table, seat, cond, item) {
-    const key = item.code + '/' + (item.uid || item.place || item.host || '');
+    const key = onceKey(table, seat, cond, item);
     if (cond.span === '판정') {
       return onceInTest(table.test, key);
     }

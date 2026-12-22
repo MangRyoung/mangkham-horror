@@ -530,7 +530,8 @@
   }
 
   /* 12-17 08:47 (제단 위의 피): 장소에 단서가 없으면 그 밑의 조우 카드를 이 조사자가 뽑는다 — 조우 덱 맨 위에 얹고 뽑기와 같은 길(적 출현 · 폭로 · 급증).
-     모두 합쳐 라운드에 한 번(table.underRound). 막히면 까닭을 기록에. */
+     12-23 01:13 망령 「라운드 당 1번 그룹 한정 … 지멋대로 룰을 추가했어요 … 각 장소별로 게임당 1번」: 한도는 카드 글대로 장소마다 게임에 한 번(place.underDrawn).
+     막히면 까닭을 기록에. */
   function drawUnder(table, seat, place) {
     if (!place || !(place.under || []).length) {
       return;
@@ -539,11 +540,11 @@
       log(table, '알림 — 「' + nameOf(place.code) + '」에 단서가 남아 있어 밑의 카드를 뽑을 수 없어요.');
       return;
     }
-    if (table.underRound === table.round) {
-      log(table, '알림 — 장소 밑의 카드는 모두 합쳐 라운드에 한 번만 뽑아요.');
+    if (place.underDrawn) {
+      log(table, '알림 — 「' + nameOf(place.code) + '」 밑의 카드는 이미 뽑았어요(이 장소에서 게임에 한 번).');
       return;
     }
-    table.underRound = table.round;
+    place.underDrawn = true;
     table.enc.deck.unshift(place.under.shift());
     log(table, seat.name + ': 「' + nameOf(place.code) + '」 밑의 조우 카드를 뽑아요.');
     drawEncounter(table, seat, true);

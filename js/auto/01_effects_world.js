@@ -505,7 +505,10 @@
     [/^추격 특성 있음 (\S+)$/, (found) => ({ kind: 'pursuitHas', want: true, trait: found[1] })],
     [/^위협에 (\S+)$/, (found) => ({ kind: 'threatHas', want: true, codes: found[1].split('|') })],
     [/^내 덱에 (\S+)$/, (found) => ({ kind: 'deckHas', want: true, codes: found[1].split('|') })],
-    [/^(라운드|차례|단계|게임|판정) 1회$/, (found) => ({ kind: 'onceIn', want: true, span: found[1] })],
+    [
+      /^(조사자마다 )?(장소마다 )?(라운드|차례|단계|게임|판정) 1회$/,
+      (found) => ({ kind: 'onceIn', want: true, span: found[3], perSeat: Boolean(found[1]), perPlace: Boolean(found[2]) }),
+    ],
     [/^이번 차례 (.+?) (안 함|함)$/, (found) => ({ kind: 'didTurn', want: found[2] === '함', what: found[1].split('|') })],
     [/^방금 (\d+) 이상$/, (found) => ({ kind: 'eventCount', want: true, count: Number(found[1]) })],
     [/^방금 카드 (자산|이벤트|능력|재앙|적|약점|약점 아님)$/, (found) => ({ kind: 'eventCard', want: true, type: found[1] })],

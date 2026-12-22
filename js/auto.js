@@ -2525,7 +2525,10 @@ MKH.auto = (function () {
     [/^추격 특성 있음 (\S+)$/, (found) => ({ kind: 'pursuitHas', want: true, trait: found[1] })],
     [/^위협에 (\S+)$/, (found) => ({ kind: 'threatHas', want: true, codes: found[1].split('|') })],
     [/^내 덱에 (\S+)$/, (found) => ({ kind: 'deckHas', want: true, codes: found[1].split('|') })],
-    [/^(라운드|차례|단계|게임|판정) 1회$/, (found) => ({ kind: 'onceIn', want: true, span: found[1] })],
+    [
+      /^(조사자마다 )?(장소마다 )?(라운드|차례|단계|게임|판정) 1회$/,
+      (found) => ({ kind: 'onceIn', want: true, span: found[3], perSeat: Boolean(found[1]), perPlace: Boolean(found[2]) }),
+    ],
     [/^이번 차례 (.+?) (안 함|함)$/, (found) => ({ kind: 'didTurn', want: found[2] === '함', what: found[1].split('|') })],
     [/^방금 (\d+) 이상$/, (found) => ({ kind: 'eventCount', want: true, count: Number(found[1]) })],
     [/^방금 카드 (자산|이벤트|능력|재앙|적|약점|약점 아님)$/, (found) => ({ kind: 'eventCard', want: true, type: found[1] })],
@@ -4801,6 +4804,23 @@ MKH.auto = (function () {
   }
 
   /* ── 조각 03_syntax.js — 구문 표 SYNTAX ── */
+  /* 단추 이름 끝의 한도 「(모두 라운드 1회)」 · 「(신속 · 라운드 1회)」. 12-23 01:13 전수조사: 다른 말과 한 괄호에 적힌 한도는 이름으로만 읽혀 세지 않았다 — 둘 다 센다. */
+  const BUTTON_LIMIT = /( \(| · )(모두 |장소마다 )?(라운드|게임|차례|단계|판정) (\d)회\)$/;
+
+  function buttonLimit(name) {
+    const found = BUTTON_LIMIT.exec(name);
+    if (!found) {
+      return { label: name, group: false, perPlace: false, span: '', times: 0 };
+    }
+    return {
+      label: found[1] === ' (' ? name.slice(0, found.index) : name,
+      group: Boolean(found[2]),
+      perPlace: found[2] === '장소마다 ',
+      span: found[3],
+      times: Number(found[4]),
+    };
+  }
+
   const SYNTAX = [
     [
       /^사용: (\S+) 조사자당 (\d+)$/,
@@ -5176,13 +5196,16 @@ MKH.auto = (function () {
       ['폭로(뽑으면 바로)', '폭로: 판정 민첩 3; 실패하면 모자란 만큼 피해'],
     ],
     /* 12-19 망령 「손으로 남은거 검토」: 「(라운드 1회)」 · 「(게임 1회)」 = 조사자마다, 앞에 「모두 」가 붙으면 탁자 하나에(Group limit).
-       12-22 10:50 망령 「차례대로 전부」: 차례 · 단계 · 판정마다도, 2회 · 3회도. */
+       12-22 10:50 망령 「차례대로 전부」: 차례 · 단계 · 판정마다도, 2회 · 3회도.
+       12-23 01:13 망령 「카드에는 각 장소별로 …」: 「장소마다 」 = 선 장소마다 따로, 탁자 하나에(Group limit … per location). */
     [
-      /^단추 (.+?)(?: \((모두 )?(라운드|게임|차례|단계|판정) (\d)회\))?: (.+)$/,
+      /^단추 (.+?): (.+)$/,
       'button',
-      (found) => ({ label: found[1], group: Boolean(found[2]), span: found[3] || '', times: Number(found[4]) || 0, effects: parseEffects(found[5]) }),
+      (found) => Object.assign(buttonLimit(found[1]), { effects: parseEffects(found[2]) }),
       ['단추', '단추 쓰기: 필요 토큰 > 0; 토큰 -1; 자원 +1'],
     ],
+    /* 한 한도를 여러 단추가 나눠 쓰는 카드(「either A or B … Limit once per round」): 하나를 누르면 나머지도 쓴 것으로 센다. */
+    [/^한도 함께$/, 'sharedLimit', () => ({}), ['이 카드의 단추들이 한도를 함께 쓰기(하나만 고르는 능력)', '한도 함께']],
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
        때는 차례 끝(그 카드를 가진 조사자) · 라운드 끝(정비 단계를 마칠 때) · 조사 성공 뒤(부착된 장소를 조사에 성공했을 때). */
     [
@@ -5488,7 +5511,7 @@ MKH.auto = (function () {
     ],
     [/^연결: 좌우$/, 'sideLinks', () => ({}), ['판의 왼쪽 · 오른쪽 장소와 연결', '연결: 좌우']],
     [/^표시: (.+)$/, 'placeTag', (found) => ({ text: found[1] }), ['장소 칩에 보이는 표시', '표시: 대피소 2']],
-    /* 12-17 08:47 망령 「세개 다 해」(제단 위의 피 · 돌아온 던위치): 「[fast] 단서가 없으면 이 장소 밑의 조우 카드를 뽑는다(모두 합쳐 라운드에 한 번)」. */
+    /* 12-17 08:47 망령 「세개 다 해」(제단 위의 피 · 돌아온 던위치): 「[fast] 단서가 없으면 이 장소 밑의 조우 카드를 뽑는다(장소마다 게임에 한 번)」. */
     [/^밑 카드 뽑기$/, 'underDraw', () => ({}), ['단서가 없을 때 장소 밑의 조우 카드 뽑기', '밑 카드 뽑기']],
     /* 12-17 08:47 망령 「세개 다 해」: 「다른 조사자에게 가는 피해 · 공포를 대신 받을 수 있다」(경호원 · 신참 경찰 · 자비에 수사 …) — 피해 나누기 창에 같은 장소 조사자의 이 자산도. */
     [
@@ -6729,6 +6752,7 @@ MKH.auto = (function () {
     'spawnTired',
     'placeTag',
     'underDraw',
+    'sharedLimit',
     'guard',
     'doomCarry',
     'stageBefore',
@@ -6891,6 +6915,7 @@ MKH.auto = (function () {
     spawnTired: '소진된 채 출현',
     placeTag: '장소 표시',
     underDraw: '장소 밑의 조우 카드 뽑기',
+    sharedLimit: '단추들이 한도를 함께 쓰기',
     guard: '다른 조사자 피해 대신 받기',
     doomCarry: '넘길 때 파멸 이어 가기',
     stageBefore: '앞 장: ',
@@ -7783,6 +7808,10 @@ MKH.auto = (function () {
     return effects('cards', code, 'placeTag').map((line) => line.text);
   }
 
+  function sharedLimit(code) {
+    return effects('cards', code, 'sharedLimit').length > 0;
+  }
+
   function underDraw(code) {
     return effects('cards', code, 'underDraw').length > 0;
   }
@@ -8435,6 +8464,7 @@ MKH.auto = (function () {
     doomCarry,
     guard,
     underDraw,
+    sharedLimit,
     veiled,
     vehicle,
     enterBoard,

@@ -336,6 +336,10 @@
     return effects('cards', code, 'placeTag').map((line) => line.text);
   }
 
+  function sharedLimit(code) {
+    return effects('cards', code, 'sharedLimit').length > 0;
+  }
+
   function underDraw(code) {
     return effects('cards', code, 'underDraw').length > 0;
   }
@@ -988,6 +992,7 @@
     doomCarry,
     guard,
     underDraw,
+    sharedLimit,
     veiled,
     vehicle,
     enterBoard,

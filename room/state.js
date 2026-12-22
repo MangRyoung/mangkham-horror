@@ -2182,7 +2182,8 @@ MKH.tablestate = (function () {
   }
 
   /* 12-17 08:47 (제단 위의 피): 장소에 단서가 없으면 그 밑의 조우 카드를 이 조사자가 뽑는다 — 조우 덱 맨 위에 얹고 뽑기와 같은 길(적 출현 · 폭로 · 급증).
-     모두 합쳐 라운드에 한 번(table.underRound). 막히면 까닭을 기록에. */
+     12-23 01:13 망령 「라운드 당 1번 그룹 한정 … 지멋대로 룰을 추가했어요 … 각 장소별로 게임당 1번」: 한도는 카드 글대로 장소마다 게임에 한 번(place.underDrawn).
+     막히면 까닭을 기록에. */
   function drawUnder(table, seat, place) {
     if (!place || !(place.under || []).length) {
       return;
@@ -2191,11 +2192,11 @@ MKH.tablestate = (function () {
       log(table, '알림 — 「' + nameOf(place.code) + '」에 단서가 남아 있어 밑의 카드를 뽑을 수 없어요.');
       return;
     }
-    if (table.underRound === table.round) {
-      log(table, '알림 — 장소 밑의 카드는 모두 합쳐 라운드에 한 번만 뽑아요.');
+    if (place.underDrawn) {
+      log(table, '알림 — 「' + nameOf(place.code) + '」 밑의 카드는 이미 뽑았어요(이 장소에서 게임에 한 번).');
       return;
     }
-    table.underRound = table.round;
+    place.underDrawn = true;
     table.enc.deck.unshift(place.under.shift());
     log(table, seat.name + ': 「' + nameOf(place.code) + '」 밑의 조우 카드를 뽑아요.');
     drawEncounter(table, seat, true);
@@ -4873,7 +4874,8 @@ MKH.tablestate = (function () {
   function pressedSpot(table, seat, button, code) {
     const list = button.span === '게임' ? 'pressedGame' : 'pressed';
     const holder = button.span === '판정' && table.test ? table.test : button.group ? table : seat;
-    const key = code + (['차례', '단계'].includes(button.span) ? '@' + ONCE_STAMPS[button.span](table) : '');
+    const stamp = ['차례', '단계'].includes(button.span) ? '@' + ONCE_STAMPS[button.span](table) : '';
+    const key = code + stamp + (button.perPlace ? '@' + seat.at : '');
     return {
       count: () => (limitLifted(table, seat, button, code) ? 0 : (holder[list] || []).filter((one) => one === key).length),
       mark: () => (holder[list] = (holder[list] || []).concat(key)),
@@ -4884,7 +4886,7 @@ MKH.tablestate = (function () {
   function pressButton(table, seat, item, index, target = '') {
     const card = item || { code: seat.code };
     const button = MKH.auto.buttons(card.code)[index];
-    const used = pressedSpot(table, seat, button, card.code + ':' + index);
+    const used = pressedSpot(table, seat, button, card.code + ':' + (MKH.auto.sharedLimit(card.code) ? '함께' : index));
     if (button.times && used.count() >= button.times) {
       log(
         table,
@@ -20447,8 +20449,18 @@ MKH.tablestate = (function () {
     return true;
   }
 
+  /* 한도를 세는 단위: 보통은 카드 한 장에 모두 합쳐. 「조사자마다」는 사람마다, 「장소마다」는 그 일이 생긴 장소마다(떠난 뒤라면 떠난 장소). */
+  function onceKey(table, seat, cond, item) {
+    const event = table.event || {};
+    const spot = event.what === '떠남' ? event.from : seat && seat.at;
+    return [item.code, item.uid || item.place || item.host || '']
+      .concat(cond.perSeat && seat ? seat.id : [])
+      .concat(cond.perPlace && spot ? spot : [])
+      .join('/');
+  }
+
   function onceIn(table, seat, cond, item) {
-    const key = item.code + '/' + (item.uid || item.place || item.host || '');
+    const key = onceKey(table, seat, cond, item);
     if (cond.span === '판정') {
       return onceInTest(table.test, key);
     }
