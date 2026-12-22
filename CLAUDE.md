@@ -166,7 +166,7 @@
 
 0. `node tools/parts.js` → `node tools/parts.js --check` (조각으로 나눈 파일 — 아래 「큰 파일은 조각에서」)
 1. 바뀐 js 마다 `node --check`
-2. `npx prettier@3 --check .`
+2. `npx prettier@3.8.1 --check .` (12-23: 판을 3.8.1 로 못 박았다 — `prettier@3` 만 쓰면 새 판이 나올 때마다 안 건드린 파일의 줄 바꿈이 달라진다. 판을 올릴 때는 다섯 저장소를 같이 올리고 정렬만 한 커밋을 따로 낸다)
 3. `sh tools/bump.sh` (판 번호: index.html 의 `?v=` · `mkh-version` 과 `version.json`)
 4. 같은 이름 열쇠 검사: `npx eslint@9 --no-config-lookup --ignore-pattern 'room/state/' --ignore-pattern 'room/table/' --ignore-pattern 'js/auto/' --rule '{"no-dupe-keys":"error","no-redeclare":"error"}' room js notes` 에 「Duplicate key」 · 「already defined」 없음.
 5. 구문을 고쳤으면 `python3 -I tools/check_auto.py` — 「손 줄 빠짐 0 · 겹친 이름 0」(12-22).
