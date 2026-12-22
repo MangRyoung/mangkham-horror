@@ -72,6 +72,23 @@
       (found) => ({ kind: found[1] === '단서' ? 'clues' : 'res', codes: found[2].split('|'), by: Number(found[3]) }),
       ['판에 있는 그 카드 위의 단서 · 자원', '카드 단서 88045 -1'],
     ],
+    [
+      /^가장 (높은|낮은) (의지|지식|힘|민첩) 조사자( 여기)?: (.+?)(?: \/ 없으면: (.+))?$/,
+      'topSeat',
+      (found) => ({
+        most: found[1] === '높은',
+        skill: found[2],
+        here: Boolean(found[3]),
+        effects: parseLinked(found[4]),
+        none: found[5] ? parseLinked(found[5]) : [],
+      }),
+      [
+        '그 능력이 가장 높은(낮은) 조사자에게(여기 = 이 카드의 장소에서) — 같으면 고르기',
+        '가장 높은 의지 조사자 여기: 판정 의지 3 / 없으면: 조우 카드 뽑기 1',
+      ],
+    ],
+    [/^고른 적 무리 \+(\d+)$/, 'pickedSwarm', (found) => ({ count: Number(found[1]) }), ['고른 적에 무리 카드 더하기', '고른 적 무리 +1']],
+    [/^단서 \+(\d+)인원$/, 'cluesGainPer', (found) => ({ count: Number(found[1]) }), ['조사자당 단서 받기(더미에서)', '단서 +2인원']],
     [/^고른 적 단서 \+(\d+)$/, 'pickedClueMore', (found) => ({ count: Number(found[1]) }), ['고른 적 위에 단서 놓기', '고른 적 단서 +1']],
     [
       /^고른 적 피해 (-?\d+)인원$/,

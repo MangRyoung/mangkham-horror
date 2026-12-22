@@ -175,14 +175,16 @@
     return part ? alwaysCount(table, source, part) : Math.max(0, (MKH.data.card(place.code) || {}).shroud || 0);
   }
 
+  /* 「늘 나 …」 = 그 카드를 앞에 둔 조사자만(12-22 이야기 묶음 — 해럴드 월스테드 · 숨은 실력자). */
+  function reachesSeat(table, { source, line }, seat) {
+    if (line.who === '나') {
+      return Boolean(source.holder) && source.holder.id === seat.id;
+    }
+    return line.who === '여기 조사자' && seat.at && alwaysReaches(table, source, Object.assign({}, line, { reach: line.reach || '여기' }), seat.at);
+  }
+
   function alwaysSeatStat(table, seat, skill) {
-    const entries = alwaysNow(table).filter(
-      (entry) =>
-        entry.line.who === '여기 조사자' &&
-        seat.at &&
-        alwaysReaches(table, entry.source, Object.assign({}, entry.line, { reach: entry.line.reach || '여기' }), seat.at) &&
-        alwaysHolds(table, entry, seat),
-    );
+    const entries = alwaysNow(table).filter((entry) => reachesSeat(table, entry, seat) && alwaysHolds(table, entry, seat));
     return alwaysSum(table, entries, skill, seat);
   }
 

@@ -735,8 +735,9 @@
     const tokens = table.drawn.map((token) => tokenValue(table, token));
     const tokenSum = tokens.reduce((sum, item) => sum + item.value, 0);
     const total = Math.max(0, base + icons + test.mod + tokenSum);
-    const wins = Boolean(test.autoSuccess) || commitRulesNow(table).some((rule) => rule.wins);
-    const fail = Boolean(test.autoFail) || tokens.some((item) => item.fail) || table.drawn.some((token) => (test.failTokens || []).includes(token));
+    const drew = (field) => table.drawn.some((token) => (test[field] || []).includes(token));
+    const wins = Boolean(test.autoSuccess) || commitRulesNow(table).some((rule) => rule.wins) || drew('winTokens');
+    const fail = Boolean(test.autoFail) || tokens.some((item) => item.fail) || drew('failTokens');
     return {
       base,
       fromCards: cardStatBonus(seat, test.skill, test.kind) + condStatBonus(seat, test.skill, test.kind, handOut),
@@ -1677,6 +1678,7 @@
     heldBlock,
     topShown,
     endTally,
+    endNotes,
     pileButtons,
     ROLES,
     enemyAttackNow,

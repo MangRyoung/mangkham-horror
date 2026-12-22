@@ -262,7 +262,10 @@
     const byCode = /^\d{5}/.test(step.find);
     const fits = (code) =>
       (MKH.data.card(code) || {}).type_code === 'enemy' && (byCode ? sameCard(code, step.find) : step.find === '적' || hasTraitCode(code, step.find));
-    const zones = [table.enc.deck, table.enc.discard, table.aside].concat((table.piles || []).map((pile) => pile.codes));
+    const zones = [table.enc.deck, table.enc.discard, table.aside].concat(
+      (table.piles || []).map((pile) => pile.codes),
+      step.victory ? [table.victory] : [],
+    );
     const zone = zones.find((cards) => cards.some(fits));
     if (!place || !zone) {
       log(table, '알림 — ' + (place ? '찾는 적(' + step.find + ')이 없어요.' : '적이 나올 장소가 판에 없어요.') + ' 손으로 해 주세요.');
@@ -271,14 +274,28 @@
     const code = zone.find(fits);
     zone.splice(zone.indexOf(code), 1);
     shuffle(table.enc.deck);
-    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place.uid, engaged: '' };
+    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: Boolean(step.exhausted), at: place.uid, engaged: '' };
+    if (step.clues) {
+      enemy.clues = step.clues * (step.perSeat ? table.order.length : 1);
+    }
     if (picks && picks.length > 1) {
       table.enemies.push(askSpawn(table, Object.assign(enemy, { at: '' }), picks, ASIDE_PICKS[step.places[0]].name));
       return;
     }
     table.enemies.push(enemy);
-    log(table, '「' + nameOf(code) + '」을(를) 찾아 「' + nameOf(place.code) + '」에 출현시켰어요(조우 덱을 섞음).');
-    engageIfAlone(table, enemy, null);
+    log(
+      table,
+      '「' +
+        nameOf(code) +
+        '」을(를) 찾아 「' +
+        nameOf(place.code) +
+        '」에 ' +
+        (step.exhausted ? '소진된 채로 ' : '') +
+        '출현시켰어요(조우 덱을 섞음).',
+    );
+    if (!step.exhausted) {
+      engageIfAlone(table, enemy, null);
+    }
   }
 
   /* 판의 그 적을 그 장소 쪽으로 한 걸음 — 첫 걸음이 하나로 정해질 때만(실험체 → 기숙사). */

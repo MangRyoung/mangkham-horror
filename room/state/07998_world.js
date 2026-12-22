@@ -270,7 +270,9 @@
       enemy.engaged = '';
       autoLog(table, '「' + nameOf(enemy.code) + '」의 교전을 풀었어요.');
     }),
-    selfFlipFoe: onSelfFoe((table, seat, enemy) => flipEnemy(table, enemy.uid)),
+    selfFlipFoe: onSelfFoe((table, seat, enemy) =>
+      storyFace(enemy.code) ? effectBackStory(table, seat, { code: enemy.code, uid: enemy.uid }) : flipEnemy(table, enemy.uid),
+    ),
     foeWord: whoFoe((table, seat, enemy, effect) => {
       addMark(table, enemy, effect.word + (effect.gain ? '' : ' 없음'));
       engageIfAlone(table, enemy, seat);
@@ -439,10 +441,14 @@
 
   function effectSelfHop(table, seat, item, effect) {
     const spot = selfSpot(table, item);
-    if (!spot || spot.kind !== 'attached') {
+    const from = spot && (spot.kind === 'enemy' ? placeOf(table, spot.card.at) : spot.kind === 'attached' ? spot.place : null);
+    if (!from) {
       return;
     }
-    const goals = neighbors(table, spot.place).filter((place) => !effect.seats || standingSeats(table).some((one) => one.at === place.uid));
+    const near = neighbors(table, from);
+    const taken = (place) => standingSeats(table).some((one) => one.at === place.uid);
+    const empty = effect.empty ? near.filter((place) => !taken(place)) : [];
+    const goals = effect.seats ? near.filter(taken) : empty.length ? empty : near;
     askOne(
       table,
       seat || seatList(table)[0],
@@ -450,7 +456,7 @@
       goals.map((place) => ({
         text: nameOf(place.code),
         tile: { place: place.uid },
-        effects: [{ op: 'selfHopTo', from: spot.place.uid, to: place.uid }],
+        effects: [{ op: 'selfHopTo', from: from.uid, to: place.uid }],
       })),
       '옮길 수 있는 이어진 장소가 없어요.',
     );
@@ -477,7 +483,11 @@
       return;
     }
     if (effect.how === '뒤집기') {
-      flipPlace(table, place.uid);
+      if (storyFace(place.code)) {
+        effectBackStory(table, seat, { code: place.code, uid: place.uid, place: place.uid });
+      } else {
+        flipPlace(table, place.uid);
+      }
       return;
     }
     const crowd = standingSeats(table).filter((one) => one.at === place.uid);
@@ -525,6 +535,11 @@
     selfDrop: effectSelfDrop,
     selfHop: effectSelfHop,
     selfHopTo: (table, seat, item, effect) => {
+      const enemy = item.uid && table.enemies.find((one) => one.uid === item.uid);
+      if (enemy) {
+        moveEnemyTo(table, enemy, effect.to);
+        return;
+      }
       const from = placeOf(table, effect.from);
       const index = (from.attach || []).findIndex((one) => (one.code || one) === item.code);
       const [entry] = index >= 0 ? from.attach.splice(index, 1) : [];
@@ -1507,6 +1522,7 @@
     cardHereFlood: (table, seat, cond, item) => floodFits(cond.level, (hereOf(table, item) || {}).flood || 0),
     foeWears: (table, seat, cond, item) => ((selfHost(table, item) || {}).attached || []).some((one) => cond.codes.includes(one.code)),
     countAbove: (table, seat, cond, item) => (countOf(table, seat, item, cond.word) || 0) > cond.count,
+    cardHereWears: (table, seat, cond, item) => ((hereOf(table, item) || {}).attach || []).some((one) => cond.codes.includes(one.code || one)),
     cardHereCode: (table, seat, cond, item) => Boolean(hereOf(table, item)) && cond.codes.includes(hereOf(table, item).code),
     selfTokenAt: (table, seat, cond, item) => {
       const need = cond.count * (cond.per ? Math.max(1, table.order.length) : 1) + cond.more;

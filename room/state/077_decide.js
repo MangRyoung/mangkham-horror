@@ -65,7 +65,7 @@
     }
   }
 
-  /* 선택지를 고를 수 있나 — 낼 것이 모자라거나(cannotPay) 아무것도 바꾸지 못하는 선택지는 못 고른다. 일마다 따로 보는 것은 이 표에. */
+  /* 선택지를 고를 수 있나 — 낼 것이 모자라거나(cannotPay) · 「필요 …」가 안 맞거나 · 아무것도 바꾸지 못하는 선택지는 못 고른다. 일마다 따로 보는 것은 이 표에. */
   const DECIDE_CAN = {
     pick: (table, seat, item, effect) =>
       pickChoices(table, seat, effect).length > 0 && (!effect.swarm || Boolean(swarmHostFor(table, seat, item, effect.swarm))),
@@ -80,7 +80,12 @@
     }
     return (
       !cannotPay(seat, option) &&
-      option.effects.every((effect) => effect.op !== 'unknown' && (!DECIDE_CAN[effect.op] || DECIDE_CAN[effect.op](table, seat, item, effect)))
+      option.effects.every(
+        (effect) =>
+          effect.op !== 'unknown' &&
+          (!NEEDS[effect.op] || NEEDS[effect.op](table, item, effect, seat)) &&
+          (!DECIDE_CAN[effect.op] || DECIDE_CAN[effect.op](table, seat, item, effect)),
+      )
     );
   }
 

@@ -26,7 +26,8 @@
       return placeOf(table, item.place);
     }
     const enemy = selfHost(table, item);
-    return enemy ? placeOf(table, enemy.at) : null;
+    const holder = enemy || !item.uid ? null : seatList(table).find((seat) => seat.play.concat(seat.threat).some((card) => card.uid === item.uid));
+    return enemy || holder ? placeOf(table, (enemy || holder).at) : null;
   }
 
   const FORCED_IF = {

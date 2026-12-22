@@ -278,14 +278,14 @@
       .filter(Boolean);
     table.enemies
       .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && foeKeyword(table, enemy, KEYWORD_HUNTER))
-      .filter((enemy) => !attachedRule(enemy, '이동 안 함'))
+      .filter((enemy) => !attachedRule(enemy, '이동 안 함') && !marksOf(enemy, '이동 안 함'))
       .forEach((enemy) => {
         hunterMoves(table, enemy, goals);
         engageIfAlone(table, enemy, null);
       });
     table.enemies
       .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && MKH.auto.patrol(enemy.code))
-      .filter((enemy) => !foeKeyword(table, enemy, KEYWORD_HUNTER))
+      .filter((enemy) => !foeKeyword(table, enemy, KEYWORD_HUNTER) && !marksOf(enemy, '이동 안 함'))
       .forEach((enemy) => patrolMoves(table, enemy));
     warringMoves(table);
   }

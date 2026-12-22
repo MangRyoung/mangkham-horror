@@ -543,7 +543,7 @@
 
   function effectHarder(table, seat, item, effect) {
     if (table.test) {
-      table.test.difficulty += effect.by;
+      table.test.difficulty += effect.by * (effect.perSeat ? table.order.length : 1);
     }
   }
 

@@ -234,8 +234,11 @@
   function storyButtons(ctx) {
     const steps = MKH.auto.storySteps(ctx.story);
     ui.story = ctx;
-    const doing = steps.filter((step) => step !== '주요목적 넘길 수 있음').map((step) => STORY_WORDS[step.split(' ').slice(0, 2).join(' ')] || step);
-    return (doing.length ? [['storyDo', '뒷면 글대로 처리 — ' + doing.join(' · '), { primary: true }]] : []).concat(
+    const doing = steps.filter((step) => step !== '주요목적 넘길 수 있음');
+    /* 일이 길면(결정 · 조건) 단추에는 이름만 — 글은 창에 같이 보인다. */
+    const words = doing.map((step) => STORY_WORDS[step.split(' ').slice(0, 2).join(' ')]);
+    const label = (ctx.story === ctx.front ? '글대로 처리' : '뒷면 글대로 처리') + (words.every(Boolean) ? ' — ' + words.join(' · ') : '');
+    return (doing.length ? [['storyDo', label, { primary: true }]] : []).concat(
       steps.includes('주요목적 넘길 수 있음') ? [['advance', '주요목적 넘기기 (넘기기로 했다면)', { id: 'act' }]] : [],
     );
   }
@@ -259,6 +262,14 @@
     });
   }
 
+  function backShowTitle(shown) {
+    if (shown.drawn) {
+      return '이야기 — 「' + cardOf(shown.code).name + '」';
+    }
+    const what = shown.turned ? '뒤집었어요' : '쓰러뜨렸어요';
+    return MKH.text.josa('「' + cardOf(shown.from).name + '」을(를) ' + what + ' — 다른 면 「' + cardOf(shown.code).name + '」');
+  }
+
   function offerBackShow(current) {
     const shown = current.backShow;
     if (!shown || dialogs().isOpen() || localStorage.getItem(BACK_SEEN_KEY) === shown.stamp) {
@@ -266,11 +277,13 @@
     }
     localStorage.setItem(BACK_SEEN_KEY, shown.stamp);
     openDialog('sheet', {
-      title: '「' + cardOf(shown.from).name + '」을(를) 쓰러뜨렸어요 — 다른 면 「' + cardOf(shown.code).name + '」',
+      title: backShowTitle(shown),
       code: shown.code,
-      art: `<div class="tcard" data-code="${MKH.text.escape(shown.code)}">${MKH.locmap.sprite(shown.from, { back: true, big: true })}</div>`,
+      art: `<div class="tcard" data-code="${MKH.text.escape(shown.code)}">${MKH.locmap.sprite(shown.from, { back: shown.code !== shown.from, big: true })}</div>`,
       note: '다른 면의 글대로 해 주세요. 단추는 꼴이 정해진 일만 해요.',
-      secondary: storyButtons({ story: shown.code, front: shown.from }).concat([['zoom', '크게 보기', { id: shown.code }]]),
+      secondary: storyButtons({ story: shown.code, front: shown.from, uid: shown.uid, place: shown.place, seat: shown.seat }).concat([
+        ['zoom', '크게 보기', { id: shown.code }],
+      ]),
     });
     return true;
   }
@@ -598,7 +611,11 @@
     pick.bag = finishBag(lines);
     /* 12-21: 게임 중 카드가 적어 둔 기록지 줄(table.logNotes — 세팅 일 「기록지 적기」)도 같이. */
     const logged = Array.from(
-      new Set(((!pick.interlude && table().logNotes) || []).concat(lines.filter((line) => line.kind === 'log').map((line) => line.text))),
+      new Set(
+        ((!pick.interlude && (table().logNotes || []).concat(rules().endNotes(table()))) || []).concat(
+          lines.filter((line) => line.kind === 'log').map((line) => line.text),
+        ),
+      ),
     );
     pick.logged = logged;
     const made = [pick.chosen ? '고른 것: ' + pick.chosen : '', logged.length ? '기록지: ' + logged.join(' · ') : ''].filter(Boolean).join('\n');
@@ -1047,6 +1064,20 @@
   }
 
   /* 따로 둔 카드를 판에 올린다: 장소는 빈 칸을, 적은 장소를 고른다. 그 밖의 카드는 크게 보기만. */
+  /* 12-22 망령 「차례대로 전부」(이야기 카드): 따로 둔 · 더미에서 뽑은 이야기 카드는 글과 함께 띄워, 읽은 일은 단추로 처리한다. */
+  function openAsideStory(index) {
+    const code = table().aside[index];
+    openDialog('sheet', {
+      title: '이야기 — 「' + cardOf(code).name + '」',
+      code,
+      note: '글을 읽고 처리해 주세요. 단추는 꼴이 정해진 일만 해요.',
+      secondary: storyButtons({ story: code, front: code }).concat([
+        ['asideMove', '옮기기… (주요사건 옆 · 장소 · 승점 …)', { id: String(index) }],
+        ['asideGiveOpen', '조사자에게 주기', { id: String(index) }],
+      ]),
+    });
+  }
+
   function pickAside(index) {
     const code = table().aside[index];
     const type = cardOf(code).type_code;
@@ -1058,6 +1089,8 @@
       pickPlace(MKH.text.josa('「' + cardOf(code).name + '」이(가) 나타날 장소를 판에서 눌러 주세요.'), (next, placeUid) =>
         rules().spawnAside(next, index, placeUid),
       );
+    } else if (type === 'story' && !ui.asideGive) {
+      openAsideStory(index);
     } else if (type === 'asset' && !ui.asideGive) {
       /* 12-19 22:55 시험방 제보(피터 클로버 「플레이어 카드로 인식되어 그냥 꺼내려고 하면 손에 들라고 함」): 자산은 장소에 둘지 조사자에게 줄지 고른다. */
       ui.focus = { index };

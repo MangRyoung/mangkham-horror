@@ -706,10 +706,20 @@
   }
 
   /* ── 판의 카드 ── */
+  /* 12-22: 장소에 놓인 카드(위니프리드 · 콘스탄스의 단서 떨어짐)도. */
   function effectFlipSelf(table, seat, item) {
+    if (storyFace(item.code)) {
+      effectBackStory(table, seat, item);
+      return;
+    }
     const zone = zoneItem(seat, 'play', item.uid) ? 'play' : 'threat';
     if (zoneItem(seat, zone, item.uid) && otherFace(item.code)) {
       flipZoneItem(table, seat, zone, item.uid);
+      return;
+    }
+    const attached = ((placeOf(table, item.place) || {}).attach || []).findIndex((one) => (one.code || one) === item.code);
+    if (attached >= 0 && otherFace(item.code)) {
+      flipPlaceAttached(table, item.place, attached);
     } else {
       tell(table, item, '카드 창의 「뒤집기」로 뒤집어 주세요.');
     }
@@ -1003,7 +1013,7 @@
     const spots = { 손: seat.hand, 판: seatCodes(seat).slice(1).concat(places) };
     const tally = { xp: seat.bonusXp || 0, physical: 0, mental: 0 };
     Object.entries(spots).forEach(([where, codes]) =>
-      codes.flatMap((code) => MKH.auto.atGameEnd(code, where)).forEach((line) => (tally[line.key] += line.by)),
+      codes.flatMap((code) => MKH.auto.atGameEnd(code, where).filter((line) => line.key)).forEach((line) => (tally[line.key] += line.by)),
     );
     return tally;
   }
@@ -1346,7 +1356,7 @@
     exileSelf: effectExileSelf,
     testStrikes: (table) => table.test && (table.test.strikes = true),
     difficultyFrom: effectDifficultyFrom,
-    failTokens: (table, seat, item, effect) => table.test && (table.test.failTokens = effect.tokens),
+    fixedTokens: (table, seat, item, effect) => table.test && (table.test[effect.field] = effect.tokens),
     jamSelf: effectJamSelf,
     clueOnDarkest: effectClueOnDarkest,
     clueOnPlace,

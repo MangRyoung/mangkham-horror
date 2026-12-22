@@ -884,11 +884,19 @@
     [/^승점 더미로$/, storyToVictory],
   ];
 
+  /* 12-22: 표에 없는 일은 카드 효과로 — 앞면 카드가 「이 카드」, 카드를 뒤집은 조사자(없으면 그 장소 · 차례인 조사자)가 「나」. */
   function storyResolve(table, ctx) {
+    const seat =
+      table.seats[ctx.seat] || seatList(table).find((one) => ctx.place && one.at === ctx.place) || table.seats[table.active] || seatList(table)[0];
+    /* 판 밖의 이야기 카드(더미에서 뽑음 · 따로 둠)면 「여기」는 그 조사자의 장소다. */
+    const loose = ctx.story === ctx.front || !(ctx.uid || ctx.place);
+    const item = { code: ctx.front, uid: ctx.uid || '', place: ctx.place || (loose ? seat.at : '') };
     MKH.auto.storySteps(ctx.story).forEach((step) => {
       const hit = STORY_STEPS.map(([pattern, run]) => [step.match(pattern), run]).find(([found]) => found);
       if (hit) {
         hit[1](table, ctx, hit[0]);
+      } else if (step !== '주요목적 넘길 수 있음') {
+        runEffects(table, seat, item, MKH.auto.parseSteps(step));
       }
     });
     autoLog(table, '「' + nameOf(ctx.story) + '」 — 뒷면 글대로 처리했어요.');
@@ -917,7 +925,10 @@
   /* 앞면 카드를 승점 더미로: 장소면 판에서 빼고(남은 조사자 · 적은 자리를 비움), 버린 더미 · 따로 둔 곳 · 위협 영역에 있으면 거기서. */
   function storyToVictory(table, ctx) {
     const place = placeOf(table, ctx.place);
-    if (place) {
+    const spot = selfSpot(table, { code: ctx.front, uid: ctx.uid || '', place: ctx.place || '' });
+    if (spot && spot.kind !== 'place') {
+      LEAVE_SELF[spot.kind](table, spot);
+    } else if (place) {
       table.places = table.places.filter((other) => other !== place);
       seatList(table)
         .filter((seat) => seat.at === place.uid)
@@ -2065,6 +2076,10 @@
       }
       if (effect.op === 'forcedCond' && !condMet(table, seat, effect.cond, item)) {
         return false;
+      }
+      /* 12-22 결정 선택지 · 묶음 안의 「필요 …」: 하는 일이 아니라 조건이라, 안 맞으면 뒤의 일을 하지 않는다. */
+      if (!CARD_EFFECTS[effect.op] && NEEDS[effect.op]) {
+        return !!NEEDS[effect.op](table, item, effect, doer);
       }
       const next = SEAT_SWITCHES[effect.op] ? SEAT_SWITCHES[effect.op](table, seat, item, effect) : doer;
       if (next !== doer && next) {

@@ -99,8 +99,11 @@
         moveTo('attach');
         return;
       }
+      ACTIONS.asideGiveOpen({ id: String(index) });
+    },
+    asideGiveOpen: (data) => {
       ui.asideGive = true;
-      pickAside(index);
+      pickAside(Number(data.id));
       ui.asideGive = false;
     },
     victoryOpen: () => openPile('승점 더미', table().victory, [['victoryMove', '옮기기…']]),
@@ -785,8 +788,9 @@
     },
     placeStoryRead: () => openPlaceStory(ui.focus.uid),
     storyDo: () => {
-      change((next) => rules().storyResolve(next, ui.story));
-      dialogs().close();
+      if (!thenDecide(() => change((next) => rules().storyResolve(next, ui.story)))) {
+        dialogs().close();
+      }
     },
     placeEnemyFlip: () => {
       change((next) => rules().flipToEnemy(next, focusPlace(next)));

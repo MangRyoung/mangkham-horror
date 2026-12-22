@@ -48,6 +48,7 @@
     '고른 적 피해 공포': (table) => (enemyCard(targetEnemy(table)).enemy_horror || 0) + (enemyCard(targetEnemy(table)).enemy_damage || 0),
     '고른 적 체력': (table) => (targetEnemy(table) ? printedHealth(table, targetEnemy(table).code) : 0),
     '고른 적 남은 체력': (table) => (targetEnemy(table) ? ENEMY_VALUES['남은 체력'](table, targetEnemy(table)) : 0),
+    '고른 적 단서': (table) => (targetEnemy(table) || {}).clues || 0,
     '고른 적 파멸': (table) => (targetEnemy(table) || {}).doom || 0,
     '쓰러뜨린 적 공포': (table) => (MKH.data.card(table.lastDefeated) || {}).enemy_horror || 0,
     '쓰러뜨린 적 체력': (table) => (table.lastDefeated ? printedHealth(table, table.lastDefeated) : 0),
@@ -310,6 +311,32 @@
     const here = placeOf(table, seat.at);
     const uids = reach === '1칸' && here ? [here].concat(neighbors(table, here)).map((place) => place.uid) : [seat.at];
     return standingSeats(table).filter((one) => !reach || one === seat || uids.includes(one.at));
+  }
+
+  /* 판정이 열려 있는데 또 판정을 여는 일이면 줄을 세운다(크툴루 덱 — 여러 면이 저마다 판정을 시킨다). */
+  function effectAsSeat(table, seat, item, effect) {
+    const one = table.seats[effect.seat];
+    if (table.test && hasTestEffect(effect.effects)) {
+      queueTest(table, one, item, effect.effects);
+      return;
+    }
+    runEffects(table, one, item, effect.effects);
+  }
+
+  /* 12-22 크툴루 덱 「의지가 가장 높은 조사자가 …」: 그 능력이 가장 높은(낮은) 사람 — 같으면 고르고, 여기 아무도 없으면 「없으면」. */
+  function effectTopSeat(table, seat, item, effect) {
+    const here = effect.here ? hereOf(table, item) : null;
+    const pool = standingSeats(table).filter((one) => !effect.here || (here && one.at === here.uid));
+    if (!pool.length) {
+      runEffects(table, seat, item, effect.none);
+      return;
+    }
+    const score = (one) => PREY_VALUES[effect.skill](one) * (effect.most ? 1 : -1);
+    const best = Math.max(...pool.map(score));
+    const options = pool
+      .filter((one) => score(one) === best)
+      .map((one) => ({ text: one.name, tile: { who: one.id }, effects: [{ op: 'asSeat', seat: one.id, effects: effect.effects }] }));
+    askOne(table, seat || pool[0], item, options, '');
   }
 
   function effectToSeat(table, seat, item, effect) {
@@ -1416,7 +1443,8 @@
     retest: effectRetest,
     phaseAll: effectPhaseAll,
     toSeat: effectToSeat,
-    asSeat: (table, seat, item, effect) => runEffects(table, table.seats[effect.seat], item, effect.effects),
+    topSeat: effectTopSeat,
+    asSeat: effectAsSeat,
     withEnemy: effectWithEnemy,
     onEnemy: effectOnEnemy,
     pullEnemy: effectPullEnemy,

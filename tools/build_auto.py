@@ -2247,7 +2247,7 @@ PARLEY_DOES = (
     (re.compile(r'^(?:%s|he|she|they|[A-Z][\w.\' -]+) attacks you$' % PARLEY_SELF),
      lambda card, found: ['이 적의 공격'] if card.get('type_code') == 'enemy' else None),
     (re.compile(r'^[Ff]lip %s(?: over)? and resolve (?:its|his|her|the) (?:text|other side)(?: on (?:its|his|her) other side)?$' % PARLEY_SELF),
-     lambda card, found: ['알림 카드를 뒤집어 뒷면 글대로 해 주세요']),
+     lambda card, found: ['뒷면 이야기']),
     (re.compile(r'^CODEX:(\w+)$'), lambda card, found: ['알림 캠페인 안내의 「%s」 항목을 읽어 주세요' % found.group(1)]),
     # 12-20 망령 「어 뭐 해봐」([행동] 카드 전용 단추 — action_line): 교섭 · 판정이 아닌 [행동] 능력에 자주 나오는 문장.
     (re.compile(r'^[Hh]eal (\d+) (damage|horror)$'), lambda card, found: [TAKE_WORDS[found.group(2)] + ' -' + found.group(1)]),
@@ -2448,6 +2448,9 @@ ACTION_ONCE = re.compile(r' ?\((Group limit|Limit|Max) once per (round|turn|game
 
 
 def action_line(card, ability):
+    # 탑승물 옮기기(조우 카드 먼저)는 탑승물 창이 한다 — 단추를 또 만들지 않는다.
+    if VEHICLE_MOVE.match(re.sub(r'<[^>]+>', '', ability).strip()) and 'Vehicle' in (card.get('traits_en') or card.get('traits') or ''):
+        return []
     found = PARLEY_ABILITY.match(ability)
     actions, rest = found.group(1).count('[action]'), found.group(2).strip()
     cost, body = ('', rest[1:].strip()) if rest.startswith(':') else (rest.split(': ', 1) if ': ' in rest else (None, rest))
@@ -3567,7 +3570,14 @@ REVEAL_HEADS = ('폭로: ', '폭로 고르기: ')
 ACT_LINE = re.compile(r'^행동 [^:]+(?=:)')
 
 
+def drop_same_tests(kept, lines):
+    """12-22: 손으로 적은 단추가 같은 판정(능력 · 난이도)을 여는 장소는 글에서 만든 「장소 판정:」 줄을 걷는다(같은 능력이 두 번 뜨지 않게)."""
+    asked = {found for line in lines if line.startswith('단추 ') for found in re.findall(r'판정 (?:의지|지식|힘|민첩) \d+', line)}
+    kept[:] = [line for line in kept if line in lines or not (line.startswith('장소 판정: ') and '판정 ' + line[len('장소 판정: '):].split('; ')[0] in asked)]
+
+
 def replace_acts(kept, lines):
+    drop_same_tests(kept, lines)
     heads = {ACT_LINE.match(line).group() for line in lines if ACT_LINE.match(line)}
     # 12-22 일진광풍 · 「여기로 와 보시지!」: 손으로 「내면:」만 적은 카드는 글에서 만든 행동 줄을 모두 걷는다(내면 하는 일이 판정까지 연다).
     if not heads and any(line.startswith('내면:') for line in lines):

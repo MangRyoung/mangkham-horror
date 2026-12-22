@@ -141,10 +141,10 @@
     [/^이 카드 다른 조사자에게$/, 'selfPass', () => ({}), ['이 카드의 조종을 다른 조사자에게(고르기)', '이 카드 다른 조사자에게']],
     [/^이 카드 내 장소에 놓기$/, 'selfDrop', () => ({}), ['이 카드를 내 장소에 내려놓기', '이 카드 내 장소에 놓기']],
     [
-      /^이 카드 옆 장소로( 조사자 있는)?$/,
+      /^이 카드 옆 장소로( 조사자 있는| 조사자 없는)?$/,
       'selfHop',
-      (found) => ({ seats: Boolean(found[1]) }),
-      ['장소에 붙은 이 카드를 이어진 장소로', '이 카드 옆 장소로'],
+      (found) => ({ seats: found[1] === ' 조사자 있는', empty: found[1] === ' 조사자 없는' }),
+      ['장소에 붙은 이 카드 · 이 적을 이어진 장소로(조사자 없는 = 그런 곳이 있으면 거기로만)', '이 카드 옆 장소로'],
     ],
     [/^이 카드 주요사건으로$/, 'selfToAgenda', () => ({}), ['이 카드를 주요사건 옆으로', '이 카드 주요사건으로']],
     [
@@ -496,6 +496,7 @@
     [/^이 적에 붙음 (\S+)$/, (found) => ({ kind: 'foeWears', want: true, codes: found[1].split('|') })],
     [/^셈 (.+) 이하 (\d+)$/, (found) => ({ kind: 'countAbove', want: false, word: found[1], count: Number(found[2]) })],
     [/^여기 (조사자|적) (있음|없음)$/, (found) => ({ kind: 'cardHereWho', want: found[2] === '있음', who: found[1] })],
+    [/^여기 붙음 (있음|없음) (\S+)$/, (found) => ({ kind: 'cardHereWears', want: found[1] === '있음', codes: found[2].split('|') })],
     [/^여기 카드 (\S+)$/, (found) => ({ kind: 'cardHereCode', want: true, codes: found[1].split('|') })],
     [
       /^이 카드 (단서|자원|파멸|피해|공포) (\d+)(인원)?(?:\+(\d+))? (이상|이하)$/,

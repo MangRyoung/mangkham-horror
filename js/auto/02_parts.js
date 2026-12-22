@@ -233,12 +233,12 @@
     return { op: 'unknown', text };
   }
 
-  /* 「<일> ×n」은 그 일을 n번. */
+  /* 「<일> ×n」은 그 일을 n번. 12-22: 「결정: A | B ×2」 · 「수 X 고르기 …: 판정 보정 +X ×2」처럼 앞에 머리말이 있으면 ×n 은 안쪽 일의 것(전에는 통째로 n번이라 같은 것을 두 번 물었다). */
   function repeated(text) {
     if (unwrapped(text) !== text) {
       return parseLinked(text);
     }
-    const found = text.match(/^(.+) ×(\d+)$/);
+    const found = !/^[^{}]+: /.test(text) && text.match(/^(.+) ×(\d+)$/);
     return found ? Array.from({ length: Number(found[2]) }, () => parseEffect(found[1])) : [parseEffect(text)];
   }
 
@@ -264,7 +264,7 @@
   function failOption(text) {
     const labeled = /^「([^」]+)」 (.+)$/.exec(text);
     const does = labeled ? labeled[2] : text;
-    return Object.assign(parseOption(splitOut(unwrapped(does), ' 그리고 ').join('; ')), { text: labeled ? labeled[1] : text });
+    return Object.assign(parseOption(gluedByX(splitOut(unwrapped(does), ' 그리고 ')).join('; ')), { text: labeled ? labeled[1] : text });
   }
 
   /* 12-22 망령 「남긴것 자동화 해」(저주의 타래 · 자취를 쫓아서): 고르는 일 안에 또 고르는 일이 들 때 { … } 로 묶는다 — 묶인 안의 구분 글자는 가르지 않는다. */
@@ -293,11 +293,18 @@
     return splitOut(text, '; ').flatMap(repeated);
   }
 
+  /* 12-22 「{수 X 고르기 …: 토큰 -X 그리고 판정 보정 +X}」: 고른 수(X)를 쓰는 뒤의 일은 앞의 「수 X · 셈 X」와 한 덩어리 — 전에는 갈라져서 X 가 안 들어갔다. */
+  function gluedByX(parts) {
+    const asks = parts.findIndex((part) => /^(수 X 고르기|셈 X) /.test(part));
+    const last = parts.reduce((found, part, at) => (part.includes('X') ? at : found), -1);
+    return asks < 0 || last <= asks ? parts : parts.slice(0, asks).concat(parts.slice(asks, last + 1).join(' 그리고 '), parts.slice(last + 1));
+  }
+
   /* 「성공하면 · 실패하면」 뒤의 일들 — 「 그리고 」로 이은 것. */
   function parseLinked(text) {
     const inner = unwrapped(text);
     /* { 결정: A 그리고 B | C } 는 묶인 통째가 한 일(선택지 안의 「 그리고 」는 그 선택지의 것). */
-    return inner !== text && /^(결정|만약)/.test(inner) ? repeated(inner) : splitOut(inner, ' 그리고 ').flatMap(repeated);
+    return inner !== text && /^(결정|만약)/.test(inner) ? repeated(inner) : gluedByX(splitOut(inner, ' 그리고 ')).flatMap(repeated);
   }
 
   /* 구문 표: [꼴(정규식), 종류, 읽은 값을 만드는 함수, 본보기 [이름, 줄]]. 새 구문은 여기에 줄을 더한다 — 다른 곳에서 줄을 따로 뜯어 읽지 않는다.

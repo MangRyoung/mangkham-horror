@@ -19,6 +19,7 @@
     ['공포', 'horror'],
     ['단서', 'clues'],
     ['자원', 'resources'],
+    ['경보', 'alarm'],
   ];
 
   function seatEvents(before, after, seat) {
@@ -195,6 +196,7 @@
         after.places.flatMap((place) => placeEvents(before, place, doer)),
         threadEvents(before, after, doer),
         goneEvents(before, after, doer),
+        cardEvents(before, after, doer),
         clueEvents(before, after),
         vehicleEvents(before, after, doer),
       );
