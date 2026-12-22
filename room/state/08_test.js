@@ -22,7 +22,7 @@
       /* 해골 만능 열쇠: 「장막값: =1」이 붙어 있으면 인쇄된 값 대신. */
       const set = place ? (place.attach || []).map((code) => MKH.auto.attachShroudSet(code.code || code)).find((value) => value !== null) : undefined;
       const printed = set !== undefined ? set : place ? placePrinted(table, place) : 0;
-      return place ? Math.max(0, printed + attached + (place.shroudBy || 0) + alwaysShroud(table, place, seat)) : 0;
+      return place ? Math.max(0, printed + attached + (place.shroudBy || 0) - shadeOver(table, place) + alwaysShroud(table, place, seat)) : 0;
     }
     const enemy = table.enemies.find((item) => item.uid === targetUid);
     if (!enemy) {

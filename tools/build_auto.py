@@ -2472,6 +2472,9 @@ def action_line(card, ability):
     real = [step for step in steps if not step.startswith('알림 ')]
     if not real and not (paid and paid[1]):
         return []
+    # 12-22: 하는 일을 하나도 못 읽었는데 손으로 적은 행동 · 단추 줄이 있거나 탐사(장소 창 「탐사」 단추)면 빈 단추를 또 만들지 않는다.
+    if not real and (body.startswith('Explore') or any(line.startswith(('행동 ', '단추 ')) for line in manual_card_lines(card['code']))):
+        return []
     notes = ([paid[1]] if paid and paid[1] else []) + ['행동 %d' % actions] + ([] if paid else ['대가 · 조건은 카드 글'])
     limit = ' (' + ('모두 ' if once.group(1) == 'Group limit' else '') + ('게임' if once.group(2) == 'game' else '라운드') + ' 1회)' if once else ''
     after = ['알림 「%s」의 나머지 글은 카드대로 해 주세요' % (card.get('name') or '')] if tell else []

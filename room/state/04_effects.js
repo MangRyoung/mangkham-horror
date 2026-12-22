@@ -2215,6 +2215,21 @@
     );
   }
 
+  /* 12-22: 마지막에 적 · 자산을 고르는 단추인데 고를 것이 하나도 없으면 값을 치르기 전에 막는다(앞의 일이 받는 사람 · 판을 바꾸면 미리 알 수 없어 그대로 한다). */
+  const PICKING_OPS = ['nearFoe', 'myAssetPick', 'withAsset'];
+  const SHIFTING_OPS = ['toSeat', 'decide', 'sceneStep', 'when'];
+
+  function noTargetLeft(table, seat, card, effects) {
+    const doing = effects.filter((effect) => effect.op !== 'tell');
+    const last = doing[doing.length - 1];
+    return Boolean(
+      last &&
+      PICKING_OPS.includes(last.op) &&
+      !doing.some((effect) => SHIFTING_OPS.includes(effect.op)) &&
+      !DECIDE_CAN[last.op](table, seat, card, last),
+    );
+  }
+
   /* 카드의 단추를 누른다. item 이 없으면 조사자 카드의 단추. 「(라운드 1회)」 단추는 누른 것을 자리에 적어 두고 정비 때 지운다. */
   function pressButton(table, seat, item, index, target = '') {
     const card = item || { code: seat.code };
@@ -2258,6 +2273,10 @@
     const conds = button.effects.slice(0, lead < 0 ? button.effects.length : lead);
     if (!conds.every((effect) => condMet(table, seat, effect.cond, card))) {
       log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 지금 쓸 수 없어요 — 카드에 적힌 조건이 안 맞아요.');
+      return;
+    }
+    if (noTargetLeft(table, seat, card, button.effects)) {
+      log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 지금 쓸 수 없어요 — 고를 적 · 자산이 없어요.');
       return;
     }
     if (button.effects.some((effect) => effect.target) && !target) {

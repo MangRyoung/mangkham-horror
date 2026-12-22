@@ -140,7 +140,9 @@
     const most = ['자원', '단서'].includes(effect.pay) ? Math.min(effect.to, seat[PAY_KEYS[effect.pay]]) : effect.to;
     const options = numbers(effect.from, most).map((value) => ({
       text: effect.pay + ' ' + value + (effect.pay === '단서' ? (effect.spend ? '개 쓰기' : '개를 내 장소에 놓기') : value ? '' : ' (안 냄)'),
-      effects: payStep(effect.pay, value, effect.spend).concat(value || /\+X/.test(effect.text) ? withX(effect.text, value) : []),
+      effects: payStep(effect.pay, value, effect.spend).concat(
+        value || /\+X|판정 (의지|지식|힘|민첩)/.test(effect.text) ? withX(effect.text, value) : [],
+      ),
     }));
     askOne(table, seat, item, options, effect.pay + '이(가) 모자라요.');
   }

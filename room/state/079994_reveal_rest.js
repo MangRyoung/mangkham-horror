@@ -21,11 +21,14 @@
     }
   }
 
-  /* 올린 아이콘을 세는 다른 길(꿈꾸는 자의 저주 · 수면공포증 = 모두 맞음, 뒤집힌 각본 = 빼기). */
+  /* 올린 아이콘을 세는 다른 길(꿈꾸는 자의 저주 · 수면공포증 = 모두 맞음, 뒤집힌 각본 = 빼기, 흑요석 유물 = 두 배). */
   function iconsNow(test, code, iconSkill) {
     const count = iconsOf(code, iconSkill);
     if (test.iconWay === 'minus') {
       return -count;
+    }
+    if (test.iconWay === 'double') {
+      return count * 2;
     }
     if (test.iconWay !== 'any') {
       return count;
