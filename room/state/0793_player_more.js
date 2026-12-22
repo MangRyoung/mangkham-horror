@@ -639,7 +639,10 @@
 
   /* ── 조우 덱에서 적 고르기 ── */
   function effectHuntDeck(table, seat, item, effect) {
-    const isFoe = (code) => enemyCard({ code }).type_code === 'enemy' && !(effect.notElite && hasTraitCode(code, 'Elite'));
+    const isFoe = (code) =>
+      enemyCard({ code }).type_code === 'enemy' &&
+      !(effect.notElite && hasTraitCode(code, 'Elite')) &&
+      (!effect.trait || hasTraitCode(code, effect.trait));
     const deck = effect.top ? table.enc.deck.slice(0, effect.top) : table.enc.deck;
     const pool = Array.from(new Set(deck.concat(effect.discard ? table.enc.discard : []).filter(isFoe)));
     const options = pool.map((code) => ({

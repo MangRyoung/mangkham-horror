@@ -204,20 +204,16 @@
     }
   }
 
-  /* 「특성 적 찾아 뽑기」: 조우 덱 · 버린 더미의 그 특성 적이 한 이름뿐이면 뽑은 것처럼 공개, 여럿이면 조우 덱 메뉴의 찾기로(고르는 것은 사람이). */
+  /* 「특성 적 찾아 뽑기」: 조우 덱 · 버린 더미의 그 특성 적이 한 이름뿐이면 뽑은 것처럼 공개, 여럿이면 그림 타일로 고른다(고르는 것은 사람이). */
   function effectFindTraitEnemy(table, seat, item, effect) {
     const fits = (code) => (MKH.data.card(code) || {}).type_code === 'enemy' && hasTraitCode(code, effect.trait);
     const names = new Set(table.enc.deck.concat(table.enc.discard).filter(fits).map(nameOf));
-    if (names.size !== 1) {
-      log(
-        table,
-        '알림 — 「' +
-          nameOf(item.code) +
-          '」: ' +
-          (names.size
-            ? '찾을 ' + MKH.data.traitName(effect.trait) + ' 적이 여럿이에요. 조우 덱 메뉴의 「찾기」로 골라 주세요.'
-            : '조우 덱 · 버린 더미에 그 적이 없어요.'),
-      );
+    if (names.size > 1) {
+      effectHuntDeck(table, seat, item, { trait: effect.trait, discard: true, how: '뽑기', effects: [] });
+      return;
+    }
+    if (!names.size) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 조우 덱 · 버린 더미에 그 적이 없어요.');
       return;
     }
     const deckAt = table.enc.deck.findIndex(fits);

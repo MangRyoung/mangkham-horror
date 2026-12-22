@@ -2090,9 +2090,14 @@
     unknown: (table, seat, item, effect) => log(table, '모르는 구문이에요: ' + effect.text),
   };
 
+  /* 12-22 화물칸(「실패하면 한 번 더 판정」): 판정을 끝내는 중에 여는 판정은 지금 판정이 닫히며 같이 사라졌다 — 닫힌 뒤에 이어서 연다. */
+  function testAfterThis(table, effect) {
+    return Boolean((effect.op === 'test' || effect.op === 'lowTest') && table.test && table.test.endResult);
+  }
+
   function runEffects(table, seat, item, effects) {
     let doer = seat;
-    effects.every((effect) => {
+    effects.every((effect, index) => {
       if (effect.op === 'testerIfOther' && !(table.test && table.test.seat !== seat.id)) {
         return false;
       }
@@ -2106,6 +2111,10 @@
       /* 12-22 결정 선택지 · 묶음 안의 「필요 …」: 하는 일이 아니라 조건이라, 안 맞으면 뒤의 일을 하지 않는다. */
       if (!CARD_EFFECTS[effect.op] && NEEDS[effect.op]) {
         return !!NEEDS[effect.op](table, item, effect, doer);
+      }
+      if (testAfterThis(table, effect)) {
+        table.test.thenDo = (table.test.thenDo || []).concat(laterEntry(table, doer, item, { effects: effects.slice(index) }));
+        return false;
       }
       const next = SEAT_SWITCHES[effect.op] ? SEAT_SWITCHES[effect.op](table, seat, item, effect) : doer;
       if (next !== doer && next) {

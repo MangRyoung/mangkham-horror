@@ -63,7 +63,7 @@
       table,
       seat,
       item,
-      foes.map((code) => ({ text: nameOf(code), tile: { code }, effects: [{ op: 'victoryToDeck', code }] })),
+      foes.map((code) => ({ text: nameOf(code), tile: { card: code }, effects: [{ op: 'victoryToDeck', code }] })),
       '승점 더미에 맞는 적이 없어요.',
     );
   }
@@ -113,7 +113,7 @@
         item,
         Array.from(new Set(fits)).map((code) => ({
           text: nameOf(code),
-          tile: { code },
+          tile: { card: code },
           effects: [Object.assign({}, effect, { end: '맨 위', by: '카드', words: [code] })],
         })),
         '조우 버린 더미에 맞는 카드가 없어요.',
@@ -123,6 +123,7 @@
     const code = effect.end === '맨 위' ? fits[fits.length - 1] : fits[0];
     if (!code) {
       autoLog(table, '「' + nameOf(item.code) + '」: 조우 버린 더미에 맞는 카드가 없어요.');
+      runEffects(table, seat, item, effect.none || []);
       return;
     }
     table.enc.discard.splice(effect.end === '맨 위' ? table.enc.discard.lastIndexOf(code) : table.enc.discard.indexOf(code), 1);
@@ -133,6 +134,10 @@
     뽑기: (table, seat, code) => {
       autoLog(table, seat.name + ': 조우 버린 더미의 「' + nameOf(code) + '」을(를) 뽑아요.');
       drawThisFor(table, seat, code);
+    },
+    '위협 영역에': (table, seat, code) => {
+      seat.threat.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
+      autoLog(table, seat.name + ': 조우 버린 더미의 「' + nameOf(code) + '」을(를) 위협 영역에 놓았어요.');
     },
     '승점 더미로': (table, seat, code) => {
       table.victory.push(code);
@@ -227,7 +232,7 @@
         table,
         seat,
         item,
-        foes.map((code) => ({ text: nameOf(code), tile: { code }, effects: [{ op: 'milledIn', code, strike: effect.strike }] })),
+        foes.map((code) => ({ text: nameOf(code), tile: { card: code }, effects: [{ op: 'milledIn', code, strike: effect.strike }] })),
         '',
       );
     }
