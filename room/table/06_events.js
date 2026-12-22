@@ -40,6 +40,9 @@
     'zoneFacedown',
     'attachedFacedown',
     'cardRelease',
+    'sealPut',
+    'sealBack',
+    'sealMany',
   ];
 
   /* 창 안의 고르는 딱지(MKH.ui.chips 가 만든 data-…): [dataset 이름, 고른 값을 넣을 곳, 칸 이름, 다시 그릴 창] */

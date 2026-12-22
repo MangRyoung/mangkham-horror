@@ -191,10 +191,10 @@ MKH.tableview = (function () {
     const nextButton = deck.fork
       ? ''
       : !last
-      ? `<button class="ghost mini" data-do="advance" data-id="${deckName}">다음 장</button>`
-      : deck.done
-        ? `<button class="mini" data-do="finishOpen">시나리오 끝내기</button>`
-        : `<button class="ghost mini" data-do="advance" data-id="${deckName}" title="마지막 장 뒤집기">뒤집기</button>`;
+        ? `<button class="ghost mini" data-do="advance" data-id="${deckName}">다음 장</button>`
+        : deck.done
+          ? `<button class="mini" data-do="finishOpen">시나리오 끝내기</button>`
+          : `<button class="ghost mini" data-do="advance" data-id="${deckName}" title="마지막 장 뒤집기">뒤집기</button>`;
     const face = deck.done
       ? `<button class="tcard sideways" data-do="zoomBack" data-id="${escape(code)}" data-wide="1">${MKH.locmap.sprite(code, { back: true })}</button>`
       : sidewaysHtml(code, 'threadOpen', deckName);
@@ -244,8 +244,13 @@ MKH.tableview = (function () {
     if (!table.doomAsk || !table.tracks) {
       return [];
     }
-    return [`<span>${table.sharedDoom ? `주요사건에 놓을 파멸 ${table.doomAsk} — 어느 쪽에:` : `플레이어 카드의 파멸 ${table.doomAsk} — 주요사건에도:`}</span>`].concat(
-      table.tracks.map((track) => `<button class="ghost mini" data-do="doomAskPut" data-id="${escape(track.deck)}">${escape(table.sharedDoom ? cardOf(table[track.deck].codes[table[track.deck].at]).name : track.name)}</button>`),
+    return [
+      `<span>${table.sharedDoom ? `주요사건에 놓을 파멸 ${table.doomAsk} — 어느 쪽에:` : `플레이어 카드의 파멸 ${table.doomAsk} — 주요사건에도:`}</span>`,
+    ].concat(
+      table.tracks.map(
+        (track) =>
+          `<button class="ghost mini" data-do="doomAskPut" data-id="${escape(track.deck)}">${escape(table.sharedDoom ? cardOf(table[track.deck].codes[table[track.deck].at]).name : track.name)}</button>`,
+      ),
     );
   }
 
@@ -367,8 +372,21 @@ MKH.tableview = (function () {
   /* 판 위(장소 · 적 · 조사자)에 놓은 혼돈 토큰. 돌려놓기는 혼돈 주머니 창. */
   function sealedHtml(thing) {
     return (thing.sealed || []).length
-      ? `<span class="tok laid" title="놓아 둔 혼돈 토큰 — 혼돈 주머니 창에서 돌려놓아요">${thing.sealed.map((token) => tokenChip(token)).join('')}</span>`
+      ? `<span class="tok laid" title="봉인한 혼돈 토큰 — 카드 창이나 혼돈 주머니 창에서 풀어요">${thing.sealed.map((token) => tokenChip(token)).join('')}</span>`
       : '';
+  }
+
+  /* 12-22 22:49 망령 「봉인은 주머니에서 찾아서 봉인하고 해제해서 되돌려놓을 수도 있어야」: 카드 창의 봉인 줄 — 봉인한 토큰(누르면 풀기)과 봉인 창 열기. ref 는 state 0794_seals 의 자리 이름. */
+  function sealRow(ref, sealed = []) {
+    return (
+      '<span class="ctr sealrow"><small>봉인</small> ' +
+      sealed.map((token, index) => sealedPick(ref, token, index)).join('') +
+      `<button class="ghost mini" data-do="sealOpen" data-id="${escape(ref)}" title="주머니에서 토큰을 골라 봉인">토큰 고르기…</button></span>`
+    );
+  }
+
+  function sealedPick(ref, token, index) {
+    return `<button class="drawnpick" data-do="sealBack" data-id="${escape(ref)}" data-by="${index}" title="봉인을 풀어 주머니로">${tokenChip(token)}</button>`;
   }
 
   function tagField(thing) {
@@ -1327,8 +1345,36 @@ MKH.tableview = (function () {
         ? `<span class="commitcards">${cards.join('')}</span>`
         : '<span class="hint">손 카드를 여기로 끌어 놓으면 올라가요 — 다른 조사자도 올릴 수 있어요.</span>') +
       '</div>' +
-      testSpendHtml(table)
+      testSpendHtml(table) +
+      testSealsHtml(table) +
+      sealUseHtml(table)
     );
+  }
+
+  /* 12-22 22:10 망령 「'끈기'에 토큰 봉인 기능 여전히 없음」: 올린 카드에 봉인한 토큰(누르면 주머니로)과 「토큰 봉인…」. 봉인하는 카드이거나 손으로 봉인해 둔 카드만. */
+  function testSealsHtml(table) {
+    return rules()
+      .committedCards(table)
+      .map(([seat, code]) => ({ seat, code, ref: 'commit:' + seat.id + '|' + code }))
+      .map((one) => Object.assign(one, { rule: MKH.auto.commitSeal(one.code), sealed: (rules().thingAt(table, one.ref) || {}).sealed || [] }))
+      .filter(({ rule, sealed }) => rule || sealed.length)
+      .map(
+        ({ code, ref, rule, sealed }) =>
+          `<p class="testspend sealline"><small>「${escape(cardOf(code).name)}」 봉인${rule ? ' ' + sealed.length + '/' + rule.max : ''}</small> ` +
+          sealed.map((token, index) => sealedPick(ref, token, index)).join('') +
+          `<button class="mini" data-do="sealOpen" data-id="${escape(ref)}">토큰 봉인…</button></p>`,
+      )
+      .join('');
+  }
+
+  /* 봉인을 풀어 판정에 쓰는 토큰: 판정하는 조사자와 같은 장소의 「봉인 풀어 쓰기」 카드 · 조사자에게 봉인된 토큰. */
+  function sealUseHtml(table) {
+    const rows = rules().sealsToSpend(table);
+    const chips = rows.map(
+      ({ ref, index, token, where }) =>
+        `<button class="ghost mini" data-do="sealSpend" data-id="${escape(ref)}" data-by="${index}" title="${escape(where)}의 봉인을 풀어 이 판정에 쓰기">${tokenChip(token)} ${escape(where)}</button>`,
+    );
+    return chips.length ? `<p class="testspend sealline"><small>봉인 풀어 판정에 쓰기</small> ${chips.join('')}</p>` : '';
   }
 
   /* 12-19 「잘 봐!」 · 힘의 격류: 올린 카드에 더 치르는 비용 — 0 ~ 최대 단추(누른 수만큼 치르고, 줄이면 돌려준다). */
@@ -2130,6 +2176,8 @@ MKH.tableview = (function () {
     tokenLabel,
     numberInput,
     sidewaysHtml,
+    sealRow,
+    sealedPick,
     tokenChip,
     cardHtml,
     backHtml,

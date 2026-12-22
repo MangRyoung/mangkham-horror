@@ -118,7 +118,7 @@
         '」에 부착한 카드' +
         (owner ? ' — ' + owner.name + '의 카드' : '') +
         '. 판에서 조사자 매트 · 승점 더미 · 다른 장소로 끌어 놓아도 돼요.',
-      body: countersOf(item) + (cardOf(code).type_code === 'asset' ? laidHurts(cardOf(code), item) : ''),
+      body: countersOf(item, 'laid:' + uid + '|' + index) + (cardOf(code).type_code === 'asset' ? laidHurts(cardOf(code), item) : ''),
       primary: attachedTests(code)
         .concat(attachedButtons(place, code))
         .concat(
@@ -144,14 +144,15 @@
 
   /* 판의 카드(장소에 붙은 카드 · 주요사건 옆 · 주요사건/목적에 붙은 카드) 위의 단서 · 자원 칸. */
   /* 12-22 22:24 망령 「붙인 카드에 자원을 놓을 방법이 없네」: 적 · 자산에 붙은 카드도 같은 칸 — 파멸과, 쓰임새(탄약 …)가 있는 카드는 그 토큰도. */
-  function countersOf(item) {
+  function countersOf(item, ref) {
     const code = item.code || item;
     const uses = MKH.auto.usesLabel(code);
     return (
       view().counter('attachedRes', item.res || 0, '자원', 0, '', 'resource') +
       view().counter('attachedClue', item.clues || 0, '단서', 0, '', 'clue') +
       view().counter('attachedDoom', item.doom || 0, '파멸', 0, '', 'doom') +
-      (uses || item.tokens ? view().counter('attachedToken', item.tokens || 0, uses || '토큰') : '')
+      (uses || item.tokens ? view().counter('attachedToken', item.tokens || 0, uses || '토큰') : '') +
+      view().sealRow(ref, item.sealed)
     );
   }
 
@@ -223,7 +224,7 @@
       title: cardOf(item.code).name,
       code: item.code,
       note: '주요사건 옆에 놓인 카드. 라운드 끝에 버리는 카드는 탁자가 버려요(자동 처리가 켜져 있을 때).',
-      body: countersOf(item),
+      body: countersOf(item, 'card:' + uid),
       /* 12-20 민간인을 구하라(주요사건 옆 이야기 카드): 그 카드의 능력 단추도 여기서. */
       primary: MKH.auto
         .buttons(item.code)
@@ -251,7 +252,7 @@
       title: cardOf(found.item.code).name,
       code: found.item.code,
       note: rules().threadWord(found.deckName) + '에 붙은 카드. 그 장이 넘어가면 탁자가 버려요.',
-      body: countersOf(found.item),
+      body: countersOf(found.item, 'card:' + uid),
       primary: [['threadAttachedDo', '버리기', { primary: true, id: 'discard' }]],
       secondary: [['threadAttachedDo', other[1], { id: other[0] }]]
         .concat(
@@ -522,7 +523,7 @@
         mutationCounter(enemy) +
         (enemy.tag || ui.enemyMods === uid ? view().tagField(enemy) : '') +
         enemyModCounters(enemy) +
-        ((enemy.sealed || []).length ? `<div class="bar"><small>봉인한 토큰</small>${enemy.sealed.map(view().tokenChip).join('')}</div>` : '') +
+        ((enemy.sealed || []).length || ui.enemyMods === uid ? view().sealRow('enemy:' + uid, enemy.sealed) : '') +
         `<div class="statechips">${enemyChips(current, enemy)}</div>`,
       primary: [
         ['enemyFight', '전투 판정', { primary: !dead }],
@@ -540,7 +541,9 @@
       ]
         .concat(current.pursuitOn ? [['enemyPursuit', '추격 영역으로 (피해 · 파멸은 남기고 교전만 풀어요)']] : [])
         .concat(
-          ui.enemyMods === uid || hasEnemyMods(enemy) ? [] : [['enemyModsOpen', '수치 보정 · 자원 칸 · 이름표 (손으로 — 전투 · 회피 · 체력 · 공격)']],
+          ui.enemyMods === uid || hasEnemyMods(enemy)
+            ? []
+            : [['enemyModsOpen', '수치 보정 · 자원 · 토큰 봉인 · 이름표 (손으로 — 전투 · 회피 · 체력 · 공격)']],
         )
         .concat(enemyKeyButtons(current, enemy))
         /* 12-22 21:29 「그 적을 그림자 속으로 되돌리고 은폐를 다시 처리」(09567 · 09579). */
@@ -945,7 +948,7 @@
       title: cardOf(attached.code).name,
       code: attached.code,
       note: '「' + cardOf(found.code).name + '」에 붙어 있어요.',
-      body: countersOf(attached) + (cardOf(attached.code).type_code === 'asset' ? laidHurts(cardOf(attached.code), attached) : ''),
+      body: countersOf(attached, 'held:' + id) + (cardOf(attached.code).type_code === 'asset' ? laidHurts(cardOf(attached.code), attached) : ''),
       /* 12-19 19:26 망령 「부착된 카드를 소진시키는 기능 … 무기 마법 부여 / 섬세한 손질 / 혼령 방패」: 붙은 카드 소진 · 준비(딱지가 흐려진다 — 정비 단계에 저절로 준비). */
       primary: play.concat(attachedCardButtons(attached), [
         ['cardAttachedExhaust', attached.exhausted ? '준비하기' : '소진하기', { primary: !playable }],

@@ -21,7 +21,7 @@
       current.places.length > 1 ? ['swap', '다른 장소와 자리 맞바꾸기 (조사자 · 적 · 토큰은 제 장소를 따라가요)'] : null,
       current.places.length > 1 ? ['mix', '장소들의 자리 무작위로 섞기…'] : null,
       ['key', '열쇠 옮기기 · 새로 놓기…'],
-      ['token', '혼돈 토큰을 이 장소에 놓기(봉인)…'],
+      ['token', '혼돈 토큰을 이 장소에 봉인 · 풀기…'],
       minis ? ['miniPeek', '은폐 카드 1장 몰래 보기'] : null,
       minis ? ['miniMove', '은폐 카드 1장을 다른 장소로…'] : null,
       minis ? ['miniSwap', '은폐 카드를 다른 장소의 것과 1장씩 바꾸기…'] : null,
@@ -71,7 +71,7 @@
         '장소 카드의 자리만 섞여요 — 조사자 · 적 · 토큰은 제 장소를 따라가요.',
       ),
     key: () => openKeys(),
-    token: () => openLayToken('place:' + ui.focus.uid),
+    token: () => openSeals('place:' + ui.focus.uid),
     miniPeek: () => change((next) => rules().peekMini(next, actor(next), ui.focus.uid)),
     miniMove: () => openMiniMove(),
     miniSwap: () => pickOther('은폐 카드를 1장씩 바꿀 장소를 눌러 주세요.', (next, from, to) => rules().swapMinis(next, from, to), hasMini),
@@ -146,28 +146,34 @@
     change((next) => rules().moveKey(next, ui.keyMove.from, ui.keyMove.key, id === 'gone' ? '' : id));
   }
 
-  /* ── 혼돈 토큰을 판 위에: 토큰 → 놓을 곳(장소 창에서 열면 그 장소로 바로) ── */
-  function openLayToken(ref = '') {
-    ui.layRef = ref;
-    choose(
-      '어느 토큰을 놓을까요?',
-      'layToken',
-      Array.from(new Set(table().bag)).map((token) => [token, view().tokenLabel(token)]),
-      '주머니에서 빼서 판 위에 놓아요(봉인). 돌려놓기는 「혼돈 주머니」 창에서 해요.',
-    );
+  /* ── 봉인 창(dialogs.js sealsHtml) ── ref = 봉인할 자리(state 0794_seals). 누를 때마다 다시 그려 여러 개를 이어서 고른다. */
+  function openSeals(ref) {
+    ui.focus = { reopen: () => openSeals(ref) };
+    openDialog('seals', { table: structuredClone(table()), ref });
   }
 
-  function pickLayToken(token) {
-    if (ui.layRef) {
-      dialogs().close();
-      change((next) => rules().layToken(next, token, ui.layRef));
-      return;
-    }
-    ui.layToken = token;
-    openTargets('layTokenTo', '', thingTargets(), {
-      title: view().tokenLabel(token) + ' 토큰을 어디에?',
-      hint: '놓을 조사자 · 장소 · 적을 눌러 주세요.',
+  /* 혼돈 주머니 창의 「…에 봉인」: 자리를 고르면 봉인 창. 판정 중이면 올린 카드도. */
+  function openLayToken() {
+    const committed = table().test ? rules().committedCards(table()) : [];
+    openTargets('sealOpen', '', committed.map(([seat, code]) => ({ id: 'commit:' + seat.id + '|' + code, card: code })).concat(thingTargets()), {
+      title: '어디에 봉인할까요?',
+      hint: '토큰을 봉인할 조사자 · 장소 · 적 · 올린 카드를 눌러 주세요. 다른 카드는 그 카드 창의 「봉인…」에서 해요.',
     });
+  }
+
+  /* 판정에 카드를 올렸을 때: 봉인하는 카드(끈기)면 봉인 창을 바로 연다. */
+  function commitThenSeal(seatId, code, work) {
+    const count = () =>
+      table().test
+        ? rules()
+            .committedCards(table())
+            .filter(([seat, one]) => seat.id === seatId && one === code).length
+        : 0;
+    const before = count();
+    work();
+    if (MKH.auto.commitSeal(code) && count() > before) {
+      openSeals('commit:' + seatId + '|' + code);
+    }
   }
 
   /* ── 덱 맨 위 · 맨 밑 n장 사이에 섞기(옮기기의 갈 곳 하나 — 덱을 고르고 장수를 고른다) ── */

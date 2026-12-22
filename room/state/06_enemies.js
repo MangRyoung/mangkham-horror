@@ -617,6 +617,7 @@
     if (!attached) {
       return;
     }
+    freeSeals(table, attached);
     const seat = table.seats[attached.owner];
     (toHand && seat ? seat.hand : attachedPile(table, attached)).push(attached.code);
     moveLog(
@@ -666,6 +667,7 @@
     if (stuck.length) {
       rememberStuck(table, host.code, stuck);
     }
+    all.forEach((item) => freeSeals(table, item));
     attached.forEach((item) => (MKH.auto.hostRules(item.code).includes('떠나면 따로 둠') ? table.aside : attachedPile(table, item)).push(item.code));
     if (attached.length) {
       moveLog(table, '「' + nameOf(host.code) + '」에 붙어 있던 카드 ' + attached.length + '장도 버렸어요.', attached[0].code);
@@ -681,6 +683,7 @@
     if (!item) {
       return;
     }
+    freeSeals(table, item);
     const code = item.code || item;
     seat[zone].push(zone === 'play' ? playItem(table, code) : { uid: nextUid(table), code, exhausted: false, tokens: 0 });
     moveLog(table, seat.name + ': 「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) ' + ZONE_WORDS[zone] + '으로 가져왔어요.', code, {
@@ -701,6 +704,9 @@
     const code = item.code || item;
     const owner = table.seats[item.owner];
     const other = placeOf(table, where);
+    if (!other) {
+      freeSeals(table, item);
+    }
     if (where === 'victory') {
       table.victory.push(code);
       moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 승점 더미에 놓았어요.', code, { place });
@@ -719,6 +725,7 @@
   function detachPlace(table, place) {
     (place.attach || []).forEach((item) => {
       const owner = table.seats[item.owner];
+      freeSeals(table, item);
       (owner ? owner.discard : table.enc.discard).push(item.code || item);
       moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(item.code || item) + '」을(를) 버렸어요.', item.code || item, { place });
     });

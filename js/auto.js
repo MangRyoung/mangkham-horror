@@ -5354,6 +5354,18 @@ MKH.auto = (function () {
       (found) => ({ from: found[1], max: Number(found[2]) }),
       ['판정에 올릴 때 더 치르는 비용(판정 띠에서 고르기)', '올릴 때 비용: 자원 최대 3'],
     ],
+    /* 12-22 22:10 망령 「'끈기'에 토큰 봉인 기능 여전히 없음」: 판정에 올린 카드에 주머니의 토큰을 골라 봉인(내리거나 판정이 끝나면 주머니로), 모두 적힌 토큰이면 일. */
+    [
+      /^올려 봉인: 최대 (\d+)(?: 제외 (\S+))?(?:; 모두 (\S+) 이면 (.+))?$/,
+      'commitSeal',
+      (found) => ({
+        max: Number(found[1]),
+        except: found[2] ? found[2].split('|') : [],
+        good: found[3] ? found[3].split('|') : [],
+        effects: found[4] ? parseEffects(found[4]) : [],
+      }),
+      ['판정에 올리면 주머니에서 토큰을 골라 봉인', '올려 봉인: 최대 3 제외 auto_fail; 모두 0|+1|bless|elder_sign 이면 카드 뽑기 2'],
+    ],
     [
       /^쓴 만큼 아이콘: ((?:의지|지식|힘|민첩|와일드)(?: (?:의지|지식|힘|민첩|와일드))*)$/,
       'spentIcons',
@@ -6615,6 +6627,7 @@ MKH.auto = (function () {
     'permanent',
     'negativeIcons',
     'commitSpend',
+    'commitSeal',
     'spentIcons',
     'mustCommit',
     'beneath',
@@ -6774,6 +6787,7 @@ MKH.auto = (function () {
     permanent: '영구',
     negativeIcons: '아이콘 빼기',
     commitSpend: '올릴 때 더 치르는 비용',
+    commitSeal: '올릴 때 봉인',
     spentIcons: '쓴 만큼 아이콘',
     mustCommit: '꼭 올리기',
     beneath: '밑 카드',
@@ -7291,6 +7305,11 @@ MKH.auto = (function () {
   /* 12-19: 올릴 때 더 치르는 비용({ from: 자원|충전, max }) · 쓴 만큼 붙는 아이콘 — 없으면 null / 빈 목록. */
   function commitSpend(code) {
     return effects('cards', code, 'commitSpend')[0] || null;
+  }
+
+  /* 올린 카드의 봉인({ max, except, good, effects }) — 없으면 null. */
+  function commitSeal(code) {
+    return effects('cards', code, 'commitSeal')[0] || null;
   }
 
   function spentIcons(code) {
@@ -8174,6 +8193,7 @@ MKH.auto = (function () {
 
   return {
     commitSpend,
+    commitSeal,
     faction,
     doomFixed,
     stageBefore,

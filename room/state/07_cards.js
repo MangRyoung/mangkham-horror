@@ -931,7 +931,11 @@
     }
   }
 
-  function returnTokens(table) {
+  /* 올린 카드의 봉인(끈기)은 판정이 끝날 때 같이 풀린다 — 판정 중에 토큰만 돌려놓을 때(keepSeals)는 그대로. */
+  function returnTokens(table, keepSeals = false) {
+    if (!keepSeals) {
+      freeCommitSeals(table);
+    }
     clearSideTokens(table);
     table.bag.push(...table.drawn.filter((token) => !SINGLE_USE_TOKENS.includes(token)));
     table.drawn = [];

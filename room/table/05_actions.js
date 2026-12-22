@@ -170,11 +170,11 @@
     keyNew: (data) => openKeyTo(null, data.id),
     keyTo: (data) => moveKeyTo(data.id),
     layTokenOpen: () => openLayToken(),
-    layToken: (data) => pickLayToken(data.id),
-    layTokenTo: (data) => {
-      dialogs().close();
-      change((next) => rules().layToken(next, ui.layToken, data.id));
-    },
+    sealOpen: (data) => openSeals(data.id),
+    sealPut: (data) => change((next) => rules().sealAt(next, data.id, data.token)),
+    sealBack: (data) => change((next) => rules().liftToken(next, data.id, Number(data.by))),
+    sealMany: (data) => change((next) => rules().sealMany(next, data.id, data.by)),
+    sealSpend: (data) => thenDecide(() => change((next) => rules().spendSeal(next, data.id, Number(data.by)))),
     laidTokenBack: (data) => {
       ui.opened = true;
       change((next) => rules().liftToken(next, data.id, Number(data.by)));
@@ -649,7 +649,7 @@
       ui.drawnPick = -1;
       change((next) => rules().dropDrawn(next, index, data.id === 'only'));
     },
-    tokenReturn: () => change((next) => rules().returnTokens(next)),
+    tokenReturn: () => change((next) => rules().returnTokens(next, true)),
     tokenBack: (data) => change((next) => rules().dropDrawn(next, Number(data.id), false)),
     bagMenu: () => openDialog('bag', { table: table() }),
     bagFold: () => {
@@ -1104,7 +1104,7 @@
     placeFind: () => change((next) => findClue(next)),
     failChoose: (data) => change((next) => rules().chooseFail(next, Number(data.id))),
     handCard: (data) => pressHandCard(Number(data.id)),
-    handCommit: () => change((next) => rules().toggleCommit(next, ui.focus.index)),
+    handCommit: () => toggleCommit(ui.focus.index),
     handPlay: (data) => playOrAttach(Number(data.by)),
     handPlayFor: (data) => changeSeat((mine, next) => rules().playForOther(next, mine, ui.focus.index, Number(data.by), data.id)),
     handPlayTarget: (data) => {
@@ -1146,7 +1146,7 @@
       openHosts('handAttachTo', shownSeat(table()).hand[ui.focus.index]);
     },
     handAssist: () => commitFromHand(ui.focus.index),
-    commitToggle: (data) => change((next) => rules().toggleCommit(next, Number(data.id))),
+    commitToggle: (data) => toggleCommit(Number(data.id)),
     assistReturn: (data) => change((next) => rules().assistReturn(next, Number(data.id))),
     zoneCard: (data) => openZoneCard(data.id),
     cardExhaust: (data) => change((next) => exhaustCard(next, data.id)),
@@ -1164,16 +1164,6 @@
         '어느 토큰을 봉인할까요?',
         'cardSeal',
         tokens.map((token) => [token, view().tokenLabel(token)]),
-      );
-    },
-    /* 12-20 손 조작 빈 곳: 봉인 구문이 없는 카드(고대 문명의 봉인 · 마테오 신부 · 시나리오 효과)도 주머니의 토큰을 손으로 봉인한다(풀기는 전처럼). */
-    cardSealAnyOpen: () => {
-      const tokens = Array.from(new Set(table().bag));
-      choose(
-        '어느 토큰을 봉인할까요?',
-        'cardSeal',
-        tokens.map((token) => [token, view().tokenLabel(token)]),
-        '카드 글대로 골라 주세요. 카드가 플레이 영역을 떠나면 주머니로 돌아가요.',
       );
     },
     cardSeal: (data) => changeSeat((seat, next) => rules().sealToken(next, seat, focusItem(next), data.id)),

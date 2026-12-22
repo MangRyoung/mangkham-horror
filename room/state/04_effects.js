@@ -572,6 +572,7 @@
       return;
     }
     const [item] = table.agendaSide.splice(index, 1);
+    freeSeals(table, item);
     const seat = table.seats[seatId];
     if (seat) {
       seat.threat.push({ uid: nextUid(table), code: item.code, exhausted: false, tokens: 0 });

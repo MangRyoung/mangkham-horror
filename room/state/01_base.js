@@ -358,8 +358,10 @@ MKH.tablestate = (function () {
 
   /* 판을 떠나는 적에 봉인된 토큰(이그의 뱀)은 주머니로 돌아간다. */
   function freeSeals(table, card) {
-    table.bag.push(...(card.sealed || []));
-    card.sealed = [];
+    if ((card.sealed || []).length) {
+      table.bag.push(...card.sealed);
+      card.sealed = [];
+    }
   }
 
   function throwFoes(table, enemies) {
@@ -629,6 +631,7 @@ MKH.tablestate = (function () {
     if (rule.token) {
       host.tokens = Math.max(0, (host.tokens || 0) - 1);
     }
+    freeSeals(table, attached);
     seat.hand.push(attached.code);
     moveLog(
       table,

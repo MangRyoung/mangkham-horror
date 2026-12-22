@@ -273,9 +273,34 @@ MKH.roomdialogs = (function () {
       .laidTokens(table)
       .map(
         ({ ref, index, token, where }) =>
-          `<button class="ghost mini" data-do="laidTokenBack" data-id="${escape(ref)}" data-by="${index}" title="주머니로 돌려놓기">${view().tokenChip(token)} ${escape(where)} ✕</button>`,
+          `<button class="ghost mini" data-do="laidTokenBack" data-id="${escape(ref)}" data-by="${index}" title="봉인을 풀어 주머니로">${view().tokenChip(token)} ${escape(where)} ✕</button>`,
       );
-    return `<div class="bar wrap"><small>판 위에 놓은 토큰</small>${laid.join('')}<button class="ghost mini" data-do="layTokenOpen">조사자 · 장소 · 적 위에 놓기…</button></div>`;
+    return `<div class="bar wrap"><small>봉인한 토큰 — 누르면 주머니로</small>${laid.join('')}<button class="ghost mini" data-do="layTokenOpen">조사자 · 장소 · 적 · 올린 카드에 봉인…</button></div>`;
+  }
+
+  /* 12-22 22:49 망령 「봉인은 주머니에서 찾아서 봉인하고 해제해서 되돌려놓을 수도 있어야 하고」: 봉인 창 한 벌 — 위 = 이 자리에 봉인한 토큰(누르면 주머니로),
+     아래 = 주머니의 토큰 종류와 개수(누르면 봉인). 카드 글에 맞는 토큰이 앞, 나머지는 「글 밖」으로 흐리게(그래도 누를 수 있다 — 손으로). */
+  function sealsHtml({ table, ref }) {
+    const { name, sealed, max, fits, quick, note } = rules().sealSheet(table, ref);
+    const kinds = MKH.campaign.TOKENS.map(([token]) => token)
+      .concat(table.bag)
+      .filter((token, index, all) => all.indexOf(token) === index && table.bag.includes(token));
+    const pick = (token) => {
+      const count = table.bag.filter((one) => one === token).length;
+      return `<button class="ghost sealpick${fits(token) ? '' : ' off'}" data-do="sealPut" data-id="${escape(ref)}" data-token="${escape(token)}">${view().tokenChip(token)}<small>${escape(view().tokenLabel(token))} ×${count}</small></button>`;
+    };
+    const rest = kinds.filter((token) => !fits(token));
+    return frame(
+      '토큰 봉인 — ' + name,
+      `<div class="sealnow"><small>봉인한 토큰 ${sealed.length}${max ? '/' + max : ''} — 누르면 풀려서 주머니로</small>` +
+        `<span class="sealrow">${sealed.map((token, index) => view().sealedPick(ref, token, index)).join('') || '<span class="hint">아직 없어요.</span>'}</span></div>` +
+        (quick.length
+          ? `<div class="bar wrap">${quick.map(([kind, label, ready]) => (ready ? `<button class="ghost" data-do="sealMany" data-id="${escape(ref)}" data-by="${kind}">${escape(label)}</button>` : `<span class="hint">${escape(label)}</span>`)).join('')}</div>`
+          : '') +
+        `<small>주머니 — 누르면 봉인</small><div class="sealgrid">${kinds.filter(fits).map(pick).join('')}</div>` +
+        (rest.length ? `<small>카드 글 밖의 토큰 (손으로)</small><div class="sealgrid">${rest.map(pick).join('')}</div>` : '') +
+        `<p class="hint">${escape(note)}</p>`,
+    );
   }
 
   function menuHtml({ table }) {
@@ -828,6 +853,7 @@ MKH.roomdialogs = (function () {
     soak: soakDialogHtml,
     pay: payHtml,
     bag: bagHtml,
+    seals: sealsHtml,
     menu: menuHtml,
     setup: setupHtml,
     finish: finishHtml,

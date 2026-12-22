@@ -43,6 +43,11 @@
     return effects('cards', code, 'commitSpend')[0] || null;
   }
 
+  /* 올린 카드의 봉인({ max, except, good, effects }) — 없으면 null. */
+  function commitSeal(code) {
+    return effects('cards', code, 'commitSeal')[0] || null;
+  }
+
   function spentIcons(code) {
     return effects('cards', code, 'spentIcons').flatMap((line) => line.icons);
   }
@@ -924,6 +929,7 @@
 
   return {
     commitSpend,
+    commitSeal,
     faction,
     doomFixed,
     stageBefore,

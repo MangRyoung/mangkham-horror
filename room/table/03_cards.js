@@ -35,6 +35,12 @@
     return Boolean(current.test) && ui.testFold === testKey(current.test);
   }
 
+  /* 판정하는 조사자의 손 카드 한 장을 올리거나 내린다. */
+  function toggleCommit(index) {
+    const seat = table().seats[table().test.seat];
+    commitThenSeal(seat.id, seat.hand[index], () => change((next) => rules().toggleCommit(next, index)));
+  }
+
   /* 손 카드를 판정에 올린다: 판정하는 조사자면 손 번호로(committed), 다른 조사자면 그 사람의 손에서 꺼내(assist — 16:59 망령 「남들도 다른 사람 판정창 보고 커밋 던져줄 수 있게」). */
   function commitFromHand(index) {
     const current = table();
@@ -44,9 +50,9 @@
       return;
     }
     if (test.seat !== seat.id) {
-      change((next) => rules().assistCommit(next, seat.id, index));
+      commitThenSeal(seat.id, seat.hand[index], () => change((next) => rules().assistCommit(next, seat.id, index)));
     } else if (!test.committed.includes(index)) {
-      change((next) => rules().toggleCommit(next, index));
+      toggleCommit(index);
     }
   }
 
@@ -61,7 +67,7 @@
        판정 중이라도 「신속」 카드(아직 안 올린 것)는 카드 창을 연다 — 「판정에 올리기」와 「내기」 중에 고른다. */
     const fast = committing && !test.committed.includes(index) && rules().isFast(cardOf(shownSeat(current).hand[index]));
     if (committing && !fast) {
-      change((next) => rules().toggleCommit(next, index));
+      toggleCommit(index);
     } else {
       openHandCard(index, fast);
     }
@@ -135,7 +141,8 @@
             ['zoneFacedown', item.facedown ? '앞면으로 돌리기' : '뒷면으로 놓기 (글이 없는 카드로 침)'],
           ].concat(hollowOffer(table(), 'zoneHollow'))
       ).concat(
-        canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : [['cardSealAnyOpen', '혼돈 토큰 봉인 (손으로 — 주머니에서 아무거나)']],
+        canSeal && MKH.auto.sealsDrawn(item.code) ? [['cardSealOpen', '방금 뽑은 토큰 봉인']] : [],
+        [['sealOpen', '혼돈 토큰 봉인 · 풀기 (주머니에서 골라)', { id: 'card:' + uid }]],
         [['zoneAttachAny', '판의 적 · 자산에 옮겨 붙이기…']],
         faceOffer(item.code, 'zoneFlip'),
       ),

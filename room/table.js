@@ -858,7 +858,7 @@ MKH.table = (function () {
       current.places.length > 1 ? ['swap', '다른 장소와 자리 맞바꾸기 (조사자 · 적 · 토큰은 제 장소를 따라가요)'] : null,
       current.places.length > 1 ? ['mix', '장소들의 자리 무작위로 섞기…'] : null,
       ['key', '열쇠 옮기기 · 새로 놓기…'],
-      ['token', '혼돈 토큰을 이 장소에 놓기(봉인)…'],
+      ['token', '혼돈 토큰을 이 장소에 봉인 · 풀기…'],
       minis ? ['miniPeek', '은폐 카드 1장 몰래 보기'] : null,
       minis ? ['miniMove', '은폐 카드 1장을 다른 장소로…'] : null,
       minis ? ['miniSwap', '은폐 카드를 다른 장소의 것과 1장씩 바꾸기…'] : null,
@@ -908,7 +908,7 @@ MKH.table = (function () {
         '장소 카드의 자리만 섞여요 — 조사자 · 적 · 토큰은 제 장소를 따라가요.',
       ),
     key: () => openKeys(),
-    token: () => openLayToken('place:' + ui.focus.uid),
+    token: () => openSeals('place:' + ui.focus.uid),
     miniPeek: () => change((next) => rules().peekMini(next, actor(next), ui.focus.uid)),
     miniMove: () => openMiniMove(),
     miniSwap: () => pickOther('은폐 카드를 1장씩 바꿀 장소를 눌러 주세요.', (next, from, to) => rules().swapMinis(next, from, to), hasMini),
@@ -983,28 +983,34 @@ MKH.table = (function () {
     change((next) => rules().moveKey(next, ui.keyMove.from, ui.keyMove.key, id === 'gone' ? '' : id));
   }
 
-  /* ── 혼돈 토큰을 판 위에: 토큰 → 놓을 곳(장소 창에서 열면 그 장소로 바로) ── */
-  function openLayToken(ref = '') {
-    ui.layRef = ref;
-    choose(
-      '어느 토큰을 놓을까요?',
-      'layToken',
-      Array.from(new Set(table().bag)).map((token) => [token, view().tokenLabel(token)]),
-      '주머니에서 빼서 판 위에 놓아요(봉인). 돌려놓기는 「혼돈 주머니」 창에서 해요.',
-    );
+  /* ── 봉인 창(dialogs.js sealsHtml) ── ref = 봉인할 자리(state 0794_seals). 누를 때마다 다시 그려 여러 개를 이어서 고른다. */
+  function openSeals(ref) {
+    ui.focus = { reopen: () => openSeals(ref) };
+    openDialog('seals', { table: structuredClone(table()), ref });
   }
 
-  function pickLayToken(token) {
-    if (ui.layRef) {
-      dialogs().close();
-      change((next) => rules().layToken(next, token, ui.layRef));
-      return;
-    }
-    ui.layToken = token;
-    openTargets('layTokenTo', '', thingTargets(), {
-      title: view().tokenLabel(token) + ' 토큰을 어디에?',
-      hint: '놓을 조사자 · 장소 · 적을 눌러 주세요.',
+  /* 혼돈 주머니 창의 「…에 봉인」: 자리를 고르면 봉인 창. 판정 중이면 올린 카드도. */
+  function openLayToken() {
+    const committed = table().test ? rules().committedCards(table()) : [];
+    openTargets('sealOpen', '', committed.map(([seat, code]) => ({ id: 'commit:' + seat.id + '|' + code, card: code })).concat(thingTargets()), {
+      title: '어디에 봉인할까요?',
+      hint: '토큰을 봉인할 조사자 · 장소 · 적 · 올린 카드를 눌러 주세요. 다른 카드는 그 카드 창의 「봉인…」에서 해요.',
     });
+  }
+
+  /* 판정에 카드를 올렸을 때: 봉인하는 카드(끈기)면 봉인 창을 바로 연다. */
+  function commitThenSeal(seatId, code, work) {
+    const count = () =>
+      table().test
+        ? rules()
+            .committedCards(table())
+            .filter(([seat, one]) => seat.id === seatId && one === code).length
+        : 0;
+    const before = count();
+    work();
+    if (MKH.auto.commitSeal(code) && count() > before) {
+      openSeals('commit:' + seatId + '|' + code);
+    }
   }
 
   /* ── 덱 맨 위 · 맨 밑 n장 사이에 섞기(옮기기의 갈 곳 하나 — 덱을 고르고 장수를 고른다) ── */
@@ -1172,7 +1178,7 @@ MKH.table = (function () {
         '」에 부착한 카드' +
         (owner ? ' — ' + owner.name + '의 카드' : '') +
         '. 판에서 조사자 매트 · 승점 더미 · 다른 장소로 끌어 놓아도 돼요.',
-      body: countersOf(item) + (cardOf(code).type_code === 'asset' ? laidHurts(cardOf(code), item) : ''),
+      body: countersOf(item, 'laid:' + uid + '|' + index) + (cardOf(code).type_code === 'asset' ? laidHurts(cardOf(code), item) : ''),
       primary: attachedTests(code)
         .concat(attachedButtons(place, code))
         .concat(
@@ -1198,14 +1204,15 @@ MKH.table = (function () {
 
   /* 판의 카드(장소에 붙은 카드 · 주요사건 옆 · 주요사건/목적에 붙은 카드) 위의 단서 · 자원 칸. */
   /* 12-22 22:24 망령 「붙인 카드에 자원을 놓을 방법이 없네」: 적 · 자산에 붙은 카드도 같은 칸 — 파멸과, 쓰임새(탄약 …)가 있는 카드는 그 토큰도. */
-  function countersOf(item) {
+  function countersOf(item, ref) {
     const code = item.code || item;
     const uses = MKH.auto.usesLabel(code);
     return (
       view().counter('attachedRes', item.res || 0, '자원', 0, '', 'resource') +
       view().counter('attachedClue', item.clues || 0, '단서', 0, '', 'clue') +
       view().counter('attachedDoom', item.doom || 0, '파멸', 0, '', 'doom') +
-      (uses || item.tokens ? view().counter('attachedToken', item.tokens || 0, uses || '토큰') : '')
+      (uses || item.tokens ? view().counter('attachedToken', item.tokens || 0, uses || '토큰') : '') +
+      view().sealRow(ref, item.sealed)
     );
   }
 
@@ -1277,7 +1284,7 @@ MKH.table = (function () {
       title: cardOf(item.code).name,
       code: item.code,
       note: '주요사건 옆에 놓인 카드. 라운드 끝에 버리는 카드는 탁자가 버려요(자동 처리가 켜져 있을 때).',
-      body: countersOf(item),
+      body: countersOf(item, 'card:' + uid),
       /* 12-20 민간인을 구하라(주요사건 옆 이야기 카드): 그 카드의 능력 단추도 여기서. */
       primary: MKH.auto
         .buttons(item.code)
@@ -1305,7 +1312,7 @@ MKH.table = (function () {
       title: cardOf(found.item.code).name,
       code: found.item.code,
       note: rules().threadWord(found.deckName) + '에 붙은 카드. 그 장이 넘어가면 탁자가 버려요.',
-      body: countersOf(found.item),
+      body: countersOf(found.item, 'card:' + uid),
       primary: [['threadAttachedDo', '버리기', { primary: true, id: 'discard' }]],
       secondary: [['threadAttachedDo', other[1], { id: other[0] }]]
         .concat(
@@ -1576,7 +1583,7 @@ MKH.table = (function () {
         mutationCounter(enemy) +
         (enemy.tag || ui.enemyMods === uid ? view().tagField(enemy) : '') +
         enemyModCounters(enemy) +
-        ((enemy.sealed || []).length ? `<div class="bar"><small>봉인한 토큰</small>${enemy.sealed.map(view().tokenChip).join('')}</div>` : '') +
+        ((enemy.sealed || []).length || ui.enemyMods === uid ? view().sealRow('enemy:' + uid, enemy.sealed) : '') +
         `<div class="statechips">${enemyChips(current, enemy)}</div>`,
       primary: [
         ['enemyFight', '전투 판정', { primary: !dead }],
@@ -1594,7 +1601,9 @@ MKH.table = (function () {
       ]
         .concat(current.pursuitOn ? [['enemyPursuit', '추격 영역으로 (피해 · 파멸은 남기고 교전만 풀어요)']] : [])
         .concat(
-          ui.enemyMods === uid || hasEnemyMods(enemy) ? [] : [['enemyModsOpen', '수치 보정 · 자원 칸 · 이름표 (손으로 — 전투 · 회피 · 체력 · 공격)']],
+          ui.enemyMods === uid || hasEnemyMods(enemy)
+            ? []
+            : [['enemyModsOpen', '수치 보정 · 자원 · 토큰 봉인 · 이름표 (손으로 — 전투 · 회피 · 체력 · 공격)']],
         )
         .concat(enemyKeyButtons(current, enemy))
         /* 12-22 21:29 「그 적을 그림자 속으로 되돌리고 은폐를 다시 처리」(09567 · 09579). */
@@ -1999,7 +2008,7 @@ MKH.table = (function () {
       title: cardOf(attached.code).name,
       code: attached.code,
       note: '「' + cardOf(found.code).name + '」에 붙어 있어요.',
-      body: countersOf(attached) + (cardOf(attached.code).type_code === 'asset' ? laidHurts(cardOf(attached.code), attached) : ''),
+      body: countersOf(attached, 'held:' + id) + (cardOf(attached.code).type_code === 'asset' ? laidHurts(cardOf(attached.code), attached) : ''),
       /* 12-19 19:26 망령 「부착된 카드를 소진시키는 기능 … 무기 마법 부여 / 섬세한 손질 / 혼령 방패」: 붙은 카드 소진 · 준비(딱지가 흐려진다 — 정비 단계에 저절로 준비). */
       primary: play.concat(attachedCardButtons(attached), [
         ['cardAttachedExhaust', attached.exhausted ? '준비하기' : '소진하기', { primary: !playable }],
@@ -2161,6 +2170,12 @@ MKH.table = (function () {
     return Boolean(current.test) && ui.testFold === testKey(current.test);
   }
 
+  /* 판정하는 조사자의 손 카드 한 장을 올리거나 내린다. */
+  function toggleCommit(index) {
+    const seat = table().seats[table().test.seat];
+    commitThenSeal(seat.id, seat.hand[index], () => change((next) => rules().toggleCommit(next, index)));
+  }
+
   /* 손 카드를 판정에 올린다: 판정하는 조사자면 손 번호로(committed), 다른 조사자면 그 사람의 손에서 꺼내(assist — 16:59 망령 「남들도 다른 사람 판정창 보고 커밋 던져줄 수 있게」). */
   function commitFromHand(index) {
     const current = table();
@@ -2170,9 +2185,9 @@ MKH.table = (function () {
       return;
     }
     if (test.seat !== seat.id) {
-      change((next) => rules().assistCommit(next, seat.id, index));
+      commitThenSeal(seat.id, seat.hand[index], () => change((next) => rules().assistCommit(next, seat.id, index)));
     } else if (!test.committed.includes(index)) {
-      change((next) => rules().toggleCommit(next, index));
+      toggleCommit(index);
     }
   }
 
@@ -2187,7 +2202,7 @@ MKH.table = (function () {
        판정 중이라도 「신속」 카드(아직 안 올린 것)는 카드 창을 연다 — 「판정에 올리기」와 「내기」 중에 고른다. */
     const fast = committing && !test.committed.includes(index) && rules().isFast(cardOf(shownSeat(current).hand[index]));
     if (committing && !fast) {
-      change((next) => rules().toggleCommit(next, index));
+      toggleCommit(index);
     } else {
       openHandCard(index, fast);
     }
@@ -2261,7 +2276,8 @@ MKH.table = (function () {
             ['zoneFacedown', item.facedown ? '앞면으로 돌리기' : '뒷면으로 놓기 (글이 없는 카드로 침)'],
           ].concat(hollowOffer(table(), 'zoneHollow'))
       ).concat(
-        canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : [['cardSealAnyOpen', '혼돈 토큰 봉인 (손으로 — 주머니에서 아무거나)']],
+        canSeal && MKH.auto.sealsDrawn(item.code) ? [['cardSealOpen', '방금 뽑은 토큰 봉인']] : [],
+        [['sealOpen', '혼돈 토큰 봉인 · 풀기 (주머니에서 골라)', { id: 'card:' + uid }]],
         [['zoneAttachAny', '판의 적 · 자산에 옮겨 붙이기…']],
         faceOffer(item.code, 'zoneFlip'),
       ),
@@ -4322,11 +4338,11 @@ MKH.table = (function () {
     keyNew: (data) => openKeyTo(null, data.id),
     keyTo: (data) => moveKeyTo(data.id),
     layTokenOpen: () => openLayToken(),
-    layToken: (data) => pickLayToken(data.id),
-    layTokenTo: (data) => {
-      dialogs().close();
-      change((next) => rules().layToken(next, ui.layToken, data.id));
-    },
+    sealOpen: (data) => openSeals(data.id),
+    sealPut: (data) => change((next) => rules().sealAt(next, data.id, data.token)),
+    sealBack: (data) => change((next) => rules().liftToken(next, data.id, Number(data.by))),
+    sealMany: (data) => change((next) => rules().sealMany(next, data.id, data.by)),
+    sealSpend: (data) => thenDecide(() => change((next) => rules().spendSeal(next, data.id, Number(data.by)))),
     laidTokenBack: (data) => {
       ui.opened = true;
       change((next) => rules().liftToken(next, data.id, Number(data.by)));
@@ -4801,7 +4817,7 @@ MKH.table = (function () {
       ui.drawnPick = -1;
       change((next) => rules().dropDrawn(next, index, data.id === 'only'));
     },
-    tokenReturn: () => change((next) => rules().returnTokens(next)),
+    tokenReturn: () => change((next) => rules().returnTokens(next, true)),
     tokenBack: (data) => change((next) => rules().dropDrawn(next, Number(data.id), false)),
     bagMenu: () => openDialog('bag', { table: table() }),
     bagFold: () => {
@@ -5256,7 +5272,7 @@ MKH.table = (function () {
     placeFind: () => change((next) => findClue(next)),
     failChoose: (data) => change((next) => rules().chooseFail(next, Number(data.id))),
     handCard: (data) => pressHandCard(Number(data.id)),
-    handCommit: () => change((next) => rules().toggleCommit(next, ui.focus.index)),
+    handCommit: () => toggleCommit(ui.focus.index),
     handPlay: (data) => playOrAttach(Number(data.by)),
     handPlayFor: (data) => changeSeat((mine, next) => rules().playForOther(next, mine, ui.focus.index, Number(data.by), data.id)),
     handPlayTarget: (data) => {
@@ -5298,7 +5314,7 @@ MKH.table = (function () {
       openHosts('handAttachTo', shownSeat(table()).hand[ui.focus.index]);
     },
     handAssist: () => commitFromHand(ui.focus.index),
-    commitToggle: (data) => change((next) => rules().toggleCommit(next, Number(data.id))),
+    commitToggle: (data) => toggleCommit(Number(data.id)),
     assistReturn: (data) => change((next) => rules().assistReturn(next, Number(data.id))),
     zoneCard: (data) => openZoneCard(data.id),
     cardExhaust: (data) => change((next) => exhaustCard(next, data.id)),
@@ -5316,16 +5332,6 @@ MKH.table = (function () {
         '어느 토큰을 봉인할까요?',
         'cardSeal',
         tokens.map((token) => [token, view().tokenLabel(token)]),
-      );
-    },
-    /* 12-20 손 조작 빈 곳: 봉인 구문이 없는 카드(고대 문명의 봉인 · 마테오 신부 · 시나리오 효과)도 주머니의 토큰을 손으로 봉인한다(풀기는 전처럼). */
-    cardSealAnyOpen: () => {
-      const tokens = Array.from(new Set(table().bag));
-      choose(
-        '어느 토큰을 봉인할까요?',
-        'cardSeal',
-        tokens.map((token) => [token, view().tokenLabel(token)]),
-        '카드 글대로 골라 주세요. 카드가 플레이 영역을 떠나면 주머니로 돌아가요.',
       );
     },
     cardSeal: (data) => changeSeat((seat, next) => rules().sealToken(next, seat, focusItem(next), data.id)),
@@ -5565,6 +5571,9 @@ MKH.table = (function () {
     'zoneFacedown',
     'attachedFacedown',
     'cardRelease',
+    'sealPut',
+    'sealBack',
+    'sealMany',
   ];
 
   /* 창 안의 고르는 딱지(MKH.ui.chips 가 만든 data-…): [dataset 이름, 고른 값을 넣을 곳, 칸 이름, 다시 그릴 창] */

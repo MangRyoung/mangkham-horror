@@ -3165,6 +3165,53 @@ img.gi {
 .testspend > small {
   margin-right: 4px;
 }
+.sealrow {
+  align-items: center;
+  width: fit-content;
+}
+.sealrow .chaos.img,
+.sealline .chaos.img {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+}
+.sealnow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+}
+.sealnow .sealrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sealnow .chaos.img {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+}
+.sealgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.mkh-room .sealpick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+}
+.sealpick .chaos.img {
+  width: 40px;
+  height: 40px;
+}
+.sealpick.off {
+  opacity: 0.6;
+}
 .mkh-room .testspend button.on {
   background: var(--gold) !important;
   border-color: var(--gold) !important;

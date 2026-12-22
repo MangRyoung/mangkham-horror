@@ -933,8 +933,12 @@
   /* 봉인한 토큰을 풀어 지금 판정의 토큰으로 쓴다(구문 「봉인 풀어 쓰기」). 판정 중이 아니면 주머니로 돌아간다. */
   function useSealed(table, seat, item, index) {
     const [token] = item.sealed.splice(index, 1);
-    (table.test ? table.drawn : table.bag).push(token);
-    log(table, seat.name + ': 「' + nameOf(item.code) + '」의 봉인을 풀어 토큰을 판정에 썼어요.');
+    log(table, seat.name + ': 「' + nameOf(item.code) + '」의 봉인을 풀어 토큰을 ' + (table.test ? '판정에 썼어요.' : '주머니에 넣었어요.'));
+    if (table.test) {
+      resolveToken(table, token);
+    } else {
+      table.bag.push(token);
+    }
     runEffects(table, seat, item, MKH.auto.sealUse(item.code).effects);
   }
 

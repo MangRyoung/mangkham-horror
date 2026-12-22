@@ -19,7 +19,12 @@
 
   function takeHostAttached(table, src) {
     const host = cardHost(table, src.host);
-    return host && pullFrom(host.attached || [], src.index, src.code) ? src.code : '';
+    const item = host && pullFrom(host.attached || [], src.index, src.code);
+    if (!item) {
+      return '';
+    }
+    freeSeals(table, item);
+    return src.code;
   }
 
   function takeThreadAttached(table, src) {
@@ -29,6 +34,7 @@
     }
     const deck = table[found.deckName];
     deck.attached = deck.attached.filter((entry) => entry !== found.item);
+    freeSeals(table, found.item);
     return found.item.code;
   }
 
@@ -209,15 +215,21 @@
     thread: (table, id) => table[id],
   };
 
+  /* 봉인하는 자리(영역의 카드 · 붙은 카드 · 올린 카드 — 0794_seals)도 같은 이름으로 찾는다. */
   function thingAt(table, ref) {
-    const [kind, id] = ref.split(':');
-    return (SPOT_THINGS[kind] && SPOT_THINGS[kind](table, id)) || null;
+    const kind = ref.split(':')[0];
+    const find = SPOT_THINGS[kind] || SEAL_SPOTS[kind];
+    return (find && find(table, ref.slice(kind.length + 1))) || null;
   }
 
   function thingWord(table, ref) {
     const [kind, id] = ref.split(':');
     const thing = thingAt(table, ref);
-    return !thing ? '' : kind === 'seat' ? thing.name : kind === 'thread' ? threadWord(id) : '「' + nameOf(thing.code) + '」';
+    if (!thing) {
+      return '';
+    }
+    const name = kind === 'seat' ? thing.name : kind === 'thread' ? threadWord(id) : '「' + nameOf(thing.code) + '」';
+    return (kind === 'commit' ? '올린 ' : '') + name;
   }
 
   function thingRefs(table) {
@@ -270,20 +282,9 @@
     log(table, '열쇠(' + key + ')를 ' + where);
   }
 
-  /* ── 혼돈 토큰을 판 위에 놓기(봉인): 장소 · 적 · 조사자 · 주요사건/목적 — thing.sealed. 장소 · 적이 판을 떠나면 주머니로(freeSeals). ── */
-  function layToken(table, token, ref) {
-    const thing = thingAt(table, ref);
-    const at = table.bag.indexOf(token);
-    if (!thing || at < 0) {
-      return;
-    }
-    table.bag.splice(at, 1);
-    thing.sealed = (thing.sealed || []).concat(token);
-    log(table, '혼돈 토큰(' + tokenName(token) + ') 1개를 ' + thingWord(table, ref) + ' 위에 놓았어요(주머니에서 뺌).');
-  }
-
+  /* ── 판 위의 혼돈 토큰(봉인) — thing.sealed. 놓기는 sealAt(0794_seals), 자리가 판을 떠나면 주머니로(freeSeals). ── */
   function laidTokens(table) {
-    return thingRefs(table).flatMap((ref) =>
+    return sealedRefs(table).flatMap((ref) =>
       (thingAt(table, ref).sealed || []).map((token, index) => ({ ref, index, token, where: thingWord(table, ref) })),
     );
   }

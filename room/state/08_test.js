@@ -143,7 +143,9 @@
   function toggleCommit(table, handIndex) {
     const index = table.test.committed.indexOf(handIndex);
     if (index >= 0) {
-      refundSpent(table, table.seats[table.test.seat].hand[handIndex]);
+      const code = table.seats[table.test.seat].hand[handIndex];
+      refundSpent(table, code);
+      freeCommitSeals(table, table.test.seat, code);
       table.test.committed.splice(index, 1);
     } else {
       const seat = table.seats[table.test.seat];
@@ -196,6 +198,9 @@
     refundSpent(table, (table.test.assist[index] || {}).code);
     const item = table.test.assist.splice(index, 1)[0];
     const seat = item && table.seats[item.seat];
+    if (seat) {
+      freeCommitSeals(table, seat.id, item.code);
+    }
     if (seat && item.beneath) {
       log(table, seat.name + ': 밑 카드 「' + nameOf(item.code) + '」을(를) 이번 판정에서 내렸어요.');
     } else if (seat) {
@@ -1497,7 +1502,11 @@
     KEYS_ASIDE,
     keyRows,
     moveKey,
-    layToken,
+    sealAt,
+    sealMany,
+    sealSheet,
+    sealsToSpend,
+    spendSeal,
     laidTokens,
     liftToken,
     swapPlacesByHand,
