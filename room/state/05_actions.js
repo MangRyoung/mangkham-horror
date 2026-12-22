@@ -669,7 +669,7 @@
   function zoneDoom(table) {
     return zoneItems(table)
       .concat(cardsOnCards(table))
-      .reduce((sum, item) => sum + (item.doom || 0), 0);
+      .reduce((sum, item) => sum + countedDoom(table, item), 0);
   }
 
   function clearBoardDoom(table) {

@@ -87,10 +87,13 @@ MKH.auto = (function () {
       ['자원이 그만큼 있을 때만(인원 = 조사자당)', '필요 자원 1'],
     ],
     [
-      /^필요 판정 (의지|지식|힘|민첩)(?: ((?:조사|전투|회피)(?:\|(?:조사|전투|회피))*))?$/,
+      /^필요 판정 ((?:의지|지식|힘|민첩)(?:\|(?:의지|지식|힘|민첩))*)(?: ((?:조사|전투|회피)(?:\|(?:조사|전투|회피))*))?$/,
       'needTest',
       /* 12-17 08:36: 뒤에 「조사|전투」 처럼 판정 종류를 적으면 그 판정일 때만(빈틈없는 논법 · 인내력의 「조사 · 교섭이면 +2」). */
-      (found) => ({ skill: SKILL_KEYS[found[1]], kinds: found[2] ? found[2].split('|').map((word) => TEST_KIND_KEYS[word]) : null }),
+      (found) => ({
+        skills: found[1].split('|').map((word) => SKILL_KEYS[word]),
+        kinds: found[2] ? found[2].split('|').map((word) => TEST_KIND_KEYS[word]) : null,
+      }),
       ['내가 그 능력으로 판정 중일 때만', '필요 판정 의지'],
     ],
     /* 12-10 00:35 망령 「응 계속 해」(대상 고르기): 대상을 골라야 하는 일 — 누르면 탁자가 후보(같은 장소의 적 · 조사자)를 묻는다. */
@@ -2197,7 +2200,7 @@ MKH.auto = (function () {
       ['이 장소를 판에서 걷거나 뒤집기', '이 장소 버리기'],
     ],
     [
-      /^떠난 카드 (게임에서 빼기|승점 더미로|따로 두기|조우 덱에 섞기)$/,
+      /^떠난 카드 (게임에서 빼기|승점 더미로|따로 두기|조우 덱에 섞기|조우 버린 더미로|주요사건에 붙이기)$/,
       'goneTo',
       (found) => ({ how: found[1] }),
       ['방금 판을 떠난 이 카드를 버린 더미 대신', '떠난 카드 게임에서 빼기'],
@@ -4229,6 +4232,53 @@ MKH.auto = (function () {
       ['판 밖(추격 영역 · 아직 안 나옴)에 있어도 그 적에 붙이기', '적에 어디서든 붙이기 02141'],
     ],
   );
+  /* ── 조각 01_effects_world_zpaid.js — 대가가 있는 단추 · 판을 떠난 카드 · 덫의 일(실행 room/state 079999_zpaid) ── */
+  /* 12-22 22:11 망령 「비슷한 사례들 더 검토」: 대가 없이 눌리던 단추와, 판을 떠나면 갈 곳이 있는 카드. */
+  EFFECTS.push(
+    [
+      /^조사할 장소 이 카드 자리$/,
+      'testPlaceSelf',
+      () => ({}),
+      ['이 카드가 붙은 장소를 (거기 없어도) 조사하는 판정으로', '이 장소 조사하기 그리고 조사할 장소 이 카드 자리'],
+    ],
+    [/^이 카드 자리로 이동$/, 'walkToSelf', () => ({}), ['이 카드가 붙은(있는) 장소로 이동', '이 카드 자리로 이동']],
+    [
+      /^쓰러진 적 이 카드 밑에 최대 (\d)$/,
+      'fallenUnder',
+      (found) => ({ most: Number(found[1]) }),
+      ['방금 쓰러진 적을 버린 더미 · 승점 더미 대신 이 카드 밑에', '쓰러진 적 이 카드 밑에 최대 2'],
+    ],
+    [
+      /^밑의 같은 특성 적 버리고 공격 취소$/,
+      'spendUnder',
+      () => ({}),
+      ['방금 공격한 적과 특성이 같은 밑의 적 하나를 버려 그 공격을 취소', '밑의 같은 특성 적 버리고 공격 취소'],
+    ],
+    [
+      /^파멸 있는 자산 얹기 최대 (\d)$/,
+      'rideDoomed',
+      (found) => ({ most: Number(found[1]) }),
+      ['파멸이 있는 내 자산을 이 카드에 얹기(다 찼으면 바꾸기)', '파멸 있는 자산 얹기 최대 2'],
+    ],
+    [
+      /^결속 (\S+) 거두기$/,
+      'recallBonded',
+      (found) => ({ codes: found[1].split('|') }),
+      ['그 결속 카드를 손 · 덱 · 버린 더미 · 판 어디에 있든 찾아 따로 두기', '결속 05314 거두기'],
+    ],
+    [
+      /^이 카드 자리 단서 발견 (\d)$/,
+      'discoverAtSelf',
+      (found) => ({ count: Number(found[1]) }),
+      ['이 카드가 붙은(있는) 장소의 단서를 (거기 없어도) 발견', '이 카드 자리 단서 발견 1'],
+    ],
+    [/^이 적 추격 영역으로$/, 'selfToPursuit', () => ({}), ['이 적을 추격 영역으로', '이 적 추격 영역으로']],
+    [/^떠난 카드 덱에 섞기$/, 'goneToDeck', () => ({}), ['방금 판을 떠난 이 카드를 주인의 덱에 섞기', '떠난 카드 덱에 섞기']],
+  );
+  MORE_IF_CONDS.push(
+    [/^판정 카드 얹은 자산$/, () => ({ kind: 'testOnRider', want: true })],
+    [/^이 카드 밑에 (\d) 미만$/, (found) => ({ kind: 'roomUnder', want: true, count: Number(found[1]) })],
+  );
   /* ── 조각 01_effects_world_zseal.js — 봉인 · 축복/저주 카드의 일(실행 room/state 0794_seals) ── */
   /* 12-22 22:12 망령 「축복이나 저주 같은 토큰 봉인류도 검토」: 판정에서 나온 토큰을 봉인 · 봉인까지 세고 치르기 · 조사자에 봉인. */
   EFFECTS.push(
@@ -4824,6 +4874,16 @@ MKH.auto = (function () {
       'sealInstead',
       (found) => ({ tokens: found[1].split('|') }),
       ['판정이 끝나 사라질 그 토큰을 대신 이 카드에 봉인', '대신 봉인: bless'],
+    ],
+    /* 12-22 결박의 단지 · 엘르 루바쉬 · 케이트 윈스롭: 카드가 있는 동안 늘 걸리는 한 장짜리 규칙. */
+    [
+      /^카드 규칙: (.+)$/,
+      'cardRule',
+      (found) => ({ rules: found[1].split(', ') }),
+      [
+        '이 카드가 있는 동안(밑의 카드마다 비전 칸 · 얹은 자산 파멸 1씩 세지 않음 · 떠난 자산의 단서는 내 장소에)',
+        '카드 규칙: 밑의 카드마다 비전 칸',
+      ],
     ],
     [/^봉인 풀어 쓰기(?:: (.+))?$/, 'sealUse', (found) => ({ effects: found[1] ? parseEffects(found[1]) : [] })],
     [
@@ -6652,6 +6712,7 @@ MKH.auto = (function () {
     'sealFromDrawn',
     'sealUse',
     'sealInstead',
+    'cardRule',
     'redraw',
     'button',
     'note',
@@ -6809,6 +6870,7 @@ MKH.auto = (function () {
     sealFromDrawn: '봉인 출처',
     sealUse: '봉인 풀어 쓰기',
     sealInstead: '사라질 토큰 봉인',
+    cardRule: '카드 규칙',
     redraw: '다시 뽑기',
     button: '단추',
     note: '참고 글',
@@ -8053,6 +8115,11 @@ MKH.auto = (function () {
     return effects('cards', code, 'sealInstead').some((rule) => rule.tokens.includes(token));
   }
 
+  /* 구문 「카드 규칙: …」에 그 말이 있나. */
+  function hasCardRule(code, rule) {
+    return effects('cards', code, 'cardRule').some((line) => line.rules.includes(rule));
+  }
+
   function sealUse(code) {
     return effects('cards', code, 'sealUse')[0] || null;
   }
@@ -8293,6 +8360,7 @@ MKH.auto = (function () {
     sealsDrawn,
     sealUse,
     sealInstead,
+    hasCardRule,
     buttons,
     gates,
     onEnter,

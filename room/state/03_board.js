@@ -891,6 +891,7 @@
     const home = table.seats[item.home] || seat;
     table.bag.push(...(item.sealed || []));
     shedAttached(table, item);
+    layCluesDown(table, seat, item);
     if (!toHand && soakFull(item) && MKH.auto.defeatShuffle(item.code)) {
       home.deck.push(item.code);
       shuffle(home.deck);

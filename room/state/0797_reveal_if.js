@@ -30,7 +30,11 @@
   Object.assign(IF_CHECKS, {
     testKind: (table, seat, cond) => (table.test || eventOf(table).test || {}).kind === cond.test,
     drawnToken: (table, seat, cond) => lastTokens(table).some((token) => tokenIn(cond.tokens, token)),
-    pickedElite: (table) => Boolean(targetEnemy(table)) && isElite(targetEnemy(table)),
+    /* 쓰러진 적은 판에 없으니 그 일(「적 쓰러짐 뒤」)의 카드 번호로 본다. */
+    pickedElite: (table) => {
+      const foe = targetEnemy(table) || (eventOf(table).foe && { code: eventOf(table).foe });
+      return Boolean(foe) && isElite(foe);
+    },
     pickedDoom: (table) => ((targetEnemy(table) || {}).doom || 0) > 0,
     myClass: (table, seat, cond) => myClasses(seat).has(cond.faction),
     freeOfEnemies: (table, seat) => !table.enemies.some((enemy) => enemy.engaged === seat.id),

@@ -2215,7 +2215,10 @@
     needPlaceClear: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && !placeOf(table, seat.at).clues,
     needTest: (table, card, effect, seat) =>
       Boolean(
-        table.test && table.test.seat === seat.id && table.test.skill === effect.skill && (!effect.kinds || effect.kinds.includes(table.test.kind)),
+        table.test &&
+        table.test.seat === seat.id &&
+        effect.skills.includes(table.test.skill) &&
+        (!effect.kinds || effect.kinds.includes(table.test.kind)),
       ),
   };
 

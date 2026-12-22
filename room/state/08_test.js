@@ -615,7 +615,7 @@
   /* 12-09 망령 「칸 추가할 수 있는 기능은? 카리스마 같은 거 어떻게 처리하게」: 슬롯 칸 수 = 기본 + 플레이 영역 카드의 구문(「칸: 조력자 +1」) + 손으로 늘린 것(seat.slots). */
   function slotBonus(seat, name) {
     const fromCards = [seat.code].concat(seat.play.map((item) => item.code)).reduce((sum, code) => sum + MKH.auto.slotBonus(code, name), 0);
-    return fromCards + ((seat.slots || {})[name] || 0);
+    return fromCards + underSlots(seat, name) + ((seat.slots || {})[name] || 0);
   }
 
   function changeSlot(seat, name, by) {

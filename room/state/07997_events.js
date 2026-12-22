@@ -202,7 +202,7 @@
       );
   }
 
-  /* 사건 하나가 부르는 카드: [앞말, 카드 자리, 받는 조사자]. 앞말 없음 = 그 조사자의 카드 · 지금 주요사건 · 목적과 그 옆, 「여기」 = 그 장소와 거기 있는 것,
+  /* 사건 하나가 부르는 카드: [앞말, 카드 자리, 받는 조사자]. 앞말 없음 = 그 조사자의 카드 · 지금 주요사건 · 목적과 그 옆, 「여기」 = 그 장소와 거기 있는 것(12-22: 거기 선 조사자의 카드도 — 호부 · 결박의 단지),
      「이 적」 · 「이 장소」 · 「이 장」 = 그 자신, 「어디든」 = 판의 장소 · 적 모두. */
   function eventListeners(table, event) {
     const seat = table.seats[event.seat] || null;
@@ -224,7 +224,10 @@
       (deck.attached || []).forEach((item) => add('', { code: item.code, uid: item.uid, side: true, thread: name }));
     });
     (table.agendaSide || []).forEach((item) => add('', { code: item.code, uid: item.uid, side: true }));
-    seatList(table).forEach((one) => one.play.concat(one.threat).forEach((item) => list.push(['어디든 ', item, one])));
+    seatList(table).forEach((one) => {
+      const scopes = event.place && one.at === event.place ? ['어디든 ', '여기 '] : ['어디든 '];
+      one.play.concat(one.threat).forEach((item) => scopes.forEach((scope) => list.push([scope, item, one])));
+    });
     placeListeners(table, event, add);
     enemyListeners(table, event, add);
     return list;

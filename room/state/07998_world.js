@@ -500,6 +500,8 @@
     '승점 더미로': (table, code) => table.victory.push(code),
     '따로 두기': (table, code) => table.aside.push(code),
     '게임에서 빼기': () => {},
+    '조우 버린 더미로': (table, code) => table.enc.discard.push(code),
+    '주요사건에 붙이기': (table, code) => attachToThread(table, 'agenda', code),
   };
 
   function selfPlaceOf(table, item) {
@@ -531,7 +533,7 @@
 
   /* 방금 판을 떠난 카드(「판 떠남 뒤」) — 버린 더미에 간 것을 되찾아 다른 곳으로. */
   function effectGoneTo(table, seat, item, effect) {
-    const pile = [seat && seat.discard, table.enc.discard].find((one) => one && one.lastIndexOf(item.code) >= 0);
+    const pile = gonePile(table, seat, item.code);
     if (!pile) {
       return;
     }
