@@ -44,7 +44,7 @@
         seat,
         { code },
         (open.length ? open : centers).map((place) => ({
-          text: '「' + nameOf(place.code) + '」(으)로 쓸려 감',
+          text: '「' + placeWord(place) + '」(으)로 쓸려 감',
           tile: { place: place.uid },
           effects: [{ op: 'sweepLand', to: place.uid }],
         })),
@@ -72,7 +72,7 @@
   }
 
   function namesOf(places) {
-    return places.map((place) => '「' + nameOf(place.code) + '」').join(' · ');
+    return places.map((place) => '「' + placeWord(place) + '」').join(' · ');
   }
 
   /* 빈자리는 정상 더미 맨 밑에서 채운다. */
@@ -219,7 +219,7 @@
       skyLeave(table, [sky]);
     }
     Object.assign(place, to);
-    log(table, '「' + nameOf(place.code) + '」이(가) 개활지 자리로 갔어요.');
+    log(table, '「' + placeWord(place) + '」이(가) 개활지 자리로 갔어요.');
     fillSky(table);
   }
 

@@ -366,7 +366,7 @@
     const count = Math.min(effect.count, (place && place.around) || 0);
     if (count) {
       place.around -= count;
-      log(table, '「' + nameOf(place.code) + '」 둘레에서 단서 ' + count + '을(를) 덜었어요(둘레 ' + place.around + ').');
+      log(table, '「' + placeWord(place) + '」 둘레에서 단서 ' + count + '을(를) 덜었어요(둘레 ' + place.around + ').');
     }
   }
 

@@ -321,6 +321,17 @@ MKH.data = (function () {
     return face === 'a' && state.sced.loc[base] ? sides : [own, own];
   }
 
+  /* 공개 전 장소의 뒷면 이름이 따로 있으면(도로 · 기차칸 …) 그 이름만 보인다 — 어느 장소인지는 들어가 봐야 안다. */
+  function placeHidden(place) {
+    const info = card(place.code) || {};
+    return !place.revealed && Boolean(info.back_name) && info.back_name !== info.name;
+  }
+
+  function placeName(place) {
+    const info = card(place.code) || { name: place.code };
+    return placeHidden(place) ? info.back_name : info.name;
+  }
+
   /* 장소의 연결 기호: [앞면(공개 전), 뒷면(공개 뒤)] 각각 { icon, connections[] }. 없으면 null. */
   function locationLinks(code) {
     const raw = state.sced && (state.sced.loc[code] || twinLinks(code));
@@ -590,6 +601,8 @@ MKH.data = (function () {
     imageOf,
     isParallel,
     locationLinks,
+    placeHidden,
+    placeName,
     sceneOf,
     trueCode,
     card,

@@ -80,7 +80,7 @@
     const place = hereOf(table, item);
     if (place && canFlood(place)) {
       setFlood(place, (place.flood || 0) + 1);
-      autoLog(table, '「' + nameOf(place.code) + '」의 범람을 한 단계 올렸어요(「' + nameOf(item.code) + '」).');
+      autoLog(table, '「' + placeWord(place) + '」의 범람을 한 단계 올렸어요(「' + nameOf(item.code) + '」).');
     } else {
       log(table, '알림 — 「' + nameOf(item.code) + '」: 장소의 범람을 더 올릴 수 없어요. 카드대로 해 주세요.');
     }
@@ -119,7 +119,7 @@
     const want =
       effect.count === null ? clueCount(table, MKH.data.card(place.code) || {}) : effect.count * (effect.per ? Math.max(1, table.order.length) : 1);
     if ((place.clues || 0) < want) {
-      autoLog(table, '「' + nameOf(place.code) + '」의 단서 ' + (place.clues || 0) + ' → ' + want + '.');
+      autoLog(table, '「' + placeWord(place) + '」의 단서 ' + (place.clues || 0) + ' → ' + want + '.');
       place.clues = want;
     }
   }
@@ -129,6 +129,6 @@
     if (place) {
       const by = effect.by * (effect.per ? Math.max(1, table.order.length) : 1);
       place.doom = (place.doom || 0) + by;
-      autoLog(table, '「' + nameOf(place.code) + '」에 파멸 +' + by + ' (지금 ' + place.doom + ').');
+      autoLog(table, '「' + placeWord(place) + '」에 파멸 +' + by + ' (지금 ' + place.doom + ').');
     }
   }

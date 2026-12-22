@@ -4498,6 +4498,28 @@ MKH.auto = (function () {
     ],
   );
   MORE_IF_CONDS.push([/^모두 본래 조사자$/, () => ({ kind: 'trueSelves', want: true })]);
+  /* ── 조각 01_effects_world_zyroad.js — 공포의 추격전: 차가 달리고 부서지는 일(실행 room/state 079999_zzroad) ── */
+  EFFECTS.push(
+    [/^달리는 탑승물 이어진 길로$/, 'fleetRolls', () => ({}), ['달리는 탑승물마다 운전자가 고른 이어진 길로 옮기기', '달리는 탑승물 이어진 길로']],
+    [
+      /^탑승물 굴리기 (\S+) → (\S+)$/,
+      'rollVehicle',
+      (found) => ({ vehicle: found[1], place: found[2] }),
+      ['그 탑승물을 그 장소로(행동 없이)', '탑승물 굴리기 u3 → u9'],
+    ],
+    [
+      /^탑승물 부서짐 (\S+) 피해 (\d+)$/,
+      'wreckVehicle',
+      (found) => ({ vehicle: found[1], damage: Number(found[2]) }),
+      ['탑승물을 게임에서 빼고 탄 사람마다 피해', '탑승물 부서짐 u3 피해 10'],
+    ],
+    [
+      /^조우 덱 버려 특성 (\S+) 또는 카드 (\S+) 뽑기$/,
+      'digUntil',
+      (found) => ({ what: '특성', trait: found[1], codes: [], draw: true, or: { what: '카드', trait: '', codes: found[2].split('|') } }),
+      ['둘 가운데 하나가 나올 때까지 조우 덱을 버리고 그 카드를 뽑기', '조우 덱 버려 특성 Vehicle 또는 카드 07099 뽑기'],
+    ],
+  );
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [
@@ -7157,6 +7179,29 @@ MKH.auto = (function () {
       (found) => ({ op: 'deckPlayAsk', code: found[1], slotless: Boolean(found[2]) }),
       ['그 카드가 덱에 있는 조사자에게 플레이 영역에 둘지 묻기', '세팅: 덱에 있으면 물어 내기 09762 칸 없이'],
     ],
+  );
+  /* ── 조각 03_syntax_road.js — 공포의 추격전: 앞으로 이어지는 도로 · 차에 나눠 타기(실행 room/state 079999_zzroad) ── */
+  /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」. */
+  SYNTAX.push(
+    [
+      /^세팅: 앞 열에 놓기 (\d+) 더미 (\S+) 나머지 (\S+) @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'laneAhead', count: Number(found[1]), name: found[2], filler: found[3], places: [found[4]] }),
+      ['그 장소 앞이 비어 있으면 앞 열에 더미 맨 위 1장 + 나머지 카드로 n곳(섞어서)', '세팅: 앞 열에 놓기 2 더미 도로 나머지 07210 @ 여기'],
+    ],
+    [
+      /^세팅: 탑승물에 나눠 타기 (\S+)( 고르게)?$/,
+      'step',
+      (found) => ({ op: 'boardFleet', codes: found[1].split('|'), even: Boolean(found[2]) }),
+      ['맨 앞 장소에 탑승물을 놓고 조사자를 자리 차례대로 태우기(안 쓰는 것은 게임에서 빼기)', '세팅: 탑승물에 나눠 타기 07211a|07212a 고르게'],
+    ],
+    [
+      /^세팅: 인원마다 ([\d|]+)번: (.+)$/,
+      'step',
+      (found) => ({ op: 'perHeads', times: found[1].split('|').map(Number), does: found[2] }),
+      ['조사자 1 · 2 · 3 · 4명일 때 몇 번 할지', '세팅: 인원마다 0|1|1|2번: 찾아 적 출현 Vehicle @ 가장왼쪽'],
+    ],
+    [/^세팅: 달리는 탑승물 멈추기$/, 'step', () => ({ op: 'stopFleet' }), ['달리는 탑승물을 모두 멈춘 면으로', '세팅: 달리는 탑승물 멈추기']],
   );
   /* ── 조각 03_syntax_sky.js — 흑요석 협곡의 개활지 · 바람(실행 room/state 0772_sky) ── */
   /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」. */

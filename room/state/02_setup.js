@@ -40,7 +40,9 @@
   }
 
   function placesWith(table, codes) {
-    return table.places.filter((place) => codes.includes(place.code));
+    const fits = table.places.filter((place) => codes.includes(place.code));
+    const live = fits.filter((place) => place.uid === table.revealing);
+    return live.concat(fits.filter((place) => !live.includes(place)));
   }
 
   /* 장소 놓기: 적힌 것 중 하나를 무작위로 그 칸에 놓는다(이미 판에 있으면 칸만 옮긴다). 「나머지 빼기」면 안 고른 것을 게임에서 뺀다. */
@@ -69,7 +71,7 @@
   function stepDropPlaces(table, step) {
     const gone = shuffle(placesWith(table, step.codes)).slice(0, step.count);
     table.places = table.places.filter((place) => !gone.includes(place));
-    gone.forEach((place) => log(table, '세팅: 장소 「' + nameOf(place.code) + '」을(를) 게임에서 뺐어요.'));
+    gone.forEach((place) => log(table, '세팅: 장소 「' + placeWord(place) + '」을(를) 게임에서 뺐어요.'));
   }
 
   /* 장소 밑에: 조우 덱 맨 위 n장과 적힌 카드를 섞어, 적힌 장소들 밑에 한 장씩 뒤집어 둔다. */
@@ -174,7 +176,7 @@
           engaged: here ? here.id : '',
           doom: step.doom,
         });
-        log(table, '「' + nameOf(step.code) + '」을(를) 「' + nameOf(place.code) + '」에 놓았어요.');
+        log(table, '「' + nameOf(step.code) + '」을(를) 「' + placeWord(place) + '」에 놓았어요.');
       }
     });
   }
@@ -542,7 +544,7 @@
       return;
     }
     table.victory.push(liftPlace(table, place).code);
-    log(table, '장소 「' + nameOf(place.code) + '」을(를) 승점 더미로 옮겼어요.');
+    log(table, '장소 「' + placeWord(place) + '」을(를) 승점 더미로 옮겼어요.');
   }
 
   /* 장소 공개: 아직 공개 전인 그 장소를 공개한다(단서를 놓는다). */
@@ -697,7 +699,7 @@
       '「' +
         nameOf(code) +
         '」이(가) ' +
-        (place ? '「' + nameOf(place.code) + '」에 ' : '') +
+        (place ? '「' + placeWord(place) + '」에 ' : '') +
         '출현했어요' +
         (step.doom ? ' — 파멸 ' + step.doom : '') +
         '.',
@@ -728,7 +730,11 @@
     table.places.push(mirageEnters(table, newPlace(table, code, row, col)));
     log(
       table,
-      '장소 「' + nameOf(code) + '」을(를) ' + (near ? '「' + nameOf(near.code) + '」 ' + (corner ? '대각선 옆에' : '옆에') : '판에') + ' 놓았어요.',
+      '장소 「' +
+        placeWord({ code }) +
+        '」을(를) ' +
+        (near ? '「' + placeWord(near) + '」 ' + (corner ? '대각선 옆에' : '옆에') : '판에') +
+        ' 놓았어요.',
     );
   }
 

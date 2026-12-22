@@ -488,7 +488,7 @@
     },
     agendaDoom: (data) => change((next) => doomChange(next, next[data.id || 'agenda'], data.by, data.id || 'agenda')),
     trackWards: (data) => change((next) => rules().changeWards(next, data.id, Number(data.by))),
-    nextPhase: () => change(nextPhase),
+    nextPhase: () => thenDecide(() => change(nextPhase)),
     askOpen: (data) => openAsk(data.id),
     giveAskOpen: (data) => ACTIONS.asideGiveOpen({ id: String(table().aside.indexOf(data.id)) }),
     decideOpen: (data) => openDecide(data.id),
@@ -762,7 +762,7 @@
       const place = rules().placeOf(table(), ui.focus.uid);
       const uid = place.uid;
       choose(
-        '「' + cardOf(place.code).name + '」에서 어느 쪽 길에 방벽을 놓을까요?',
+        '「' + MKH.data.placeName(place) + '」에서 어느 쪽 길에 방벽을 놓을까요?',
         'placeBarrierAdd',
         rules()
           .barrierSides(table(), place)
@@ -872,6 +872,7 @@
           rules().forceLeave(next, seat, ride);
         }
       }),
+    vehicleForceBoard: () => changeActor((seat, next) => rules().forceBoard(next, seat, ui.focus.vehicle)),
     vehicleMoveFree: () => pickVehiclePlace(true),
     vehicleRemove: () => {
       change((next) => rules().removeVehicle(next, ui.focus.vehicle));
@@ -904,7 +905,7 @@
       const place = rules().placeOf(table(), uid);
       if (lifted && place) {
         openDialog('sheet', {
-          title: '「' + cardOf(place.code).name + '」 장막 — 뒷면',
+          title: '「' + MKH.data.placeName(place) + '」 장막 — 뒷면',
           code: place.code,
           textSide: 'back',
           artBack: true,

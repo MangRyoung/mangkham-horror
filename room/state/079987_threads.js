@@ -292,7 +292,7 @@
       seat,
       item,
       sides.map((place) => ({
-        text: nameOf(place.code) + ' 쪽 (방벽 ' + barrierBetween(table, here.uid, place.uid) + ')',
+        text: placeWord(place) + ' 쪽 (방벽 ' + barrierBetween(table, here.uid, place.uid) + ')',
         effects: [{ op: 'barrierSet', to: place.uid, by: effect.by }],
         tile: { place: place.uid },
       })),
@@ -346,7 +346,7 @@
   Object.assign(CARD_EFFECTS, {
     thatFlood: thatPlace((table, seat, place, effect) => {
       setFlood(place, (place.flood || 0) + effect.by);
-      autoLog(table, '「' + nameOf(place.code) + '」 — 범람 ' + ['없음', '부분', '완전'][place.flood] + '.');
+      autoLog(table, '「' + placeWord(place) + '」 — 범람 ' + ['없음', '부분', '완전'][place.flood] + '.');
     }),
     testAmount: (table, seat, item, effect) => {
       if (table.test) {

@@ -210,6 +210,11 @@ MKH.tablestate = (function () {
     return (MKH.data.card(code) || { name: code }).name;
   }
 
+  /* 12-23 공포의 추격전: 덮인 장소의 이름(어느 도로인지)이 판 · 기록에 그대로 보였다 — 공개 전에는 뒷면 이름(「인스머스 구도로」 · 「기차칸」). */
+  function placeWord(place) {
+    return MKH.data.placeName(place);
+  }
+
   function seatList(table) {
     return table.order.map((id) => table.seats[id]).filter(Boolean);
   }

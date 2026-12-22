@@ -107,7 +107,7 @@
     const near = Math.min(...pool.map(away));
     const options = pool
       .filter((place) => away(place) === near)
-      .map((place) => ({ text: nameOf(place.code), tile: { place: place.uid }, effects: [{ op: 'abyssCave', code, at: place.uid }] }));
+      .map((place) => ({ text: placeWord(place), tile: { place: place.uid }, effects: [{ op: 'abyssCave', code, at: place.uid }] }));
     if (!options.length) {
       table.aside.push(code);
     }

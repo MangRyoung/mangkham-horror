@@ -311,6 +311,6 @@
     const by = effect.by * (effect.per ? Math.max(1, table.order.length) : 1);
     if (place) {
       place.clues = (place.clues || 0) + by;
-      autoLog(table, '「' + nameOf(place.code) + '」에 단서 +' + by + '.');
+      autoLog(table, '「' + placeWord(place) + '」에 단서 +' + by + '.');
     }
   }

@@ -115,7 +115,7 @@
     const place = placeOf(table, seat.at);
     if (item.clues && place && MKH.auto.hasCardRule(seat.code, '떠난 자산의 단서는 내 장소에')) {
       place.clues = (place.clues || 0) + item.clues;
-      autoLog(table, '「' + nameOf(item.code) + '」의 단서 ' + item.clues + '을(를) 「' + nameOf(place.code) + '」에 놓았어요.');
+      autoLog(table, '「' + nameOf(item.code) + '」의 단서 ' + item.clues + '을(를) 「' + placeWord(place) + '」에 놓았어요.');
     }
   }
 

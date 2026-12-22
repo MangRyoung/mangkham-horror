@@ -70,7 +70,7 @@
       autoLog(table, '「' + nameOf(code) + '」을(를) 「' + nameOf(enemy.code) + '」에 붙였어요.');
     } else {
       place.attach = (place.attach || []).concat({ code, owner: seat.id, tokens: item.tokens || 0 });
-      autoLog(table, '「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 붙였어요.');
+      autoLog(table, '「' + nameOf(code) + '」을(를) 「' + placeWord(place) + '」에 붙였어요.');
     }
   }
 
@@ -114,7 +114,7 @@
     }
     const found = new Set([here].concat(TEST_REACH[effect.reach](table, here)).filter((place) => place.revealed));
     const options = Array.from(found).map((place) => ({
-      text: '「' + nameOf(place.code) + '」' + (place === here ? '(내 장소)' : ''),
+      text: '「' + placeWord(place) + '」' + (place === here ? '(내 장소)' : ''),
       tile: { place: place.uid },
       effects: [{ op: 'testPlaceAt', place: place.uid, go: effect.go }],
     }));
@@ -164,7 +164,7 @@
     const options = left
       .filter((place) => shroud(place) === lowest)
       .map((place) => ({
-        text: '「' + nameOf(place.code) + '」 조사 (장막 ' + lowest + ')',
+        text: '「' + placeWord(place) + '」 조사 (장막 ' + lowest + ')',
         tile: { place: place.uid },
         effects: [{ op: 'chainTestAt', place: place.uid, done }],
       }));

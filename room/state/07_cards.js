@@ -392,13 +392,13 @@
       const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: placeUid, engaged: '' };
       table.enemies.push(enemy);
       engageIfAlone(table, enemy);
-      return '「' + nameOf(place.code) + '」(적으로 출현)';
+      return '「' + placeWord(place) + '」(적으로 출현)';
     },
     /* 12-22 10:50 장소 밑에 뒷면으로(장소 밑에 카드를 까는 시나리오 — 079996_under). */
     under: (table, code, placeUid) => {
       const place = placeOf(table, placeUid);
       place.under = (place.under || []).concat(code);
-      return '「' + nameOf(place.code) + '」 밑(뒷면)';
+      return '「' + placeWord(place) + '」 밑(뒷면)';
     },
     vehicle: (table, code, placeUid) => {
       putVehicle(table, code, placeUid);
@@ -407,7 +407,7 @@
     attach: (table, code, placeUid) => {
       const place = placeOf(table, placeUid);
       place.attach = (place.attach || []).concat(code);
-      return '「' + nameOf(place.code) + '」에 부착';
+      return '「' + placeWord(place) + '」에 부착';
     },
     board: (table, code, cell) => {
       table.places.push(newPlace(table, code, cell[0], cell[1]));
@@ -710,14 +710,14 @@
       const [row, col] = cell || [0, Math.max(0, ...table.places.map((place) => place.col)) + 1];
       table.places.push(newPlace(table, code, row, col));
       settleBoard(table);
-      return '장소 「' + nameOf(code) + '」을(를) ' + (near ? '「' + nameOf(near.code) + '」 옆에' : '판에') + ' 놓았어요';
+      return '장소 「' + placeWord({ code }) + '」을(를) ' + (near ? '「' + placeWord(near) + '」 옆에' : '판에') + ' 놓았어요';
     },
     asset: (table, code, lead) => {
       const found = /into play (?:in|at) (?:the )?([^.]+?)(?:\.| with )/.exec(englishText(code));
       const places = found ? placesNamed(table, found[1]) : [];
       if (places.length === 1) {
         places[0].attach = (places[0].attach || []).concat(code);
-        return '「' + nameOf(code) + '」을(를) 「' + nameOf(places[0].code) + '」에 놓았어요';
+        return '「' + nameOf(code) + '」을(를) 「' + placeWord(places[0]) + '」에 놓았어요';
       }
       if (!lead) {
         table.aside.push(code);

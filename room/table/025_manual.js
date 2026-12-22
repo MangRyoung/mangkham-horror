@@ -36,7 +36,7 @@
   function openPlaceMore() {
     const place = focusPlace(table());
     choose(
-      '「' + cardOf(place.code).name + '」 — 손으로 더',
+      '「' + MKH.data.placeName(place) + '」 — 손으로 더',
       'placeMoreDo',
       placeMoreItems(place),
       '카드 효과대로 손으로 할 때 써요. 한 일은 기록에 남고 되돌리기로 무를 수 있어요.',

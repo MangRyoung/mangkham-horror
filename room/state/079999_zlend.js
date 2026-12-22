@@ -354,7 +354,7 @@
     const options = table.places
       .filter((place) => far.get(place.uid) === reach && place !== from)
       .map((place) => ({
-        text: nameOf(place.code),
+        text: placeWord(place),
         tile: { place: place.uid },
         effects: [{ op: 'attachedTo', from: from.uid, to: place.uid }],
       }));

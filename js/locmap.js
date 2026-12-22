@@ -162,7 +162,7 @@ MKH.locmap = (function () {
     return '<svg class="roads" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">' + paths.join('') + '</svg>';
   }
 
-  /* places: [{ code, row, col, revealed, inner(카드 위에 얹을 HTML), attrs(칸에 붙일 속성 글) }]
+  /* places: [{ code, row, col, revealed, label(보일 이름 — 덮인 장소), inner(카드 위에 얹을 HTML), attrs(칸에 붙일 속성 글) }]
      cells: 장소가 없어도 판에 들어와야 할 칸 [[줄, 칸]], over: 판 위에 얹을 HTML(탁자의 은폐 카드 — 그림자 속 장소). */
   function board(places, { cells = [], over = '' } = {}) {
     if (!places.length) {
@@ -174,7 +174,7 @@ MKH.locmap = (function () {
     const height = rows * CELL.height;
     const cards = places.map((place) => {
       const twoSided = hasBack(place.code);
-      const face = sprite(place.code, { back: Boolean(place.revealed && twoSided), extra: place.inner || '' });
+      const face = sprite(place.code, { back: Boolean(place.revealed && twoSided), label: place.label || '', extra: place.inner || '' });
       return (
         '<div class="place' +
         (place.revealed ? '' : ' unrevealed') +

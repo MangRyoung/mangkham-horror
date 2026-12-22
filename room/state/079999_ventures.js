@@ -251,7 +251,7 @@
   /* ── 그 밖의 일 ── */
   function walkTo(table, enemy, place) {
     enemy.at = place.uid;
-    autoLog(table, '「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(place.code) + '」(으)로 옮겨 갔어요.');
+    autoLog(table, '「' + nameOf(enemy.code) + '」이(가) 「' + placeWord(place) + '」(으)로 옮겨 갔어요.');
     if (!enemy.engaged) {
       engageIfAlone(table, enemy, null);
     }
@@ -268,7 +268,7 @@
       seat || standingSeats(table)[0] || seatList(table)[0],
       item,
       spots.map((place) => ({
-        text: nameOf(place.code),
+        text: placeWord(place),
         tile: { place: place.uid },
         effects: [{ op: 'walkEnemy', enemy: enemy.uid, place: place.uid }],
       })),
@@ -418,7 +418,7 @@
       return;
     }
     place.clues = (place.clues || 0) + (card.clues || 0);
-    autoLog(table, '「' + nameOf(card.code) + '」의 단서 ' + (card.clues || 0) + '개를 「' + nameOf(place.code) + '」(으)로 옮겼어요.');
+    autoLog(table, '「' + nameOf(card.code) + '」의 단서 ' + (card.clues || 0) + '개를 「' + placeWord(place) + '」(으)로 옮겼어요.');
     card.clues = 0;
   }
 
@@ -455,7 +455,7 @@
     const [seat] = shuffle(standingSeats(table).slice());
     if (place && seat) {
       seat.at = place.uid;
-      log(table, '무작위로 ' + seat.name + '이(가) 「' + nameOf(place.code) + '」에 있어요.');
+      log(table, '무작위로 ' + seat.name + '이(가) 「' + placeWord(place) + '」에 있어요.');
       if (!place.revealed) {
         toggleReveal(table, place);
       }

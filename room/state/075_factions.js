@@ -243,7 +243,7 @@
     const place = placeOf(table, placeUid);
     if (item && place) {
       item.locus = place.uid;
-      log(table, seat.name + ': 「' + nameOf(item.code) + '」의 거점은 「' + nameOf(place.code) + '」이에요.');
+      log(table, seat.name + ': 「' + nameOf(item.code) + '」의 거점은 「' + placeWord(place) + '」이에요.');
     }
   }
 

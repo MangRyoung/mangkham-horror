@@ -266,7 +266,7 @@
     if (dropped) {
       seat.clues -= dropped;
       place.clues += dropped;
-      log(table, seat.name + ': 단서 ' + dropped + '개를 「' + nameOf(place.code) + '」에 놓았어요.');
+      log(table, seat.name + ': 단서 ' + dropped + '개를 「' + placeWord(place) + '」에 놓았어요.');
     }
     /* 12-19 혼란: 「놓지 못한 단서마다 공포 1」. */
     if (effect.shortHorror && effect.count > dropped) {
@@ -364,7 +364,7 @@
         '「' +
         nameOf(code) +
         '」이(가) ' +
-        (place ? '「' + nameOf(place.code) + '」에 ' : '') +
+        (place ? '「' + placeWord(place) + '」에 ' : '') +
         '출현 — 「' +
         nameOf(item.code) +
         '」을(를) 붙였어요.',
@@ -391,7 +391,7 @@
     }
     if (takeFromHand(seat, item)) {
       place.attach = (place.attach || []).concat(item.code);
-      moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', item.code, { place });
+      moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + placeWord(place) + '」에 부착했어요.', item.code, { place });
     }
   }
 
@@ -500,13 +500,13 @@
     }
     const full = limitReached(table, seat, item.code, ['place']);
     if (full) {
-      log(table, '알림 — 「' + nameOf(place.code) + '」: 「' + nameOf(item.code) + '」은(는) ' + limitWords(full) + ' — 버린 더미에 뒀어요.');
+      log(table, '알림 — 「' + placeWord(place) + '」: 「' + nameOf(item.code) + '」은(는) ' + limitWords(full) + ' — 버린 더미에 뒀어요.');
       return;
     }
     seat.discard.splice(at, 1);
     const uses = MKH.auto.startingUses(item.code, Math.max(1, table.order.length));
     place.attach = (place.attach || []).concat({ code: item.code, owner: seat.id, tokens: uses });
-    autoLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 붙였어요 — 붙은 뒤의 일은 카드 글대로.');
+    autoLog(table, '「' + nameOf(item.code) + '」을(를) 「' + placeWord(place) + '」에 붙였어요 — 붙은 뒤의 일은 카드 글대로.');
   }
 
   /* 이 카드 버리기: 주요사건 옆의 카드(item.side)면 조우 버린 더미로, 장소에 부착된 카드(item.place)면 그 장소에서 떼어,
@@ -676,7 +676,7 @@
     const place = table.places.find((one) => one.code === cost.code);
     if (place && (place.around || 0) >= cost.around) {
       place.around -= cost.around;
-      log(table, seat.name + ': 「' + nameOf(place.code) + '」 둘레의 단서 ' + cost.around + '을(를) 치웠어요(둘레 ' + place.around + ').');
+      log(table, seat.name + ': 「' + placeWord(place) + '」 둘레의 단서 ' + cost.around + '을(를) 치웠어요(둘레 ' + place.around + ').');
       return true;
     }
     if (seat.clues >= cost.clues) {
@@ -698,7 +698,7 @@
     }
     seat.clues -= count;
     place.around = (place.around || 0) + count;
-    log(table, seat.name + ': 단서 ' + count + '을(를) 「' + nameOf(place.code) + '」 둘레에 놓았어요(둘레 ' + place.around + ').');
+    log(table, seat.name + ': 단서 ' + count + '을(를) 「' + placeWord(place) + '」 둘레에 놓았어요(둘레 ' + place.around + ').');
   }
 
   /* 부착된 장소에 있는 조사자마다 피해 · 공포(구문 「부착된 장소의 조사자마다 공포 +1」). */
@@ -1030,7 +1030,7 @@
     };
     table.enemies.push(body);
     delete place.bodyDamage;
-    log(table, '「' + nameOf(place.front || place.code) + '」을(를) 적-장소 면 「' + nameOf(place.code) + '」(으)로 뒤집었어요.');
+    log(table, '「' + nameOf(place.front || place.code) + '」을(를) 적-장소 면 「' + placeWord(place) + '」(으)로 뒤집었어요.');
     enemyFlipEffects(table, place, body);
     return true;
   }
@@ -1062,7 +1062,7 @@
       place.code = place.front;
       delete place.front;
     }
-    log(table, '「' + nameOf(place.code) + '」을(를) 장소 면으로 되돌렸어요(피해는 카드에 남겨 둠).');
+    log(table, '「' + placeWord(place) + '」을(를) 장소 면으로 되돌렸어요(피해는 카드에 남겨 둠).');
   }
 
   /* 쓰러진 적-장소: 승점 더미로(defeatEnemy 가 넣음), 장소를 빼고 같은 열의 위층 장소들을 한 층씩 내린다. */
@@ -1083,10 +1083,10 @@
     if (landing) {
       autoLog(
         table,
-        '「' + nameOf(place.code) + '」 자리에 위층 장소들이 한 층씩 내려왔어요. 있던 조사자 · 적은 「' + nameOf(landing.code) + '」(으)로.',
+        '「' + placeWord(place) + '」 자리에 위층 장소들이 한 층씩 내려왔어요. 있던 조사자 · 적은 「' + placeWord(landing) + '」(으)로.',
       );
     } else {
-      log(table, '알림 — 「' + nameOf(place.code) + '」 위에 장소가 없어요. 있던 조사자는 판 위 띠에서 이웃 장소를 골라 주세요(적은 판 밖에).');
+      log(table, '알림 — 「' + placeWord(place) + '」 위에 장소가 없어요. 있던 조사자는 판 위 띠에서 이웃 장소를 골라 주세요(적은 판 밖에).');
     }
   }
 
@@ -1486,7 +1486,7 @@
     }
     place.keys = (place.keys || []).concat(keys);
     seat.keys = [];
-    log(table, seat.name + ': 가진 열쇠 ' + keys.length + '개(' + keys.join(' · ') + ')를 「' + nameOf(place.code) + '」에 내려놓았어요.');
+    log(table, seat.name + ': 가진 열쇠 ' + keys.length + '개(' + keys.join(' · ') + ')를 「' + placeWord(place) + '」에 내려놓았어요.');
   }
 
   function takeEnemyKey(table, seat, uid, index) {
@@ -1519,7 +1519,7 @@
     if (place) {
       place.keys = (place.keys || []).concat(host.keys);
       table.fallenKeys = { place: place.uid, foe: host.code, keys: host.keys.slice() };
-      log(table, '「' + nameOf(host.code) + '」 위의 열쇠 ' + host.keys.length + '개를 「' + nameOf(place.code) + '」에 남겼어요.');
+      log(table, '「' + nameOf(host.code) + '」 위의 열쇠 ' + host.keys.length + '개를 「' + placeWord(place) + '」에 남겼어요.');
     } else {
       log(table, '알림 — 「' + nameOf(host.code) + '」 위의 열쇠(' + host.keys.join(' · ') + ')를 둘 장소가 없어요. 손으로 놓아 주세요.');
     }

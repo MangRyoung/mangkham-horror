@@ -47,7 +47,7 @@
     const lowest = topPlaces(pool, (place) => place.row);
     if (lowest.length <= effect.count) {
       lowest.forEach((place) => setFlood(place, (place.flood || 0) + 1));
-      autoLog(table, lowest.map((place) => '「' + nameOf(place.code) + '」').join(' · ') + '의 범람을 한 단계 올렸어요.');
+      autoLog(table, lowest.map((place) => '「' + placeWord(place) + '」').join(' · ') + '의 범람을 한 단계 올렸어요.');
       const left = Object.assign({}, effect, { count: effect.count - lowest.length, done: done.concat(lowest.map((place) => place.uid)) });
       effectLowFlood(table, seat, item, left);
       return;
@@ -58,7 +58,7 @@
       seat,
       item,
       lowest.map((place) => ({
-        text: nameOf(place.code),
+        text: placeWord(place),
         tile: { place: place.uid },
         effects: [{ op: 'floodOne', place: place.uid }, next(place)],
       })),
@@ -175,7 +175,7 @@
     floodOne: (table, seat, item, effect) => {
       const place = placeOf(table, effect.place);
       setFlood(place, (place.flood || 0) + 1);
-      autoLog(table, '「' + nameOf(place.code) + '」의 범람을 한 단계 올렸어요.');
+      autoLog(table, '「' + placeWord(place) + '」의 범람을 한 단계 올렸어요.');
     },
     digToEmpty: effectDigToEmpty,
     predation: effectPredation,

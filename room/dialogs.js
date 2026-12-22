@@ -288,7 +288,7 @@ MKH.roomdialogs = (function () {
             `<span class="count"><button class="ghost mini" data-do="payBy" data-id="${escape(seat.id)}" data-by="-1">−</button>` +
             `<b>${view().numberInput('payBy', pay[seat.id] || 0, seat.id)}</b>` +
             `<button class="ghost mini" data-do="payBy" data-id="${escape(seat.id)}" data-by="1">+</button></span></div>`
-          : `<div class="payrow off">${view().faceHtml(seat)}<b class="payname">${escape(seat.name)}</b><span class="hint">${place ? `「${escape(cardOf(place.code).name)}」에 있어야` : '주요목적에 적힌 장소에 있어야'} 단서를 낼 수 있어요</span></div>`,
+          : `<div class="payrow off">${view().faceHtml(seat)}<b class="payname">${escape(seat.name)}</b><span class="hint">${place ? `「${escape(MKH.data.placeName(place))}」에 있어야` : '주요목적에 적힌 장소에 있어야'} 단서를 낼 수 있어요</span></div>`,
       );
     const enough = !need || already + total >= need;
     return frame(

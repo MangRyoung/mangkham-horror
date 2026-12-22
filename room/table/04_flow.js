@@ -357,7 +357,7 @@
     const place = rules().placeOf(table(), uid);
     const story = placeStory(place);
     openDialog('sheet', {
-      title: '「' + cardOf(place.code).name + '」 뒷면 — 「' + cardOf(story).name + '」',
+      title: '「' + MKH.data.placeName(place) + '」 뒷면 — 「' + cardOf(story).name + '」',
       code: place.code,
       textSide: 'back',
       artBack: true,

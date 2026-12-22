@@ -339,11 +339,11 @@
     });
     place.attach = [];
     if (attached.length) {
-      log(table, '「' + nameOf(place.code) + '」에 붙어 있던 카드 ' + attached.length + '장은 버렸어요.');
+      log(table, '「' + placeWord(place) + '」에 붙어 있던 카드 ' + attached.length + '장은 버렸어요.');
     }
     if ((place.keys || []).length) {
       table.keysAside = (table.keysAside || []).concat(place.keys);
-      log(table, '「' + nameOf(place.code) + '」의 열쇠(' + place.keys.join(' · ') + ')는 따로 뒀어요.');
+      log(table, '「' + placeWord(place) + '」의 열쇠(' + place.keys.join(' · ') + ')는 따로 뒀어요.');
       place.keys = [];
     }
     freeSeals(table, place);

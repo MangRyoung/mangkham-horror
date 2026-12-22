@@ -182,7 +182,7 @@
       seat || seatList(table)[0],
       item,
       stepsToward(table, from, goals).map((place) => ({
-        text: nameOf(place.code),
+        text: placeWord(place),
         tile: { place: place.uid },
         effects: [{ op: 'attachedTo', from: from.uid, to: place.uid }],
       })),
@@ -197,7 +197,7 @@
     if (card && to) {
       dropAttachment(from, card);
       to.attach = (to.attach || []).concat(card);
-      moveLog(table, '「' + nameOf(item.code) + '」이(가) 「' + nameOf(to.code) + '」(으)로 옮겨 갔어요.', item.code, { place: to });
+      moveLog(table, '「' + nameOf(item.code) + '」이(가) 「' + placeWord(to) + '」(으)로 옮겨 갔어요.', item.code, { place: to });
     }
   }
 
@@ -259,7 +259,7 @@
     });
     here.civilians = 0;
     if (foes.length || people) {
-      autoLog(table, '「' + nameOf(here.code) + '」의 적 ' + foes.length + ' · 민간인 ' + people + '을(를) 이어진 장소에 고르게 옮겼어요.');
+      autoLog(table, '「' + placeWord(here) + '」의 적 ' + foes.length + ' · 민간인 ' + people + '을(를) 이어진 장소에 고르게 옮겼어요.');
     }
   }
 
@@ -332,7 +332,7 @@
     hostAsset: effectHostAsset,
     thatMarksSet: thatPlace((table, seat, place, effect) => {
       place.marks = effect.count;
-      autoLog(table, '「' + nameOf(place.code) + '」 — 표시를 ' + effect.count + '개로 맞췄어요.');
+      autoLog(table, '「' + placeWord(place) + '」 — 표시를 ' + effect.count + '개로 맞췄어요.');
     }),
     weakHome: effectWeakHome,
     trailClear: effectTrailClear,

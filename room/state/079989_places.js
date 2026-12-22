@@ -3,7 +3,6 @@
      글은 js/auto 03 구문 표(「들어가는 값」 · 「못 들어감」 · 「강제 떠나려 할 때」). 이동 행동(moveSeat)과 카드 효과의 이동(walkSeat)이 이 문을 지난다.
      장소 창의 「행동 없이 이동」 · 끌어 놓지 않은 손 처리 · 탑승물 · 세팅은 문을 거치지 않는다(탁자가 모르는 까닭으로 들어갈 수 있을 때 쓰는 길).
      뒷면 글의 규칙은 아직 덮인 장소일 때만, 「(공개된 뒤)」가 붙은 줄은 공개된 뒤에만. */
-  const placeWord = (place) => (place.revealed ? nameOf(place.code) : (MKH.data.card(place.code) || {}).back_name || '덮인 장소');
 
   function gatesOn(table, seat, from, to) {
     const read = (place, side) =>
@@ -228,7 +227,7 @@
     const place = hereOf(table, item);
     if (place) {
       place.marks = Math.max(0, (place.marks || 0) + effect.by * (effect.per ? Math.max(1, table.order.length) : 1));
-      autoLog(table, '「' + nameOf(place.code) + '」 — 표시 토큰 ' + place.marks + '개.');
+      autoLog(table, '「' + placeWord(place) + '」 — 표시 토큰 ' + place.marks + '개.');
     }
   }
 
@@ -236,7 +235,7 @@
     const place = hereOf(table, item);
     if (place) {
       Object.assign(place, { flood: 0, noFlood: true });
-      autoLog(table, '「' + nameOf(place.code) + '」은(는) 이제 범람하지 않아요.');
+      autoLog(table, '「' + placeWord(place) + '」은(는) 이제 범람하지 않아요.');
     }
   }
 
@@ -263,7 +262,7 @@
       if (place && at >= 0 && !isWeakness(code)) {
         seat.hand.splice(at, 1);
         place.attach = (place.attach || []).concat({ code, owner: seat.id, under: true });
-        autoLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」 밑에 놓았어요.');
+        autoLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 「' + placeWord(place) + '」 밑에 놓았어요.');
       }
     });
   }
@@ -280,7 +279,7 @@
       const owner = table.seats[entry.owner] || seat;
       owner[effect.lose ? 'discard' : 'hand'].push(entry.code);
     });
-    autoLog(table, '「' + nameOf(place.code) + '」 밑의 카드 ' + picked.length + '장 — ' + (effect.lose ? '주인의 버린 더미로.' : '주인의 손으로.'));
+    autoLog(table, '「' + placeWord(place) + '」 밑의 카드 ' + picked.length + '장 — ' + (effect.lose ? '주인의 버린 더미로.' : '주인의 손으로.'));
   }
 
   function effectFallenToPile(table, seat, item, effect) {
@@ -387,7 +386,7 @@
     if (count > 0) {
       place.marks -= count;
       table.act.res = (table.act.res || 0) + count;
-      autoLog(table, '「' + nameOf(place.code) + '」의 표시 토큰 ' + count + '개를 주요목적으로 옮겼어요(지금 ' + table.act.res + ').');
+      autoLog(table, '「' + placeWord(place) + '」의 표시 토큰 ' + count + '개를 주요목적으로 옮겼어요(지금 ' + table.act.res + ').');
     }
   }
 
@@ -404,7 +403,7 @@
     miniExpose: (table, seat, item) => exposeMini(table, item.place, seat),
     thatDoom: thatPlace((table, seat, place, effect) => {
       place.doom = Math.max(0, (place.doom || 0) + effect.by);
-      autoLog(table, '「' + nameOf(place.code) + '」 — 파멸 ' + (effect.by > 0 ? '+' : '') + effect.by + ' (지금 ' + place.doom + ').');
+      autoLog(table, '「' + placeWord(place) + '」 — 파멸 ' + (effect.by > 0 ? '+' : '') + effect.by + ' (지금 ' + place.doom + ').');
     }),
     swapPlaces: effectSwapPlaces,
     swapPair: effectSwapPair,

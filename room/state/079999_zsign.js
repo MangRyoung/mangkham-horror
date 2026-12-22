@@ -68,7 +68,7 @@
       const count = from.doom || 0;
       to.doom = (to.doom || 0) + count;
       from.doom = 0;
-      log(table, seat.name + ': 「' + nameOf(from.code) + '」의 파멸 ' + count + '을(를) 「' + nameOf(to.code) + '」(으)로 옮겼어요.');
+      log(table, seat.name + ': 「' + placeWord(from) + '」의 파멸 ' + count + '을(를) 「' + placeWord(to) + '」(으)로 옮겼어요.');
     }
   }
 

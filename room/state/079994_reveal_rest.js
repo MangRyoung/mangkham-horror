@@ -260,7 +260,7 @@
       seat,
       item,
       (here ? (effect.mine ? [here] : neighbors(table, here)) : []).map((place) => ({
-        text: '「' + nameOf(place.code) + '」에 놓기',
+        text: '「' + placeWord(place) + '」에 놓기',
         tile: { place: place.uid },
         effects: [{ op: 'heldFlipAt', holder: holder.id, uid: card.uid, place: place.uid }],
       })),
@@ -275,7 +275,7 @@
     const lifted = place && liftZoneItem(table, holder, 'play', effect.uid);
     if (lifted) {
       place.attach = (place.attach || []).concat({ code: lifted.code, tokens: lifted.tokens || 0 });
-      moveLog(table, '「' + nameOf(lifted.code) + '」을(를) 뒤집어 「' + nameOf(place.code) + '」에 놓았어요.', lifted.code, { place });
+      moveLog(table, '「' + nameOf(lifted.code) + '」을(를) 뒤집어 「' + placeWord(place) + '」에 놓았어요.', lifted.code, { place });
     }
   }
 
@@ -321,7 +321,7 @@
       seat,
       item,
       pool.map((place) => ({
-        text: nameOf(place.code) + (left > 1 ? ' (남은 ' + left + '개)' : ''),
+        text: placeWord(place) + (left > 1 ? ' (남은 ' + left + '개)' : ''),
         tile: { place: place.uid },
         effects: [{ op: 'clueMoved', from: here.uid, to: place.uid }].concat(rest),
       })),
@@ -335,7 +335,7 @@
     if (from && to && from.clues) {
       from.clues -= 1;
       to.clues = (to.clues || 0) + 1;
-      autoLog(table, '「' + nameOf(from.code) + '」의 단서 1개를 「' + nameOf(to.code) + '」로 옮겼어요.');
+      autoLog(table, '「' + placeWord(from) + '」의 단서 1개를 「' + placeWord(to) + '」로 옮겼어요.');
     }
   }
 

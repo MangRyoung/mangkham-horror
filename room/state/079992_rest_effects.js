@@ -70,7 +70,7 @@
       return;
     }
     const code = entry.veiled;
-    log(table, '「' + nameOf(place.code) + '」의 「' + nameOf(entry.code) + '」을(를) 뒤집었어요 — 「' + nameOf(code) + '」.');
+    log(table, '「' + placeWord(place) + '」의 「' + nameOf(entry.code) + '」을(를) 뒤집었어요 — 「' + nameOf(code) + '」.');
     if ((MKH.data.card(code) || {}).type_code !== 'enemy') {
       place.attach[index] = Object.assign({}, entry, { code });
       delete place.attach[index].veiled;
@@ -86,7 +86,7 @@
 
   function peekVeiled(table, place, index) {
     const entry = place.attach[index];
-    log(table, '「' + nameOf(place.code) + '」의 「' + nameOf(entry.code) + '」 뒷면은 「' + nameOf(entry.veiled) + '」이에요.');
+    log(table, '「' + placeWord(place) + '」의 「' + nameOf(entry.code) + '」 뒷면은 「' + nameOf(entry.veiled) + '」이에요.');
     if (MKH.auto.peekFlips(entry.veiled)) {
       unveilAt(table, place.uid, index);
     }
@@ -114,7 +114,7 @@
       return;
     }
     const options = found.map(({ place, index }) => ({
-      text: '「' + nameOf(place.code) + '」의 카드',
+      text: '「' + placeWord(place) + '」의 카드',
       tile: { place: place.uid },
       effects: [Object.assign({}, effect, { at: place.uid, index })],
     }));
@@ -258,10 +258,15 @@
   /* 심심풀이 드라이브 「가장 뒤의 장소부터 탑승물 · 적 · 조사자가 없는 장소를 따로 둔다」: 가장 왼쪽 줄부터, 누가 있는 장소에 닿으면 멈춘다. */
   function effectRearTidy(table) {
     const crowded = (place) => table.enemies.concat(table.vehicles || [], standingSeats(table)).some((one) => one.at === place.uid);
+    /* 12-23 「맨 뒤 조사자의 바로 뒤 장소에 이르면 멈춘다」 — 뒤로 물러날 한 칸은 남는다. */
+    const stands = standingSeats(table)
+      .map((seat) => placeOf(table, seat.at))
+      .filter(Boolean);
+    const behindRear = Math.min(...stands.map((place) => place.col)) - 1;
     while (table.places.length) {
       const left = Math.min(...table.places.map((place) => place.col));
       const rear = table.places.filter((place) => place.col === left);
-      if (rear.some(crowded)) {
+      if (rear.some(crowded) || left >= behindRear) {
         return;
       }
       rear.forEach((place) => clearPlace(table, place));
@@ -399,7 +404,7 @@
       lead,
       { code: step.code },
       near.map((place) => ({
-        text: nameOf(place.code),
+        text: placeWord(place),
         tile: { place: place.uid },
         effects: [{ op: 'ruinHere', place: place.uid, enemy: enemy.uid, name: step.name }],
       })),

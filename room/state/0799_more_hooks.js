@@ -214,7 +214,7 @@
         '감염 시작 — ' +
           sure
             .concat(tied)
-            .map((place) => '「' + nameOf(place.code) + '」')
+            .map((place) => '「' + placeWord(place) + '」')
             .join(' · ') +
           ' 감염. 감염 주머니: ' +
           infestWords(table.infest.bag) +
@@ -226,7 +226,7 @@
     log(
       table,
       '알림 — 감염 주머니를 만들었어요. 단서가 가장 많은 장소가 같아요(' +
-        tied.map((place) => '「' + nameOf(place.code) + '」').join(' · ') +
+        tied.map((place) => '「' + placeWord(place) + '」').join(' · ') +
         ') — ' +
         (count - sure.length) +
         '곳을 골라 장소 창 「감염시키기」로 감염시켜 주세요.',
@@ -294,7 +294,7 @@
       log(
         table,
         '알림 — 감염이 퍼져요: ' +
-          (next.length ? next.map((place) => '「' + nameOf(place.code) + '」').join(' · ') + ' 중 한 곳을 골라' : '이어진 장소를 골라') +
+          (next.length ? next.map((place) => '「' + placeWord(place) + '」').join(' · ') + ' 중 한 곳을 골라' : '이어진 장소를 골라') +
           ' 장소 창 「감염시키기」를 눌러 주세요.',
       );
     }
@@ -345,7 +345,7 @@
   /* 장소 창 「감염시키기 · 감염 풀기」(손으로) · 「창궐을 억제하라」의 봉인(감염을 풀고 다시는 감염되지 않음). */
   function toggleInfest(table, place) {
     place.infested = !place.infested;
-    log(table, '「' + nameOf(place.code) + '」 ' + (place.infested ? '감염됐어요.' : '감염을 풀었어요.'));
+    log(table, '「' + placeWord(place) + '」 ' + (place.infested ? '감염됐어요.' : '감염을 풀었어요.'));
   }
 
   function effectInfestSeal(table, seat) {
@@ -353,7 +353,7 @@
     if (place && place.infested) {
       place.infested = false;
       place.infestSealed = true;
-      autoLog(table, seat.name + ': 「' + nameOf(place.code) + '」의 균열을 봉인했어요 — 이제 감염되지 않아요.');
+      autoLog(table, seat.name + ': 「' + placeWord(place) + '」의 균열을 봉인했어요 — 이제 감염되지 않아요.');
     }
   }
 
@@ -611,10 +611,7 @@
     }
     const cut = mirageShown(table, mirage) * mirageCount(table, mirage);
     if (cut) {
-      autoLog(
-        table,
-        '「' + nameOf(place.code) + '」 신기루 — 이미 나온 기억 ' + mirageShown(table, mirage) + '개만큼 단서값을 ' + cut + ' 낮췄어요.',
-      );
+      autoLog(table, '「' + placeWord(place) + '」 신기루 — 이미 나온 기억 ' + mirageShown(table, mirage) + '개만큼 단서값을 ' + cut + ' 낮췄어요.');
     }
     return Math.max(0, clues - cut);
   }
@@ -648,7 +645,7 @@
       log(
         table,
         '알림 — 「' +
-          nameOf(place.code) +
+          placeWord(place) +
           '」: ' +
           (offer.gone ? '신기루가 사라져 다시 뒤집을 수 없어요.' : '이 장소의 조사자들 단서가 ' + offer.cost + '개 모자라요.'),
       );
@@ -659,7 +656,7 @@
     if (card.back_link) {
       table.backShow = { code: card.back_link, from: place.code, stamp: showStamp() };
     }
-    log(table, seat.name + ': 「' + nameOf(place.code) + '」 신기루 — 단서 ' + offer.cost + '개를 모아 내고 뒤집었어요.');
+    log(table, seat.name + ': 「' + placeWord(place) + '」 신기루 — 단서 ' + offer.cost + '개를 모아 내고 뒤집었어요.');
     const effects = MKH.auto.mirageFlipEffects(place.code);
     if (effects.length && autoOn(table)) {
       runEffects(table, seat, placeItem(place), effects);
@@ -1048,7 +1045,7 @@
     if (!to) {
       return;
     }
-    flipLog(table, code, to, '「' + nameOf(place.code) + '」에 붙은 ');
+    flipLog(table, code, to, '「' + placeWord(place) + '」에 붙은 ');
     if (typeof item === 'string') {
       place.attach[index] = to;
     } else {
@@ -1102,7 +1099,7 @@
     const doom = item.doom || 0;
     if (place && doom) {
       place.doom = (place.doom || 0) + doom;
-      autoLog(table, '「' + nameOf(item.code) + '」 — 파멸 ' + doom + '개를 「' + nameOf(place.code) + '」에 옮겼어요.');
+      autoLog(table, '「' + nameOf(item.code) + '」 — 파멸 ' + doom + '개를 「' + placeWord(place) + '」에 옮겼어요.');
     }
   }
 
@@ -1236,7 +1233,7 @@
       '추격 영역의 「' +
         nameOf(enemy.code) +
         '」이(가) 「' +
-        nameOf(place.code) +
+        placeWord(place) +
         '」에 출현했어요' +
         (enemy.engaged ? ' — ' + seat.name + '와(과) 교전.' : '.'),
     );
@@ -1326,7 +1323,7 @@
     const place = step.places.includes('처음') ? table.places[0] : boardPlaceOf(table, step.places);
     if (place) {
       table.pursuitStart = place.uid;
-      log(table, '「' + nameOf(place.code) + '」을(를) 이 깊이의 출발 장소로 적어 뒀어요.');
+      log(table, '「' + placeWord(place) + '」을(를) 이 깊이의 출발 장소로 적어 뒀어요.');
     }
   }
 

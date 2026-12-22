@@ -825,7 +825,7 @@
     const amount = testAmount(table);
     test.outcomeDone = test.outcomeDone || Object.values(SUCCESS_OUTCOME).includes(outcome);
     if (outcome === 'clue' && place && (clueBarred(table, place) || ruleBan(table, seat, '단서 찾기'))) {
-      log(table, '알림 — 「' + nameOf(place.code) + '」에서는 지금 단서를 발견할 수 없어요(판에 나온 카드의 효과).');
+      log(table, '알림 — 「' + placeWord(place) + '」에서는 지금 단서를 발견할 수 없어요(판에 나온 카드의 효과).');
     } else if (outcome === 'clue' && place && place.clues > 0) {
       const found = Math.min(amount, place.clues);
       place.clues -= found;
@@ -1327,7 +1327,7 @@
     seat.air = { at: place.uid };
     autoLog(
       table,
-      seat.name + ': 완전 범람한 「' + nameOf(place.code) + '」에서 차례를 시작해 숨이 막혀요 — 덜 범람한 곳으로 가지 않으면 차례 끝에 직접 피해.',
+      seat.name + ': 완전 범람한 「' + placeWord(place) + '」에서 차례를 시작해 숨이 막혀요 — 덜 범람한 곳으로 가지 않으면 차례 끝에 직접 피해.',
     );
   }
 
@@ -1555,6 +1555,7 @@
     placeBeneath,
     raiseAlarm,
     forceLeave,
+    forceBoard,
     launchVehicle,
     launchTargets,
     stepMineCart,

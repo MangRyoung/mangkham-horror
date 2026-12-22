@@ -62,7 +62,7 @@
         if (MKH.auto.objectives(place.code).some((goal) => OBJECTIVE_MET[goal.goal](table, goal, event, 'act'))) {
           table.objectiveDone = act + '@' + place.code;
           advance(table, 'act');
-          autoLog(table, '「' + nameOf(place.code) + '」에 적힌 목표를 이뤄 주요목적을 넘겼어요.');
+          autoLog(table, '「' + placeWord(place) + '」에 적힌 목표를 이뤄 주요목적을 넘겼어요.');
         }
       });
   }
@@ -76,7 +76,7 @@
       const rest = (place.linked || []).filter((uid) => uid !== other.uid);
       place.linked = on ? rest.concat(other.uid) : rest;
     });
-    log(table, '「' + nameOf(from.code) + '」 ↔ 「' + nameOf(to.code) + '」 ' + (on ? '사이에 길을 놓았어요.' : '사이의 길을 끊었어요.'));
+    log(table, '「' + placeWord(from) + '」 ↔ 「' + placeWord(to) + '」 ' + (on ? '사이에 길을 놓았어요.' : '사이의 길을 끊었어요.'));
   }
 
   const roadBetween = (from, to) => (from.linked || []).includes(to.uid);

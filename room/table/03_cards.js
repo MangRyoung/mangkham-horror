@@ -567,6 +567,7 @@
       secondary: vehicle.riders
         .filter((id) => id !== vehicle.driver)
         .map((id) => ['vehicleDriver', MKH.text.josa(current.seats[id].name + '을(를) 운전자로'), { id }])
+        .concat(me && !riding ? [['vehicleForceBoard', '옮겨 타기 (손으로 — 달리는 중에도)']] : [])
         .concat(riding ? [['vehicleForceLeave', '카드 효과로 내리기 (밀항자 · 끌려 들어가다 — 이번 라운드 다시 못 탐)']] : [])
         .concat([
           ['vehicleMoveFree', '손으로 옮기기 (카드 효과)'],

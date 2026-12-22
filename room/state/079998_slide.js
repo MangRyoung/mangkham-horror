@@ -19,7 +19,7 @@
     }
     if (effect.row !== undefined) {
       Object.assign(place, { row: effect.row, col: effect.col });
-      log(table, '「' + nameOf(place.code) + '」을(를) ' + effect.word + '으로 한 칸 밀었어요.');
+      log(table, '「' + placeWord(place) + '」을(를) ' + effect.word + '으로 한 칸 밀었어요.');
       return;
     }
     const taken = new Set(table.places.map((one) => one.row + ',' + one.col));
@@ -27,7 +27,7 @@
       .map(([word, down, right]) => ({ word: word === '위' || word === '아래' ? word + '쪽' : word, row: place.row + down, col: place.col + right }))
       .filter((cell) => !taken.has(cell.row + ',' + cell.col))
       .map((cell) => ({
-        text: '「' + nameOf(place.code) + '」 — ' + cell.word + '으로 한 칸',
+        text: '「' + placeWord(place) + '」 — ' + cell.word + '으로 한 칸',
         effects: [Object.assign({}, effect, cell, { op: 'slidePlace' })],
       }));
     askOne(table, seat, item, withPlace(options, place), '옆에 빈 칸이 없어요.');
@@ -346,7 +346,7 @@
     const pile = pileOf(table, effect.name);
     pile.push(liftPlace(table, place).code);
     shuffle(pile);
-    moveLog(table, '「' + nameOf(place.code) + '」을(를) 더미 「' + effect.name.replace(/_/g, ' ') + '」에 섞었어요.', place.code);
+    moveLog(table, '「' + placeWord(place) + '」을(를) 더미 「' + effect.name.replace(/_/g, ' ') + '」에 섞었어요.', place.code);
   }
 
   NEEDS.needGroupHand = (table, card, effect, seat) =>
@@ -387,7 +387,7 @@
     tellCard: (table, seat, item, effect) => log(table, seat.name + '이(가) 본 카드는 「' + nameOf(effect.code) + '」이에요.'),
     thatClueFill: thatPlace((table, seat, place) => {
       place.clues = Math.max(place.clues || 0, clueCount(table, MKH.data.card(place.code) || {}));
-      autoLog(table, '「' + nameOf(place.code) + '」 — 단서 ' + place.clues + '개.');
+      autoLog(table, '「' + placeWord(place) + '」 — 단서 ' + place.clues + '개.');
     }),
   });
 

@@ -115,7 +115,7 @@
         '」 맨 위 3장을 그림자 속에 놓고, 은폐 카드 ' +
         table.minis.length +
         '장을 섞어 「' +
-        nameOf(place.code) +
+        placeWord(place) +
         '」 둘레에 놓았어요.',
     );
   }
@@ -134,7 +134,7 @@
     table.shade = { pile: '', spots: [] };
     table.minis = shuffle(main.concat(decoys(table, decoyCount(table, step.decoys))));
     dealAround(table, table.minis, [place]);
-    autoLog(table, '은폐 카드 ' + table.minis.length + '장을 섞어 「' + nameOf(place.code) + '」 둘레에 놓았어요.');
+    autoLog(table, '은폐 카드 ' + table.minis.length + '장을 섞어 「' + placeWord(place) + '」 둘레에 놓았어요.');
   }
 
   /* 놓인 자리는 그대로 두고 카드만 섞는다(다른 세계의 공포 · 초차원적인 공포 · 초대받지 않은 세계). 드러난 미끼도 다시 덮는다. */

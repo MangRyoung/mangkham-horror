@@ -69,7 +69,7 @@
         '알림 — 「' +
           nameOf(item.code) +
           '」을(를) 붙일 장소가 ' +
-          (best.length ? best.map((place) => '「' + nameOf(place.code) + '」').join(' · ') + ' 중 하나예요' : '없어요') +
+          (best.length ? best.map((place) => '「' + placeWord(place) + '」').join(' · ') + ' 중 하나예요' : '없어요') +
           '. 공개한 카드를 눌러 골라 붙여 주세요.',
       );
     }
@@ -99,7 +99,7 @@
       return;
     }
     place.doom = (place.doom || 0) + effect.by;
-    autoLog(table, '「' + nameOf(place.code) + '」에 파멸 +' + effect.by + ' (지금 ' + place.doom + ').');
+    autoLog(table, '「' + placeWord(place) + '」에 파멸 +' + effect.by + ' (지금 ' + place.doom + ').');
   }
 
   function enemyTarget(table, seat, item, pool, what, surge) {

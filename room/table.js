@@ -753,8 +753,32 @@ MKH.table = (function () {
     felt.style.maxHeight = felt.style.height = Math.max(FELT_MIN, Math.floor(height)) + 'px';
   }
 
+  const fitScale = (least = FIT_LEAST) => MKH.locmap.fit(root(), { scale: zoomSetting(), grow: FIT_GROW, least });
+
+  /* 12-23 가로로 긴 판(추격전의 도로 · 특급열차)은 조사자 현황판 오른쪽에 맞추느라 작았다 — 현황판 아래의 넓은 폭을 쓰는 쪽이 BENEATH_GAIN 배 넘게 크면 그쪽에 놓는다. */
+  const BENEATH_GAIN = 1.1;
+
+  function fitBeside() {
+    const felt = root().querySelector('.felt');
+    const corner = root().querySelector('.rboard:not(.testing) .bcorner.left:not(.folded)');
+    const long = parseFloat(felt.querySelector('.mapbox').style.width) > FIT_LEAST.columns * MKH.locmap.CELL.width;
+    felt.classList.remove('beneath');
+    const beside = fitScale();
+    if (zoomSetting() || !long || !corner || getComputedStyle(corner).position !== 'absolute') {
+      return beside;
+    }
+    felt.style.setProperty('--corner-end', Math.ceil(corner.offsetTop + corner.offsetHeight + 8) + 'px');
+    felt.classList.add('beneath');
+    const beneath = fitScale({ columns: FIT_LEAST.columns, rows: 1 });
+    if (beneath > beside * BENEATH_GAIN && felt.scrollHeight <= felt.clientHeight + 1) {
+      return beneath;
+    }
+    felt.classList.remove('beneath');
+    return fitScale();
+  }
+
   function fitBoard() {
-    const applied = MKH.locmap.fit(root(), { scale: zoomSetting(), grow: FIT_GROW, least: FIT_LEAST });
+    const applied = fitBeside();
     const label = root().querySelector('.zoombar b');
     if (label) {
       label.textContent = (zoomSetting() ? '' : '맞춤 ') + Math.round(applied * 100) + '%';
@@ -918,7 +942,7 @@ MKH.table = (function () {
   function openPlaceMore() {
     const place = focusPlace(table());
     choose(
-      '「' + cardOf(place.code).name + '」 — 손으로 더',
+      '「' + MKH.data.placeName(place) + '」 — 손으로 더',
       'placeMoreDo',
       placeMoreItems(place),
       '카드 효과대로 손으로 할 때 써요. 한 일은 기록에 남고 되돌리기로 무를 수 있어요.',
@@ -1307,7 +1331,7 @@ MKH.table = (function () {
       code,
       note:
         '「' +
-        cardOf(place.code).name +
+        MKH.data.placeName(place) +
         '」에 부착한 카드' +
         (owner ? ' — ' + owner.name + '의 카드' : '') +
         '. 판에서 조사자 매트 · 승점 더미 · 다른 장소로 끌어 놓아도 돼요.',
@@ -1507,7 +1531,7 @@ MKH.table = (function () {
   function openSky(place) {
     ui.focus = { reopen: () => openPlace(place.uid), uid: place.uid };
     openDialog('sheet', {
-      title: cardOf(place.code).name,
+      title: MKH.data.placeName(place),
       code: place.code,
       note: '다른 장소를 이 자리에 놓거나 옮기면 저절로 정상 더미 맨 위로 가요.',
       primary: [['skyAway', '정상 더미 맨 위로 치우기 (빈자리는 맨 밑에서 채워요)', { primary: true }]],
@@ -1652,7 +1676,7 @@ MKH.table = (function () {
     }
     place.clues -= 1;
     seat.clues += 1;
-    rules().noteLog(next, seat.name + ': 「' + cardOf(place.code).name + '」에서 단서 1개를 발견했어요.');
+    rules().noteLog(next, seat.name + ': 「' + MKH.data.placeName(place) + '」에서 단서 1개를 발견했어요.');
   }
 
   /* 적의 지금 상태를 딱지로: 교전 상대 · 소진 여부 · 있는 장소. */
@@ -1662,7 +1686,7 @@ MKH.table = (function () {
     return (
       `<span class="statechip${engaged ? ' on' : ''}">${engaged ? view().faceHtml(engaged, 'tiny') + MKH.text.escape(engaged.name) + ' 교전' : '교전 없음'}</span>` +
       `<span class="statechip${enemy.exhausted ? ' off' : ''}">${enemy.exhausted ? '소진됨' : '준비됨'}</span>` +
-      `<span class="statechip">${place ? MKH.text.escape(cardOf(place.code).name) : '판 밖'}</span>` +
+      `<span class="statechip">${place ? MKH.text.escape(MKH.data.placeName(place)) : '판 밖'}</span>` +
       factionChip(enemy.code)
     );
   }
@@ -2881,6 +2905,7 @@ MKH.table = (function () {
       secondary: vehicle.riders
         .filter((id) => id !== vehicle.driver)
         .map((id) => ['vehicleDriver', MKH.text.josa(current.seats[id].name + '을(를) 운전자로'), { id }])
+        .concat(me && !riding ? [['vehicleForceBoard', '옮겨 타기 (손으로 — 달리는 중에도)']] : [])
         .concat(riding ? [['vehicleForceLeave', '카드 효과로 내리기 (밀항자 · 끌려 들어가다 — 이번 라운드 다시 못 탐)']] : [])
         .concat([
           ['vehicleMoveFree', '손으로 옮기기 (카드 효과)'],
@@ -3614,7 +3639,7 @@ MKH.table = (function () {
     const place = rules().placeOf(table(), uid);
     const story = placeStory(place);
     openDialog('sheet', {
-      title: '「' + cardOf(place.code).name + '」 뒷면 — 「' + cardOf(story).name + '」',
+      title: '「' + MKH.data.placeName(place) + '」 뒷면 — 「' + cardOf(story).name + '」',
       code: place.code,
       textSide: 'back',
       artBack: true,
@@ -5290,7 +5315,7 @@ MKH.table = (function () {
     },
     agendaDoom: (data) => change((next) => doomChange(next, next[data.id || 'agenda'], data.by, data.id || 'agenda')),
     trackWards: (data) => change((next) => rules().changeWards(next, data.id, Number(data.by))),
-    nextPhase: () => change(nextPhase),
+    nextPhase: () => thenDecide(() => change(nextPhase)),
     askOpen: (data) => openAsk(data.id),
     giveAskOpen: (data) => ACTIONS.asideGiveOpen({ id: String(table().aside.indexOf(data.id)) }),
     decideOpen: (data) => openDecide(data.id),
@@ -5564,7 +5589,7 @@ MKH.table = (function () {
       const place = rules().placeOf(table(), ui.focus.uid);
       const uid = place.uid;
       choose(
-        '「' + cardOf(place.code).name + '」에서 어느 쪽 길에 방벽을 놓을까요?',
+        '「' + MKH.data.placeName(place) + '」에서 어느 쪽 길에 방벽을 놓을까요?',
         'placeBarrierAdd',
         rules()
           .barrierSides(table(), place)
@@ -5674,6 +5699,7 @@ MKH.table = (function () {
           rules().forceLeave(next, seat, ride);
         }
       }),
+    vehicleForceBoard: () => changeActor((seat, next) => rules().forceBoard(next, seat, ui.focus.vehicle)),
     vehicleMoveFree: () => pickVehiclePlace(true),
     vehicleRemove: () => {
       change((next) => rules().removeVehicle(next, ui.focus.vehicle));
@@ -5706,7 +5732,7 @@ MKH.table = (function () {
       const place = rules().placeOf(table(), uid);
       if (lifted && place) {
         openDialog('sheet', {
-          title: '「' + cardOf(place.code).name + '」 장막 — 뒷면',
+          title: '「' + MKH.data.placeName(place) + '」 장막 — 뒷면',
           code: place.code,
           textSide: 'back',
           artBack: true,
@@ -6198,6 +6224,7 @@ MKH.table = (function () {
     'vehicleCartStep',
     'vehicleFacing',
     'vehicleForceLeave',
+    'vehicleForceBoard',
     'vehicleBoard',
     'vehicleLeave',
     'vehicleDriver',

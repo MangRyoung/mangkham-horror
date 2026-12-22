@@ -78,7 +78,7 @@
     pile.splice(pile.lastIndexOf(item.code), 1);
     const code = (effect.flips && otherFace(item.code)) || item.code;
     place.attach = (place.attach || []).concat(effect.spent ? { code, exhausted: true } : { code });
-    moveLog(table, '「' + nameOf(code) + '」 — 버리는 대신 「' + nameOf(place.code) + '」에 놓였어요.', code, { place });
+    moveLog(table, '「' + nameOf(code) + '」 — 버리는 대신 「' + placeWord(place) + '」에 놓였어요.', code, { place });
   }
 
   /* 「뒤집어 다른 면의 글을 처리한다」: 카드는 앞면 그대로 두고 뒷면 창을 모두의 화면에 띄운다 — 뒷면의 일(「이야기: …」)은 그 창의 「뒷면 글대로 처리」가 앞면 카드에. */
@@ -175,7 +175,7 @@
       '「' +
         nameOf(old.code) +
         '」이(가) 적으로 바뀌었어요 — 「' +
-        nameOf(place.code) +
+        placeWord(place) +
         '」' +
         (old.clues ? '에 단서 ' + old.clues + '개를 놓았어요.' : '.'),
       effect.code,
@@ -192,7 +192,7 @@
     }
     const index = from.attach.findIndex((one) => (one.code || one) === effect.code);
     to.attach = (to.attach || []).concat(from.attach.splice(index, 1));
-    moveLog(table, '「' + nameOf(effect.code) + '」을(를) 「' + nameOf(to.code) + '」(으)로 옮겼어요.', effect.code, { place: to });
+    moveLog(table, '「' + nameOf(effect.code) + '」을(를) 「' + placeWord(to) + '」(으)로 옮겼어요.', effect.code, { place: to });
   }
 
   /* 더미의 맨 위 이야기 카드(적 면이 앞이면 그 이야기 면)를 꺼내 모두의 화면에 — 일은 그 창의 단추로. */

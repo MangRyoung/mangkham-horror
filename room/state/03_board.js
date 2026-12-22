@@ -279,49 +279,8 @@
     }
     vehicleToll(table, vehicle, placeOf(table, vehicle.at));
     vehicle.at = place.uid;
-    log(table, '「' + nameOf(vehicle.code) + '」이(가) 「' + nameOf(place.code) + '」(으)로 갔어요.');
+    log(table, '「' + nameOf(vehicle.code) + '」이(가) 「' + placeWord(place) + '」(으)로 갔어요.');
     vehicle.riders.forEach((id) => moveSeat(table, table.seats[id], place.uid, false, true));
-  }
-
-  /* 12-17 09:10 「탑승물 떠날 때」(고속 추격전 도로 10장): 그 장소의 조사자들이 탄 사람마다 n 단서를 모아 낸다(많이 가진 사람부터 — 강제라 저절로).
-     모자라면 카드대로 — 피해 · 공포는 탄 사람에게 나눌 양을 알리고, 판정(절벽 도로)은 판정할 수(X)를 알리고, 세팅 일(호젓한 도로 — 탑승물 적 찾기)은 한다.
-     탑승물마다 게임에 한 번(place.tolled). */
-  function vehicleToll(table, vehicle, from) {
-    const rule = from && MKH.auto.vehicleToll(from.code);
-    if (!rule || !vehicle.riders.length || (from.tolled || []).includes(vehicle.uid) || !autoOn(table)) {
-      return;
-    }
-    from.tolled = (from.tolled || []).concat(vehicle.uid);
-    const need = rule.per * vehicle.riders.length;
-    const paid = groupPay(table, from.uid, need);
-    const short = need - paid;
-    autoLog(table, '「' + nameOf(from.code) + '」 — 탑승물이 떠나며 단서 ' + paid + ' / ' + need + '을(를) 냈어요.');
-    if (!short) {
-      return;
-    }
-    if (rule.take) {
-      log(
-        table,
-        '알림 — 모자란 단서 ' +
-          short +
-          ': 탄 사람이 ' +
-          TAKE_WORDS[rule.take] +
-          ' ' +
-          short * rule.amount +
-          '을(를) 나눠 받아요(한 단서에 ' +
-          rule.amount +
-          '씩).',
-      );
-    } else if (rule.test) {
-      log(
-        table,
-        '알림 — 모자란 단서 ' + short + ': 운전자가 의지 또는 민첩 (' + short + ') 판정 — 실패하면 탑승물을 게임에서 빼고 탄 사람마다 피해 10.',
-      );
-    } else {
-      const steps = MKH.auto.sceneSteps(rule.does).filter((step) => step.kind === 'step');
-      steps.forEach((step) => SETUP_STEPS[step.op](table, step));
-      autoSteps(table, '「' + nameOf(from.code) + '」 — 단서가 모자라', steps);
-    }
   }
 
   /* 그 장소의 조사자들이 함께 단서를 낸다(많이 가진 사람부터). 낸 만큼을 돌려준다. */
@@ -367,7 +326,7 @@
         '」 발사! 단서 ' +
         need +
         ' — 「' +
-        nameOf(place.code) +
+        placeWord(place) +
         '」(으)로. 토큰: ' +
         (MKH.text.ICONS[token] || token || '없음') +
         '.',
@@ -488,7 +447,7 @@
     }
     const enemy = { uid: nextUid(table), code: step.code, damage: 0, exhausted: false, at: place.uid, engaged: '' };
     table.enemies.push(enemy);
-    log(table, '「' + nameOf(step.code) + '」을(를) 보유에서 꺼내 「' + nameOf(place.code) + '」에 출현시켰어요.');
+    log(table, '「' + nameOf(step.code) + '」을(를) 보유에서 꺼내 「' + placeWord(place) + '」에 출현시켰어요.');
     engageIfAlone(table, enemy, null);
   }
 
@@ -518,7 +477,7 @@
     }
     place.keys = place.keys.filter((_, at) => at !== index);
     seat.keys = (seat.keys || []).concat(key);
-    log(table, seat.name + ': 「' + nameOf(place.code) + '」의 열쇠(' + key + ')를 가져갔어요.');
+    log(table, seat.name + ': 「' + placeWord(place) + '」의 열쇠(' + key + ')를 가져갔어요.');
   }
 
   function dropKey(table, seat, index) {
@@ -529,7 +488,7 @@
     }
     seat.keys = seat.keys.filter((_, at) => at !== index);
     place.keys = (place.keys || []).concat(key);
-    log(table, seat.name + ': 열쇠(' + key + ')를 「' + nameOf(place.code) + '」에 내려놓았어요.');
+    log(table, seat.name + ': 열쇠(' + key + ')를 「' + placeWord(place) + '」에 내려놓았어요.');
   }
 
   /* 12-17 08:47 (제단 위의 피): 장소에 단서가 없으면 그 밑의 조우 카드를 이 조사자가 뽑는다 — 조우 덱 맨 위에 얹고 뽑기와 같은 길(적 출현 · 폭로 · 급증).
@@ -540,16 +499,16 @@
       return;
     }
     if (place.clues > 0) {
-      log(table, '알림 — 「' + nameOf(place.code) + '」에 단서가 남아 있어 밑의 카드를 뽑을 수 없어요.');
+      log(table, '알림 — 「' + placeWord(place) + '」에 단서가 남아 있어 밑의 카드를 뽑을 수 없어요.');
       return;
     }
     if (place.underDrawn) {
-      log(table, '알림 — 「' + nameOf(place.code) + '」 밑의 카드는 이미 뽑았어요(이 장소에서 게임에 한 번).');
+      log(table, '알림 — 「' + placeWord(place) + '」 밑의 카드는 이미 뽑았어요(이 장소에서 게임에 한 번).');
       return;
     }
     place.underDrawn = true;
     table.enc.deck.unshift(place.under.shift());
-    log(table, seat.name + ': 「' + nameOf(place.code) + '」 밑의 조우 카드를 뽑아요.');
+    log(table, seat.name + ': 「' + placeWord(place) + '」 밑의 조우 카드를 뽑아요.');
     drawEncounter(table, seat, true);
   }
 
@@ -557,7 +516,7 @@
   function revealUnder(table, place) {
     (place.under || []).forEach((code) => {
       table.aside.push(code);
-      log(table, '「' + nameOf(place.code) + '」 밑의 카드: 「' + nameOf(code) + '」 — 따로 둔 카드로 꺼냈어요.');
+      log(table, '「' + placeWord(place) + '」 밑의 카드: 「' + nameOf(code) + '」 — 따로 둔 카드로 꺼냈어요.');
     });
     place.under = [];
   }
@@ -572,7 +531,7 @@
       enemy.engaged = '';
     }
     const place = placeOf(table, placeUid);
-    log(table, '「' + nameOf(enemy.code) + '」을(를) ' + (place ? '「' + nameOf(place.code) + '」(으)로' : '판 밖으로') + ' 옮겼어요.');
+    log(table, '「' + nameOf(enemy.code) + '」을(를) ' + (place ? '「' + placeWord(place) + '」(으)로' : '판 밖으로') + ' 옮겼어요.');
     engageIfAlone(table, enemy, null);
   }
 

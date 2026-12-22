@@ -81,7 +81,7 @@
     const pool = here ? placesByRules(table, seat, item, effect.rules).filter((place) => place !== here) : [];
     const options = pool.flatMap((place) =>
       (place.keys || []).map((key, index) => ({
-        text: nameOf(place.code) + ' (' + key + ')',
+        text: placeWord(place) + ' (' + key + ')',
         tile: { place: place.uid },
         effects: [{ op: 'keyMoveTo', from: { ref: placeRef(place), index }, key, to: placeRef(here) }],
       })),
@@ -97,7 +97,7 @@
       return;
     }
     const options = pool.map((place) => ({
-      text: nameOf(place.code) + ' (' + place.keys.join(' · ') + ')',
+      text: placeWord(place) + ' (' + place.keys.join(' · ') + ')',
       tile: { place: place.uid },
       effects: [first ? { op: 'keysCrossAt', pair: [first.uid, place.uid] } : { op: 'keysCross', first: place.uid }],
     }));
@@ -385,7 +385,7 @@
         seat || seatList(table)[0],
         item,
         steps.map((place) => ({
-          text: nameOf(place.code),
+          text: placeWord(place),
           tile: { place: place.uid },
           effects: [{ op: 'foePutAt', uid: enemy.uid, place: place.uid }],
         })),
@@ -455,7 +455,7 @@
     removeFromZones(owner, asset);
     shedAttached(table, asset);
     place.attach = (place.attach || []).concat({ code: asset.code, owner: '', facedown: true, blank: FACEDOWN, charmed: true });
-    moveLog(table, owner.name + ': 「' + nameOf(asset.code) + '」이(가) 매혹됐어요 — 뒤집혀 「' + nameOf(place.code) + '」에 놓였어요.', asset.code, {
+    moveLog(table, owner.name + ': 「' + nameOf(asset.code) + '」이(가) 매혹됐어요 — 뒤집혀 「' + placeWord(place) + '」에 놓였어요.', asset.code, {
       place,
     });
   }
@@ -640,7 +640,7 @@
   const addClueToValue = (table, seat, place) => {
     if ((place.clues || 0) < clueCount(table, MKH.data.card(place.code) || {})) {
       place.clues = (place.clues || 0) + 1;
-      autoLog(table, '「' + nameOf(place.code) + '」 — 단서 ' + place.clues + '개.');
+      autoLog(table, '「' + placeWord(place) + '」 — 단서 ' + place.clues + '개.');
     }
   };
 

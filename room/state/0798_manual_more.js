@@ -137,6 +137,10 @@
       const edge = table.places.filter((one) => one.col === col);
       return edge.length === 1 ? edge[0] : null;
     }
+    const live = placeOf(table, table.revealing);
+    if (live && codeFits(codes, live)) {
+      return live;
+    }
     const place =
       table.places.find((one) => codeFits(codes, one) || codes.some((code) => standsFor(table, one, code))) || spreadPlaces(table, codes)[0];
     /* 12-20 꿈속의 카르코사 「창백한 가면을 쓴 남자가 있는 장소에 하스터 출현」: 장소가 아니라 판의 적 번호면 그 적이 있는 장소. */
@@ -211,7 +215,7 @@
         '」에서 무작위로 「' +
         nameOf(code) +
         '」을(를) 「' +
-        nameOf(place.code) +
+        placeWord(place) +
         '」에 출현시켰어요.',
     );
     engageIfAlone(table, enemy, null);
@@ -236,7 +240,7 @@
         zone.splice(zone.indexOf(code), 1);
       }
       place.attach = (place.attach || []).concat(code);
-      moveLog(table, '「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 놓았어요.', code);
+      moveLog(table, '「' + nameOf(code) + '」을(를) 「' + placeWord(place) + '」에 놓았어요.', code);
     });
   }
 
@@ -255,7 +259,7 @@
       .forEach((enemy) => {
         enemy.at = to.uid;
       });
-    log(table, '「' + nameOf(from.code) + '」의 조사자 · 적을 「' + nameOf(to.code) + '」(으)로 옮겼어요.');
+    log(table, '「' + placeWord(from) + '」의 조사자 · 적을 「' + placeWord(to) + '」(으)로 옮겼어요.');
   }
 
   /* 찾아 적 출현: 조우 덱 → 버린 더미 → 따로 둔 카드 · 더미 차례로 그 특성(「적」이면 아무) 적을 찾아 그 장소에. 조우 덱은 섞는다. */
@@ -299,7 +303,7 @@
       '「' +
         nameOf(code) +
         '」을(를) 찾아 「' +
-        nameOf(place.code) +
+        placeWord(place) +
         '」에 ' +
         (step.exhausted ? '소진된 채로 ' : '') +
         '출현시켰어요(조우 덱을 섞음).',
@@ -397,7 +401,7 @@
       (kept ? '따로 둔 「' : '컬렉션의 「') +
         nameOf(face) +
         '」을(를) 「' +
-        nameOf(place.code) +
+        placeWord(place) +
         '」에 ' +
         (step.exhausted ? '소진된 채로 ' : '') +
         '출현시켰어요' +
@@ -486,7 +490,7 @@
       (victory ? table.victory : []).push(place.code);
       autoLog(
         table,
-        '가장 왼쪽 장소 「' + nameOf(place.code) + '」을(를) ' + (victory ? '승점 더미로' : '게임에서 뺐어요') + ' — 거기 있던 적 · 카드는 버렸어요.',
+        '가장 왼쪽 장소 「' + placeWord(place) + '」을(를) ' + (victory ? '승점 더미로' : '게임에서 뺐어요') + ' — 거기 있던 적 · 카드는 버렸어요.',
       );
     }
   }
@@ -507,7 +511,7 @@
       seat.clues = 0;
     });
     place.clues = total;
-    autoLog(table, '판의 단서 ' + total + '개를 모두 「' + nameOf(place.code) + '」에 모았어요.');
+    autoLog(table, '판의 단서 ' + total + '개를 모두 「' + placeWord(place) + '」에 모았어요.');
   }
 
   function stepClearPlaceClues(table) {
@@ -620,7 +624,7 @@
       }
       const code = pile.shift();
       table.places.push(newPlace(table, code, row, col));
-      write(table, '더미 「' + name + '」 맨 위 카드를 「' + nameOf(place.code) + '」 ' + side + '에 놓았어요.');
+      write(table, '더미 「' + name + '」 맨 위 카드를 「' + placeWord(place) + '」 ' + side + '에 놓았어요.');
       return true;
     }).length;
   }
@@ -628,7 +632,7 @@
   function pileAroundPlace(table, name, placeUid) {
     const place = placeOf(table, placeUid);
     if (place && !pileAround(table, name, place)) {
-      log(table, '알림 — 「' + nameOf(place.code) + '」 둘레에 빈 칸이 없거나 더미 「' + name + '」이(가) 비었어요.');
+      log(table, '알림 — 「' + placeWord(place) + '」 둘레에 빈 칸이 없거나 더미 「' + name + '」이(가) 비었어요.');
     }
   }
 
@@ -853,7 +857,7 @@
     }
     const code = item.code || item;
     attachToCard(table, host, code, attachOwner(code, target, item.owner || ''));
-    moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 「' + nameOf(host.code) + '」에 붙였어요.', code, { place });
+    moveLog(table, '「' + placeWord(place) + '」의 「' + nameOf(code) + '」을(를) 「' + nameOf(host.code) + '」에 붙였어요.', code, { place });
   }
 
   Object.assign(NEEDS, {
@@ -1094,7 +1098,7 @@
       .forEach((place) => {
         const want = clueCount(table, MKH.data.card(place.code) || {});
         if ((place.clues || 0) < want) {
-          autoLog(table, '「' + nameOf(place.code) + '」의 단서 ' + (place.clues || 0) + ' → ' + want + '.');
+          autoLog(table, '「' + placeWord(place) + '」의 단서 ' + (place.clues || 0) + ' → ' + want + '.');
           place.clues = want;
         }
       });
@@ -1159,7 +1163,7 @@
     }
     const by = step.by * (step.per ? Math.max(1, table.order.length) : 1);
     place.clues = (place.clues || 0) + by;
-    autoLog(table, '「' + nameOf(place.code) + '」에 단서 ' + by + '.');
+    autoLog(table, '「' + placeWord(place) + '」에 단서 ' + by + '.');
   }
 
   Object.assign(SETUP_STEPS, {

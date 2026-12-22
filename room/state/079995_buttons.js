@@ -160,7 +160,7 @@
       item,
       table.places
         .filter((place) => place.revealed)
-        .map((place) => ({ text: nameOf(place.code), tile: { place: place.uid }, effects: [{ op: 'shadeHere', place: place.uid, by: effect.by }] })),
+        .map((place) => ({ text: placeWord(place), tile: { place: place.uid }, effects: [{ op: 'shadeHere', place: place.uid, by: effect.by }] })),
       '고를 장소가 없어요.',
     );
   }
@@ -229,7 +229,7 @@
     }
     stepEmptyPlace(table, { from: [here.code], to: [goal.code] });
     pileOf(table, effect.name).push(liftPlace(table, here).code);
-    moveLog(table, '「' + nameOf(here.code) + '」을(를) 「' + effect.name.split('_').join(' ') + '」 더미에 붙였어요.', here.code);
+    moveLog(table, '「' + placeWord(here) + '」을(를) 「' + effect.name.split('_').join(' ') + '」 더미에 붙였어요.', here.code);
   }
 
   function effectAgendaPickDoom(table, seat, item, effect) {

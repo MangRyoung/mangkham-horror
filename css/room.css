@@ -2223,12 +2223,47 @@ img.gi {
   background: #6b5a1e;
   color: #fff3c4;
 }
-.tok.vehicle {
-  background: #23506b;
-  color: #e3f3ff;
-  border: 1px solid #7fb8dc;
+/* 12-23 탑승물 줄: 장소 카드의 토큰 줄 바로 아래에 가로 딱지로(room/view.js ridesHtml). */
+.rides {
+  position: absolute;
+  top: 31px;
+  left: 4px;
+  right: 4px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+/* 조사자 말이 서 있으면 말에 이름이 가리지 않게 비켜 선다. */
+.rides:has(+ .standees > *) {
+  left: 32px;
+}
+.mkh-room .rides .ride {
+  display: flex !important;
+  gap: 5px;
+  align-items: center;
+  max-width: 100%;
+  min-height: 0;
+  padding: 2px 7px !important;
+  border: 1px solid #7fb8dc !important;
+  border-radius: 999px;
+  background: #23506b !important;
+  color: #e3f3ff !important;
+  font-size: 11.5px;
+  line-height: 18px;
   cursor: pointer;
-  font: inherit;
+}
+.rides .ride b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rides .ride i {
+  flex: none;
+  color: #a9d8f4;
+  font-style: normal;
 }
 .tok.tag {
   display: block;
@@ -4507,6 +4542,12 @@ img.gi {
   border-radius: 8px;
   background: rgba(226, 184, 102, 0.12);
 }
+/* 12-23 물음이 여럿이면 띠가 네 줄까지 늘어나 판을 밀었다 — 단추를 낮고 좁게. */
+.mkh-room .startask button {
+  min-height: 0;
+  padding: 3px 10px !important;
+  font-size: 12.5px;
+}
 
 /* 펴기 전 질문: 진행 기록에서 읽어 먼저 골라 둔 답 표시 */
 .recorded {
@@ -5950,6 +5991,10 @@ img.gi {
      보드 칸이 맵 아래에 없을 때(보드 탭 · GM 처럼 매트를 안 편 화면)마다 생겨서 넓은 화면이면 늘. */
   .rboard:not(.testing):has(.bcorner.left:not(.folded)) .felt {
     padding-left: 256px;
+  }
+  .rboard:not(.testing):has(.bcorner.left:not(.folded)) .felt.beneath {
+    padding-top: var(--corner-end);
+    padding-left: 14px;
   }
 }
 /* 12-21 판을 끌어 옮겨 둔 동안(table.js applyPan)은 판 칸에 스크롤 막대를 띄우지 않는다 — 옮긴 만큼 넘친 것으로 세어져 막대가 깜빡였다. */

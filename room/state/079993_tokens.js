@@ -49,7 +49,7 @@
     const lifted = place && liftZoneItem(table, owner, 'play', asset.uid);
     if (lifted) {
       place.attach = (place.attach || []).concat({ code: lifted.code, tokens: lifted.tokens || 0 });
-      autoLog(table, owner.name + ': 「' + nameOf(lifted.code) + '」을(를) 「' + nameOf(place.code) + '」에 내려놓았어요.');
+      autoLog(table, owner.name + ': 「' + nameOf(lifted.code) + '」을(를) 「' + placeWord(place) + '」에 내려놓았어요.');
     }
   });
 

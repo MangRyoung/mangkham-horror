@@ -4,6 +4,7 @@
     'vehicleCartStep',
     'vehicleFacing',
     'vehicleForceLeave',
+    'vehicleForceBoard',
     'vehicleBoard',
     'vehicleLeave',
     'vehicleDriver',

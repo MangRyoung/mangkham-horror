@@ -659,6 +659,20 @@ MKH.tableview = (function () {
     return count > 1 ? Math.min(FOE_STEP_MAX, Math.floor((FOE_ROOM - FOE_HEIGHT) / (count - 1))) : FOE_STEP_MAX;
   }
 
+  /* 12-23 03:42 망령 「ui 등은 개선해두고」: 탑승물은 토큰 줄에 끼지 않고 그 아래 제 줄에 — 좁은 칸에서 이름이 세로로 늘어졌다. 탄 조사자는 얼굴로. */
+  function ridesHtml(table, place) {
+    const rides = (table.vehicles || []).filter((vehicle) => vehicle.at === place.uid);
+    const chips = rides.map((vehicle) => {
+      const riders = vehicle.riders.map((id) => table.seats[id]).filter(Boolean);
+      const names = riders.map((seat) => seat.name).join(' · ');
+      return (
+        `<button class="ride" data-do="vehicleOpen" data-id="${escape(vehicle.uid)}" title="탑승물${names ? ' — ' + escape(names) : ''} (누르면 타기 · 옮기기)">` +
+        `<b>${escape(cardOf(vehicle.code).name)}</b>${riders.length ? `<i>${riders.length}명</i>` : '<i>빈 차</i>'}</button>`
+      );
+    });
+    return chips.length ? `<div class="rides">${chips.join('')}</div>` : '';
+  }
+
   function placeInner(table, place) {
     const here = rules()
       .seatList(table)
@@ -671,16 +685,7 @@ MKH.tableview = (function () {
       (place.marks ? `<span class="tok mark" title="표시 토큰">${glyph('resource')}${place.marks}</span>` : '') +
       (place.around ? `<span class="tok clue" title="둘레의 단서 — 발견할 수 없어요">둘레 ${glyph('clue')}${place.around}</span>` : '') +
       (place.keys || []).map((key) => `<span class="tok key" title="열쇠">열쇠 ${escape(key)}</span>`).join('') +
-      (table.vehicles || [])
-        .filter((vehicle) => vehicle.at === place.uid)
-        .map(
-          (vehicle) =>
-            `<button class="tok vehicle" data-do="vehicleOpen" data-id="${escape(vehicle.uid)}" title="탑승물 — 누르면 타기 · 옮기기">` +
-            `${escape(cardOf(vehicle.code).name)}${vehicle.riders.length ? ' · ' + vehicle.riders.length + '명' : ''}</button>`,
-        )
-        .join('') +
-      MKH.auto
-        .placeTags(place.code)
+      (MKH.data.placeHidden(place) ? [] : MKH.auto.placeTags(place.code))
         .map((tag) => `<span class="tok tag" title="장소 표시">${escape(tag)}</span>`)
         .join('') +
       (MKH.auto.veiled(place.code) && !place.veilDone
@@ -696,6 +701,7 @@ MKH.tableview = (function () {
       minisHtml(table, place);
     return (
       `<div class="toks">${tokens}</div>` +
+      ridesHtml(table, place) +
       `<div class="standees${here.length > 2 ? ' crowd' : ''}">${here.map((seat) => standeeHtml(table, seat)).join('')}</div>` +
       `<div class="foes" data-drag="enemy" style="--step:${foeStep(foes.length)}px">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>` +
       `<div class="attached" data-drag="attached">${(place.attach || []).map((item, index) => cardHtml(item.code || item, { action: 'attachedOpen', id: place.uid + ':' + index, tilt: Boolean(item.exhausted), facedown: Boolean(item.facedown), badge: laidBadge(item) })).join('')}</div>`
@@ -836,6 +842,7 @@ MKH.tableview = (function () {
     const only = extra.pickOnly;
     const places = table.places.map((place) =>
       Object.assign({}, place, {
+        label: MKH.data.placeName(place),
         inner: placeInner(table, place),
         attrs: placeAttrs(place) + (only ? (only.includes(place.uid) ? ' data-pick="1"' : ' data-nopick="1"') : ''),
       }),
@@ -992,7 +999,7 @@ MKH.tableview = (function () {
   function targetName(table, test) {
     const place = rules().placeOf(table, test.target);
     const enemy = table.enemies.find((item) => item.uid === test.target);
-    return place ? cardOf(place.code).name : enemy ? cardOf(enemy.code).name : '';
+    return place ? MKH.data.placeName(place) : enemy ? cardOf(enemy.code).name : '';
   }
 
   /* 12-09 「회합」 2인 시험: 움켜쥐는 손(「실패한 만큼 피해」)처럼 모자란 만큼 받는 재앙이 많다 — 실패하면 모자란 수만큼 피해 · 공포를 받는 단추. */
@@ -1224,7 +1231,7 @@ MKH.tableview = (function () {
       meterHtml('공포', seat.horror, rules().seatStat(seat, 'sanity'), 'horror') +
       (item.does
         ? `<small class="targetnote">${escape(item.does)}</small></button>`
-        : `<small>${escape(place ? cardOf(place.code).name : '장소 없음')}</small></button>`)
+        : `<small>${escape(place ? MKH.data.placeName(place) : '장소 없음')}</small></button>`)
     );
   }
 
@@ -1237,8 +1244,8 @@ MKH.tableview = (function () {
     const notes = ['단서 ' + (place.clues || 0)].concat(here.length ? ['조사자: ' + here.join(', ')] : []).join(' · ');
     const back = Boolean(place.revealed && MKH.locmap.hasBack(place.code));
     return (
-      `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}"><span class="targetart" data-code="${escape(place.code)}">${MKH.locmap.sprite(place.code, { back })}</span>` +
-      `<b>${escape(cardOf(place.code).name)}</b><small>${escape(notes)}</small></button>`
+      `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}"><span class="targetart" data-code="${escape(place.code)}">${MKH.locmap.sprite(place.code, { back, label: MKH.data.placeName(place) })}</span>` +
+      `<b>${escape(MKH.data.placeName(place))}</b><small>${escape(notes)}</small></button>`
     );
   }
 
@@ -1417,8 +1424,8 @@ MKH.tableview = (function () {
     const shroud = rules().testDifficulty(table, 'investigate', place.uid);
     return (
       `<button class="testtile" data-do="testMenuGo" data-id="investigate" data-target="${escape(place.uid)}">` +
-      `<span class="testart" data-code="${escape(place.code)}">${MKH.locmap.sprite(place.code, { back })}</span>` +
-      `<span class="testinfo"><b>지금 장소 조사</b><small>${escape(cardOf(place.code).name)}</small>` +
+      `<span class="testart" data-code="${escape(place.code)}">${MKH.locmap.sprite(place.code, { back, label: MKH.data.placeName(place) })}</span>` +
+      `<span class="testinfo"><b>지금 장소 조사</b><small>${escape(MKH.data.placeName(place))}</small>` +
       `${testVsHtml('intellect', rules().seatStat(seat, 'intellect', 'investigate'), '장막', shroud)}<small>남은 단서 ${place.clues || 0}</small></span></button>`
     );
   }
@@ -1449,7 +1456,7 @@ MKH.tableview = (function () {
     const tiles = (place ? [investigateTileHtml(table, seat, place)] : []).concat(foes.map((enemy) => foeTestTileHtml(table, seat, enemy)));
     return (
       `<div class="testmenuhead">${faceHtml(seat, 'big')}<div><b>${escape(seat.name)}</b><small>남은 행동 ${seat.actions}` +
-      `${place ? ' · ' + escape(cardOf(place.code).name) : ''}</small></div></div>` +
+      `${place ? ' · ' + escape(MKH.data.placeName(place)) : ''}</small></div></div>` +
       `<p class="testsect">능력 판정 <small>행동을 쓰지 않아요 · 난이도는 판정 띠에서</small></p><div class="testpicks">${testSkillTilesHtml(seat)}</div>` +
       `<p class="testsect">조사 · 전투 · 회피 · 교전 <small>행동 1</small></p>` +
       `<div class="testtiles">${tiles.join('') || '<p class="hint">판에 선 장소가 없어요. 장소에 서면 조사 · 그 장소의 적이 여기 떠요.</p>'}</div>`
@@ -1660,7 +1667,7 @@ MKH.tableview = (function () {
     return (
       `<button class="${classes}" data-do="seatShow" data-id="${escape(seat.id)}" title="눌러서 이 조사자의 매트 보기" data-fx="${escape(hurtKeys(seat))}">` +
       `<span class="sctop">${faceHtml(seat)}<span class="seatname"><b>${escape(seat.name)}</b>` +
-      `<small>${table.order.length > 1 && table.order[0] === seat.id ? '대표 · ' : ''}${place ? escape(cardOf(place.code).name) : '장소 없음'}</small></span><span class="turntag">${turnLabel(table, seat)}</span>` +
+      `<small>${table.order.length > 1 && table.order[0] === seat.id ? '대표 · ' : ''}${place ? escape(MKH.data.placeName(place)) : '장소 없음'}</small></span><span class="turntag">${turnLabel(table, seat)}</span>` +
       `<span class="scone" data-do="seatOnePage" data-id="${escape(seat.id)}" title="한 장 보기 — 조사자 카드 · 덱을 한눈에">한 장</span></span>` +
       `<span class="scbars">${miniBarHtml('hp', 'damage', '피해', seat.damage, rules().seatStat(seat, 'health'))}${miniBarHtml('san', 'horror', '공포', seat.horror, rules().seatStat(seat, 'sanity'))}</span>` +
       `<span class="scstats">${miniStatHtml('res', 'resource', '자원', seat.resources)}${miniStatHtml('clu', 'clue', '단서', seat.clues)}` +

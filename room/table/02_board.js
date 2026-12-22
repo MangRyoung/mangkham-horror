@@ -114,7 +114,7 @@
       code,
       note:
         '「' +
-        cardOf(place.code).name +
+        MKH.data.placeName(place) +
         '」에 부착한 카드' +
         (owner ? ' — ' + owner.name + '의 카드' : '') +
         '. 판에서 조사자 매트 · 승점 더미 · 다른 장소로 끌어 놓아도 돼요.',
@@ -314,7 +314,7 @@
   function openSky(place) {
     ui.focus = { reopen: () => openPlace(place.uid), uid: place.uid };
     openDialog('sheet', {
-      title: cardOf(place.code).name,
+      title: MKH.data.placeName(place),
       code: place.code,
       note: '다른 장소를 이 자리에 놓거나 옮기면 저절로 정상 더미 맨 위로 가요.',
       primary: [['skyAway', '정상 더미 맨 위로 치우기 (빈자리는 맨 밑에서 채워요)', { primary: true }]],
@@ -459,7 +459,7 @@
     }
     place.clues -= 1;
     seat.clues += 1;
-    rules().noteLog(next, seat.name + ': 「' + cardOf(place.code).name + '」에서 단서 1개를 발견했어요.');
+    rules().noteLog(next, seat.name + ': 「' + MKH.data.placeName(place) + '」에서 단서 1개를 발견했어요.');
   }
 
   /* 적의 지금 상태를 딱지로: 교전 상대 · 소진 여부 · 있는 장소. */
@@ -469,7 +469,7 @@
     return (
       `<span class="statechip${engaged ? ' on' : ''}">${engaged ? view().faceHtml(engaged, 'tiny') + MKH.text.escape(engaged.name) + ' 교전' : '교전 없음'}</span>` +
       `<span class="statechip${enemy.exhausted ? ' off' : ''}">${enemy.exhausted ? '소진됨' : '준비됨'}</span>` +
-      `<span class="statechip">${place ? MKH.text.escape(cardOf(place.code).name) : '판 밖'}</span>` +
+      `<span class="statechip">${place ? MKH.text.escape(MKH.data.placeName(place)) : '판 밖'}</span>` +
       factionChip(enemy.code)
     );
   }

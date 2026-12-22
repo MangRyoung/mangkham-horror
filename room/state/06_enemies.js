@@ -109,13 +109,7 @@
     enemy.at = place.uid;
     autoLog(
       table,
-      '「' +
-        nameOf(enemy.code) +
-        '」 — 「' +
-        nameOf(place.code) +
-        '」에 ' +
-        (enemy.exhausted ? '소진된 채 ' : '') +
-        '출현했어요(카드의 출현 글대로).',
+      '「' + nameOf(enemy.code) + '」 — 「' + placeWord(place) + '」에 ' + (enemy.exhausted ? '소진된 채 ' : '') + '출현했어요(카드의 출현 글대로).',
     );
     engageIfAlone(table, enemy, seat);
     return enemy;
@@ -199,7 +193,7 @@
       return;
     }
     enemy.at = place.uid;
-    log(table, '「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(place.code) + '」에 출현했어요.');
+    log(table, '「' + nameOf(enemy.code) + '」이(가) 「' + placeWord(place) + '」에 출현했어요.');
     engageIfAlone(table, enemy, null);
   }
 
@@ -309,7 +303,7 @@
       return false;
     }
     place.veilDone = true;
-    log(table, seat.name + ': 「' + nameOf(place.code) + '」의 장막을 걷었어요 — 뒷면 이야기대로 해 주세요.');
+    log(table, seat.name + ': 「' + placeWord(place) + '」의 장막을 걷었어요 — 뒷면 이야기대로 해 주세요.');
     return true;
   }
 
@@ -425,7 +419,7 @@
 
   function patrolStep(table, enemy, place) {
     enemy.at = place.uid;
-    autoLog(table, '순찰 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(place.code) + '」(으)로 이동했어요.');
+    autoLog(table, '순찰 「' + nameOf(enemy.code) + '」이(가) 「' + placeWord(place) + '」(으)로 이동했어요.');
     engageIfAlone(table, enemy, null);
   }
 
@@ -512,7 +506,7 @@
       } else if (where === 'place') {
         const place = placeOf(table, id);
         place.attach = (place.attach || []).concat(item.code);
-        moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', item.code, { place });
+        moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + placeWord(place) + '」에 부착했어요.', item.code, { place });
       } else if (where === 'thread') {
         attachToThread(table, id, item.code);
       } else if (where === 'agendaSide') {
@@ -546,7 +540,7 @@
     const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: placeUid, engaged: '' };
     const mine = owner && table.seats[owner] && discardPileOf(table, table.seats[owner], code) !== table.enc.discard;
     table.enemies.push(mine ? Object.assign(enemy, { owner }) : enemy);
-    moveLog(table, '적 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 놓았어요.', code, { place });
+    moveLog(table, '적 「' + nameOf(code) + '」을(를) 「' + placeWord(place) + '」에 놓았어요.', code, { place });
     engageIfAlone(table, enemy, table.seats[owner] || null);
   }
 
@@ -569,7 +563,7 @@
       return;
     }
     place.attach = (place.attach || []).concat({ code, owner: seat.id });
-    moveLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', code, { seat, place });
+    moveLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 「' + placeWord(place) + '」에 부착했어요.', code, { seat, place });
   }
 
   /* 12-15 16:13 망령 「'이 카드를 다른 카드에 부착합니다' 같은 효과 처리도 필요할 듯」 · 「'다른 카드에 부착'하는 효과 있는 카드에만」:
@@ -723,7 +717,7 @@
       return;
     }
     seat[zone].push(zone === 'play' ? playItem(table, code) : { uid: nextUid(table), code, exhausted: false, tokens: 0 });
-    moveLog(table, seat.name + ': 「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) ' + ZONE_WORDS[zone] + '으로 가져왔어요.', code, {
+    moveLog(table, seat.name + ': 「' + placeWord(place) + '」의 「' + nameOf(code) + '」을(를) ' + ZONE_WORDS[zone] + '으로 가져왔어요.', code, {
       seat,
       place,
     });
@@ -746,17 +740,17 @@
     }
     if (where === 'victory') {
       table.victory.push(code);
-      moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 승점 더미에 놓았어요.', code, { place });
+      moveLog(table, '「' + placeWord(place) + '」의 「' + nameOf(code) + '」을(를) 승점 더미에 놓았어요.', code, { place });
     } else if (other && isFoeCard(code)) {
       standFoe(table, code, other.uid, item.owner || '');
     } else if (other) {
       other.attach = (other.attach || []).concat(item);
-      moveLog(table, '「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에서 「' + nameOf(other.code) + '」(으)로 옮겼어요.', code, {
+      moveLog(table, '「' + nameOf(code) + '」을(를) 「' + placeWord(place) + '」에서 「' + nameOf(other.code) + '」(으)로 옮겼어요.', code, {
         place: other,
       });
     } else {
       (owner ? owner.discard : table.enc.discard).push(code);
-      moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 버렸어요.', code, { place });
+      moveLog(table, '「' + placeWord(place) + '」의 「' + nameOf(code) + '」을(를) 버렸어요.', code, { place });
     }
   }
 
@@ -766,7 +760,7 @@
       const owner = table.seats[item.owner];
       freeSeals(table, item);
       (owner ? owner.discard : table.enc.discard).push(item.code || item);
-      moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(item.code || item) + '」을(를) 버렸어요.', item.code || item, { place });
+      moveLog(table, '「' + placeWord(place) + '」의 「' + nameOf(item.code || item) + '」을(를) 버렸어요.', item.code || item, { place });
     });
     place.attach = [];
   }
@@ -827,7 +821,7 @@
   function placeAside(table, asideIndex, row, col) {
     const [code] = table.aside.splice(asideIndex, 1);
     table.places.push(mirageEnters(table, newPlace(table, code, row, col)));
-    log(table, '장소 「' + nameOf(code) + '」을(를) 놓았어요.');
+    log(table, '장소 「' + placeWord({ code }) + '」을(를) 놓았어요.');
   }
 
   function spawnAside(table, asideIndex, placeUid) {
@@ -861,7 +855,7 @@
     place.revealed = !place.revealed;
     if (place.revealed) {
       place.clues = mirageClues(table, place, clueCount(table, MKH.data.card(place.code) || {}));
-      log(table, '장소 「' + nameOf(place.code) + '」을(를) 공개했어요. 단서 ' + place.clues + '.');
+      log(table, '장소 「' + placeWord(place) + '」을(를) 공개했어요. 단서 ' + place.clues + '.');
       revealEffects(table, place);
     }
   }
@@ -892,6 +886,8 @@
     return fixed;
   }
 
+  /* 12-23 공포의 추격전 「멀고 먼 우회로」(같은 카드 여섯 장): 똑같은 장소가 판에 여럿이면 「여기」가 다른 사본을 가리켰다 — 공개하는 동안 그 자리를 table.revealing 에
+     적어 두고, 번호로 장소를 찾는 일(placesWith · boardPlaceOf)이 그 사본을 먼저 고른다. */
   function revealEffects(table, place) {
     const steps = MKH.auto.onReveal(place.code);
     if (!steps.length || place.revealDone || !autoOn(table)) {
@@ -899,16 +895,22 @@
     }
     const unknown = steps.filter((step) => step.kind !== 'step');
     if (unknown.length) {
-      log(table, '알림 — 「' + nameOf(place.code) + '」 공개 효과에 모르는 구문이 있어 손으로 해 주세요: ' + unknown[0].line);
+      log(table, '알림 — 「' + placeWord(place) + '」 공개 효과에 모르는 구문이 있어 손으로 해 주세요: ' + unknown[0].line);
       return;
     }
     place.revealDone = true;
+    const before = table.revealing;
+    table.revealing = place.uid;
     steps
       .map((step) => hereStep(step, place.code))
       .filter((step) => stepApplies(table, step))
       .forEach((step) => SETUP_STEPS[step.op](table, step));
+    table.revealing = before;
+    if (!before) {
+      delete table.revealing;
+    }
     settleBoard(table);
-    autoSteps(table, '「' + nameOf(place.code) + '」 공개', steps);
+    autoSteps(table, '「' + placeWord(place) + '」 공개', steps);
   }
 
   /* 12-10 08:39 망령 「이런건 좀 줄마다 나눠야 가시성이 좋지」: 카드 하나가 한 세팅 일들은 한 줄에 몰지 않고 일마다 한 줄로 적는다.
@@ -1017,7 +1019,7 @@
           const [row, col] = cellsAround(table, anchor)[0];
           pile.splice(pile.indexOf(code), 1);
           table.places.push(newPlace(table, code, row, col));
-          log(table, '장소 「' + nameOf(code) + '」을(를) 이어진 「' + nameOf(anchor.code) + '」 옆에 놓았어요.');
+          log(table, '장소 「' + placeWord({ code }) + '」을(를) 이어진 「' + placeWord(anchor) + '」 옆에 놓았어요.');
           placed = true;
         }
       }
@@ -1054,7 +1056,7 @@
     pile.splice(pile.indexOf(pick.code), 1);
     const place = newPlace(table, pick.code, cell[0], cell[1]);
     table.places.push(place);
-    log(table, '장소 「' + nameOf(pick.code) + '」을(를) 무작위로 골라 「' + nameOf(anchor.code) + '」 옆에 놓았어요.');
+    log(table, '장소 「' + placeWord(pick) + '」을(를) 무작위로 골라 「' + placeWord(anchor) + '」 옆에 놓았어요.');
     spawnFoeAt(table, step.foe, place);
   }
 
@@ -1069,7 +1071,7 @@
     zone.splice(zone.indexOf(code), 1);
     const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place.uid, engaged: '' };
     table.enemies.push(enemy);
-    log(table, '「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 놓았어요.');
+    log(table, '「' + nameOf(code) + '」을(를) 「' + placeWord(place) + '」에 놓았어요.');
     engageIfAlone(table, enemy, null);
     return true;
   }
@@ -1164,14 +1166,14 @@
         const code = pile.shift();
         if (code) {
           table.places.push(newPlace(table, code, row, col));
-          log(table, '장소 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」 옆에 놓았어요.');
+          log(table, '장소 「' + placeWord({ code }) + '」을(를) 「' + placeWord(place) + '」 옆에 놓았어요.');
         }
       });
   }
 
   function removePlace(table, place) {
     table.aside.push(liftPlace(table, place).code);
-    log(table, '장소 「' + nameOf(place.code) + '」을(를) 판에서 치웠어요.');
+    log(table, '장소 「' + placeWord(place) + '」을(를) 판에서 치웠어요.');
   }
 
   /* 판에서 장소를 들어낸다 — 거기 있던 조사자 · 적은 자리 없음(판 위 띠 「시작 장소」로 다시 세운다). */
@@ -1202,7 +1204,7 @@
         '알림 — 「' +
           nameOf(placeOf(table, seat.at).code) +
           '」과(와) 「' +
-          nameOf(place.code) +
+          placeWord(place) +
           '」 사이에 방벽이 있어 이동할 수 없어요. 카드 효과로 넘을 때는 장소 창의 「행동 없이 이동」.',
       );
       return;
@@ -1224,7 +1226,7 @@
     if (!place.revealed) {
       toggleReveal(table, place);
     }
-    log(table, seat.name + ': 「' + nameOf(place.code) + '」(으)로 이동했어요.');
+    log(table, seat.name + ': 「' + placeWord(place) + '」(으)로 이동했어요.');
     if (from && from !== placeUid) {
       leaveEffects(table, seat, from);
       enterEffects(table, seat, place, from);
@@ -1259,7 +1261,7 @@
       return;
     }
     if (effects.some((effect) => effect.op === 'unknown') || (table.test && hasTestEffect(effects))) {
-      log(table, '알림 — 「' + nameOf(place.code) + '」에 들어온 강제 효과를 손으로 해 주세요(장소를 눌러 글을 봐요).');
+      log(table, '알림 — 「' + placeWord(place) + '」에 들어온 강제 효과를 손으로 해 주세요(장소를 눌러 글을 봐요).');
       return;
     }
     const kept = table.event;
@@ -1273,7 +1275,7 @@
       .linesOf('cards', place.code)
       .filter((line) => line.startsWith(ENTER_PREFIX))
       .map((line) => line.slice(ENTER_PREFIX.length));
-    words.forEach((word) => autoLog(table, seat.name + ': 「' + nameOf(place.code) + '」에 들어온 뒤 — ' + word));
+    words.forEach((word) => autoLog(table, seat.name + ': 「' + placeWord(place) + '」에 들어온 뒤 — ' + word));
   }
 
   /* 12-19: 인쇄된 체력이 「*」(자료에 음수 — 실레누스 「전체 체력 조사자당 8」)이면 0 으로 치고 구문 「체력 조사자마다」만 쓴다. */

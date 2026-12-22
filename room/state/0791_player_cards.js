@@ -47,7 +47,7 @@
   function effectDiscoverPick(table, seat, item, effect) {
     const places = herePlaces(table, seat, effect.reach).filter((place) => place.clues > 0 && !clueBarred(table, place, true));
     const options = places.map((place) => ({
-      text: '「' + nameOf(place.code) + '」의 단서 ' + (effect.one ? Math.min(effect.count, place.clues) : 1),
+      text: '「' + placeWord(place) + '」의 단서 ' + (effect.one ? Math.min(effect.count, place.clues) : 1),
       tile: { place: place.uid },
       effects: discoverSteps(place, effect),
     }));
@@ -59,7 +59,7 @@
     if (place && place.clues > 0 && !clueBarred(table, place, true)) {
       place.clues -= 1;
       seat.clues += 1;
-      log(table, seat.name + ': 「' + nameOf(place.code) + '」에서 단서 1개를 발견했어요.');
+      log(table, seat.name + ': 「' + placeWord(place) + '」에서 단서 1개를 발견했어요.');
     }
   }
 
@@ -349,7 +349,7 @@
     const enemy = testedEnemy(table);
     const from = enemy && !isElite(enemy) && placeOf(table, enemy.at);
     const options = (from ? neighbors(table, from) : []).map((place) => ({
-      text: '「' + nameOf(place.code) + '」(으)로',
+      text: '「' + placeWord(place) + '」(으)로',
       tile: { place: place.uid },
       effects: [{ op: 'enemyMoveAt', uid: enemy.uid, place: place.uid }],
     }));
@@ -380,7 +380,7 @@
     const clear = (place) => !effect.empty || !table.enemies.some((enemy) => enemy.at === place.uid);
     const places = table.places.filter((place) => place.revealed && place.uid !== seat.at && clear(place));
     const options = places.map((place) => ({
-      text: '「' + nameOf(place.code) + '」(으)로',
+      text: '「' + placeWord(place) + '」(으)로',
       tile: { place: place.uid },
       effects: [{ op: 'moveTo', uid: place.uid }],
     }));
@@ -394,7 +394,7 @@
   /* 다이너마이트 폭발: 고른 장소의 적과 조사자 모두에게 피해. */
   function effectBlast(table, seat, item, effect) {
     const options = herePlaces(table, seat, '이어진 곳까지').map((place) => ({
-      text: '「' + nameOf(place.code) + '」',
+      text: '「' + placeWord(place) + '」',
       tile: { place: place.uid },
       effects: [{ op: 'blastAt', uid: place.uid, count: effect.count }],
     }));

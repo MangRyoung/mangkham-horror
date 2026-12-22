@@ -467,7 +467,7 @@
     const steps = stepsToward(table, here, [enemy.at]);
     const rest = { op: 'onEnemy', uid: enemy.uid, effects: [Object.assign({}, effect, { steps: effect.steps - 1 })] };
     const options = steps.map((place) => ({
-      text: '「' + nameOf(place.code) + '」(으)로',
+      text: '「' + placeWord(place) + '」(으)로',
       tile: { place: place.uid },
       effects: [{ op: 'moveTo', uid: place.uid }].concat(effect.clue ? { op: 'discoverAt', uid: place.uid } : [], rest),
     }));
@@ -478,7 +478,7 @@
     const from = !isElite(enemy) && placeOf(table, enemy.at);
     const reach = effect.anywhere ? table.places.filter((place) => place !== from) : from && neighbors(table, from);
     const options = (from ? reach : []).map((place) => ({
-      text: '「' + nameOf(place.code) + '」(으)로',
+      text: '「' + placeWord(place) + '」(으)로',
       tile: { place: place.uid },
       effects: [{ op: 'enemyMoveAt', uid: enemy.uid, place: place.uid }],
     }));
@@ -715,7 +715,7 @@
     const options = walkPlaces(table, seat, effect)
       .filter((place) => !effect.open || place.revealed)
       .map((place) => ({
-        text: '「' + nameOf(place.code) + '」(으)로',
+        text: '「' + placeWord(place) + '」(으)로',
         tile: { place: place.uid },
         effects: [{ op: 'walkTo', uid: place.uid, quiet: effect.quiet }].concat(rest),
       }));
@@ -1222,7 +1222,7 @@
     const decks = agendaDecks(table).map((name) => ({ holder: table[name], text: '주요사건', tile: {} }));
     return decks
       .concat(table.enemies.map((enemy) => ({ holder: enemy, text: '「' + nameOf(enemy.code) + '」', tile: { enemy: enemy.uid } })))
-      .concat(table.places.map((place) => ({ holder: place, text: '「' + nameOf(place.code) + '」', tile: { place: place.uid } })))
+      .concat(table.places.map((place) => ({ holder: place, text: '「' + placeWord(place) + '」', tile: { place: place.uid } })))
       .concat(
         seatList(table).flatMap((seat) =>
           seat.play
@@ -1264,7 +1264,7 @@
     log(
       table,
       '「' +
-        nameOf(place.code) +
+        placeWord(place) +
         '」의 장막값 ' +
         (by > 0 ? '−' : '+') +
         Math.abs(by) +
@@ -1474,7 +1474,7 @@
     const options = table.places
       .filter((place) => place.uid !== seat.at && place.clues > 0)
       .map((place) => ({
-        text: '「' + nameOf(place.code) + '」에서',
+        text: '「' + placeWord(place) + '」에서',
         tile: { place: place.uid },
         effects: [{ op: 'clueFrom', uid: place.uid, count: effect.count }],
       }));
@@ -1488,7 +1488,7 @@
       const count = Math.min(effect.count, from.clues || 0);
       from.clues -= count;
       here.clues = (here.clues || 0) + count;
-      log(table, '「' + nameOf(from.code) + '」의 단서 ' + count + '개를 「' + nameOf(here.code) + '」(으)로 옮겼어요.');
+      log(table, '「' + placeWord(from) + '」의 단서 ' + count + '개를 「' + placeWord(here) + '」(으)로 옮겼어요.');
     }
   }
 

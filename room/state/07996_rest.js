@@ -948,7 +948,7 @@
   function effectVortex(table, seat, item) {
     const options = table.places
       .filter((place) => table.enemies.some((enemy) => enemy.at === place.uid && !isElite(enemy)))
-      .map((place) => ({ text: '「' + nameOf(place.code) + '」', tile: { place: place.uid }, effects: [{ op: 'vortexAt', place: place.uid }] }));
+      .map((place) => ({ text: '「' + placeWord(place) + '」', tile: { place: place.uid }, effects: [{ op: 'vortexAt', place: place.uid }] }));
     askOne(table, seat, item, options, '정예가 아닌 적이 있는 장소가 없어요.');
   }
 
@@ -1338,7 +1338,7 @@
     const options = open
       .filter((place) => printedShroud(place) === best)
       .map((place) => ({
-        text: '「' + nameOf(place.code) + '」에 단서 ' + effect.count,
+        text: '「' + placeWord(place) + '」에 단서 ' + effect.count,
         tile: { place: place.uid },
         effects: [{ op: 'clueOnPlace', uid: place.uid, count: effect.count }],
       }));
@@ -1353,7 +1353,7 @@
     const place = placeOf(table, effect.uid);
     if (place) {
       place.clues = Math.max(0, (place.clues || 0) + effect.count);
-      log(table, '「' + nameOf(place.code) + '」의 단서 ' + signedOf(effect.count) + '.');
+      log(table, '「' + placeWord(place) + '」의 단서 ' + signedOf(effect.count) + '.');
     }
   }
 

@@ -95,7 +95,7 @@
   }
 
   function putFromUnder(table, place, code) {
-    const word = '「' + nameOf(place.code) + '」 밑의 「' + nameOf(code) + '」 — ';
+    const word = '「' + placeWord(place) + '」 밑의 「' + nameOf(code) + '」 — ';
     if (typeOf(code) === 'enemy') {
       const enemy = foeAt(table, code, place.uid);
       moveLog(table, word + '그 장소에 출현했어요.', code, { place });
@@ -179,7 +179,7 @@
       noUnder(table);
       return;
     }
-    autoLog(table, seat.name + ': 「' + nameOf(place.code) + '」 밑의 맨 위 카드를 봤어요 — 「' + nameOf(code) + '」.');
+    autoLog(table, seat.name + ': 「' + placeWord(place) + '」 밑의 맨 위 카드를 봤어요 — 「' + nameOf(code) + '」.');
   }
 
   function effectUnderPeek(table, seat, item, effect) {
@@ -210,7 +210,7 @@
       table.places
         .filter((place) => (place.under || []).length)
         .map((place) => ({
-          text: nameOf(place.code) + ' 밑의 카드 보기',
+          text: placeWord(place) + ' 밑의 카드 보기',
           tile: { place: place.uid },
           effects: [{ op: 'underPeekAt', at: place.uid }],
         })),
@@ -227,7 +227,7 @@
       return;
     }
     layUnder(to, moved);
-    autoLog(table, seat.name + ': 카드 ' + moved.length + '장을 「' + nameOf(to.code) + '」 밑으로 옮겼어요.');
+    autoLog(table, seat.name + ': 카드 ' + moved.length + '장을 「' + placeWord(to) + '」 밑으로 옮겼어요.');
   }
 
   function drawRandom(pile, count) {
@@ -391,7 +391,7 @@
     }
     from.attach.splice(from.attach.indexOf(asset), 1);
     to.attach = (to.attach || []).concat(Object.assign(asset, { place: to.uid }));
-    moveLog(table, '「' + nameOf(asset.code) + '」을(를) 「' + nameOf(to.code) + '」(으)로 옮겼어요.', asset.code, { seat });
+    moveLog(table, '「' + nameOf(asset.code) + '」을(를) 「' + placeWord(to) + '」(으)로 옮겼어요.', asset.code, { seat });
   }
 
   /* 「A 와 B 가 이 장소에 있으면」(고귀한 유산): 묶음마다 그중 한 장이 내 장소에. 적힌 장소가 있으면 내가 그 장소에 있을 때만. */
@@ -431,7 +431,7 @@
     if (place && pile.includes(effect.code)) {
       pile.splice(pile.indexOf(effect.code), 1);
       place.attach = (place.attach || []).concat({ code: effect.code, exhausted: effect.spent, place: place.uid });
-      moveLog(table, seat.name + ': 「' + nameOf(effect.code) + '」을(를) 구해 「' + nameOf(place.code) + '」에 놓았어요.', effect.code, { seat });
+      moveLog(table, seat.name + ': 「' + nameOf(effect.code) + '」을(를) 구해 「' + placeWord(place) + '」에 놓았어요.', effect.code, { seat });
     }
   }
 
@@ -459,7 +459,7 @@
       if (card) {
         from.attach.splice(from.attach.indexOf(card), 1);
         to.attach = (to.attach || []).concat(Object.assign(card, { place: to.uid }));
-        moveLog(table, '「' + nameOf(code) + '」이(가) ' + seat.name + '과(와) 함께 「' + nameOf(to.code) + '」(으)로 갔어요.', code, { seat });
+        moveLog(table, '「' + nameOf(code) + '」이(가) ' + seat.name + '과(와) 함께 「' + placeWord(to) + '」(으)로 갔어요.', code, { seat });
       }
     });
   }
@@ -492,7 +492,7 @@
     }
     const code = MOVE_FROM.enemy(table, { uid: enemy.uid });
     layUnder(place, shuffle([code].concat(table.enc.deck.splice(0, effect.count))));
-    moveLog(table, '「' + nameOf(code) + '」을(를) 뒤집어 「' + nameOf(place.code) + '」 밑에 놓았어요.', code, { place });
+    moveLog(table, '「' + nameOf(code) + '」을(를) 뒤집어 「' + placeWord(place) + '」 밑에 놓았어요.', code, { place });
   });
 
   const effectUnderToFoe = picked((table, seat, enemy, effect) => {

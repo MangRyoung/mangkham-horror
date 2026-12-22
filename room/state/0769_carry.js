@@ -105,7 +105,7 @@
       table.enemies.push({ uid: nextUid(table), code: step.code + 'b', damage: 0, exhausted: false, at: place.uid, engaged: '', clues: 0 });
     }
     const why = step.least > 0 && step.least < Infinity ? ' (친밀도 ' + near + ' — ' + step.least + ' 이상이면 자산)' : '';
-    log(table, '「' + nameOf(step.code) + '」을(를) 「' + nameOf(place.code) + '」에 ' + (friend ? '자산' : '적') + ' 면으로 놓았어요' + why + '.');
+    log(table, '「' + nameOf(step.code) + '」을(를) 「' + placeWord(place) + '」에 ' + (friend ? '자산' : '적') + ' 면으로 놓았어요' + why + '.');
   }
 
   /* 춤을 춘 주민(가장 긴 밤): 기록지에 그 글이 있으면 조사자 한 명이 조종한다. */

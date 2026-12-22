@@ -377,7 +377,7 @@
       if (count) {
         place.clues -= count;
         enemy.clues = (enemy.clues || 0) + count;
-        autoLog(table, '「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(place.code) + '」의 단서 ' + count + '개를 가져갔어요.');
+        autoLog(table, '「' + nameOf(enemy.code) + '」이(가) 「' + placeWord(place) + '」의 단서 ' + count + '개를 가져갔어요.');
       }
     }),
     pickedPlus: picked((table, seat, enemy, effect) => {
@@ -468,7 +468,7 @@
       damage: spot.card.damage || 0,
       horror: spot.card.horror || 0,
     });
-    moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 놓았어요.', item.code);
+    moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + placeWord(place) + '」에 놓았어요.', item.code);
   }
 
   function effectSelfHop(table, seat, item, effect) {
@@ -486,7 +486,7 @@
       seat || seatList(table)[0],
       item,
       goals.map((place) => ({
-        text: nameOf(place.code),
+        text: placeWord(place),
         tile: { place: place.uid },
         effects: [{ op: 'selfHopTo', from: from.uid, to: place.uid }],
       })),
@@ -530,7 +530,7 @@
     const crowd = standingSeats(table).filter((one) => one.at === place.uid);
     liftPlace(table, place);
     PLACE_GOES[effect.how](table, place.code);
-    moveLog(table, '「' + nameOf(place.code) + '」 — 판에서 걷었어요(' + effect.how + ').', place.code);
+    moveLog(table, '「' + placeWord(place) + '」 — 판에서 걷었어요(' + effect.how + ').', place.code);
     if (crowd.length) {
       log(table, '알림 — ' + crowd.map((one) => one.name).join(' · ') + ': 있던 장소가 사라졌어요. 카드대로 옮길 곳을 정해 주세요.');
     }
@@ -587,7 +587,7 @@
       const to = placeOf(table, effect.to);
       if (entry && to) {
         to.attach = (to.attach || []).concat(entry);
-        moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(to.code) + '」(으)로 옮겼어요.', item.code);
+        moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + placeWord(to) + '」(으)로 옮겼어요.', item.code);
       }
     },
     selfToAgenda: (table, seat, item) => {
@@ -1076,7 +1076,7 @@
       seat || seatList(table)[0],
       item,
       pool.map((place) => ({
-        text: nameOf(place.code),
+        text: placeWord(place),
         tile: { place: place.uid },
         effects: [{ op: 'atPlace', place: place.uid, uid: item.uid || '', shown: item.shown, effects: effect.effects }],
       })),
@@ -1114,13 +1114,13 @@
         LEAVE_SELF[spot.kind](table, spot);
       }
       place.attach = (place.attach || []).concat(Object.assign({ code: item.code }, kept));
-      moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 붙였어요.', item.code, { place });
+      moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + placeWord(place) + '」에 붙였어요.', item.code, { place });
     }),
     goPlace: thatPlace((table, seat, place) => walkSeat(table, seat, place.uid)),
     thatPlace: thatPlace((table, seat, place, effect) => {
       if (THAT_PLACE[effect.how]) {
         THAT_PLACE[effect.how](table, place);
-        log(table, '「' + nameOf(place.code) + '」 — ' + effect.how + '.');
+        log(table, '「' + placeWord(place) + '」 — ' + effect.how + '.');
       } else {
         effectPlaceGoes(table, seat, { code: place.code, place: place.uid }, effect);
       }
@@ -1128,11 +1128,11 @@
     thatClues: thatPlace((table, seat, place, effect) => {
       const by = effect.by * (effect.per ? Math.max(1, table.order.length) : 1);
       place.clues = effect.by ? Math.max(0, (place.clues || 0) + by) : 0;
-      autoLog(table, '「' + nameOf(place.code) + '」 — 단서 ' + place.clues + '개.');
+      autoLog(table, '「' + placeWord(place) + '」 — 단서 ' + place.clues + '개.');
     }),
     thatMarks: thatPlace((table, seat, place, effect) => {
       place.marks = Math.max(0, (place.marks || 0) + effect.by * (effect.each ? table.order.length : 1));
-      autoLog(table, '「' + nameOf(place.code) + '」 — 표시 토큰 ' + place.marks + '개.');
+      autoLog(table, '「' + placeWord(place) + '」 — 표시 토큰 ' + place.marks + '개.');
     }),
   });
 
@@ -1298,7 +1298,8 @@
     return (
       { 장소: type === 'location', 적: type === 'enemy', 재앙: type === 'treachery' }[effect.what] ||
       (effect.trait && traitsFit(code, effect.trait.split('|'))) ||
-      effect.codes.includes(code)
+      effect.codes.includes(code) ||
+      Boolean(effect.or && digFits(code, effect.or))
     );
   }
 
@@ -1434,7 +1435,7 @@
       const here = hereOf(table, item);
       if (here && enemy.at !== here.uid) {
         enemy.at = here.uid;
-        log(table, '「' + nameOf(enemy.code) + '」 → 「' + nameOf(here.code) + '」.');
+        log(table, '「' + nameOf(enemy.code) + '」 → 「' + placeWord(here) + '」.');
         engageIfAlone(table, enemy, seat);
       }
     }),

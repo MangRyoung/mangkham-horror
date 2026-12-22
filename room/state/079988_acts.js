@@ -77,7 +77,7 @@
     const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place.uid, engaged: '' };
     table.enemies.push(enemy);
     engageIfAlone(table, enemy);
-    autoLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」이(가) 적으로 바뀌었어요 — 전의 카드는 게임에서 뺐어요.');
+    autoLog(table, '「' + placeWord(place) + '」의 「' + nameOf(code) + '」이(가) 적으로 바뀌었어요 — 전의 카드는 게임에서 뺐어요.');
     return true;
   }
 
@@ -217,7 +217,7 @@
         const add = Math.min(Math.max(0, value - now), step.most ? step.most * Math.max(1, table.order.length) : value);
         place.clues = now + add;
         if (add) {
-          autoLog(table, '「' + nameOf(place.code) + '」 단서 +' + add + ' (' + place.clues + ').');
+          autoLog(table, '「' + placeWord(place) + '」 단서 +' + add + ' (' + place.clues + ').');
         }
       });
   }

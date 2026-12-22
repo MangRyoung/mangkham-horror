@@ -752,8 +752,32 @@ MKH.table = (function () {
     felt.style.maxHeight = felt.style.height = Math.max(FELT_MIN, Math.floor(height)) + 'px';
   }
 
+  const fitScale = (least = FIT_LEAST) => MKH.locmap.fit(root(), { scale: zoomSetting(), grow: FIT_GROW, least });
+
+  /* 12-23 가로로 긴 판(추격전의 도로 · 특급열차)은 조사자 현황판 오른쪽에 맞추느라 작았다 — 현황판 아래의 넓은 폭을 쓰는 쪽이 BENEATH_GAIN 배 넘게 크면 그쪽에 놓는다. */
+  const BENEATH_GAIN = 1.1;
+
+  function fitBeside() {
+    const felt = root().querySelector('.felt');
+    const corner = root().querySelector('.rboard:not(.testing) .bcorner.left:not(.folded)');
+    const long = parseFloat(felt.querySelector('.mapbox').style.width) > FIT_LEAST.columns * MKH.locmap.CELL.width;
+    felt.classList.remove('beneath');
+    const beside = fitScale();
+    if (zoomSetting() || !long || !corner || getComputedStyle(corner).position !== 'absolute') {
+      return beside;
+    }
+    felt.style.setProperty('--corner-end', Math.ceil(corner.offsetTop + corner.offsetHeight + 8) + 'px');
+    felt.classList.add('beneath');
+    const beneath = fitScale({ columns: FIT_LEAST.columns, rows: 1 });
+    if (beneath > beside * BENEATH_GAIN && felt.scrollHeight <= felt.clientHeight + 1) {
+      return beneath;
+    }
+    felt.classList.remove('beneath');
+    return fitScale();
+  }
+
   function fitBoard() {
-    const applied = MKH.locmap.fit(root(), { scale: zoomSetting(), grow: FIT_GROW, least: FIT_LEAST });
+    const applied = fitBeside();
     const label = root().querySelector('.zoombar b');
     if (label) {
       label.textContent = (zoomSetting() ? '' : '맞춤 ') + Math.round(applied * 100) + '%';

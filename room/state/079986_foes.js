@@ -15,7 +15,7 @@
     }
     liftFoe(table, enemy);
     place.attach = (place.attach || []).concat(enemy.code);
-    moveLog(table, '「' + nameOf(enemy.code) + '」을(를) 「' + nameOf(place.code) + '」에 붙였어요.', enemy.code);
+    moveLog(table, '「' + nameOf(enemy.code) + '」을(를) 「' + placeWord(place) + '」에 붙였어요.', enemy.code);
   }
 
   function effectCardToFoe(table, seat, item) {
@@ -122,7 +122,7 @@
     if (place) {
       const by = effect.by * (effect.per ? Math.max(1, table.order.length) : 1);
       place.clues = Math.max(0, (place.clues || 0) + by);
-      autoLog(table, '「' + nameOf(place.code) + '」 단서 ' + (by > 0 ? '+' : '') + by + ' (지금 ' + place.clues + ').');
+      autoLog(table, '「' + placeWord(place) + '」 단서 ' + (by > 0 ? '+' : '') + by + ' (지금 ' + place.clues + ').');
     }
   }
 
@@ -144,7 +144,7 @@
       const [from, to] = [targetEnemy(table), selfHost(table, item)];
       if (from && to && from !== to && from.doom) {
         to.doom = (to.doom || 0) + from.doom;
-        autoLog(table, '「' + nameOf(from.code) + '」의 파멸 ' + from.doom + '을(를) 「' + nameOf(to.code) + '」(으)로 옮겼어요.');
+        autoLog(table, '「' + placeWord(from) + '」의 파멸 ' + from.doom + '을(를) 「' + placeWord(to) + '」(으)로 옮겼어요.');
         from.doom = 0;
       }
     },

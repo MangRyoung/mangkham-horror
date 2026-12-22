@@ -216,7 +216,7 @@
       const dropped = Math.min(rule.dropClues, seat.clues);
       seat.clues -= dropped;
       place.clues += dropped;
-      log(table, seat.name + ': 기호 토큰 — 판정에 실패해 단서 ' + dropped + '개를 「' + nameOf(place.code) + '」에 놓았어요.');
+      log(table, seat.name + ': 기호 토큰 — 판정에 실패해 단서 ' + dropped + '개를 「' + placeWord(place) + '」에 놓았어요.');
     }
   }
 
@@ -1036,14 +1036,14 @@
     table.minis = table.minis.filter((item) => item !== mini);
     const enemy = mini.uid && table.enemies.find((item) => item.uid === mini.uid);
     if (!enemy) {
-      log(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(place.code) + '」의 은폐 카드를 드러냈어요 — 미끼였어요.');
+      log(table, (seat ? seat.name + ': ' : '') + '「' + placeWord(place) + '」의 은폐 카드를 드러냈어요 — 미끼였어요.');
       happen('미끼 드러남', { seat: seat ? seat.id : table.active, place: placeUid });
       return;
     }
     Object.assign(enemy, { at: placeUid, shadow: false, engaged: seat && seat.at === placeUid ? seat.id : '' });
     log(
       table,
-      (seat ? seat.name + ': ' : '') + '은폐 카드를 드러냈어요 — 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(place.code) + '」에 나왔어요.',
+      (seat ? seat.name + ': ' : '') + '은폐 카드를 드러냈어요 — 「' + nameOf(enemy.code) + '」이(가) 「' + placeWord(place) + '」에 나왔어요.',
     );
     if (!table.shade && !table.enemies.some((item) => item.shadow)) {
       table.minis = [];
@@ -1142,7 +1142,7 @@
     const place = found.length === 1 ? found[0] : trait && seat ? nearestWithTrait(table, placeOf(table, seat.at), trait) : null;
     const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place ? place.uid : seat ? seat.at : '', engaged: '' };
     if (place) {
-      autoLog(table, '「' + nameOf(code) + '」 — 「' + nameOf(place.code) + '」에 출현했어요.');
+      autoLog(table, '「' + nameOf(code) + '」 — 「' + placeWord(place) + '」에 출현했어요.');
     } else if ((spawn || trait) && table.places.length) {
       /* 12-17 01:22: 판에서 하나로 정하지 못한 출현(「낚싯배가 있는 장소」 · 「가장 뒤쪽 장소」 · 같은 특성 둘) — 판 밖에 두고 장소를 고르게 한다. */
       return askSpawn(table, Object.assign(enemy, { at: '' }), table.places, '카드의 출현 글대로');

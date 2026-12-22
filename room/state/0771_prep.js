@@ -134,10 +134,7 @@
     }
     seats.forEach((seat) => (seat.at = place.uid));
     place.clues = (place.clues || 0) + step.clues * seats.length;
-    log(
-      table,
-      seats.map((seat) => seat.name).join(' · ') + ' — 「' + nameOf(place.code) + '」에서 시작해요(단서 +' + step.clues * seats.length + ').',
-    );
+    log(table, seats.map((seat) => seat.name).join(' · ') + ' — 「' + placeWord(place) + '」에서 시작해요(단서 +' + step.clues * seats.length + ').');
   }
 
   /* 피해를 입은 채 나오는 적: 판 · 추격 영역에 있으면 바로, 아직이면 판에 들어올 때(enemiesEntered). */
