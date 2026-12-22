@@ -157,9 +157,8 @@
       return;
     }
     if (effect.drawn) {
-      const found = table.drawn.filter((token) => effect.tokens.includes(token));
-      found.forEach((token) => table.drawn.splice(table.drawn.indexOf(token), 1));
-      sealFoeWith(table, seat, enemy, found);
+      wishSeal(table, 'enemy:' + enemy.uid, effect.tokens);
+      log(table, seat.name + ': 이 판정에 나온 축복 · 저주는 판정이 끝날 때 「' + nameOf(enemy.code) + '」에 봉인돼요.');
       return;
     }
     const options = effect.tokens

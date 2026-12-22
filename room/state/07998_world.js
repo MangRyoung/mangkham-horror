@@ -686,6 +686,9 @@
       table.bag.splice(at, 1);
       seat.blood = (seat.blood || 0) + 1;
     });
+    if (missing < effect.count) {
+      happen('피 봉인', { seat: seat.id, place: seat.at, count: effect.count - missing });
+    }
     log(table, seat.name + ': 피 토큰 ' + (effect.count - missing) + '개를 봉인했어요(모두 ' + (seat.blood || 0) + '개).');
     if (missing && effect.orHand) {
       runEffects(table, seat, item, MKH.auto.parseEffects('손 ' + missing + '장 골라 버리기'));

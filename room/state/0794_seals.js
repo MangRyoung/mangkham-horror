@@ -137,6 +137,11 @@
     }
     log(table, thingWord(table, ref) + '에 봉인한 토큰(' + tokenName(token) + ')을 풀어 판정에 썼어요.');
     resolveToken(table, token);
+    const owner = seatList(table).find((seat) => seat.play.includes(thing));
+    const rule = owner && MKH.auto.sealUse(thing.code);
+    if (rule) {
+      runEffects(table, owner, thing, rule.effects);
+    }
   }
 
   /* 판정 띠에서 풀어 쓸 수 있는 봉인: 구문 「봉인 풀어 쓰기」 카드(같은 장소)와 판정하는 조사자에게 봉인된 토큰. */
@@ -180,3 +185,225 @@
       rule.good.length ? [['good', pays ? '카드 효과를 받는 토큰으로 — ' + words(good) : '카드 효과를 받을 토큰이 모자라요', pays]] : []
     ).concat([['bad', '가장 나쁜 토큰으로 — ' + words(bad), bad.length > 0]]);
   }
+
+  /* 판정에 나온 토큰이 제자리로: 축복 · 저주는 사라진다 — 「대신 봉인: bless」 카드(네프티스)가 판에 있으면 그 카드에. */
+  function tokensHome(table, tokens) {
+    tokens.forEach((token) => {
+      const keeper = holderInstead(table, token);
+      if (keeper) {
+        keeper.sealed = (keeper.sealed || []).concat(token);
+        autoLog(table, '「' + nameOf(keeper.code) + '」 — 사라질 ' + tokenName(token) + ' 토큰을 대신 봉인했어요.');
+      } else if (!SINGLE_USE_TOKENS.includes(token)) {
+        table.bag.push(token);
+      }
+    });
+  }
+
+  function holderInstead(table, token) {
+    if (!SINGLE_USE_TOKENS.includes(token) || !autoOn(table)) {
+      return null;
+    }
+    return seatList(table)
+      .flatMap((seat) => seat.play)
+      .find((item) => MKH.auto.sealInstead(item.code, token) && !isBlank(table, item));
+  }
+
+  /* 이 판정에서 나온 토큰을 판정이 끝날 때 그 자리에 봉인하겠다고 걸어 둔다 — 바로 빼면 판정 결과가 바뀐다. tokens 없음 = 아무거나, count 0 = 모두. */
+  function wishSeal(table, ref, tokens, count = 0) {
+    if (table.test) {
+      table.test.sealWish = (table.test.sealWish || []).concat({ ref, tokens, count });
+    }
+  }
+
+  function sealWishes(table) {
+    ((table.test || {}).sealWish || []).forEach(({ ref, tokens, count }) => {
+      const thing = thingAt(table, ref);
+      const found = thing ? realDrawn(table).filter((token) => !tokens || tokens.includes(token)) : [];
+      const taken = count ? found.slice(0, count) : found;
+      taken.forEach((token) => {
+        const from = table.drawn.includes(token) ? table.drawn : table.sideTokens;
+        from.splice(from.indexOf(token), 1);
+        thing.sealed = (thing.sealed || []).concat(token);
+      });
+      if (taken.length) {
+        autoLog(table, thingWord(table, ref) + '에 판정에 나온 ' + taken.map(tokenName).join(' · ') + '을(를) 봉인했어요.');
+      }
+    });
+  }
+
+  /* 이 판정에 나온 진짜 토큰(카드가 그 토큰으로 친 가짜는 빼고 · 옆에 둔 것도). */
+  function realDrawn(table) {
+    const fakes = (table.fakeTokens || []).slice();
+    return table.drawn
+      .filter((token) => {
+        const at = fakes.indexOf(token);
+        if (at >= 0) {
+          fakes.splice(at, 1);
+        }
+        return at < 0;
+      })
+      .concat(table.sideTokens || []);
+  }
+
+  /* 「이 카드」의 봉인 자리 이름: 영역 · 주요사건 옆의 카드면 card, 장소면 place, 장소에 붙은 카드면 laid. */
+  function selfSealRef(table, item) {
+    const spot = selfSpot(table, item) || {};
+    const refs = {
+      seat: () => 'card:' + spot.card.uid,
+      side: () => 'card:' + spot.card.uid,
+      thread: () => 'card:' + spot.card.uid,
+      enemy: () => 'enemy:' + spot.card.uid,
+      place: () => 'place:' + spot.card.uid,
+      attached: () => 'laid:' + spot.place.uid + '|' + spot.index,
+    };
+    const beside = (table.agendaSide || []).find((one) => one.code === item.code);
+    return refs[spot.kind] ? refs[spot.kind]() : beside ? 'card:' + beside.uid : '';
+  }
+
+  function effectSealShown(table, seat, item, effect) {
+    const ref = selfSealRef(table, item);
+    if (!table.test || !ref) {
+      return;
+    }
+    if (!effect.one) {
+      wishSeal(table, ref, effect.tokens);
+      return;
+    }
+    const shown = Array.from(new Set(realDrawn(table))).filter((token) => !effect.tokens || effect.tokens.includes(token));
+    const options = shown.map((token) => ({ text: '나온 토큰 ' + tokenName(token) + ' 봉인', effects: [{ op: 'sealWishAt', ref, token }] }));
+    askOne(table, seat, item, options, '이 판정에 나온 토큰이 없어요.');
+  }
+
+  /* 주머니에서 먼저, 모자라면 봉인된 것에서 없앤다. 다 못 채우면 있는 만큼만 없애고 알린다. */
+  function effectBagOrSealed(table, seat, item, effect) {
+    let left = effect.count;
+    while (left > 0 && table.bag.includes(effect.token)) {
+      table.bag.splice(table.bag.indexOf(effect.token), 1);
+      left -= 1;
+    }
+    sealedRefs(table)
+      .map((ref) => thingAt(table, ref))
+      .forEach((thing) => {
+        while (left > 0 && thing.sealed.includes(effect.token)) {
+          thing.sealed.splice(thing.sealed.indexOf(effect.token), 1);
+          left -= 1;
+        }
+      });
+    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — ' + tokenName(effect.token) + ' 토큰 ' + (effect.count - left) + '개를 없앴어요.');
+  }
+
+  function effectSealedGone(table, seat, item, effect) {
+    const { card } = selfSpot(table, item) || {};
+    Array.from({ length: effect.count }).forEach(() => {
+      const at = ((card || {}).sealed || []).indexOf(effect.token);
+      if (at >= 0) {
+        card.sealed.splice(at, 1);
+      }
+    });
+  }
+
+  function effectSealOnSeat(table, seat, item, effect) {
+    const options = standingSeats(table)
+      .filter((one) => seat.at && one.at === seat.at && !(one.sealed || []).includes(effect.token))
+      .map((one) => ({ text: one.name, tile: { who: one.id }, effects: [{ op: 'sealToRef', ref: 'seat:' + one.id, token: effect.token }] }));
+    const inBag = table.bag.includes(effect.token);
+    askOne(table, seat, item, inBag ? options : [], inBag ? '같은 장소의 조사자가 모두 이미 봉인하고 있어요.' : '주머니에 그 토큰이 없어요.');
+  }
+
+  /* 주머니에서 고른 토큰들을 이 판정에 나온 것으로만 둔다(옆에 — 값도 효과도 없다). */
+  function effectShowPicked(table, seat, item, effect) {
+    const sets = tokenSets(table.bag, effect.tokens, effect.most);
+    const options = sets.map((tokens) => ({
+      text: tokens.map(tokenName).join(' · ') + ' 공개(효과 무시)',
+      effects: [{ op: 'showPickedAt', tokens }],
+    }));
+    if (table.test && options.length) {
+      askOne(table, seat, item, options.concat({ text: '안 함', effects: [] }), '');
+    }
+  }
+
+  /* 그 토큰들로 만들 수 있는 묶음(많은 것부터, 주머니에 있는 만큼만). */
+  function tokenSets(bag, kinds, most) {
+    const grow = (set) => kinds.slice(set.length ? kinds.indexOf(set[set.length - 1]) : 0).map((token) => set.concat(token));
+    const has = (set) => kinds.every((token) => set.filter((one) => one === token).length <= bag.filter((one) => one === token).length);
+    const made = [];
+    let layer = [[]];
+    Array.from({ length: most }).forEach(() => {
+      layer = layer.flatMap(grow).filter(has);
+      made.unshift(...layer);
+    });
+    return made;
+  }
+
+  function effectShowPickedAt(table, seat, item, effect) {
+    if (!table.test) {
+      return;
+    }
+    effect.tokens.forEach((token) => table.bag.splice(table.bag.indexOf(token), 1));
+    table.sideTokens = (table.sideTokens || []).concat(effect.tokens);
+    log(table, seat.name + ': 주머니에서 ' + effect.tokens.map(tokenName).join(' · ') + '을(를) 골라 공개했어요(효과는 무시).');
+  }
+
+  /* 고대 표식을 찾는 곳: 주머니 → 판의 봉인. 없으면(글에 있을 때만) 주머니에서 가장 큰 수. */
+  function takeElder(table, orBest) {
+    const token = 'elder_sign';
+    const holder = sealedRefs(table)
+      .map((ref) => thingAt(table, ref))
+      .find((thing) => thing.sealed.includes(token));
+    const numbers = table.bag.filter((one) => !Number.isNaN(Number(one))).sort((one, other) => Number(other) - Number(one));
+    const pile = table.bag.includes(token) || !holder ? table.bag : holder.sealed;
+    const pick = pile.includes(token) ? token : orBest ? numbers[0] : '';
+    return pick ? pile.splice(pile.indexOf(pick), 1)[0] : '';
+  }
+
+  function effectSealElderHere(table, seat, item, effect) {
+    const thing = thingAt(table, selfSealRef(table, item));
+    const token = thing ? takeElder(table, effect.orBest) : '';
+    if (token) {
+      thing.sealed = (thing.sealed || []).concat(token);
+      autoLog(table, '「' + nameOf(item.code) + '」에 혼돈 토큰(' + tokenName(token) + ')을 봉인했어요.');
+    } else {
+      tell(table, item, '봉인할 토큰을 못 찾았어요 — 혼돈 주머니 창에서 봉인해 주세요.');
+    }
+  }
+
+  /* 이계 신의 피리: 고른 적의 피해 수치를 그 장소의 적 하나에게(그 적 자신도 된다). */
+  function effectFoeDamageOn(table, seat, item) {
+    const source = targetEnemy(table);
+    const count = source ? enemyStrike(table, source).damage : 0;
+    const options = table.enemies
+      .filter((enemy) => source && enemy.at === source.at)
+      .map((enemy) => ({
+        text: '「' + nameOf(enemy.code) + '」에게 피해 ' + count,
+        tile: { enemy: enemy.uid },
+        effects: [{ op: 'foeDamageAt', uid: enemy.uid, count }],
+      }));
+    askOne(table, seat, item, options, '피해를 줄 적이 없어요.');
+  }
+
+  function effectFoeDamageAt(table, seat, item, effect) {
+    const enemy = table.enemies.find((one) => one.uid === effect.uid);
+    if (enemy) {
+      hurtEnemy(table, seat, enemy, effect.count);
+    }
+  }
+
+  /* 셈 「주머니와 봉인 bless」 · 「봉인한 모두」(이 카드에 봉인된 토큰 수). */
+  function bagAndSealed(table, token) {
+    const sealed = sealedRefs(table).flatMap((ref) => thingAt(table, ref).sealed);
+    return table.bag.concat(sealed).filter((one) => one === token).length;
+  }
+
+  Object.assign(CARD_EFFECTS, {
+    sealShown: effectSealShown,
+    sealWishAt: (table, seat, item, effect) => wishSeal(table, effect.ref, [effect.token], 1),
+    bagOrSealed: effectBagOrSealed,
+    sealedGone: effectSealedGone,
+    sealOnSeat: effectSealOnSeat,
+    sealToRef: (table, seat, item, effect) => sealAt(table, effect.ref, effect.token),
+    showPicked: effectShowPicked,
+    showPickedAt: effectShowPickedAt,
+    sealElderHere: effectSealElderHere,
+    foeDamageOn: effectFoeDamageOn,
+    foeDamageAt: effectFoeDamageAt,
+  });

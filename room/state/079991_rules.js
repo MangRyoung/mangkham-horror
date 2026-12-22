@@ -138,7 +138,7 @@
   function ruleTokens(table, seat, values) {
     const worth = (token) => values[table.drawn.indexOf(token)] || 0;
     const first = seatRules(table, seat, '첫 토큰')
-      .filter(({ part }) => table.drawn.includes(part.token) && table.firstTokenRound !== table.round)
+      .filter(({ part }) => table.drawn.includes(part.token) && (part.each || table.firstTokenRound !== table.round))
       .reduce((sum, { part }) => sum + part.value - worth(part.token), 0);
     const minus = seatRules(table, seat, '음수 두 배').length ? values.reduce((sum, value) => sum + Math.min(0, value), 0) : 0;
     const place = placeOf(table, seat.at) || {};

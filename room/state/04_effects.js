@@ -508,14 +508,16 @@
      플레이 · 위협 영역의 카드면 그 영역에서 버린 더미로. */
   /* 12-21 「Return X to your hand」(돋보기): 플레이 영역의 이 카드를 주인 손으로. 봉인한 토큰은 주머니로. */
   function effectSelfBackToHand(table, seat, item) {
-    if (!seat || !seat.play.concat(seat.threat || []).includes(item)) {
+    const spot = selfSpot(table, item);
+    if (!spot || spot.kind !== 'seat') {
       log(table, '알림 — 「' + nameOf(item.code) + '」은(는) 플레이 영역에 없어 손으로 되돌리지 못했어요.');
       return;
     }
-    removeFromZones(seat, item);
-    table.bag.push(...(item.sealed || []));
-    seat.hand.push(item.code);
-    moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 손으로 되돌렸어요.', item.code, { seat });
+    const { seat: owner, card } = spot;
+    removeFromZones(owner, card);
+    freeSeals(table, card);
+    owner.hand.push(card.code);
+    moveLog(table, owner.name + ': 「' + nameOf(card.code) + '」을(를) 손으로 되돌렸어요.', card.code, { seat: owner });
   }
 
   function effectDiscardSelf(table, seat, item) {
@@ -1276,6 +1278,7 @@
         putInPlay(table, seat, playItem(table, code));
         autoLog(table, seat.name + ': 「' + nameOf(code) + '」 — 첫 손에 있어 게임 시작에 냈어요.');
       });
+    runForced(table, seat, { code: seat.code }, '게임 시작');
   }
 
   /* 기회주의자: 판정이 끝나 버린 더미로 간 이 카드를 손으로. */

@@ -286,6 +286,7 @@
     Array.from({ length: count }).forEach(() => table.drawn.splice(table.drawn.indexOf('blood'), 1));
     if (count) {
       seat.blood = (seat.blood || 0) + count;
+      happen('피 봉인', { seat: seat.id, place: seat.at, count });
       autoLog(table, seat.name + ': 공개한 피 토큰 ' + count + '개를 봉인했어요(모두 ' + seat.blood + '개).');
     }
   }

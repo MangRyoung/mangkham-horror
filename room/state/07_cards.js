@@ -599,6 +599,9 @@
       return;
     }
     notePaid(table, deckName);
+    if (threadWord(deckName) === '주요목적') {
+      happen('주요목적 넘어감', { seat: table.active || table.order[0] });
+    }
     if (deck.at >= deck.codes.length - 1 && !deck.done) {
       const code = deck.codes[deck.at];
       deck.done = true;
@@ -935,9 +938,10 @@
   function returnTokens(table, keepSeals = false) {
     if (!keepSeals) {
       freeCommitSeals(table);
+      sealWishes(table);
     }
     clearSideTokens(table);
-    table.bag.push(...table.drawn.filter((token) => !SINGLE_USE_TOKENS.includes(token)));
+    tokensHome(table, table.drawn);
     table.drawn = [];
   }
 
@@ -948,7 +952,7 @@
       table.drawn.filter((token, at) => (keepOnly ? at !== index : at === index)),
     );
     table.drawn = table.drawn.filter((token, at) => (keepOnly ? at === index : at !== index));
-    table.bag.push(...back.filter((token) => !SINGLE_USE_TOKENS.includes(token)));
+    tokensHome(table, back);
   }
 
   function changeBag(table, token, by) {

@@ -139,7 +139,7 @@
     [/^첫 조우 급증( 재앙)?(?: 특성 (\S+))?$/, (found) => ({ rule: '첫 조우 급증', treachery: Boolean(found[1]), trait: found[2] || '' })],
     [/^급증 (카드|특성) (\S+)$/, (found) => ({ rule: '급증', by: found[1], words: found[2].split('|') })],
     [/^토큰 (\S+) → (\S+)$/, (found) => ({ rule: '토큰 바꿈', from: found[1].split('|'), to: found[2] })],
-    [/^첫 토큰 (\S+) = (-?\d+)$/, (found) => ({ rule: '첫 토큰', token: found[1], value: Number(found[2]) })],
+    [/^(판정마다 )?첫 토큰 (\S+) = (-?\d+)$/, (found) => ({ rule: '첫 토큰', each: Boolean(found[1]), token: found[2], value: Number(found[3]) })],
     [/^음수 토큰 두 배$/, () => ({ rule: '음수 두 배' })],
     [/^열쇠 토큰 두 배$/, () => ({ rule: '열쇠 두 배' })],
     /* 적 · 장소에 붙는 규칙. */

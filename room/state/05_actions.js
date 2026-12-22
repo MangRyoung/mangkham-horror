@@ -1036,6 +1036,7 @@
     '남은 정신력': (seat) => seatStat(seat, 'sanity') - (seat.horror || 0),
     피해: (seat) => seat.damage || 0,
     공포: (seat) => seat.horror || 0,
+    '봉인한 피': (seat) => seat.blood || 0,
   };
 
   /* 「먹잇감: 주인만」 — 주인을 모르는(손으로 놓은) 적이면 가리지 않는다. */

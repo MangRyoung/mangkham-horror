@@ -1235,6 +1235,7 @@
 
   /* 「자산 특성 Firearm」 · 「자산 상처 있는」 · 「손 특성 Ally」 · 「뽑은 bless」처럼 꼬리말이 붙는 셈(countOf 가 표에 없으면 여기로). */
   const TAILED_COUNTS = [
+    [/^주머니와 봉인 (\S+)$/, (table, seat, found) => bagAndSealed(table, found[1])],
     [
       /^(같은 장소 )?자산(?: 특성 (\S+))?( 상처 있는)?$/,
       (table, seat, found) => assetsOf(seat, { traits: found[2] ? found[2].split('|') : [], hurt: found[3] }).length,

@@ -728,6 +728,10 @@
     return effect ? effect.target : '';
   }
 
+  function sealInstead(code, token) {
+    return effects('cards', code, 'sealInstead').some((rule) => rule.tokens.includes(token));
+  }
+
   function sealUse(code) {
     return effects('cards', code, 'sealUse')[0] || null;
   }
@@ -967,6 +971,7 @@
     seal,
     sealsDrawn,
     sealUse,
+    sealInstead,
     buttons,
     gates,
     onEnter,

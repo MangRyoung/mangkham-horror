@@ -1176,9 +1176,9 @@ MKH.auto = (function () {
   const TAKE_KEYS = { 피해: 'damage', 공포: 'horror' };
 
   /* ── 조각 01_effects_more.js — 일의 표에 더하는 줄: 토큰 고르기 · 바꾸기, 셈만큼, 적 고르기, 골라 내기 ── */
-  /* 12-22 망령 「남긴것 자동화 해」: 한 장짜리로 남겼던 조사자 카드들. 토큰 목록은 「,」로 잇고(skull,cultist) 묶음 이름 「기호」(숫자가 아닌 것) ·
+  /* 12-22 망령 「남긴것 자동화 해」: 한 장짜리로 남겼던 조사자 카드들. 토큰 목록은 「,」나 「|」로 잇고(skull,cultist) 묶음 이름 「기호」(숫자가 아닌 것) ·
      「나쁜기호」(해골 · 추종자 · 석판 · 고대의 것 · 자동 실패) · 「숫자」도 쓴다. 실행은 room/state 0792_tokens · 0793_player_more. */
-  const tokenWords = (text) => (text ? text.split(',') : []);
+  const tokenWords = (text) => (text ? text.split(/[,|]/) : []);
 
   /* 「토큰 n개 공개: 하나마다 bless → 공포 -1 / 있으면 curse → …」의 갈래들. */
   function peekClause(text) {
@@ -1289,12 +1289,13 @@ MKH.auto = (function () {
       ['같은 카드를 그만큼 올렸을 때 한 번', '같은 카드 3장 올림이면 이 판정 자동 성공'],
     ],
     [
-      /^기본값 ((?:의지|지식|힘|민첩)(?: (?:의지|지식|힘|민첩))*|판정 능력) = (\d+|자원 절반) (판정|차례|라운드)$/,
+      /^기본값 ((?:의지|지식|힘|민첩)(?: (?:의지|지식|힘|민첩))*|판정 능력) = (\d+|자원 절반|내 장소 장막) (판정|차례|라운드)$/,
       'baseSet',
       (found) => ({
         skills: found[1] === '판정 능력' ? [] : skillsOf(found[1]),
         value: Number(found[2]) || 0,
         half: found[2] === '자원 절반',
+        shroud: found[2] === '내 장소 장막',
         until: found[3],
       }),
       ['능력의 기본값을 그 수로(자원 절반 = 자원 판정 — 능력 아이콘은 안 셈)', '기본값 의지 지식 = 5 차례'],
@@ -3115,7 +3116,7 @@ MKH.auto = (function () {
     [/^첫 조우 급증( 재앙)?(?: 특성 (\S+))?$/, (found) => ({ rule: '첫 조우 급증', treachery: Boolean(found[1]), trait: found[2] || '' })],
     [/^급증 (카드|특성) (\S+)$/, (found) => ({ rule: '급증', by: found[1], words: found[2].split('|') })],
     [/^토큰 (\S+) → (\S+)$/, (found) => ({ rule: '토큰 바꿈', from: found[1].split('|'), to: found[2] })],
-    [/^첫 토큰 (\S+) = (-?\d+)$/, (found) => ({ rule: '첫 토큰', token: found[1], value: Number(found[2]) })],
+    [/^(판정마다 )?첫 토큰 (\S+) = (-?\d+)$/, (found) => ({ rule: '첫 토큰', each: Boolean(found[1]), token: found[2], value: Number(found[3]) })],
     [/^음수 토큰 두 배$/, () => ({ rule: '음수 두 배' })],
     [/^열쇠 토큰 두 배$/, () => ({ rule: '열쇠 두 배' })],
     /* 적 · 장소에 붙는 규칙. */
@@ -4228,6 +4229,53 @@ MKH.auto = (function () {
       ['판 밖(추격 영역 · 아직 안 나옴)에 있어도 그 적에 붙이기', '적에 어디서든 붙이기 02141'],
     ],
   );
+  /* ── 조각 01_effects_world_zseal.js — 봉인 · 축복/저주 카드의 일(실행 room/state 0794_seals) ── */
+  /* 12-22 22:12 망령 「축복이나 저주 같은 토큰 봉인류도 검토」: 판정에서 나온 토큰을 봉인 · 봉인까지 세고 치르기 · 조사자에 봉인. */
+  EFFECTS.push(
+    [
+      /^나온 토큰 봉인 (\S+?)( 하나)?$/,
+      'sealShown',
+      (found) => ({ tokens: found[1] === '아무거나' ? null : found[1].split('|'), one: Boolean(found[2]) }),
+      ['이 판정에서 나온(나올) 그 토큰을, 판정이 끝날 때 주머니 대신 이 카드에 봉인', '연 뒤 {나온 토큰 봉인 0}'],
+    ],
+    [
+      /^주머니나 봉인 -(\S+) (\d+)개$/,
+      'bagOrSealed',
+      (found) => ({ token: found[1], count: Number(found[2]) }),
+      ['주머니에서 먼저, 모자라면 판의 카드에 봉인된 것까지 그 토큰을 없애기', '주머니나 봉인 -bless 5개'],
+    ],
+    [
+      /^봉인 -(\S+) (\d+)개$/,
+      'sealedGone',
+      (found) => ({ token: found[1], count: Number(found[2]) }),
+      ['이 카드에 봉인된 그 토큰을 주머니로 풀지 않고 없애기', '봉인 -bless 3개'],
+    ],
+    [
+      /^같은 장소 조사자에 (\S+) 봉인$/,
+      'sealOnSeat',
+      (found) => ({ token: found[1] }),
+      ['그 토큰이 봉인되지 않은 같은 장소의 조사자를 골라 봉인', '같은 장소 조사자에 bless 봉인'],
+    ],
+    [
+      /^주머니에서 골라 공개 최대 (\d) (\S+)$/,
+      'showPicked',
+      (found) => ({ most: Number(found[1]), tokens: found[2].split('|') }),
+      ['주머니에서 골라 이 판정에 공개만 하고 효과는 무시', '주머니에서 골라 공개 최대 2 bless|curse'],
+    ],
+    [
+      /^고대 표식 이 카드에 봉인( 없으면 가장 큰 수)?$/,
+      'sealElderHere',
+      (found) => ({ orBest: Boolean(found[1]) }),
+      ['고대 표식 토큰을 어디에 있든 찾아 이 카드에 봉인', '고대 표식 이 카드에 봉인 없으면 가장 큰 수'],
+    ],
+    [
+      /^고른 적의 피해를 같은 장소 적에게$/,
+      'foeDamageOn',
+      () => ({}),
+      ['고른 적의 피해 수치만큼, 그 장소의 적을 골라 피해(공격이 아님)', '적 고르기 여기 정예 빼고: 고른 적의 피해를 같은 장소 적에게'],
+    ],
+  );
+  WORLD_EVENTS.push('피 봉인', '주요목적 넘어감');
   /* ── 조각 01_effects_world_zsign.js — 고대 표식 효과와 조사자 능력의 남은 일(실행 room/state 079999_zsign) ── */
   /* 12-22 10:50 망령 「차례대로 전부」: 고대 표식을 뽑아도 수치만 붙던 조사자들(짐 컬버 · 리타 영 · 아미나 지단 · 사일러스 마쉬 …). */
   EFFECTS.push(
@@ -4770,6 +4818,13 @@ MKH.auto = (function () {
       ['토큰 봉인', '봉인: bless|curse 최대 3'],
     ],
     [/^봉인 출처: 뽑은 토큰$/, 'sealFromDrawn', () => ({})],
+    /* 12-22 네프티스: 판정이 끝나 사라질 축복을 대신 이 카드에. */
+    [
+      /^대신 봉인: (\S+)$/,
+      'sealInstead',
+      (found) => ({ tokens: found[1].split('|') }),
+      ['판정이 끝나 사라질 그 토큰을 대신 이 카드에 봉인', '대신 봉인: bless'],
+    ],
     [/^봉인 풀어 쓰기(?:: (.+))?$/, 'sealUse', (found) => ({ effects: found[1] ? parseEffects(found[1]) : [] })],
     [
       /^다시 뽑기: (\S+)(?: 제외 (\S+))?$/,
@@ -4846,7 +4901,7 @@ MKH.auto = (function () {
     ],
     /* 12-17 07:59: 먹잇감 — 같은 장소에 조사자가 여럿일 때 교전할 사람(room/state.js preyPick). */
     [
-      /^먹잇감: 가장 (높은|낮은|많은|적은) (의지|지식|힘|민첩|단서|손 카드|남은 체력|남은 정신력|피해|공포)$/,
+      /^먹잇감: 가장 (높은|낮은|많은|적은) (의지|지식|힘|민첩|단서|손 카드|남은 체력|남은 정신력|피해|공포|봉인한 피)$/,
       'prey',
       (found) => ({ most: ['높은', '많은'].includes(found[1]), what: found[2] }),
       ['먹잇감(여럿일 때 교전할 조사자)', '먹잇감: 가장 높은 민첩'],
@@ -5016,7 +5071,7 @@ MKH.auto = (function () {
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
        때는 차례 끝(그 카드를 가진 조사자) · 라운드 끝(정비 단계를 마칠 때) · 조사 성공 뒤(부착된 장소를 조사에 성공했을 때). */
     [
-      /^강제 (차례 끝 여기|손 차례 끝|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|마지막 단서|들어올 때|교전하면|조사 시작|조사 끝|적 시작|적 끝|공격할 때|출현 뒤|떠나려 할 때|들어가려 할 때|떠날 때|차례 시작 여기|차례 시작|토큰 공개|탐사할 때|탐사 뒤|쓰러뜨리면|공격 뒤|공격받을 때|회피당하면|조사할 때|전투할 때|회피할 때): (.+)$/,
+      /^강제 (차례 끝 여기|손 차례 끝|차례 끝|게임 시작|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|마지막 단서|들어올 때|교전하면|조사 시작|조사 끝|적 시작|적 끝|공격할 때|출현 뒤|떠나려 할 때|들어가려 할 때|떠날 때|차례 시작 여기|차례 시작|토큰 공개|탐사할 때|탐사 뒤|쓰러뜨리면|공격 뒤|공격받을 때|회피당하면|조사할 때|전투할 때|회피할 때): (.+)$/,
       'forced',
       (found) => ({ when: found[1], effects: parseEffects(found[2]) }),
       ['강제 효과(차례 끝 · 라운드 끝 · 부착된 장소 조사 성공 뒤)', '강제 차례 끝: 판정 의지 3; 성공하면 이 카드 버리기'],
@@ -6596,6 +6651,7 @@ MKH.auto = (function () {
     'seal',
     'sealFromDrawn',
     'sealUse',
+    'sealInstead',
     'redraw',
     'button',
     'note',
@@ -6752,6 +6808,7 @@ MKH.auto = (function () {
     seal: '토큰 봉인',
     sealFromDrawn: '봉인 출처',
     sealUse: '봉인 풀어 쓰기',
+    sealInstead: '사라질 토큰 봉인',
     redraw: '다시 뽑기',
     button: '단추',
     note: '참고 글',
@@ -7992,6 +8049,10 @@ MKH.auto = (function () {
     return effect ? effect.target : '';
   }
 
+  function sealInstead(code, token) {
+    return effects('cards', code, 'sealInstead').some((rule) => rule.tokens.includes(token));
+  }
+
   function sealUse(code) {
     return effects('cards', code, 'sealUse')[0] || null;
   }
@@ -8231,6 +8292,7 @@ MKH.auto = (function () {
     seal,
     sealsDrawn,
     sealUse,
+    sealInstead,
     buttons,
     gates,
     onEnter,

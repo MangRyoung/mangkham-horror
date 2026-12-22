@@ -229,7 +229,7 @@
     /* 급조 무기 · 어떻게든 해보자: 버린 더미 창의 「여기서 내기」로 낸 것(discardPlayHere 가 적는다). */
     replayed: (table, seat, cond, item) => seat.replayed === item.code,
     anyCommitted: (table) => COUNT_OF['올린 카드'](table) > 0,
-    selfReady: (table, seat, cond, item) => !item.exhausted,
+    selfReady: (table, seat, cond, item) => !(selfSpot(table, item) || { card: item }).card.exhausted,
     countAtLeast: (table, seat, cond, item) => (countOf(table, seat, item, cond.word) || 0) >= cond.count,
     tokenTwin: (table) => lastTokens(table).some((token) => (table.sideTokens || []).includes(token)),
   });

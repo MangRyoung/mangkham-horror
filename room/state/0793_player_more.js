@@ -176,8 +176,15 @@
   }
 
   /* ── 능력 ── */
+  function baseSetValue(table, seat, effect) {
+    if (effect.shroud) {
+      return testDifficulty(table, 'investigate', seat.at, seat);
+    }
+    return effect.half ? Math.floor(seat.resources / 2) : effect.value;
+  }
+
   function effectBaseSet(table, seat, item, effect) {
-    const value = effect.half ? Math.floor(seat.resources / 2) : effect.value;
+    const value = baseSetValue(table, seat, effect);
     if (effect.until === '판정') {
       if (table.test) {
         table.test.baseSet = { value, pure: effect.half };

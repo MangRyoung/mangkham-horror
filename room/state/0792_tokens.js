@@ -6,6 +6,7 @@
     나쁜기호: (token) => SYMBOL_TOKENS.includes(token),
     보통: (token) => token !== 'auto_fail',
     숫자: (token) => !MKH.text.ICONS[token],
+    모두: () => true,
   };
 
   function tokenIn(words, token) {
@@ -19,12 +20,13 @@
   /* 뽑은 토큰 자리에서 하나를 꺼낸다. 가짜는 사라지고, 진짜는 옆(side)이나 주머니로. */
   function takeDrawn(table, index, side) {
     const [token] = table.drawn.splice(index, 1);
-    if (realTokens(table, [token]).length && !SINGLE_USE_TOKENS.includes(token)) {
-      if (side) {
-        table.sideTokens = (table.sideTokens || []).concat(token);
-      } else {
-        table.bag.push(token);
-      }
+    if (!realTokens(table, [token]).length) {
+      return token;
+    }
+    if (side && !SINGLE_USE_TOKENS.includes(token)) {
+      table.sideTokens = (table.sideTokens || []).concat(token);
+    } else {
+      tokensHome(table, [token]);
     }
     return token;
   }
@@ -43,7 +45,7 @@
   /* 판정이 끝나면: 옆에 둔 토큰은 주머니로, 가짜는 버리고, 남은 토큰 고르기는 지운다. */
   function clearSideTokens(table) {
     table.drawn = realTokens(table, table.drawn);
-    table.bag.push(...(table.sideTokens || []).filter((token) => !SINGLE_USE_TOKENS.includes(token)));
+    tokensHome(table, table.sideTokens || []);
     delete table.fakeTokens;
     delete table.sideTokens;
     table.decides = (table.decides || []).filter((entry) => !entry.inTest);

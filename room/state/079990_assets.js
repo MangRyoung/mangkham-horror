@@ -29,6 +29,9 @@
         return moved ? [] : [told('판 떠남', was)];
       }
       const made = [];
+      if ((one.card.damage || 0) > (was.card.damage || 0)) {
+        made.push(Object.assign(told('피해', one), { count: one.card.damage - (was.card.damage || 0) }));
+      }
       if (!soakFull(was.card) && soakFull(one.card)) {
         made.push(told('한도 참', one));
         made.push(...assetFell(after, one));

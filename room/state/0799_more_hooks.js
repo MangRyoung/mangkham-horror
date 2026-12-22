@@ -44,7 +44,10 @@
   }
 
   Object.assign(FORCED_IF, {
-    토큰: (table, item, seat, tokens) => Boolean(table.lastToken) && tokens.split('|').includes(table.lastToken),
+    토큰: (table, item, seat, tokens) => {
+      const shown = table.lastToken ? [table.lastToken] : (table.event || {}).tokens || [];
+      return shown.some((token) => tokens.split('|').includes(token));
+    },
     '조사 중': (table) => Boolean(table.test) && table.test.kind === 'investigate',
     '회피 중': (table) => Boolean(table.test) && table.test.kind === 'evade',
     '전투 또는 회피 중': (table) => Boolean(table.test) && ['fight', 'evade'].includes(table.test.kind),
