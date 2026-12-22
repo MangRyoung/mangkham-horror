@@ -422,7 +422,9 @@
       .concat(seat.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid, owner: seat })))
       .concat(
         neighborsHere(table, seat).flatMap((other) =>
-          other.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid, owner: other, here: true })),
+          [{ code: other.code, id: 'seat', owner: other, here: true }].concat(
+            other.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid, owner: other, here: true })),
+          ),
         ),
       )
       .concat(attachedSources(table, seat))
@@ -442,7 +444,9 @@
           index,
           name: nameOf(item.code) + (item.here ? ' (' + item.owner.name + ')' : ''),
           label: button.label,
-          ready: button.effects.every((effect) => !NEEDS[effect.op] || NEEDS[effect.op](table, item, effect, item.owner)),
+          ready:
+            !spentWords(table, item.owner, item.code, index) &&
+            button.effects.every((effect) => !NEEDS[effect.op] || NEEDS[effect.op](table, item, effect, item.owner)),
           why: unmetWords(table, item.owner, item.id === 'seat' ? null : item, index).join(' · '),
         })),
     );

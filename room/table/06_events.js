@@ -51,7 +51,8 @@
     ['setupEdition', () => dialogs().setupPick, 'edition', 'setup'],
     ['setupRun', () => dialogs().setupPick, 'run', 'setup'],
     ['finishRun', () => dialogs().finishPick, 'run', 'finish'],
-    ['sheetRun', () => dialogs().sheetPick, 'run', 'logsheet'],
+    ['setupHow', () => dialogs().setupPick, 'how', 'setup'],
+    ['bookRun', () => dialogs().bookPick, 'run', 'logbook'],
   ];
 
   function onChip(data) {
@@ -88,11 +89,11 @@
       run('dialogClose', {});
       return;
     }
-    if (onSheetInput(event) || onOnePage(event)) {
+    if (onOnePage(event)) {
       return;
     }
     const target = event.target.closest(
-      '[data-do], [data-setup-difficulty], [data-setup-edition], [data-setup-run], [data-finish-run], [data-sheet-run]',
+      '[data-do], [data-setup-difficulty], [data-setup-edition], [data-setup-run], [data-finish-run], [data-setup-how], [data-book-run]',
     );
     if (!target || target.disabled || onChip(target.dataset)) {
       return;
@@ -272,11 +273,7 @@
   }
 
   function onInput(event) {
-    if (event.target.id === 'sheetQuery') {
-      dialogs().filterSheets(event.target.value);
-    } else if (onSheetInput(event)) {
-      /* 기록지의 칸이면 onSheetInput 이 다 했다. */
-    } else if (event.target.dataset.encfind) {
+    if (event.target.dataset.encfind) {
       refilterEncounterSearch(event.target);
     } else if (event.target.dataset.colfind) {
       refilterCollection(event.target);
@@ -298,6 +295,7 @@
     MKH.tabledrag.init(frame, onDrop, { allow: (kind, event) => kind !== 'place' || movesPlaces(event), onEnemy: (kind) => ON_ENEMY.includes(kind) });
     MKH.tablepeek.init(frame);
     MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));
+    MKH.logbook.bind(MKH.dom.byId('roomDialog'), editBook, splitBook);
     MKH.dom.byId('roomDialog').addEventListener('cancel', (event) => {
       dialogs().onCancel(event);
       if (!event.defaultPrevented) {

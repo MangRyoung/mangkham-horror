@@ -745,13 +745,13 @@
     const assist =
       test && test.seat !== seat.id && current.seats[test.seat] ? [['handAssist', current.seats[test.seat].name + '의 판정에 올리기']] : [];
     const commit = commitToo ? [['handCommit', '판정에 올리기 (아이콘)']] : [];
-    const barredBy = rules().playBan(current, seat, card.code);
+    const barredBy = rules().playWhy(current, seat, card.code);
     ui.focus = { index };
     openDialog('sheet', {
       title: card.name,
       code: seat.hand[index],
       stats: card.cost == null ? [] : [['비용', cost]],
-      warn: barredBy ? '「' + cardOf(barredBy).name + '」 때문에 지금은 낼 수 없어요.' : '',
+      warn: barredBy ? barredBy + '.' : '',
       body: view().upgradesHtml(seat, card.code) + view().tabooNote(card.code),
       note:
         (MKH.auto.discardPlayOnly(card.code) ? '손에서는 못 내는 카드예요(버린 더미 창의 「여기서 내기」로). ' : '') +

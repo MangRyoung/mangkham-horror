@@ -677,6 +677,10 @@
 
   function commitBlocked(table, seat, code) {
     const test = table.test;
+    const full = commitFull(table, code);
+    if (full) {
+      return full;
+    }
     const held = heldBlock(seat, '올리기 막기');
     if (held) {
       return '손에 「' + nameOf(held) + '」이(가) 없을 때만';
@@ -939,6 +943,9 @@
       .filter((item) => !item.beneath)
       .forEach((item) => table.seats[item.seat] && table.seats[item.seat].discard.push(item.code));
     keepCommitted(table, result);
+    if (result.drawn && result.success) {
+      countWin(table);
+    }
     if (result.drawn && result.success && autoOn(table)) {
       commitSuccessEffects(table, liveCards(table, cards), testMargin(table, result));
       if (table.drawn.includes('elder_sign') && !tokenMuted(table, 'elder_sign')) {
@@ -1576,6 +1583,7 @@
     bagOf,
     bagChangesInText,
     campaignBagChange,
+    bookBag,
     isFast,
     exposeMini,
     minisAt,
@@ -1836,6 +1844,7 @@
     searchFound,
     searchWatched,
     playBan,
+    playWhy,
     topShown,
     dropLoose,
     endTally,

@@ -597,6 +597,7 @@
       phase: 1,
       seq: 0,
       bag: bagOf(run, difficulty, reference.code, id, manualBag),
+      campaignUsed: MKH.campaign.usedLimits(run, id),
       campaignBag: {},
       drawn: [],
       agenda: { codes: threadCodes(scene, 'agenda'), at: 0, doom: 0 },
@@ -613,7 +614,7 @@
     };
     table.places = startPlaces(table, scene);
     sheets.forEach((sheet) => addSeat(table, sheet));
-    steps.forEach((step) => SETUP_STEPS[step.op](table, step));
+    steps.forEach((step) => bookedStep(table, step));
     settleBoard(table);
     startAtOnlyPlace(table);
     tellUnplaced(table);
@@ -776,6 +777,14 @@
       log(table, '알림 — ' + seat.name + ': 약점 「' + card.name + '」을(를) 뽑았어요. 지금 판정을 끝낸 뒤 카드대로 처리해 주세요.');
       return;
     }
+    const overLimit = card.type_code === 'event' && playLimit(table, seat, code);
+    if (overLimit) {
+      log(table, '알림 — ' + seat.name + ': 「' + card.name + '」을(를) 뽑았어요 — ' + overLimit + '. 처리하지 않고 손에 둬요.');
+      return;
+    }
+    if (card.type_code === 'event') {
+      notePlayed(table, seat, code);
+    }
     autoLog(table, seat.name + ': ' + (card.type_code === 'event' ? '딜레마' : '약점') + ' 「' + card.name + '」 폭로.');
     tekeliAgain(table, seat, code, effects);
     runEffects(table, seat, { code, fromHand: true }, effects);
@@ -801,6 +810,7 @@
       return;
     }
     const [code] = seat.hand.splice(handIndex, 1);
+    notePlayed(table, seat, code);
     const free = nextCutFree(seat, code);
     if (nextCutFor(seat, code) || free) {
       useNextCut(table, seat, code);

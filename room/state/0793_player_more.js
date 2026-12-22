@@ -1017,6 +1017,7 @@
     assetOnto: (asset, effect) => !effect.under || !(MKH.data.card(asset.code) || {}).permanent,
     assetHurt: (asset, effect) => (effect.by > 0 ? soakLimit(asset, effect.take) > 0 : (asset[effect.take] || 0) > 0),
     assetClue: (asset, effect) => effect.by > 0 || (asset.clues || 0) > 0,
+    assetDoom: (asset, effect) => effect.by > 0 || (asset.doom || 0) > 0,
     assetDo: (asset, effect) => {
       const only = { 준비: asset.exhausted, 소진: !asset.exhausted };
       return effect.what in only ? only[effect.what] : !(MKH.data.card(asset.code) || {}).permanent;
@@ -1036,11 +1037,11 @@
       owner.play
         .filter((asset) => asset.uid !== item.uid && (MKH.data.card(asset.code) || {}).type_code === 'asset' && traitsFit(asset.code, effect.traits))
         .filter((asset) => !effect.uses.length || effect.uses.includes(MKH.auto.usesLabel(asset.code)))
-        .filter((asset) => assetSuits(asset, effect.effects))
+        .filter((asset) => assetSuits(asset, effect.effects) && !(effect.once && !eachFree(table, item.code + '/' + asset.uid)))
         .map((asset) => ({
           text: '「' + nameOf(asset.code) + '」',
           tile: { card: asset.code, owner: owner.id },
-          effects: [{ op: 'onAsset', owner: owner.id, uid: asset.uid, effects: effect.effects }],
+          effects: [{ op: 'onAsset', owner: owner.id, uid: asset.uid, once: effect.once, effects: effect.effects }],
         })),
     );
   }
@@ -1050,6 +1051,9 @@
   }
 
   function effectOnAsset(table, seat, item, effect) {
+    if (effect.once) {
+      eachUsed(table, item.code + '/' + effect.uid);
+    }
     table.pickedAsset = { owner: effect.owner, uid: effect.uid };
     runEffects(table, seat, item, effect.effects);
     delete table.pickedAsset;
@@ -1504,6 +1508,7 @@
 
   Object.assign(CARD_EFFECTS, {
     times: effectTimes,
+    assetWorth: pickedAsset(effectAssetWorth),
     assetDoom: pickedAsset((table, owner, asset, effect) => (asset.doom = Math.max(0, (asset.doom || 0) + effect.by))),
     eachEnemy: effectEachEnemy,
     foesStep: effectFoesStep,

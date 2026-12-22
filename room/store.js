@@ -3,7 +3,7 @@
      시트            ← 자리 문서 pc/<자리> 의 mkh
      커스텀 조사자 · 카드 ← 자리 문서의 mkhc 와 방 문서 mkhi · mkhc
      캠페인 진행(혼돈 주머니) ← mkhr   시나리오 메모 · 오리지널 시나리오 ← mkhs(GM 만 보는 것은 GM 에게만 온다)
-   고치는 것은 둘뿐: 팀 번역, 그리고 「시나리오 끝내기」가 캠페인 진행에 적는 기록(putRun).
+   고치는 것은 둘뿐: 팀 번역, 그리고 캠페인 진행 문서(putRun — 「시나리오 끝내기」의 기록 · 캠페인 기록지에서 고친 것 · 펴기 창의 「새 진행 만들기」).
    열 때 한 번, 그리고 「다시 받기」를 누를 때만 받는다(실시간 · 폴링 없음). 탁자 자체는 웹툴 방 상태에 있다(room/host.js). */
 MKH.store = (function () {
   const NOTE_KINDS = ['pc', 'mkhi', 'mkhc', 'mkhr', 'mkhs', 'mkhp'];
@@ -80,6 +80,8 @@ MKH.store = (function () {
     await window.OM_STORE.ntPut(loaded.camp.id, noteSecret(loaded.camp.id), ROOM_KINDS.campaigns, run.id, run, (row && row.vis) || 'pub');
     if (row) {
       row.data = run;
+    } else {
+      loaded.docs.push({ kind: ROOM_KINDS.campaigns, id: run.id, data: run, vis: 'pub' });
     }
   }
 
@@ -88,5 +90,9 @@ MKH.store = (function () {
     return loaded.camp ? loaded.camp.id : '';
   }
 
-  return { load, list, get, put, putRun, customCard, campName, campId };
+  function newId(prefix) {
+    return prefix + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+  }
+
+  return { load, list, get, put, putRun, newId, customCard, campName, campId };
 })();

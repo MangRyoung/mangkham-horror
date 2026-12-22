@@ -204,7 +204,7 @@ MKH.tablestate = (function () {
       return fromRun;
     }
     const base = MKH.auto.bag(referenceCode, difficulty) || DEFAULT_BAGS[difficulty].concat(SPECIAL_TOKENS);
-    return withBagChanges(base, MKH.campaign.bagChanges(run, scen));
+    return MKH.campaign.bagSteps(run, scen).reduce(withBagChanges, base);
   }
 
   function withBagChanges(bag, changes) {
@@ -265,6 +265,7 @@ MKH.tablestate = (function () {
     moreUses(seat, item);
     enterExtras(table, seat, item);
     seat.play.push(item);
+    tellOverLimit(table, seat, item.code);
     if (autoOn(table)) {
       runForced(table, seat, item, '들어올 때');
     }

@@ -20,7 +20,7 @@
     },
     setupOpen: () => openSetup(),
     setupRef: (data) => {
-      Object.assign(dialogs().setupPick, { ref: data.id, answers: {} });
+      Object.assign(dialogs().setupPick, { ref: data.id, answers: {}, run: '', how: '' });
       openDialog('setup');
     },
     setupAnswer: (data) => {
@@ -309,9 +309,7 @@
     },
     interludeClose: () => change((next) => delete next.interlude),
     interludeWrite: writeInterlude,
-    sheetOpen: openSheet,
-    sheetPickLog: (data) => editRun((run) => (run.sheet = data.id)),
-    sheetChange: () => editRun((run) => (run.sheet = '')),
+    logbookOpen: openLogbook,
     finishXp: (data) => {
       const pick = dialogs().finishPick;
       const before = pick.xp;

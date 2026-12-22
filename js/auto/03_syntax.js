@@ -1,18 +1,27 @@
   /* ── 조각 03_syntax.js — 구문 표 SYNTAX ── */
-  /* 단추 이름 끝의 한도 「(모두 라운드 1회)」 · 「(신속 · 라운드 1회)」. 12-23 01:13 전수조사: 다른 말과 한 괄호에 적힌 한도는 이름으로만 읽혀 세지 않았다 — 둘 다 센다. */
-  const BUTTON_LIMIT = /( \(| · )(모두 |장소마다 )?(라운드|게임|차례|단계|판정) (\d)회\)$/;
+  /* 단추 이름 끝의 한도 「(모두 라운드 1회)」 · 「(신속 · 라운드 1회)」. 12-23 01:13 전수조사: 다른 말과 한 괄호에 적힌 한도는 이름으로만 읽혀 세지 않았다 — 둘 다 센다.
+     12-23 01:28: 「(모두 게임 성공 1회)」 = 그 단추의 판정에 성공한 횟수를 센다(실패하면 다시 해도 된다), 「캠페인」은 진행 기록에 남아 다음 시나리오까지. */
+  const BUTTON_LIMIT = /( \(| · )(모두 |장소마다 )?(라운드|게임|차례|단계|판정|캠페인) (성공 )?(\d)회\)$/;
+  /* 12-23 01:28 「(깊이마다 모두 1회)」 · 「(장마다 모두 1회)」(밝게 빛나는 협곡 · 거울상 소굴) — 깊이 단계 · 주요목적 장이 바뀌면 다시. */
+  const STAGE_LIMIT = /( \(| · )(깊이|장)마다 모두 (\d)회\)$/;
+  const labelBefore = (name, found) => (found[1] === ' (' ? name.slice(0, found.index) : name);
 
   function buttonLimit(name) {
+    const stage = STAGE_LIMIT.exec(name);
+    if (stage) {
+      return { label: labelBefore(name, stage), group: true, perPlace: false, span: stage[2], times: Number(stage[3]), onWin: false };
+    }
     const found = BUTTON_LIMIT.exec(name);
     if (!found) {
-      return { label: name, group: false, perPlace: false, span: '', times: 0 };
+      return { label: name, group: false, perPlace: false, span: '', times: 0, onWin: false };
     }
     return {
-      label: found[1] === ' (' ? name.slice(0, found.index) : name,
-      group: Boolean(found[2]),
+      label: labelBefore(name, found),
+      group: Boolean(found[2]) || found[3] === '캠페인',
       perPlace: found[2] === '장소마다 ',
       span: found[3],
-      times: Number(found[4]),
+      times: Number(found[5]),
+      onWin: Boolean(found[4]),
     };
   }
 

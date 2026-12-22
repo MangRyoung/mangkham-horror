@@ -233,7 +233,7 @@
       return '';
     }
     const run = current.run ? MKH.store.get('campaigns', current.run) : null;
-    const logged = Object.values((run && run.log) || {}).flatMap((entry) => entry.logged || []);
+    const logged = MKH.campaign.loggedLines(run, current.scen);
     const escape = MKH.text.escape;
     return (
       branches.map((branch) => `<p class="branchq"><b>${escape(branch.question)}</b></p>`).join('') +
@@ -566,23 +566,47 @@
   }
 
   /* ── 시나리오 펴기 ── */
-  function setupGo() {
+  /* 12-23 01:42 망령 「새 캠페인을 열었으면 진행을 새로 만들거나 덮어씌워야지」: 펴기 창에서 고른 대로 진행을 마련해 세션 노트에 올리고 돌려준다
+     (새로 · 덮어쓰기 · 이어 적기 — dialogs.js setupPlan). 진행 없이 한 판이면 null. */
+  async function preparedRun() {
+    const { how, run } = dialogs().setupPlan();
+    if (how === 'none' || how === 'on') {
+      return run;
+    }
+    const pick = dialogs().setupPick;
+    await MKH.store.load();
+    const party = (pick.sheets || []).slice();
+    const made =
+      how === 'over' ? MKH.campaign.startOver(MKH.store.get('campaigns', run.id), pick.ref, party) : MKH.campaign.freshRun(pick.ref, party);
+    await MKH.store.putRun(made);
+    return made;
+  }
+
+  async function setupGo() {
+    ui.opened = true;
+    try {
+      layTable(await preparedRun());
+    } catch (error) {
+      MKH.app.status('진행을 만들지 못해 탁자를 펴지 않았어요: ' + error.message);
+    }
+  }
+
+  function layTable(run) {
     const pick = dialogs().setupPick;
     /* 12-17 04:08 「[난이도=…]」 조건(타오르는 혼돈의 여왕 등 난이도별 캠페인 토큰)은 펴는 난이도를 답으로. */
     const level = (rules().DIFFICULTIES.find(([key]) => key === pick.difficulty) || [])[1];
     const answers = MKH.roomscene.rolled(pick.ref, pick.edition, dialogs().setupAnswers());
     const chosen = MKH.roomscene.pick(pick.ref, pick.edition, Object.assign({ 난이도: level }, answers));
     const sheets = MKH.store.list('sheets').filter((sheet) => (pick.sheets || []).includes(sheet.id));
-    const made = rules().setup(
-      Object.assign(chosen, { sheets, run: MKH.store.get('campaigns', pick.run), difficulty: pick.difficulty, manualBag: pick.manualBag }),
-    );
+    const made = rules().setup(Object.assign(chosen, { sheets, run, difficulty: pick.difficulty, manualBag: pick.manualBag }));
     made.opened = Date.now();
-    made.run = pick.run || '';
+    made.run = run ? run.id : '';
     made.answers = answers;
+    Object.assign(pick, { run: '', how: '' });
     ui.openedHere = made.opened;
     host().write(table(), made);
     host().putSpeakers(sheets);
-    sayLine(says().line('아컴호러', '「' + chosen.name + '」 탁자를 폈어요.'));
+    sayLine(says().line('아컴호러', '「' + chosen.name + '」 탁자를 폈어요.' + (run ? ' (진행 「' + run.name + '」)' : '')));
     ui.shown = '';
     dialogs().close();
     show();
@@ -602,44 +626,65 @@
   }
 
   /* ── 캠페인 기록지 ── */
-  const SHEET_SAVE_WAIT = 1200;
-  let sheetTimer = 0;
+  const BOOK_SAVE_WAIT = 1200;
+  let bookTimer = 0;
+  let bookEdits = [];
 
-  async function openSheet() {
+  async function openLogbook() {
     ui.opened = true;
-    await Promise.all([MKH.logsheet.load(), MKH.store.load()]);
-    openDialog('logsheet');
+    await flushBook();
+    await Promise.all([MKH.logbook.load(), MKH.store.load()]);
+    openDialog('logbook', { table: table() });
   }
 
-  function saveRun(run) {
-    MKH.store.putRun(run).catch((error) => MKH.app.status('기록지를 저장하지 못했어요: ' + error.message));
+  function bookFailed(error) {
+    MKH.app.status('기록지를 저장하지 못했어요: ' + error.message);
   }
 
-  /* 보고 있는 진행 문서를 고쳐 바로 올리고 창을 다시 그린다(기록지 고르기 · 바꾸기). */
-  function editRun(edit) {
-    const run = MKH.store.get('campaigns', dialogs().sheetPick.run);
-    edit(run);
-    saveRun(run);
-    openDialog('logsheet');
+  /* 기록지에서 고친 것: 이 화면에는 바로 보이고, 잠깐 모았다가 새로 받은 진행 문서에 다시 얹어 올린다(그 사이 다른 사람이 고친 것을 덮지 않게). */
+  function editBook(edit) {
+    const id = dialogs().bookPick.run;
+    edit(MKH.store.get('campaigns', id));
+    bookEdits.push({ id, edit });
+    clearTimeout(bookTimer);
+    bookTimer = setTimeout(flushBook, BOOK_SAVE_WAIT);
+    dialogs().open('logbook', { table: table() });
   }
 
-  /* 기록지의 칸을 누르거나 적었을 때: 값만 고쳐 두고 잠깐 모았다가 올린다. 글 칸은 적던 것이 끊기지 않게 창을 다시 그리지 않는다. */
-  function onSheetInput(event) {
-    const data = event.target.dataset || {};
-    const run = data.ls && MKH.store.get('campaigns', dialogs().sheetPick.run);
-    const isText = data.ls === 't';
-    if (!run || (event.type === 'click') === isText) {
-      return false;
+  async function flushBook() {
+    const edits = bookEdits;
+    bookEdits = [];
+    clearTimeout(bookTimer);
+    if (!edits.length) {
+      return;
     }
-    run.sheets = run.sheets || {};
-    run.sheets[run.sheet] = run.sheets[run.sheet] || {};
-    MKH.logsheet.apply(run.sheets[run.sheet], event.target);
-    clearTimeout(sheetTimer);
-    sheetTimer = setTimeout(() => saveRun(run), SHEET_SAVE_WAIT);
-    if (!isText) {
-      dialogs().open('logsheet');
+    try {
+      await MKH.store.load();
+      const ids = Array.from(new Set(edits.map((item) => item.id)));
+      for (const id of ids) {
+        const run = structuredClone(MKH.store.get('campaigns', id));
+        edits.filter((item) => item.id === id).forEach((item) => item.edit(run));
+        await MKH.store.putRun(run);
+      }
+    } catch (error) {
+      bookFailed(error);
     }
-    return true;
+  }
+
+  /* 한 진행에 섞인 앞 캠페인을 새 진행으로 가른다. 새 진행을 먼저 올린다 — 중간에 끊겨도 기록이 사라지지 않게. */
+  async function splitBook(camp) {
+    await flushBook();
+    try {
+      await MKH.store.load();
+      const run = structuredClone(MKH.store.get('campaigns', dialogs().bookPick.run));
+      const made = MKH.campaign.splitCampaign(run, camp);
+      await MKH.store.putRun(made);
+      await MKH.store.putRun(run);
+      MKH.app.status(MKH.text.josa('앞 캠페인을 진행 「' + made.name + '」(으)로 옮겼어요.'));
+      dialogs().open('logbook', { table: table() });
+    } catch (error) {
+      bookFailed(error);
+    }
   }
 
   /* ── 시나리오 끝내기 ── */
@@ -714,6 +759,7 @@
       );
     giveStoryCards(pick, lines, lead);
     pick.bag = finishBag(lines);
+    pick.bagBook = finishBook(lines, name);
     /* 12-21: 게임 중 카드가 적어 둔 기록지 줄(table.logNotes — 세팅 일 「기록지 적기」)도 같이. */
     const logged = Array.from(
       new Set(
@@ -723,6 +769,8 @@
       ),
     );
     pick.logged = logged;
+    /* 12-23 기록지에 제 칸이 있는 줄(심문한 추종자 · 유품 …)은 그 칸에도 적는다(js/logbook.js place). */
+    pick.sections = lines.filter((line) => line.kind === 'log' && line.sec);
     const made = [pick.chosen ? '고른 것: ' + pick.chosen : '', logged.length ? '기록지: ' + logged.join(' · ') : ''].filter(Boolean).join('\n');
     if (!pick.notes || pick.notes === pick.autoNotes) {
       pick.notes = made;
@@ -743,6 +791,16 @@
       .filter((token) => !changes[token])
       .forEach((token) => delete changes[token]);
     return changes;
+  }
+
+  /* 12-23 01:39 진행에 같이 적을 토큰 내역: 탁자가 적어 둔 것 가운데 「캠페인이 끝날 때까지」의 것 + 결말 · 막간의 주머니 줄(까닭 = 그 결말의 이름). */
+  function finishBook(lines, name) {
+    const played = dialogs().finishPick.interlude ? [] : (table().bagBook || []).filter((line) => line.camp);
+    const ending = lines
+      .filter((line) => line.kind === 'bag')
+      .flatMap((line) => Object.entries(line.bag || rules().bagChangesInText(line.text)))
+      .map(([token, by]) => ({ token, by, why: (name || '결말') + '에서', at: Date.now() }));
+    return played.concat(ending);
   }
 
   /* ── 막간(12-17 04:33 망령 「막간 진행 시켜」): 캠페인 안내의 막간(data/guide/interludes.json 목록 · <폴더>.json 「막간#<id>」)을 끝내기 창의 꼴로 ── */
@@ -804,7 +862,7 @@
     ui.interludeItems[id] = item;
     ui.interludeFold = false;
     dialogs().close();
-    const run = dialogs().finishPick.run || defaultRun() || (MKH.store.list('campaigns')[0] || {}).id || '';
+    const run = liveRun() || dialogs().finishPick.run || (MKH.store.list('campaigns')[0] || {}).id || '';
     change((next) => {
       next.interlude = { id, name: item.name, run, answers: {}, done: false };
     });
@@ -875,6 +933,7 @@
     const all = await loadResolutions();
     /* 12-14 뒷면 고르기: 판에서 고른 결말 · 선택지를 미리 채워 둔다(고칠 수 있다). */
     Object.assign(dialogs().finishPick, {
+      run: liveRun() || dialogs().finishPick.run,
       xp,
       seats: settleBase(xp),
       options: MKH.roomscene.customResolutions(table().scen) || all[table().scen] || [],
@@ -904,21 +963,20 @@
 
   /* 12-10 미스캐토닉 박물관 2인 시험: 「다른 시나리오 펴기」가 늘 시트 전부를 골라 둬서 다섯 명을 하나씩 빼야 했다 —
      처음 여는 창은 지금 탁자의 조사자 · 난이도로 고른 채 연다(창에서 고른 것은 그대로 남는다). */
-  /* 12-14 (테스트 플레이): 펴기 창의 혼돈 주머니가 늘 「기본 주머니」로 열려, 캠페인 진행 중인데 진행의 주머니(바뀐 토큰)를 놓치기 쉬웠다 —
-     아직 고르지 않았고 토큰이 든 진행이 하나뿐이면 그 진행을 미리 고른다(둘 이상이면 고르게 둔다). */
-  function defaultRun() {
-    const filled = MKH.store.list('campaigns').filter((run) => Object.values(run.bag || {}).some((count) => count > 0));
-    return filled.length === 1 ? filled[0].id : '';
-  }
-
   function openSetup() {
     const pick = dialogs().setupPick;
     const current = table();
     if (!pick.sheets && current && current.order.length) {
       Object.assign(pick, { sheets: current.order.slice(), difficulty: current.difficulty || pick.difficulty });
     }
-    pick.run = pick.run || defaultRun();
+    pick.here = liveRun();
     openDialog('setup');
+  }
+
+  /* 이 탁자가 이어 둔 진행의 id(진행이 지워졌거나 없이 폈으면 ''). */
+  function liveRun() {
+    const id = (table() || {}).run || '';
+    return id && MKH.store.get('campaigns', id) ? id : '';
   }
 
   /* 다음 시나리오: 세션 노트의 시트를 다시 받아(정산 · 덱 고친 것) 펴기 창을 그 시나리오 · 같은 진행 · 같은 난이도 · 같은 조사자로 연다. */
@@ -956,13 +1014,17 @@
       notes: pick.notes,
       logged: pick.logged || [],
       bag: pick.bag || {},
+      bagBook: pick.bagBook || [],
+      camp: MKH.campaign.campaignHere(MKH.store.get('campaigns', pick.run), current.scen),
+      used: pick.interlude ? [] : current.campaignUsed || [],
       settle,
     };
     ui.opened = true;
     try {
-      await MKH.store.load();
+      await Promise.all([MKH.logbook.load(), MKH.store.load()]);
       const run = structuredClone(MKH.store.get('campaigns', pick.run));
       const key = pick.interlude ? '막간:' + pick.interlude.id : current.scen;
+      entry.placed = MKH.logbook.place(run, entry.camp, pick.sections || []);
       run.log = Object.assign({}, run.log, { [key]: Object.assign({}, (run.log || {})[key], entry) });
       await MKH.store.putRun(run);
       const result = pick.interlude
@@ -1111,7 +1173,7 @@
   /* 손에서 내고 채팅에 알린다. */
   function playCard(next, seat, pay, target = '', index = ui.focus.index) {
     const code = seat.hand[index];
-    const barred = rules().playBan(next, seat, code);
+    const barred = rules().playWhy(next, seat, code);
     rules().playCard(next, seat, index, pay, target);
     return barred ? '' : says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
   }

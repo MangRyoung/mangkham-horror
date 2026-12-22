@@ -47,10 +47,7 @@
   color: var(--sub);
   font-size: 11px;
 }
-.mkh-room
-  button:not(.ghost):not(.tcard):not(.ctl):not(.apip):not(.pick):not(.seatcard):not(.whois):not(.slot):not(.act):not(.tone-kill):not(.lscheck):not(
-    .mood
-  ) {
+.mkh-room button:not(.ghost):not(.tcard):not(.ctl):not(.apip):not(.pick):not(.seatcard):not(.whois):not(.slot):not(.act):not(.tone-kill):not(.mood) {
   background: var(--gold);
   color: #241a08;
   font-weight: 700;
@@ -1992,6 +1989,15 @@ img.gi {
   font-style: normal;
   font-size: 12px;
   text-align: center;
+}
+/* 펴기 창의 「어느 진행에 적을지」(12-23 01:42) — 창의 칸 사이(gap)만으로 붙인다. */
+.runask,
+.runask ~ .hint {
+  margin: 0;
+}
+.runask {
+  color: var(--gold);
+  font-weight: 700;
 }
 .bagpreview {
   align-items: center;

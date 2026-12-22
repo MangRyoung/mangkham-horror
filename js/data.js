@@ -333,6 +333,45 @@ MKH.data = (function () {
   /* 12-19 20:06 망령 「무수한 키워드를 인식 못 해요 · 표적 3장 넣으면 경험치 3점임」: 무수한(Myriad) — 같은 이름은 3장까지, 경험치는 한 장 몫만.
      커스텀 카드는 한국어 글(「무수한.」)로도 본다. */
   const isMyriad = (code) => KEYWORD_LINE('Myriad').test(englishOf(code)) || KEYWORD_LINE('무수한').test(String((card(code) || {}).text || ''));
+  /* 12-23 01:28 망령 「개선해 그럼」: 카드 글의 장수 한도(영어 원문) — 탁자 room/state 0754_limits 가 센다.
+     kind: commit = 판정마다 올릴 수 있는 장수 · event = 낼 수 있는 장수 · all = 모두 합쳐 판에 · seat = 조사자마다 판에 · place = 장소마다 · host = 자산(적)마다. */
+  const LIMIT_SPANS = { game: '게임', round: '라운드', turn: '차례', phase: '단계', attack: '공격' };
+  const LIMIT_COUNTS = { one: 1, once: 1, twice: 2 };
+  const LIMIT_TEXTS = [
+    ['commit', /Max (?<count>\d+) committed per (?:skill )?test/i],
+    [
+      'event',
+      /Max (?<count>\d+|one|once|twice)(?: \[\[(?<trait>[^\]]+)\]\])?(?: times?)? per (?<span>game|round|turn|phase|attack)(?<each> for each investigator)?/i,
+    ],
+    ['all', /(?:Group limit|Max) (?<count>\d+)(?: copies of [^.]*?)? in play/i],
+    ['seat', /(?<!Group )Limit (?<count>\d+)(?: \[\[(?<trait>[^\]]+)\]\])? (?:per investigator|in play)/i],
+    ['place', /(?<!Group )Limit (?<count>\d+)(?: \[\[(?<trait>[^\]]+)\]\])? (?:per location|attached(?! \w))/i],
+    ['host', /(?<!Group )Limit (?<count>\d+) per (?:asset|enemy)/i],
+  ];
+
+  const limitsRead = new Map();
+
+  function readLimits(code) {
+    const text = englishOf(code).replace(/<[^>]+>/g, '');
+    const isEvent = (card(code) || {}).type_code === 'event';
+    return LIMIT_TEXTS.map(([kind, pattern]) => [kind, pattern.exec(text)])
+      .filter(([kind, found]) => found && (kind !== 'event' || isEvent))
+      .map(([kind, { groups }]) => ({
+        kind,
+        count: Number(groups.count) || LIMIT_COUNTS[groups.count.toLowerCase()],
+        trait: groups.trait || '',
+        span: LIMIT_SPANS[groups.span] || '',
+        perSeat: Boolean(groups.each),
+      }));
+  }
+
+  function cardLimits(code) {
+    if (!limitsRead.has(code) && card(code)) {
+      limitsRead.set(code, readLimits(code));
+    }
+    return limitsRead.get(code) || [];
+  }
+
   const isResearched = (code) => KEYWORD_LINE('Researched').test(englishOf(code));
 
   /* 결속: 덱(과 조사자)의 카드 이름에 묶인 카드들 — 장수는 그 카드의 한 벌 장수(자료 quantity). */
@@ -492,6 +531,7 @@ MKH.data = (function () {
     storyCardInText,
     hasPeril,
     isMyriad,
+    cardLimits,
     isResearched,
     bondedFor,
     cycleOf,

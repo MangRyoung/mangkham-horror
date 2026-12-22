@@ -29,7 +29,7 @@ MKH.app = (function () {
 
   async function boot() {
     try {
-      await Promise.all([MKH.data.loadBase(), MKH.auto.load(), MKH.logsheet.load()]);
+      await Promise.all([MKH.data.loadBase(), MKH.auto.load(), MKH.logbook.load()]);
     } catch (error) {
       status(error.message);
       return;

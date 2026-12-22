@@ -415,7 +415,7 @@ MKH.scenario = (function () {
       setup: () => setsHtml(scenario) + setupHtml(scenario),
       story: () => MKH.scenmake.storyPaneHtml(scenario),
       auto: () => autoPaneHtml(scenario),
-      log: () => MKH.campaign.logHtml(scenario.id) + MKH.campaign.sheetHtml(),
+      log: () => MKH.campaign.logHtml(scenario.id) + MKH.campaign.sheetHtml(scenario.id),
     };
     const tabs = scenario.custom ? CUSTOM_PANES : PANES;
     const pane = tabs.some(([name]) => name === view.pane) ? view.pane : tabs[0][0];
@@ -484,6 +484,10 @@ MKH.scenario = (function () {
 
   function onClick(event) {
     const scenario = opened();
+    /* 캠페인 기록지 안의 눌림은 js/logbook.js 가 받는다. */
+    if (event.target.closest('.logbook')) {
+      return;
+    }
     if (MKH.cardedit.onClick(event)) {
       return;
     }
@@ -624,6 +628,7 @@ MKH.scenario = (function () {
     element.addEventListener('click', onClick);
     element.addEventListener('input', onInput);
     element.addEventListener('change', onChange);
+    MKH.logbook.bindStore(element, MKH.campaign.current, draw);
     MKH.cardview.bindArt(element);
     MKH.richtext.bind(element);
     MKH.scenmake.bindDrag(element, opened, draw);

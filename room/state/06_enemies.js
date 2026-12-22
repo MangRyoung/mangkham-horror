@@ -564,14 +564,15 @@
   /* 붙일 수 있는 대상(그림 타일 후보): 자산 = 나와 같은 장소에 선 조사자들의 플레이 영역 자산, 적 = 내 장소의 적 · 나와 교전한 적(장소가 없으면 판의 적 모두). */
   function attachCandidates(table, seat, code) {
     const kind = MKH.auto.attachTarget(code);
+    const hasRoom = hostHasRoom(table, code);
     if (kind === '자산') {
       return seatList(table)
         .filter((other) => other.id === seat.id || (seat.at && other.at === seat.at))
-        .flatMap((other) => other.play.map((item) => ({ id: other.id + ':' + item.uid, card: item.code, owner: other.id })));
+        .flatMap((other) => other.play.filter(hasRoom).map((item) => ({ id: other.id + ':' + item.uid, card: item.code, owner: other.id })));
     }
     if (kind === '적') {
       return table.enemies
-        .filter((enemy) => !seat || !seat.at || enemy.at === seat.at || enemy.engaged === seat.id)
+        .filter((enemy) => (!seat || !seat.at || enemy.at === seat.at || enemy.engaged === seat.id) && hasRoom(enemy))
         .map((enemy) => ({ id: 'enemy:' + enemy.uid, enemy: enemy.uid }));
     }
     return [];

@@ -122,6 +122,7 @@
     const base = counted !== null ? counted : effect.difficulty === null ? PLAIN_DIFFICULTY : effect.difficulty;
     table.test.difficulty = base + (effect.perSwarm ? swarmInPlay(table) : 0);
     table.test.source = item.code;
+    claimWin(table, seat, item.code);
     if (counted !== null) {
       autoLog(table, '판정 난이도 X = ' + counted + '(' + effect.count.text + ').');
     } else if (effect.difficulty === null) {
@@ -279,6 +280,9 @@
      (플레이어 카드라 조우 버린 더미로 가면 안 되므로 위협 영역에 두고 알린다 — 심판의 날 · 검은 바람에 맞서서). 손에서 놓은 카드는 item.entry 로 — 뒤따르는 「봉인」이 그 카드에 봉인한다. */
   function effectToThreat(table, seat, item, effect = {}) {
     /* 12-19 20:16: 「주요사건 · 주요목적에 붙이기」는 그 덱의 지금 장에 붙인다(전에는 위협 영역에 두고 알림만). */
+    if (!effect.agenda && !effect.act && overflowDiscarded(table, seat, item, 'seat')) {
+      return;
+    }
     if (item.shown !== undefined && (effect.agenda || effect.act)) {
       shownTo(table, item.shown, 'thread', effect.act ? 'act' : 'agenda');
     } else if (item.shown !== undefined) {
@@ -478,8 +482,8 @@
     if (item.shown === undefined || !place) {
       return;
     }
-    if ((place.attach || []).some((other) => (other.code || other) === item.code)) {
-      log(table, '알림 — 「' + nameOf(place.code) + '」에 「' + nameOf(item.code) + '」이(가) 이미 붙어 있어요. 카드대로 처리해 주세요.');
+    /* 12-23: 「장소마다 1장」이라고 적힌 카드만 막고 버린다(전에는 그런 말이 없는 카드도 둘째 장을 못 붙였다). */
+    if (overflowDiscarded(table, seat, item, 'place')) {
       return;
     }
     shownTo(table, item.shown, 'place', seat.at);
@@ -494,11 +498,9 @@
       log(table, '알림 — 「' + nameOf(item.code) + '」을(를) 붙일 장소가 없어요(버린 더미에 있어요).');
       return;
     }
-    if ((place.attach || []).some((other) => (other.code || other) === item.code)) {
-      log(
-        table,
-        '알림 — 「' + nameOf(place.code) + '」에 「' + nameOf(item.code) + '」이(가) 이미 붙어 있어요(장소마다 한 장 — 버린 더미에 뒀어요).',
-      );
+    const full = limitReached(table, seat, item.code, ['place']);
+    if (full) {
+      log(table, '알림 — 「' + nameOf(place.code) + '」: 「' + nameOf(item.code) + '」은(는) ' + limitWords(full) + ' — 버린 더미에 뒀어요.');
       return;
     }
     seat.discard.splice(at, 1);
@@ -819,7 +821,9 @@
       '이어진 곳까지': (other) => seat.at && (other.at === seat.at || near.includes(other.at)),
       아무나: () => true,
     };
-    return standingSeats(table).filter((other) => reaches[effect.reach](other) && !(effect.other && other.id === seat.id));
+    return standingSeats(table).filter(
+      (other) => reaches[effect.reach](other) && !(effect.other && other.id === seat.id) && !(effect.once && !eachFree(table, '고르기/' + other.id)),
+    );
   }
 
   /* 고른 것을 읽히는 말로: 토큰 이름(skull → 해골)은 기호 표로. */
@@ -1829,7 +1833,7 @@
     bondedFetch: effectBondedFetch,
     cancelAttack: effectCancelAttack,
     cancelReveal: effectCancelReveal,
-    pickSeat: () => {},
+    pickSeat: (table, seat, item, effect) => effect.once && eachUsed(table, '고르기/' + seat.id),
     pickLocus: effectPickLocus,
     moveLocus: effectMoveLocus,
     factionDoom: effectFactionDoom,
@@ -2201,7 +2205,8 @@
     const card = item || { code: seat.code };
     const button = MKH.auto.buttons(card.code)[index];
     const unmet = button ? button.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, card, effect, seat)) : [];
-    return Array.from(new Set(unmet.map((effect) => NEED_WORDS[effect.op])));
+    const spent = spentWords(table, seat, card.code, index);
+    return Array.from(new Set((spent ? [spent] : []).concat(unmet.map((effect) => NEED_WORDS[effect.op]))));
   }
 
   const NEEDS = {
@@ -2266,7 +2271,18 @@
 
   /* 12-19 「(모두 …)」(Group limit)는 탁자 하나에, 그 밖은 조사자마다 센다. 라운드 · 단계 · 차례는 pressed(정비 때 비움 — 단계 · 차례는 도장을 붙여 센다),
      게임은 pressedGame, 판정은 그 판정에(12-22 — 판정이 끝나면 같이 사라진다). */
-  const PRESS_SPANS = { 라운드: '이번 라운드에', 게임: '이번 게임에', 차례: '이번 차례에', 단계: '이번 단계에', 판정: '이번 판정에' };
+  const PRESS_SPANS = {
+    라운드: '이번 라운드에',
+    게임: '이번 게임에',
+    차례: '이번 차례에',
+    단계: '이번 단계에',
+    판정: '이번 판정에',
+    캠페인: '이번 캠페인에',
+    장: '지금 장에',
+    깊이: '이 깊이 단계에',
+  };
+  /* 12-23: 정비 때 비우는 pressed 에 두면 안 되는 긴 한도. 캠페인은 table.campaignUsed(끝내기 창이 진행 기록 used 로 — 다음 탁자가 이어받는다). */
+  const PRESS_LISTS = { 게임: 'pressedGame', 장: 'pressedGame', 깊이: 'pressedGame', 캠페인: 'campaignUsed' };
 
   /* 12-22 리타 영: 고대 표식을 뽑은 라운드에는 조사자 능력의 「라운드 1회」를 세지 않는다(「내 능력 한도 풀기 라운드까지」). */
   function limitLifted(table, seat, button, code) {
@@ -2274,9 +2290,9 @@
   }
 
   function pressedSpot(table, seat, button, code) {
-    const list = button.span === '게임' ? 'pressedGame' : 'pressed';
+    const list = PRESS_LISTS[button.span] || 'pressed';
     const holder = button.span === '판정' && table.test ? table.test : button.group ? table : seat;
-    const stamp = ['차례', '단계'].includes(button.span) ? '@' + ONCE_STAMPS[button.span](table) : '';
+    const stamp = ['차례', '단계', '장', '깊이'].includes(button.span) ? '@' + ONCE_STAMPS[button.span](table) : '';
     const key = code + stamp + (button.perPlace ? '@' + seat.at : '');
     return {
       count: () => (limitLifted(table, seat, button, code) ? 0 : (holder[list] || []).filter((one) => one === key).length),
@@ -2284,24 +2300,27 @@
     };
   }
 
+  function pressKey(code, index) {
+    return code + ':' + (MKH.auto.sharedLimit(code) ? '함께' : index);
+  }
+
+  /* 이미 다 쓴 단추면 까닭(「…은(는) 이번 게임에 이미 썼어요」), 아니면 빈 글. 「성공 1회」 단추는 성공한 횟수를 센다. */
+  function spentWords(table, seat, code, index) {
+    const button = MKH.auto.buttons(code)[index];
+    if (!button || !button.times || pressedSpot(table, seat, button, pressKey(code, index)).count() < button.times) {
+      return '';
+    }
+    const did = button.onWin ? '성공했어요' : '썼어요';
+    return button.label + '은(는) ' + PRESS_SPANS[button.span] + (button.times > 1 ? ' ' + button.times + '번 모두 ' : ' 이미 ') + did;
+  }
+
   /* 카드의 단추를 누른다. item 이 없으면 조사자 카드의 단추. 「(라운드 1회)」 단추는 누른 것을 자리에 적어 두고 정비 때 지운다. */
   function pressButton(table, seat, item, index, target = '') {
     const card = item || { code: seat.code };
     const button = MKH.auto.buttons(card.code)[index];
-    const used = pressedSpot(table, seat, button, card.code + ':' + (MKH.auto.sharedLimit(card.code) ? '함께' : index));
-    if (button.times && used.count() >= button.times) {
-      log(
-        table,
-        seat.name +
-          ': 「' +
-          nameOf(card.code) +
-          '」 — ' +
-          button.label +
-          '은(는) ' +
-          PRESS_SPANS[button.span] +
-          (button.times > 1 ? ' ' + button.times + '번 모두' : ' 이미') +
-          ' 썼어요.',
-      );
+    const spent = spentWords(table, seat, card.code, index);
+    if (spent) {
+      log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + spent + '.');
       return;
     }
     const unmet = button.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, card, effect, seat));
@@ -2348,7 +2367,12 @@
     } else if (!parley && button.effects.some((effect) => effect.op === 'actions' && effect.by < 0)) {
       useGrant(table, seat, '', card.code);
     }
-    used.mark();
+    delete table.winAsk;
+    if (button.onWin) {
+      askWin(table, seat, card, index);
+    } else {
+      pressedSpot(table, seat, button, pressKey(card.code, index)).mark();
+    }
     const testBefore = table.test;
     answerAsk(seat, card, button);
     log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '.');

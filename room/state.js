@@ -205,7 +205,7 @@ MKH.tablestate = (function () {
       return fromRun;
     }
     const base = MKH.auto.bag(referenceCode, difficulty) || DEFAULT_BAGS[difficulty].concat(SPECIAL_TOKENS);
-    return withBagChanges(base, MKH.campaign.bagChanges(run, scen));
+    return MKH.campaign.bagSteps(run, scen).reduce(withBagChanges, base);
   }
 
   function withBagChanges(bag, changes) {
@@ -266,6 +266,7 @@ MKH.tablestate = (function () {
     moreUses(seat, item);
     enterExtras(table, seat, item);
     seat.play.push(item);
+    tellOverLimit(table, seat, item.code);
     if (autoOn(table)) {
       runForced(table, seat, item, '들어올 때');
     }
@@ -2249,6 +2250,7 @@ MKH.tablestate = (function () {
       phase: 1,
       seq: 0,
       bag: bagOf(run, difficulty, reference.code, id, manualBag),
+      campaignUsed: MKH.campaign.usedLimits(run, id),
       campaignBag: {},
       drawn: [],
       agenda: { codes: threadCodes(scene, 'agenda'), at: 0, doom: 0 },
@@ -2265,7 +2267,7 @@ MKH.tablestate = (function () {
     };
     table.places = startPlaces(table, scene);
     sheets.forEach((sheet) => addSeat(table, sheet));
-    steps.forEach((step) => SETUP_STEPS[step.op](table, step));
+    steps.forEach((step) => bookedStep(table, step));
     settleBoard(table);
     startAtOnlyPlace(table);
     tellUnplaced(table);
@@ -2428,6 +2430,14 @@ MKH.tablestate = (function () {
       log(table, '알림 — ' + seat.name + ': 약점 「' + card.name + '」을(를) 뽑았어요. 지금 판정을 끝낸 뒤 카드대로 처리해 주세요.');
       return;
     }
+    const overLimit = card.type_code === 'event' && playLimit(table, seat, code);
+    if (overLimit) {
+      log(table, '알림 — ' + seat.name + ': 「' + card.name + '」을(를) 뽑았어요 — ' + overLimit + '. 처리하지 않고 손에 둬요.');
+      return;
+    }
+    if (card.type_code === 'event') {
+      notePlayed(table, seat, code);
+    }
     autoLog(table, seat.name + ': ' + (card.type_code === 'event' ? '딜레마' : '약점') + ' 「' + card.name + '」 폭로.');
     tekeliAgain(table, seat, code, effects);
     runEffects(table, seat, { code, fromHand: true }, effects);
@@ -2453,6 +2463,7 @@ MKH.tablestate = (function () {
       return;
     }
     const [code] = seat.hand.splice(handIndex, 1);
+    notePlayed(table, seat, code);
     const free = nextCutFree(seat, code);
     if (nextCutFor(seat, code) || free) {
       useNextCut(table, seat, code);
@@ -2720,6 +2731,7 @@ MKH.tablestate = (function () {
     const base = counted !== null ? counted : effect.difficulty === null ? PLAIN_DIFFICULTY : effect.difficulty;
     table.test.difficulty = base + (effect.perSwarm ? swarmInPlay(table) : 0);
     table.test.source = item.code;
+    claimWin(table, seat, item.code);
     if (counted !== null) {
       autoLog(table, '판정 난이도 X = ' + counted + '(' + effect.count.text + ').');
     } else if (effect.difficulty === null) {
@@ -2877,6 +2889,9 @@ MKH.tablestate = (function () {
      (플레이어 카드라 조우 버린 더미로 가면 안 되므로 위협 영역에 두고 알린다 — 심판의 날 · 검은 바람에 맞서서). 손에서 놓은 카드는 item.entry 로 — 뒤따르는 「봉인」이 그 카드에 봉인한다. */
   function effectToThreat(table, seat, item, effect = {}) {
     /* 12-19 20:16: 「주요사건 · 주요목적에 붙이기」는 그 덱의 지금 장에 붙인다(전에는 위협 영역에 두고 알림만). */
+    if (!effect.agenda && !effect.act && overflowDiscarded(table, seat, item, 'seat')) {
+      return;
+    }
     if (item.shown !== undefined && (effect.agenda || effect.act)) {
       shownTo(table, item.shown, 'thread', effect.act ? 'act' : 'agenda');
     } else if (item.shown !== undefined) {
@@ -3076,8 +3091,8 @@ MKH.tablestate = (function () {
     if (item.shown === undefined || !place) {
       return;
     }
-    if ((place.attach || []).some((other) => (other.code || other) === item.code)) {
-      log(table, '알림 — 「' + nameOf(place.code) + '」에 「' + nameOf(item.code) + '」이(가) 이미 붙어 있어요. 카드대로 처리해 주세요.');
+    /* 12-23: 「장소마다 1장」이라고 적힌 카드만 막고 버린다(전에는 그런 말이 없는 카드도 둘째 장을 못 붙였다). */
+    if (overflowDiscarded(table, seat, item, 'place')) {
       return;
     }
     shownTo(table, item.shown, 'place', seat.at);
@@ -3092,11 +3107,9 @@ MKH.tablestate = (function () {
       log(table, '알림 — 「' + nameOf(item.code) + '」을(를) 붙일 장소가 없어요(버린 더미에 있어요).');
       return;
     }
-    if ((place.attach || []).some((other) => (other.code || other) === item.code)) {
-      log(
-        table,
-        '알림 — 「' + nameOf(place.code) + '」에 「' + nameOf(item.code) + '」이(가) 이미 붙어 있어요(장소마다 한 장 — 버린 더미에 뒀어요).',
-      );
+    const full = limitReached(table, seat, item.code, ['place']);
+    if (full) {
+      log(table, '알림 — 「' + nameOf(place.code) + '」: 「' + nameOf(item.code) + '」은(는) ' + limitWords(full) + ' — 버린 더미에 뒀어요.');
       return;
     }
     seat.discard.splice(at, 1);
@@ -3417,7 +3430,9 @@ MKH.tablestate = (function () {
       '이어진 곳까지': (other) => seat.at && (other.at === seat.at || near.includes(other.at)),
       아무나: () => true,
     };
-    return standingSeats(table).filter((other) => reaches[effect.reach](other) && !(effect.other && other.id === seat.id));
+    return standingSeats(table).filter(
+      (other) => reaches[effect.reach](other) && !(effect.other && other.id === seat.id) && !(effect.once && !eachFree(table, '고르기/' + other.id)),
+    );
   }
 
   /* 고른 것을 읽히는 말로: 토큰 이름(skull → 해골)은 기호 표로. */
@@ -4427,7 +4442,7 @@ MKH.tablestate = (function () {
     bondedFetch: effectBondedFetch,
     cancelAttack: effectCancelAttack,
     cancelReveal: effectCancelReveal,
-    pickSeat: () => {},
+    pickSeat: (table, seat, item, effect) => effect.once && eachUsed(table, '고르기/' + seat.id),
     pickLocus: effectPickLocus,
     moveLocus: effectMoveLocus,
     factionDoom: effectFactionDoom,
@@ -4799,7 +4814,8 @@ MKH.tablestate = (function () {
     const card = item || { code: seat.code };
     const button = MKH.auto.buttons(card.code)[index];
     const unmet = button ? button.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, card, effect, seat)) : [];
-    return Array.from(new Set(unmet.map((effect) => NEED_WORDS[effect.op])));
+    const spent = spentWords(table, seat, card.code, index);
+    return Array.from(new Set((spent ? [spent] : []).concat(unmet.map((effect) => NEED_WORDS[effect.op]))));
   }
 
   const NEEDS = {
@@ -4864,7 +4880,18 @@ MKH.tablestate = (function () {
 
   /* 12-19 「(모두 …)」(Group limit)는 탁자 하나에, 그 밖은 조사자마다 센다. 라운드 · 단계 · 차례는 pressed(정비 때 비움 — 단계 · 차례는 도장을 붙여 센다),
      게임은 pressedGame, 판정은 그 판정에(12-22 — 판정이 끝나면 같이 사라진다). */
-  const PRESS_SPANS = { 라운드: '이번 라운드에', 게임: '이번 게임에', 차례: '이번 차례에', 단계: '이번 단계에', 판정: '이번 판정에' };
+  const PRESS_SPANS = {
+    라운드: '이번 라운드에',
+    게임: '이번 게임에',
+    차례: '이번 차례에',
+    단계: '이번 단계에',
+    판정: '이번 판정에',
+    캠페인: '이번 캠페인에',
+    장: '지금 장에',
+    깊이: '이 깊이 단계에',
+  };
+  /* 12-23: 정비 때 비우는 pressed 에 두면 안 되는 긴 한도. 캠페인은 table.campaignUsed(끝내기 창이 진행 기록 used 로 — 다음 탁자가 이어받는다). */
+  const PRESS_LISTS = { 게임: 'pressedGame', 장: 'pressedGame', 깊이: 'pressedGame', 캠페인: 'campaignUsed' };
 
   /* 12-22 리타 영: 고대 표식을 뽑은 라운드에는 조사자 능력의 「라운드 1회」를 세지 않는다(「내 능력 한도 풀기 라운드까지」). */
   function limitLifted(table, seat, button, code) {
@@ -4872,9 +4899,9 @@ MKH.tablestate = (function () {
   }
 
   function pressedSpot(table, seat, button, code) {
-    const list = button.span === '게임' ? 'pressedGame' : 'pressed';
+    const list = PRESS_LISTS[button.span] || 'pressed';
     const holder = button.span === '판정' && table.test ? table.test : button.group ? table : seat;
-    const stamp = ['차례', '단계'].includes(button.span) ? '@' + ONCE_STAMPS[button.span](table) : '';
+    const stamp = ['차례', '단계', '장', '깊이'].includes(button.span) ? '@' + ONCE_STAMPS[button.span](table) : '';
     const key = code + stamp + (button.perPlace ? '@' + seat.at : '');
     return {
       count: () => (limitLifted(table, seat, button, code) ? 0 : (holder[list] || []).filter((one) => one === key).length),
@@ -4882,24 +4909,27 @@ MKH.tablestate = (function () {
     };
   }
 
+  function pressKey(code, index) {
+    return code + ':' + (MKH.auto.sharedLimit(code) ? '함께' : index);
+  }
+
+  /* 이미 다 쓴 단추면 까닭(「…은(는) 이번 게임에 이미 썼어요」), 아니면 빈 글. 「성공 1회」 단추는 성공한 횟수를 센다. */
+  function spentWords(table, seat, code, index) {
+    const button = MKH.auto.buttons(code)[index];
+    if (!button || !button.times || pressedSpot(table, seat, button, pressKey(code, index)).count() < button.times) {
+      return '';
+    }
+    const did = button.onWin ? '성공했어요' : '썼어요';
+    return button.label + '은(는) ' + PRESS_SPANS[button.span] + (button.times > 1 ? ' ' + button.times + '번 모두 ' : ' 이미 ') + did;
+  }
+
   /* 카드의 단추를 누른다. item 이 없으면 조사자 카드의 단추. 「(라운드 1회)」 단추는 누른 것을 자리에 적어 두고 정비 때 지운다. */
   function pressButton(table, seat, item, index, target = '') {
     const card = item || { code: seat.code };
     const button = MKH.auto.buttons(card.code)[index];
-    const used = pressedSpot(table, seat, button, card.code + ':' + (MKH.auto.sharedLimit(card.code) ? '함께' : index));
-    if (button.times && used.count() >= button.times) {
-      log(
-        table,
-        seat.name +
-          ': 「' +
-          nameOf(card.code) +
-          '」 — ' +
-          button.label +
-          '은(는) ' +
-          PRESS_SPANS[button.span] +
-          (button.times > 1 ? ' ' + button.times + '번 모두' : ' 이미') +
-          ' 썼어요.',
-      );
+    const spent = spentWords(table, seat, card.code, index);
+    if (spent) {
+      log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + spent + '.');
       return;
     }
     const unmet = button.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, card, effect, seat));
@@ -4946,7 +4976,12 @@ MKH.tablestate = (function () {
     } else if (!parley && button.effects.some((effect) => effect.op === 'actions' && effect.by < 0)) {
       useGrant(table, seat, '', card.code);
     }
-    used.mark();
+    delete table.winAsk;
+    if (button.onWin) {
+      askWin(table, seat, card, index);
+    } else {
+      pressedSpot(table, seat, button, pressKey(card.code, index)).mark();
+    }
     const testBefore = table.test;
     answerAsk(seat, card, button);
     log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '.');
@@ -5388,7 +5423,9 @@ MKH.tablestate = (function () {
       .concat(seat.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid, owner: seat })))
       .concat(
         neighborsHere(table, seat).flatMap((other) =>
-          other.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid, owner: other, here: true })),
+          [{ code: other.code, id: 'seat', owner: other, here: true }].concat(
+            other.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid, owner: other, here: true })),
+          ),
         ),
       )
       .concat(attachedSources(table, seat))
@@ -5408,7 +5445,9 @@ MKH.tablestate = (function () {
           index,
           name: nameOf(item.code) + (item.here ? ' (' + item.owner.name + ')' : ''),
           label: button.label,
-          ready: button.effects.every((effect) => !NEEDS[effect.op] || NEEDS[effect.op](table, item, effect, item.owner)),
+          ready:
+            !spentWords(table, item.owner, item.code, index) &&
+            button.effects.every((effect) => !NEEDS[effect.op] || NEEDS[effect.op](table, item, effect, item.owner)),
           why: unmetWords(table, item.owner, item.id === 'seat' ? null : item, index).join(' · '),
         })),
     );
@@ -6667,14 +6706,15 @@ MKH.tablestate = (function () {
   /* 붙일 수 있는 대상(그림 타일 후보): 자산 = 나와 같은 장소에 선 조사자들의 플레이 영역 자산, 적 = 내 장소의 적 · 나와 교전한 적(장소가 없으면 판의 적 모두). */
   function attachCandidates(table, seat, code) {
     const kind = MKH.auto.attachTarget(code);
+    const hasRoom = hostHasRoom(table, code);
     if (kind === '자산') {
       return seatList(table)
         .filter((other) => other.id === seat.id || (seat.at && other.at === seat.at))
-        .flatMap((other) => other.play.map((item) => ({ id: other.id + ':' + item.uid, card: item.code, owner: other.id })));
+        .flatMap((other) => other.play.filter(hasRoom).map((item) => ({ id: other.id + ':' + item.uid, card: item.code, owner: other.id })));
     }
     if (kind === '적') {
       return table.enemies
-        .filter((enemy) => !seat || !seat.at || enemy.at === seat.at || enemy.engaged === seat.id)
+        .filter((enemy) => (!seat || !seat.at || enemy.at === seat.at || enemy.engaged === seat.id) && hasRoom(enemy))
         .map((enemy) => ({ id: 'enemy:' + enemy.uid, enemy: enemy.uid }));
     }
     return [];
@@ -7720,6 +7760,239 @@ MKH.tablestate = (function () {
       );
     }
   }
+  /* ── 조각 0754_limits.js — 카드 글의 한도: 성공 횟수 · 대상마다 · 낼 수 있는 장수 · 판에 둘 수 있는 장수 · 판정에 올릴 수 있는 장수 ── */
+  /* 12-23 01:28 망령 「개선해 그럼」(아직 직접 세셔야 하는 한도): 01:13 의 「한도는 카드 글대로만」을 지키며, 세지 않던 한도를 탁자가 센다.
+     글의 한도 문장은 js/data.js cardLimits 한 벌로 읽는다. 자동 처리를 끄면 막지 않는다(카드 효과로 한도를 넘기는 때). */
+
+  /* 「성공은 게임에 한 번」 단추(구문 「(모두 게임 성공 1회)」): 누를 때가 아니라 그 단추가 연 판정에 성공했을 때 쓴 것으로 친다.
+     누른 단추를 table.winAsk 에 적어 두었다가 그 카드의 판정이 열리면 판정(test.win)에 건다 — 결정 · 대상 고르기 뒤에 열리는 판정도. */
+  function askWin(table, seat, card, index) {
+    table.winAsk = { seat: seat.id, code: card.code, index };
+  }
+
+  function claimWin(table, seat, code) {
+    const ask = table.winAsk;
+    if (ask && ask.code === code && ask.seat === seat.id) {
+      table.test.win = ask;
+      delete table.winAsk;
+    }
+  }
+
+  function countWin(table) {
+    const { win } = table.test;
+    const seat = win && table.seats[win.seat];
+    const button = seat && MKH.auto.buttons(win.code)[win.index];
+    if (button) {
+      pressedSpot(table, seat, button, pressKey(win.code, win.index)).mark();
+    }
+  }
+
+  /* 대상(조사자 · 자산)마다 한 번(구문 「… 라운드 한 번씩」). 표시는 조건 「라운드 1회」와 같은 자리(table.onceUsed)에. */
+  const EACH_ROUND = '라운드';
+
+  function eachFree(table, key) {
+    return (table.onceUsed || {})[key] !== ONCE_STAMPS[EACH_ROUND](table);
+  }
+
+  function eachUsed(table, key) {
+    table.onceUsed = Object.assign({}, table.onceUsed, { [key]: ONCE_STAMPS[EACH_ROUND](table) });
+  }
+
+  /* 민 티 판 「판정에 카드를 올린 조사자마다 라운드에 한 번」: 같은 장소에서 지금 판정에 올린 조사자 가운데 아직 안 받은 사람 하나. */
+  function freshCommitter(table, seat, item) {
+    const owners = table.test ? committedCards(table).map(([owner]) => owner) : [];
+    const key = (owner) => item.code + '/올림/' + owner.id;
+    const owner = owners.find((one) => one && one.at === seat.at && eachFree(table, key(one)));
+    return owner ? key(owner) : '';
+  }
+
+  /* 제니 반즈 「버린 재능의 인쇄된 비용만큼 자원 — 라운드에 5까지」: 이번 라운드에 받은 수를 세어 남은 몫만 준다. */
+  function effectAssetWorth(table, owner, asset, effect) {
+    const taken = owner.worth && owner.worth.round === table.round ? owner.worth.count : 0;
+    const cost = Math.max(0, Number((MKH.data.card(asset.code) || {}).cost) || 0);
+    const count = Math.min(cost, Math.max(0, effect.most - taken));
+    owner.resources += count;
+    owner.worth = { round: table.round, count: taken + count };
+    autoLog(
+      table,
+      owner.name + ': 자원 ' + count + '을(를) 얻었어요(인쇄된 비용 ' + cost + ' · 이번 라운드 ' + (taken + count) + '/' + effect.most + ').',
+    );
+  }
+
+  /* ── 장수 한도 ── */
+  function sameTitle(left, right) {
+    const title = (code) => (MKH.data.card(code) || {}).name_en || nameOf(code);
+    return left === right || title(left) === title(right);
+  }
+
+  /* 그 한도가 세는 카드인가: 특성이 적혀 있으면(가면 · 신발 · 침착 · 함정 · 딜레마) 그 특성 카드, 아니면 같은 이름. */
+  function countsFor(limit, code) {
+    return (other) => (limit.trait ? hasTraitCode(other, limit.trait) : sameTitle(other, code));
+  }
+
+  const attachCodes = (host) => (host.attach || host.attached || []).map((entry) => entry.code || entry);
+
+  function codesInPlay(table) {
+    const seats = seatList(table).flatMap((seat) => seat.play.concat(seat.threat).flatMap((item) => [item.code].concat(attachCodes(item))));
+    return seats.concat(table.places.flatMap(attachCodes), table.enemies.flatMap(attachCodes));
+  }
+
+  /* 낸 이벤트 가운데 한도가 있는 것: table.playedLimits [{ code, seat, stamps }]. 공격마다는 그 공격(기록 줄 번호)으로 가른다. */
+  function playStamp(table, span) {
+    return span === '공격' ? 'a' + ((table.lastAttack || {}).logN || 0) : ONCE_STAMPS[span](table);
+  }
+
+  function playsCounted(table, seat, code, limit) {
+    const stamp = playStamp(table, limit.span);
+    return (table.playedLimits || []).filter(
+      (one) => one.stamps[limit.span] === stamp && (!limit.perSeat || one.seat === seat.id) && countsFor(limit, code)(one.code),
+    ).length;
+  }
+
+  function notePlayed(table, seat, code) {
+    const spans = MKH.data
+      .cardLimits(code)
+      .filter((limit) => limit.kind === 'event')
+      .map((limit) => limit.span);
+    if (spans.length) {
+      const stamps = Object.fromEntries(spans.map((span) => [span, playStamp(table, span)]));
+      table.playedLimits = (table.playedLimits || []).concat({ code, seat: seat.id, stamps });
+    }
+  }
+
+  /* 한도의 종류마다 지금 몇 장인가. place 는 내 장소에 붙는 이벤트만(그 밖의 「장소마다」는 붙일 때 본다). */
+  const LIMIT_COUNTS = {
+    event: playsCounted,
+    seat: (table, seat, code, limit) => seat.play.concat(seat.threat).filter((item) => countsFor(limit, code)(item.code)).length,
+    all: (table, seat, code, limit) => codesInPlay(table).filter(countsFor(limit, code)).length,
+    place: (table, seat, code, limit) => {
+      const place = placeOf(table, seat.at);
+      return place ? attachCodes(place).filter(countsFor(limit, code)).length : 0;
+    },
+  };
+  const LIMIT_SPAN_WORDS = { 게임: '게임에', 라운드: '라운드에', 차례: '차례에', 단계: '단계에', 공격: '공격마다' };
+
+  function limitWords(limit) {
+    const what = limit.trait ? '[' + MKH.data.traitName(limit.trait) + '] 카드 ' : '';
+    const where = {
+      event: () => (limit.perSeat ? '조사자마다 ' : '모두 합쳐 ') + LIMIT_SPAN_WORDS[limit.span],
+      seat: () => '조사자마다 판에',
+      all: () => '모두 합쳐 판에',
+      place: () => '장소마다',
+    };
+    return what + where[limit.kind]() + ' ' + limit.count + '장까지예요';
+  }
+
+  function limitReached(table, seat, code, kinds) {
+    return autoOn(table)
+      ? MKH.data.cardLimits(code).find((limit) => kinds.includes(limit.kind) && LIMIT_COUNTS[limit.kind](table, seat, code, limit) >= limit.count)
+      : null;
+  }
+
+  /* 손에서 못 내는 까닭(카드 창의 붉은 줄 · 기록 줄). 비면 낼 수 있다. */
+  function playLimit(table, seat, code) {
+    const here = MKH.auto.onPlay(code).some((effect) => effect.op === 'attachPlayedHere');
+    const limit = limitReached(table, seat, code, here ? ['event', 'all', 'place'] : ['event', 'seat', 'all']);
+    return limit ? limitWords(limit) : '';
+  }
+
+  /* 카드 효과로 들어온 카드가 한도를 넘기면 막지 않고 알린다. */
+  function tellOverLimit(table, seat, code) {
+    const over = autoOn(table)
+      ? MKH.data
+          .cardLimits(code)
+          .find((limit) => ['seat', 'all'].includes(limit.kind) && LIMIT_COUNTS[limit.kind](table, seat, code, limit) > limit.count)
+      : null;
+    if (over) {
+      log(table, '알림 — ' + seat.name + ': 「' + nameOf(code) + '」은(는) ' + limitWords(over) + '. 넘친 것은 버려 주세요.');
+    }
+  }
+
+  /* 폭로로 위협 영역 · 장소에 놓일 재앙이 이미 한도만큼 있으면 놓이지 못하고 버려진다. 버렸으면 true. */
+  function overflowDiscarded(table, seat, item, kind) {
+    const limit = limitReached(table, seat, item.code, [kind]);
+    if (!limit) {
+      return false;
+    }
+    autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」은(는) ' + limitWords(limit) + ' — 놓지 않고 버려요.');
+    if (item.shown !== undefined) {
+      dismissShown(table, item.shown);
+    }
+    return true;
+  }
+
+  /* 「판정마다 1장까지 올릴 수 있음」: 누가 올렸든 같은 이름을 센다. */
+  function commitFull(table, code) {
+    const limit = autoOn(table) && MKH.data.cardLimits(code).find((one) => one.kind === 'commit');
+    const laid = limit ? committedCards(table).filter(([, other]) => other && sameTitle(other, code)).length : 0;
+    return limit && laid >= limit.count ? '판정마다 모두 합쳐 ' + limit.count + '장까지만' : '';
+  }
+
+  /* 자산 · 적마다 한 장만 붙는 카드(맞춤형 탄약 · 사냥꾼의 표식 …): 이미 붙은 곳은 후보에서 뺀다. */
+  function hostHasRoom(table, code) {
+    const limit = autoOn(table) && MKH.data.cardLimits(code).find((one) => one.kind === 'host');
+    return (host) => !limit || attachCodes(host || {}).filter(countsFor(limit, code)).length < limit.count;
+  }
+  /* ── 조각 0755_bagbook.js — 혼돈 주머니 내역: 토큰이 언제 왜 들어가고 나갔는지 ── */
+  /* 12-23 01:39 망령 「토큰 언제 들어갔는 지 내역도」: 조작 하나마다 앞뒤의 토큰 수(주머니 · 뽑은 것 · 옆에 둔 것 · 봉인한 것)를 견줘 늘거나 준 것만 table.bagBook 에
+     [{ token, by, why, at, round, camp }] 로 적는다 — 뽑고 돌려놓는 것 · 봉인은 수가 같아 안 적힌다. 축복 · 저주는 뽑을 때마다 빠지는 토큰이라 뺀다.
+     camp 는 「캠페인이 끝날 때까지」의 것(table.campaignBag) — 끝내기 창이 진행 기록에 같이 적는다. */
+  const BOOK_KEEP = 80;
+
+  function countInto(counts, tokens, by = 1) {
+    (tokens || []).filter((token) => !SINGLE_USE_TOKENS.includes(token)).forEach((token) => (counts[token] = (counts[token] || 0) + by));
+  }
+
+  /* 카드 · 장소 · 적 · 판정에 봉인한 토큰(어느 깊이에 있든 이름이 sealed 인 목록). */
+  function countSealed(counts, node) {
+    Object.entries(node || {}).forEach(([key, value]) => {
+      if (key === 'sealed' && Array.isArray(value)) {
+        countInto(counts, value);
+      } else if (value && typeof value === 'object') {
+        countSealed(counts, value);
+      }
+    });
+  }
+
+  function tokenCounts(table) {
+    const counts = {};
+    [table.bag, table.drawn, table.sideTokens].forEach((tokens) => countInto(counts, tokens));
+    countInto(counts, table.fakeTokens, -1);
+    countSealed(counts, table);
+    return counts;
+  }
+
+  function sameBag(before, after) {
+    return [before.bag, before.drawn].join() === [after.bag, after.drawn].join();
+  }
+
+  function bookLines(before, after, why) {
+    const [had, has] = [tokenCounts(before), tokenCounts(after)];
+    const kept = (table, token) => (table.campaignBag || {})[token] || 0;
+    const tokens = Array.from(new Set(Object.keys(had).concat(Object.keys(has))));
+    return tokens
+      .map((token) => {
+        const by = (has[token] || 0) - (had[token] || 0);
+        const camp = kept(after, token) !== kept(before, token);
+        return Object.assign({ token, by, why, at: Date.now(), round: after.round }, camp ? { camp: true } : {});
+      })
+      .filter((line) => line.by);
+  }
+
+  function bookBag(before, after, why) {
+    if (!sameBag(before, after)) {
+      const lines = bookLines(before, after, why);
+      after.bagBook = lines.length ? (after.bagBook || []).concat(lines).slice(-BOOK_KEEP) : after.bagBook || [];
+    }
+  }
+
+  /* 펼 때의 세팅 일 하나 + 그 일이 바꾼 토큰 적기. */
+  function bookedStep(table, step) {
+    const before = { bag: table.bag.slice(), drawn: table.drawn.slice(), campaignBag: Object.assign({}, table.campaignBag) };
+    SETUP_STEPS[step.op](table, step);
+    bookBag(before, table, '시나리오 준비에서');
+  }
+
   /* ── 조각 075_factions.js — 세력 주요사건 덱(외부 신들의 전쟁) · 전쟁 키워드 · 거점 · 늘 비용 깎기 ── */
   /* 12-19 망령 「계속 해」(대규모 플레이 주요사건 9장 — 외부 신들의 전쟁 86002 ~ 86010): 세력(초록 · 파랑 · 빨강)마다 주요사건 덱이 따로 있다.
      첫 세력 덱이 탁자의 주요사건 칸(table.agenda), 나머지는 table.agenda2 · agenda3 … (같은 꼴 — 칸 · 넘기기 · 되돌리기를 같이 쓴다).
@@ -8620,6 +8893,9 @@ MKH.tablestate = (function () {
     pick: (table, seat, item, effect) =>
       pickChoices(table, seat, effect).length > 0 && (!effect.swarm || Boolean(swarmHostFor(table, seat, item, effect.swarm))),
     handPurge: (table, seat) => seat.hand.length > 0,
+    /* 12-23 니콜라 테슬라 「고른 것은 게임에 한 번씩」: 이미 쓴 선택지는 흐리게. */
+    forcedCond: (table, seat, item, effect) =>
+      effect.cond.kind !== 'onceIn' || onceIn(table, seat, Object.assign({}, effect.cond, { peek: true }), item) || !effect.cond.tag,
     deckPurge: (table, seat) => seat.deck.length > 0,
     aroundClueDrop: (table, seat, item, effect) => ((table.places.find((place) => place.code === effect.code) || {}).around || 0) > 0,
   };
@@ -11595,6 +11871,7 @@ MKH.tablestate = (function () {
     assetOnto: (asset, effect) => !effect.under || !(MKH.data.card(asset.code) || {}).permanent,
     assetHurt: (asset, effect) => (effect.by > 0 ? soakLimit(asset, effect.take) > 0 : (asset[effect.take] || 0) > 0),
     assetClue: (asset, effect) => effect.by > 0 || (asset.clues || 0) > 0,
+    assetDoom: (asset, effect) => effect.by > 0 || (asset.doom || 0) > 0,
     assetDo: (asset, effect) => {
       const only = { 준비: asset.exhausted, 소진: !asset.exhausted };
       return effect.what in only ? only[effect.what] : !(MKH.data.card(asset.code) || {}).permanent;
@@ -11614,11 +11891,11 @@ MKH.tablestate = (function () {
       owner.play
         .filter((asset) => asset.uid !== item.uid && (MKH.data.card(asset.code) || {}).type_code === 'asset' && traitsFit(asset.code, effect.traits))
         .filter((asset) => !effect.uses.length || effect.uses.includes(MKH.auto.usesLabel(asset.code)))
-        .filter((asset) => assetSuits(asset, effect.effects))
+        .filter((asset) => assetSuits(asset, effect.effects) && !(effect.once && !eachFree(table, item.code + '/' + asset.uid)))
         .map((asset) => ({
           text: '「' + nameOf(asset.code) + '」',
           tile: { card: asset.code, owner: owner.id },
-          effects: [{ op: 'onAsset', owner: owner.id, uid: asset.uid, effects: effect.effects }],
+          effects: [{ op: 'onAsset', owner: owner.id, uid: asset.uid, once: effect.once, effects: effect.effects }],
         })),
     );
   }
@@ -11628,6 +11905,9 @@ MKH.tablestate = (function () {
   }
 
   function effectOnAsset(table, seat, item, effect) {
+    if (effect.once) {
+      eachUsed(table, item.code + '/' + effect.uid);
+    }
     table.pickedAsset = { owner: effect.owner, uid: effect.uid };
     runEffects(table, seat, item, effect.effects);
     delete table.pickedAsset;
@@ -12082,6 +12362,7 @@ MKH.tablestate = (function () {
 
   Object.assign(CARD_EFFECTS, {
     times: effectTimes,
+    assetWorth: pickedAsset(effectAssetWorth),
     assetDoom: pickedAsset((table, owner, asset, effect) => (asset.doom = Math.max(0, (asset.doom || 0) + effect.by))),
     eachEnemy: effectEachEnemy,
     foesStep: effectFoesStep,
@@ -20436,6 +20717,9 @@ MKH.tablestate = (function () {
   /* 「라운드 1회」: 그 카드의 표시를 적어 두고, 이미 있으면 안 맞는다. 라운드 · 단계 · 차례가 바뀌면 표시가 달라져 저절로 풀린다. */
   const ONCE_STAMPS = {
     게임: () => 'g',
+    캠페인: () => 'c',
+    장: (table) => 'k' + (table.act.codes[table.act.at] || ''),
+    깊이: (table) => 'd' + (((table.counters || []).find((counter) => counter.name === '깊이') || {}).value || 0),
     라운드: (table) => 'r' + table.round,
     단계: (table) => 'r' + table.round + 'p' + table.phase,
     차례: (table) => 'r' + table.round + 't' + (table.active || ''),
@@ -20453,14 +20737,18 @@ MKH.tablestate = (function () {
   function onceKey(table, seat, cond, item) {
     const event = table.event || {};
     const spot = event.what === '떠남' ? event.from : seat && seat.at;
-    return [item.code, item.uid || item.place || item.host || '']
+    return [item.code, cond.group ? '모두' : item.uid || item.place || item.host || '']
       .concat(cond.perSeat && seat ? seat.id : [])
       .concat(cond.perPlace && spot ? spot : [])
+      .concat(cond.tag || [])
       .join('/');
   }
 
   function onceIn(table, seat, cond, item) {
     const key = onceKey(table, seat, cond, item);
+    if (cond.span === '캠페인') {
+      return onceInCampaign(table, key, cond.peek);
+    }
     if (cond.span === '판정') {
       return onceInTest(table.test, key);
     }
@@ -20469,7 +20757,19 @@ MKH.tablestate = (function () {
     if (used[key] === stamp) {
       return false;
     }
-    table.onceUsed = Object.assign({}, used, { [key]: stamp });
+    if (!cond.peek) {
+      table.onceUsed = Object.assign({}, used, { [key]: stamp });
+    }
+    return true;
+  }
+
+  function onceInCampaign(table, key, peek) {
+    if ((table.campaignUsed || []).includes(key)) {
+      return false;
+    }
+    if (!peek) {
+      table.campaignUsed = (table.campaignUsed || []).concat(key);
+    }
     return true;
   }
 
@@ -20519,6 +20819,13 @@ MKH.tablestate = (function () {
 
   Object.assign(IF_CHECKS, {
     onceIn,
+    onceCommitter: (table, seat, cond, item) => {
+      const key = seat && freshCommitter(table, seat, item);
+      if (key) {
+        eachUsed(table, key);
+      }
+      return Boolean(key);
+    },
     parleyTest: (table) => Boolean(nowTest(table).parley),
     didTurn: (table, seat, cond) => Boolean(seat) && cond.what.some((what) => (seat.did || []).includes(what)),
     eventCount: (table, seat, cond) => (eventOf(table).count || 0) >= cond.count,
@@ -21024,21 +21331,21 @@ MKH.tablestate = (function () {
     return found ? found.source.code : heldPlayBan(table, seat, code);
   }
 
-  function playBarred(table, seat, code) {
+  /* 못 내는 까닭 한 줄(카드 창의 붉은 줄과 기록 줄이 같이 쓴다) — 막는 카드 또는 카드에 적힌 장수 한도(0754_limits playLimit). */
+  function playWhy(table, seat, code) {
     const by = playBan(table, seat, code);
-    if (by) {
+    return by ? '「' + nameOf(by) + '」 때문에 지금은 낼 수 없어요' : playLimit(table, seat, code);
+  }
+
+  function playBarred(table, seat, code) {
+    const why = playWhy(table, seat, code);
+    if (why) {
       log(
         table,
-        '알림 — ' +
-          seat.name +
-          ': 「' +
-          nameOf(by) +
-          '」 때문에 「' +
-          nameOf(code) +
-          '」을(를) 낼 수 없어요. 카드 효과로 낼 때는 자동 처리를 잠깐 꺼 주세요.',
+        '알림 — ' + seat.name + ': 「' + nameOf(code) + '」을(를) 낼 수 없어요 — ' + why + '. 카드 효과로 낼 때는 자동 처리를 잠깐 꺼 주세요.',
       );
     }
-    return Boolean(by);
+    return Boolean(why);
   }
 
   /* 늘 오르내리는 비용의 합(+ = 비싸짐). */
@@ -30224,6 +30531,10 @@ MKH.tablestate = (function () {
 
   function commitBlocked(table, seat, code) {
     const test = table.test;
+    const full = commitFull(table, code);
+    if (full) {
+      return full;
+    }
     const held = heldBlock(seat, '올리기 막기');
     if (held) {
       return '손에 「' + nameOf(held) + '」이(가) 없을 때만';
@@ -30486,6 +30797,9 @@ MKH.tablestate = (function () {
       .filter((item) => !item.beneath)
       .forEach((item) => table.seats[item.seat] && table.seats[item.seat].discard.push(item.code));
     keepCommitted(table, result);
+    if (result.drawn && result.success) {
+      countWin(table);
+    }
     if (result.drawn && result.success && autoOn(table)) {
       commitSuccessEffects(table, liveCards(table, cards), testMargin(table, result));
       if (table.drawn.includes('elder_sign') && !tokenMuted(table, 'elder_sign')) {
@@ -31123,6 +31437,7 @@ MKH.tablestate = (function () {
     bagOf,
     bagChangesInText,
     campaignBagChange,
+    bookBag,
     isFast,
     exposeMini,
     minisAt,
@@ -31383,6 +31698,7 @@ MKH.tablestate = (function () {
     searchFound,
     searchWatched,
     playBan,
+    playWhy,
     topShown,
     dropLoose,
     endTally,

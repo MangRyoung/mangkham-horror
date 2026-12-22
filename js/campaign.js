@@ -37,7 +37,12 @@ MKH.campaign = (function () {
   /* 정산을 시트에 넣었는지 적어 두는 열쇠(sheet.settled). 12-14 (테스트 플레이): 같은 진행에서 같은 시나리오를 다시 끝내면 열쇠가 같아
      새 정산이 「이미 넣음」으로 보였다 — 끝낸 때(at)가 있는 기록은 열쇠에 붙인다(그 전 기록의 열쇠는 그대로). */
   function settleKey(run, code, entry) {
-    return run.id + ':' + code + (entry.at ? ':' + entry.at : '');
+    return (entry.keyRun || run.id) + ':' + code + (entry.at ? ':' + entry.at : '');
+  }
+
+  /* 이 진행의 기록 모두 [시나리오, 기록] — 덮어쓰기 전의 것(run.past)까지. 시트의 「정산 넣기」가 아직 안 넣은 것을 놓치지 않게. */
+  function allEntries(run) {
+    return [run].concat(run.past || []).flatMap((part) => Object.entries(part.log || {}));
   }
 
   function isDone(code) {
@@ -134,53 +139,181 @@ MKH.campaign = (function () {
     );
   }
 
-  /* 캠페인 기록지(TTS 의 기록지를 옮긴 것 — js/logsheet.js): 진행마다 한 장을 골라 그림 위의 칸에 적는다. 탁자(room/)의 「캠페인 기록지」와 같은 값을 쓴다. */
-  function sheetHtml() {
+  /* 캠페인 기록지(js/logbook.js): 진행 화면의 「기록」 갈래 아래에. 결과 기록지 탭 · 탁자의 「캠페인 기록지」와 같은 것. */
+  function sheetHtml(code) {
     const run = current();
-    if (!run) {
-      return '';
-    }
-    const log = MKH.logsheet.get(run.sheet);
-    if (!log) {
-      const options = MKH.logsheet
-        .choices()
-        .map((item) => '<option value="' + escape(item.id) + '">' + escape(MKH.logsheet.label(item)) + '</option>');
-      return (
-        '<h3>캠페인 기록지 <span class="hint">TTS 모드의 기록지를 옮긴 것이에요</span></h3>' +
-        '<select id="runSheet" aria-label="기록지 고르기"><option value="">기록지 고르기…</option>' +
-        options.join('') +
-        '</select>'
-      );
-    }
-    return (
-      '<h3>캠페인 기록지 <span class="hint">' +
-      escape(MKH.logsheet.label(log)) +
-      '</span> <button class="ghost mini" data-run="sheetChange">다른 기록지로</button></h3>' +
-      MKH.logsheet.html(log, (run.sheets || {})[log.id] || {})
-    );
+    return run ? MKH.logbook.html(run, { scen: campaignOf(code) ? code : '' }) : '';
   }
 
-  /* 기록지의 칸에 적은 것을 진행에 넣는다. */
-  function writeSheet(run, target) {
-    run.sheets = run.sheets || {};
-    run.sheets[run.sheet] = run.sheets[run.sheet] || {};
-    MKH.logsheet.apply(run.sheets[run.sheet], target);
+  /* 12-23 01:37 망령 「옛것 토큰이 뜰 이유가 없는 데 떠서」: 한 진행에 캠페인을 이어 적으면(광신도의 밤 → 던위치의 유산) 앞 캠페인의 「캠페인이 끝날 때까지」 토큰이
+     다음 캠페인의 주머니에도 들어갔다. 끝낸 시나리오를 캠페인으로 갈라, 펼 시나리오와 같은 캠페인의 것만 센다.
+     캠페인 열쇠 = 카드 번호 앞 두 자리(「돌아온 …」 50 ~ 54 는 본편으로, 꿈을 먹는 자는 주머니가 따로인 A · B). 외전 · 막간 · 오리지널은 제 캠페인이 없어 ''. */
+  const CAMPAIGN_NAMES = {
+    '01': '광신도의 밤',
+    '02': '던위치의 유산',
+    '03': '카르코사로 가는 길',
+    '04': '잊힌 시대',
+    '05': '끝맺지 못한 의식',
+    '06a': '꿈을 먹는 자 — 꿈의 세계',
+    '06b': '꿈을 먹는 자 — 현실 세계',
+    '07': '인스머스에 드리운 음모',
+    '08': '지구의 끝자락',
+    '09': '진홍색 열쇠',
+    10: '햄록 베일의 축일',
+    11: '수몰된 도시',
+    12: '기본판 (2026)',
+    13: '피의 강',
+  };
+  const WAKING_SIDE = ['06063', '06168', '06247', '06333'];
+  const RETURN_FROM = 50;
+  const RETURN_TO = 54;
+
+  function campaignOf(code) {
+    const fan = /^([a-z]+)_\d/.exec(code || '');
+    const head = (/^(\d\d)\d{3}/.exec(code || '') || [])[1] || '';
+    const number = Number(head);
+    const own = number >= RETURN_FROM && number <= RETURN_TO ? '0' + (number - RETURN_FROM + 1) : head;
+    if (own === '06') {
+      return WAKING_SIDE.includes(code.slice(0, 5)) ? '06b' : '06a';
+    }
+    return (fan && fan[1]) || (CAMPAIGN_NAMES[own] ? own : '');
   }
 
-  /* 12-17 03:51 망령 「난이도에 따라 혼돈 주머니를 안 바꿔요」 · 04:03 「응」(쌓인 캠페인 토큰을 진행 화면에도): 진행의 캠페인 주머니 변화 { 토큰: ±n } —
-     끝낸 시나리오의 log[시나리오].bag(탁자의 준비 · 「캠±」 · 결말 줄) + 손으로 더한 것 run.bagExtra. skip = 다시 펴는 그 시나리오(그 시나리오의 것은 준비에서 다시 넣는다).
-     탁자(room/state.js bagOf)가 난이도 주머니에 더한다. */
-  function bagChanges(run, skip = '') {
+  function campaignName(key) {
+    return CAMPAIGN_NAMES[key] || (key ? '창작 캠페인' : '이 진행');
+  }
+
+  function scenarioName(code, entry) {
+    return entry.name || (MKH.data.card(code) || MKH.store.get('scenarios', code) || {}).name || code;
+  }
+
+  /* 끝낸 시나리오 · 막간을 끝낸 차례로(at — 12-14 부터 적는다, 없는 것은 그 전 기록이라 맨 앞) [{ code, entry, name, camp }].
+     제 캠페인이 없는 것(외전 · 막간 · 오리지널)은 바로 앞 시나리오의 캠페인에, 맨 앞에 있으면 바로 뒤의 캠페인에 든다. */
+  function timeline(run) {
+    const rows = Object.entries((run && run.log) || {})
+      .filter(([, entry]) => entry && entry.done)
+      .map(([code, entry]) => ({ code, entry, name: scenarioName(code, entry), camp: entry.camp || campaignOf(code) }))
+      .sort((left, right) => (left.entry.at || 0) - (right.entry.at || 0) || left.code.localeCompare(right.code));
+    let last = (rows.find((row) => row.camp) || {}).camp || '';
+    return rows.map((row) => {
+      last = row.camp || last;
+      return Object.assign(row, { camp: last });
+    });
+  }
+
+  /* 이 시나리오가 드는 캠페인: 제 것 → 이미 끝낸 적이 있으면 그때의 것 → 가장 최근에 한 캠페인. */
+  function campaignHere(run, scen = '') {
+    const rows = timeline(run);
+    return campaignOf(scen) || (rows.find((row) => row.code === scen) || rows[rows.length - 1] || {}).camp || '';
+  }
+
+  /* 같은 캠페인에서 끝낸 것만(skip = 다시 펴는 그 시나리오 — 그 시나리오의 것은 준비에서 다시 넣는다). */
+  function campaignRows(run, scen = '') {
+    const camp = campaignHere(run, scen);
+    return timeline(run).filter((row) => row.camp === camp && row.code !== scen);
+  }
+
+  /* 12-23 01:42 망령 「새 캠페인을 열었으면 진행을 새로 만들거나 덮어씌워야지」: 펼 시나리오의 캠페인이 이 진행에 한 번도 없었고 다른 캠페인의 기록이 있으면 true. */
+  function isNewCampaign(run, scen) {
+    return Boolean(campaignOf(scen) && timeline(run).some((row) => row.camp) && !playsCampaign(run, scen));
+  }
+
+  /* 이 진행에서 펼 시나리오와 같은 캠페인을 한 적이 있는가. 꿈을 먹는 자의 두 갈래(06a · 06b — 주머니만 따로)는 한 캠페인으로 친다. */
+  const familyOf = (camp) => (camp.startsWith('06') ? '06' : camp);
+
+  function playsCampaign(run, scen) {
+    return timeline(run).some((row) => row.camp && familyOf(row.camp) === familyOf(campaignOf(scen)));
+  }
+
+  /* 새 진행: 이름은 캠페인 이름(같은 이름이 있으면 번호를 붙인다). */
+  function freshRun(scen, party) {
+    const names = MKH.store.list('campaigns').map((run) => run.name);
+    const base = campaignOf(scen) ? campaignName(campaignOf(scen)) : '진행';
+    const numbers = Array.from({ length: names.length + 1 }, (_, index) => (index ? base + ' ' + (index + 1) : base));
+    return { id: MKH.store.newId('run'), name: numbers.find((name) => !names.includes(name)), party, bag: {}, log: {} };
+  }
+
+  /* 덮어쓰기: 있던 기록은 run.past 로 내려 두고(기록지 맨 아래에 접혀 보인다) 빈 진행으로. */
+  function startOver(run, scen, party) {
+    const kept = { at: Date.now(), name: run.name, log: run.log, book: run.book, bagExtraOf: run.bagExtraOf };
+    return Object.assign(freshRun(scen, party), { id: run.id, name: run.name, past: (run.past || []).concat(kept) });
+  }
+
+  /* 한 진행에 섞여 적힌 캠페인 하나를 새 진행으로 가른다. 정산을 시트에 넣었는지의 열쇠는 옛 진행의 것 그대로(keyRun) — 두 번 들어가지 않게. */
+  function splitCampaign(run, camp) {
+    const rows = timeline(run).filter((row) => row.camp === camp);
+    const made = freshRun((rows.find((row) => campaignOf(row.code)) || rows[0]).code, (run.party || []).slice());
+    rows.forEach(({ code, entry }) => {
+      made.log[code] = Object.assign({ keyRun: run.id }, entry, { camp });
+      delete run.log[code];
+    });
+    ['book', 'bagExtraOf'].forEach((field) => {
+      if ((run[field] || {})[camp]) {
+        made[field] = { [camp]: run[field][camp] };
+        delete run[field][camp];
+      }
+    });
+    return made;
+  }
+
+  /* 같은 캠페인에서 기록지에 적힌 줄 모두(펴기 전 질문 · 뒷면 갈림이 읽는다). */
+  function loggedLines(run, scen = '') {
+    const auto = campaignRows(run, scen).flatMap(({ entry }) => (entry.logged || []).filter((line) => !(entry.struck || []).includes(line)));
+    return auto.concat(MKH.logbook.handLines(run, campaignHere(run, scen)));
+  }
+
+  /* 12-23 01:28: 「캠페인에 한 번」 능력을 쓴 표시(탁자 table.campaignUsed) — 끝낸 다른 시나리오들의 log[시나리오].used 를 모은다. */
+  function usedLimits(run, scen = '') {
+    return Array.from(new Set(campaignRows(run, scen).flatMap(({ entry }) => entry.used || [])));
+  }
+
+  /* 손으로 더한 캠페인 토큰: 캠페인마다 run.bagExtraOf[캠페인](그 전에 적은 run.bagExtra 는 어느 캠페인인지 몰라 그대로 더한다). */
+  function extraBag(run, camp) {
+    const sum = Object.assign({}, run && run.bagExtra);
+    Object.entries(((run && run.bagExtraOf) || {})[camp] || {}).forEach(([token, by]) => (sum[token] = (sum[token] || 0) + by));
+    return sum;
+  }
+
+  /* 12-17 03:51 망령 「난이도에 따라 혼돈 주머니를 안 바꿔요」 · 04:03 「응」(쌓인 캠페인 토큰을 진행 화면에도): 진행의 캠페인 주머니 변화 —
+     끝낸 시나리오의 log[시나리오].bag(탁자의 준비 · 「캠±」 · 결말 줄) + 손으로 더한 것. 탁자(room/state.js bagOf)가 난이도 주머니에 차례대로 더한다. */
+  function bagSteps(run, scen = '') {
+    return campaignRows(run, scen)
+      .map(({ entry }) => entry.bag || {})
+      .concat(extraBag(run, campaignHere(run, scen)));
+  }
+
+  /* 위의 것을 한 표 { 토큰: ±n } 로. */
+  function bagChanges(run, scen = '') {
     const changes = {};
-    const add = (bag) => Object.entries(bag || {}).forEach(([token, by]) => (changes[token] = (changes[token] || 0) + Number(by || 0)));
-    Object.entries((run && run.log) || {})
-      .filter(([key, entry]) => key !== skip && entry && entry.done)
-      .forEach(([, entry]) => add(entry.bag));
-    add(run && run.bagExtra);
+    bagSteps(run, scen).forEach((bag) => Object.entries(bag).forEach(([token, by]) => (changes[token] = (changes[token] || 0) + Number(by || 0))));
     Object.keys(changes)
       .filter((token) => !changes[token])
       .forEach((token) => delete changes[token]);
     return changes;
+  }
+
+  /* 12-23 01:39 망령 「토큰 언제 들어갔는 지 내역도」: 토큰 하나하나의 내역 [{ token, by, name(시나리오), why, at, live, camp(캠페인 내내) }].
+     entry.bagBook 은 12-23 부터 탁자가 적는다 — 그 전 기록은 언제인지는 끝낸 때로, 까닭은 구문에서 짐작한다. */
+  function guessWhy(code, token) {
+    const inSetup = MKH.auto.setupSteps(code).some((step) => step.op === 'campaignBag' && step.token === token);
+    return inSetup ? '시나리오 준비에서' : '결말이나 주머니 창에서';
+  }
+
+  function rowBook({ code, entry, name }) {
+    const book =
+      entry.bagBook && entry.bagBook.length
+        ? entry.bagBook
+        : Object.entries(entry.bag || {})
+            .filter(([, by]) => by)
+            .map(([token, by]) => ({ token, by, why: guessWhy(code, token) }));
+    return book.map((line) => Object.assign({ at: entry.at }, line, { name, camp: true }));
+  }
+
+  function bagBook(run, scen = '') {
+    const extra = Object.entries(extraBag(run, campaignHere(run, scen)))
+      .filter(([, by]) => by)
+      .map(([token, by]) => ({ token, by, name: '손으로 더한 것', why: '세션 노트의 진행 화면에서', camp: true }));
+    return campaignRows(run, scen).flatMap(rowBook).concat(extra);
   }
 
   function changeWords(bag) {
@@ -191,23 +324,37 @@ MKH.campaign = (function () {
       .join(' · ');
   }
 
-  /* 쌓인 캠페인 토큰: 합계 · 시나리오마다 · 손으로 더하기(탁자 없이 끝낸 시나리오 · 이야기 선택으로 넣은 것). */
+  /* 쌓인 캠페인 토큰(지금 캠페인): 합계 · 토큰마다 언제 왜 · 손으로 더하기(탁자 없이 끝낸 시나리오 · 이야기 선택으로 넣은 것). */
   function campaignBagHtml(run) {
-    const rows = Object.entries(run.log || {})
-      .filter(([, entry]) => entry && entry.done && changeWords(entry.bag))
-      .map(([code, entry]) => `<li>${escape(entry.name || code)} — ${escape(changeWords(entry.bag))}</li>`);
-    const extra = changeWords(run.bagExtra);
     const adders = TOKENS.map(
       ([key, label]) =>
         `<span class="bagx"><button class="ghost mini" data-bagx="${escape(key)}" data-by="-1">−</button>${label}<button class="ghost mini" data-bagx="${escape(key)}" data-by="1">+</button></span>`,
     );
     return (
-      '<h4>캠페인 동안 쌓인 토큰</h4>' +
+      `<h4>캠페인 동안 쌓인 토큰 — ${escape(campaignName(campaignHere(run)))}</h4>` +
       `<p><b>${escape(changeWords(bagChanges(run)) || '아직 없어요')}</b></p>` +
-      (rows.length || extra ? `<ul class="baglog">${rows.join('')}${extra ? `<li>손으로 더한 것 — ${escape(extra)}</li>` : ''}</ul>` : '') +
-      '<p class="hint">탁자는 펼 때 그 시나리오 · 난이도의 주머니에 이 토큰들을 더해요. 시나리오 준비 · 결말의 「캠페인이 끝날 때까지」 토큰과 탁자 주머니 창의 「캠±」가 끝낼 때 여기에 쌓여요.</p>' +
+      bookHtml(bagBook(run)) +
+      '<p class="hint">탁자는 펼 때 그 시나리오 · 난이도의 주머니에 같은 캠페인의 토큰만 더해요. 다른 캠페인을 펴면 앞 캠페인의 토큰은 따라가지 않아요.</p>' +
       `<details><summary>손으로 더하기 · 빼기</summary><div class="chips adders">${adders.join('')}</div></details>`
     );
+  }
+
+  const two = (value) => String(value).padStart(2, '0');
+
+  function whenWords(at) {
+    const date = new Date(at || 0);
+    return at ? `${date.getMonth() + 1}월 ${date.getDate()}일 ${two(date.getHours())}:${two(date.getMinutes())}` : '';
+  }
+
+  /* 토큰 내역 줄들(탁자의 기록지 창 · 결과 기록지 · 진행 화면이 같이 쓴다). */
+  function bookHtml(lines) {
+    const rows = lines.map(
+      (line) =>
+        `<li class="${line.by > 0 ? 'in' : 'out'}"><b class="bagtok">${escape((TOKENS.find(([key]) => key === line.token) || [0, line.token])[1])} ${line.by > 0 ? '+' : '−'}${Math.abs(line.by)}</b>` +
+        `<span>${escape(line.name)}<small>${escape([line.why, line.camp ? '' : '이 시나리오만'].filter(Boolean).join(' · '))}</small></span>` +
+        `<time>${escape([whenWords(line.at), line.round ? '라운드 ' + line.round : ''].filter(Boolean).join(' · '))}</time></li>`,
+    );
+    return rows.length ? `<ul class="bagbook">${rows.join('')}</ul>` : '';
   }
 
   function bagHtml() {
@@ -304,17 +451,15 @@ MKH.campaign = (function () {
     } else if (data.run === 'import') {
       MKH.dom.byId('runFile').click();
       return false;
-    } else if (run && data.run === 'sheetChange') {
-      run.sheet = '';
-    } else if (run && data.ls) {
-      writeSheet(run, event.target.closest('button'));
     } else if (run && data.party) {
       run.party = run.party.includes(data.party) ? run.party.filter((id) => id !== data.party) : run.party.concat(data.party);
     } else if (run && data.partyload) {
       run.party = ((MKH.store.get('parties', data.partyload) || {}).members || []).slice();
     } else if (run && data.bagx) {
-      run.bagExtra = Object.assign({}, run.bagExtra);
-      run.bagExtra[data.bagx] = (run.bagExtra[data.bagx] || 0) + Number(data.by);
+      const camp = campaignHere(run);
+      const mine = Object.assign({}, (run.bagExtraOf || {})[camp]);
+      mine[data.bagx] = (mine[data.bagx] || 0) + Number(data.by);
+      run.bagExtraOf = Object.assign({}, run.bagExtraOf, { [camp]: mine });
     } else if (run && data.bag) {
       run.bag[data.bag] = Math.max(0, (run.bag[data.bag] || 0) + Number(data.by));
     } else if (run && data.step === 'log.xp') {
@@ -336,8 +481,6 @@ MKH.campaign = (function () {
     }
     if (target.id === 'runName') {
       run.name = target.value;
-    } else if (target.dataset.ls) {
-      writeSheet(run, target);
     } else if (target.dataset.log) {
       const entry = entryOf(run, code);
       entry[target.dataset.log] = target.type === 'checkbox' ? target.checked : target.value;
@@ -355,11 +498,6 @@ MKH.campaign = (function () {
     if (event.target.id === 'runPick') {
       currentId = event.target.value;
       done();
-    } else if (event.target.id === 'runSheet' && current()) {
-      const run = current();
-      run.sheet = event.target.value;
-      MKH.store.put('campaigns', run);
-      done();
     } else if (event.target.id === 'runFile' && event.target.files[0]) {
       importFile(event.target.files[0], done);
     }
@@ -370,5 +508,37 @@ MKH.campaign = (function () {
     return { killed: '사망 — 새 조사자로', insane: '광기 — 새 조사자로' }[row.fate] || '';
   }
 
-  return { fateWord, TOKENS, barHtml, logHtml, sheetHtml, bagHtml, bagChanges, isDone, settleKey, onClick, onInput, onChange };
+  return {
+    current,
+    fateWord,
+    TOKENS,
+    barHtml,
+    logHtml,
+    sheetHtml,
+    bagHtml,
+    bagSteps,
+    bagChanges,
+    bagBook,
+    rowBook,
+    bookHtml,
+    whenWords,
+    allEntries,
+    isNewCampaign,
+    playsCampaign,
+    freshRun,
+    startOver,
+    splitCampaign,
+    changeWords,
+    campaignOf,
+    campaignHere,
+    campaignName,
+    timeline,
+    loggedLines,
+    usedLimits,
+    isDone,
+    settleKey,
+    onClick,
+    onInput,
+    onChange,
+  };
 })();

@@ -12,7 +12,18 @@ MKH.roomdialogs = (function () {
      다른 창에서 카드를 크게 보면 그 창을 기억해 두고, 크게 보기의 「← 돌아가기」 · 닫기 · Esc 가 그 창으로 돌아간다. */
   let previous = null;
   /* 시나리오 펴기 창에서 고르는 중인 값. */
-  const setupPick = { query: '', ref: '', edition: 'base', answers: {}, difficulty: 'standard', run: '', manualBag: false, sheets: null };
+  const setupPick = {
+    query: '',
+    ref: '',
+    edition: 'base',
+    answers: {},
+    difficulty: 'standard',
+    run: '',
+    how: '',
+    here: '',
+    manualBag: false,
+    sheets: null,
+  };
   /* 12-09 망령 「돌아온 시리즈로 하고 싶으면 돌아온으로 할 수 있게」: 「돌아온」 상자 자료가 있는 시나리오에서만 고르는 칸이 보인다. */
   const EDITIONS = [
     ['base', '본편'],
@@ -32,8 +43,8 @@ MKH.roomdialogs = (function () {
     answers: {},
     logged: [],
   };
-  /* 캠페인 기록지 창에서 보고 있는 것: 진행과 기록지 찾기 글. */
-  const sheetPick = { run: '', query: '' };
+  /* 캠페인 기록지 창에서 보고 있는 진행. */
+  const bookPick = { run: '' };
 
   /* 단추 하나. primary = 채운 단추, tone = 색 갈래(kill: 쓰러뜨림). */
   function button(action, label, { id = '', primary = false, by = '', tone = '' } = {}) {
@@ -360,7 +371,7 @@ MKH.roomdialogs = (function () {
       button('randomOpen', '무작위로 고르기 — 조사자 · 장소 · 적 · 손 카드') +
       button('finishOpen', '시나리오 끝내기 — 진행에 기록') +
       button('interludeList', '막간 진행 — 이야기 · 고르기 · 경험치 · 주머니를 진행에 기록') +
-      button('sheetOpen', '캠페인 기록지') +
+      button('logbookOpen', '캠페인 기록지') +
       button('seatAddOpen', '조사자 불러오기 · 다시 받기') +
       button('seatRemoveOpen', '조사자 내리기') +
       (table.order.length > 1 ? button('leadOpen', '대표 조사자 바꾸기 — 지금 ' + ((table.seats[table.order[0]] || {}).name || '없음')) : '') +
@@ -413,8 +424,8 @@ MKH.roomdialogs = (function () {
   const bareWords = (text) => String(text).replace(/[^0-9A-Za-z가-힣]/g, '');
 
   function recordedAnswer(ask) {
-    const run = setupPick.run ? MKH.store.get('campaigns', setupPick.run) : null;
-    const logged = Object.values((run && run.log) || {}).flatMap((entry) => entry.logged || []);
+    const run = setupPlan().keeps;
+    const logged = MKH.campaign.loggedLines(run, setupPick.ref);
     const has = (text) => logged.some((line) => bareWords(line) === bareWords(text));
     const tied = MKH.auto.records(setupPick.ref).find((record) => record.key === ask.key && ask.answers.includes(record.answer) && has(record.text));
     const found = LOG_ASK.exec(ask.text);
@@ -452,26 +463,87 @@ MKH.roomdialogs = (function () {
   /* 12-17 03:51 망령 「난이도에 따라 혼돈 주머니를 안 바꿔요」: 펼 주머니를 미리 보여 준다 — 그 시나리오 · 난이도의 주머니 + 진행의 캠페인 변화.
      세션 노트에서 손으로 적은 진행의 주머니가 있으면 「그대로 쓰기」 단추(켜면 난이도 · 캠페인 변화와 상관없이 그것). */
   function setupBagHtml() {
-    const run = setupPick.run ? MKH.store.get('campaigns', setupPick.run) : null;
+    const run = setupPlan().keeps;
     const manualFilled = Object.values((run && run.bag) || {}).some((count) => count > 0);
     const manual = manualFilled && setupPick.manualBag;
     const bag = rules().bagOf(run, setupPick.difficulty, setupPick.ref, setupPick.ref, manual);
-    const changes = Object.entries(MKH.campaign.bagChanges(run, setupPick.ref)).filter(([, by]) => by);
-    const from = manual
-      ? '진행에 손으로 적은 주머니 그대로'
-      : '난이도 주머니' +
-        (changes.length ? ' + 캠페인 변화 ' + changes.map(([token, by]) => token + ' ' + (by > 0 ? '+' : '') + by).join(' · ') : '');
+    const changes = MKH.campaign.changeWords(MKH.campaign.bagChanges(run, setupPick.ref));
+    const from = manual ? '진행에 손으로 적은 주머니 그대로' : '난이도 주머니' + (changes ? ' + 이 캠페인에서 쌓인 ' + changes : '');
     const toggle = manualFilled
       ? `<button class="pick${manual ? ' on' : ''}" data-do="setupManualBag" title="세션 노트 「시나리오 · 진행」에서 손으로 적은 주머니">진행에 적은 주머니 그대로</button>`
       : '';
     return (
       `<div class="chips bagpreview"><small>${escape(from)} — ${bag.length}개</small>${bag.map((token) => view().tokenChip(token)).join('')}${toggle}</div>` +
+      (manual ? '' : MKH.campaign.bookHtml(MKH.campaign.bagBook(run, setupPick.ref))) +
       '<p class="hint">시나리오 준비에서 「캠페인이 끝날 때까지」 넣는 토큰은 펼 때 더해요.</p>'
     );
   }
 
+  /* ── 어느 진행에 적을지(12-23 01:42 망령 「새 캠페인을 열었으면 진행을 새로 만들거나 덮어씌워야지」) ── */
+  const NEW_RUN = 'new';
+  const NO_RUN = 'none';
+  const HOW_WORDS = { new: '새 진행 만들기', over: '이 진행을 비우고 새로 시작', on: '그대로 이어 적기' };
+
+  /* 고르지 않았을 때: 그 캠페인을 하던 진행(이 탁자의 것 먼저, 다음은 가장 최근에 적은 것) → 아직 아무것도 안 적은 진행 → 새 진행.
+     제 캠페인이 없는 시나리오(외전 · 오리지널)는 이 탁자의 진행 → 하나뿐인 진행 → 진행 없이. */
+  function suggestedRun() {
+    const { campaignOf, playsCampaign, timeline } = MKH.campaign;
+    const last = (run) => Math.max(0, ...timeline(run).map((row) => row.entry.at || 0));
+    const here = (run) => (run.id === setupPick.here ? 1 : 0);
+    const runs = MKH.store.list('campaigns').sort((left, right) => here(right) - here(left) || last(right) - last(left));
+    if (!campaignOf(setupPick.ref)) {
+      const own = runs.find((run) => here(run)) || (runs.length === 1 ? runs[0] : null);
+      return own ? own.id : NO_RUN;
+    }
+    const known = runs.find((run) => playsCampaign(run, setupPick.ref)) || runs.find((run) => !timeline(run).length);
+    return known ? known.id : NEW_RUN;
+  }
+
+  /* 펴기 창에서 고른 진행으로 할 일 { picked(고른 딱지), how(none · new · over · on), run(그 문서), asks(고를 것들), keeps(기록 · 토큰을 이어받는 문서 — 새로 시작하면 null) }.
+     하던 캠페인을 이어 가면 묻지 않고 이어 적고, 그 진행에 없던 캠페인이면 새 진행이 기본이다. how 는 「진행 id|고른 것」으로 적어 진행을 바꾸면 저절로 풀린다. */
+  function setupPlan() {
+    const picked = setupPick.run || suggestedRun();
+    const run = MKH.store.get('campaigns', picked);
+    if (!run) {
+      return { picked, how: picked === NEW_RUN ? NEW_RUN : NO_RUN, run: null, asks: [], keeps: null };
+    }
+    const fresh = MKH.campaign.isNewCampaign(run, setupPick.ref);
+    const asks = !MKH.campaign.timeline(run).length ? [] : fresh ? ['new', 'over', 'on'] : ['on', 'over'];
+    const chosen = asks.find((how) => setupPick.how === run.id + '|' + how) || asks[0] || 'on';
+    return { picked, how: chosen, run, asks, keeps: chosen === 'on' ? run : null, fresh };
+  }
+
+  function setupRunHtml() {
+    const { picked, how, run, asks, fresh } = setupPlan();
+    const runs = MKH.store.list('campaigns').map((item) => [item.id, item.name]);
+    const chips = MKH.ui.chips(
+      'setup-run',
+      runs.concat([
+        [NEW_RUN, '+ 새 진행 만들기'],
+        [NO_RUN, '진행 없이 (한 판)'],
+      ]),
+      picked,
+    );
+    const camps = run ? Array.from(new Set(MKH.campaign.timeline(run).map((row) => row.camp))).map(MKH.campaign.campaignName) : [];
+    const words = {
+      new: MKH.text.josa(`앉힐 조사자로 새 진행 「${MKH.campaign.freshRun(setupPick.ref, []).name}」을(를) 만들어요. 있던 진행은 그대로예요.`),
+      over: run ? MKH.text.josa(`진행 「${run.name}」을(를) 비우고 처음부터 적어요. 있던 기록은 기록지 맨 아래에 접어 둬요.`) : '',
+      on: fresh ? '한 진행에 두 캠페인을 이어 적어요. 토큰과 기록은 캠페인마다 따로 세요.' : '',
+    };
+    const ask = asks.length
+      ? (fresh
+          ? `<p class="runask">${escape(MKH.text.josa(`진행 「${run.name}」은(는) ${camps.join(' · ')}의 기록이에요. 새 캠페인을 어디에 적을까요?`))}</p>`
+          : '') +
+        MKH.ui.chips(
+          'setup-how',
+          asks.map((key) => [run.id + '|' + key, HOW_WORDS[key]]),
+          run.id + '|' + how,
+        )
+      : '';
+    return `<small>캠페인 진행 (기록 · 혼돈 주머니)</small>${chips}${ask}${words[how] && setupPick.ref ? `<p class="hint">${escape(words[how])}</p>` : ''}`;
+  }
+
   function setupHtml() {
-    const runs = [['', '진행 없이 (한 판)']].concat(MKH.store.list('campaigns').map((run) => [run.id, run.name]));
     const body =
       `<input id="setupQuery" placeholder="시나리오 이름으로 찾기" value="${escape(setupPick.query)}" aria-label="시나리오 찾기">` +
       `<div class="scenlist">${scenarioListHtml()}</div>` +
@@ -479,8 +551,7 @@ MKH.roomdialogs = (function () {
       questionsHtml() +
       '<small>난이도</small>' +
       MKH.ui.chips('setup-difficulty', rules().DIFFICULTIES, setupPick.difficulty) +
-      '<small>캠페인 진행 (혼돈 주머니)</small>' +
-      MKH.ui.chips('setup-run', runs, setupPick.run) +
+      setupRunHtml() +
       setupBagHtml() +
       `<small>앉힐 조사자</small><div class="chips">${sheetPicksHtml()}</div>` +
       `<div class="bar"><span class="sp"></span><button data-do="setupGo"${setupPick.ref ? '' : ' disabled'}>탁자 펴기</button></div>`;
@@ -784,49 +855,26 @@ MKH.roomdialogs = (function () {
     );
   }
 
-  /* ── 캠페인 기록지: 진행마다 기록지 하나를 골라 두고(run.sheet), 그림 위의 칸에 적는다(js/logsheet.js) ── */
-  function sheetChoicesHtml() {
-    const wanted = sheetPick.query.toLowerCase();
-    const found = MKH.logsheet.choices().filter((log) => (MKH.logsheet.label(log) + ' ' + log.name).toLowerCase().includes(wanted));
-    return found
-      .map((log) => `<button class="pick" data-do="sheetPickLog" data-id="${escape(log.id)}">${escape(MKH.logsheet.label(log))}</button>`)
-      .join('');
-  }
-
-  function sheetHtmlOf(run) {
-    const log = MKH.logsheet.get(run.sheet);
-    if (!log) {
-      return (
-        '<p class="hint">이 진행에 쓸 기록지를 골라 주세요. 공식 캠페인이 앞에 있어요.</p>' +
-        `<input id="sheetQuery" placeholder="캠페인 이름으로 찾기 (예: 던위치)" value="${escape(sheetPick.query)}" aria-label="기록지 찾기">` +
-        `<div class="chips sheetlist">${sheetChoicesHtml()}</div>`
-      );
-    }
-    const values = (run.sheets || {})[log.id] || {};
-    return (
-      `<div class="bar"><b>${escape(MKH.logsheet.label(log))}</b><span class="sp"></span><button class="ghost mini" data-do="sheetChange">다른 기록지로</button></div>` +
-      MKH.logsheet.html(log, values)
-    );
-  }
-
-  function logsheetHtml() {
+  /* ── 캠페인 기록지(js/logbook.js): 처음에는 이 탁자가 이어 둔 진행을 편다 ── */
+  function logbookHtml({ table }) {
     const runs = MKH.store.list('campaigns');
     if (!runs.length) {
       return frame('캠페인 기록지', `<p class="hint">${NO_RUN_HINT}</p>`);
     }
-    sheetPick.run = runs.some((run) => run.id === sheetPick.run) ? sheetPick.run : runs[0].id;
-    const runChips = MKH.ui.chips(
-      'sheet-run',
-      runs.map((run) => [run.id, run.name]),
-      sheetPick.run,
-    );
-    return frame('캠페인 기록지', `<small>진행</small>${runChips}${sheetHtmlOf(MKH.store.get('campaigns', sheetPick.run))}`);
-  }
-
-  /* 기록지 찾기 칸에 적는 동안: 목록만 다시 그린다. */
-  function filterSheets(query) {
-    sheetPick.query = query;
-    box().querySelector('.sheetlist').innerHTML = sheetChoicesHtml();
+    const known = (id) => runs.some((run) => run.id === id);
+    const here = (table && table.run) || '';
+    bookPick.run = known(bookPick.run) ? bookPick.run : known(here) ? here : runs[0].id;
+    const runChips =
+      runs.length > 1
+        ? MKH.ui.chips(
+            'book-run',
+            runs.map((run) => [run.id, run.name]),
+            bookPick.run,
+          )
+        : '';
+    const live = here === bookPick.run ? table : null;
+    const book = MKH.logbook.html(MKH.store.get('campaigns', bookPick.run), { scen: live ? live.scen : '', live, chip: view().tokenChip });
+    return frame('캠페인 기록지', runChips + book);
   }
 
   /* 12-09 22:07 망령 「응 그럼 좋겠네」: 조사자 현황판 · 매트 머리에서 그 자리 시트의 한 장 보기(세션 노트 시트 탭과 같은 js/sheetview.js). */
@@ -885,7 +933,7 @@ MKH.roomdialogs = (function () {
   const KINDS = {
     guide: guideHtml,
     onepage: onePageHtml,
-    logsheet: logsheetHtml,
+    logbook: logbookHtml,
     zoom: zoomHtml,
     sheet: sheetHtml,
     pile: pileHtml,
@@ -915,7 +963,7 @@ MKH.roomdialogs = (function () {
       previous = current;
     }
     current = { kind, args };
-    box().classList.toggle('wide', kind === 'logsheet' || Boolean(args.sideways));
+    box().classList.toggle('wide', kind === 'logbook' || Boolean(args.sideways));
     box().classList.toggle('paper', kind === 'onepage');
     draw();
     if (!box().open) {
@@ -986,10 +1034,10 @@ MKH.roomdialogs = (function () {
     isOpen,
     openKind,
     filterScenarios,
-    filterSheets,
     setupPick,
     finishPick,
-    sheetPick,
+    setupPlan,
+    bookPick,
     answeredLines,
     interludeBoardHtml,
     setupAnswers,

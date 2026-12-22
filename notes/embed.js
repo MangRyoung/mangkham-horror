@@ -24,7 +24,7 @@ MKH.notes = (function () {
     'js/richtext.js',
     'js/cardart.js',
     'js/cardedit.js',
-    'js/logsheet.js',
+    'js/logbook.js',
     'js/campaign.js',
     'js/results.js',
     'js/deckimport.js',
@@ -113,7 +113,7 @@ MKH.notes = (function () {
   async function boot() {
     await Promise.all(SCRIPTS.map(loadScript));
     MKH.dom.mount(shadow);
-    await Promise.all([MKH.data.loadBase(), MKH.store.load(), MKH.auto.load(), MKH.logsheet.load()]);
+    await Promise.all([MKH.data.loadBase(), MKH.store.load(), MKH.auto.load(), MKH.logbook.load()]);
     Object.values(VIEWS).forEach(([, moduleName]) => MKH[moduleName].init());
     document.addEventListener('visibilitychange', () => document.hidden && MKH.store.flush());
     shadow.getElementById('mkhLoading').remove();

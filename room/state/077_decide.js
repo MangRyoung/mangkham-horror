@@ -70,6 +70,9 @@
     pick: (table, seat, item, effect) =>
       pickChoices(table, seat, effect).length > 0 && (!effect.swarm || Boolean(swarmHostFor(table, seat, item, effect.swarm))),
     handPurge: (table, seat) => seat.hand.length > 0,
+    /* 12-23 니콜라 테슬라 「고른 것은 게임에 한 번씩」: 이미 쓴 선택지는 흐리게. */
+    forcedCond: (table, seat, item, effect) =>
+      effect.cond.kind !== 'onceIn' || onceIn(table, seat, Object.assign({}, effect.cond, { peek: true }), item) || !effect.cond.tag,
     deckPurge: (table, seat) => seat.deck.length > 0,
     aroundClueDrop: (table, seat, item, effect) => ((table.places.find((place) => place.code === effect.code) || {}).around || 0) > 0,
   };

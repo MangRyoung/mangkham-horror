@@ -339,9 +339,9 @@ MKH.auto = (function () {
     /* 12-17 09:44 망령 「다른 조사자를 고르거나 효과를 바꾸는 카드 … 검토해보자」: 뒤의 일을 받을 조사자를 바꾸는 일(「나에게」로 돌아옴) —
        「조사자 고르기」는 누르거나 낼 때 탁자가 조사자를 묻는다(같은 장소 · 이어진 곳까지 · 아무나, 「다른」이면 나 빼고). */
     [
-      /^조사자 고르기( 다른)?(?: (이어진 곳까지|아무나))?$/,
+      /^조사자 고르기( 다른)?(?: (이어진 곳까지|아무나))?( 라운드 한 번씩)?$/,
       'pickSeat',
-      (found) => ({ target: 'seat', other: Boolean(found[1]), reach: found[2] || '같은 장소' }),
+      (found) => ({ target: 'seat', other: Boolean(found[1]), reach: found[2] || '같은 장소', once: Boolean(found[3]) }),
       ['뒤의 일을 받을 조사자 고르기(같은 장소)', '조사자 고르기 다른'],
     ],
     [/^판정하는 조사자$/, 'testSeat', () => ({}), ['뒤의 일은 지금 판정하는 조사자에게', '판정하는 조사자']],
@@ -1610,13 +1610,14 @@ MKH.auto = (function () {
       ['올린 이 카드를 버리는 대신', '이 올린 카드 판정 뒤 손으로'],
     ],
     [
-      /^자산 고르기( 같은 장소)?(?: 특성 (\S+))?(?: 종류 (\S+))?: (.+)$/,
+      /^자산 고르기( 같은 장소)?(?: 특성 (\S+))?(?: 종류 (\S+))?( 라운드 한 번씩)?: (.+)$/,
       'withAsset',
       (found) => ({
         here: Boolean(found[1]),
         traits: found[2] ? found[2].split('|') : [],
         uses: found[3] ? found[3].split('|') : [],
-        effects: parseLinked(found[4]),
+        once: Boolean(found[4]),
+        effects: parseLinked(found[5]),
       }),
       ['내(같은 장소 조사자의) 자산을 하나 골라 「고른 자산 …」 일들을', '자산 고르기 같은 장소 특성 Spell|Relic: 고른 자산 토큰 +3'],
     ],
@@ -1624,6 +1625,12 @@ MKH.auto = (function () {
     [/^고른 자산 (버리기|손으로|준비|소진)$/, 'assetDo', (found) => ({ what: found[1] }), ['고른 자산을 버리기 · 준비 · 소진', '고른 자산 버리기']],
     [/^라운드 끝에 일: (.+)$/, 'atRoundEnd', (found) => ({ text: found[1] }), ['이번 라운드가 끝날 때 하는 일', '라운드 끝에 일: 카드 뽑기 1']],
     [/^다음 차례 행동 ([+-]\d+)$/, 'actionBonus', (found) => ({ count: Number(found[1]) }), ['다음 차례에 행동 더', '다음 차례 행동 +1']],
+    [
+      /^고른 자산 비용만큼 자원 라운드에 (\d+)까지$/,
+      'assetWorth',
+      (found) => ({ most: Number(found[1]) }),
+      ['고른 자산의 인쇄된 비용만큼 자원(라운드에 받을 수 있는 합)', '고른 자산 비용만큼 자원 라운드에 5까지'],
+    ],
     [/^고른 자산 파멸 ([+-]\d+)$/, 'assetDoom', (found) => ({ by: Number(found[1]) }), ['고른 자산에 파멸', '고른 자산 파멸 +1']],
     [
       /^적마다 (여기|1칸): (.+)$/,
@@ -2526,9 +2533,19 @@ MKH.auto = (function () {
     [/^위협에 (\S+)$/, (found) => ({ kind: 'threatHas', want: true, codes: found[1].split('|') })],
     [/^내 덱에 (\S+)$/, (found) => ({ kind: 'deckHas', want: true, codes: found[1].split('|') })],
     [
-      /^(조사자마다 )?(장소마다 )?(라운드|차례|단계|게임|판정) 1회$/,
-      (found) => ({ kind: 'onceIn', want: true, span: found[3], perSeat: Boolean(found[1]), perPlace: Boolean(found[2]) }),
+      /^(조사자마다 |모두 )?(장소마다 )?(라운드|차례|단계|게임|판정|캠페인|장|깊이) 1회(?: 「(.+)」)?( 남음)?$/,
+      (found) => ({
+        kind: 'onceIn',
+        want: true,
+        span: found[3],
+        perSeat: found[1] === '조사자마다 ',
+        group: found[1] === '모두 ',
+        perPlace: Boolean(found[2]),
+        tag: found[4] || '',
+        peek: Boolean(found[5]),
+      }),
     ],
+    [/^올린 조사자마다 라운드 1회$/, () => ({ kind: 'onceCommitter', want: true })],
     [/^이번 차례 (.+?) (안 함|함)$/, (found) => ({ kind: 'didTurn', want: found[2] === '함', what: found[1].split('|') })],
     [/^방금 (\d+) 이상$/, (found) => ({ kind: 'eventCount', want: true, count: Number(found[1]) })],
     [/^방금 카드 (자산|이벤트|능력|재앙|적|약점|약점 아님)$/, (found) => ({ kind: 'eventCard', want: true, type: found[1] })],
@@ -3278,7 +3295,7 @@ MKH.auto = (function () {
       ['시나리오 더미 맨 위 카드를 혼자 보기', '더미 실마리 맨 위 보기 승점 없으면 버리기'],
     ],
     [
-      /^더미 (\S+) (위|밑) (\d+)(인원)?장 보고 차례 정하기( 위나 밑으로)?( 마지막은 밑으로)?( 버릴 수 있음)?$/,
+      /^더미 (\S+) (위|밑) (\d+)(인원)?장 보고 차례 정하기( 위나 밑으로)?( 마지막은 밑으로)?( 버릴 수 있음| 버리기 (\d+)장까지)?$/,
       'pileOrder',
       (found) => ({
         name: found[1],
@@ -3287,7 +3304,8 @@ MKH.auto = (function () {
         per: Boolean(found[4]),
         ends: Boolean(found[5]),
         lastDown: Boolean(found[6]),
-        drop: found[7] ? Number(found[3]) * 4 : 0,
+        /* 12-23 아컴 북부 「한 장을 버려도 돼요」: 버릴 수 있는 장수를 적을 수도 있다. */
+        drop: found[8] ? Number(found[8]) : found[7] ? Number(found[3]) * 4 : 0,
       }),
       ['시나리오 더미에서 몇 장을 보고 원하는 차례로 돌려놓기', '더미 동굴 위 3장 보고 차례 정하기'],
     ],
@@ -4804,20 +4822,29 @@ MKH.auto = (function () {
   }
 
   /* ── 조각 03_syntax.js — 구문 표 SYNTAX ── */
-  /* 단추 이름 끝의 한도 「(모두 라운드 1회)」 · 「(신속 · 라운드 1회)」. 12-23 01:13 전수조사: 다른 말과 한 괄호에 적힌 한도는 이름으로만 읽혀 세지 않았다 — 둘 다 센다. */
-  const BUTTON_LIMIT = /( \(| · )(모두 |장소마다 )?(라운드|게임|차례|단계|판정) (\d)회\)$/;
+  /* 단추 이름 끝의 한도 「(모두 라운드 1회)」 · 「(신속 · 라운드 1회)」. 12-23 01:13 전수조사: 다른 말과 한 괄호에 적힌 한도는 이름으로만 읽혀 세지 않았다 — 둘 다 센다.
+     12-23 01:28: 「(모두 게임 성공 1회)」 = 그 단추의 판정에 성공한 횟수를 센다(실패하면 다시 해도 된다), 「캠페인」은 진행 기록에 남아 다음 시나리오까지. */
+  const BUTTON_LIMIT = /( \(| · )(모두 |장소마다 )?(라운드|게임|차례|단계|판정|캠페인) (성공 )?(\d)회\)$/;
+  /* 12-23 01:28 「(깊이마다 모두 1회)」 · 「(장마다 모두 1회)」(밝게 빛나는 협곡 · 거울상 소굴) — 깊이 단계 · 주요목적 장이 바뀌면 다시. */
+  const STAGE_LIMIT = /( \(| · )(깊이|장)마다 모두 (\d)회\)$/;
+  const labelBefore = (name, found) => (found[1] === ' (' ? name.slice(0, found.index) : name);
 
   function buttonLimit(name) {
+    const stage = STAGE_LIMIT.exec(name);
+    if (stage) {
+      return { label: labelBefore(name, stage), group: true, perPlace: false, span: stage[2], times: Number(stage[3]), onWin: false };
+    }
     const found = BUTTON_LIMIT.exec(name);
     if (!found) {
-      return { label: name, group: false, perPlace: false, span: '', times: 0 };
+      return { label: name, group: false, perPlace: false, span: '', times: 0, onWin: false };
     }
     return {
-      label: found[1] === ' (' ? name.slice(0, found.index) : name,
-      group: Boolean(found[2]),
+      label: labelBefore(name, found),
+      group: Boolean(found[2]) || found[3] === '캠페인',
       perPlace: found[2] === '장소마다 ',
       span: found[3],
-      times: Number(found[4]),
+      times: Number(found[5]),
+      onWin: Boolean(found[4]),
     };
   }
 

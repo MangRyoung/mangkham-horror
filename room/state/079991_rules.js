@@ -57,21 +57,21 @@
     return found ? found.source.code : heldPlayBan(table, seat, code);
   }
 
-  function playBarred(table, seat, code) {
+  /* 못 내는 까닭 한 줄(카드 창의 붉은 줄과 기록 줄이 같이 쓴다) — 막는 카드 또는 카드에 적힌 장수 한도(0754_limits playLimit). */
+  function playWhy(table, seat, code) {
     const by = playBan(table, seat, code);
-    if (by) {
+    return by ? '「' + nameOf(by) + '」 때문에 지금은 낼 수 없어요' : playLimit(table, seat, code);
+  }
+
+  function playBarred(table, seat, code) {
+    const why = playWhy(table, seat, code);
+    if (why) {
       log(
         table,
-        '알림 — ' +
-          seat.name +
-          ': 「' +
-          nameOf(by) +
-          '」 때문에 「' +
-          nameOf(code) +
-          '」을(를) 낼 수 없어요. 카드 효과로 낼 때는 자동 처리를 잠깐 꺼 주세요.',
+        '알림 — ' + seat.name + ': 「' + nameOf(code) + '」을(를) 낼 수 없어요 — ' + why + '. 카드 효과로 낼 때는 자동 처리를 잠깐 꺼 주세요.',
       );
     }
-    return Boolean(by);
+    return Boolean(why);
   }
 
   /* 늘 오르내리는 비용의 합(+ = 비싸짐). */

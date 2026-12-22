@@ -479,7 +479,7 @@ MKH.tableview = (function () {
   /* [동작, 이름, 띠가 좁을 때의 짧은 이름] — 12-21 「줄 안밀리게」: 띠 폭이 모자라면 짧은 이름으로(css 의 .lfull · .lshort, 긴 이름은 title 로). */
   const REFERENCE_BUTTONS = [
     ['guideOpen', '캠페인 안내', '안내'],
-    ['sheetOpen', '캠페인 기록지', '기록지'],
+    ['logbookOpen', '캠페인 기록지', '기록지'],
     ['seatAddOpen', '조사자 · 그림', '조사자'],
     ['finishOpen', '시나리오 끝내기', '끝내기'],
     ['logOpen', '탁자 기록', '기록'],

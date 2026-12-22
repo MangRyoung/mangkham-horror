@@ -95,7 +95,10 @@ def effect_lines(step, effect, words):
         if effect.get('section') in APP_SECTIONS:
             return [], False
         logged = korean(effect.get('text'), words)
-        return ([{'kind': 'log', 'text': logged}], False) if logged else ([], bool(effect.get('text')))
+        # 12-23 01:42 기록지 화면(js/logbook.js): 「캠페인 기록」 말고 제 칸이 따로 있는 줄은 그 칸의 이름표(sec)를 단다.
+        section = effect.get('section') or 'campaign_notes'
+        placed = {} if section == 'campaign_notes' else {'sec': section}
+        return ([dict({'kind': 'log', 'text': logged}, **placed)], False) if logged else ([], bool(effect.get('text')))
     if kind == 'earn_xp' and effect.get('bonus'):
         return ([{'kind': 'xp', 'who': who, 'by': effect['bonus']}], False) if who else ([{'kind': 'text', 'text': text}] if text else [], not text)
     if kind == 'trauma' and any(effect.get(key) for key in TRAUMA_KEYS) and who and not effect.get('killed') and not effect.get('insane'):
@@ -939,6 +942,80 @@ def section_titles(source, folder, words):
     return {item['id']: korean(item.get('title'), words) or GUIDE_WORDS.get(item.get('title'), item.get('title', '')) for item in campaign.get('campaign_log') or [] if item.get('id')}
 
 
+# 12-23 01:42 망령 「기록지는 PDF이미지가 아니라 해당 느낌의 UI 로 바꿔서 실질적으로 이용하기 편리하도록 싹 개선해」: 캠페인마다 다른 기록지의 칸(campaign_log)을
+# data/logbook.json = { 캠페인 열쇠(js/campaign.js campaignOf): [{ id, title, type, items? }] } 로. 화면은 js/logbook.js 의 표 SECTIONS.
+LOGBOOK_FOLDERS = {
+    'notz': '01', 'dwl': '02', 'ptc': '03', 'tfa': '04', 'tcu': '05', 'tdea': '06a', 'tdeb': '06b', 'tic': '07', 'eoe': '08', 'tskc': '09', 'fhv': '10', 'tdc': '11',
+    'boa': '12', 'cob': '13',
+}
+LOGBOOK_TYPES = {
+    None: 'list', 'count': 'count', 'supplies': 'seatlist', 'investigator_count': 'seatcount', 'relationship': 'rel', 'checklist': 'checks', 'scarlet_keys': 'keys',
+    'partner': 'people', 'glyphs': 'list',
+}
+LOGBOOK_WORDS = {
+    'Cultists Who Got Away': '도망친 추종자', 'Cultists We Interrogated': '심문한 추종자', 'Sacrificed to Yog-Sothoth': '요그 소토스에게 바쳐진 제물',
+    'Memories Recovered': '되찾은 기억', 'Evidence of Kadath': '카다스의 증거', 'Steps of the Bridge': '다리의 진척도', 'Time Passed': '경과한 시간', 'Keys': '열쇠',
+    'Possible Suspects': '용의자', 'Possible Hideouts': '은신처 후보', 'The Wellspring of Fortune': '행운의 원천', 'Day / Time': '날짜 · 시간',
+}
+# 고를 것이 정해져 있는데 앱 자료에는 목록이 없는 칸 → 카드 번호(이름은 우리 카드 자료에서) · 이름.
+LOGBOOK_CARDS = {'possible_suspects': ['07076', '07077', '07078', '07079', '07080', '07081'], 'possible_hideouts': ['07070', '07071', '07072', '07073', '07074', '07075']}
+LOGBOOK_NAMES = {
+    'supplies': ['Provisions', 'Medicine', 'Gasoline', 'Blanket', 'Canteen', 'Compass', 'Binoculars', 'Chalk', 'Pocketknife', 'Pickaxe', 'Rope', 'Torches', 'Map', 'Pendant'],
+}
+
+
+def logbook_items(section, say, card_names):
+    if section['id'] in LOGBOOK_CARDS:
+        return [{'id': code, 'name': card_names[code]} for code in LOGBOOK_CARDS[section['id']]]
+    if section['id'] in LOGBOOK_NAMES:
+        return [{'id': name.lower(), 'name': say(name)} for name in LOGBOOK_NAMES[section['id']]]
+    listed = section.get('checklist') or section.get('scarlet_keys') or section.get('partners') or []
+    made = []
+    for item in listed:
+        row = {'id': item.get('id') or item.get('code'), 'name': say(item.get('name'))}
+        row.update({key: item[key] for key in ('health', 'sanity') if item.get(key)})
+        made.append(row)
+    return made
+
+
+def write_logbook(source, card_names):
+    made, missing = {}, set()
+    for folder, key in LOGBOOK_FOLDERS.items():
+        path = os.path.join('campaigns', folder)
+        words = {}
+        for shared in sorted(glob.glob(os.path.join(source, 'i18n', 'ko', path, '*.po'))):
+            words.update(load_po(shared))
+
+        def say(text):
+            found = LOGBOOK_WORDS.get(text) or korean(text, words)
+            if not found:
+                missing.add(text)
+            return found or text
+
+        rows, header = [], ''
+        for section in load(os.path.join(source, path, 'campaign.json')).get('campaign_log') or []:
+            if section.get('hidden') or section['id'] in ('campaign_notes', 'current_day'):
+                continue
+            if section.get('type') == 'header':
+                header = say(section['title'])
+                continue
+            row = {'id': section['id'], 'title': say(section['title']), 'type': LOGBOOK_TYPES[section.get('type')]}
+            items = logbook_items(section, say, card_names)
+            if items:
+                row['items'] = items
+            if section['id'] in LOGBOOK_CARDS:
+                row['type'] = 'checks'
+            if header and row['type'] != 'people' and folder == 'eoe':
+                row['title'] = header + ' — ' + row['title']
+            rows.append(row)
+        if folder == 'fhv':
+            rows.append({'id': 'current_day', 'title': say('Day / Time'), 'type': 'text'})
+        made[key] = rows
+    with open(os.path.join(ROOT, 'data', 'logbook.json'), 'w', encoding='utf-8') as handle:
+        json.dump(made, handle, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    print('기록지 칸', sum(len(rows) for rows in made.values()), '· 한국어가 없는 이름', sorted(missing))
+
+
 def write_guides(guides):
     """묶음(캠페인 폴더)마다 한 파일 + 어느 참조 카드가 어느 파일에 있는지(index.json)."""
     folder = os.path.join(ROOT, 'data', 'guide')
@@ -1009,6 +1086,7 @@ def main():
                 out[reference] = made
     write_interludes(source, ids_to_refs, names, set_names, campaign_entries, guides)
     write_guides(guides)
+    write_logbook(source, {card['code']: card.get('name') for card in cards})
     target = os.path.join(ROOT, 'data', 'resolutions.json')
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(out, handle, ensure_ascii=False, separators=(',', ':'), sort_keys=True)

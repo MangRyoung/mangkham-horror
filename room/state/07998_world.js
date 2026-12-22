@@ -1574,6 +1574,9 @@
   /* 「라운드 1회」: 그 카드의 표시를 적어 두고, 이미 있으면 안 맞는다. 라운드 · 단계 · 차례가 바뀌면 표시가 달라져 저절로 풀린다. */
   const ONCE_STAMPS = {
     게임: () => 'g',
+    캠페인: () => 'c',
+    장: (table) => 'k' + (table.act.codes[table.act.at] || ''),
+    깊이: (table) => 'd' + (((table.counters || []).find((counter) => counter.name === '깊이') || {}).value || 0),
     라운드: (table) => 'r' + table.round,
     단계: (table) => 'r' + table.round + 'p' + table.phase,
     차례: (table) => 'r' + table.round + 't' + (table.active || ''),
@@ -1591,14 +1594,18 @@
   function onceKey(table, seat, cond, item) {
     const event = table.event || {};
     const spot = event.what === '떠남' ? event.from : seat && seat.at;
-    return [item.code, item.uid || item.place || item.host || '']
+    return [item.code, cond.group ? '모두' : item.uid || item.place || item.host || '']
       .concat(cond.perSeat && seat ? seat.id : [])
       .concat(cond.perPlace && spot ? spot : [])
+      .concat(cond.tag || [])
       .join('/');
   }
 
   function onceIn(table, seat, cond, item) {
     const key = onceKey(table, seat, cond, item);
+    if (cond.span === '캠페인') {
+      return onceInCampaign(table, key, cond.peek);
+    }
     if (cond.span === '판정') {
       return onceInTest(table.test, key);
     }
@@ -1607,7 +1614,19 @@
     if (used[key] === stamp) {
       return false;
     }
-    table.onceUsed = Object.assign({}, used, { [key]: stamp });
+    if (!cond.peek) {
+      table.onceUsed = Object.assign({}, used, { [key]: stamp });
+    }
+    return true;
+  }
+
+  function onceInCampaign(table, key, peek) {
+    if ((table.campaignUsed || []).includes(key)) {
+      return false;
+    }
+    if (!peek) {
+      table.campaignUsed = (table.campaignUsed || []).concat(key);
+    }
     return true;
   }
 
@@ -1657,6 +1676,13 @@
 
   Object.assign(IF_CHECKS, {
     onceIn,
+    onceCommitter: (table, seat, cond, item) => {
+      const key = seat && freshCommitter(table, seat, item);
+      if (key) {
+        eachUsed(table, key);
+      }
+      return Boolean(key);
+    },
     parleyTest: (table) => Boolean(nowTest(table).parley),
     didTurn: (table, seat, cond) => Boolean(seat) && cond.what.some((what) => (seat.did || []).includes(what)),
     eventCount: (table, seat, cond) => (eventOf(table).count || 0) >= cond.count,

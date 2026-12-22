@@ -1540,73 +1540,358 @@ input.title {
   color: var(--ink);
 }
 
-/* ── 캠페인 기록지(js/logsheet.js): 기록지 그림 위에 칸을 얹는다. 크기는 그림 폭에 맞춰(cqw) 같이 줄고 는다. ── */
-/* 좁은 화면에서는 기록지를 줄이지 않고(칸이 너무 작아진다) 옆으로 밀어 본다. */
-.logscroll {
-  overflow: auto;
-}
-.logsheet {
-  position: relative;
+/* ── 캠페인 기록지(js/logbook.js): 인쇄된 기록지처럼 누런 종이 · 겹 테두리 · 손글씨 줄. 넓으면 두 단, 좁으면 한 단. ── */
+.logbook {
+  --paper: light-dark(#f3e9d2, #d8c7a2);
+  --paper-2: light-dark(#fbf5e6, #e6d8b8);
+  --pen: light-dark(#33261a, #2b1f12);
+  --pen-sub: light-dark(#7a664b, #655033);
+  --rule: light-dark(#c4ab7f, #a78c5d);
+  --red: #8e2a1d;
+  --green: #2f6034;
   container-type: inline-size;
-  min-width: 760px;
+  padding: 14px;
+  border: 3px double var(--rule);
+  border-radius: 6px;
+  background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(96, 62, 20, 0.22)), var(--paper);
+  color: var(--pen);
+  font-size: 14px;
+  line-height: 1.5;
 }
-.logsheet img {
+.logbook .lbhead {
+  text-align: center;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.logbook h3,
+.logbook h4,
+.logbook h5 {
   display: block;
-  width: 100%;
-  border-radius: 8px;
+  margin: 0;
+  color: var(--pen);
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', serif;
+  font-weight: 700;
 }
-.logsheet > button,
-.logsheet > span,
-.logsheet > textarea {
-  position: absolute;
-  transform: translate(-50%, -50%);
+.logbook h3 {
+  font-size: 23px;
+  letter-spacing: 0.04em;
 }
-.logsheet .lscheck {
-  width: 2.6cqw;
-  height: 2.6cqw;
+.logbook h4 {
+  font-size: 15px;
+  margin-bottom: 7px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--rule);
+}
+.logbook h5 {
+  font-size: 12.5px;
+  margin: 8px 0 4px;
+  color: var(--pen-sub);
+}
+.logbook p {
+  margin: 0;
+}
+/* 탁자 창 안에서는 room.css 의 small · 단추 규칙이 뒤에 와서 이름을 한 번 더 적어 이긴다. */
+.logbook.logbook small,
+.logbook.logbook .hint,
+.logbook time,
+.logbook .lbhead p {
+  color: var(--pen-sub);
+  font-size: 12px;
+}
+.lbcols {
+  display: grid;
+  gap: 12px;
+}
+.lbcols > div {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+/* 제 칸이 많은 캠페인: 폭이 되는 만큼 여러 단. */
+.lbmany {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+@container (min-width: 760px) {
+  .lbcols {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.lbbox {
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--paper-2);
+}
+.lbscene {
+  padding: 8px 0 9px;
+  border-bottom: 1px dashed var(--rule);
+}
+.lbscene:first-of-type {
+  padding-top: 0;
+}
+.lbscene header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.lbscene header b {
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', serif;
+  font-size: 15px;
+}
+.lbscene header i {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  color: var(--pen-sub);
+  font-size: 11.5px;
+  font-style: normal;
+}
+.lbscene time {
+  margin-left: auto;
+}
+.lbres {
+  padding: 0 8px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--red);
+  font-size: 12px;
+}
+.lblines {
+  list-style: none;
+  margin: 4px 0;
   padding: 0;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.35);
-  border: 1px dashed rgba(60, 40, 20, 0.6);
-  color: #8a1c1c;
-  font-size: 2cqw;
-  line-height: 1;
 }
-.lscount {
+.lblines li {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding-left: 14px;
+  position: relative;
+}
+.lblines li::before {
+  content: '•';
+  position: absolute;
+  left: 3px;
+  color: var(--red);
+}
+.lblines .out,
+.lbperson.out > .lbline,
+.lblines .out .lbline {
+  color: var(--pen-sub);
+  text-decoration: line-through;
+}
+/* 탁자(room.css)의 기본 단추 규칙 — 금색 — 이 더 세서 배경 · 색에는 !important. */
+.logbook .lbline,
+.logbook .lbdrop,
+.logbook .lbstep {
+  border: 0;
+  padding: 0;
+  background: none !important;
+  color: inherit !important;
+  font: inherit;
+  font-weight: inherit !important;
+  text-align: left;
+  cursor: pointer;
+}
+.logbook .lbline:hover {
+  text-decoration: underline dotted;
+}
+.logbook .out .lbline:hover {
+  text-decoration: line-through;
+}
+.logbook .lbdrop {
+  flex: none;
+  padding: 0 5px;
+  color: var(--pen-sub) !important;
+  font-size: 12px;
+}
+.logbook .lbdrop:hover {
+  color: var(--red) !important;
+}
+.lbbag {
+  color: var(--pen-sub);
+}
+.lbmemo {
+  white-space: pre-wrap;
+  color: var(--pen-sub);
+  font-size: 13px;
+}
+.logbook .lbsettle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 12px;
+  margin-top: 3px;
+  font-size: 13px;
+}
+.lbsettle em {
+  color: var(--red);
+  font-style: normal;
+}
+.lbadd {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.logbook input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 7px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--pen);
+  font: inherit;
+}
+.logbook input::placeholder {
+  color: var(--pen-sub);
+}
+.logbook.logbook button.ghost,
+.logbook.logbook button.pick {
+  flex: none;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--pen);
+}
+.logbook.logbook button.pick.on {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--paper-2);
+}
+.lbcount {
   display: inline-flex;
   align-items: center;
-  gap: 0.2cqw;
+  gap: 4px;
 }
-.lscount b {
-  min-width: 2.2cqw;
+.lbcount b {
+  min-width: 22px;
   text-align: center;
-  color: #2a1a0a;
-  font-size: 2cqw;
+  font-size: 16px;
 }
-.logsheet .lscount button {
-  width: 1.8cqw;
-  height: 1.8cqw;
-  padding: 0;
+.logbook .lbstep {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--rule);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.55);
-  border: 1px solid rgba(60, 40, 20, 0.5);
-  color: #2a1a0a;
-  font-size: 1.3cqw;
+  text-align: center;
   line-height: 1;
 }
-.lstext {
-  padding: 0 0.4cqw;
-  resize: none;
-  background: rgba(255, 255, 255, 0.25);
-  border: 1px dashed rgba(60, 40, 20, 0.35);
-  border-radius: 3px;
-  color: #1c1208;
-  font-size: 1.5cqw;
-  line-height: 1.25;
-  font-family: inherit;
+.lbrow,
+.lbperson,
+.lbwho {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 0;
+  border-bottom: 1px dotted var(--rule);
 }
-.lstext:focus {
-  background: rgba(255, 255, 255, 0.7);
+.lbrow:last-child,
+.lbperson:last-child,
+.lbwho:last-child {
+  border-bottom: 0;
+}
+.lbrow > span:first-child,
+.logbook .lbperson > .lbline,
+.lbwho > div {
+  flex: 1;
+  min-width: 0;
+}
+.lbpart {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.lbwho {
+  flex-wrap: wrap;
+}
+.lbwho > div {
+  padding-left: 9px;
+  border-left: 3px solid var(--fc);
+}
+.lbwho > div small {
+  display: block;
+  line-height: 1.2;
+}
+.logbook .lbwho em {
+  flex-basis: 100%;
+  color: var(--red);
+  font-style: normal;
+}
+.lbstat {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+}
+.lbstat small {
+  font-size: 11px;
+}
+.lbstat b {
+  font-size: 16px;
+}
+.lbseat + .lbseat {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dotted var(--rule);
+}
+.logbook summary {
+  cursor: pointer;
+  color: var(--pen-sub);
+  font-size: 13px;
+}
+.lbchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.lbpast {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 1px dashed var(--rule);
+  border-radius: 4px;
+}
+/* 토큰 내역(js/campaign.js bookHtml — 기록지 · 펴기 창 · 진행 화면): 토큰 | 어디서 왜 | 언제 */
+.bagbook {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0;
+  font-size: 13px;
+}
+.bagbook li {
+  word-break: keep-all;
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px dotted var(--rule, var(--line));
+}
+.bagbook .bagtok {
+  white-space: nowrap;
+}
+.bagbook .in .bagtok {
+  color: var(--green, var(--ok));
+}
+.bagbook .out .bagtok {
+  color: var(--red, var(--warn));
+}
+.bagbook small {
+  margin-left: 6px;
+}
+.bagbook time {
+  font-size: 11.5px;
 }
 
 /* ── 12-09 망령 「메이킹 시트 쪽도 기능 개선과 ui 전체 개선」: 시트 머리 · 덱 분석 · 카드 넣기 거르기 · 그림 보기 ── */
@@ -2863,72 +3148,8 @@ input.title {
 }
 
 /* 결과 기록지 (js/results.js — 세션 노트 아컴호러 캠페인의 시나리오 탭, 12-14) */
-.results .resrow {
-  background: var(--raise);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--ok);
-  border-radius: 10px;
-  padding: 8px 12px;
-  margin-bottom: 10px;
-}
-.results .resno {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--acc);
-  color: var(--card);
-  font-size: 12px;
-  font-weight: 700;
-}
-.results .resol {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 1px 10px;
-  font-size: 13px;
-}
-.results .resxp {
-  color: var(--acc);
-  font-weight: 700;
-}
-.results .resseats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-.results .resseat {
-  background: var(--card);
-  border: 1px dashed var(--line);
-  border-radius: 8px;
-  padding: 3px 10px;
-  font-size: 13px;
-}
-.results .resseat.in {
-  border: 1px solid var(--ok);
-}
-.results .resseat small {
-  color: var(--sub);
-}
-.results .resnote {
-  white-space: pre-wrap;
-  color: var(--sub);
-  font-size: 13px;
-  margin: 6px 0 0;
-}
-.results .restotal {
-  border-collapse: collapse;
-  font-size: 14px;
-}
-.results .restotal th,
-.results .restotal td {
-  border-bottom: 1px solid var(--line);
-  padding: 4px 12px;
-  text-align: center;
-}
-.results .restotal tbody th {
-  text-align: left;
+.results .logbook {
+  margin-top: 10px;
 }
 
 /* 기본 약점 셋 가운데 고르기 (js/sheet.js weaknessOfferHtml, 12-14) */

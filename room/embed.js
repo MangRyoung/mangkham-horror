@@ -28,7 +28,7 @@ MKH.room = (function () {
     'js/sheetver.js',
     'js/sheetview.js',
     'js/campaign.js',
-    'js/logsheet.js',
+    'js/logbook.js',
     'room/state.js',
     'room/scene.js',
     'room/foeart.js',

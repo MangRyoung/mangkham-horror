@@ -1,0 +1,507 @@
+/* 캠페인 기록지: 인쇄된 기록지의 느낌만 살린 화면 — 끝낸 시나리오마다 결말 · 적힌 줄 · 정산, 캠페인마다 다른 칸, 조사자, 혼돈 주머니 내역을 한 장에 모은다.
+   12-23 01:39 ~ 01:42 망령 「PDF 이미지 + 입력칸이 아니라 결말에서 기록해둔 것들 다 보여줘야」 · 「토큰 언제 들어갔는 지 내역도」 ·
+   「해당 느낌의 UI 로 바꿔서 실질적으로 이용하기 편리하도록 싹 개선해」: 전의 js/logsheet.js(TTS 기록지 그림 위의 칸)를 대신한다.
+   탁자(room/)의 「캠페인 기록지」 · 세션 노트의 결과 기록지 · 진행 화면이 같이 쓴다. 저절로 적히는 것은 진행의 log[시나리오](끝내기 창 · 막간),
+   손으로 적는 것은 run.book[캠페인][칸]. 칸의 표는 data/logbook.json(tools/build_guide.py write_logbook — 캠페인 열쇠는 js/campaign.js campaignOf). */
+MKH.logbook = (function () {
+  const { escape } = MKH.text;
+  const campaign = () => MKH.campaign;
+  const NOTES = 'campaign_notes';
+  const SIDE_SECTIONS = 2;
+  let sections = {};
+
+  async function load() {
+    sections = await MKH.data.fetchJson('logbook').catch(() => ({}));
+  }
+
+  function sectionsOf(camp) {
+    return sections[camp] || [];
+  }
+
+  /* ── 값 ── (run 이 null 이면 진행 없이 펴는 자리 — 적힌 것이 없다) */
+  function valueOf(run, camp, id) {
+    return (((run || {}).book || {})[camp] || {})[id];
+  }
+
+  /* 그 캠페인의 칸을 고칠 수 있게 꺼낸다(없으면 만든다). blank = 처음 값. */
+  function openValue(run, camp, id, blank) {
+    run.book = run.book || {};
+    run.book[camp] = run.book[camp] || {};
+    if (run.book[camp][id] === undefined) {
+      run.book[camp][id] = blank;
+    }
+    return run.book[camp][id];
+  }
+
+  function addLine(list, text) {
+    if (text && !list.some((line) => line.text === text)) {
+      list.push({ text });
+    }
+  }
+
+  /* 줄 하나를 제 칸(line.sec)에 적는다. 그런 칸이 없으면 false. */
+  function placeLine(run, camp, line) {
+    const section = sectionsOf(camp).find((item) => item.id === line.sec) || {};
+    const item = (section.items || []).find((one) => one.name === line.text);
+    if (section.type === 'checks' && item) {
+      openValue(run, camp, section.id, {})[item.id] = true;
+    } else if (section.type === 'rel') {
+      addLine(openValue(run, camp, section.id, { n: 0, lines: [] }).lines, line.text);
+    } else if (section.type === 'list') {
+      addLine(openValue(run, camp, section.id, []), line.text);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  /* 끝내기 창 · 막간의 기록지 줄 가운데 제 칸이 따로 있는 것을 그 칸에 적고, 적은 글들을 돌려준다(진행 기록의 placed — 기록 줄에서는 감춘다). */
+  function place(run, camp, lines) {
+    return lines.filter((line) => line.sec && placeLine(run, camp, line)).map((line) => line.text);
+  }
+
+  /* 손으로 적은 캠페인 기록(줄을 그어 지운 것은 뺀다) — 펴기 전 질문이 끝낸 시나리오의 줄과 같이 읽는다. */
+  function handLines(run, camp) {
+    return (valueOf(run, camp, NOTES) || []).filter((line) => !line.out).map((line) => line.text);
+  }
+
+  /* ── 고치기: 화면의 data-book* 하나 → 진행 문서 고침. data = { book(무엇을), sec, id, by, text } ── */
+  function listFor(run, camp, data) {
+    const section = sectionsOf(camp).find((item) => item.id === data.sec) || {};
+    if (section.type === 'rel') {
+      return openValue(run, camp, data.sec, { n: 0, lines: [] }).lines;
+    }
+    if (section.type === 'seatlist') {
+      const seats = openValue(run, camp, data.sec, {});
+      seats[data.id] = seats[data.id] || [];
+      return seats[data.id];
+    }
+    return openValue(run, camp, data.sec, []);
+  }
+
+  function countIn(holder, key, by) {
+    holder[key] = Math.max(0, (holder[key] || 0) + by);
+  }
+
+  const EDITS = {
+    add: (run, camp, data) => addLine(listFor(run, camp, data), String(data.text || '').trim()),
+    drop: (run, camp, data) => {
+      const list = listFor(run, camp, data);
+      const at = list.findIndex((line) => line.text === data.text);
+      list.splice(at, at < 0 ? 0 : 1);
+    },
+    strike: (run, camp, data) => {
+      const line = listFor(run, camp, data).find((item) => item.text === data.text);
+      if (line) {
+        line.out = !line.out;
+      }
+    },
+    /* 끝낸 시나리오에 저절로 적힌 줄은 지우지 않고 줄을 긋는다(다시 누르면 되살아난다). */
+    strikeLogged: (run, camp, data) => {
+      const entry = (run.log || {})[data.id];
+      const out = (entry && entry.struck) || [];
+      if (entry) {
+        entry.struck = out.includes(data.text) ? out.filter((text) => text !== data.text) : out.concat(data.text);
+      }
+    },
+    count: (run, camp, data) => {
+      openValue(run, camp, data.sec, 0);
+      countIn(run.book[camp], data.sec, Number(data.by));
+    },
+    rel: (run, camp, data) => countIn(openValue(run, camp, data.sec, { n: 0, lines: [] }), 'n', Number(data.by)),
+    seatCount: (run, camp, data) => countIn(openValue(run, camp, data.sec, {}), data.id, Number(data.by)),
+    check: (run, camp, data) => {
+      const checks = openValue(run, camp, data.sec, {});
+      checks[data.id] = !checks[data.id];
+    },
+    person: (run, camp, data) => {
+      const people = openValue(run, camp, data.sec, {});
+      people[data.id] = Object.assign({}, people[data.id]);
+      if (data.field === 'out') {
+        people[data.id].out = !people[data.id].out;
+      } else {
+        countIn(people[data.id], data.field, Number(data.by));
+      }
+    },
+    text: (run, camp, data) => {
+      if (data.id) {
+        openValue(run, camp, data.sec, {})[data.id] = data.text;
+      } else {
+        openValue(run, camp, data.sec, '');
+        run.book[camp][data.sec] = data.text;
+      }
+    },
+  };
+
+  /* 화면의 한 곳(root)에 한 번만 건다. onEdit(고침) — 고침은 (진행 문서) => 바꾸기, onSplit(캠페인) — 「다른 진행으로 옮기기」.
+     어떻게 저장할지는 부르는 쪽(탁자 · 세션 노트)이 정한다. */
+  function bind(root, onEdit, onSplit) {
+    const send = (data) => onEdit((run) => EDITS[data.book](run, data.camp, data));
+    root.addEventListener('click', (event) => {
+      const split = event.target.closest('button[data-booksplit]');
+      const button = event.target.closest('button[data-book]');
+      if (split) {
+        onSplit(split.dataset.booksplit);
+      }
+      if (!button) {
+        return;
+      }
+      const field = button.dataset.book === 'add' && !button.dataset.text ? button.parentNode.querySelector('input') : null;
+      const data = Object.assign({}, button.dataset, field ? { text: field.value } : {});
+      if (data.book !== 'add' || String(data.text).trim()) {
+        send(data);
+      }
+      if (field) {
+        refocus(root, field.dataset.bookfield);
+      }
+    });
+    root.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.isComposing && event.target.dataset && event.target.dataset.bookfield) {
+        event.preventDefault();
+        event.target.parentNode.querySelector('button').click();
+      }
+    });
+    root.addEventListener('change', (event) => {
+      if (event.target.dataset && event.target.dataset.book === 'text') {
+        send(Object.assign({}, event.target.dataset, { text: event.target.value }));
+      }
+    });
+  }
+
+  /* 세션 노트 · 제작기 화면: 보고 있는 진행(getRun)을 바로 고쳐 보관소에 넣고 다시 그린다. */
+  function bindStore(root, getRun, draw) {
+    const put = (run) => MKH.store.put('campaigns', run);
+    bind(
+      root,
+      (edit) => {
+        const run = getRun();
+        edit(run);
+        put(run);
+        draw();
+      },
+      (camp) => {
+        const run = getRun();
+        put(campaign().splitCampaign(run, camp));
+        put(run);
+        draw();
+      },
+    );
+  }
+
+  /* 줄을 더하면 화면이 새로 그려진다 — 이어 적을 수 있게 그 칸으로 돌아간다. */
+  function refocus(root, name) {
+    const again = Array.from(root.querySelectorAll('input[data-bookfield]')).find((input) => input.dataset.bookfield === name);
+    if (again) {
+      again.focus();
+    }
+  }
+
+  /* ── 그리기 ── */
+  function attributes(values) {
+    return Object.entries(values)
+      .map(([key, value]) => ` data-${key}="${escape(String(value))}"`)
+      .join('');
+  }
+
+  function stepHtml(count, values, label = '') {
+    const button = (by, mark) =>
+      `<button class="lbstep"${attributes(Object.assign({}, values, { by }))} aria-label="${escape(label)} ${mark}">${mark}</button>`;
+    return `<span class="lbcount">${button(-1, '−')}<b>${count || 0}</b>${button(1, '+')}</span>`;
+  }
+
+  function addHtml(values, placeholder) {
+    const name = [values.camp, values.sec, values.id || ''].join('|');
+    return (
+      `<span class="lbadd"><input data-bookfield="${escape(name)}" placeholder="${escape(placeholder)}" aria-label="${escape(placeholder)}">` +
+      `<button class="ghost mini"${attributes(Object.assign({ book: 'add' }, values))}>더하기</button></span>`
+    );
+  }
+
+  /* 손으로 적은 줄들: 누르면 줄을 긋고, ✕ 로 지운다. */
+  function handListHtml(list, values) {
+    const rows = (list || []).map((line) => {
+      const mine = Object.assign({}, values, { text: line.text });
+      return (
+        `<li class="${line.out ? 'out' : ''}"><button class="lbline"${attributes(Object.assign({ book: 'strike' }, mine))} title="누르면 줄을 그어요">${escape(line.text)}</button>` +
+        `<button class="lbdrop"${attributes(Object.assign({ book: 'drop' }, mine))} title="지우기" aria-label="지우기">✕</button></li>`
+      );
+    });
+    return rows.length ? `<ul class="lblines">${rows.join('')}</ul>` : '';
+  }
+
+  /* 칸의 종류 → 그리는 함수(run, camp, 칸, 조사자들). */
+  const SECTIONS = {
+    list: (run, camp, section) =>
+      handListHtml(valueOf(run, camp, section.id), { camp, sec: section.id }) + addHtml({ camp, sec: section.id }, '이름이나 글을 적어 주세요'),
+    count: (run, camp, section) => stepHtml(valueOf(run, camp, section.id), { book: 'count', camp, sec: section.id }, section.title),
+    rel: (run, camp, section) => {
+      const value = valueOf(run, camp, section.id) || { n: 0, lines: [] };
+      return (
+        `<div class="lbrow"><span>관계</span>${stepHtml(value.n, { book: 'rel', camp, sec: section.id }, section.title)}</div>` +
+        handListHtml(value.lines, { camp, sec: section.id }) +
+        addHtml({ camp, sec: section.id }, '있었던 일')
+      );
+    },
+    checks: (run, camp, section) => {
+      const value = valueOf(run, camp, section.id) || {};
+      const chips = section.items.map(
+        (item) =>
+          `<button class="pick${value[item.id] ? ' on' : ''}"${attributes({ book: 'check', camp, sec: section.id, id: item.id })}>${value[item.id] ? '✓ ' : ''}${escape(item.name)}</button>`,
+      );
+      return `<div class="chips">${chips.join('')}</div>`;
+    },
+    keys: (run, camp, section) => {
+      const value = valueOf(run, camp, section.id) || {};
+      const rows = section.items.map(
+        (item) =>
+          `<label class="lbrow"><span>${escape(item.name)}</span><input value="${escape(value[item.id] || '')}" placeholder="보유자"${attributes({ book: 'text', camp, sec: section.id, id: item.id })}></label>`,
+      );
+      return rows.join('');
+    },
+    text: (run, camp, section) =>
+      `<input value="${escape(valueOf(run, camp, section.id) || '')}" aria-label="${escape(section.title)}"${attributes({ book: 'text', camp, sec: section.id, id: '' })}>`,
+    people: (run, camp, section) => {
+      const value = valueOf(run, camp, section.id) || {};
+      return section.items.map((item) => personHtml(item, value[item.id] || {}, { book: 'person', camp, sec: section.id, id: item.id })).join('');
+    },
+    seatlist: (run, camp, section, people) =>
+      people
+        .map(({ id, name }) => {
+          const values = { camp, sec: section.id, id };
+          const mine = (valueOf(run, camp, section.id) || {})[id] || [];
+          const chips = (section.items || [])
+            .filter((item) => !mine.some((line) => line.text === item.name))
+            .map(
+              (item) => `<button class="pick"${attributes(Object.assign({ book: 'add', text: item.name }, values))}>+ ${escape(item.name)}</button>`,
+            );
+          return (
+            `<div class="lbseat"><b>${escape(name)}</b>${handListHtml(mine, values)}` +
+            `<details><summary>더하기</summary><div class="chips">${chips.join('')}</div>${addHtml(values, '그 밖의 것')}</details></div>`
+          );
+        })
+        .join('') || NO_PEOPLE,
+    seatcount: (run, camp, section, people) =>
+      people
+        .map(({ id, name }) => {
+          const count = (valueOf(run, camp, section.id) || {})[id];
+          return `<div class="lbrow"><span>${escape(name)}</span>${stepHtml(count, { book: 'seatCount', camp, sec: section.id, id }, name)}</div>`;
+        })
+        .join('') || NO_PEOPLE,
+  };
+  const NO_PEOPLE = '<p class="hint">아직 이 캠페인에 앉은 조사자가 없어요.</p>';
+
+  function personHtml(item, value, values) {
+    const count = (field, word, most) =>
+      `<span class="lbpart"><small>${word}${most ? ' / ' + most : ''}</small>${stepHtml(value[field], Object.assign({ field }, values), item.name + ' ' + word)}</span>`;
+    return (
+      `<div class="lbperson${value.out ? ' out' : ''}"><button class="lbline"${attributes(Object.assign({ field: 'out' }, values))} title="누르면 줄을 그어요(잃은 동료)">${escape(item.name)}</button>` +
+      count('damage', '피해', item.health) +
+      count('horror', '공포', item.sanity) +
+      '</div>'
+    );
+  }
+
+  /* 이 캠페인의 조사자: 끝낸 시나리오의 정산에 있던 시트 + 지금 탁자에 앉은 시트. */
+  function peopleOf(rows, live) {
+    const names = {};
+    rows.forEach(({ entry }) => Object.entries(entry.settle || {}).forEach(([id, row]) => (names[id] = row.name || names[id] || id)));
+    ((live && live.order) || []).forEach((id) => (names[id] = (live.seats[id] || {}).name || names[id] || id));
+    return Object.entries(names).map(([id, name]) => ({ id, name }));
+  }
+
+  function peopleHtml(rows, people) {
+    const cards = people.map(({ id, name }) => {
+      const sheet = MKH.store.get('sheets', id) || {};
+      const card = MKH.data.card(sheet.investigator) || {};
+      const sum = (field) => rows.reduce((total, { entry }) => total + (((entry.settle || {})[id] || {})[field] || 0), 0);
+      const fates = rows.map(({ entry }) => campaign().fateWord((entry.settle || {})[id] || {})).filter(Boolean);
+      const trauma = (word, now, got) => `<span class="lbstat"><small>${word}</small><b>${now === undefined ? got : now}</b></span>`;
+      return (
+        `<div class="lbwho f-${escape(card.faction_code || 'neutral')}"><div><b>${escape(name)}</b><small>${escape(card.name && card.name !== name ? card.name : '')}</small></div>` +
+        `<span class="lbstat"><small>얻은 경험치</small><b>${sum('xp')}</b></span>` +
+        trauma('육체 외상', sheet.physical, sum('physical')) +
+        trauma('정신 외상', sheet.mental, sum('mental')) +
+        (fates.length ? `<em>${escape(fates.join(' · '))}</em>` : '') +
+        '</div>'
+      );
+    });
+    return cards.join('') || NO_PEOPLE;
+  }
+
+  /* 정산 한 줄: 모두 같으면 한 번만, 다르면 사람마다. 시트에 아직 안 넣은 사람은 그렇다고 알린다. */
+  function settleWords(row) {
+    const cards = (row.cards || []).map((code) => (MKH.data.card(code) || { name: code }).name);
+    return [
+      '경험치 +' + (row.xp || 0),
+      row.physical ? '육체 외상 +' + row.physical : '',
+      row.mental ? '정신 외상 +' + row.mental : '',
+      cards.length ? '「' + cards.join('」 · 「') + '」' : '',
+      campaign().fateWord(row),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+
+  function settleHtml(run, { code, entry }) {
+    const seats = Object.entries(entry.settle || {});
+    const words = seats.map(([, row]) => settleWords(row));
+    const waiting = seats.filter(([id]) => {
+      const sheet = MKH.store.get('sheets', id);
+      return sheet && !(sheet.settled || []).includes(campaign().settleKey(run, code, entry));
+    });
+    const same = seats.length > 1 && words.every((text) => text === words[0]);
+    const lines = same ? ['모두 ' + words[0]] : seats.map(([id, row], index) => (row.name || id) + ' ' + words[index]);
+    return lines.length
+      ? `<p class="lbsettle">${lines.map((line) => `<span>${escape(line)}</span>`).join('')}` +
+          (waiting.length ? `<em>시트에 아직: ${escape(waiting.map(([id, row]) => row.name || id).join(', '))}</em>` : '') +
+          '</p>'
+      : '';
+  }
+
+  /* 진행 메모 가운데 저절로 적힌 「기록지: …」 줄은 위에 따로 나오니 뺀다. */
+  function memoOf(entry) {
+    const lines = String(entry.notes || '').split('\n');
+    return lines.filter((line) => line.trim() && !((entry.logged || []).length && line.startsWith('기록지: '))).join('\n');
+  }
+
+  function shownLines(entry) {
+    return (entry.logged || []).filter((text) => !(entry.placed || []).includes(text));
+  }
+
+  function scenarioHtml(run, camp, row, index, editable) {
+    const { code, entry, name } = row;
+    const out = entry.struck || [];
+    const lines = shownLines(entry).map((text) =>
+      editable
+        ? `<li class="${out.includes(text) ? 'out' : ''}"><button class="lbline"${attributes({ book: 'strikeLogged', camp, id: code, text })} title="누르면 줄을 그어요">${escape(text)}</button></li>`
+        : `<li class="${out.includes(text) ? 'out' : ''}">${escape(text)}</li>`,
+    );
+    const memo = memoOf(entry);
+    const bag = campaign().changeWords(entry.bag);
+    return (
+      `<article class="lbscene"><header><i>${index + 1}</i><b>${escape(name)}</b>${entry.resolution && entry.resolution !== name ? `<span class="lbres">${escape(entry.resolution)}</span>` : ''}` +
+      `<time>${escape(campaign().whenWords(entry.at))}</time></header>` +
+      (lines.length ? `<ul class="lblines">${lines.join('')}</ul>` : '') +
+      (bag ? `<p class="lbbag">혼돈 주머니 ${escape(bag)}</p>` : '') +
+      (memo ? `<p class="lbmemo">${escape(memo)}</p>` : '') +
+      settleHtml(run, row) +
+      '</article>'
+    );
+  }
+
+  /* 지금 하고 있는 시나리오(아직 끝내지 않음): 게임 중에 카드가 적어 둔 줄. */
+  function liveHtml(live, index) {
+    const lines = (live.logNotes || []).map((text) => `<li>${escape(text)}</li>`);
+    return (
+      `<article class="lbscene now"><header><i>${index + 1}</i><b>${escape(live.name)}</b><span class="lbres">지금 하는 중 · 라운드 ${live.round}</span></header>` +
+      (lines.length ? `<ul class="lblines">${lines.join('')}</ul>` : '') +
+      '</article>'
+    );
+  }
+
+  function boxHtml(title, body, extra = '') {
+    return `<section class="lbbox"><h4>${escape(title)}${extra}</h4>${body}</section>`;
+  }
+
+  function mainHtml(run, camp, rows, live) {
+    const scenes = rows.map((row, index) => scenarioHtml(run, camp, row, index, true)).concat(live ? liveHtml(live, rows.length) : []);
+    return boxHtml(
+      '캠페인 기록',
+      (scenes.join('') || '<p class="hint">아직 끝낸 시나리오가 없어요. 탁자의 「시나리오 끝내기」가 결말과 적을 것을 여기에 적어요.</p>') +
+        handListHtml(valueOf(run, camp, NOTES), { camp, sec: NOTES }) +
+        addHtml({ camp, sec: NOTES }, '손으로 한 줄 적기'),
+    );
+  }
+
+  /* 혼돈 주머니: (탁자에서 열었으면) 지금 든 토큰 + 토큰 내역. 내역은 이 캠페인의 것 다음에 지금 시나리오의 것. */
+  function liveBook(live) {
+    const known = live.bagBook || [];
+    const guessed = known.length
+      ? []
+      : Object.entries(live.campaignBag || {}).map(([token, by]) => ({ token, by, camp: true, why: '준비나 주머니 창에서' }));
+    return known.concat(guessed).map((line) => Object.assign({ name: live.name + ' (지금)' }, line));
+  }
+
+  function bagHtml(run, scen, live, chip) {
+    const book = campaign()
+      .bagBook(run, scen)
+      .concat(live ? liveBook(live) : []);
+    const chips =
+      live && chip
+        ? `<div class="lbchips">${sortedTokens(live.bag)
+            .map((token) => chip(token))
+            .join('')}</div>`
+        : '';
+    return boxHtml(
+      '혼돈 주머니',
+      chips +
+        '<h5>토큰이 들어오고 나간 내역</h5>' +
+        (campaign().bookHtml(book) || '<p class="hint">이 캠페인에서 더하거나 뺀 토큰이 없어요. 난이도 주머니 그대로예요.</p>') +
+        '<p class="hint">축복 · 저주는 뽑을 때마다 빠지는 토큰이라 적지 않아요.</p>',
+      live ? ` <small>${live.bag.length}개</small>` : '',
+    );
+  }
+
+  function sortedTokens(bag) {
+    const order = campaign().TOKENS.map(([token]) => token);
+    return bag.slice().sort((left, right) => order.indexOf(left) - order.indexOf(right));
+  }
+
+  /* 같은 진행에 적힌 다른 캠페인 · 덮어쓰기 전의 기록: 접어 두고 읽기만. */
+  function pastHtml(run, camp) {
+    const rows = campaign()
+      .timeline(run)
+      .filter((row) => row.camp !== camp);
+    const camps = Array.from(new Set(rows.map((row) => row.camp)));
+    const mixed = camps.map((key) => {
+      const mine = rows.filter((row) => row.camp === key);
+      const book = mine.flatMap((row) => campaign().rowBook(row));
+      return foldHtml(
+        run,
+        key,
+        mine,
+        (book.length ? '<h5>이 캠페인에서만 쓰인 토큰</h5>' + campaign().bookHtml(book) : '') +
+          `<button class="ghost mini" data-booksplit="${escape(key)}" title="이 캠페인의 기록만 새 진행으로 옮겨요. 조사자 시트의 정산은 그대로예요.">다른 진행으로 옮기기</button>`,
+      );
+    });
+    const old = (run.past || []).map((past) => {
+      const before = Object.assign({}, run, { log: past.log });
+      return foldHtml(before, campaign().campaignHere(before), campaign().timeline(before), '', '덮어쓰기 전 · ');
+    });
+    return mixed.concat(old).join('');
+  }
+
+  function foldHtml(run, camp, rows, tail, head = '앞 캠페인 · ') {
+    return (
+      `<details class="lbpast"><summary>${head}${escape(campaign().campaignName(camp))} <small>${rows.length}개</small></summary>` +
+      rows.map((row, index) => scenarioHtml(run, camp, row, index, false)).join('') +
+      tail +
+      '</details>'
+    );
+  }
+
+  /* 기록지 한 장. scen = 지금 펴 둔 시나리오(그 캠페인을 보인다), live = 탁자(없으면 끝낸 것만), chip = 토큰 그리는 함수(탁자). */
+  function html(run, { scen = '', live = null, chip = null } = {}) {
+    const camp = campaign().campaignHere(run, scen);
+    const all = campaign()
+      .timeline(run)
+      .filter((row) => row.camp === camp);
+    const rows = live ? all.filter((row) => row.code !== scen) : all;
+    const people = peopleOf(rows, live);
+    const earned = rows.reduce((sum, { entry }) => sum + (entry.xp || 0), 0);
+    const own = sectionsOf(camp).map((section) => boxHtml(section.title, SECTIONS[section.type](run, camp, section, people)));
+    /* 제 칸이 많은 캠페인(헴록 베일의 주민 여덟 …)은 오른쪽 단에 쌓지 않고 아래에 여러 단으로 편다. */
+    const beside = own.length > SIDE_SECTIONS ? '' : own.join('');
+    return (
+      `<div class="logbook"><header class="lbhead"><small>캠페인 기록지 · ${escape(run.name)}</small><h3>${escape(campaign().campaignName(camp))}</h3>` +
+      `<p>끝낸 것 ${rows.length} · 얻은 경험치 ${earned}</p></header>` +
+      `<div class="lbcols"><div>${mainHtml(run, camp, rows, live)}</div>` +
+      `<div>${boxHtml('조사자', peopleHtml(rows, people))}${beside}${bagHtml(run, scen, live, chip)}</div></div>` +
+      (beside || !own.length ? '' : `<div class="lbmany">${own.join('')}</div>`) +
+      pastHtml(run, camp) +
+      '</div>'
+    );
+  }
+
+  return { load, html, bind, bindStore, place, handLines, settleWords, memoOf };
+})();

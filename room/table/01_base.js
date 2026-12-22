@@ -361,6 +361,9 @@ MKH.table = (function () {
     rules().checkDefeats(after);
     rules().checkObjective(after);
     rules().topShown(after);
+    if (!undoing) {
+      rules().bookBag(before, after, bagWhy(before, after));
+    }
     rules().trackUndo(before, after);
     stampWrite(before, after);
     if (!undoing) {
@@ -389,6 +392,14 @@ MKH.table = (function () {
 
   function revealStamp(current) {
     return ((current && current.revealShow) || {}).stamp || '';
+  }
+
+  /* 12-23 01:39 토큰 내역의 까닭: 이번 조작이 적은 기록 가운데 토큰 · 주머니를 말하는 줄, 없으면 이번 조작의 첫 줄, 기록이 없으면 손으로 고친 것. */
+  function bagWhy(before, after) {
+    const fresh = after.log
+      .slice(0, Math.max(0, (after.logN || 0) - (before.logN || 0)))
+      .map((entry) => entry.split(' · ').slice(1).join(' · ') || entry);
+    return fresh.find((text) => /토큰|주머니/.test(text)) || fresh[fresh.length - 1] || '손으로 고침';
   }
 
   /* 이번 조작이 탁자 기록에 새로 적은 줄(탁자가 대신 한 일은 뺀다), 옛 것부터. */

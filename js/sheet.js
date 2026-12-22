@@ -308,7 +308,8 @@ MKH.sheet = (function () {
   function pendingSettles(sheet) {
     const done = sheet.settled || [];
     return MKH.store.list('campaigns').flatMap((run) =>
-      Object.entries(run.log || {})
+      MKH.campaign
+        .allEntries(run)
         .filter(([scen, entry]) => entry.settle && entry.settle[sheet.id] && !done.includes(MKH.campaign.settleKey(run, scen, entry)))
         .map(([scen, entry]) => ({
           key: MKH.campaign.settleKey(run, scen, entry),
