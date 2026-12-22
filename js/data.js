@@ -533,12 +533,6 @@ MKH.data = (function () {
   }
 
   /* 결말 글의 「‘리타 챈들러’ 카드를 얻습니다」 같은 이름으로 그 카드 번호(이야기 카드 먼저, 없으면 플레이어 카드 — 이름이 같은 것은 레벨 0). 못 찾으면 ''. */
-  /* 결말 글 한 줄에서 얻는 카드(작은따옴표 · 낫표 안의 첫 이름). */
-  function storyCardInText(text) {
-    const found = /[‘'「]([^’'」]+)[’'」]/.exec(String(text || ''));
-    return found ? storyCardByName(found[1]) : '';
-  }
-
   function storyCardByName(name) {
     const clean = String(name || '').trim();
     const found = storyPool().find((item) => item.name === clean) || deckPool().find((item) => item.name === clean && !item.xp);
@@ -562,7 +556,6 @@ MKH.data = (function () {
     exilesItself,
     storyPool,
     storyCardByName,
-    storyCardInText,
     hasPeril,
     isMyriad,
     cardLimits,

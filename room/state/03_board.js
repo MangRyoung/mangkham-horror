@@ -587,7 +587,7 @@
   }
 
   /* 탁자를 편다. scene = MKH.data.sceneOf(참조 카드) — 조우 덱 구성 · 주요사건 · 주요목적 · 처음 놓이는 장소 · 따로 둔 카드. */
-  function setup({ id, name, reference, scene, steps, buttons, sheets, run, difficulty, manualBag }) {
+  function setup({ id, name, reference, scene, steps, buttons, sheets, run, difficulty, manualBag, returned }) {
     const table = {
       name,
       scen: id,
@@ -620,6 +620,9 @@
     tellUnplaced(table);
     if (buttons && buttons.length) {
       table.helpers = buttons;
+    }
+    if (returned) {
+      table.returned = true;
     }
     log(table, '「' + table.name + '」 탁자를 폈어요. 조우 덱 ' + table.enc.deck.length + '장.');
     return table;

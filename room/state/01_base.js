@@ -245,26 +245,6 @@ MKH.tablestate = (function () {
     return next;
   }
 
-  /* 결말 · 준비 글의 「혼돈 주머니에 [elder_thing] 토큰을 1개 추가」 · 「… 1개 제거하고 [tablet] 토큰을 1개 추가」 · 「Add 1 [cultist] token to the chaos bag」 → { 토큰: ±n }. */
-  const BAG_TEXT_KO = /\[(\w+)\] (?:혼돈 )?토큰(?:을|를)? ?(\d+)개/g;
-  const BAG_TEXT_EN = /(Add|Remove) (\d+) \[(\w+)\](?: chaos)? tokens?/g;
-  function bagChangesInText(text) {
-    const plain = String(text || '').replace(/<[^>]+>/g, '');
-    const changes = {};
-    if (!/혼돈 주머니|chaos bag/.test(plain)) {
-      return changes;
-    }
-    const add = (token, by) => (changes[token] = (changes[token] || 0) + by);
-    for (const found of plain.matchAll(BAG_TEXT_KO)) {
-      const verb = plain.slice(found.index + found[0].length).match(/추가|제거|넣/);
-      add(found[1], (verb && verb[0] === '제거' ? -1 : 1) * Number(found[2]));
-    }
-    for (const found of plain.matchAll(BAG_TEXT_EN)) {
-      add(found[3], (found[1] === 'Remove' ? -1 : 1) * Number(found[2]));
-    }
-    return changes;
-  }
-
   /* 캠페인이 끝날 때까지 주머니에 넣고 뺀다(구문 「세팅: 캠페인 주머니 <토큰> ±n」 · 주머니 창의 「캠페인」 ± ) — 지금 주머니와 table.campaignBag(끝낼 때 진행에 적는다) 둘 다. */
   function campaignBagChange(table, token, by) {
     table.campaignBag = table.campaignBag || {};

@@ -246,26 +246,6 @@ MKH.tablestate = (function () {
     return next;
   }
 
-  /* 결말 · 준비 글의 「혼돈 주머니에 [elder_thing] 토큰을 1개 추가」 · 「… 1개 제거하고 [tablet] 토큰을 1개 추가」 · 「Add 1 [cultist] token to the chaos bag」 → { 토큰: ±n }. */
-  const BAG_TEXT_KO = /\[(\w+)\] (?:혼돈 )?토큰(?:을|를)? ?(\d+)개/g;
-  const BAG_TEXT_EN = /(Add|Remove) (\d+) \[(\w+)\](?: chaos)? tokens?/g;
-  function bagChangesInText(text) {
-    const plain = String(text || '').replace(/<[^>]+>/g, '');
-    const changes = {};
-    if (!/혼돈 주머니|chaos bag/.test(plain)) {
-      return changes;
-    }
-    const add = (token, by) => (changes[token] = (changes[token] || 0) + by);
-    for (const found of plain.matchAll(BAG_TEXT_KO)) {
-      const verb = plain.slice(found.index + found[0].length).match(/추가|제거|넣/);
-      add(found[1], (verb && verb[0] === '제거' ? -1 : 1) * Number(found[2]));
-    }
-    for (const found of plain.matchAll(BAG_TEXT_EN)) {
-      add(found[3], (found[1] === 'Remove' ? -1 : 1) * Number(found[2]));
-    }
-    return changes;
-  }
-
   /* 캠페인이 끝날 때까지 주머니에 넣고 뺀다(구문 「세팅: 캠페인 주머니 <토큰> ±n」 · 주머니 창의 「캠페인」 ± ) — 지금 주머니와 table.campaignBag(끝낼 때 진행에 적는다) 둘 다. */
   function campaignBagChange(table, token, by) {
     table.campaignBag = table.campaignBag || {};
@@ -2273,7 +2253,7 @@ MKH.tablestate = (function () {
   }
 
   /* 탁자를 편다. scene = MKH.data.sceneOf(참조 카드) — 조우 덱 구성 · 주요사건 · 주요목적 · 처음 놓이는 장소 · 따로 둔 카드. */
-  function setup({ id, name, reference, scene, steps, buttons, sheets, run, difficulty, manualBag }) {
+  function setup({ id, name, reference, scene, steps, buttons, sheets, run, difficulty, manualBag, returned }) {
     const table = {
       name,
       scen: id,
@@ -2306,6 +2286,9 @@ MKH.tablestate = (function () {
     tellUnplaced(table);
     if (buttons && buttons.length) {
       table.helpers = buttons;
+    }
+    if (returned) {
+      table.returned = true;
     }
     log(table, '「' + table.name + '」 탁자를 폈어요. 조우 덱 ' + table.enc.deck.length + '장.');
     return table;
@@ -31513,7 +31496,6 @@ MKH.tablestate = (function () {
     dropKey,
     flipBranchRun,
     bagOf,
-    bagChangesInText,
     campaignBagChange,
     bookBag,
     isFast,
@@ -31716,6 +31698,7 @@ MKH.tablestate = (function () {
     enemyBonus,
     foePrinted,
     giveWeakness,
+    weaknessPool,
     discardEncounterTop,
     settleBoard,
     threadHurtForced,

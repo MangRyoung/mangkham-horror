@@ -303,22 +303,6 @@ MKH.sheet = (function () {
     root().querySelector('.imgbox').open = true;
   }
 
-  /* 12-09 23:00 망령 「끝나면 경험치 정산하고 다음 시나리오 매끄럽게」: 탁자의 「시나리오 끝내기」가 진행 기록에 남긴 정산(log[시나리오].settle[시트])
-     가운데 이 시트에 아직 안 넣은 것. 넣은 것은 시트의 settled 에 「진행:시나리오」로 적어 두어 두 번 들어가지 않는다. */
-  function pendingSettles(sheet) {
-    const done = sheet.settled || [];
-    return MKH.store.list('campaigns').flatMap((run) =>
-      MKH.campaign
-        .allEntries(run)
-        .filter(([scen, entry]) => entry.settle && entry.settle[sheet.id] && !done.includes(MKH.campaign.settleKey(run, scen, entry)))
-        .map(([scen, entry]) => ({
-          key: MKH.campaign.settleKey(run, scen, entry),
-          name: entry.name || (MKH.data.card(scen) || MKH.store.get('scenarios', scen) || {}).name || scen,
-          row: entry.settle[sheet.id],
-        })),
-    );
-  }
-
   /* 정산에서 덱을 떠나는 카드 가운데 이 시트의 덱에 있는 것(같이 얻은 카드는 얻는 쪽이 먼저). */
   function settleDrops(sheet, row) {
     return (row.drop || []).filter((code) => sheet.deck[code] && !(row.cards || []).includes(code));
@@ -329,8 +313,7 @@ MKH.sheet = (function () {
     const cards = row.cards || [];
     return [
       '경험치 +' + row.xp,
-      row.physical ? '육체 외상 +' + row.physical : '',
-      row.mental ? '정신 외상 +' + row.mental : '',
+      ...MKH.campaign.traumaWords(row),
       cards.length ? '덱에 ' + names(cards) : '',
       drops.length ? '덱에서 빼기 ' + names(drops) : '',
       MKH.campaign.fateWord(row),
@@ -340,7 +323,8 @@ MKH.sheet = (function () {
   }
 
   function settleHtml(sheet) {
-    return pendingSettles(sheet)
+    return MKH.campaign
+      .pendingSettles(sheet)
       .map(
         (item) =>
           '<div class="weakbar settlebar"><span>「' +
@@ -355,13 +339,14 @@ MKH.sheet = (function () {
   }
 
   function applySettle(sheet, key) {
-    const item = pendingSettles(sheet).find((pending) => pending.key === key);
+    const item = MKH.campaign.pendingSettles(sheet).find((pending) => pending.key === key);
     if (!item) {
       return '';
     }
     sheet.xp += item.row.xp;
-    sheet.physical += item.row.physical;
-    sheet.mental += item.row.mental;
+    /* 막간에서 나은 외상은 음수로 온다. */
+    sheet.physical = Math.max(0, sheet.physical + item.row.physical);
+    sheet.mental = Math.max(0, sheet.mental + item.row.mental);
     /* 12-17 02:03 결말에서 얻은 카드(리타 챈들러 …)를 덱에 한 장씩. */
     (item.row.cards || []).forEach((code) => (sheet.deck[code] = (sheet.deck[code] || 0) + 1));
     /* 12-23 02:15 결말이 덱에서 빼라는 카드(이븐 가지의 분말 …)는 있는 만큼 모두. */

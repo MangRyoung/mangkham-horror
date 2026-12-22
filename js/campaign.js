@@ -256,10 +256,33 @@ MKH.campaign = (function () {
     return made;
   }
 
+  const keptLines = (rows) => rows.flatMap(({ entry }) => (entry.logged || []).filter((line) => !(entry.struck || []).includes(line)));
+
   /* 같은 캠페인에서 기록지에 적힌 줄 모두(펴기 전 질문 · 뒷면 갈림이 읽는다). */
   function loggedLines(run, scen = '') {
-    const auto = campaignRows(run, scen).flatMap(({ entry }) => (entry.logged || []).filter((line) => !(entry.struck || []).includes(line)));
-    return auto.concat(MKH.logbook.handLines(run, campaignHere(run, scen)));
+    return keptLines(campaignRows(run, scen)).concat(MKH.logbook.handLines(run, campaignHere(run, scen)));
+  }
+
+  /* 막간 · 결말을 걷는 데 드는 지나온 일(room/story.js): 끝낸 것들 · 적힌 줄 · 안쪽 표시(entry.marks — 뒤의 것이 덮는다). skip = 지금 적는 것.
+     fresh = 모두 표시까지 적힌 기록인가(12-23 전에 끝낸 시나리오에는 안쪽 표시가 없다). */
+  function historyOf(run, camp, skip = '') {
+    const rows = timeline(run).filter((row) => row.camp === camp && row.code !== skip);
+    return {
+      rows,
+      lines: keptLines(rows).concat(MKH.logbook.handLines(run, camp)),
+      marks: Object.assign({}, ...rows.map(({ entry }) => entry.marks || {})),
+      fresh: rows.every(({ entry }) => entry.marks),
+    };
+  }
+
+  /* 12-09 23:00 망령 「끝나면 경험치 정산하고 다음 시나리오 매끄럽게」: 시나리오를 끝낼 때 적은 정산(진행 기록 log[시나리오].settle[시트 id]) 가운데 이 시트에 아직 안 넣은 것. 넣은 것은 시트의 settled 에 열쇠로 남는다. */
+  function pendingSettles(sheet) {
+    const done = sheet.settled || [];
+    return MKH.store.list('campaigns').flatMap((run) =>
+      allEntries(run)
+        .filter(([scen, entry]) => entry.settle && entry.settle[sheet.id] && !done.includes(settleKey(run, scen, entry)))
+        .map(([scen, entry]) => ({ key: settleKey(run, scen, entry), name: scenarioName(scen, entry), row: entry.settle[sheet.id] })),
+    );
   }
 
   /* 12-23 01:28: 「캠페인에 한 번」 능력을 쓴 표시(탁자 table.campaignUsed) — 끝낸 다른 시나리오들의 log[시나리오].used 를 모은다. */
@@ -503,6 +526,12 @@ MKH.campaign = (function () {
     }
   }
 
+  /* 정산 줄의 외상 글(막간에서 나으면 −) — 시트 · 기록지가 같이 쓴다. */
+  function traumaWords(row) {
+    const signed = (n) => (n > 0 ? '+' : '−') + Math.abs(n);
+    return [row.physical ? '육체 외상 ' + signed(row.physical) : '', row.mental ? '정신 외상 ' + signed(row.mental) : ''].filter(Boolean);
+  }
+
   /* 12-22 21:29 정산 줄의 사망 · 광기(탁자 끝내기 창 — row.fate). */
   function fateWord(row) {
     return { killed: '사망 — 새 조사자로', insane: '광기 — 새 조사자로' }[row.fate] || '';
@@ -511,6 +540,7 @@ MKH.campaign = (function () {
   return {
     current,
     fateWord,
+    traumaWords,
     TOKENS,
     barHtml,
     logHtml,
@@ -534,6 +564,8 @@ MKH.campaign = (function () {
     campaignName,
     timeline,
     loggedLines,
+    historyOf,
+    pendingSettles,
     usedLimits,
     isDone,
     settleKey,

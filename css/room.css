@@ -4408,8 +4408,7 @@ img.gi {
     box-shadow: 0 0 0 4px rgba(226, 184, 102, 0.3);
   }
 }
-/* 12-14 끝내기 창: 고른 결말에서 할 일. */
-.interboard .resolution,
+/* 12-14 끝내기 창: 고른 결말에서 할 일(room/story.js 가 그린다). */
 .roomdialog .resolution {
   margin: 6px 0;
   padding: 8px 10px;
@@ -4417,43 +4416,12 @@ img.gi {
   border-radius: 8px;
   background: rgba(226, 184, 102, 0.07);
 }
-.interboard .resolution,
-.roomdialog .resolution ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 3px;
-  font-size: 13px;
-  line-height: 1.5;
+.roomdialog .resolution .bar b {
+  color: var(--gold);
 }
-.interboard .resolution,
-.roomdialog .resolution em {
-  font-style: normal;
-  opacity: 0.7;
-  font-size: 12px;
-}
-/* 12-14 끝내기 창: 결말의 물음(갈림 · 고르기)과 답 단추, 고른 답 아래의 줄. */
-.interboard .resolution,
-.roomdialog .resolution .res-ask > span:first-child {
-  font-weight: 700;
-}
-.interboard .resolution,
-.roomdialog .resolution .res-ask .chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 3px 0;
-}
-.interboard .resolution,
-.roomdialog .resolution .res-ask .pick {
-  white-space: normal;
-  text-align: left;
-}
-.interboard .resolution,
-.roomdialog .resolution ul ul {
-  padding-left: 14px;
-  border-left: 2px solid rgba(226, 184, 102, 0.35);
-  list-style: none;
+.settlerow .gotcard {
+  border-color: var(--gold-dim);
+  color: var(--gold);
 }
 /* 12-14 시작 장소 띠: 아직 서지 않은 조사자가 있을 때 판 위에. */
 .startask {
@@ -5421,18 +5389,6 @@ img.gi {
   }
 }
 
-.resstory {
-  margin-bottom: 8px;
-}
-.resstory summary {
-  cursor: pointer;
-  color: var(--gold);
-  font-weight: 700;
-}
-.resstory .guide {
-  margin-top: 6px;
-}
-
 /* 탁자의 기본 단추 규칙(금색 바탕 · 짙은 글자 — :not 이 길어 세다)이 능력치 숫자를 짙게 칠해 안 보였다 — 글자색은 칸을 따른다. */
 .skillgo {
   display: contents;
@@ -5483,6 +5439,7 @@ img.gi {
 }
 .interboard header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
@@ -5501,10 +5458,293 @@ img.gi {
   gap: 6px;
   flex-wrap: wrap;
 }
-.interboard .guide {
-  max-height: 34vh;
+@media (max-width: 700px) {
+  .interboard header b {
+    flex: 1 1 100%;
+  }
+  .interboard header .hint {
+    display: none;
+  }
+}
+/* 글 · 물음은 칸 안에서 굴리고, 「적힐 것 · 진행에 적기」 줄은 늘 보인다. */
+.interboard:has(> .interread) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.interread {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
-  margin-bottom: 8px;
+  padding-right: 6px;
+}
+.interboard footer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(217, 184, 106, 0.3);
+}
+.interboard footer p {
+  max-height: 4.6em;
+  margin: 0 0 6px;
+  overflow: auto;
+}
+
+/* ── 안내대로 걷기(room/story.js — 막간 칸 · 끝내기 창) ── 물음 · 받는 사람은 양피지 위의 쪽지처럼, 고르기 전에는 금빛 테두리로 눈에 띄게. */
+.guide.story {
+  max-width: none;
+}
+.interread .guide.story {
+  max-width: 980px;
+  margin: 0 auto;
+}
+.stask,
+.stgive {
+  padding: 8px 12px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 10px;
+  background: rgba(217, 184, 106, 0.09);
+  line-height: 1.5;
+}
+.stask.picked,
+.stgive.picked {
+  border-color: rgba(217, 184, 106, 0.22);
+  background: rgba(255, 255, 255, 0.03);
+}
+.stq {
+  color: var(--gold);
+}
+.stopts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+}
+.stopts.long {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  align-items: stretch;
+}
+.stopts .pick {
+  white-space: normal;
+  color: var(--ink);
+}
+.stopts .pick.on {
+  color: #2a1a0a;
+}
+.stopts.long .pick {
+  padding: 7px 11px;
+  border-radius: 9px;
+  text-align: left;
+  line-height: 1.5;
+}
+.stopts .pick small {
+  display: block;
+  margin-top: 2px;
+  opacity: 0.8;
+}
+.stgive {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.stgive.none .stcard {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.stwho {
+  flex: 1;
+  min-width: 0;
+}
+.stwho > small {
+  margin-left: 6px;
+  color: var(--sub);
+}
+.stcard {
+  display: block;
+  flex: none;
+  width: 66px;
+  aspect-ratio: 5 / 7;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.stcard > * {
+  width: 100%;
+  height: 100%;
+}
+.strow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 3px 0;
+}
+.strow .stopts {
+  margin-top: 0;
+}
+.strow.tall {
+  display: block;
+}
+.strow.tall .stopts {
+  margin-top: 5px;
+}
+.stask .strow + .strow {
+  border-top: 1px dashed rgba(217, 184, 106, 0.2);
+}
+.ststeps {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ststeps b {
+  min-width: 1.6em;
+  text-align: center;
+}
+.ststeps .ststep {
+  min-width: 26px;
+  padding: 0 6px;
+}
+.sttiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.sttile {
+  width: 104px;
+  font-size: 12px;
+  text-align: center;
+}
+.sttile .stcard {
+  width: 86px;
+  margin: 0 auto 3px;
+}
+.sttap {
+  display: block;
+  width: 100%;
+  padding: 6px 4px !important;
+  border: 1px solid transparent !important;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: var(--ink) !important;
+  font-size: 12px;
+  white-space: normal;
+}
+.sttap.on {
+  border-color: var(--gold) !important;
+  background: rgba(217, 184, 106, 0.22) !important;
+}
+.stgot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.stgot .stcard {
+  width: 40px;
+}
+.stshop {
+  padding: 5px 0;
+}
+.stshop > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+}
+.stgood {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid rgba(217, 184, 106, 0.2);
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+.stgood.on {
+  border-color: var(--gold);
+  background: rgba(217, 184, 106, 0.14);
+}
+.stgood i {
+  color: var(--gold);
+  font-style: normal;
+  font-weight: 700;
+}
+.stgood .ststeps {
+  margin-left: auto;
+}
+.stfacts,
+.stdids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+/* 기록지에서 읽은 것: 작은 알약(누르면 뒤집힌다). */
+.stfact {
+  padding: 1px 9px !important;
+  border: 1px dashed rgba(217, 184, 106, 0.35) !important;
+  border-radius: 999px !important;
+  background: none !important;
+  color: var(--sub) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  text-align: left;
+  white-space: normal;
+}
+.stfact b {
+  margin-left: 3px;
+}
+.stfact.on {
+  border-style: solid !important;
+  color: var(--ink) !important;
+}
+.stfact.on b {
+  color: var(--gold);
+}
+.stfact i {
+  margin-right: 5px;
+  opacity: 0.7;
+  font-style: normal;
+}
+/* 이 막간 · 결말로 적히는 것. */
+.stdid {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 7px;
+  background: rgba(120, 170, 120, 0.16);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.stdid i {
+  color: #a9cf9c;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.stdid.k-trauma,
+.stdid.k-drop,
+.stdid.k-strike {
+  background: rgba(190, 90, 80, 0.18);
+}
+.stdid.k-trauma i,
+.stdid.k-drop i,
+.stdid.k-strike i {
+  color: #e39c8f;
+}
+.stnote {
+  color: var(--sub);
+  font-size: 12px;
+}
+.stnote.warn {
+  color: #ef9d7f;
+}
+.stopen {
+  margin: 4px 0 0;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
 }
 /* 12-19 20:14 GM 이 아직 조사자를 안 눌렀을 때 매트 자리의 한 줄(room/view.js matFoldedHtml). */
 .rmatfold {

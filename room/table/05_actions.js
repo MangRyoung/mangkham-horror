@@ -296,12 +296,7 @@
     finishOpen: openFinish,
     interludeList: openInterludeList,
     interludeOpen: (data) => openInterlude(data.id),
-    interludeAnswer: (data) =>
-      change((next) => {
-        const answers = Object.assign({}, next.interlude.answers);
-        answers[data.id] = answers[data.id] === Number(data.option) ? undefined : Number(data.option);
-        next.interlude = Object.assign({}, next.interlude, { answers: JSON.parse(JSON.stringify(answers)) });
-      }),
+    storyAnswer,
     interludeRun: (data) => change((next) => (next.interlude = Object.assign({}, next.interlude, { run: data.id }))),
     interludeFold: () => {
       ui.interludeFold = !ui.interludeFold;
@@ -322,12 +317,10 @@
       pickResolution(data.id);
       openDialog('finish', { table: table() });
     },
-    /* 결말의 물음에 답한다(같은 답을 다시 누르면 거둔다) — 정산 칸 · 진행 기록을 그 답까지로 다시 센다. */
-    finishAnswer: (data) => {
+    /* 끝내기 창의 「결말 글 읽기」. */
+    finishTold: () => {
       const pick = dialogs().finishPick;
-      const same = (pick.answers || {})[data.id] === Number(data.option);
-      pick.answers = Object.assign({}, pick.answers, { [data.id]: same ? undefined : Number(data.option) });
-      pickResolution(pick.resolution);
+      pick.told = !pick.told;
       openDialog('finish', { table: table() });
     },
     finishSeatXp: (data) => stepSettle('xp', data),

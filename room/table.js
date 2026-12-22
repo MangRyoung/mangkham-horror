@@ -13,7 +13,6 @@ MKH.table = (function () {
   const cardOf = (code) => MKH.data.card(code) || { name: code, code };
   /* 이 브라우저에서만 쓰는 화면 상태: 매트를 보고 있는 자리 · 빈 칸을 고르는 중인 일 · 창이 다루는 대상. */
   const ui = {
-    interludeItems: {},
     shown: '',
     pick: null,
     focus: null,
@@ -3107,11 +3106,11 @@ MKH.table = (function () {
   }
 
   async function guideNodes(reference) {
-    const own = MKH.roomscene.customGuide(table().scen, reference.split('#')[1]);
+    const own = MKH.roomscene.customGuide(table().scen);
     if (own) {
       return own;
     }
-    const folder = (await guideFile('index'))[reference.split('#')[0]];
+    const folder = (await guideFile('index'))[reference];
     return folder ? (await guideFile(folder))[reference] || [] : [];
   }
 
@@ -3564,17 +3563,6 @@ MKH.table = (function () {
     }
   }
 
-  /* 고른 결말의 글을 받아 끝내기 창에 싣는다(결말을 바꾸면 비웠다가 받는 대로 다시 그린다). */
-  async function loadResolutionStory(found) {
-    const pick = dialogs().finishPick;
-    pick.story = [];
-    const nodes = found ? await guideNodes(table().ref + '#' + found.id).catch(() => []) : [];
-    if (nodes.length && pick.resolution === found.name) {
-      pick.story = nodes;
-      dialogs().refresh(table());
-    }
-  }
-
   /* ── 시나리오 펴기 ── */
   /* 12-23 01:42 망령 「새 캠페인을 열었으면 진행을 새로 만들거나 덮어씌워야지」: 펴기 창에서 고른 대로 진행을 마련해 세션 노트에 올리고 돌려준다
      (새로 · 덮어쓰기 · 이어 적기 — dialogs.js setupPlan). 진행 없이 한 판이면 null. */
@@ -3730,108 +3718,89 @@ MKH.table = (function () {
     return seats;
   }
 
-  /* 12-14 망령 「시나리오마다 있는 선택지들은 자동화 다 되있어?」 → 「계속 계속 해」: 결말마다 할 일(data/resolutions.json — tools/build_guide.py).
-     한 번만 받아 둔다. 못 받으면 빈 표(전처럼 결말만 고른다). */
-  let resolutionData = null;
-
-  async function loadResolutions() {
-    resolutionData = resolutionData || (await MKH.data.fetchJson('resolutions').catch(() => ({})));
-    return resolutionData;
+  /* 막간의 바탕: 아무것도 받지 않은 조사자들. */
+  function settleBlank() {
+    return Object.fromEntries(
+      rules()
+        .seatList(table())
+        .map((seat) => [seat.id, { xp: 0, physical: 0, mental: 0, cards: [] }]),
+    );
   }
 
-  /* 결말의 줄 가운데 수가 정해진 것(모두 · 대표 조사자의 보너스 경험치 · 외상)을 정산 칸에 더한다 — 표: 줄의 종류 → 그 자리에 더할 것. */
-  const SETTLE_LINES = {
-    xp: (row, line) => (row.xp += line.by),
-    trauma: (row, line) => {
-      row.physical += line.physical || 0;
-      row.mental += line.mental || 0;
-    },
-  };
+  /* ── 막간 · 결말 걷기(room/story.js) ── */
+  const story = () => MKH.tablestory;
 
-  /* 결말을 고른다: 정산 칸을 바탕부터 다시 세고 그 결말의 수를 더한다(그 뒤에 손으로 고친 것은 결말을 다시 고르기 전까지 남는다).
+  /* 끝내기 창에서 고른 결말을 지금 답까지 걷는다. 오리지널 시나리오의 결말은 줄이 이미 정해져 있다. */
+  function walkEnding(pick, found, base) {
+    if (found.lines) {
+      const told = found.story ? [{ kind: 'story', text: found.story }] : [];
+      return { nodes: told.concat({ kind: 'did', lines: found.lines }), lines: found.lines, open: 0, marks: {} };
+    }
+    const run = MKH.store.get('campaigns', pick.run);
+    const ctx = story().contextOf(table(), { run, data: pick.data, skip: table().scen, playing: true, base, xp: pick.xp });
+    return MKH.guiderun.play(pick.data, pick.scene, found.id, ctx, pick.answers);
+  }
+
+  /* 12-14 망령 「시나리오마다 있는 선택지들은 자동화 다 되있어?」 → 「계속 계속 해」 · 12-23 01:59 「이런 케이스들 다 검토해」:
+     결말을 고른다 — 정산 칸을 바탕부터 다시 세고 그 결말을 걸은 결과를 더한다(그 뒤에 손으로 고친 것은 결말 · 답을 다시 고르기 전까지 남는다).
      진행 기록 칸은 손대지 않은 동안만 「고른 것 · 기록지에 적을 것」으로 채운다. 고르는 것은 사람이다 — 탁자는 결말을 정하지 않는다. */
   function pickResolution(name) {
     const pick = dialogs().finishPick;
     const found = (pick.options || []).find((option) => option.name === name);
-    const lead = table().order[0];
-    /* 결말을 바꾸면 물음의 답은 비운다(같은 결말에서 답만 고를 때는 그대로 — finishAnswer). */
+    /* 결말을 바꾸면 물음의 답은 비운다(같은 결말에서 답만 고를 때는 그대로). */
     pick.answers = pick.resolution === name ? pick.answers || {} : {};
-    if (!pick.interlude && (pick.resolution !== name || !(pick.story || []).length)) {
-      loadResolutionStory(found);
-    }
     pick.resolution = name;
     pick.seats = settleBase(pick.xp);
-    const lines = found ? dialogs().answeredLines(found.lines) : [];
-    lines
-      .filter((line) => SETTLE_LINES[line.kind])
-      .forEach((line) =>
-        Object.entries(pick.seats)
-          .filter(([id]) => line.who === 'all' || id === lead)
-          .forEach(([, row]) => SETTLE_LINES[line.kind](row, line)),
-      );
-    giveStoryCards(pick, lines, lead);
-    dropStoryCards(pick, lines);
-    pick.bag = finishBag(lines);
-    pick.bagBook = finishBook(lines, name);
+    pick.walk = found ? walkEnding(pick, found, structuredClone(pick.seats)) : null;
+    settleWalk(pick, name);
+  }
+
+  /* 걸은 결과(pick.walk)를 정산 칸 · 기록지 · 주머니에. */
+  function settleWalk(pick, name) {
+    const walk = pick.walk || { lines: [], marks: {} };
+    const made = story().outcome(table(), walk.lines, pick.seats);
+    const played = pick.interlude ? [] : (table().logNotes || []).concat(rules().endNotes(table()));
+    pick.lines = made.lines;
+    pick.marks = walk.marks;
+    pick.bag = finishBag(pick, made.bag);
+    pick.bagBook = finishBook(pick, made.bag, name);
     /* 12-21: 게임 중 카드가 적어 둔 기록지 줄(table.logNotes — 세팅 일 「기록지 적기」)도 같이. */
-    const logged = Array.from(
-      new Set(
-        ((!pick.interlude && (table().logNotes || []).concat(rules().endNotes(table()))) || []).concat(
-          lines.filter((line) => line.kind === 'log').map((line) => line.text),
-        ),
-      ),
-    );
-    pick.logged = logged;
-    /* 12-23 기록지에 제 칸이 있는 줄(심문한 추종자 · 유품 …)은 그 칸에도 적는다(js/logbook.js place). */
-    pick.sections = lines.filter((line) => line.kind === 'log' && line.sec);
-    const made = [pick.chosen ? '고른 것: ' + pick.chosen : '', logged.length ? '기록지: ' + logged.join(' · ') : ''].filter(Boolean).join('\n');
+    pick.logged = Array.from(new Set(played.concat(made.logged)));
+    const notes = [pick.chosen ? '고른 것: ' + pick.chosen : '', pick.logged.length ? '기록지: ' + pick.logged.join(' · ') : '']
+      .filter(Boolean)
+      .join('\n');
     if (!pick.notes || pick.notes === pick.autoNotes) {
-      pick.notes = made;
+      pick.notes = notes;
     }
-    pick.autoNotes = made;
+    pick.autoNotes = notes;
   }
 
   /* 12-17 03:51 캠페인 주머니 변화: 이 탁자에서 「캠페인이 끝날 때까지」 넣고 뺀 것(준비 · 주머니 창 — table.campaignBag) + 결말의 주머니 줄 →
      진행 기록 log[시나리오].bag. 다음 시나리오를 펼 때 난이도 주머니에 더한다(state.js bagOf). */
-  function finishBag(lines) {
-    const changes = Object.assign({}, dialogs().finishPick.interlude ? {} : table().campaignBag || {});
-    lines
-      .filter((line) => line.kind === 'bag')
-      .forEach((line) =>
-        Object.entries(line.bag || rules().bagChangesInText(line.text)).forEach(([token, by]) => (changes[token] = (changes[token] || 0) + by)),
-      );
-    Object.keys(changes)
-      .filter((token) => !changes[token])
-      .forEach((token) => delete changes[token]);
-    return changes;
+  function finishBag(pick, ending) {
+    const changes = Object.assign({}, pick.interlude ? {} : table().campaignBag || {});
+    Object.entries(ending).forEach(([token, by]) => (changes[token] = (changes[token] || 0) + by));
+    return Object.fromEntries(Object.entries(changes).filter(([, by]) => by));
   }
 
   /* 12-23 01:39 진행에 같이 적을 토큰 내역: 탁자가 적어 둔 것 가운데 「캠페인이 끝날 때까지」의 것 + 결말 · 막간의 주머니 줄(까닭 = 그 결말의 이름). */
-  function finishBook(lines, name) {
-    const played = dialogs().finishPick.interlude ? [] : (table().bagBook || []).filter((line) => line.camp);
-    const ending = lines
-      .filter((line) => line.kind === 'bag')
-      .flatMap((line) => Object.entries(line.bag || rules().bagChangesInText(line.text)))
-      .map(([token, by]) => ({ token, by, why: (name || '결말') + '에서', at: Date.now() }));
-    return played.concat(ending);
+  function finishBook(pick, ending, name) {
+    const played = pick.interlude ? [] : (table().bagBook || []).filter((line) => line.camp);
+    return played.concat(Object.entries(ending).map(([token, by]) => ({ token, by, why: (name || '결말') + '에서', at: Date.now() })));
   }
 
-  /* ── 막간(12-17 04:33 망령 「막간 진행 시켜」): 캠페인 안내의 막간(data/guide/interludes.json 목록 · <폴더>.json 「막간#<id>」)을 끝내기 창의 꼴로 ── */
-  async function interludesHere() {
-    const folder = (await guideFile('index'))[table().ref];
-    const listed = folder ? (await guideFile('interludes'))[folder] || [] : [];
-    return { folder, listed };
-  }
-
+  /* ── 막간(12-17 04:33 망령 「막간 진행 시켜」) ── */
   /* 탁자 메뉴의 「막간 진행」: 이 캠페인의 막간 목록(이 시나리오 바로 뒤의 것을 맨 위에). */
   async function openInterludeList() {
-    const { listed } = await interludesHere().catch(() => ({ listed: [] }));
-    if (!listed.length) {
+    const { interludes } = await story()
+      .placeOf(table().ref)
+      .catch(() => ({ interludes: [] }));
+    if (!interludes.length) {
       MKH.app.status('이 시나리오의 캠페인에는 탁자가 아는 막간이 없어요.');
       return;
     }
-    const after = (item) => (item.after || []).includes(table().ref);
-    const ordered = listed.filter(after).concat(listed.filter((item) => !after(item)));
+    const after = (item) => item.after.includes(table().ref);
+    const ordered = interludes.filter(after).concat(interludes.filter((item) => !after(item)));
     openDialog('sheet', {
       title: '막간 진행',
       code: '',
@@ -3841,11 +3810,38 @@ MKH.table = (function () {
     });
   }
 
-  /* 12-17 04:45 망령 「막간 진행은 다 같이 볼 수 있어야 해. 탁자 보드에 ui를 띄워 둬」: 막간을 열면 탁자에 적는다(table.interlude = { id, name, run, answers, done })
-     — 모두의 판 위에 막간 칸(dialogs.js interludeBoardHtml), 답 · 진행 · 그만두기도 탁자에. 막간 글은 화면마다 한 번 받아 둔다(ui.interludeItems). */
-  async function interludeItem(id) {
-    const { folder } = await interludesHere().catch(() => ({}));
-    return folder ? (await guideFile(folder))['막간#' + id] || null : null;
+  /* 12-17 04:45 망령 「막간 진행은 다 같이 볼 수 있어야 해. 탁자 보드에 ui를 띄워 둬」: 막간을 열면 탁자에 적는다
+     (table.interlude = { id, folder, name, run, answers, done, before }) — 모두의 판 위에 막간 칸(dialogs.js interludeBoardHtml), 답 · 진행 · 그만두기도 탁자에. */
+  async function openInterlude(id) {
+    const { folder, interludes } = await story()
+      .placeOf(table().ref)
+      .catch(() => ({ interludes: [] }));
+    const item = interludes.find((one) => one.id === id);
+    if (!item) {
+      MKH.app.status('막간 자료를 받지 못했어요.');
+      return;
+    }
+    await story().load(folder);
+    ui.interludeFold = false;
+    dialogs().close();
+    const run = liveRun() || dialogs().finishPick.run || (MKH.store.list('campaigns')[0] || {}).id || '';
+    change((next) => {
+      next.interlude = { id, folder, name: item.name, before: item.before, run, answers: {}, done: false };
+    });
+    sayLine(says().line('막간', '「' + item.name + '」을(를) 판 위에 폈어요 — 다 같이 읽고 골라요.'));
+    /* 휴대폰 폭에서는 판이 한참 아래라 연 사람의 화면을 막간 칸으로. */
+    const board = root().querySelector('.interboard');
+    if (board) {
+      board.scrollIntoView({ block: 'start' });
+    }
+  }
+
+  /* 막간을 지금 답까지 걷는다. */
+  function walkInterlude(current, data) {
+    const asked = current.interlude;
+    const run = MKH.store.get('campaigns', asked.run);
+    const ctx = story().contextOf(current, { run, data, skip: story().interludeKey(asked.id) });
+    return MKH.guiderun.play(data, asked.id, '', ctx, asked.answers);
   }
 
   function interludeBoard(current) {
@@ -3853,127 +3849,103 @@ MKH.table = (function () {
     if (!asked) {
       return '';
     }
-    const item = ui.interludeItems[asked.id];
-    if (item === undefined) {
-      ui.interludeItems[asked.id] = null;
-      interludeItem(asked.id).then((found) => {
-        ui.interludeItems[asked.id] = found || false;
-        show();
-      });
+    /* 12-23 전에 편 막간(folder 가 없다)은 그만두고 다시 열게 한다. */
+    const data = asked.folder && story().ready(asked.folder);
+    if (data) {
+      return dialogs().interludeBoardHtml(current, asked.done ? null : walkInterlude(current, data), data, Boolean(ui.interludeFold));
     }
-    return item
-      ? dialogs().interludeBoardHtml(current, item, Boolean(ui.interludeFold))
-      : `<section class="interboard"><header><b>막간 — ${MKH.text.escape(asked.name)}</b></header><p class="hint">${item === false ? '막간 자료를 받지 못했어요.' : '막간 글을 받는 중…'}</p></section>`;
-  }
-
-  async function openInterlude(id) {
-    const item = await interludeItem(id);
-    if (!item) {
-      MKH.app.status('막간 자료를 받지 못했어요.');
-      return;
+    if (asked.folder) {
+      story()
+        .load(asked.folder)
+        .then(show, () => MKH.app.status('막간 자료를 받지 못했어요.'));
     }
-    ui.interludeItems[id] = item;
-    ui.interludeFold = false;
-    dialogs().close();
-    const run = liveRun() || dialogs().finishPick.run || (MKH.store.list('campaigns')[0] || {}).id || '';
-    change((next) => {
-      next.interlude = { id, name: item.name, run, answers: {}, done: false };
-    });
-    sayLine(says().line('막간', '「' + item.name + '」을(를) 판 위에 폈어요 — 다 같이 읽고 골라요.'));
+    return dialogs().interludeWaitHtml(asked);
   }
 
   /* 판 위 막간 칸의 「진행에 적기」: 끝내기 창과 같은 길(정산 · 기록지 · 주머니 → 진행 기록 「막간:<id>」)로 적고, 탁자에 「적었다」를 남긴다. */
   async function writeInterlude() {
     const asked = table().interlude;
-    const item = asked && ui.interludeItems[asked.id];
-    if (!item) {
+    const data = asked && story().ready(asked.folder);
+    if (!data) {
       return;
     }
-    Object.assign(dialogs().finishPick, {
+    const pick = dialogs().finishPick;
+    Object.assign(pick, {
       xp: 0,
-      seats: settleBase(0),
-      options: [{ name: item.name, lines: item.lines, more: item.more }],
+      seats: settleBlank(),
+      walk: walkInterlude(table(), data),
       chosen: '',
       notes: '',
       autoNotes: '',
-      logged: [],
-      answers: Object.assign({}, asked.answers),
-      /* 같은 이름이면 pickResolution 이 답을 비우지 않는다. */
-      resolution: item.name,
+      resolution: asked.name,
       done: false,
       run: asked.run,
-      interlude: item,
-      story: [],
+      interlude: asked,
     });
-    pickResolution(item.name);
+    settleWalk(pick, asked.name);
     await finishGo();
     dialogs().close();
-    if (dialogs().finishPick.done) {
-      change((next) => {
-        next.interlude = Object.assign({}, next.interlude, { done: true });
+    if (pick.done) {
+      const next = story().nextRef(data, pick.lines);
+      change((after) => {
+        after.interlude = Object.assign({}, after.interlude, { done: true }, next ? { before: [next] } : {});
       });
     }
   }
 
-  /* 12-17 02:03 팀원 제보 「시나리오에서 덱에 카드 넣어주는 게 구현이 안 된 듯? … 리타 챈들러」: 결말의 「‘…’ 카드를 얻습니다」 줄의 카드를
-     정산 칸의 그 조사자(기본 대표 조사자 — 끝내기 창에서 바꾼다)에게 적어 두면(row.cards), 세션 노트 시트의 「정산 넣기」가 덱에 넣는다. */
-  function giveStoryCards(pick, lines, lead) {
-    lines
-      .filter((line) => line.kind === 'card')
-      .forEach((line) => {
-        const code = MKH.data.storyCardInText(line.text);
-        const row = pick.seats[lead];
-        if (code && row) {
-          row.cards = (row.cards || []).concat(code);
-        }
-      });
-  }
-
-  /* 12-23 02:15 망령 「이븐가지의 분말은 … 결말에서 덱에서 제거하는 건데 … 넣는 처리를 하고 있어요」: 덱에서 빼는 줄(drop)은 정산 칸의 row.drop 으로 —
-     그 카드가 시트 덱에 있으면 세션 노트의 「정산 넣기」가 뺀다. 누구의 덱에 있는지는 시트가 알므로 모두에게 적는다. */
-  function dropStoryCards(pick, lines) {
-    const codes = Array.from(new Set(lines.filter((line) => line.kind === 'drop' && MKH.data.card(line.code)).map((line) => line.code)));
-    if (codes.length) {
-      Object.values(pick.seats).forEach((row) => (row.drop = codes));
-    }
-  }
-
-  /* 끝내기 창의 「→ 이름」: 그 카드를 그 조사자에게(이미 그 조사자면 아무도 안 받게). */
+  /* 끝내기 창의 얻은 카드 딱지: 누르면 다음 조사자에게 넘긴다(끝까지 가면 아무도 안 받는다). */
   function finishCard(data) {
     const [code, seatId] = data.id.split('|');
-    const seats = dialogs().finishPick.seats;
-    const had = (seats[seatId].cards || []).includes(code);
-    Object.values(seats).forEach((row) => (row.cards = (row.cards || []).filter((item) => item !== code)));
-    if (!had) {
-      seats[seatId].cards.push(code);
+    const { seats } = dialogs().finishPick;
+    const ids = Object.keys(seats);
+    const from = seats[seatId].cards;
+    from.splice(from.indexOf(code), 1);
+    const to = seats[ids[ids.indexOf(seatId) + 1]];
+    if (to) {
+      to.cards = (to.cards || []).concat(code);
     }
     openDialog('finish', { table: table() });
+  }
+
+  /* 막간 · 결말의 답 하나(room/story.js 의 단추): 끝내기 창이 열려 있으면 그 결말의 답, 아니면 판 위 막간의 답(탁자에 적어 모두에게 보인다). */
+  function storyAnswer(data) {
+    if (dialogs().openKind() === 'finish') {
+      const pick = dialogs().finishPick;
+      pick.answers = story().press(pick.answers, data);
+      pickResolution(pick.resolution);
+      openDialog('finish', { table: table() });
+      return;
+    }
+    change((next) => {
+      next.interlude = Object.assign({}, next.interlude, { answers: story().press(next.interlude.answers, data) });
+    });
   }
 
   async function openFinish() {
     const xp = rules().victoryPoints(table());
-    const all = await loadResolutions();
+    const own = MKH.roomscene.customResolutions(table().scen);
+    const { folder, interludes } = own ? { interludes: [] } : await story().placeOf(table().ref);
+    const data = folder ? await story().load(folder) : { scenes: {} };
+    const scene = story().sceneOf(data, table().ref);
     /* 12-14 뒷면 고르기: 판에서 고른 결말 · 선택지를 미리 채워 둔다(고칠 수 있다). */
     Object.assign(dialogs().finishPick, {
-      run: liveRun() || dialogs().finishPick.run,
+      run: liveRun() || dialogs().finishPick.run || (MKH.store.list('campaigns')[0] || {}).id || '',
       xp,
-      seats: settleBase(xp),
-      options: MKH.roomscene.customResolutions(table().scen) || all[table().scen] || [],
+      data,
+      scene,
+      options: own || story().resolutionsOf(data, scene, story().isReturn(table())),
       chosen: (table().choices || []).join(' / '),
       notes: '',
       autoNotes: '',
-      logged: [],
       answers: {},
       resolution: '',
       done: false,
       interlude: null,
-      nextInterlude: null,
-      story: [],
+      told: false,
+      interludes: interludes.filter((item) => item.after.includes(table().ref)),
     });
     pickResolution(table().resolution || '');
     openDialog('finish', { table: table() });
-    const { listed } = await interludesHere().catch(() => ({ listed: [] }));
-    dialogs().finishPick.nextInterlude = listed.find((item) => (item.after || []).includes(table().ref)) || null;
   }
 
   /* 정산 칸 하나를 − + 한다. key = xp · physical · mental */
@@ -4032,6 +4004,7 @@ MKH.table = (function () {
       at: Date.now(),
       name: pick.interlude ? pick.interlude.name : current.name,
       xp: pick.xp,
+      marks: pick.marks || {},
       resolution: pick.resolution,
       notes: pick.notes,
       logged: pick.logged || [],
@@ -4045,8 +4018,8 @@ MKH.table = (function () {
     try {
       await Promise.all([MKH.logbook.load(), MKH.store.load()]);
       const run = structuredClone(MKH.store.get('campaigns', pick.run));
-      const key = pick.interlude ? '막간:' + pick.interlude.id : current.scen;
-      entry.placed = MKH.logbook.place(run, entry.camp, pick.sections || []);
+      const key = pick.interlude ? story().interludeKey(pick.interlude.id) : current.scen;
+      entry.placed = MKH.logbook.record(run, entry.camp, pick.lines || []);
       run.log = Object.assign({}, run.log, { [key]: Object.assign({}, (run.log || {})[key], entry) });
       await MKH.store.putRun(run);
       const result = pick.interlude
@@ -4054,7 +4027,9 @@ MKH.table = (function () {
         : '「' + current.name + '」 — 경험치 ' + pick.xp + (pick.resolution ? ' · ' + pick.resolution : '');
       sayLine(says().line(pick.interlude ? '막간' : '시나리오 끝', result + ' (진행 「' + run.name + '」에 적음)'));
       dialogs().finishPick.done = true;
-      openDialog('finish', { table: current });
+      if (!pick.interlude) {
+        openDialog('finish', { table: current });
+      }
     } catch (error) {
       MKH.app.status('진행에 적지 못했어요: ' + error.message);
     }
@@ -4697,12 +4672,7 @@ MKH.table = (function () {
     finishOpen: openFinish,
     interludeList: openInterludeList,
     interludeOpen: (data) => openInterlude(data.id),
-    interludeAnswer: (data) =>
-      change((next) => {
-        const answers = Object.assign({}, next.interlude.answers);
-        answers[data.id] = answers[data.id] === Number(data.option) ? undefined : Number(data.option);
-        next.interlude = Object.assign({}, next.interlude, { answers: JSON.parse(JSON.stringify(answers)) });
-      }),
+    storyAnswer,
     interludeRun: (data) => change((next) => (next.interlude = Object.assign({}, next.interlude, { run: data.id }))),
     interludeFold: () => {
       ui.interludeFold = !ui.interludeFold;
@@ -4723,12 +4693,10 @@ MKH.table = (function () {
       pickResolution(data.id);
       openDialog('finish', { table: table() });
     },
-    /* 결말의 물음에 답한다(같은 답을 다시 누르면 거둔다) — 정산 칸 · 진행 기록을 그 답까지로 다시 센다. */
-    finishAnswer: (data) => {
+    /* 끝내기 창의 「결말 글 읽기」. */
+    finishTold: () => {
       const pick = dialogs().finishPick;
-      const same = (pick.answers || {})[data.id] === Number(data.option);
-      pick.answers = Object.assign({}, pick.answers, { [data.id]: same ? undefined : Number(data.option) });
-      pickResolution(pick.resolution);
+      pick.told = !pick.told;
       openDialog('finish', { table: table() });
     },
     finishSeatXp: (data) => stepSettle('xp', data),

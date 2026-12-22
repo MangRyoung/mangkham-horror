@@ -18,6 +18,8 @@ MKH.logbook = (function () {
     return sections[camp] || [];
   }
 
+  const sectionOf = (camp, id) => sectionsOf(camp).find((item) => item.id === id) || {};
+
   /* ── 값 ── (run 이 null 이면 진행 없이 펴는 자리 — 적힌 것이 없다) */
   function valueOf(run, camp, id) {
     return (((run || {}).book || {})[camp] || {})[id];
@@ -39,9 +41,9 @@ MKH.logbook = (function () {
     }
   }
 
-  /* 줄 하나를 제 칸(line.sec)에 적는다. 그런 칸이 없으면 false. */
+  /* 기록지 줄 하나를 제 칸(line.sec)에 적는다. 그런 칸이 없으면 false. */
   function placeLine(run, camp, line) {
-    const section = sectionsOf(camp).find((item) => item.id === line.sec) || {};
+    const section = sectionOf(camp, line.sec);
     const item = (section.items || []).find((one) => one.name === line.text);
     if (section.type === 'checks' && item) {
       openValue(run, camp, section.id, {})[item.id] = true;
@@ -55,9 +57,56 @@ MKH.logbook = (function () {
     return true;
   }
 
-  /* 끝내기 창 · 막간의 기록지 줄 가운데 제 칸이 따로 있는 것을 그 칸에 적고, 적은 글들을 돌려준다(진행 기록의 placed — 기록 줄에서는 감춘다). */
-  function place(run, camp, lines) {
-    return lines.filter((line) => line.sec && placeLine(run, camp, line)).map((line) => line.text);
+  /* 적힌 글이 그 줄인가(「#X#」 · 「#name#」 자리는 아무 글이나). */
+  function isLine(pattern, text) {
+    const parts = pattern.split(/#X#|#name#/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    return new RegExp('^' + parts.join('.+') + '$').test(text);
+  }
+
+  /* 줄 긋기: 그 칸의 줄 · 손으로 적은 줄 · 끝낸 시나리오에 적힌 줄에서. id 가 없으면(칸 통째 — 실종자 칸) 그 칸의 줄을 모두. */
+  function strikeLines(run, camp, line) {
+    const hit = (text) => (line.texts || []).some((pattern) => isLine(pattern, text));
+    const value = valueOf(run, camp, line.sec);
+    const own = Array.isArray(value) ? value : (value && value.lines) || [];
+    own.filter((one) => !line.id || hit(one.text)).forEach((one) => (one.out = true));
+    (valueOf(run, camp, NOTES) || []).filter((one) => hit(one.text)).forEach((one) => (one.out = true));
+    Object.values(run.log || {}).forEach((entry) => {
+      const found = (entry.logged || []).filter((text) => hit(text) && !(entry.struck || []).includes(text));
+      entry.struck = found.length ? (entry.struck || []).concat(found) : entry.struck;
+    });
+  }
+
+  function writeSupply(run, camp, line) {
+    const seats = openValue(run, camp, line.sec, {});
+    const own = seats[line.seat] || [];
+    const at = own.findIndex((one) => !one.out && one.text === line.lose);
+    seats[line.seat] = line.gain ? own.concat({ text: line.gain }) : own.filter((_, index) => index !== at);
+  }
+
+  function writeCount(run, camp, line) {
+    const type = sectionOf(camp, line.sec).type;
+    if (type === 'rel') {
+      openValue(run, camp, line.sec, { n: 0, lines: [] }).n = line.n;
+    } else if (type === 'count') {
+      openValue(run, camp, line.sec, 0);
+      run.book[camp][line.sec] = line.n;
+    }
+  }
+
+  /* 막간 · 결말의 줄(js/guideeffects.js) 가운데 기록지의 칸을 바꾸는 것 → 적는 함수. */
+  const WRITES = {
+    strike: strikeLines,
+    count: writeCount,
+    task: (run, camp, line) => (openValue(run, camp, line.sec, {})[line.seat] = line.n),
+    person: (run, camp, line) => (openValue(run, camp, line.sec, {})[line.code] = line.value),
+    key: (run, camp, line) => (openValue(run, camp, 'keys', {})[line.id] = line.holderName || ''),
+    supply: writeSupply,
+  };
+
+  /* 끝내기 창 · 막간의 줄들을 기록지에 적는다. 돌려주는 것 = 제 칸이 따로 있어 그 칸에 적은 글들(진행 기록의 placed — 기록 줄에서는 감춘다). */
+  function record(run, camp, lines) {
+    lines.filter((line) => WRITES[line.kind]).forEach((line) => WRITES[line.kind](run, camp, line));
+    return lines.filter((line) => line.kind === 'log' && line.sec && placeLine(run, camp, line)).map((line) => line.text);
   }
 
   /* 손으로 적은 캠페인 기록(줄을 그어 지운 것은 뺀다) — 펴기 전 질문이 끝낸 시나리오의 줄과 같이 읽는다. */
@@ -79,7 +128,7 @@ MKH.logbook = (function () {
 
   /* ── 고치기: 화면의 data-book* 하나 → 진행 문서 고침. data = { book(무엇을), sec, id, by, text } ── */
   function listFor(run, camp, data) {
-    const section = sectionsOf(camp).find((item) => item.id === data.sec) || {};
+    const section = sectionOf(camp, data.sec);
     if (section.type === 'rel') {
       return openValue(run, camp, data.sec, { n: 0, lines: [] }).lines;
     }
@@ -345,8 +394,7 @@ MKH.logbook = (function () {
     const cards = (row.cards || []).map((code) => (MKH.data.card(code) || { name: code }).name);
     return [
       '경험치 +' + (row.xp || 0),
-      row.physical ? '육체 외상 +' + row.physical : '',
-      row.mental ? '정신 외상 +' + row.mental : '',
+      ...campaign().traumaWords(row),
       cards.length ? '「' + cards.join('」 · 「') + '」' : '',
       campaign().fateWord(row),
     ]
@@ -515,5 +563,5 @@ MKH.logbook = (function () {
     );
   }
 
-  return { load, html, bind, bindStore, place, handLines, countOf, countInLines, settleWords, memoOf };
+  return { load, html, bind, bindStore, record, handLines, countOf, countInLines, settleWords, memoOf };
 })();

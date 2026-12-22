@@ -113,15 +113,11 @@ MKH.roomscene = (function () {
   }
 
   /* 12-15 18:23 망령 (시나리오 제작기 「다~~~ 해봐」): 오리지널 시나리오 문서의 도입 글 · 준비 · 결말을 탁자가 공식 자료와 같은 꼴로 읽는다.
-     customGuide = 캠페인 안내 창의 줄(part 가 있으면 그 결말의 글) — 오리지널이 아니면 null. */
-  function customGuide(scenId, part) {
+     customGuide = 캠페인 안내 창의 줄 — 오리지널이 아니면 null. */
+  function customGuide(scenId) {
     const doc = customDocs().find((item) => item.id === scenId);
     if (!doc) {
       return null;
-    }
-    if (part) {
-      const resolution = (doc.resolutions || []).find((item) => item.id === part);
-      return resolution && resolution.story ? [{ d: 0, k: 'story', s: resolution.story }] : [];
     }
     const setup = String(doc.setup || '')
       .split('\n')
@@ -130,7 +126,7 @@ MKH.roomscene = (function () {
     return (doc.intro ? [{ d: 0, k: 'story', s: doc.intro }] : []).concat(setup.length ? [{ d: 0, k: 'title', s: '게임 준비' }] : [], setup);
   }
 
-  /* 끝내기 창의 결말 목록(data/resolutions.json 과 같은 꼴 — 기록지 줄 · 모두의 보너스 경험치 · 외상). 오리지널이 아니면 null. */
+  /* 끝내기 창의 결말 목록: 글(story)과 줄(js/guideeffects.js 와 같은 꼴 — 기록지 · 모두의 보너스 경험치 · 외상). 오리지널이 아니면 null. */
   function customResolutions(scenId) {
     const doc = customDocs().find((item) => item.id === scenId);
     if (!doc) {
@@ -139,17 +135,13 @@ MKH.roomscene = (function () {
     return (doc.resolutions || []).map((item) => ({
       id: item.id,
       name: item.name || item.id,
-      more: false,
+      story: item.story || '',
       lines: String(item.log || '')
         .split('\n')
         .filter((line) => line.trim())
         .map((line) => ({ kind: 'log', text: line.trim() }))
-        .concat(item.xp ? [{ kind: 'xp', by: Number(item.xp), who: 'all' }] : [])
-        .concat(
-          item.physical || item.mental
-            ? [{ kind: 'trauma', physical: Number(item.physical) || 0, mental: Number(item.mental) || 0, who: 'all' }]
-            : [],
-        ),
+        .concat(item.xp ? [{ kind: 'xp', by: Number(item.xp) }] : [])
+        .concat(item.physical || item.mental ? [{ kind: 'trauma', physical: Number(item.physical) || 0, mental: Number(item.mental) || 0 }] : []),
     }));
   }
 
@@ -283,7 +275,7 @@ MKH.roomscene = (function () {
     const twin = returnReference(reference.code);
     const name = twin ? twin.name : '돌아온 ' + reference.name;
     const buttons = MKH.auto.sceneButtons(reference.code, answers).concat(MKH.auto.sceneButtons(RETURN_KEY + reference.code, answers));
-    return { id: reference.code, name, reference, scene, steps: returnSteps(reference, scene, answers), buttons };
+    return { id: reference.code, name, reference, scene, steps: returnSteps(reference, scene, answers), buttons, returned: true };
   }
 
   function officialPick(reference, answers) {

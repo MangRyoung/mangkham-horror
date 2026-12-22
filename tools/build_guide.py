@@ -964,7 +964,7 @@ def section_titles(source, folder, words):
     """그 캠페인 기록지의 칸 이름(campaign.json 의 campaign_log) — 한국어 번역이 있으면 그것."""
     path = os.path.join(source, folder, 'campaign.json')
     campaign = load(path) if os.path.exists(path) else {}
-    return {item['id']: korean(item.get('title'), words) or GUIDE_WORDS.get(item.get('title'), item.get('title', '')) for item in campaign.get('campaign_log') or [] if item.get('id')}
+    return {item['id']: LOGBOOK_WORDS.get(item.get('title')) or korean(item.get('title'), words) or GUIDE_WORDS.get(item.get('title'), item.get('title', '')) for item in campaign.get('campaign_log') or [] if item.get('id')}
 
 
 # 12-23 01:42 망령 「기록지는 PDF이미지가 아니라 해당 느낌의 UI 로 바꿔서 실질적으로 이용하기 편리하도록 싹 개선해」: 캠페인마다 다른 기록지의 칸(campaign_log)을

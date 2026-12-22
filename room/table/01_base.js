@@ -12,7 +12,6 @@ MKH.table = (function () {
   const cardOf = (code) => MKH.data.card(code) || { name: code, code };
   /* 이 브라우저에서만 쓰는 화면 상태: 매트를 보고 있는 자리 · 빈 칸을 고르는 중인 일 · 창이 다루는 대상. */
   const ui = {
-    interludeItems: {},
     shown: '',
     pick: null,
     focus: null,
