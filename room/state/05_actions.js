@@ -502,8 +502,9 @@
   /* 12-15 15:58 망령 「버린 카드 더미 전체를 한 번에 덱에 넣고 섞기 있어야 할 듯」: withDiscard 면 버린 더미를 모두 덱에 넣고 섞는다. */
   function shuffleDeck(table, seat, withDiscard = false) {
     const moved = withDiscard ? seat.discard.splice(0) : [];
-    seat.deck.push(...moved);
-    shuffle(seat.deck);
+    if (!mixInto(table, seat, moved)) {
+      return;
+    }
     log(table, seat.name + ': ' + (withDiscard ? '버린 더미 ' + moved.length + '장을 덱에 넣고 ' : '') + '덱을 섞었어요.');
   }
 

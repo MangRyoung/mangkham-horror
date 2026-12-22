@@ -321,9 +321,8 @@ MKH.tablestate = (function () {
       return '';
     }
     const code = shuffle(pool)[0].code;
-    if (to === 'deck') {
-      seat.deck = shuffle(seat.deck.concat(code));
-    } else {
+    const mixed = to === 'deck' && mixInto(table, seat, [code]);
+    if (to !== 'deck') {
       seat.hand.push(code);
     }
     seat.gained = (seat.gained || []).concat(code);
@@ -333,7 +332,7 @@ MKH.tablestate = (function () {
         ': 무작위 기본 약점 「' +
         nameOf(code) +
         '」을(를) ' +
-        (to === 'deck' ? '덱에 섞었어요' : '손에 넣었어요') +
+        (to !== 'deck' ? '손에 넣었어요' : mixed ? '덱에 섞었어요' : '얻었어요') +
         ' — 끝낼 때 시트 덱에도 넣어요.',
     );
     return code;
@@ -786,6 +785,41 @@ MKH.tablestate = (function () {
       }
     });
     return Array.from(byCell.values());
+  }
+
+  /* ── 조각 026_empty_deck.js — 빈 덱에는 카드 한 장을 섞어 넣지 못한다(FAQ 1.13) ── */
+  /* 12-22 23:39 망령 「덱에 카드 1장도 없으면 섞여들어갑니다 작동 안하고 덱 맨 위(밑)에 둡니다만 작동하는 거」 · 23:46 「덱 0장이면 섞여들어갑니다는 묘지로 간다」:
+     카드 한 장을 빈 조사자 덱 · 조우 덱에 섞으려 하면 버린 더미로 간다(공식 FAQ 1.13 은 플레이 중인 카드면 그 자리에 남긴다 — 망령 결정은 모두 버린 더미).
+     여러 장을 한꺼번에 섞는 일 · 덱이 비어 버린 더미로 새 덱을 만드는 일 · 시나리오 세팅(덱 만들기) · 시나리오 더미는 그대로 한다.
+     새 「덱에 섞기」 일도 덱에 바로 넣지 말고 mixInto 를 부른다. */
+
+  /* 조우 덱은 비면 곧바로 버린 더미를 섞어 새 덱이 된다(규칙서) — 뽑을 때까지 미뤄 둔 그 일을 먼저 한다. 그래도 비었으면 참. */
+  function encounterEmpty(table) {
+    if (!table.enc.deck.length && table.enc.discard.length) {
+      table.enc.deck = shuffle(table.enc.discard.splice(0));
+      autoLog(table, '조우 덱이 비어 조우 버린 더미를 섞어 새 조우 덱으로 했어요.');
+    }
+    return !table.enc.deck.length;
+  }
+
+  /* 이미 꺼낸 카드들을 그 덱(seat 이 없으면 조우 덱)에 섞는다. 빈 덱에 한 장이면 버린 더미에 놓고 거짓. */
+  function mixInto(table, seat, codes) {
+    if (codes.length === 1 && (seat ? !seat.deck.length : encounterEmpty(table))) {
+      const [code] = codes;
+      (seat ? discardPileOf(table, seat, code) : table.enc.discard).push(code);
+      log(
+        table,
+        '알림 — ' +
+          (seat ? seat.name + '의 덱' : '조우 덱') +
+          '에 카드가 한 장도 없어 「' +
+          nameOf(code) +
+          '」을(를) 섞지 못하고 버린 더미에 놓았어요.',
+      );
+      return false;
+    }
+    const pile = seat || table.enc;
+    pile.deck = shuffle(pile.deck.concat(codes));
+    return true;
   }
 
   /* ── 조각 02_setup.js — 시나리오 세팅 구문 · 더미 · 진행 중 동작 ── */
@@ -2503,9 +2537,9 @@ MKH.tablestate = (function () {
     shedAttached(table, item);
     layCluesDown(table, seat, item);
     if (!toHand && soakFull(item) && MKH.auto.defeatShuffle(item.code)) {
-      home.deck.push(item.code);
-      shuffle(home.deck);
-      moveLog(table, seat.name + ': 쓰러진 「' + nameOf(item.code) + '」을(를) 덱에 섞었어요.', item.code, { seat });
+      if (mixInto(table, home, [item.code])) {
+        moveLog(table, seat.name + ': 쓰러진 「' + nameOf(item.code) + '」을(를) 덱에 섞었어요.', item.code, { seat });
+      }
       return;
     }
     (toHand ? home.hand : discardPileOf(table, home, item.code)).push(item.code);
@@ -2648,6 +2682,10 @@ MKH.tablestate = (function () {
 
   function effectIntoEncounterTop(table, seat, item, effect) {
     removeFromZones(seat, item);
+    if (encounterEmpty(table)) {
+      mixInto(table, null, [item.code]);
+      return;
+    }
     const top = table.enc.deck.splice(0, effect.count);
     table.enc.deck.unshift(...shuffle(top.concat(item.code)));
   }
@@ -3803,7 +3841,7 @@ MKH.tablestate = (function () {
     const toDeck = take(effect.deck);
     seat.hand.push(...toHand);
     if (toDeck.length) {
-      seat.deck = shuffle(seat.deck.concat(toDeck));
+      mixInto(table, seat, toDeck);
     }
     autoLog(
       table,
@@ -5416,8 +5454,9 @@ MKH.tablestate = (function () {
   /* 12-15 15:58 망령 「버린 카드 더미 전체를 한 번에 덱에 넣고 섞기 있어야 할 듯」: withDiscard 면 버린 더미를 모두 덱에 넣고 섞는다. */
   function shuffleDeck(table, seat, withDiscard = false) {
     const moved = withDiscard ? seat.discard.splice(0) : [];
-    seat.deck.push(...moved);
-    shuffle(seat.deck);
+    if (!mixInto(table, seat, moved)) {
+      return;
+    }
     log(table, seat.name + ': ' + (withDiscard ? '버린 더미 ' + moved.length + '장을 덱에 넣고 ' : '') + '덱을 섞었어요.');
   }
 
@@ -6193,8 +6232,9 @@ MKH.tablestate = (function () {
     if (enemy.gone === '섞고 급증') {
       /* 조우 덱에 이 카드뿐이면 섞고 뽑기가 끝없이 되풀이되니 거기서 멈춘다. */
       const others = table.enc.deck.concat(table.enc.discard).some((code) => code !== enemy.code);
-      table.enc.deck = shuffle(table.enc.deck.concat(enemy.code));
-      autoLog(table, name + '조우 덱에 도로 섞었어요.' + (others ? '' : ' 다른 조우 카드가 없어 더 뽑지 않아요.'));
+      if (mixInto(table, null, [enemy.code])) {
+        autoLog(table, name + '조우 덱에 도로 섞었어요.' + (others ? '' : ' 다른 조우 카드가 없어 더 뽑지 않아요.'));
+      }
       return others;
     }
     shown.held = true;
@@ -9368,10 +9408,7 @@ MKH.tablestate = (function () {
   /* 고른 적(table.target)을 판에서 보낸다 — 버리기 · 조우 덱 섞기 · 덱 밑 · 승점 더미. 「(정예 빼고)」는 후보에서 이미 뺀다. */
   const AWAY_TO = {
     '버린 더미로': (table, code) => table.enc.discard.push(code),
-    '조우 덱에 섞기': (table, code) => {
-      table.enc.deck.push(code);
-      shuffle(table.enc.deck);
-    },
+    '조우 덱에 섞기': (table, code) => mixInto(table, null, [code]),
     '조우 덱 밑으로': (table, code) => table.enc.deck.push(code),
     '승점 더미로': (table, code) => table.victory.push(code),
   };
@@ -11109,8 +11146,7 @@ MKH.tablestate = (function () {
     '라운드 끝에 버리기': (table, seat, uid) => leaveZone(table, seat, 'play', uid, false),
     '라운드 끝에 덱에 섞기': (table, seat, uid) => {
       leaveZone(table, seat, 'play', uid, true);
-      seat.deck.push(seat.hand.pop());
-      shuffle(seat.deck);
+      mixInto(table, seat, [seat.hand.pop()]);
     },
   };
 
@@ -11172,10 +11208,7 @@ MKH.tablestate = (function () {
   /* 낸 사건을 버린 더미 대신 둘 곳(걸어 둔 것이 있을 때) — 낸 효과까지 하고 나서. */
   const AFTER_PLAY = {
     '덱 밑으로': (table, seat, code) => seat.deck.push(code),
-    '덱에 섞기': (table, seat, code) => {
-      seat.deck.push(code);
-      shuffle(seat.deck);
-    },
+    '덱에 섞기': (table, seat, code) => mixInto(table, seat, [code]),
     '게임에서 빼기': (table, seat, code) => (seat.removed = (seat.removed || []).concat(code)),
   };
 
@@ -11361,9 +11394,7 @@ MKH.tablestate = (function () {
   function effectAttachedToDeck(table, seat, item) {
     const card = zoneItem(seat, 'play', item.uid);
     const one = card && (card.attached || []).pop();
-    if (one) {
-      seat.deck.push(one.code);
-      shuffle(seat.deck);
+    if (one && mixInto(table, seat, [one.code])) {
       log(table, seat.name + ': 「' + nameOf(item.code) + '」에 붙은 카드 한 장을 덱에 섞었어요.');
     }
   }
@@ -11395,10 +11426,16 @@ MKH.tablestate = (function () {
     askOne(table, seat, item, options, '손에 그런 카드가 없어요.');
   }
 
+  /* 몇 장을 고를지는 고르기가 끝나야 안다 — 빈 덱에 한 장만 골랐으면 그 카드는 버린 더미로(026 mixInto). */
+  function effectHandMixed(table, seat) {
+    const codes = seat.mixed === seat.deck.length ? seat.deck.splice(0) : [];
+    mixInto(table, seat, codes);
+  }
+
   function effectHandToDeckPick(table, seat, item, effect) {
     seat.mixed = effect.again ? seat.mixed : 0;
     const next = Object.assign({}, effect, { again: true });
-    const done = { text: '그만 — 덱 섞기', effects: [{ op: 'deckShuffled' }].concat(effect.effects) };
+    const done = { text: '그만 — 덱 섞기', effects: [{ op: 'handMixed' }].concat(effect.effects) };
     const options = handOptions(
       seat,
       item,
@@ -11822,6 +11859,7 @@ MKH.tablestate = (function () {
       seat.deck.push(pickFromHand(table, seat, effect.code));
       seat.mixed = (seat.mixed || 0) + 1;
     },
+    handMixed: effectHandMixed,
     deckShuffled: (table, seat) => shuffle(seat.deck),
     burnHand: effectBurnHand,
     handDrop: (table, seat, item, effect) => {
@@ -12680,6 +12718,11 @@ MKH.tablestate = (function () {
   }
 
   function mixIntoDeck(table, code, { key, end, count }) {
+    const seat = table.seats[key.split(':')[1]];
+    if (seat ? !seat.deck.length : key === 'enc' && encounterEmpty(table)) {
+      mixInto(table, seat, [code]);
+      return seat ? seat.name + '의 버린 더미' : '조우 버린 더미';
+    }
     const deck = deckByKey(table, key);
     const from = end === 'top' ? 0 : Math.max(0, deck.length - count);
     const mixed = shuffle(deck.slice(from, from + count).concat(code));
@@ -14268,8 +14311,7 @@ MKH.tablestate = (function () {
   function effectSelfToDeck(table, seat, item) {
     const code = pullAny(table, seat, item);
     delete seat.replayed;
-    if (code) {
-      seat.deck = shuffle(seat.deck.concat(code));
+    if (code && mixInto(table, seat, [code])) {
       autoLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 덱에 넣고 섞었어요.');
     }
   }
@@ -14277,9 +14319,8 @@ MKH.tablestate = (function () {
   /* 육신을 벗어난 경험. */
   function effectHandRenew(table, seat, item) {
     const count = seat.hand.length;
-    seat.deck = shuffle(seat.deck.concat(seat.hand));
-    seat.hand = [];
     autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」 — 손 ' + count + '장을 덱에 섞고 같은 수를 뽑아요.');
+    mixInto(table, seat, seat.hand.splice(0));
     runEffects(table, seat, item, MKH.auto.parseSteps('카드 뽑기 ' + count));
   }
 
@@ -14475,25 +14516,26 @@ MKH.tablestate = (function () {
     autoLog(table, seat.name + ': 버린 더미 ' + gone.length + '장을 게임에서 뺐어요.');
   }
 
-  function shuffleAssetIn(table, seat, asset) {
-    if (isPermanent(asset.code)) {
-      return;
+  function shuffleAssetsIn(table, seat, assets) {
+    const going = assets.filter((asset) => !isPermanent(asset.code));
+    going.forEach((asset) => {
+      removeFromZones(seat, asset);
+      table.bag.push(...(asset.sealed || []));
+      shedAttached(table, asset);
+    });
+    const codes = going.map((asset) => asset.code);
+    if (codes.length && mixInto(table, seat, codes)) {
+      autoLog(table, seat.name + ': ' + codes.map((code) => '「' + nameOf(code) + '」').join(' · ') + '을(를) 덱에 섞었어요.');
     }
-    removeFromZones(seat, asset);
-    table.bag.push(...(asset.sealed || []));
-    shedAttached(table, asset);
-    seat.deck = shuffle(seat.deck.concat(asset.code));
-    autoLog(table, seat.name + ': 「' + nameOf(asset.code) + '」을(를) 덱에 섞었어요.');
   }
 
   function effectAssetsAll(table, seat, item, effect) {
-    assetsOf(seat, effect).forEach((asset) => {
-      if (effect.how === '덱에 섞기') {
-        shuffleAssetIn(table, seat, asset);
-      } else {
-        ASSET_DOES[effect.how](table, seat, asset);
-      }
-    });
+    const assets = assetsOf(seat, effect);
+    if (effect.how === '덱에 섞기') {
+      shuffleAssetsIn(table, seat, assets);
+    } else {
+      assets.forEach((asset) => ASSET_DOES[effect.how](table, seat, asset));
+    }
   }
 
   function effectHandToss(table, seat, item, effect) {
@@ -14618,7 +14660,7 @@ MKH.tablestate = (function () {
     }
     codes.forEach((code) => table.aside.splice(table.aside.indexOf(code), 1));
     seat.play.push(playItem(table, codes[0]));
-    seat.deck = shuffle(seat.deck.concat(codes.slice(1)));
+    mixInto(table, seat, codes.slice(1));
     autoLog(table, seat.name + ': 결속 카드 「' + nameOf(codes[0]) + '」을(를) 들이고 나머지 ' + (codes.length - 1) + '장은 덱에 섞었어요.');
   }
 
@@ -14689,14 +14731,14 @@ MKH.tablestate = (function () {
 
   /* ── 덱 · 컬렉션 ── */
   const PUT_CARD = {
-    '버린 더미로': (seat, code) => seat.discard.push(code),
-    '덱 밑으로': (seat, code) => seat.deck.push(code),
-    '덱에 섞기': (seat, code) => (seat.deck = shuffle(seat.deck.concat(code))),
-    손으로: (seat, code) => seat.hand.push(code),
+    '버린 더미로': (table, seat, codes) => seat.discard.push(...codes),
+    '덱 밑으로': (table, seat, codes) => seat.deck.push(...codes),
+    '덱에 섞기': (table, seat, codes) => mixInto(table, seat, codes),
+    손으로: (table, seat, codes) => seat.hand.push(...codes),
   };
 
   function effectCollectCard(table, seat, item, effect) {
-    PUT_CARD[effect.to](seat, effect.code);
+    PUT_CARD[effect.to](table, seat, [effect.code]);
     seat.gained = (seat.gained || []).concat(effect.code);
     autoLog(table, seat.name + ': 컬렉션의 「' + nameOf(effect.code) + '」 — ' + effect.to + '(끝내기 창의 얻은 카드에도 적었어요).');
   }
@@ -14728,10 +14770,8 @@ MKH.tablestate = (function () {
   function effectCodeFromDiscard(table, seat, item, effect) {
     const found = seat.discard.filter((code) => code === effect.code).length;
     const count = effect.all ? found : Math.min(1, found);
-    Array.from({ length: count }).forEach(() => {
-      seat.discard.splice(seat.discard.lastIndexOf(effect.code), 1);
-      PUT_CARD[effect.to](seat, effect.code);
-    });
+    Array.from({ length: count }).forEach(() => seat.discard.splice(seat.discard.lastIndexOf(effect.code), 1));
+    PUT_CARD[effect.to](table, seat, Array(count).fill(effect.code));
     log(table, seat.name + ': 버린 더미의 「' + nameOf(effect.code) + '」 ' + count + '장 — ' + effect.to + '.');
   }
 
@@ -14744,7 +14784,7 @@ MKH.tablestate = (function () {
     if (effect.to === '플레이 영역에') {
       putInPlay(table, seat, playItem(table, item.code));
     } else {
-      PUT_CARD[effect.to === '버리기' ? '버린 더미로' : effect.to](seat, item.code);
+      PUT_CARD[effect.to === '버리기' ? '버린 더미로' : effect.to](table, seat, [item.code]);
     }
     autoLog(table, seat.name + ': 덱에서 찾은 「' + nameOf(item.code) + '」 — ' + effect.to + '.');
   }
@@ -15003,8 +15043,9 @@ MKH.tablestate = (function () {
       return;
     }
     seat.discard.splice(seat.discard.lastIndexOf(code), 1);
-    seat.deck = shuffle(seat.deck.concat(code));
-    autoLog(table, '「' + nameOf(item.code) + '」 — ' + seat.name + ': 「' + nameOf(code) + '」을(를) 덱에 섞었어요.');
+    if (mixInto(table, seat, [code])) {
+      autoLog(table, '「' + nameOf(item.code) + '」 — ' + seat.name + ': 「' + nameOf(code) + '」을(를) 덱에 섞었어요.');
+    }
   }
 
   /* ── 공격 · 조우 카드 무르기 ── */
@@ -15041,7 +15082,7 @@ MKH.tablestate = (function () {
 
   const RECALL_TO = {
     버리기: (table, code) => table.enc.discard.push(code),
-    '덱에 섞기': (table, code) => (table.enc.deck = shuffle(table.enc.deck.concat(code))),
+    '덱에 섞기': (table, code) => mixInto(table, null, [code]),
     '덱 위로': (table, code) => table.enc.deck.unshift(code),
     '게임에서 빼기': () => {},
   };
@@ -15633,8 +15674,8 @@ MKH.tablestate = (function () {
   function effectStarTop(table, seat) {
     const code = seat.deck.shift();
     if (code && isWeakness(code)) {
-      seat.deck = shuffle(seat.deck.concat(code));
-      autoLog(table, seat.name + ': 맨 위 카드가 약점 「' + nameOf(code) + '」이라 덱에 섞었어요.');
+      autoLog(table, seat.name + ': 맨 위 카드가 약점 「' + nameOf(code) + '」이라 덱에 섞어요.');
+      mixInto(table, seat, [code]);
     } else if (code) {
       seat.discard.push(code);
       seat.starred = code;
@@ -15931,8 +15972,9 @@ MKH.tablestate = (function () {
     pickedRes: picked((table, seat, enemy, effect) => (enemy.res = Math.max(0, (enemy.res || 0) + effect.by))),
     pickedToDeck: picked((table, seat, enemy) => {
       const code = MOVE_FROM.enemy(table, { uid: enemy.uid });
-      AWAY_TO['조우 덱에 섞기'](table, code);
-      moveLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 조우 덱에 섞었어요.', code);
+      if (mixInto(table, null, [code])) {
+        moveLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 조우 덱에 섞었어요.', code);
+      }
     }),
     assetFlip: pickedAsset((table, owner, asset) => flipZoneItem(table, owner, 'play', asset.uid)),
     assetCash: pickedAsset((table, owner, asset) => {
@@ -18584,12 +18626,9 @@ MKH.tablestate = (function () {
     handStrike: (table, seat, item, effect) => {
       const foes = seat.hand.filter((code) => effect.codes.includes(code));
       seat.hand = seat.hand.filter((code) => !foes.includes(code));
-      foes.forEach((code) => {
-        enemyHits(table, { uid: '', code, damage: 0, at: seat.at, engaged: seat.id }, seat);
-        table.enc.deck.push(code);
-      });
-      table.enc.deck = shuffle(table.enc.deck);
-      log(table, seat.name + ': 손에 숨긴 적 ' + foes.length + '장이 공격하고 조우 덱에 섞였어요.');
+      foes.forEach((code) => enemyHits(table, { uid: '', code, damage: 0, at: seat.at, engaged: seat.id }, seat));
+      mixInto(table, null, foes);
+      log(table, seat.name + ': 손에 숨긴 적 ' + foes.length + '장이 공격했어요(조우 덱에 섞기).');
     },
     fireThreat: (table, seat, item, effect) =>
       seat.threat.filter((one) => effect.codes.includes(one.code)).forEach((one) => runForced(table, seat, one, effect.when)),
@@ -18673,9 +18712,7 @@ MKH.tablestate = (function () {
 
   const PLACE_GOES = {
     버리기: (table, code) => table.enc.discard.push(code),
-    '조우 덱에 섞기': (table, code) => {
-      table.enc.deck = shuffle(table.enc.deck.concat(code));
-    },
+    '조우 덱에 섞기': (table, code) => mixInto(table, null, [code]),
     '승점 더미로': (table, code) => table.victory.push(code),
     '따로 두기': (table, code) => table.aside.push(code),
     '게임에서 빼기': () => {},
@@ -19338,8 +19375,9 @@ MKH.tablestate = (function () {
     }
     table.bag.push(...(asset.sealed || []));
     shedAttached(table, asset);
-    seat.deck = shuffle(seat.deck.concat(asset.code));
-    moveLog(table, seat.name + ': 「' + nameOf(asset.code) + '」을(를) 덱에 섞었어요.', asset.code, { seat });
+    if (mixInto(table, seat, [asset.code])) {
+      moveLog(table, seat.name + ': 「' + nameOf(asset.code) + '」을(를) 덱에 섞었어요.', asset.code, { seat });
+    }
     if (effect.wounds) {
       seat.damage += asset.damage || 0;
       seat.horror += asset.horror || 0;
@@ -21144,9 +21182,7 @@ MKH.tablestate = (function () {
 
   function effectVictoryToDeck(table, seat, item, effect) {
     const index = table.victory.indexOf(effect.code);
-    if (index >= 0) {
-      table.enc.deck.push(...table.victory.splice(index, 1));
-      shuffle(table.enc.deck);
+    if (index >= 0 && mixInto(table, null, table.victory.splice(index, 1))) {
       autoLog(table, '승점 더미의 「' + nameOf(effect.code) + '」을(를) 조우 덱에 섞었어요.');
     }
   }
@@ -21245,7 +21281,7 @@ MKH.tablestate = (function () {
     if (effect.to) {
       intoPile(table, code, effect.to);
     } else {
-      table.enc.deck = shuffle(table.enc.deck.concat(code));
+      mixInto(table, null, [code]);
     }
     autoLog(
       table,
@@ -22151,8 +22187,9 @@ MKH.tablestate = (function () {
     weakBack: effectWeakBack,
     weakBackOne: (table, seat, item, effect) => {
       seat.discard.splice(seat.discard.indexOf(effect.code), 1);
-      seat.deck = shuffle(seat.deck.concat(effect.code));
-      moveLog(table, seat.name + ': 「' + nameOf(effect.code) + '」을(를) 덱에 섞었어요.', effect.code, { seat });
+      if (mixInto(table, seat, [effect.code])) {
+        moveLog(table, seat.name + ': 「' + nameOf(effect.code) + '」을(를) 덱에 섞었어요.', effect.code, { seat });
+      }
     },
     packUnder: effectPackUnder,
     packOne: effectPackOne,
@@ -22717,8 +22754,9 @@ MKH.tablestate = (function () {
     underToDeck: fromUnder(
       (table, seat, code) => {
         disownCard(table, code, seat);
-        seat.deck = shuffle(seat.deck.concat(code));
-        moveLog(table, seat.name + ': 장소 밑의 「' + nameOf(code) + '」을(를) 덱에 섞었어요.', code, { seat });
+        if (mixInto(table, seat, [code])) {
+          moveLog(table, seat.name + ': 장소 밑의 「' + nameOf(code) + '」을(를) 덱에 섞었어요.', code, { seat });
+        }
       },
       (code) => !(MKH.data.card(code) || {}).encounter_code,
     ),
@@ -23483,9 +23521,13 @@ MKH.tablestate = (function () {
       return;
     }
     takeAside(table, code);
-    seat.deck = shuffle(seat.deck.concat(code));
+    const mixed = mixInto(table, seat, [code]);
     seat.gained = (seat.gained || []).concat(code);
-    moveLog(table, seat.name + ': 따로 둔 「' + nameOf(code) + '」을(를) 덱에 섞었어요 — 끝낼 때 시트 덱에도 넣어요.', code);
+    moveLog(
+      table,
+      seat.name + ': 따로 둔 「' + nameOf(code) + '」을(를) ' + (mixed ? '덱에 섞었어요' : '얻었어요') + ' — 끝낼 때 시트 덱에도 넣어요.',
+      code,
+    );
   }
 
   Object.assign(COUNT_OF, {
@@ -24120,13 +24162,17 @@ MKH.tablestate = (function () {
     }
     LEAVE_SELF[spot.kind](table, spot);
     const [home, deck, gone] = pile.swapped ? [table.enc, 'deck', 'discard'] : [pile, 'codes', 'gone'];
-    if (effect.mix) {
+    /* 덱이 비면 버린 더미가 새 덱이 된다. 둘 다 비었으면 한 장은 못 섞고 버린 더미로(026 mixInto 와 같은 규칙). */
+    const again = effect.mix && !home[deck].length ? (home[gone] || []).splice(0) : [];
+    const mixed = effect.mix && home[deck].length + again.length > 0;
+    home[deck].push(...shuffle(again));
+    if (mixed) {
       home[deck] = shuffle(home[deck].concat(item.code));
     } else {
       home[gone] = (home[gone] || []).concat(item.code);
       pile.own = Array.from(new Set((pile.own || []).concat(item.code)));
     }
-    const where = pile.name.replace(/_/g, ' ') + (effect.mix ? '에 섞었어요.' : '의 버린 더미에 놓았어요.');
+    const where = pile.name.replace(/_/g, ' ') + (mixed ? '에 섞었어요.' : '의 버린 더미에 놓았어요.');
     moveLog(table, '「' + nameOf(item.code) + '」을(를) ' + where, item.code);
   }
 
@@ -24276,8 +24322,9 @@ MKH.tablestate = (function () {
     const weak = seat.discard.filter(isWeakness);
     if (weak.length) {
       seat.discard = seat.discard.filter((code) => !isWeakness(code));
-      seat.deck = shuffle(seat.deck.concat(weak));
-      autoLog(table, seat.name + ': 버린 더미의 약점 ' + weak.length + '장을 덱에 섞었어요.');
+      if (mixInto(table, seat, weak)) {
+        autoLog(table, seat.name + ': 버린 더미의 약점 ' + weak.length + '장을 덱에 섞었어요.');
+      }
     }
   }
 
@@ -25156,9 +25203,9 @@ MKH.tablestate = (function () {
     lentHome: (table, seat, item, effect) => {
       if (seat.discard.includes(effect.code)) {
         seat.discard.splice(seat.discard.lastIndexOf(effect.code), 1);
-        seat.deck.push(effect.code);
-        shuffle(seat.deck);
-        moveLog(table, seat.name + ': 「' + nameOf(effect.code) + '」을(를) 덱에 섞었어요.', effect.code);
+        if (mixInto(table, seat, [effect.code])) {
+          moveLog(table, seat.name + ': 「' + nameOf(effect.code) + '」을(를) 덱에 섞었어요.', effect.code);
+        }
       }
     },
     mixTwins: effectMixTwins,
@@ -25393,9 +25440,9 @@ MKH.tablestate = (function () {
   }
 
   function effectHandCycleEnd(table, seat, item, effect) {
-    seat.deck = shuffle(seat.deck.concat(seat.discard));
-    seat.discard = [];
-    log(table, seat.name + ': 버린 더미를 덱에 섞었어요.');
+    if (mixInto(table, seat, seat.discard.splice(0))) {
+      log(table, seat.name + ': 버린 더미를 덱에 섞었어요.');
+    }
     runEffects(table, seat, item, MKH.auto.parseSteps('카드 뽑기 ' + (effect.count + 1)));
   }
 
@@ -25421,9 +25468,7 @@ MKH.tablestate = (function () {
     '조우 버린 더미로': (table, code) => table.enc.discard.push(code),
     '게임에서 빼기': () => 0,
     '따로 두기': (table, code) => table.aside.push(code),
-    '조우 덱에 섞기': (table, code) => {
-      table.enc.deck = shuffle(table.enc.deck.concat(code));
-    },
+    '조우 덱에 섞기': (table, code) => mixInto(table, null, [code]),
   };
 
   function victoryFits(code, effect) {
@@ -25778,8 +25823,9 @@ MKH.tablestate = (function () {
       return;
     }
     table.enc.discard.splice(at, 1);
-    table.enc.deck = shuffle(table.enc.deck.concat(code));
-    autoLog(table, '「' + nameOf(code) + '」을(를) 조우 덱에 섞었어요.');
+    if (mixInto(table, null, [code])) {
+      autoLog(table, '「' + nameOf(code) + '」을(를) 조우 덱에 섞었어요.');
+    }
   }
 
   function effectCodeExhaust(table, seat, item, effect) {
@@ -25985,8 +26031,9 @@ MKH.tablestate = (function () {
     const owner = (seat ? [seat] : []).concat(seatList(table)).find((one) => one.discard.includes(item.code));
     if (owner) {
       owner.discard.splice(owner.discard.lastIndexOf(item.code), 1);
-      owner.deck = shuffle(owner.deck.concat(item.code));
-      moveLog(table, owner.name + ': 「' + nameOf(item.code) + '」을(를) 덱에 섞었어요.', item.code, { seat: owner });
+      if (mixInto(table, owner, [item.code])) {
+        moveLog(table, owner.name + ': 「' + nameOf(item.code) + '」을(를) 덱에 섞었어요.', item.code, { seat: owner });
+      }
     }
   }
 
@@ -26131,10 +26178,11 @@ MKH.tablestate = (function () {
       return;
     }
     const [kept] = seat.discard.splice(at, 1);
-    seat.deck.push(...seat.discard);
-    seat.discard = [kept];
-    shuffle(seat.deck);
-    moveLog(table, seat.name + ': 「' + nameOf(kept) + '」만 남기고 버린 더미를 덱에 섞었어요.', kept);
+    const mixed = mixInto(table, seat, seat.discard.splice(0));
+    seat.discard.push(kept);
+    if (mixed) {
+      moveLog(table, seat.name + ': 「' + nameOf(kept) + '」만 남기고 버린 더미를 덱에 섞었어요.', kept);
+    }
   }
 
   function effectUnderToHand(table, seat, item, effect) {
@@ -26786,10 +26834,6 @@ MKH.tablestate = (function () {
   }
 
   /* 덱에 무작위로 섞어 넣는다. */
-  function shuffleInto(seat, code) {
-    seat.deck.splice(Math.floor(Math.random() * (seat.deck.length + 1)), 0, code);
-  }
-
   /* 동질적인 안개(08691)가 붙은 장소에서는 섞는 대신 뽑는다(돌려놓는 곳은 내 덱 밑). */
   function mistHere(table, seat) {
     const place = placeOf(table, seat.at);
@@ -26808,9 +26852,10 @@ MKH.tablestate = (function () {
       autoLog(table, seat.name + ': 동질적인 안개 — 테켈리리 ' + taken.length + '장을 섞는 대신 뽑아요.');
       taken.forEach((code) => tekeliReveal(table, seat, code, { ownBottom: true }));
     } else if (taken.length) {
-      taken.forEach((code) => shuffleInto(seat, code));
       seat.gained = (seat.gained || []).concat(taken);
-      autoLog(table, seat.name + ': 테켈리리 덱 맨 위 ' + taken.length + '장을 보지 않고 덱에 섞었어요(테켈리리 덱 ' + pile.length + '장).');
+      if (mixInto(table, seat, taken)) {
+        autoLog(table, seat.name + ': 테켈리리 덱 맨 위 ' + taken.length + '장을 보지 않고 덱에 섞었어요(테켈리리 덱 ' + pile.length + '장).');
+      }
     }
     tekeliLack(table, seat, item, effect, want - taken.length);
   }
@@ -26897,8 +26942,9 @@ MKH.tablestate = (function () {
       seat.deck.push(item.code);
       autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 내 덱 밑에 놓았어요(동질적인 안개).');
     } else if (how.toDeck || (here && MKH.auto.tekeliKeep(here.code))) {
-      shuffleInto(seat, item.code);
-      autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 테켈리리 덱 대신 내 덱에 다시 섞었어요.');
+      if (mixInto(table, seat, [item.code])) {
+        autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 테켈리리 덱 대신 내 덱에 다시 섞었어요.');
+      }
     } else {
       pileOf(table, TEKELI).push(item.code);
       tekeliLeaves(table, seat, item.code);
@@ -27354,8 +27400,9 @@ MKH.tablestate = (function () {
     }
     if (how === 'deck' && owner) {
       table.hollows = table.hollows.filter((entry) => entry !== one);
-      owner.deck = shuffle(owner.deck.concat(one.code));
-      log(table, '공허 「' + nameOf(one.code) + '」을(를) ' + owner.name + '의 덱에 섞었어요.');
+      if (mixInto(table, owner, [one.code])) {
+        log(table, '공허 「' + nameOf(one.code) + '」을(를) ' + owner.name + '의 덱에 섞었어요.');
+      }
       return;
     }
     hollowTaken(table, owner || { name: '?' }, uid, how === 'gone');
@@ -28229,8 +28276,8 @@ MKH.tablestate = (function () {
       return table.seats[seatId].name + '의 위협 영역';
     },
     seatDeck: (table, code, seatId) => {
-      table.seats[seatId].deck = shuffle(table.seats[seatId].deck.concat(code));
-      return table.seats[seatId].name + '의 덱(섞음)';
+      const mixed = mixInto(table, table.seats[seatId], [code]);
+      return table.seats[seatId].name + (mixed ? '의 덱(섞음)' : '의 버린 더미');
     },
     hollow: (table, code, seatId) => {
       addHollow(table, table.seats[seatId], code);
@@ -28245,10 +28292,7 @@ MKH.tablestate = (function () {
     },
     deckTop: (table, code) => table.enc.deck.unshift(code) && '조우 덱 맨 위',
     deckBottom: (table, code) => table.enc.deck.push(code) && '조우 덱 맨 밑',
-    deckShuffle: (table, code) => {
-      table.enc.deck = shuffle(table.enc.deck.concat(code));
-      return '조우 덱(섞음)';
-    },
+    deckShuffle: (table, code) => (mixInto(table, null, [code]) ? '조우 덱(섞음)' : '조우 버린 더미'),
     discard: (table, code) => table.enc.discard.push(code) && '조우 버린 더미',
     aside: (table, code) => table.aside.push(code) && '따로 둔 카드',
     victory: (table, code) => table.victory.push(code) && '승점 더미',

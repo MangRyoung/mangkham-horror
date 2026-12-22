@@ -352,8 +352,8 @@
       return table.seats[seatId].name + '의 위협 영역';
     },
     seatDeck: (table, code, seatId) => {
-      table.seats[seatId].deck = shuffle(table.seats[seatId].deck.concat(code));
-      return table.seats[seatId].name + '의 덱(섞음)';
+      const mixed = mixInto(table, table.seats[seatId], [code]);
+      return table.seats[seatId].name + (mixed ? '의 덱(섞음)' : '의 버린 더미');
     },
     hollow: (table, code, seatId) => {
       addHollow(table, table.seats[seatId], code);
@@ -368,10 +368,7 @@
     },
     deckTop: (table, code) => table.enc.deck.unshift(code) && '조우 덱 맨 위',
     deckBottom: (table, code) => table.enc.deck.push(code) && '조우 덱 맨 밑',
-    deckShuffle: (table, code) => {
-      table.enc.deck = shuffle(table.enc.deck.concat(code));
-      return '조우 덱(섞음)';
-    },
+    deckShuffle: (table, code) => (mixInto(table, null, [code]) ? '조우 덱(섞음)' : '조우 버린 더미'),
     discard: (table, code) => table.enc.discard.push(code) && '조우 버린 더미',
     aside: (table, code) => table.aside.push(code) && '따로 둔 카드',
     victory: (table, code) => table.victory.push(code) && '승점 더미',

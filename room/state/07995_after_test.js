@@ -77,8 +77,7 @@
   function effectSelfToDeck(table, seat, item) {
     const code = pullAny(table, seat, item);
     delete seat.replayed;
-    if (code) {
-      seat.deck = shuffle(seat.deck.concat(code));
+    if (code && mixInto(table, seat, [code])) {
       autoLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 덱에 넣고 섞었어요.');
     }
   }
@@ -86,9 +85,8 @@
   /* 육신을 벗어난 경험. */
   function effectHandRenew(table, seat, item) {
     const count = seat.hand.length;
-    seat.deck = shuffle(seat.deck.concat(seat.hand));
-    seat.hand = [];
     autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」 — 손 ' + count + '장을 덱에 섞고 같은 수를 뽑아요.');
+    mixInto(table, seat, seat.hand.splice(0));
     runEffects(table, seat, item, MKH.auto.parseSteps('카드 뽑기 ' + count));
   }
 

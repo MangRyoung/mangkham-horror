@@ -57,13 +57,17 @@
     }
     LEAVE_SELF[spot.kind](table, spot);
     const [home, deck, gone] = pile.swapped ? [table.enc, 'deck', 'discard'] : [pile, 'codes', 'gone'];
-    if (effect.mix) {
+    /* 덱이 비면 버린 더미가 새 덱이 된다. 둘 다 비었으면 한 장은 못 섞고 버린 더미로(026 mixInto 와 같은 규칙). */
+    const again = effect.mix && !home[deck].length ? (home[gone] || []).splice(0) : [];
+    const mixed = effect.mix && home[deck].length + again.length > 0;
+    home[deck].push(...shuffle(again));
+    if (mixed) {
       home[deck] = shuffle(home[deck].concat(item.code));
     } else {
       home[gone] = (home[gone] || []).concat(item.code);
       pile.own = Array.from(new Set((pile.own || []).concat(item.code)));
     }
-    const where = pile.name.replace(/_/g, ' ') + (effect.mix ? '에 섞었어요.' : '의 버린 더미에 놓았어요.');
+    const where = pile.name.replace(/_/g, ' ') + (mixed ? '에 섞었어요.' : '의 버린 더미에 놓았어요.');
     moveLog(table, '「' + nameOf(item.code) + '」을(를) ' + where, item.code);
   }
 
@@ -213,8 +217,9 @@
     const weak = seat.discard.filter(isWeakness);
     if (weak.length) {
       seat.discard = seat.discard.filter((code) => !isWeakness(code));
-      seat.deck = shuffle(seat.deck.concat(weak));
-      autoLog(table, seat.name + ': 버린 더미의 약점 ' + weak.length + '장을 덱에 섞었어요.');
+      if (mixInto(table, seat, weak)) {
+        autoLog(table, seat.name + ': 버린 더미의 약점 ' + weak.length + '장을 덱에 섞었어요.');
+      }
     }
   }
 

@@ -74,6 +74,11 @@
   }
 
   function mixIntoDeck(table, code, { key, end, count }) {
+    const seat = table.seats[key.split(':')[1]];
+    if (seat ? !seat.deck.length : key === 'enc' && encounterEmpty(table)) {
+      mixInto(table, seat, [code]);
+      return seat ? seat.name + '의 버린 더미' : '조우 버린 더미';
+    }
     const deck = deckByKey(table, key);
     const from = end === 'top' ? 0 : Math.max(0, deck.length - count);
     const mixed = shuffle(deck.slice(from, from + count).concat(code));

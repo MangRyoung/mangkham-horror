@@ -139,9 +139,13 @@
       return;
     }
     takeAside(table, code);
-    seat.deck = shuffle(seat.deck.concat(code));
+    const mixed = mixInto(table, seat, [code]);
     seat.gained = (seat.gained || []).concat(code);
-    moveLog(table, seat.name + ': 따로 둔 「' + nameOf(code) + '」을(를) 덱에 섞었어요 — 끝낼 때 시트 덱에도 넣어요.', code);
+    moveLog(
+      table,
+      seat.name + ': 따로 둔 「' + nameOf(code) + '」을(를) ' + (mixed ? '덱에 섞었어요' : '얻었어요') + ' — 끝낼 때 시트 덱에도 넣어요.',
+      code,
+    );
   }
 
   Object.assign(COUNT_OF, {

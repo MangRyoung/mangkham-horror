@@ -540,9 +540,9 @@
     lentHome: (table, seat, item, effect) => {
       if (seat.discard.includes(effect.code)) {
         seat.discard.splice(seat.discard.lastIndexOf(effect.code), 1);
-        seat.deck.push(effect.code);
-        shuffle(seat.deck);
-        moveLog(table, seat.name + ': 「' + nameOf(effect.code) + '」을(를) 덱에 섞었어요.', effect.code);
+        if (mixInto(table, seat, [effect.code])) {
+          moveLog(table, seat.name + ': 「' + nameOf(effect.code) + '」을(를) 덱에 섞었어요.', effect.code);
+        }
       }
     },
     mixTwins: effectMixTwins,

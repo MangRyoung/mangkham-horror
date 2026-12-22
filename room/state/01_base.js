@@ -320,9 +320,8 @@ MKH.tablestate = (function () {
       return '';
     }
     const code = shuffle(pool)[0].code;
-    if (to === 'deck') {
-      seat.deck = shuffle(seat.deck.concat(code));
-    } else {
+    const mixed = to === 'deck' && mixInto(table, seat, [code]);
+    if (to !== 'deck') {
       seat.hand.push(code);
     }
     seat.gained = (seat.gained || []).concat(code);
@@ -332,7 +331,7 @@ MKH.tablestate = (function () {
         ': 무작위 기본 약점 「' +
         nameOf(code) +
         '」을(를) ' +
-        (to === 'deck' ? '덱에 섞었어요' : '손에 넣었어요') +
+        (to !== 'deck' ? '손에 넣었어요' : mixed ? '덱에 섞었어요' : '얻었어요') +
         ' — 끝낼 때 시트 덱에도 넣어요.',
     );
     return code;

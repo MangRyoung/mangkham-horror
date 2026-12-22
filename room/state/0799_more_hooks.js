@@ -389,10 +389,6 @@
   }
 
   /* 덱에 무작위로 섞어 넣는다. */
-  function shuffleInto(seat, code) {
-    seat.deck.splice(Math.floor(Math.random() * (seat.deck.length + 1)), 0, code);
-  }
-
   /* 동질적인 안개(08691)가 붙은 장소에서는 섞는 대신 뽑는다(돌려놓는 곳은 내 덱 밑). */
   function mistHere(table, seat) {
     const place = placeOf(table, seat.at);
@@ -411,9 +407,10 @@
       autoLog(table, seat.name + ': 동질적인 안개 — 테켈리리 ' + taken.length + '장을 섞는 대신 뽑아요.');
       taken.forEach((code) => tekeliReveal(table, seat, code, { ownBottom: true }));
     } else if (taken.length) {
-      taken.forEach((code) => shuffleInto(seat, code));
       seat.gained = (seat.gained || []).concat(taken);
-      autoLog(table, seat.name + ': 테켈리리 덱 맨 위 ' + taken.length + '장을 보지 않고 덱에 섞었어요(테켈리리 덱 ' + pile.length + '장).');
+      if (mixInto(table, seat, taken)) {
+        autoLog(table, seat.name + ': 테켈리리 덱 맨 위 ' + taken.length + '장을 보지 않고 덱에 섞었어요(테켈리리 덱 ' + pile.length + '장).');
+      }
     }
     tekeliLack(table, seat, item, effect, want - taken.length);
   }
@@ -500,8 +497,9 @@
       seat.deck.push(item.code);
       autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 내 덱 밑에 놓았어요(동질적인 안개).');
     } else if (how.toDeck || (here && MKH.auto.tekeliKeep(here.code))) {
-      shuffleInto(seat, item.code);
-      autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 테켈리리 덱 대신 내 덱에 다시 섞었어요.');
+      if (mixInto(table, seat, [item.code])) {
+        autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 테켈리리 덱 대신 내 덱에 다시 섞었어요.');
+      }
     } else {
       pileOf(table, TEKELI).push(item.code);
       tekeliLeaves(table, seat, item.code);
@@ -957,8 +955,9 @@
     }
     if (how === 'deck' && owner) {
       table.hollows = table.hollows.filter((entry) => entry !== one);
-      owner.deck = shuffle(owner.deck.concat(one.code));
-      log(table, '공허 「' + nameOf(one.code) + '」을(를) ' + owner.name + '의 덱에 섞었어요.');
+      if (mixInto(table, owner, [one.code])) {
+        log(table, '공허 「' + nameOf(one.code) + '」을(를) ' + owner.name + '의 덱에 섞었어요.');
+      }
       return;
     }
     hollowTaken(table, owner || { name: '?' }, uid, how === 'gone');

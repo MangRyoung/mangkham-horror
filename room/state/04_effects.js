@@ -93,6 +93,10 @@
 
   function effectIntoEncounterTop(table, seat, item, effect) {
     removeFromZones(seat, item);
+    if (encounterEmpty(table)) {
+      mixInto(table, null, [item.code]);
+      return;
+    }
     const top = table.enc.deck.splice(0, effect.count);
     table.enc.deck.unshift(...shuffle(top.concat(item.code)));
   }
@@ -1248,7 +1252,7 @@
     const toDeck = take(effect.deck);
     seat.hand.push(...toHand);
     if (toDeck.length) {
-      seat.deck = shuffle(seat.deck.concat(toDeck));
+      mixInto(table, seat, toDeck);
     }
     autoLog(
       table,

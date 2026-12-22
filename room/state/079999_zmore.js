@@ -228,9 +228,9 @@
   }
 
   function effectHandCycleEnd(table, seat, item, effect) {
-    seat.deck = shuffle(seat.deck.concat(seat.discard));
-    seat.discard = [];
-    log(table, seat.name + ': 버린 더미를 덱에 섞었어요.');
+    if (mixInto(table, seat, seat.discard.splice(0))) {
+      log(table, seat.name + ': 버린 더미를 덱에 섞었어요.');
+    }
     runEffects(table, seat, item, MKH.auto.parseSteps('카드 뽑기 ' + (effect.count + 1)));
   }
 
@@ -256,9 +256,7 @@
     '조우 버린 더미로': (table, code) => table.enc.discard.push(code),
     '게임에서 빼기': () => 0,
     '따로 두기': (table, code) => table.aside.push(code),
-    '조우 덱에 섞기': (table, code) => {
-      table.enc.deck = shuffle(table.enc.deck.concat(code));
-    },
+    '조우 덱에 섞기': (table, code) => mixInto(table, null, [code]),
   };
 
   function victoryFits(code, effect) {
@@ -613,8 +611,9 @@
       return;
     }
     table.enc.discard.splice(at, 1);
-    table.enc.deck = shuffle(table.enc.deck.concat(code));
-    autoLog(table, '「' + nameOf(code) + '」을(를) 조우 덱에 섞었어요.');
+    if (mixInto(table, null, [code])) {
+      autoLog(table, '「' + nameOf(code) + '」을(를) 조우 덱에 섞었어요.');
+    }
   }
 
   function effectCodeExhaust(table, seat, item, effect) {

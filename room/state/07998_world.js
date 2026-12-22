@@ -405,12 +405,9 @@
     handStrike: (table, seat, item, effect) => {
       const foes = seat.hand.filter((code) => effect.codes.includes(code));
       seat.hand = seat.hand.filter((code) => !foes.includes(code));
-      foes.forEach((code) => {
-        enemyHits(table, { uid: '', code, damage: 0, at: seat.at, engaged: seat.id }, seat);
-        table.enc.deck.push(code);
-      });
-      table.enc.deck = shuffle(table.enc.deck);
-      log(table, seat.name + ': 손에 숨긴 적 ' + foes.length + '장이 공격하고 조우 덱에 섞였어요.');
+      foes.forEach((code) => enemyHits(table, { uid: '', code, damage: 0, at: seat.at, engaged: seat.id }, seat));
+      mixInto(table, null, foes);
+      log(table, seat.name + ': 손에 숨긴 적 ' + foes.length + '장이 공격했어요(조우 덱에 섞기).');
     },
     fireThreat: (table, seat, item, effect) =>
       seat.threat.filter((one) => effect.codes.includes(one.code)).forEach((one) => runForced(table, seat, one, effect.when)),
@@ -494,9 +491,7 @@
 
   const PLACE_GOES = {
     버리기: (table, code) => table.enc.discard.push(code),
-    '조우 덱에 섞기': (table, code) => {
-      table.enc.deck = shuffle(table.enc.deck.concat(code));
-    },
+    '조우 덱에 섞기': (table, code) => mixInto(table, null, [code]),
     '승점 더미로': (table, code) => table.victory.push(code),
     '따로 두기': (table, code) => table.aside.push(code),
     '게임에서 빼기': () => {},
@@ -1159,8 +1154,9 @@
     }
     table.bag.push(...(asset.sealed || []));
     shedAttached(table, asset);
-    seat.deck = shuffle(seat.deck.concat(asset.code));
-    moveLog(table, seat.name + ': 「' + nameOf(asset.code) + '」을(를) 덱에 섞었어요.', asset.code, { seat });
+    if (mixInto(table, seat, [asset.code])) {
+      moveLog(table, seat.name + ': 「' + nameOf(asset.code) + '」을(를) 덱에 섞었어요.', asset.code, { seat });
+    }
     if (effect.wounds) {
       seat.damage += asset.damage || 0;
       seat.horror += asset.horror || 0;

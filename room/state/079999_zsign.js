@@ -87,10 +87,11 @@
       return;
     }
     const [kept] = seat.discard.splice(at, 1);
-    seat.deck.push(...seat.discard);
-    seat.discard = [kept];
-    shuffle(seat.deck);
-    moveLog(table, seat.name + ': 「' + nameOf(kept) + '」만 남기고 버린 더미를 덱에 섞었어요.', kept);
+    const mixed = mixInto(table, seat, seat.discard.splice(0));
+    seat.discard.push(kept);
+    if (mixed) {
+      moveLog(table, seat.name + ': 「' + nameOf(kept) + '」만 남기고 버린 더미를 덱에 섞었어요.', kept);
+    }
   }
 
   function effectUnderToHand(table, seat, item, effect) {

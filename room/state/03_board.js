@@ -893,9 +893,9 @@
     shedAttached(table, item);
     layCluesDown(table, seat, item);
     if (!toHand && soakFull(item) && MKH.auto.defeatShuffle(item.code)) {
-      home.deck.push(item.code);
-      shuffle(home.deck);
-      moveLog(table, seat.name + ': 쓰러진 「' + nameOf(item.code) + '」을(를) 덱에 섞었어요.', item.code, { seat });
+      if (mixInto(table, home, [item.code])) {
+        moveLog(table, seat.name + ': 쓰러진 「' + nameOf(item.code) + '」을(를) 덱에 섞었어요.', item.code, { seat });
+      }
       return;
     }
     (toHand ? home.hand : discardPileOf(table, home, item.code)).push(item.code);
