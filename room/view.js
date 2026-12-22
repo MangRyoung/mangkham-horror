@@ -902,6 +902,9 @@ MKH.tableview = (function () {
     if (!result.drawn || !result.success) {
       return shortfallButtons(table, result);
     }
+    if (table.test.noOutcome) {
+      return '';
+    }
     const amount = rules().testAmount(table);
     const offer = SUCCESS_OUTCOMES[kind];
     if (!offer) {

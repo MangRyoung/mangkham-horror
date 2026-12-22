@@ -739,8 +739,8 @@
 
   function playCard(table, seat, handIndex, pay = 0, target = '') {
     const [code] = seat.hand.splice(handIndex, 1);
-    const free = nextCutFor(seat, code) > 0 && nextCutFree(seat, code);
-    if (nextCutFor(seat, code)) {
+    const free = nextCutFree(seat, code);
+    if (nextCutFor(seat, code) || free) {
       useNextCut(table, seat, code);
     }
     if (seat.costCut && seat.costCut.code === code) {

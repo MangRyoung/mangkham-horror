@@ -9,6 +9,8 @@
     [/^기호면 (피해|공포) \+(\d+)$/, (found) => ({ onSymbol: { take: TAKE_KEYS[found[1]], count: Number(found[2]) } })],
     /* 12-16 23:51 망령 「이런건 구현 못해?」(판정 단추가 없던 23장): [fast] 판정 능력(행동을 안 씀) · 자동 성공(맞대결 · 원 투 펀치) · 난이도가 카드대로인 사건(해석된 현실 · 유물 발굴). */
     [/^신속$/, () => ({ fast: true })],
+    /* 12-22 답을 찾아서: 성공해도 늘 하던 결과(내 장소 단서 1)를 넣지 않는다 — 「성공하면 …」이 대신한다. */
+    [/^늘 하는 결과 없음$/, () => ({ noOutcome: true })],
     [/^자동 성공$/, () => ({ autoSuccess: true })],
     [/^난이도 (손으로|가장 높은 장막)$/, (found) => ({ difficulty: found[1] })],
     /* 12-19 아르카트의 칼날: 이 카드의 토큰(자원) 1개마다 +1, 성공하면 토큰을 최대 n 덜어 그만큼 피해를 더. */
@@ -111,6 +113,7 @@
       onSymbol: null,
       fast: false,
       autoSuccess: false,
+      noOutcome: false,
       difficulty: '',
       perToken: false,
       tokenExtra: 0,

@@ -257,6 +257,7 @@
     const code = focusItem(table()).code;
     tellUnmet(shownSeat(table()), focusItem(table()), index);
     let ran = false;
+    const before = decideIds();
     changeSeat((seat, next) => {
       ran = rules().pressButton(next, seat, focusItem(next), index, target);
     });
@@ -273,6 +274,7 @@
     } else if (target) {
       dialogs().close();
     }
+    openNewDecide(before);
   }
 
   /* 12-10 00:58 망령 「덱 검색 창」: 카드의 「덱 위 N장에서 찾아 뽑기」 단추(구문 「덱 검색 3」 · 「덱 검색 모두」)를 누르면 그 장수를 그림으로 펴고,

@@ -83,6 +83,7 @@
     return entry.options.map((option, at) => ({
       text: option.manual ? '다른 선택지 — 손으로' : option.text,
       ref: String(at),
+      tile: option.tile,
       ok: !entry.chosen.includes(at) && canDecide(table, seat, item, option),
     }));
   }
@@ -126,26 +127,52 @@
   /* ── 손 · 자산 · 조우 덱 위에서 골라 옮기기(구문 「손 n장 골라 …」 · 「자산(특성 X) 골라 …」 — 게임에서 빼기 · 그 특성 적 밑 무리 카드로, 「조우 덱 위 n장 보고 m장 버리기」) ── */
   function pickChoices(table, seat, pick) {
     if (pick.from === 'encTop') {
-      return table.enc.deck.slice(0, pick.top).map((code) => ({ text: nameOf(code), ref: code }));
+      return table.enc.deck.slice(0, pick.top).map((code) => ({ text: nameOf(code), ref: code, tile: { card: code } }));
     }
     if (pick.from === 'hollows') {
       return hollowChoices(table);
     }
     /* 12-20 공허는 약점이 아닌 카드만, 손에서는 지금 판정에 올린 카드를 빼고(올린 카드는 판정이 끝날 때 버린 더미로). */
-    const fits = (code) => (!pick.hollow || !isWeakness(code)) && (!pick.trait || hasTraitCode(code, pick.trait));
+    const fits = (code) => (!pick.hollow || !isWeakness(code)) && (!pick.trait || hasTraitCode(code, pick.trait)) && fitsFilter(code, pick.filter);
     const hand = seat.hand
       .map((code, at) => ({ code, at }))
       .filter((one) => fits(one.code) && !committedAt(table, seat, one.at))
-      .map((one) => ({ text: nameOf(one.code) + (pick.from === 'handAsset' ? ' (손)' : ''), ref: one.code }));
+      .map((one) => ({ text: nameOf(one.code) + (pick.from === 'handAsset' ? ' (손)' : ''), ref: one.code, tile: { card: one.code } }));
     if (pick.from === 'hand') {
       return hand;
     }
     if (pick.from === 'discard') {
-      return seat.discard.filter(fits).map((code) => ({ text: nameOf(code), ref: code }));
+      return withoutPlayed(seat.discard, (pick.filter || {}).self)
+        .filter(fits)
+        .map((code) => ({ text: nameOf(code), ref: code, tile: { card: code } }));
     }
-    const assets = seat.play.filter((item) => fits(item.code) && !isPermanent(item.code)).map((item) => ({ text: nameOf(item.code), ref: item.uid }));
+    const assets = seat.play
+      .filter((item) => fits(item.code) && !isPermanent(item.code))
+      .map((item) => ({ text: nameOf(item.code), ref: item.uid, tile: { card: item.code, owner: seat.id } }));
     /* 「손 또는 자산 특성 X」 = 손의 그 특성 자산 + 플레이 영역의 그 특성 자산, 특성이 없으면 손의 아무 카드 + 플레이 영역 자산(궤멸의 전조). */
     return pick.from === 'handAsset' ? hand.filter((one) => !pick.trait || isAssetCode(one.ref)).concat(assets) : assets;
+  }
+
+  /* 방금 낸 사건은 효과를 마친 뒤에야 버린 더미로 간다(탁자는 먼저 올려 둔다) — 맨 위의 그 한 장은 버린 더미에 없는 셈 친다. */
+  function withoutPlayed(discard, code) {
+    const own = code && (MKH.data.card(code) || {}).type_code === 'event' && discard[discard.length - 1] === code;
+    return own ? discard.slice(0, -1) : discard;
+  }
+
+  /* 12-22 「버린 더미에서 손으로 1장 자산 Item」 · 「기술 Innate」 · 「직업 survivor」 · 「레벨 0」: 고를 수 있는 카드. 약점은 뺀다. */
+  function fitsFilter(code, filter) {
+    if (!filter) {
+      return true;
+    }
+    const card = MKH.data.card(code) || {};
+    return (
+      !isWeakness(code) &&
+      (!filter.types.length || filter.types.includes(card.type_code)) &&
+      (!filter.traits.length || filter.traits.some((trait) => hasTraitCode(code, trait))) &&
+      (!filter.faction || [card.faction_code, card.faction2_code, card.faction3_code].includes(filter.faction)) &&
+      (filter.level === null || (card.xp || 0) === filter.level) &&
+      !(filter.other && filter.self === code)
+    );
   }
 
   function committedAt(table, seat, at) {
@@ -166,7 +193,8 @@
     return pool.length ? nearestEnemies(table, seat, pool)[0] : null;
   }
 
-  function effectPick(table, seat, item, effect) {
+  function effectPick(table, seat, item, given) {
+    const effect = given.filter ? Object.assign({}, given, { filter: Object.assign({ self: item.code }, given.filter) }) : given;
     decideSeats(table, seat, item, effect.scope).forEach((one) => {
       const want = effect.short ? (table.test ? shortfall(table) : 0) : effect.count;
       const count = Math.min(want, pickChoices(table, one, effect).length);
@@ -207,6 +235,9 @@
         table,
         seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(host.code) + '」 밑에 무리 카드로 놓았어요(무리 ' + host.swarm.length + ').',
       );
+    } else if (pick.toHand) {
+      seat.hand.push(code);
+      moveLog(table, seat.name + ': 버린 더미의 「' + nameOf(code) + '」을(를) 손으로 가져왔어요.', code, { seat });
     } else if (pick.discard) {
       seat.discard.push(code);
       log(table, seat.name + ': 손의 「' + nameOf(code) + '」을(를) 버렸어요.');

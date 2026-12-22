@@ -1581,7 +1581,7 @@ MKH.table = (function () {
       return;
     }
     if (!MKH.auto.attachTarget(code)) {
-      changeSeat((mine, next) => playCard(next, mine, pay));
+      thenDecide(() => changeSeat((mine, next) => playCard(next, mine, pay)));
       searchOnPlay(code);
       return;
     }
@@ -2045,6 +2045,7 @@ MKH.table = (function () {
     const code = focusItem(table()).code;
     tellUnmet(shownSeat(table()), focusItem(table()), index);
     let ran = false;
+    const before = decideIds();
     changeSeat((seat, next) => {
       ran = rules().pressButton(next, seat, focusItem(next), index, target);
     });
@@ -2061,6 +2062,7 @@ MKH.table = (function () {
     } else if (target) {
       dialogs().close();
     }
+    openNewDecide(before);
   }
 
   /* 12-10 00:58 망령 「덱 검색 창」: 카드의 「덱 위 N장에서 찾아 뽑기」 단추(구문 「덱 검색 3」 · 「덱 검색 모두」)를 누르면 그 장수를 그림으로 펴고,
@@ -2917,6 +2919,9 @@ MKH.table = (function () {
     if (pick.swarm) {
       return MKH.data.traitName(pick.swarm) + ' 적 밑에 무리 카드로 놓을 카드';
     }
+    if (pick.toHand) {
+      return '손으로 가져올 카드';
+    }
     return pick.hollow ? '공허로 따로 둘 카드' : pick.discard ? '버릴 카드' : '게임에서 뺄 카드';
   }
 
@@ -2929,13 +2934,26 @@ MKH.table = (function () {
     const seat = table().seats[entry.seat];
     const pick = entry.pick;
     const what = !pick ? '하나' : pickWhat(pick);
+    const choices = rules().decideChoices(table(), entry);
+    /* 12-22: 카드 · 적 · 장소를 고르는 결정은 그림 타일로(12-10 망령 「고르기 창은 이미지를 띄워 주는 식」). */
+    if (choices.some((choice) => choice.tile)) {
+      openTargets(
+        'decidePick',
+        entry.code,
+        choices.filter((choice) => choice.ok).map((choice) => Object.assign({ id: id + '|' + choice.ref }, choice.tile || { plain: choice.text })),
+        { title: '고르기', hint: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.') },
+      );
+      return;
+    }
     openDialog('sheet', {
       title: cardOf(entry.code).name + (pick ? ' — 고르기' : ' — 결정'),
       code: entry.code,
-      note: seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.',
-      primary: rules()
-        .decideChoices(table(), entry)
-        .map((choice) => ['decidePick', choice.text + (choice.ok ? '' : ' (할 수 없어요)'), { id: id + '|' + choice.ref, primary: choice.ok }]),
+      note: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.'),
+      primary: choices.map((choice) => [
+        'decidePick',
+        choice.text + (choice.ok ? '' : ' (할 수 없어요)'),
+        { id: id + '|' + choice.ref, primary: choice.ok },
+      ]),
       secondary: [['dialogClose', '나중에']],
     });
   }
@@ -2943,10 +2961,33 @@ MKH.table = (function () {
   function pickDecide(data) {
     const cut = data.id.indexOf('|');
     const id = data.id.slice(0, cut);
+    const before = decideIds();
     change((next) => rules().chooseDecide(next, id, data.id.slice(cut + 1)) && '');
     if ((table().decides || []).some((one) => one.id === id)) {
       openDecide(id);
+    } else if (!openNewDecide(before)) {
+      dialogs().close();
     }
+  }
+
+  /* 12-22: 카드를 내거나 단추를 눌러 새 결정이 생기면 판 위 띠까지 가지 않고 바로 그 창을 연다(이어 고르는 카드도 끊기지 않게). */
+  function decideIds() {
+    return (table().decides || []).map((one) => one.id);
+  }
+
+  function openNewDecide(before) {
+    const fresh = (table().decides || []).find((one) => !before.includes(one.id) && one.seat === shownSeat(table()).id);
+    if (fresh) {
+      openDecide(fresh.id);
+    }
+    return Boolean(fresh);
+  }
+
+  /* 카드 · 단추 · 판정 끝이 고를 거리를 남기면 띠를 누르지 않아도 고르는 창을 바로 연다. */
+  function thenDecide(work) {
+    const before = decideIds();
+    work();
+    return openNewDecide(before);
   }
 
   function offerGuide(current) {
@@ -4650,8 +4691,8 @@ MKH.table = (function () {
           rules().endTest(next);
         }
       }),
-    testEnd: () => change((next) => rules().endTest(next)),
-    testEndBare: () => change((next) => rules().endTest(next, true)),
+    testEnd: () => thenDecide(() => change((next) => rules().endTest(next))),
+    testEndBare: () => thenDecide(() => change((next) => rules().endTest(next, true))),
     placeFind: () => change((next) => findClue(next)),
     failChoose: (data) => change((next) => rules().chooseFail(next, Number(data.id))),
     handCard: (data) => pressHandCard(Number(data.id)),
@@ -4661,7 +4702,7 @@ MKH.table = (function () {
     handPlayTarget: (data) => {
       const { index, pay } = ui.pendingPlay;
       const code = shownSeat(table()).hand[index];
-      changeSeat((seat, next) => playCard(next, seat, pay, data.id, index));
+      thenDecide(() => changeSeat((seat, next) => playCard(next, seat, pay, data.id, index)));
       searchOnPlay(code, data.id);
     },
     handAttachTo: (data) => changeSeat((seat, next) => rules().playAttached(next, seat, ui.pendingAttach.index, ui.pendingAttach.pay, data.id)),
@@ -4758,8 +4799,8 @@ MKH.table = (function () {
       dialogs().close();
     },
     cardActTarget: (data) => runAct(ui.pendingAct, data.id),
-    seatButton: (data) => pressSeatButton(Number(data.id)),
-    seatButtonTarget: (data) => changeSeat((seat, next) => rules().pressButton(next, seat, null, ui.pendingButton, data.id)),
+    seatButton: (data) => thenDecide(() => pressSeatButton(Number(data.id))),
+    seatButtonTarget: (data) => thenDecide(() => changeSeat((seat, next) => rules().pressButton(next, seat, null, ui.pendingButton, data.id))),
     tokenRedraw: (data) => change((next) => rules().redrawToken(next, data.id)),
     cardRelease: (data) => changeSeat((seat, next) => rules().releaseToken(next, seat, focusItem(next), Number(data.id))),
     zoneHollow: () => {

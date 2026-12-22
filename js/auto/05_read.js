@@ -259,6 +259,18 @@
       .reduce((sum, line) => sum + line.by, 0);
   }
 
+  function condStats(code) {
+    return effects('cards', code, 'condStat');
+  }
+
+  function selfCuts(code) {
+    return effects('cards', code, 'selfCut');
+  }
+
+  function auraStats(code) {
+    return effects('cards', code, 'auraStat');
+  }
+
   /* 시작 카드 전에 붙일 것(구문 「시작 붙이기: …」) — 없으면 null. */
   function startAttach(code) {
     const line = effects('cards', code, 'startAttach')[0];
@@ -704,6 +716,9 @@
     PLACEHOLDER,
     linesOf,
     startingUses,
+    condStats,
+    selfCuts,
+    auraStats,
     usesLabel,
     slotBonus,
     seal,

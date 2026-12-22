@@ -980,8 +980,8 @@
           rules().endTest(next);
         }
       }),
-    testEnd: () => change((next) => rules().endTest(next)),
-    testEndBare: () => change((next) => rules().endTest(next, true)),
+    testEnd: () => thenDecide(() => change((next) => rules().endTest(next))),
+    testEndBare: () => thenDecide(() => change((next) => rules().endTest(next, true))),
     placeFind: () => change((next) => findClue(next)),
     failChoose: (data) => change((next) => rules().chooseFail(next, Number(data.id))),
     handCard: (data) => pressHandCard(Number(data.id)),
@@ -991,7 +991,7 @@
     handPlayTarget: (data) => {
       const { index, pay } = ui.pendingPlay;
       const code = shownSeat(table()).hand[index];
-      changeSeat((seat, next) => playCard(next, seat, pay, data.id, index));
+      thenDecide(() => changeSeat((seat, next) => playCard(next, seat, pay, data.id, index)));
       searchOnPlay(code, data.id);
     },
     handAttachTo: (data) => changeSeat((seat, next) => rules().playAttached(next, seat, ui.pendingAttach.index, ui.pendingAttach.pay, data.id)),
@@ -1088,8 +1088,8 @@
       dialogs().close();
     },
     cardActTarget: (data) => runAct(ui.pendingAct, data.id),
-    seatButton: (data) => pressSeatButton(Number(data.id)),
-    seatButtonTarget: (data) => changeSeat((seat, next) => rules().pressButton(next, seat, null, ui.pendingButton, data.id)),
+    seatButton: (data) => thenDecide(() => pressSeatButton(Number(data.id))),
+    seatButtonTarget: (data) => thenDecide(() => changeSeat((seat, next) => rules().pressButton(next, seat, null, ui.pendingButton, data.id))),
     tokenRedraw: (data) => change((next) => rules().redrawToken(next, data.id)),
     cardRelease: (data) => changeSeat((seat, next) => rules().releaseToken(next, seat, focusItem(next), Number(data.id))),
     zoneHollow: () => {

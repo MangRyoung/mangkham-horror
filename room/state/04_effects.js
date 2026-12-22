@@ -568,12 +568,13 @@
   /* 12-19 차원문 봉인: 단추가 연 판정에 성공하면 하는 일을 걸어 둔다(endTest → successDoEffects). */
   function effectSuccessDo(table, seat, item, effect) {
     if (table.test) {
-      table.test.successDo = (table.test.successDo || []).concat(laterEntry(seat, item, effect));
+      table.test.successDo = (table.test.successDo || []).concat(laterEntry(table, seat, item, effect));
     }
   }
   /* 12-19 교섭 단추: 판정을 끝낼 때 「이 카드」를 다시 찾을 수 있게 누른 카드의 자리(uid · 장소)도 적어 둔다(078_parley selfSpot). */
-  function laterEntry(seat, item, effect) {
-    return { seat: seat.id, code: item.code, uid: item.uid || '', place: item.place || '', effects: effect.effects };
+  /* 12-22: 고른 대상(table.target)도 — 「성공하면 적 쓰러뜨리기」가 판정을 열 때 고른 그 적에게. */
+  function laterEntry(table, seat, item, effect) {
+    return { seat: seat.id, code: item.code, uid: item.uid || '', place: item.place || '', target: table.target || '', effects: effect.effects };
   }
   function successDoEffects(table) {
     laterEffects(table, table.test.successDo);
@@ -583,7 +584,9 @@
     (entries || []).forEach((entry) => {
       const seat = table.seats[entry.seat];
       if (seat) {
+        table.target = entry.target;
         runEffects(table, seat, { code: entry.code, uid: entry.uid, place: entry.place, margin }, entry.effects);
+        delete table.target;
       }
     });
   }
@@ -746,7 +749,12 @@
       : effect.placeTrait
         ? Boolean(place) && hasTraitCode(place.code, effect.placeTrait)
         : Boolean(seat.at) && enemy.at === seat.at;
-    return near && !(effect.notTrait && hasTraitCode(enemy.code, effect.notTrait));
+    return (
+      near &&
+      !(effect.notTrait && hasTraitCode(enemy.code, effect.notTrait)) &&
+      (!effect.trait || hasTraitCode(enemy.code, effect.trait)) &&
+      (!effect.exhausted || enemy.exhausted)
+    );
   }
 
   /* 「인원」이 붙은 수(조사자당)는 조사자 수만큼, 아니면 1. */
@@ -1269,11 +1277,12 @@
   }
 
   function phaseMod(seat, key) {
-    return (seat.phaseMods || {})[key] || 0;
+    return ((seat.phaseMods || {})[key] || 0) + ((seat.roundMods || {})[key] || 0);
   }
 
   function clearPhaseBoosts(table) {
     clearFreeCuts(table);
+    clearTimedEffects(table, '단계');
     seatList(table)
       .filter((seat) => seat.phaseMods)
       .forEach((seat) => {
@@ -1984,6 +1993,51 @@
     dropAllKeys: effectDropAllKeys,
     drawParity: effectDrawParity,
     spentPayback: effectSpentPayback,
+    discoverPick: effectDiscoverPick,
+    discoverAt: effectDiscoverAt,
+    drawByCount: effectDrawByCount,
+    fillUp: effectFillUp,
+    shareOut: effectShareOut,
+    giveSeat: effectGiveSeat,
+    healPick: effectHealPick,
+    healOne: effectHealOne,
+    discardIntoDeck: effectDiscardIntoDeck,
+    assetTokens: effectAssetTokens,
+    assetTokensAt: effectAssetTokensAt,
+    clearOwnDoom: effectClearOwnDoom,
+    resourcesByDoom: effectResourcesByDoom,
+    clearDoomAt: effectClearDoomAt,
+    enemyAway: effectEnemyAway,
+    enemyDown: effectEnemyDown,
+    enemyTest: effectEnemyTest,
+    engagePick: effectEngagePick,
+    engageAt: effectEngageAt,
+    hitTested: effectHitTested,
+    testedStaysDown: effectTestedStaysDown,
+    testedMoves: effectTestedMoves,
+    enemyMoveAt: effectEnemyMoveAt,
+    disengageAll: effectDisengageAll,
+    movePick: effectMovePick,
+    pickedEvade: effectPickedEvade,
+    pickedStrikes: effectPickedStrikes,
+    hitAllHere: effectHitAllHere,
+    gainByMargin: effectGainByMargin,
+    moveTo: effectMoveTo,
+    blast: effectBlast,
+    blastAt: effectBlastAt,
+    noAttacks: effectNoAttacks,
+    soften: effectSoften,
+    softenBy: effectSoftenBy,
+    roundBoost: effectRoundBoost,
+    nextTest: effectNextTest,
+    harder: effectHarder,
+    flipMinus: effectFlipMinus,
+    committedToPlay: effectCommittedToPlay,
+    backAtTurnEnd: effectBackAtTurnEnd,
+    resign: effectResign,
+    ifMargin: effectIfMargin,
+    markSeat: () => {},
+    pickedSeat: () => {},
     unknown: (table, seat, item, effect) => log(table, '모르는 구문이에요: ' + effect.text),
   };
 
@@ -2010,6 +2064,8 @@
   /* 12-17 09:44: 뒤의 일을 받을 조사자를 바꾸는 일 — 고른 조사자(table.target) · 판정하는 조사자 · 방금 공격받은 조사자 · 다시 나. */
   const SEAT_SWITCHES = {
     pickSeat: (table) => table.seats[table.target],
+    /* 12-22 의학 서적: 판정은 내가 하고, 성공 · 실패한 뒤의 일은 「대상 조사자 고르기」로 고른 조사자에게. */
+    pickedSeat: (table) => table.seats[table.target],
     testSeat: (table) => table.test && table.seats[table.test.seat],
     testerIfOther: (table) => table.test && table.seats[table.test.seat],
     attackedSeat: (table) => table.lastAttack && table.seats[table.lastAttack.seat],

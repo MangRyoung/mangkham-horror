@@ -46,6 +46,7 @@
       seat.actions -= 1;
     }
     log(table, seat.name + ': ' + label + '을(를) 시작했어요' + (usesAction ? '(행동 1)' : '') + '.');
+    takeNextTest(table, seat);
     forcedCommits(table, seat);
   }
 
@@ -433,12 +434,18 @@
   }
 
   /* 보정 · 카드를 더한 지금 수치(0 아래로는 안 내려간다). */
-  function seatStat(seat, key, testKind = '') {
+  function seatStat(seat, key, testKind = '', handOut = 0) {
     const printed = (MKH.data.card(seat.code) || {})[SEAT_STATS[key]] || 0;
     const base = Math.max(printed, chosenBase(seat, key));
     return Math.max(
       0,
-      base + seatMod(seat, key) + phaseMod(seat, key) + locusMod(seat, key) + cardStatBonus(seat, key, testKind) + chosenBonus(seat, key),
+      base +
+        seatMod(seat, key) +
+        phaseMod(seat, key) +
+        locusMod(seat, key) +
+        cardStatBonus(seat, key, testKind) +
+        condStatBonus(seat, key, testKind, handOut) +
+        chosenBonus(seat, key),
     );
   }
 
@@ -631,7 +638,8 @@
       return test.endResult;
     }
     const seat = table.seats[test.seat];
-    const base = seatStat(seat, test.skill, test.kind);
+    const handOut = test.committed.length;
+    const base = seatStat(seat, test.skill, test.kind, handOut) + auraBonus(table, seat, test.skill);
     const icons = committedCards(table).reduce(
       (sum, [owner, code]) =>
         sum + iconsOf(code, test.skill) + assistBonus(owner, code, test) + ruleIcons(table, owner, code, test) + spentIconsOf(test, code),
@@ -643,7 +651,7 @@
     const fail = tokens.some((item) => item.fail);
     return {
       base,
-      fromCards: cardStatBonus(seat, test.skill, test.kind),
+      fromCards: cardStatBonus(seat, test.skill, test.kind) + condStatBonus(seat, test.skill, test.kind, handOut),
       icons,
       tokenSum,
       total,
@@ -836,6 +844,10 @@
   /* 12-19: 공격할 때의 강제(「강제 공격할 때: 변이 +1」 — 끔찍한 쇼고스)를 먼저 하고, 피해는 변이까지 센 값(enemyStrike). */
   function enemyHits(table, enemy, seat) {
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
+    if (attackBarred(table, enemy, seat)) {
+      autoLog(table, '「' + card.name + '」은(는) ' + seat.name + '을(를) 공격하지 못해요(「' + nameOf(seat.noAttacks.code) + '」).');
+      return;
+    }
     if (autoOn(table)) {
       runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '공격할 때');
     }
@@ -1025,7 +1037,9 @@
     huntersMove(table);
     const struck = massiveAttacks(table);
     warringAttacks(table);
-    const attackers = table.enemies.filter((enemy) => !enemy.exhausted && table.seats[enemy.engaged] && !isMassive(enemy));
+    const attackers = table.enemies.filter(
+      (enemy) => !enemy.exhausted && table.seats[enemy.engaged] && !isMassive(enemy) && !attackBarred(table, enemy, table.seats[enemy.engaged]),
+    );
     attackers.forEach((enemy) => {
       const seat = table.seats[enemy.engaged];
       /* 무리: 무리 카드도 한 번씩 따로 공격한다 · 끈질김: 공격한 뒤 소진하지 않는다 · 달아남: 공격한 뒤 달아난다(12-17 01:35). */
@@ -1210,6 +1224,7 @@
       log(table, seat.name + ': 턴을 끝냈어요.');
       airAtTurnEnd(table, seat);
       turnEndForced(table, seat);
+      returnHandBack(table, seat);
       const next = standingSeats(table).find((item) => !item.done);
       table.active = next ? next.id : table.active;
       if (next) {

@@ -37,7 +37,7 @@
   const SELF_DEST_WORDS = { victory: '승점 더미에 놓았어요', gone: '게임에서 뺐어요', aside: '따로 두었어요' };
 
   function effectSelfTo(table, seat, item, effect) {
-    const spot = selfSpot(table, item) || shownSpot(table, item);
+    const spot = selfSpot(table, item) || shownSpot(table, item) || playedSpot(seat, item);
     if (!spot) {
       lostSelf(table, item);
       return;
@@ -68,6 +68,7 @@
       table.enemies.filter((enemy) => enemy.at === spot.card.uid).forEach((enemy) => (enemy.at = ''));
     },
     seat: (table, spot) => removeFromZones(spot.seat, spot.card),
+    played: (table, spot) => spot.seat.discard.splice(spot.index, 1),
     shown: (table, spot) => (table.enc.shown = shownList(table).filter((one, at) => at !== spot.index)),
   };
 
@@ -236,7 +237,7 @@
   /* 판정에 실패하면 하는 일을 걸어 둔다(endTest → laterEffects). */
   function effectFailDo(table, seat, item, effect) {
     if (table.test) {
-      table.test.failDo = (table.test.failDo || []).concat(laterEntry(seat, item, effect));
+      table.test.failDo = (table.test.failDo || []).concat(laterEntry(table, seat, item, effect));
     }
   }
 

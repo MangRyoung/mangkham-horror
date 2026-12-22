@@ -751,7 +751,7 @@
       return;
     }
     if (!MKH.auto.attachTarget(code)) {
-      changeSeat((mine, next) => playCard(next, mine, pay));
+      thenDecide(() => changeSeat((mine, next) => playCard(next, mine, pay)));
       searchOnPlay(code);
       return;
     }

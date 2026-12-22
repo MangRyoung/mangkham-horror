@@ -352,6 +352,9 @@
     if (pick.swarm) {
       return MKH.data.traitName(pick.swarm) + ' 적 밑에 무리 카드로 놓을 카드';
     }
+    if (pick.toHand) {
+      return '손으로 가져올 카드';
+    }
     return pick.hollow ? '공허로 따로 둘 카드' : pick.discard ? '버릴 카드' : '게임에서 뺄 카드';
   }
 
@@ -364,13 +367,26 @@
     const seat = table().seats[entry.seat];
     const pick = entry.pick;
     const what = !pick ? '하나' : pickWhat(pick);
+    const choices = rules().decideChoices(table(), entry);
+    /* 12-22: 카드 · 적 · 장소를 고르는 결정은 그림 타일로(12-10 망령 「고르기 창은 이미지를 띄워 주는 식」). */
+    if (choices.some((choice) => choice.tile)) {
+      openTargets(
+        'decidePick',
+        entry.code,
+        choices.filter((choice) => choice.ok).map((choice) => Object.assign({ id: id + '|' + choice.ref }, choice.tile || { plain: choice.text })),
+        { title: '고르기', hint: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.') },
+      );
+      return;
+    }
     openDialog('sheet', {
       title: cardOf(entry.code).name + (pick ? ' — 고르기' : ' — 결정'),
       code: entry.code,
-      note: seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.',
-      primary: rules()
-        .decideChoices(table(), entry)
-        .map((choice) => ['decidePick', choice.text + (choice.ok ? '' : ' (할 수 없어요)'), { id: id + '|' + choice.ref, primary: choice.ok }]),
+      note: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.'),
+      primary: choices.map((choice) => [
+        'decidePick',
+        choice.text + (choice.ok ? '' : ' (할 수 없어요)'),
+        { id: id + '|' + choice.ref, primary: choice.ok },
+      ]),
       secondary: [['dialogClose', '나중에']],
     });
   }
@@ -378,10 +394,33 @@
   function pickDecide(data) {
     const cut = data.id.indexOf('|');
     const id = data.id.slice(0, cut);
+    const before = decideIds();
     change((next) => rules().chooseDecide(next, id, data.id.slice(cut + 1)) && '');
     if ((table().decides || []).some((one) => one.id === id)) {
       openDecide(id);
+    } else if (!openNewDecide(before)) {
+      dialogs().close();
     }
+  }
+
+  /* 12-22: 카드를 내거나 단추를 눌러 새 결정이 생기면 판 위 띠까지 가지 않고 바로 그 창을 연다(이어 고르는 카드도 끊기지 않게). */
+  function decideIds() {
+    return (table().decides || []).map((one) => one.id);
+  }
+
+  function openNewDecide(before) {
+    const fresh = (table().decides || []).find((one) => !before.includes(one.id) && one.seat === shownSeat(table()).id);
+    if (fresh) {
+      openDecide(fresh.id);
+    }
+    return Boolean(fresh);
+  }
+
+  /* 카드 · 단추 · 판정 끝이 고를 거리를 남기면 띠를 누르지 않아도 고르는 창을 바로 연다. */
+  function thenDecide(work) {
+    const before = decideIds();
+    work();
+    return openNewDecide(before);
   }
 
   function offerGuide(current) {

@@ -3507,6 +3507,7 @@ def merge_text_lines(out):
     added = 0
     for card in cards:
         made = lines_from_text(card)
+        replace_acts(made, manual_card_lines(card['code']))
         if not made:
             continue
         kept = out['cards'].setdefault(card['code'], [])
@@ -3549,6 +3550,14 @@ MANUAL_ONLY_HEADS = ('진행 단추 ', '알림: ', '기록 ')
 ORDERED_HEADS = ('넘기면: ', '공개하면: ', '올리면: ')
 # 12-19 20:17 망령 「던위치에 첫 등장하는 기믹이 먹통」(아포고몬의 빛): 손으로 적은 폭로 줄(「폭로: 」 · 「폭로 고르기: 」)이 있으면 글에서 만든 폭로 줄은 걷는다.
 REVEAL_HEADS = ('폭로: ', '폭로 고르기: ')
+# 12-22: 손으로 적은 행동 줄(「행동 조사: …; 성공하면 …」)은 글에서 만든 같은 행동 줄과 「판정을 연 뒤의 효과는 손으로」 참고 줄을 대신한다.
+ACT_LINE = re.compile(r'^행동 [^:]+(?=:)')
+
+
+def replace_acts(kept, lines):
+    heads = {ACT_LINE.match(line).group() for line in lines if ACT_LINE.match(line)}
+    if heads:
+        kept[:] = [line for line in kept if line in lines or not (line == EVENT_NOTE or (ACT_LINE.match(line) and ACT_LINE.match(line).group() in heads))]
 
 
 _manual_reveals = set()
@@ -3575,6 +3584,7 @@ def merge_manual(out, again=False):
             kept = out[bucket].setdefault(code, [])
             if any(line.startswith(REVEAL_HEADS) for line in lines):
                 kept[:] = [line for line in kept if not line.startswith(REVEAL_HEADS) or line in lines]
+            replace_acts(kept, lines)
             if again:
                 kept[:] = [line for line in kept if not line.startswith(MANUAL_ONLY_HEADS) or line in lines]
                 ordered = tuple(head for head in ORDERED_HEADS if any(line.startswith(head) for line in lines))

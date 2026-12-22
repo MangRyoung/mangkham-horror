@@ -264,7 +264,17 @@
     return mine
       .concat(place)
       .filter((cut) => cutFits(cut, code))
-      .reduce((sum, cut) => sum + cut.by, 0);
+      .reduce((sum, cut) => sum + cut.by, selfCut(table, seat, code));
+  }
+
+  /* 폭넓은 연구 · 스틱스의 눈: 그 수만큼 제 비용을 깎는다(낼 카드는 아직 손에 있다). */
+  const SELF_CUTS = {
+    '손의 다른 카드': (table, seat) => seat.hand.length - 1,
+    '주머니 저주': (table) => table.bag.filter((token) => token === 'curse').length,
+  };
+
+  function selfCut(table, seat, code) {
+    return MKH.auto.selfCuts(code).reduce((sum, line) => sum + Math.max(0, SELF_CUTS[line.per](table, seat)), 0);
   }
 
   /* 그 카드를 남의 플레이 영역에 낼 수 있으면 같은 장소의 다른 조사자들, 아니면 빈 목록. */

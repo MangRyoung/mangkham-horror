@@ -74,13 +74,16 @@
       log(table, seat.name + ': 「' + nameOf(item.code) + '」 — ' + act.label + '은(는) 지금 쓸 수 없어요(조건이 안 맞아요).');
       return;
     }
-    runEffects(
-      table,
-      seat,
-      item,
-      act.effects.filter((effect) => !NEEDS[effect.op]),
-    );
+    runEffects(table, seat, item, actSteps(act, false));
     openActTest(table, seat, item.code, act, targetUid, item);
+    runEffects(table, seat, item, actSteps(act, true));
+  }
+
+  /* 12-22 망령 「1번 2번 해보고」: 판정을 연 뒤에 걸어 두는 일(「성공하면 … · 실패하면 …」)과 그 앞에 하는 일(자원 · 토큰)을 나눈다. */
+  const AFTER_TEST_OPENS = ['successDo', 'failDo'];
+
+  function actSteps(act, after) {
+    return act.effects.filter((effect) => !NEEDS[effect.op] && AFTER_TEST_OPENS.includes(effect.op) === after);
   }
 
   /* 행동 능력의 꾸밈대로 판정을 연다(startTest 가 행동 1 을 쓴다). 「능력 더하기 민첩」은 그 능력치만큼 보정에 더한다. */
@@ -100,6 +103,8 @@
       onSymbol: act.onSymbol,
       source: code,
       autoSuccess: act.autoSuccess,
+      noOutcome: act.noOutcome,
+      outcomeDone: act.noOutcome,
     });
     setActDifficulty(table, act.difficulty);
     log(table, seat.name + ': 「' + nameOf(code) + '」 — ' + act.label + (act.autoSuccess ? ' — 자동 성공(토큰을 뽑지 않아요).' : '.'));
@@ -123,15 +128,11 @@
     const act = MKH.auto.acts(code)[actIndex];
     playCard(table, seat, handIndex, pay);
     /* 12-16 23:34 「야근」: 판정을 열 때 하는 일(「자원 +2」)은 판정 앞에. */
-    runEffects(
-      table,
-      seat,
-      { code },
-      act.effects.filter((effect) => !NEEDS[effect.op]),
-    );
+    runEffects(table, seat, { code }, actSteps(act, false));
     const actions = seat.actions;
     openActTest(table, seat, code, act, targetUid);
     seat.actions = actions;
+    runEffects(table, seat, { code }, actSteps(act, true));
   }
 
   /* 판정 중에 기호 토큰이 나오면 받는 것(구문 「기호면 공포 +1」 — 쭈그러뜨리기). */
@@ -502,7 +503,7 @@
       drawCard(table, seat);
       seat.resources += seat.noUpkeepResource ? 0 : 1;
     });
-    table.enemies.forEach((enemy) => (enemy.exhausted = false));
+    readyEnemies(table);
     table.pressed = [];
     table.active = (standingSeats(table)[0] || { id: table.order[0] || '' }).id;
     readyAttached(table);
@@ -545,6 +546,7 @@
       upkeep(table);
       returnLoans(table);
       roundEndForced(table);
+      clearTimedEffects(table, '라운드');
       table.round += 1;
     }
     table.phase = (table.phase + 1) % PHASES.length;
