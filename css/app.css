@@ -3446,3 +3446,137 @@ button.danger {
   align-items: center;
   gap: 2px;
 }
+
+/* ── 12-22 망령 「시트랑 세션노트 쪽 전체적 점검해서 ui, 조작 등 개선」 ── */
+/* 세션 노트의 밝은 테마(notes/embed.js followTheme): 다시 뒤집기를 묶음 통째가 아니라 조각마다. 바탕은 뒤에 깐 한 장(::before)을 뒤집는다. */
+:host([data-flip]) .mkh-app {
+  position: relative;
+  background: none;
+}
+:host([data-flip]) .mkh-app::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: var(--bg);
+  filter: invert(1) hue-rotate(180deg);
+}
+:host([data-flip]) .mkh-app > .hint,
+:host([data-flip]) .mkh-app > main.tab > * {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* 좁은 화면의 카드 글(js/peeksheet.js): 아래에서 올라온 판. 넓은 화면은 옆 칸(.peek)이 대신한다. */
+.peeksheet {
+  display: none;
+}
+@media (max-width: 860px) {
+  .peek {
+    display: none;
+  }
+  .peeksheet {
+    display: block;
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 70;
+    max-height: 62vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 2px solid var(--acc);
+    border-radius: 16px 16px 0 0;
+    background: var(--card);
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
+  }
+  .peeksheet > .bar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 8px 0;
+    background: var(--card);
+  }
+}
+
+/* 좁은 화면의 덱 · 카드 줄: 이름이 한 글자씩 세로로 찌그러지지 않게, 「바꾸기」가 붙은 줄은 단추를 아랫줄로 내린다. */
+@media (max-width: 860px) {
+  .crow {
+    flex-wrap: wrap;
+    padding: 5px 8px;
+    gap: 6px 8px;
+  }
+  .crow .cn {
+    flex: 1 1 90px;
+  }
+  .crow .qtybox:has([data-swap]) {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+/* 좁은 화면의 얻은 경험치 · 외상: 한 줄에 셋. */
+@media (max-width: 860px) {
+  .meters:has(.stepper) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .meters .stepper {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 4px 6px;
+  }
+  .meters .stepper small {
+    flex: 1 0 100%;
+    text-align: center;
+  }
+}
+
+/* 좁은 화면의 조사자 고르기: 두 줄 격자에서 능력치 딱지가 잘리지 않게. */
+@media (max-width: 860px) {
+  .itile {
+    padding: 11px 8px 8px;
+    gap: 8px;
+  }
+  .itile .iface {
+    width: 44px;
+    height: 44px;
+  }
+  .itile .iface.art .pcard {
+    width: 100px;
+    transform: translate(-50%, -50%) rotate(-90deg) translate(-5px, 45px);
+  }
+  .itile .mini-skills {
+    gap: 2px;
+  }
+  .itile .mini-skills .ic {
+    min-width: 0;
+    flex: 1;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+}
+
+/* 좁은 화면의 카드 넣기 거르개: 이름과 딱지를 한 줄에 두어 목록이 첫 화면에 보이게. 카드 글 판의 그림은 줄여 글이 먼저 보이게. */
+@media (max-width: 860px) {
+  .pside {
+    gap: 5px;
+  }
+  .pside > * {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pside h5 {
+    flex: 0 0 28px;
+    margin: 0;
+  }
+  .pside .popts {
+    flex: 1;
+    min-width: 0;
+  }
+  .peeksheet .cardart .pcard {
+    max-width: 150px;
+  }
+}
