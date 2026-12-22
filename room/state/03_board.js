@@ -738,9 +738,10 @@
      판정이 열려 있을 때 판정을 여는 폭로는 손에 둔 채 알린다(손으로). */
   /* 12-22 약점인 적(행동 대장 · 뒤따라 오는 존재 …)은 뽑아도 손에 남아 있기만 했다 — 조우 덱에서 뽑은 것처럼 출현 글대로 판에 놓고(없으면 뽑은 조사자와 교전) 주인을 적어 둔다.
      「비밀리에 손에」 적(다른 차원에서 온 감시자)은 손에 둔다. */
+  /* 12-23 02:10 망령: 자동 처리가 꺼져 있거나 조사자가 아직 판에 서지 않았을 때도 손에 남기지 않는다 — 손에 있던 적 카드를 장소에 끌어 놓으면 부착 카드가 되어 버렸다. */
   function spawnWeakness(table, seat, code) {
     const secret = MKH.auto.reveal(code).some((effect) => effect.op === 'toHand');
-    if (secret || !autoOn(table) || !placeOf(table, seat.at)) {
+    if (secret || !table.places.length) {
       log(
         table,
         '알림 — ' + seat.name + ': 약점 적 「' + nameOf(code) + '」을(를) 뽑았어요(손에 있어요).' + (secret ? ' 숨긴 채 카드대로 해 주세요.' : ''),
@@ -749,13 +750,27 @@
     }
     seat.hand.splice(seat.hand.lastIndexOf(code), 1);
     autoLog(table, seat.name + ': 약점 적 「' + nameOf(code) + '」을(를) 뽑아 판에 놓았어요.');
-    const enemy = Object.assign(drawnEnemy(table, code, seat, false), { owner: seat.id });
+    const enemy = ownFoe(table, seat, code);
     if (enemy.gone) {
       seat.discard.push(code);
       log(table, '알림 — 「' + nameOf(code) + '」이(가) 나올 곳이 없어 버렸어요.');
       return;
     }
     table.enemies.push(enemy);
+  }
+
+  /* 조사자의 카드인 적 하나를 세운다(판에 넣는 것은 부르는 쪽). 조사자가 판에 서지 않았으면 장소를 고르게 한다. */
+  function ownFoe(table, seat, code) {
+    const enemy = Object.assign(drawnEnemy(table, code, seat, false), { owner: seat.id });
+    if (!enemy.gone && !enemy.at && !spawnAsked(table, enemy)) {
+      enemy.engaged = '';
+      askSpawn(table, enemy, table.places, seat.name + '이(가) 아직 판에 서지 않았어요');
+    }
+    return enemy;
+  }
+
+  function spawnAsked(table, enemy) {
+    return (table.spawnAsk || []).some((ask) => ask.uid === enemy.uid);
   }
 
   function revealWeakness(table, seat, code) {
@@ -828,8 +843,8 @@
     }
     if (card.type_code === 'asset') {
       putInPlay(table, seat, withCustomBonus(seat, playItem(table, code)));
-    } else if (card.type_code === 'enemy' && placeOf(table, seat.at)) {
-      table.enemies.push(Object.assign(drawnEnemy(table, code, seat, false), { owner: seat.id }));
+    } else if (card.type_code === 'enemy' && table.places.length) {
+      table.enemies.push(ownFoe(table, seat, code));
     } else if (card.type_code === 'enemy' || card.type_code === 'treachery') {
       seat.threat.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
     } else if (MKH.data.exilesItself(code)) {

@@ -44,9 +44,10 @@ QUIET_INPUTS = ('upgrade_decks', 'send_campaign_link', 'receive_campaign_link', 
 QUIET_STEPS = ('story', 'border', 'encounter_sets')
 # 수가 정해지지 않은 외상(사망 · 광기)은 글 줄로 — 차례의 글이 한국어로 없을 때 쓰는 말.
 FATES = {('all', 'killed'): '살아남은 조사자는 모두 사망합니다.', ('all', 'insane'): '살아남은 조사자는 모두 광기에 빠집니다.', ('lead', 'killed'): '대표 조사자가 사망합니다.', ('lead', 'insane'): '대표 조사자가 광기에 빠집니다.'}
-SAID_BY = ('card', 'bag', 'text')
+SAID_BY = ('card', 'drop', 'bag', 'text')
 # 효과 종류 → 줄의 종류(글은 그 차례의 글을 쓴다). 표에 없는 효과(campaign_data 등 앱 안쪽 것)는 줄을 만들지 않는다.
-TEXT_KINDS = {'add_card': 'card', 'remove_card': 'card', 'add_weakness': 'card', 'replace_card': 'card', 'add_chaos_token': 'bag', 'remove_chaos_token': 'bag'}
+# 12-23 02:15 망령 「결말에서 덱에서 제거하는 건데 … 넣는 처리를 하고 있어요」: 덱에서 빼는 효과는 drop(카드 번호와 함께) — 얻는 카드(card)와 섞지 않는다.
+TEXT_KINDS = {'add_card': 'card', 'remove_card': 'drop', 'add_weakness': 'card', 'replace_card': 'card', 'add_chaos_token': 'bag', 'remove_chaos_token': 'bag'}
 
 
 def load(path):
@@ -114,7 +115,10 @@ def effect_lines(step, effect, words):
     if fate and not text:
         return [{'kind': 'text', 'text': fate}], False
     if kind == 'trauma' or kind in TEXT_KINDS:
-        return ([{'kind': TEXT_KINDS.get(kind, 'text'), 'text': text}] if text else [], not text)
+        line = {'kind': TEXT_KINDS.get(kind, 'text'), 'text': text}
+        if kind == 'remove_card':
+            line['code'] = effect.get('card') or ''
+        return ([line] if text else [], not text)
     return [], False
 
 

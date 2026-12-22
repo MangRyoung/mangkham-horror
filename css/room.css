@@ -3690,14 +3690,19 @@ img.gi {
   font-weight: 600;
   letter-spacing: 0.04em;
 }
+/* 12-23 02:10 꺼진 줄 모르고 지나가 약점이 손에 남았다 — 회색 띠를 눈에 띄는 주황으로. */
 .rauto.off {
-  border-color: #8a8f98;
-  border-left-color: #8a8f98;
+  background: linear-gradient(180deg, #3a2a17, #2a1e11);
+  border-color: #c98a3c;
+  border-left-color: #e8a24a;
 }
 .rauto.off .autotag {
-  background: rgba(138, 143, 152, 0.2);
-  border-color: #8a8f98;
-  color: #cfd3da;
+  background: rgba(232, 162, 74, 0.22);
+  border-color: #c98a3c;
+  color: #ffd9a3;
+}
+.rauto.off .autotext {
+  color: #f3e3cb;
 }
 
 /* 12-10 00:22 판정 띠의 카드 능력 단추 줄(재능 카드) */

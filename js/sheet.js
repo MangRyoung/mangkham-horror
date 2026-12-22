@@ -319,13 +319,20 @@ MKH.sheet = (function () {
     );
   }
 
-  function settleWords(row) {
-    const cards = (row.cards || []).map((code) => (MKH.data.card(code) || { name: code }).name);
+  /* 정산에서 덱을 떠나는 카드 가운데 이 시트의 덱에 있는 것(같이 얻은 카드는 얻는 쪽이 먼저). */
+  function settleDrops(sheet, row) {
+    return (row.drop || []).filter((code) => sheet.deck[code] && !(row.cards || []).includes(code));
+  }
+
+  function settleWords(row, drops) {
+    const names = (codes) => codes.map((code) => (MKH.data.card(code) || { name: code }).name).join(', ');
+    const cards = row.cards || [];
     return [
       '경험치 +' + row.xp,
       row.physical ? '육체 외상 +' + row.physical : '',
       row.mental ? '정신 외상 +' + row.mental : '',
-      cards.length ? '덱에 ' + cards.join(', ') : '',
+      cards.length ? '덱에 ' + names(cards) : '',
+      drops.length ? '덱에서 빼기 ' + names(drops) : '',
       MKH.campaign.fateWord(row),
     ]
       .filter(Boolean)
@@ -339,7 +346,7 @@ MKH.sheet = (function () {
           '<div class="weakbar settlebar"><span>「' +
           escape(item.name) +
           '」 정산: ' +
-          escape(settleWords(item.row)) +
+          escape(settleWords(item.row, settleDrops(sheet, item.row))) +
           '</span><button data-settle="' +
           escape(item.key) +
           '">정산 넣기</button></div>',
@@ -357,8 +364,11 @@ MKH.sheet = (function () {
     sheet.mental += item.row.mental;
     /* 12-17 02:03 결말에서 얻은 카드(리타 챈들러 …)를 덱에 한 장씩. */
     (item.row.cards || []).forEach((code) => (sheet.deck[code] = (sheet.deck[code] || 0) + 1));
+    /* 12-23 02:15 결말이 덱에서 빼라는 카드(이븐 가지의 분말 …)는 있는 만큼 모두. */
+    const drops = settleDrops(sheet, item.row);
+    drops.forEach((code) => delete sheet.deck[code]);
     sheet.settled = (sheet.settled || []).concat(key);
-    return '「' + item.name + '」 정산을 넣었어요: ' + settleWords(item.row);
+    return '「' + item.name + '」 정산을 넣었어요: ' + settleWords(item.row, drops);
   }
 
   function summaryHtml(sheet, investigator) {

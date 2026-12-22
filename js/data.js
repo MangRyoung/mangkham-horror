@@ -242,6 +242,35 @@ MKH.data = (function () {
     return sibling || '';
   }
 
+  /* 12-23 02:11 망령 「웨이틀리 농가 폐허 카드가 공개면 이미지가 없는 데」: 뒷면이 묶음 시트가 아니라 그림 한 장(uniqueBack 0)이면 말없이 빈칸으로 두었다.
+     그 한 장을 카드 하나만 쓰면 그 카드의 뒷면이고(02250 · 10578 · 06015a · 03009), 양면 장소 여럿이 같이 쓰면 공개 전 면이다 —
+     가라앉은 도시의 장소 49곳은 시트 쪽이 공개한 면이라 처음부터 공개한 그림이 보였다(두 면을 바꿔 읽는다). 그 밖의 여럿이 쓰는 한 장은 덱의 공용 뒷면이라 없는 것으로 본다. */
+  let backUsers = null;
+
+  function backUsersOf(url) {
+    if (!backUsers) {
+      backUsers = new Map();
+      [state.sced.img, state.sced.imgKo].forEach((spots) =>
+        Object.entries(spots).forEach(([code, [sheet]]) => {
+          const [, backUrl] = state.sced.sheets[sheet];
+          backUsers.set(backUrl, (backUsers.get(backUrl) || new Set()).add(code));
+        }),
+      );
+    }
+    return backUsers.get(url) || new Set();
+  }
+
+  function singleSide(code, [, backUrl, , , uniqueBack]) {
+    if (uniqueBack) {
+      return '';
+    }
+    if (backUsersOf(backUrl).size === 1) {
+      return 'own';
+    }
+    const place = card(code) || {};
+    return place.type_code === 'location' && place.double_sided ? 'shared' : '';
+  }
+
   function imageOf(cardCode, wantBack) {
     const fix = FACE_FIX[cardCode];
     const code = fix ? fix[0] : cardCode;
@@ -252,11 +281,16 @@ MKH.data = (function () {
       const owner = back ? '' : backOwnerOf(code);
       return owner ? imageOf(owner, true) : null;
     }
-    const [faceUrl, backUrl, columns, rows, uniqueBack] = sced.sheets[spot[0]];
-    if (back && !uniqueBack) {
+    const sheet = sced.sheets[spot[0]];
+    const [faceUrl, backUrl, columns, rows, uniqueBack] = sheet;
+    const single = singleSide(code, sheet);
+    if (single && back === (single === 'own')) {
+      return { url: backUrl, columns: 1, rows: 1, index: 0 };
+    }
+    if (back && !uniqueBack && !single) {
       return null;
     }
-    return { url: back ? backUrl : faceUrl, columns, rows, index: spot[1] };
+    return { url: back && uniqueBack ? backUrl : faceUrl, columns, rows, index: spot[1] };
   }
 
   /* 장소의 연결 기호: [앞면(공개 전), 뒷면(공개 뒤)] 각각 { icon, connections[] }. 없으면 null. */

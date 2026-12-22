@@ -615,6 +615,8 @@ MKH.roomdialogs = (function () {
       `<b>${[line.physical ? '육체 외상 +' + line.physical : '', line.mental ? '정신 외상 +' + line.mental : ''].filter(Boolean).join(' · ')}</b> (${WHO_WORDS[line.who]})${SETTLED}`,
     log: (line) => `<b>기록지</b> ${escape(line.text)}`,
     card: (line) => MKH.text.markup(line.text) + storyCardPickHtml(line),
+    drop: (line) =>
+      MKH.text.markup(line.text) + (MKH.data.card(line.code) ? ' <em>— 덱에 있으면 「정산 넣기」가 빼요</em>' : ' <em>— 시트에서 빼 주세요</em>'),
     bag: (line) =>
       MKH.text.markup(line.text) + (Object.keys(line.bag || rules().bagChangesInText(line.text)).length ? ' <em>— 진행에 적어요</em>' : ''),
     text: (line) => MKH.text.markup(line.text),

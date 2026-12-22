@@ -505,7 +505,9 @@
   function shownTo(table, index, where, id) {
     const item = shownList(table)[index];
     if (takeShown(table, item)) {
-      if (where === 'place') {
+      if (where === 'place' && isFoeCard(item.code)) {
+        standFoe(table, item.code, id, '');
+      } else if (where === 'place') {
         const place = placeOf(table, id);
         place.attach = (place.attach || []).concat(item.code);
         moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', item.code, { place });
@@ -531,6 +533,21 @@
 
   /* 12-09 09:59 망령 「자기 손패 카드도 드래그 해서 장소에 부착할 수 있게 … 손패던 플레이 영역이던」: 조사자의 카드(손 — from 'hand' · ref 차례, 플레이 · 위협 영역 — from 그 영역 · ref uid)를 장소에 부착한다.
      부착한 카드는 { code, owner(자리 id) } 로 적어 두어, 뗄 때 그 조사자의 버린 더미로 돌아간다(조우 카드는 code 글 그대로 — 조우 버린 더미로). */
+  /* 12-23 02:10 망령 「저주받은 신봉자가 음모 카드가 되는 증상」: 적 카드를 장소에 놓으면 붙은 카드가 아니라 그 장소의 적으로 선다(교전은 규칙대로).
+     적 카드를 정말로 장소에 붙이는 일은 「옮기기… → 장소에 부착」으로 남아 있다. owner = 조사자 덱의 적이면 그 조사자(떠날 때 그의 버린 더미로). */
+  function isFoeCard(code) {
+    return (MKH.data.card(code) || {}).type_code === 'enemy';
+  }
+
+  function standFoe(table, code, placeUid, owner) {
+    const place = placeOf(table, placeUid);
+    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: placeUid, engaged: '' };
+    const mine = owner && table.seats[owner] && discardPileOf(table, table.seats[owner], code) !== table.enc.discard;
+    table.enemies.push(mine ? Object.assign(enemy, { owner }) : enemy);
+    moveLog(table, '적 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 놓았어요.', code, { place });
+    engageIfAlone(table, enemy, table.seats[owner] || null);
+  }
+
   function attachToPlace(table, seat, from, ref, placeUid) {
     const kept = from !== 'hand' && seat[from].find((item) => item.uid === ref);
     if (kept && isPermanent(kept.code)) {
@@ -545,6 +562,10 @@
             seat[from].findIndex((item) => item.uid === ref),
             1,
           )[0].code;
+    if (isFoeCard(code)) {
+      standFoe(table, code, placeUid, seat.id);
+      return;
+    }
     place.attach = (place.attach || []).concat({ code, owner: seat.id });
     moveLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', code, { seat, place });
   }
@@ -695,6 +716,10 @@
     }
     freeSeals(table, item);
     const code = item.code || item;
+    if (isFoeCard(code) && placeOf(table, seat.at)) {
+      standFoe(table, code, seat.at, item.owner || '');
+      return;
+    }
     seat[zone].push(zone === 'play' ? playItem(table, code) : { uid: nextUid(table), code, exhausted: false, tokens: 0 });
     moveLog(table, seat.name + ': 「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) ' + ZONE_WORDS[zone] + '으로 가져왔어요.', code, {
       seat,
@@ -720,6 +745,8 @@
     if (where === 'victory') {
       table.victory.push(code);
       moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 승점 더미에 놓았어요.', code, { place });
+    } else if (other && isFoeCard(code)) {
+      standFoe(table, code, other.uid, item.owner || '');
     } else if (other) {
       other.attach = (other.attach || []).concat(item);
       moveLog(table, '「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에서 「' + nameOf(other.code) + '」(으)로 옮겼어요.', code, {

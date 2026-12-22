@@ -758,6 +758,7 @@
           .forEach(([, row]) => SETTLE_LINES[line.kind](row, line)),
       );
     giveStoryCards(pick, lines, lead);
+    dropStoryCards(pick, lines);
     pick.bag = finishBag(lines);
     pick.bagBook = finishBook(lines, name);
     /* 12-21: 게임 중 카드가 적어 둔 기록지 줄(table.logNotes — 세팅 일 「기록지 적기」)도 같이. */
@@ -916,6 +917,15 @@
       });
   }
 
+  /* 12-23 02:15 망령 「이븐가지의 분말은 … 결말에서 덱에서 제거하는 건데 … 넣는 처리를 하고 있어요」: 덱에서 빼는 줄(drop)은 정산 칸의 row.drop 으로 —
+     그 카드가 시트 덱에 있으면 세션 노트의 「정산 넣기」가 뺀다. 누구의 덱에 있는지는 시트가 알므로 모두에게 적는다. */
+  function dropStoryCards(pick, lines) {
+    const codes = Array.from(new Set(lines.filter((line) => line.kind === 'drop' && MKH.data.card(line.code)).map((line) => line.code)));
+    if (codes.length) {
+      Object.values(pick.seats).forEach((row) => (row.drop = codes));
+    }
+  }
+
   /* 끝내기 창의 「→ 이름」: 그 카드를 그 조사자에게(이미 그 조사자면 아무도 안 받게). */
   function finishCard(data) {
     const [code, seatId] = data.id.split('|');
@@ -1003,7 +1013,7 @@
     Object.entries(pick.seats)
       .filter(([id]) => current.seats[id])
       /* 막간은 받은 것이 있는 조사자만(경험치 +0 정산이 세션 노트에 쌓이지 않게). */
-      .filter(([, row]) => !pick.interlude || row.xp || row.physical || row.mental || (row.cards || []).length || row.fate)
+      .filter(([, row]) => !pick.interlude || row.xp || row.physical || row.mental || (row.cards || []).length || (row.drop || []).length || row.fate)
       .forEach(([id, row]) => (settle[id] = Object.assign({ name: current.seats[id].name }, row)));
     const entry = {
       done: true,

@@ -66,10 +66,27 @@ MKH.tablestate = (function () {
     log(table, AUTO_MARK + line);
   }
 
-  /* 자동 처리가 켜져 있나. 되돌리면 꺼지고(같은 조작을 다시 해도 탁자가 또 대신 하지 않게 — 손으로 처리한 뒤 다시 켠다), 탁자 메뉴에서도 켜고 끈다.
+  /* 자동 처리가 켜져 있나. 되돌리면 잠깐 꺼지고(같은 조작을 다시 해도 탁자가 또 대신 하지 않게 — resumeAuto 가 다시 켠다), 탁자 메뉴에서도 켜고 끈다.
      끄면 탁자가 대신 하는 일(autoLog 로 적는 것들)을 하지 않는다. 능력치 · 추가 피해처럼 보여 주기만 하는 셈은 그대로다. */
   function autoOn(table) {
     return !table.autoOff;
+  }
+
+  /* 12-23 02:10 망령 「저주받은 신봉자가 음모 카드가 되는 증상이 재발했어요」: 되돌리기가 끈 자동 처리가 그대로 꺼져 있어서, 그 뒤에 뽑은 약점이 말없이 손에 남았다.
+     되돌려서 꺼진 것(autoOff = 'again' · 'once')은 다음 단계 · 차례로 넘어갈 때 저절로 켜진다. 되돌린 조작이 바로 그 넘기기였으면(again) 다시 넘기는 한 번은 꺼진 채 지나간다.
+     사람이 메뉴에서 끈 것(true)은 사람이 켤 때까지 그대로 둔다. */
+  function resumeAuto(table) {
+    if (table.autoOff === 'again') {
+      table.autoOff = 'once';
+    } else if (table.autoOff === 'once') {
+      table.autoOff = false;
+      log(table, '되돌리느라 잠깐 끈 자동 처리를 다시 켰어요.');
+    }
+  }
+
+  /* 단계 · 차례가 어디쯤인지(되돌리기 앞뒤가 다르면 되돌린 조작이 넘기기였다). */
+  function flowMark(table) {
+    return JSON.stringify([table.round, table.phase, table.active, Object.values(table.seats).map((seat) => Boolean(seat.done))]);
   }
 
   function setAuto(table, on) {
@@ -129,11 +146,19 @@ MKH.tablestate = (function () {
     if (!undo || !Array.isArray(undo.lines)) {
       return [];
     }
+    const flow = flowMark(table);
     Object.entries(undo.keys || {}).forEach(([key, value]) => (table[key] = value));
     (undo.absent || []).forEach((key) => delete table[key]);
     table.undo = null;
-    table.autoOff = true;
-    log(table, '되돌림 — 자동 처리(' + undo.lines.join(' / ') + ')를 그 조작 전으로 되돌리고 자동 처리를 껐어요. 손으로 처리한 뒤 다시 켜 주세요.');
+    if (table.autoOff !== true) {
+      table.autoOff = flowMark(table) === flow ? 'once' : 'again';
+    }
+    log(
+      table,
+      '되돌림 — 자동 처리(' +
+        undo.lines.join(' / ') +
+        ')를 그 조작 전으로 되돌렸어요. 이 일만 손으로 해 주세요 — 자동 처리는 다음 단계 · 차례에 저절로 다시 켜져요.',
+    );
     return undo.lines;
   }
 

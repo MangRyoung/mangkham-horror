@@ -1220,7 +1220,8 @@ MKH.table = (function () {
         (owner ? ' — ' + owner.name + '의 카드' : '') +
         '. 판에서 조사자 매트 · 승점 더미 · 다른 장소로 끌어 놓아도 돼요.',
       body: countersOf(item, 'laid:' + uid + '|' + index) + (cardOf(code).type_code === 'asset' ? laidHurts(cardOf(code), item) : ''),
-      primary: attachedTests(code)
+      primary: (cardOf(code).type_code === 'enemy' ? [['attachedStand', '이 장소의 적으로 세우기', { primary: true }]] : [])
+        .concat(attachedTests(code))
         .concat(attachedButtons(place, code))
         .concat(
           rules()
@@ -3767,6 +3768,7 @@ MKH.table = (function () {
           .forEach(([, row]) => SETTLE_LINES[line.kind](row, line)),
       );
     giveStoryCards(pick, lines, lead);
+    dropStoryCards(pick, lines);
     pick.bag = finishBag(lines);
     pick.bagBook = finishBook(lines, name);
     /* 12-21: 게임 중 카드가 적어 둔 기록지 줄(table.logNotes — 세팅 일 「기록지 적기」)도 같이. */
@@ -3925,6 +3927,15 @@ MKH.table = (function () {
       });
   }
 
+  /* 12-23 02:15 망령 「이븐가지의 분말은 … 결말에서 덱에서 제거하는 건데 … 넣는 처리를 하고 있어요」: 덱에서 빼는 줄(drop)은 정산 칸의 row.drop 으로 —
+     그 카드가 시트 덱에 있으면 세션 노트의 「정산 넣기」가 뺀다. 누구의 덱에 있는지는 시트가 알므로 모두에게 적는다. */
+  function dropStoryCards(pick, lines) {
+    const codes = Array.from(new Set(lines.filter((line) => line.kind === 'drop' && MKH.data.card(line.code)).map((line) => line.code)));
+    if (codes.length) {
+      Object.values(pick.seats).forEach((row) => (row.drop = codes));
+    }
+  }
+
   /* 끝내기 창의 「→ 이름」: 그 카드를 그 조사자에게(이미 그 조사자면 아무도 안 받게). */
   function finishCard(data) {
     const [code, seatId] = data.id.split('|');
@@ -4012,7 +4023,7 @@ MKH.table = (function () {
     Object.entries(pick.seats)
       .filter(([id]) => current.seats[id])
       /* 막간은 받은 것이 있는 조사자만(경험치 +0 정산이 세션 노트에 쌓이지 않게). */
-      .filter(([, row]) => !pick.interlude || row.xp || row.physical || row.mental || (row.cards || []).length || row.fate)
+      .filter(([, row]) => !pick.interlude || row.xp || row.physical || row.mental || (row.cards || []).length || (row.drop || []).length || row.fate)
       .forEach(([id, row]) => (settle[id] = Object.assign({ name: current.seats[id].name }, row)));
     const entry = {
       done: true,
@@ -5190,6 +5201,11 @@ MKH.table = (function () {
     attachedToCard: (data) => change((next) => rules().placeAttachedToCard(next, ui.placeAttach.uid, ui.placeAttach.index, data.id)),
     attachedDiscard: () => change((next) => rules().moveAttached(next, focusPlace(next), ui.focus.attached, 'discard')),
     /* 12-17 02:25 망령 「출현 말고 이동도 뭐 비슷하게」: 옮겨 붙일 장소도 그림 타일 창 대신 판 위에서(지금 장소 말고 모두 빛남). */
+    attachedStand: () => {
+      const { uid, attached } = ui.focus;
+      dialogs().close();
+      change((next) => rules().moveAttached(next, rules().placeOf(next, uid), attached, uid));
+    },
     attachedMoveOpen: () => {
       const from = ui.focus.uid;
       const index = ui.focus.attached;

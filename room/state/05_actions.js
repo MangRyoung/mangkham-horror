@@ -585,6 +585,7 @@
   const ENEMY_PHASE = 2;
 
   function nextPhase(table) {
+    resumeAuto(table);
     clearPhaseBoosts(table);
     seatList(table).forEach((seat) => {
       if (seat.mulligan) {

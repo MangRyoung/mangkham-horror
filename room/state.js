@@ -67,10 +67,27 @@ MKH.tablestate = (function () {
     log(table, AUTO_MARK + line);
   }
 
-  /* 자동 처리가 켜져 있나. 되돌리면 꺼지고(같은 조작을 다시 해도 탁자가 또 대신 하지 않게 — 손으로 처리한 뒤 다시 켠다), 탁자 메뉴에서도 켜고 끈다.
+  /* 자동 처리가 켜져 있나. 되돌리면 잠깐 꺼지고(같은 조작을 다시 해도 탁자가 또 대신 하지 않게 — resumeAuto 가 다시 켠다), 탁자 메뉴에서도 켜고 끈다.
      끄면 탁자가 대신 하는 일(autoLog 로 적는 것들)을 하지 않는다. 능력치 · 추가 피해처럼 보여 주기만 하는 셈은 그대로다. */
   function autoOn(table) {
     return !table.autoOff;
+  }
+
+  /* 12-23 02:10 망령 「저주받은 신봉자가 음모 카드가 되는 증상이 재발했어요」: 되돌리기가 끈 자동 처리가 그대로 꺼져 있어서, 그 뒤에 뽑은 약점이 말없이 손에 남았다.
+     되돌려서 꺼진 것(autoOff = 'again' · 'once')은 다음 단계 · 차례로 넘어갈 때 저절로 켜진다. 되돌린 조작이 바로 그 넘기기였으면(again) 다시 넘기는 한 번은 꺼진 채 지나간다.
+     사람이 메뉴에서 끈 것(true)은 사람이 켤 때까지 그대로 둔다. */
+  function resumeAuto(table) {
+    if (table.autoOff === 'again') {
+      table.autoOff = 'once';
+    } else if (table.autoOff === 'once') {
+      table.autoOff = false;
+      log(table, '되돌리느라 잠깐 끈 자동 처리를 다시 켰어요.');
+    }
+  }
+
+  /* 단계 · 차례가 어디쯤인지(되돌리기 앞뒤가 다르면 되돌린 조작이 넘기기였다). */
+  function flowMark(table) {
+    return JSON.stringify([table.round, table.phase, table.active, Object.values(table.seats).map((seat) => Boolean(seat.done))]);
   }
 
   function setAuto(table, on) {
@@ -130,11 +147,19 @@ MKH.tablestate = (function () {
     if (!undo || !Array.isArray(undo.lines)) {
       return [];
     }
+    const flow = flowMark(table);
     Object.entries(undo.keys || {}).forEach(([key, value]) => (table[key] = value));
     (undo.absent || []).forEach((key) => delete table[key]);
     table.undo = null;
-    table.autoOff = true;
-    log(table, '되돌림 — 자동 처리(' + undo.lines.join(' / ') + ')를 그 조작 전으로 되돌리고 자동 처리를 껐어요. 손으로 처리한 뒤 다시 켜 주세요.');
+    if (table.autoOff !== true) {
+      table.autoOff = flowMark(table) === flow ? 'once' : 'again';
+    }
+    log(
+      table,
+      '되돌림 — 자동 처리(' +
+        undo.lines.join(' / ') +
+        ')를 그 조작 전으로 되돌렸어요. 이 일만 손으로 해 주세요 — 자동 처리는 다음 단계 · 차례에 저절로 다시 켜져요.',
+    );
     return undo.lines;
   }
 
@@ -2391,9 +2416,10 @@ MKH.tablestate = (function () {
      판정이 열려 있을 때 판정을 여는 폭로는 손에 둔 채 알린다(손으로). */
   /* 12-22 약점인 적(행동 대장 · 뒤따라 오는 존재 …)은 뽑아도 손에 남아 있기만 했다 — 조우 덱에서 뽑은 것처럼 출현 글대로 판에 놓고(없으면 뽑은 조사자와 교전) 주인을 적어 둔다.
      「비밀리에 손에」 적(다른 차원에서 온 감시자)은 손에 둔다. */
+  /* 12-23 02:10 망령: 자동 처리가 꺼져 있거나 조사자가 아직 판에 서지 않았을 때도 손에 남기지 않는다 — 손에 있던 적 카드를 장소에 끌어 놓으면 부착 카드가 되어 버렸다. */
   function spawnWeakness(table, seat, code) {
     const secret = MKH.auto.reveal(code).some((effect) => effect.op === 'toHand');
-    if (secret || !autoOn(table) || !placeOf(table, seat.at)) {
+    if (secret || !table.places.length) {
       log(
         table,
         '알림 — ' + seat.name + ': 약점 적 「' + nameOf(code) + '」을(를) 뽑았어요(손에 있어요).' + (secret ? ' 숨긴 채 카드대로 해 주세요.' : ''),
@@ -2402,13 +2428,27 @@ MKH.tablestate = (function () {
     }
     seat.hand.splice(seat.hand.lastIndexOf(code), 1);
     autoLog(table, seat.name + ': 약점 적 「' + nameOf(code) + '」을(를) 뽑아 판에 놓았어요.');
-    const enemy = Object.assign(drawnEnemy(table, code, seat, false), { owner: seat.id });
+    const enemy = ownFoe(table, seat, code);
     if (enemy.gone) {
       seat.discard.push(code);
       log(table, '알림 — 「' + nameOf(code) + '」이(가) 나올 곳이 없어 버렸어요.');
       return;
     }
     table.enemies.push(enemy);
+  }
+
+  /* 조사자의 카드인 적 하나를 세운다(판에 넣는 것은 부르는 쪽). 조사자가 판에 서지 않았으면 장소를 고르게 한다. */
+  function ownFoe(table, seat, code) {
+    const enemy = Object.assign(drawnEnemy(table, code, seat, false), { owner: seat.id });
+    if (!enemy.gone && !enemy.at && !spawnAsked(table, enemy)) {
+      enemy.engaged = '';
+      askSpawn(table, enemy, table.places, seat.name + '이(가) 아직 판에 서지 않았어요');
+    }
+    return enemy;
+  }
+
+  function spawnAsked(table, enemy) {
+    return (table.spawnAsk || []).some((ask) => ask.uid === enemy.uid);
   }
 
   function revealWeakness(table, seat, code) {
@@ -2481,8 +2521,8 @@ MKH.tablestate = (function () {
     }
     if (card.type_code === 'asset') {
       putInPlay(table, seat, withCustomBonus(seat, playItem(table, code)));
-    } else if (card.type_code === 'enemy' && placeOf(table, seat.at)) {
-      table.enemies.push(Object.assign(drawnEnemy(table, code, seat, false), { owner: seat.id }));
+    } else if (card.type_code === 'enemy' && table.places.length) {
+      table.enemies.push(ownFoe(table, seat, code));
     } else if (card.type_code === 'enemy' || card.type_code === 'treachery') {
       seat.threat.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
     } else if (MKH.data.exilesItself(code)) {
@@ -5586,6 +5626,7 @@ MKH.tablestate = (function () {
   const ENEMY_PHASE = 2;
 
   function nextPhase(table) {
+    resumeAuto(table);
     clearPhaseBoosts(table);
     seatList(table).forEach((seat) => {
       if (seat.mulligan) {
@@ -6647,7 +6688,9 @@ MKH.tablestate = (function () {
   function shownTo(table, index, where, id) {
     const item = shownList(table)[index];
     if (takeShown(table, item)) {
-      if (where === 'place') {
+      if (where === 'place' && isFoeCard(item.code)) {
+        standFoe(table, item.code, id, '');
+      } else if (where === 'place') {
         const place = placeOf(table, id);
         place.attach = (place.attach || []).concat(item.code);
         moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', item.code, { place });
@@ -6673,6 +6716,21 @@ MKH.tablestate = (function () {
 
   /* 12-09 09:59 망령 「자기 손패 카드도 드래그 해서 장소에 부착할 수 있게 … 손패던 플레이 영역이던」: 조사자의 카드(손 — from 'hand' · ref 차례, 플레이 · 위협 영역 — from 그 영역 · ref uid)를 장소에 부착한다.
      부착한 카드는 { code, owner(자리 id) } 로 적어 두어, 뗄 때 그 조사자의 버린 더미로 돌아간다(조우 카드는 code 글 그대로 — 조우 버린 더미로). */
+  /* 12-23 02:10 망령 「저주받은 신봉자가 음모 카드가 되는 증상」: 적 카드를 장소에 놓으면 붙은 카드가 아니라 그 장소의 적으로 선다(교전은 규칙대로).
+     적 카드를 정말로 장소에 붙이는 일은 「옮기기… → 장소에 부착」으로 남아 있다. owner = 조사자 덱의 적이면 그 조사자(떠날 때 그의 버린 더미로). */
+  function isFoeCard(code) {
+    return (MKH.data.card(code) || {}).type_code === 'enemy';
+  }
+
+  function standFoe(table, code, placeUid, owner) {
+    const place = placeOf(table, placeUid);
+    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: placeUid, engaged: '' };
+    const mine = owner && table.seats[owner] && discardPileOf(table, table.seats[owner], code) !== table.enc.discard;
+    table.enemies.push(mine ? Object.assign(enemy, { owner }) : enemy);
+    moveLog(table, '적 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 놓았어요.', code, { place });
+    engageIfAlone(table, enemy, table.seats[owner] || null);
+  }
+
   function attachToPlace(table, seat, from, ref, placeUid) {
     const kept = from !== 'hand' && seat[from].find((item) => item.uid === ref);
     if (kept && isPermanent(kept.code)) {
@@ -6687,6 +6745,10 @@ MKH.tablestate = (function () {
             seat[from].findIndex((item) => item.uid === ref),
             1,
           )[0].code;
+    if (isFoeCard(code)) {
+      standFoe(table, code, placeUid, seat.id);
+      return;
+    }
     place.attach = (place.attach || []).concat({ code, owner: seat.id });
     moveLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에 부착했어요.', code, { seat, place });
   }
@@ -6837,6 +6899,10 @@ MKH.tablestate = (function () {
     }
     freeSeals(table, item);
     const code = item.code || item;
+    if (isFoeCard(code) && placeOf(table, seat.at)) {
+      standFoe(table, code, seat.at, item.owner || '');
+      return;
+    }
     seat[zone].push(zone === 'play' ? playItem(table, code) : { uid: nextUid(table), code, exhausted: false, tokens: 0 });
     moveLog(table, seat.name + ': 「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) ' + ZONE_WORDS[zone] + '으로 가져왔어요.', code, {
       seat,
@@ -6862,6 +6928,8 @@ MKH.tablestate = (function () {
     if (where === 'victory') {
       table.victory.push(code);
       moveLog(table, '「' + nameOf(place.code) + '」의 「' + nameOf(code) + '」을(를) 승점 더미에 놓았어요.', code, { place });
+    } else if (other && isFoeCard(code)) {
+      standFoe(table, code, other.uid, item.owner || '');
     } else if (other) {
       other.attach = (other.attach || []).concat(item);
       moveLog(table, '「' + nameOf(code) + '」을(를) 「' + nameOf(place.code) + '」에서 「' + nameOf(other.code) + '」(으)로 옮겼어요.', code, {
@@ -31144,6 +31212,7 @@ MKH.tablestate = (function () {
   /* 12-09 망령 「턴 잡은 플레이어가 누군지, 턴 종료 했는지」: 턴을 끝내면 표시하고 아직 안 끝낸 다음 조사자에게 넘긴다. */
   /* 턴은 정해진 차례가 없다 — 누구든 「턴 시작하기」로 자기 턴을 잡는다(끝낸 턴을 다시 잡으면 끝냄이 풀린다). */
   function startTurn(table, seat) {
+    resumeAuto(table);
     table.active = seat.id;
     seat.done = false;
     log(table, seat.name + ': 턴을 시작했어요.');
@@ -31328,6 +31397,7 @@ MKH.tablestate = (function () {
   }
 
   function endTurn(table, seat) {
+    resumeAuto(table);
     seat.done = !seat.done;
     if (seat.done) {
       log(table, seat.name + ': 턴을 끝냈어요.');

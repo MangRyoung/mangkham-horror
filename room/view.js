@@ -2181,16 +2181,23 @@ MKH.tableview = (function () {
   /* 12-10 00:04 망령 「에러 되돌리기 쉽게 자동 처리된 건 로그로 출력시키고(ui 디자인도 꾸며놔) 되돌리기 버튼 첨부하자구」:
      가장 최근에 탁자가 대신 한 일들을 판 위 띠로 보여 주고, 「되돌리기」(그 조작 전으로 — 그 뒤 조작도 함께)와 「확인」(띠 닫기)을 단다. */
   /* 12-15 15:30 망령 「저 처리 알림 너무 칸 요란해. 압축」: 띠는 한 줄 — 딱지 · 한 일(길면 말줄임, 다 읽기는 마우스를 올려서) · 작은 단추 둘. */
-  const AUTO_OFF_HTML =
-    '<section class="rauto off"><b class="autotag">자동 처리 꺼짐</b>' +
-    '<span class="autotext" title="폭로 · 교전 · 사냥꾼 이동 같은 것을 탁자가 대신 하지 않아요. 손으로 처리한 뒤 다시 켜 주세요.">탁자가 대신 하지 않아요 — 손으로 처리해 주세요.</span>' +
-    '<button class="ghost mini" data-do="autoToggle">다시 켜기</button></section>';
+  /* 12-23 02:10 되돌리느라 꺼진 것은 다음 단계 · 차례에 저절로 켜진다(state.js resumeAuto) — 사람이 끈 것과 글을 가른다. */
+  function autoOffHtml(table) {
+    const text =
+      table.autoOff === true
+        ? '폭로 · 교전 · 사냥꾼 이동을 탁자가 대신 하지 않아요. 손으로 처리해 주세요.'
+        : '방금 되돌린 일만 손으로 해 주세요. 다음 단계 · 차례에 저절로 다시 켜져요.';
+    return (
+      `<section class="rauto off"><b class="autotag">자동 처리 꺼짐</b><span class="autotext" title="${text}">${text}</span>` +
+      '<button class="ghost mini" data-do="autoToggle">바로 켜기</button></section>'
+    );
+  }
 
   /* 12-10 엑셀시어 2인 시험: 적을 쓰러뜨린 순간 줄(lines) 없는 되돌리기 자료로 그리다 탁자 전체가 멈췄다(방 상태가 조각으로 들어오는 사이) — 줄이 없으면 띠를 그리지 않는다. */
   function autoHtml(table) {
     const undo = table.undo;
     if (!undo || !Array.isArray(undo.lines)) {
-      return table.autoOff ? AUTO_OFF_HTML : '';
+      return table.autoOff ? autoOffHtml(table) : '';
     }
     const text = undo.lines.join(' · ');
     const later = undo.steps

@@ -802,6 +802,11 @@
     attachedToCard: (data) => change((next) => rules().placeAttachedToCard(next, ui.placeAttach.uid, ui.placeAttach.index, data.id)),
     attachedDiscard: () => change((next) => rules().moveAttached(next, focusPlace(next), ui.focus.attached, 'discard')),
     /* 12-17 02:25 망령 「출현 말고 이동도 뭐 비슷하게」: 옮겨 붙일 장소도 그림 타일 창 대신 판 위에서(지금 장소 말고 모두 빛남). */
+    attachedStand: () => {
+      const { uid, attached } = ui.focus;
+      dialogs().close();
+      change((next) => rules().moveAttached(next, rules().placeOf(next, uid), attached, uid));
+    },
     attachedMoveOpen: () => {
       const from = ui.focus.uid;
       const index = ui.focus.attached;

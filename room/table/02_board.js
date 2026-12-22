@@ -119,7 +119,8 @@
         (owner ? ' — ' + owner.name + '의 카드' : '') +
         '. 판에서 조사자 매트 · 승점 더미 · 다른 장소로 끌어 놓아도 돼요.',
       body: countersOf(item, 'laid:' + uid + '|' + index) + (cardOf(code).type_code === 'asset' ? laidHurts(cardOf(code), item) : ''),
-      primary: attachedTests(code)
+      primary: (cardOf(code).type_code === 'enemy' ? [['attachedStand', '이 장소의 적으로 세우기', { primary: true }]] : [])
+        .concat(attachedTests(code))
         .concat(attachedButtons(place, code))
         .concat(
           rules()
