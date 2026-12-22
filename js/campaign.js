@@ -220,6 +220,14 @@ MKH.campaign = (function () {
   /* 한 참조 카드로 여러 부를 하는 시나리오에서 끝낸 부의 수(기록 열쇠 「참조 카드~장면」 — room/story.js recordKey). */
   const partsDone = (run, scen) => Object.keys((run || {}).log || {}).filter((key) => key.startsWith(scen + '~') && run.log[key].done).length;
 
+  /* 앞 부를 끝낼 때의 경보 수치 { 조사자 id: 수 }(정산 줄의 alarm — 「강탈」이 이어받는다). */
+  function alarmsLeft(run, scen) {
+    const parts = Object.entries((run || {}).log || {}).filter(([key, entry]) => key.startsWith(scen + '~') && entry.done);
+    const last = parts.sort(([, left], [, right]) => (right.at || 0) - (left.at || 0))[0];
+    const rows = Object.entries((last && last[1].settle) || {}).filter(([, row]) => row.alarm);
+    return Object.fromEntries(rows.map(([id, row]) => [id, row.alarm]));
+  }
+
   /* 같은 캠페인에서 끝낸 것만(skip = 다시 펴는 그 시나리오 — 그 시나리오의 것은 준비에서 다시 넣는다). */
   function campaignRows(run, scen = '') {
     const camp = campaignHere(run, scen);
@@ -577,6 +585,7 @@ MKH.campaign = (function () {
     campaignHere,
     bookHere,
     toldHere,
+    alarmsLeft,
     partsDone,
     campaignName,
     timeline,

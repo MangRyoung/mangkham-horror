@@ -1037,7 +1037,7 @@
   function stepLeadDo(table, step) {
     const lead = table.seats[table.order[0]];
     if (lead) {
-      runEffects(table, lead, { code: table.stepFrom || '' }, step.effects);
+      runEffects(table, lead, { code: table.stepFrom || table.ref }, step.effects);
     }
   }
 

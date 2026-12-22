@@ -815,7 +815,7 @@ MKH.tableview = (function () {
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + forkAskHtml(table) + spawnAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places, { cells: cellMinis(table).map((mini) => mini.cell), over: cellMinisHtml(table, extra.pickMini) }) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + forkAskHtml(table) + spawnAskHtml(table) + giveAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places, { cells: cellMinis(table).map((mini) => mini.cell), over: cellMinisHtml(table, extra.pickMini) }) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:
@@ -831,6 +831,14 @@ MKH.tableview = (function () {
       return `<button data-do="spawnOpen" data-id="${escape(ask.uid)}">「${escape(cardOf(enemy.code).name)}」 출현 장소 고르기 (${escape(ask.how)})</button>`;
     });
     return `<p class="startask"><b>출현할 곳을 골라 주세요.</b> ${buttons.join('')}</p>`;
+  }
+
+  /* 12-23 05:30 「조사자 한 명이 조종한다」(room/state giveAsk): 준비 · 뒷면에서 맡길 카드가 남아 있는 동안 판 위 띠에. */
+  function giveAskHtml(table) {
+    const buttons = Array.from(new Set(table.giveAsk || []))
+      .filter((code) => table.aside.includes(code))
+      .map((code) => `<button data-do="giveAskOpen" data-id="${escape(code)}">「${escape(cardOf(code).name)}」</button>`);
+    return buttons.length ? `<p class="startask"><b>누구에게 줄까요?</b> ${buttons.join('')}</p>` : '';
   }
 
   /* 12-19 결정(폭로 · 강제의 「결정해야 합니다」 · 손 · 자산에서 고르기 · 무리 적의 「피해나 공포 하나만」): 판 위 띠 — 누르면 고르는 창(table.js openDecide). */
@@ -1783,7 +1791,8 @@ MKH.tableview = (function () {
       .filter((item) => !isPermanentItem(item))
       .forEach((item) => {
         /* 12-22 다른 카드에 얹은 자산(도서관 이용권 …)은 칸을 차지하지 않는다. */
-        const slots = item.facedown || (item.rides && seat.play.some((host) => host.uid === item.rides)) ? [] : slotsOf(cardOf(item.code));
+        const slots =
+          item.facedown || item.slotless || (item.rides && seat.play.some((host) => host.uid === item.rides)) ? [] : slotsOf(cardOf(item.code));
         slots.forEach(([name, times]) => used.set(name, (used.get(name) || 0) + times));
         const home = slots.length && boxes.has(slots[0][0]) ? slots[0][0] : NO_SLOT;
         boxes.get(home).push(item);

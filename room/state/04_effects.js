@@ -1277,6 +1277,7 @@
 
   /* 12-17 08:54 「게임이 시작될 때 첫 손에 있으면 플레이」(타로 등): 멀리건을 마칠 때(또는 첫 단계로 넘어갈 때) 첫 손의 그 카드를 플레이 영역에. */
   function gameBeginsHand(table, seat) {
+    openingToll(table, seat);
     if (!autoOn(table)) {
       return;
     }

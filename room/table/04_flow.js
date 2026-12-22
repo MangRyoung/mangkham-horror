@@ -783,6 +783,9 @@
           mental: mental + tally.mental,
           cards: (seat.gained || []).slice(),
         };
+        if (table().alarmOn) {
+          seats[seat.id].alarm = seat.alarm || 0;
+        }
         /* 12-22 21:35: 카드 · 뒷면이 「사망」 · 「광기」라고 한 조사자는 그 칸을 미리. */
         if (seat.fate) {
           seats[seat.id].fate = seat.fate;
@@ -1226,7 +1229,7 @@
           .find((at) => at >= 0)
       : undefined;
     if (index !== undefined && !current.flipChoice) {
-      pickAside(index);
+      ACTIONS.asideGiveOpen({ id: String(index) });
     }
   }
 
@@ -1393,6 +1396,13 @@
     });
   }
 
+  /* 준비 줄 「세팅: 맡기기 … 손으로|덱에 섞기|칸 없이」가 정한 갈 곳(room/state 0771_prep giveAsTold). */
+  const GIVE_HINTS = {
+    손으로: '고른 조사자가 시작 손에 더해 가지고 시작해요.',
+    '덱에 섞기': '고른 조사자의 덱에 섞어요(이번 시나리오 동안).',
+    '칸 없이': '고른 조사자의 플레이 영역에 가고, 조력자 칸을 차지하지 않아요.',
+  };
+
   function pickAside(index) {
     const code = table().aside[index];
     const type = cardOf(code).type_code;
@@ -1417,7 +1427,7 @@
       ui.focus = { index };
       openTargets('asideGive', code, whoTargets(rules().seatList(table())), {
         title: '누구에게 줄까요?',
-        hint: '자산은 플레이 영역에, 그 밖의 카드는 손에 가요.',
+        hint: GIVE_HINTS[(table().giveTo || {})[code]] || '자산은 플레이 영역에, 그 밖의 카드는 손에 가요.',
       });
     }
   }

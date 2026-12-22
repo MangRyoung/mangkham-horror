@@ -13,8 +13,8 @@
 
   /* 기록지의 그 칸에 적힌(줄 긋지 않은) 이름과 카드가 맞나 — 앱의 표기는 「호」가 빠지거나 영어인 것이 있다(테오도시아 갑판 · The Black Stone). */
   function notedCards(table, section, codes) {
-    const bare = (name) => String(name || '').replace(/ 호(?= )|\s/g, '');
-    const names = ((table.noted || {})[section] || []).filter((line) => !line.struck).map((line) => bare(line.text));
+    const bare = (name) => String(name || '').replace(/ 호(?= )|[\s"“”]/g, '');
+    const names = ((table.noted || {})[section] || []).filter((line) => !line.out).map((line) => bare(line.text));
     return codes.filter((code) => [nameOf(code), (MKH.data.card(code) || {}).name_en].some((name) => names.includes(bare(name))));
   }
 
@@ -102,9 +102,9 @@
     seatList(table).forEach((seat) => (seat.resources = Math.max(0, seat.resources + step.count - START_RESOURCES)));
   }
 
-  /* 보유에서 따로 두기: 펼 때 상자에 없던 카드(다음 부의 장소)를 따로 둔다. 이미 어디든 있으면 그대로 옮긴다. */
+  /* 보유에서 따로 두기: 펼 때 상자에 없던 카드(다음 부의 장소)를 따로 둔다. 이미 어디든(조사자의 덱 · 손에도) 있으면 그대로 옮긴다. */
   function stepAsideFromBox(table, step) {
-    step.codes.forEach((code) => takeEverywhere(table, code));
+    step.codes.forEach((code) => takeEverywhere(table, code) || takeFromInvestigators(table, code));
     table.aside.push(...step.codes);
   }
 

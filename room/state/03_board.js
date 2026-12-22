@@ -29,7 +29,9 @@
 
   /* 주요사건 파멸: 적힌 수만큼(「+인원」이면 조사자 수만큼) 얹는다. */
   function stepAgendaDoom(table, step) {
-    doomToAgenda(table, step.perInvestigator ? table.order.length : step.by);
+    if (table.order.length >= (step.least || 0)) {
+      doomToAgenda(table, step.perInvestigator ? table.order.length : step.by);
+    }
   }
 
   /* 세팅 동작 표: 구문의 동작 이름 → 실행 함수. */
@@ -619,13 +621,14 @@
       takePrelude(table, carry);
     }
     table.noted = MKH.campaign.bookHere(run, reference.code);
-    table.told = MKH.campaign.toldHere(run, reference.code);
+    table.told = Object.assign({ alarms: MKH.campaign.alarmsLeft(run, reference.code) }, MKH.campaign.toldHere(run, reference.code));
     bindKeys(table);
     /* 12-23 상태 보고서로 섞는 동지회는 조우 덱이 다 짜인 뒤(「조우 덱 세트」 줄이 덱을 새로 짠다). */
     const late = steps.filter((step) => step.op === 'ifMarked');
     steps.filter((step) => !late.includes(step)).forEach((step) => bookedStep(table, step));
     late.forEach((step) => bookedStep(table, step));
-    table.enemies.forEach((enemy) => bearKeys(table, enemy, enemy.code, false));
+    /* 준비에서 놓은 적도 「판에 들어왔다」 — 들어오며 얹는 파멸 · 단서 · 열쇠 · 무리(한밤의 가면의 사교도가 파멸 없이 서 있었다). */
+    enemiesEntered(null, table);
     delete table.noted;
     delete table.told;
     settleBoard(table);

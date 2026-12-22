@@ -98,6 +98,9 @@
   function stepGiveAsk(table, step) {
     step.codes.filter((code) => !table.aside.includes(code) && pullFace(table, code)).forEach((code) => table.aside.push(code));
     table.giveAsk = Array.from(new Set((table.giveAsk || []).concat(step.codes))).filter((code) => table.aside.includes(code));
+    if (step.to) {
+      table.giveTo = Object.assign({}, table.giveTo, Object.fromEntries(step.codes.map((code) => [code, step.to])));
+    }
   }
 
   /* 돌아온 마녀의 시간 · 돌아온 죄악의 응보: 「두 장을 모두 놓고 두 글이 다 작용한다」 — 한 장은 칸에, 다른 장은 옆 덱(table.acts)으로. */

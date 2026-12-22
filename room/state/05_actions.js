@@ -235,7 +235,8 @@
   const SOAK_LIMITS = { damage: 'health', horror: 'sanity' };
 
   function soakLimit(item, kind) {
-    return ((MKH.data.card(item.code) || {})[SOAK_LIMITS[kind]] || 0) + ((item.bonus || {})[SOAK_LIMITS[kind]] || 0);
+    const printed = item.facedown ? {} : MKH.data.card(item.code) || {};
+    return (printed[SOAK_LIMITS[kind]] || 0) + ((item.bonus || {})[SOAK_LIMITS[kind]] || 0);
   }
 
   /* 맞춤형 카드의 연 향상: { cost, health, sanity, options }(시트에서 받은 seat.custom). */

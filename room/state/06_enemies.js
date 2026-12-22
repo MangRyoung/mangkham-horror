@@ -212,6 +212,7 @@
     const fresh = after.enemies.filter((enemy) => !old.has(enemy.uid));
     const drawer = after.seats[after.active] || after.seats[after.order[0]];
     fresh.forEach((enemy) => {
+      bringHurt(after, enemy);
       addSwarm(after, enemy);
       conceal(after, enemy, after.seats[enemy.engaged] || drawer);
       spawnKeys(after, enemy);
@@ -839,6 +840,9 @@
   function giveAside(table, asideIndex, seatId) {
     const [code] = table.aside.splice(asideIndex, 1);
     const seat = table.seats[seatId];
+    if (giveAsTold(table, seat, code)) {
+      return;
+    }
     const toPlay = (MKH.data.card(code) || {}).type_code === 'asset';
     if (toPlay) {
       putInPlay(table, seat, playItem(table, code));

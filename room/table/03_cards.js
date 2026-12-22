@@ -110,12 +110,13 @@
     const buttons = rules()
       .cardButtonsFor(shownSeat(table()), item)
       .map(({ button, index }) => ['cardButton', button.label, { id: String(index) }]);
-    const acts = MKH.auto.acts(item.code).map((act, index) => ['cardAct', '행동: ' + act.label, { id: String(index) }]);
+    const acts = (item.facedown ? [] : MKH.auto.acts(item.code)).map((act, index) => ['cardAct', '행동: ' + act.label, { id: String(index) }]);
     const canSeal = rules().sealable(table(), item).length > 0;
     ui.focus = { reopen: () => openZoneCard(id), zone, uid };
     openDialog('sheet', {
-      title: cardOf(item.code).name,
-      code: item.code,
+      title: item.facedown ? '뒷면 카드' : cardOf(item.code).name,
+      code: item.facedown ? '' : item.code,
+      art: item.facedown ? view().backHtml('뒷면', 1, 'dialogClose') : '',
       body:
         view().counter('cardToken', item.tokens || 0, '토큰(탄약 · 충전 · 피해)', 0, id) +
         view().counter('cardDoom', item.doom || 0, '파멸 (판의 파멸로 셈)', 0, id, 'doom') +

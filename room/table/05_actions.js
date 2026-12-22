@@ -490,6 +490,7 @@
     trackWards: (data) => change((next) => rules().changeWards(next, data.id, Number(data.by))),
     nextPhase: () => change(nextPhase),
     askOpen: (data) => openAsk(data.id),
+    giveAskOpen: (data) => ACTIONS.asideGiveOpen({ id: String(table().aside.indexOf(data.id)) }),
     decideOpen: (data) => openDecide(data.id),
     woundStep: stepWounds,
     woundHub: (data) => openWounds(ui.wounds.id, { hub: data.id, moves: {} }),

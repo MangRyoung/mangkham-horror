@@ -239,7 +239,7 @@
       seat,
       item,
       decks.map((name) => ({
-        text: nameOf(table[name].codes[table[name].at]) + '에 파멸 ' + effect.count,
+        text: nameOf(table[name].codes[table[name].at]) + '에 파멸 ' + (effect.count > 0 ? '+' : '') + effect.count,
         tile: { card: table[name].codes[table[name].at] },
         effects: [{ op: 'agendaDoomOn', name, count: effect.count }],
       })),
@@ -290,8 +290,13 @@
     placeToPile: effectPlaceToPile,
     agendaPickDoom: effectAgendaPickDoom,
     agendaDoomOn: (table, seat, item, effect) => {
-      placeDoom(table, effect.name, effect.count);
-      autoLog(table, '「' + nameOf(table[effect.name].codes[table[effect.name].at]) + '」 파멸 +' + effect.count + '.');
+      const deck = table[effect.name];
+      if (effect.count > 0) {
+        placeDoom(table, effect.name, effect.count);
+      } else {
+        deck.doom = Math.max(0, deck.doom + effect.count);
+      }
+      autoLog(table, '「' + nameOf(deck.codes[deck.at]) + '」 파멸 ' + (effect.count > 0 ? '+' : '') + effect.count + '.');
     },
     weakBack: effectWeakBack,
     weakBackOne: (table, seat, item, effect) => {
