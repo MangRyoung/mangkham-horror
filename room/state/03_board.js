@@ -486,7 +486,14 @@
   }
 
   /* 12-17 08:19 (인스머스 열쇠): 장소에 열쇠를 놓는다(place.keys — 색 이름이나 「숨김」). 장소가 판에 없으면 알린다. */
+  /* 12-22 등대 · 성난 군중: 그 번호가 판의 적이면 적 위에(enemy.keys). */
   function stepKeyPut(table, step) {
+    const enemy = table.enemies.find((item) => item.code === step.code);
+    if (enemy) {
+      enemy.keys = (enemy.keys || []).concat(step.key);
+      autoLog(table, '「' + nameOf(enemy.code) + '」 위에 열쇠(' + step.key + ')를 놓았어요.');
+      return;
+    }
     const place = table.places.find((item) => item.code === step.code) || table.places.find((item) => sameLocation(item.code, step.code));
     if (!place) {
       log(table, '알림 — 열쇠(' + step.key + ')를 놓을 「' + nameOf(step.code) + '」이(가) 판에 없어요. 손으로 놓아 주세요.');
@@ -590,7 +597,7 @@
       agenda: { codes: threadCodes(scene, 'agenda'), at: 0, doom: 0 },
       act: { codes: threadCodes(scene, 'act'), at: 0 },
       enc: { deck: shuffle(encounterCodes(scene)), discard: [], shown: '' },
-      aside: scene.aside.filter((code) => !movedOut(scene).includes((MKH.data.card(code) || {}).type_code)),
+      aside: asideCodes(scene),
       victory: [],
       places: [],
       enemies: [],

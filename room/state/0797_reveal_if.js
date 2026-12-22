@@ -131,8 +131,8 @@
   function effectNearTraitDoom(table, seat, item, effect) {
     const enemy = nearestTraitEnemy(table, seat, item, effect.trait);
     if (enemy) {
-      enemy.doom = (enemy.doom || 0) + effect.by;
-      autoLog(table, '「' + nameOf(enemy.code) + '」에 파멸 +' + effect.by + ' (지금 ' + enemy.doom + ').');
+      enemy.doom = Math.max(0, (enemy.doom || 0) + effect.by);
+      autoLog(table, '「' + nameOf(enemy.code) + '」에 파멸 ' + signedOf(effect.by) + ' (지금 ' + enemy.doom + ').');
     }
   }
 
@@ -168,8 +168,8 @@
       log(table, '알림 — 「' + nameOf(effect.codes[0]) + '」이(가) 판에 없어요. 카드 글대로 해 주세요.');
       return;
     }
-    enemy.doom = (enemy.doom || 0) + effect.by;
-    autoLog(table, '「' + nameOf(enemy.code) + '」에 파멸 +' + effect.by + ' (지금 ' + enemy.doom + ').');
+    enemy.doom = Math.max(0, (enemy.doom || 0) + effect.by);
+    autoLog(table, '「' + nameOf(enemy.code) + '」에 파멸 ' + signedOf(effect.by) + ' (지금 ' + enemy.doom + ').');
   }
 
   /* 조우 덱 · 버린 더미 · 따로 둔 곳에서 그 적을 찾아 내 장소에 출현(「내게」면 나와 교전, 아니면 규칙대로). 덱에서 찾았으면 섞는다. */
@@ -257,15 +257,15 @@
       return;
     }
     near[0].doom = (near[0].doom || 0) + effect.by;
-    autoLog(table, '「' + nameOf(near[0].code) + '」에 파멸 +' + effect.by + ' (지금 ' + near[0].doom + ').');
+    autoLog(table, '「' + nameOf(near[0].code) + '」에 파멸 ' + signedOf(effect.by) + ' (지금 ' + near[0].doom + ').');
   }
 
   function effectHereTraitDoom(table, seat, item, effect) {
     table.enemies
       .filter((enemy) => enemy.at && enemy.at === seat.at && hasTraitCode(enemy.code, effect.trait))
       .forEach((enemy) => {
-        enemy.doom = (enemy.doom || 0) + effect.by;
-        autoLog(table, '「' + nameOf(enemy.code) + '」에 파멸 +' + effect.by + ' (지금 ' + enemy.doom + ').');
+        enemy.doom = Math.max(0, (enemy.doom || 0) + effect.by);
+        autoLog(table, '「' + nameOf(enemy.code) + '」에 파멸 ' + signedOf(effect.by) + ' (지금 ' + enemy.doom + ').');
       });
   }
 

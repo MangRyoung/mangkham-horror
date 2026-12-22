@@ -283,7 +283,7 @@
       enemy.clues = step.clues * (step.perSeat ? table.order.length : 1);
     }
     if (picks && picks.length > 1) {
-      table.enemies.push(askSpawn(table, Object.assign(enemy, { at: '' }), picks, ASIDE_PICKS[step.places[0]].name));
+      table.enemies.push(askSpawn(table, Object.assign(enemy, { at: '' }), picks, (ASIDE_PICKS[step.places[0]] || { name: '카드 글의 장소' }).name));
       return;
     }
     table.enemies.push(enemy);
@@ -424,7 +424,13 @@
     먼곳: { name: '모든 조사자에게서 가장 먼 장소', find: (table) => SPAWN_PICKS['모두에게서 가장 먼 장소'](table) },
   };
 
+  const SPOT_WORDS = '곳:';
+
   function asidePickPlaces(table, places) {
+    if (places[0].startsWith(SPOT_WORDS)) {
+      const spots = spotsByWords(table, places.join('|').slice(SPOT_WORDS.length));
+      return spots.length ? spots : [];
+    }
     const pick = ASIDE_PICKS[places[0]];
     if (!pick) {
       return null;

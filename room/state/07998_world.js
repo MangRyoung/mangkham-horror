@@ -1104,7 +1104,7 @@
       autoLog(table, '「' + nameOf(place.code) + '」 — 단서 ' + place.clues + '개.');
     }),
     thatMarks: thatPlace((table, seat, place, effect) => {
-      place.marks = Math.max(0, (place.marks || 0) + effect.by);
+      place.marks = Math.max(0, (place.marks || 0) + effect.by * (effect.each ? table.order.length : 1));
       autoLog(table, '「' + nameOf(place.code) + '」 — 표시 토큰 ' + place.marks + '개.');
     }),
   });
@@ -1744,7 +1744,7 @@
         return count === null ? null : Math.floor(count / Number(found[2]));
       },
     ],
-    [/^수치 (\S+)$/, (table, seat, found) => (counterOf(table, found[1]) ? counterOf(table, found[1]).value : null)],
+    [/^수치 (\S+)$/, (table, seat, found) => (counterOf(table, found[1]) ? counterOf(table, found[1]).value : 0)],
     [/^특성 적 (\S+)$/, (table, seat, found) => table.enemies.filter((enemy) => traitsFit(enemy.code, found[1].split('|'))).length],
     [/^특성 장소 (\S+)$/, (table, seat, found) => table.places.filter((place) => hasTrait(place, found[1])).length],
     [/^이름 적 (\S+)$/, (table, seat, found) => table.enemies.filter((enemy) => found[1].split('|').includes(enemy.code)).length],

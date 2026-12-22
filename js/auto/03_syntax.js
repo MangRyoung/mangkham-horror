@@ -1018,6 +1018,33 @@
       (found) => ({ op: 'addSets', aside: Boolean(found[1]), sets: found[2].split('|'), least: Number(found[3]) || 1 }),
       ['그 조우 세트의 적 · 재앙을 모두 조우 덱에 섞기(따로 둔 카드로)', '세팅: 조우 세트 더하기 ancient_evils|locked_doors'],
     ],
+    /* 12-22 한탕과 허탕의 가능성의 덱: 조우 덱에도 있는 카드의 사본으로 쌓는 더미(덱에서 꺼내 오지 않는다). */
+    [
+      /^세팅: 사본 더미 (\S+): (\S+)$/,
+      'step',
+      (found) => ({ op: 'pileCopies', name: found[1], codes: found[2].split('|') }),
+      ['그 카드들의 사본으로 더미 쌓기(덱은 그대로)', '세팅: 사본 더미 가능성: 88039b|88040b'],
+    ],
+    /* 12-22 판본마다 조우 세트가 다른 시나리오(옛것의 도시 · 열쇠 의회 · 전쟁의 사냥개): 조우 덱 · 버린 더미에 그 세트만 남긴다(「따로」 뒤의 세트는 따로 둔 카드로). */
+    [
+      /^세팅: 조우 덱 세트 (\S+?)(?: 따로 (\S+))?$/,
+      'step',
+      (found) => ({ op: 'deckSets', sets: found[1].split('|'), aside: found[2] ? found[2].split('|') : [] }),
+      ['조우 덱에 그 조우 세트만 남기기(뒤의 세트는 따로 두기)', '세팅: 조우 덱 세트 elder_things|penguins 따로 shoggoths'],
+    ],
+    /* 12-22 옛것의 도시: 열쇠 열여섯을 도시 장소마다 하나씩 무작위로. */
+    [
+      /^세팅: 장소마다 무작위 열쇠 (\S+) @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'keysSpread', keys: found[1].split('|'), codes: found[2].split('|') }),
+      ['적힌 열쇠를 섞어 그 장소마다 하나씩', '세팅: 장소마다 무작위 열쇠 skull|cultist|0|-1 @ 08631|08632'],
+    ],
+    [
+      /^세팅: 조사자 이동 칸 (-?\d+),(-?\d+)$/,
+      'step',
+      (found) => ({ op: 'seatsToCell', row: Number(found[1]), col: Number(found[2]) }),
+      ['모두를 그 칸의 장소에(장소가 무작위로 놓일 때)', '세팅: 조사자 이동 칸 0,0'],
+    ],
     [/^세팅: 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purge', codes: found[1].split('|') })],
     [/^세팅: 조사자 단서 비우기$/, 'step', () => ({ op: 'seatCluesClear' })],
     /* 12-17 01:11 주요사건 · 목적 뒷면 「(→R1)」: 그 결말을 적어 둔다(끝내기 창이 미리 고른다 — 탁자는 시나리오를 끝내지 않는다). */
@@ -1288,6 +1315,13 @@
       'step',
       (found) => ({ op: 'threadJump', thread: found[1] === '주요사건' ? 'agenda' : 'act', codes: found[2].split('|'), keep: Boolean(found[3]) }),
       ['그 장으로 바로(뒷면 일 없이)', '세팅: 주요사건 바로 09664'],
+    ],
+    /* 12-22 「차례대로 전부」(릴 더미 · 구체화된 괴물 …): 따로 둔 카드 · 더미의 그 특성 적(「적만」 없으면 조우 덱에 들어가는 카드 모두)을 조우 덱에 섞기. */
+    [
+      /^세팅: 따로 둔 특성 카드 조우 덱에 섞기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'asideTraitMix', trait: found[1] }),
+      ['따로 둔 그 특성의 적 · 재앙을 모두 조우 덱에 섞기', '세팅: 따로 둔 특성 카드 조우 덱에 섞기 Monster'],
     ],
     [/^세팅: 주요사건 다음$/, 'step', () => ({ op: 'advanceThread', thread: 'agenda' })],
     [/^세팅: 조우 덱에 섞기 (\S+)$/, 'step', (found) => ({ op: 'intoDeck', codes: found[1].split('|') })],

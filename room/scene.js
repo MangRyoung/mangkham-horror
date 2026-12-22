@@ -187,8 +187,9 @@ MKH.roomscene = (function () {
     return MKH.data.state.encounter.filter((card) => card.encounter_code === reference.encounter_code && !card.hidden);
   }
 
+  /* 12-22 진홍색 열쇠 시나리오 아홉에 없는 「돌아온」 판이 뜨던 것(SCED 자료의 이름만 「return」): 「돌아온」 참조 카드가 든 것만. */
   function hasReturn(referenceCode) {
-    return Boolean(returnScene(referenceCode));
+    return Boolean(returnScene(referenceCode) && returnReference(referenceCode));
   }
 
   function sceneCodes(scene) {

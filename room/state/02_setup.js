@@ -427,6 +427,10 @@
       log(table, '알림 — 조사자들이 설 장소 「' + nameOf(step.code) + '」이(가) 아직 판에 없어요. 그 장소를 놓은 뒤 조사자를 거기에 세워 주세요.');
       return;
     }
+    seatsStandAt(table, place);
+  }
+
+  function seatsStandAt(table, place) {
     seatList(table).forEach((seat) => (seat.at = place.uid));
     table.startedAt = table.startedAt || place.uid;
     if (!place.revealed) {

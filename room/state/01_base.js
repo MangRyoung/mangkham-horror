@@ -710,15 +710,28 @@ MKH.tablestate = (function () {
   /* SCED 자료에서 조우 덱이 비어 있는 시나리오(준비 주머니에 다 든 것)는 「따로 둔 카드」의 적 · 재앙으로 덱을 만든다. */
   const DECK_TYPES = ['enemy', 'treachery'];
 
+  /* 12-22 10:50 망령 「차례대로 전부」(옛것의 도시 · 열쇠 의회 · 전쟁의 사냥개 · 모 아니면 도 · 한탕과 허탕의 조우 덱이 두세 벌로 펴지던 것):
+     준비 주머니에는 판본마다 같은 카드가 또 들어 있어, 인쇄된 장수까지만 센다. */
+  function printedOnly(codes) {
+    const most = (code) => (MKH.data.card(code) || { quantity: Infinity }).quantity || 1;
+    return codes.filter((code, at) => codes.slice(0, at).filter((other) => other === code).length < most(code));
+  }
+
   function encounterCodes(scene) {
     const listed = expand(scene.enc);
-    return listed.length ? listed : scene.aside.filter((code) => DECK_TYPES.includes((MKH.data.card(code) || {}).type_code));
+    return listed.length ? listed : printedOnly(scene.aside.filter((code) => DECK_TYPES.includes((MKH.data.card(code) || {}).type_code)));
   }
 
   /* 「따로 둔 카드」에서 덱 · 주요사건 · 주요목적으로 꺼내 간 카드 종류들. */
   function movedOut(scene) {
     const threads = THREADS.filter((type) => !scene[type].length);
     return Object.keys(scene.enc).length ? threads : threads.concat(DECK_TYPES);
+  }
+
+  /* 따로 둔 카드. 준비 주머니가 통째로 든 시나리오는 같은 카드가 두세 벌이라 인쇄된 장수까지만(우리 자료에 없는 은폐 카드는 그대로). */
+  function asideCodes(scene) {
+    const aside = scene.aside.filter((code) => !movedOut(scene).includes((MKH.data.card(code) || {}).type_code));
+    return Object.keys(scene.enc).length ? aside : printedOnly(aside);
   }
 
   function threadCodes(scene, type) {

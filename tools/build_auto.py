@@ -3828,7 +3828,8 @@ def drop_settled_notes(out):
     here = os.path.dirname(os.path.abspath(__file__))
     for reference, words in load(os.path.join(here, 'auto_manual.json')).get('scenDrop', {}).items():
         lines = out['scen'].get(reference, [])
-        lines[:] = [line for line in lines if '알림: ' not in line or not any(word in line for word in words)]
+        # 「세팅: …」으로 적은 것은 그 줄 그대로를 걷는다(판본마다 시작 장소가 다른 열쇠 의회).
+        lines[:] = [line for line in lines if line not in words and ('알림: ' not in line or not any(word in line for word in words))]
 
 
 # 시작 장소를 놓는 줄이 「조사자 이동」보다 뒤에 있으면(손으로 적은 배치 — 피의 강) 이동 줄을 마지막 「장소 놓기」 줄 뒤로 내린다.
