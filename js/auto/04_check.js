@@ -4,6 +4,9 @@
   const CARD_KINDS = [
     'payBlock',
     'insteadDefeat',
+    'insteadAdvance',
+    'insteadDoom',
+    'foeClueDoom',
     'find',
     'startAttach',
     'sideDeck',
@@ -148,6 +151,10 @@
   ];
   const KIND_WORDS = {
     always: '판에 있는 동안 늘',
+    insteadDefeat: '쓰러지는 대신',
+    insteadAdvance: '파멸로 넘어가는 대신',
+    insteadDoom: '파멸이 놓이는 대신',
+    foeClueDoom: '적 위 단서는 파멸로',
     swarmCount: '무리 수 셈',
     payBlock: '단서 지불 막기',
     find: '조우 덱 · 버린 더미에서 찾기',

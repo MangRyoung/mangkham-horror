@@ -102,6 +102,9 @@
 
   /* 12-09 23:00 망령 「폭로 … 작업해보고」: 폭로 · 단추가 쓰는 일들 — 주요사건 파멸, 판정 열기, 실패했을 때 받을 것, 이 카드를 위협 영역 · 장소로. */
   function effectDoom(table, seat, item, effect) {
+    if (insteadOfDoom(table, effect.by, true)) {
+      return;
+    }
     table.agenda.doom = Math.max(0, table.agenda.doom + effect.by);
     log(table, '주요사건에 파멸 ' + effect.by + '.');
     tellDoomFull(table, 'agenda', Boolean(effect.advance));
@@ -1266,7 +1269,7 @@
       .filter((place) => effect.at.some((code) => place.code === code || sameLocation(place.code, code)))
       .map((place) => place.uid);
     const count = table.enemies.filter((enemy) => places.includes(enemy.at) && hasTraitCode(enemy.code, effect.trait)).length;
-    if (count) {
+    if (count && !insteadOfDoom(table, count, true)) {
       table.agenda.doom += count;
       autoLog(
         table,
@@ -2205,6 +2208,13 @@
           unmetWords(table, seat, item, index).join(' · ') +
           '.',
       );
+      return;
+    }
+    /* 12-22 단추 맨 앞의 「조건 …」: 안 맞으면 쓴 것으로 치지 않고 말한다. */
+    const lead = button.effects.findIndex((effect) => effect.op !== 'forcedCond');
+    const conds = button.effects.slice(0, lead < 0 ? button.effects.length : lead);
+    if (!conds.every((effect) => condMet(table, seat, effect.cond, card))) {
+      log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 지금 쓸 수 없어요 — 카드에 적힌 조건이 안 맞아요.');
       return;
     }
     if (button.effects.some((effect) => effect.target) && !target) {

@@ -2072,7 +2072,7 @@ MKH.table = (function () {
     const place = focusPlace(table());
     const targets = rules().buttonTargets(table(), actor(table()), place, index);
     if (!targets) {
-      changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), index));
+      thenDecide(() => changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), index)));
     } else if (!targets.length) {
       MKH.app.status('고를 대상이 없어요.');
     } else {
@@ -4134,6 +4134,7 @@ MKH.table = (function () {
       offerGive(flipped);
       offerFlip();
     },
+    actSwap: (data) => change((next) => rules().swapAct(next, data.id)),
     flipBranchOpen: () => openFlipBranch(),
     flipBranch: (data) => {
       const [question, option] = String(data.by).split(':').map(Number);
@@ -4713,7 +4714,9 @@ MKH.table = (function () {
       const place = rules().placeOf(table(), ui.focus.uid);
       const item = place && (place.attach || [])[ui.focus.attached];
       if (item) {
-        changeActor((seat, next) => rules().pressButton(next, seat, { code: item.code || item, place: place.uid }, Number(data.id)));
+        thenDecide(() =>
+          changeActor((seat, next) => rules().pressButton(next, seat, { code: item.code || item, place: place.uid }, Number(data.id))),
+        );
       }
     },
     attachedClue: (data) => change((next) => attachedCount(next, 'clues', data.by)),
@@ -4723,7 +4726,7 @@ MKH.table = (function () {
     placeAround: (data) => change((next) => (focusPlace(next).around = step(focusPlace(next).around || 0, data.by))),
     threadButton: (data) => {
       const [deckName, index] = data.id.split('|');
-      changeActor((seat, next) => rules().pressButton(next, seat, threadCard(next, deckName), Number(index)));
+      thenDecide(() => changeActor((seat, next) => rules().pressButton(next, seat, threadCard(next, deckName), Number(index))));
     },
     enemyKeyTake: (data) => changeActor((seat, next) => rules().takeEnemyKey(next, seat, ui.focus.uid, Number(data.id))),
     enemyKeyPut: (data) => changeActor((seat, next) => rules().putEnemyKey(next, seat, ui.focus.uid, Number(data.id))),
@@ -4863,7 +4866,8 @@ MKH.table = (function () {
       thenDecide(() =>
         change((next) => {
           const owner = next.seats[data.seat || next.test.seat];
-          return rules().pressButton(next, owner, itemOfSeat(owner, data.id), Number(data.by));
+          const item = data.id.startsWith('thread:') ? threadCard(next, data.id.slice(7)) : itemOfSeat(owner, data.id);
+          return rules().pressButton(next, owner, item, Number(data.by));
         }),
       ),
     undoAuto: () => change((next) => says().line('되돌림', '자동 처리 — ' + rules().undoAuto(next).join(' / '))),

@@ -164,7 +164,7 @@
   const SELF_TOKEN_WORDS = { clues: '단서', res: '자원', doom: '파멸' };
 
   function effectSelfToken(table, seat, item, effect) {
-    const spot = selfSpot(table, item);
+    const spot = tokenSpot(table, item);
     if (!spot) {
       lostSelf(table, item);
       return;
@@ -195,7 +195,7 @@
 
   /* 이 카드 위의 단서를 내 단서로(「Take control of 1 of the clues on …」). */
   function effectSelfClueTake(table, seat, item, effect) {
-    const spot = selfSpot(table, item);
+    const spot = tokenSpot(table, item);
     const count = spot ? Math.min(effect.count, spot.card.clues || 0) : 0;
     if (!count) {
       log(table, '알림 — 「' + nameOf(item.code) + '」 위에 가져올 단서가 없어요.');
@@ -208,7 +208,7 @@
 
   /* 내 단서를 이 카드 위에(「Place 1 of your clues on …」). */
   function effectSelfClueGive(table, seat, item, effect) {
-    const spot = selfSpot(table, item);
+    const spot = tokenSpot(table, item);
     const count = spot ? Math.min(effect.count, seat.clues) : 0;
     if (!count) {
       log(table, '알림 — ' + seat.name + '에게 놓을 단서가 없어요.');
@@ -229,7 +229,7 @@
   };
 
   function effectSelfIf(table, seat, item, effect) {
-    const spot = selfSpot(table, item);
+    const spot = tokenSpot(table, item);
     if (!spot) {
       return;
     }

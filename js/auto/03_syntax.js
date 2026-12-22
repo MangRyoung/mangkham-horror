@@ -367,7 +367,7 @@
     [
       /^넘기면 갈림: ([^|]+?) \| (.+)$/,
       'flipBranch',
-      (found) => ({ question: found[1], options: found[2].split(' | ').map(branchOption) }),
+      (found) => ({ question: found[1], options: splitOut(found[2], ' | ').map(branchOption) }),
       ['주요사건 · 목적 뒷면 — 기록지를 보고 답하기', '넘기면 갈림: 「…」가 기록돼 있나요? | 예: 결말 R2 | 아니요: 결말 R1'],
     ],
     /* 침수 시나리오 주요사건(20장)의 「숨이 막힌다」: 차례를 완전 범람 장소에서 시작해 차례 동안 덜 범람한 곳에 들어가지 못하면 직접 피해 n. */
@@ -726,6 +726,39 @@
       (found) => ({ goal: found[1], name: found[2], count: Number(found[3]), per: Boolean(found[4]) }),
       ['주요목적 — 그 장소 둘레의 단서가 n(조사자당) 이상이면 넘김', '목표: 둘레 단서 86024 6인원'],
     ],
+    [
+      /^목표: 단서 낼 특성 (아닌 )?(\S+)$/,
+      'objective',
+      (found) => ({ goal: '단서 낼 특성', name: found[2], not: Boolean(found[1]) }),
+      ['그 특성(이 아닌) 장소에 선 조사자만 단서를 냄', '목표: 단서 낼 특성 Port'],
+    ],
+    /* 12-22 「차례대로 전부」: 글이 「…이면 넘깁니다」인 목표 — 「만약 …」과 같은 조건들(js/auto IF_CONDS)이 모두 맞으면 넘긴다. 라운드 끝 = 라운드를 마칠 때만 본다. */
+    [
+      /^목표( 라운드 끝)?: 조건 (.+?)(?: → 결말 (\S+))?$/,
+      'objective',
+      (found) => ({
+        goal: '조건',
+        name: '',
+        roundEnd: Boolean(found[1]),
+        conds: found[2].split(' & ').map((word) => readTable(IF_CONDS, word)),
+        resolution: found[3] || '',
+      }),
+      ['그 조건이 모두 맞으면 넘김(결말을 적으면 결말로)', '목표 라운드 끝: 조건 셈 승점 더미 특성 Cthulhu 이상 3'],
+    ],
+    /* 12-22 「파멸 한도에 닿아 넘어가려 하면, 대신 …」 · 「파멸이 놓이려 하면, 대신 …」(지금 주요사건 · 주요목적). 카드로 = 신화 단계의 파멸은 그대로 두고 카드 효과가 놓는 것만. */
+    [
+      /^파멸로 넘기는 대신: (.+)$/,
+      'insteadAdvance',
+      (found) => ({ effects: parseEffects(found[1]) }),
+      ['주요사건이 파멸 한도로 넘어가려 할 때 대신 하는 일', '파멸로 넘기는 대신: 판의 파멸 모두 비우기'],
+    ],
+    [
+      /^파멸 놓는 대신( 카드로)?: (.+)$/,
+      'insteadDoom',
+      (found) => ({ cardOnly: Boolean(found[1]), effects: parseEffects(found[2]) }),
+      ['주요사건에 파멸을 놓으려 할 때 대신 하는 일', '파멸 놓는 대신: 조사자마다: 피해 +1'],
+    ],
+    [/^적 단서는 파멸로$/, 'foeClueDoom', () => ({}), ['적 위에 놓인 단서를 파멸 면으로', '적 단서는 파멸로']],
     /* 12-19 외부 신들의 전쟁 주요목적 1 「추종자 적이 판에 없을 때만 단서를 낸다」: 그 특성의 적이 판에 있으면 단서 지불 창을 막는다. */
     [
       /^단서 지불 막기: 특성 적 (.+)$/,
@@ -1052,6 +1085,53 @@
       'step',
       (found) => ({ op: 'agendaTrack', name: found[1], codes: found[2].split('|'), final: found[3] }),
       ['세력마다 따로 넘기는 주요사건 덱', '세팅: 주요사건 갈래 초록 86005|86006|86007 > 86040'],
+    ],
+    /* 12-22 실타래 같은 운명(04113): 저마다 넘어가는 주요목적 덱 — 「 / 」로 나눈 것 가운데 하나를 무작위로 쓴다. */
+    [
+      /^세팅: 주요목적 갈래 (\S+) (.+)$/,
+      'step',
+      (found) => ({ op: 'actTrack', name: found[1], options: found[2].split(' / ').map((codes) => codes.split('|')) }),
+      ['저마다 넘어가는 주요목적 덱', '세팅: 주요목적 갈래 유물 04117a|04119|04123 / 04117a|04120|04124'],
+    ],
+    [
+      /^세팅: 가까운 조사자에게 맡기기 (\S+)(?: @ (\S+))?$/,
+      'step',
+      (found) => ({ op: 'giveNearest', codes: found[1].split('|'), place: found[2] || '' }),
+      ['그 카드가 있던 곳(또는 적은 장소)에서 가장 가까운 조사자가 조종', '세팅: 가까운 조사자에게 맡기기 04061'],
+    ],
+    [
+      /^세팅: 적에 붙이기 (\S+) @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'attachFoe', codes: found[1].split('|'), foes: found[2].split('|') }),
+      ['따로 둔 카드를 판의 적에(여럿이면 가장 먼 적)', '세팅: 적에 붙이기 04061 @ 04095'],
+    ],
+    [
+      /^세팅: 조사자 옮기기 (\S+) → (\S+)$/,
+      'step',
+      (found) => ({ op: 'seatsFrom', from: found[1].split('|'), places: found[2].split('|') }),
+      ['그 장소들에 있는 조사자만 다른 장소로', '세팅: 조사자 옮기기 05250|05251 → 05257'],
+    ],
+    [
+      /^세팅: 캠페인 주머니 모두 빼기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'bagPurge', token: found[1] }),
+      ['봉인된 것까지 모두, 캠페인이 끝날 때까지', '세팅: 캠페인 주머니 모두 빼기 cultist'],
+    ],
+    [/^세팅: 다른 장소 모두 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'onlyPlace', codes: found[1].split('|') })],
+    [/^세팅: 승점 더미의 적 조우 덱에 섞기 (\S+)$/, 'step', (found) => ({ op: 'victoryToDeck', codes: found[1].split('|') })],
+    [/^세팅: 주요사건 되돌리기$/, 'step', () => ({ op: 'flipBack' })],
+    [
+      /^세팅: 장소 단서 값까지 (\S+)( 공개된)?(?: 최대 (\d+)인원)?$/,
+      'step',
+      (found) => ({ op: 'cluesToValue', codes: found[1].split('|'), revealed: Boolean(found[2]), most: Number(found[3] || 0) }),
+      ['그 장소들에 단서를 인쇄된 값까지(「최대 1인원」이면 그만큼만)', '세팅: 장소 단서 값까지 06300|06301'],
+    ],
+    [/^세팅: 적 피해 모두 치유 (\S+)$/, 'step', (found) => ({ op: 'foeMend', codes: found[1].split('|') })],
+    [
+      /^세팅: (주요사건|주요목적) 바로 (\S+?)( 파멸 그대로)?$/,
+      'step',
+      (found) => ({ op: 'threadJump', thread: found[1] === '주요사건' ? 'agenda' : 'act', codes: found[2].split('|'), keep: Boolean(found[3]) }),
+      ['그 장으로 바로(뒷면 일 없이)', '세팅: 주요사건 바로 09664'],
     ],
     [/^세팅: 주요사건 다음$/, 'step', () => ({ op: 'advanceThread', thread: 'agenda' })],
     [/^세팅: 조우 덱에 섞기 (\S+)$/, 'step', (found) => ({ op: 'intoDeck', codes: found[1].split('|') })],

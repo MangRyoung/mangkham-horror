@@ -79,6 +79,10 @@
     if (COUNT_OF[word]) {
       return COUNT_OF[word](table, seat, item);
     }
+    /* 「X만큼: …」 — X 를 고른 뒤에는 그대로 수. */
+    if (/^\d+$/.test(word)) {
+      return Number(word);
+    }
     const bag = word.match(/^주머니 (\S+)$/);
     if (bag) {
       return table.bag.filter((token) => tokenIn(bag[1].split(','), token)).length;
@@ -112,12 +116,12 @@
 
   const PAY_KEYS = { 자원: 'resources', 단서: 'clues', 공포: 'horror', 피해: 'damage' };
 
-  function payStep(kind, count) {
+  function payStep(kind, count, spend) {
     if (!count) {
       return [];
     }
     if (kind === '단서') {
-      return [{ op: 'dropClues', count }];
+      return [spend ? { op: 'clues', by: -count } : { op: 'dropClues', count }];
     }
     return [{ op: PAY_KEYS[kind], by: kind === '자원' ? -count : count }];
   }
@@ -129,8 +133,8 @@
   function effectPayX(table, seat, item, effect) {
     const most = ['자원', '단서'].includes(effect.pay) ? Math.min(effect.to, seat[PAY_KEYS[effect.pay]]) : effect.to;
     const options = numbers(effect.from, most).map((value) => ({
-      text: effect.pay + ' ' + value + (effect.pay === '단서' ? '개를 내 장소에 놓기' : value ? '' : ' (안 냄)'),
-      effects: payStep(effect.pay, value).concat(value || /\+X/.test(effect.text) ? withX(effect.text, value) : []),
+      text: effect.pay + ' ' + value + (effect.pay === '단서' ? (effect.spend ? '개 쓰기' : '개를 내 장소에 놓기') : value ? '' : ' (안 냄)'),
+      effects: payStep(effect.pay, value, effect.spend).concat(value || /\+X/.test(effect.text) ? withX(effect.text, value) : []),
     }));
     askOne(table, seat, item, options, effect.pay + '이(가) 모자라요.');
   }
@@ -1374,7 +1378,7 @@
 
   Object.assign(CARD_EFFECTS, {
     times: effectTimes,
-    assetDoom: pickedAsset((table, owner, asset, effect) => (asset.doom = (asset.doom || 0) + effect.by)),
+    assetDoom: pickedAsset((table, owner, asset, effect) => (asset.doom = Math.max(0, (asset.doom || 0) + effect.by))),
     eachEnemy: effectEachEnemy,
     foesStep: effectFoesStep,
     encTopPick: effectEncTopPick,

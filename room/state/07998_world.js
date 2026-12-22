@@ -221,7 +221,7 @@
   };
 
   function putSelfFoe(table, seat, enemy, effect) {
-    const place = SELF_PUTS[effect.to] ? SELF_PUTS[effect.to](table, seat) : boardPlaceOf(table, effect.to);
+    const place = SELF_PUTS[effect.to] ? SELF_PUTS[effect.to](table, seat) : boardPlaceOf(table, effect.to.split('|'));
     if (place) {
       putFoe(table, enemy, place.uid);
     } else {
@@ -768,7 +768,7 @@
     },
     advanceNow: (table, seat, item, effect) => advance(table, effect.deck),
     selfClues: (table, seat, item, effect) => {
-      const spot = selfSpot(table, item);
+      const spot = tokenSpot(table, item);
       const count = spot ? spot.card.clues || 0 : 0;
       if (count) {
         spot.card.clues = 0;
@@ -777,7 +777,7 @@
       }
     },
     selfCluesUp: (table, seat, item, effect) => {
-      const spot = selfSpot(table, item);
+      const spot = tokenSpot(table, item);
       const count = effect.count * (effect.per ? Math.max(1, table.order.length) : 1);
       if (spot) {
         spot.card.clues = (spot.card.clues || 0) + count;
@@ -832,6 +832,8 @@
     '표시 없는': (table, place) => !place.marks,
     '열쇠 있는': (table, place) => (place.keys || []).length > 0,
     범람된: (table, place) => (place.flood || 0) > 0,
+    /* 커튼콜 「공포가 있는 장소와 이어진」. */
+    '표시 이어진': (table, place) => neighbors(table, place).some((other) => (other.marks || 0) > 0),
     '여기 빼고': (table, place, seat, item) => place !== hereOf(table, item),
   });
 
@@ -879,6 +881,8 @@
     '오른쪽 끝': (table, seat, pool) => topPlaces(pool, (place) => place.col),
     '맨 위': (table, seat, pool) => topPlaces(pool, (place) => place.row, true),
     '맨 아래': (table, seat, pool) => topPlaces(pool, (place) => place.row),
+    내: (table, seat, pool) => pool.filter((place) => Boolean(seat) && place.uid === seat.at),
+    사건: (table, seat, pool) => pool.filter((place) => Boolean(table.event) && place.uid === table.event.place),
     가까운: (table, seat, pool) => nearestPlaces(table, seat, pool, false),
     먼: (table, seat, pool) => nearestPlaces(table, seat, pool, true),
     무작위: (table, seat, pool) => shuffle(pool.slice()).slice(0, 1),
@@ -1360,6 +1364,9 @@
       const foe = selfHost(table, item);
       return foe && table.seats[foe.engaged];
     }
+    if (effect.who.endsWith('많은')) {
+      return richestSeat(table, item, effect.who.split(' ')[0]);
+    }
     const here = hereOf(table, item);
     const far = here ? distancesFrom(table, [here]) : new Map();
     const reach = (one) => (far.has(one.at) ? far.get(one.at) : Infinity);
@@ -1408,7 +1415,7 @@
   const SELF_COUNTS = { 단서: 'clues', 자원: 'tokens', 파멸: 'doom', 피해: 'damage', 공포: 'horror' };
 
   function selfCountOf(table, item, what) {
-    const card = (selfSpot(table, item) || { card: item }).card;
+    const card = (tokenSpot(table, item) || { card: item }).card;
     return (card[SELF_COUNTS[what]] || 0) + (what === '자원' ? card.res || 0 : 0);
   }
 

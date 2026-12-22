@@ -149,6 +149,7 @@
     [/^공포 (\d+) 이상$/, (found) => ({ kind: 'horrorAtLeast', want: true, count: Number(found[1]) })],
     [/^남은 정신력 없음$/, () => ({ kind: 'noSanity', want: true })],
     [/^남은 체력 또는 정신력 (\d+) 이하$/, (found) => ({ kind: 'lowEither', want: true, count: Number(found[1]) })],
+    [/^손에 (있음|없음) (\S+)$/, (found) => ({ kind: 'handCard', want: found[1] === '있음', codes: found[2].split('|') })],
     [/^손 (있음|없음)$/, (found) => ({ kind: 'hand', want: found[1] === '있음' })],
     [/^자원 (있음|없음)$/, (found) => ({ kind: 'resources', want: found[1] === '있음' })],
     [/^판 파멸 (있음|없음)$/, (found) => ({ kind: 'doomInPlay', want: found[1] === '있음' })],

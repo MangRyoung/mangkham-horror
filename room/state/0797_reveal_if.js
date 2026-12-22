@@ -15,6 +15,7 @@
     noSanity: (table, seat) => seat.horror >= seatStat(seat, 'sanity'),
     lowEither: (table, seat, cond) => seatStat(seat, 'health') - seat.damage <= cond.count || seatStat(seat, 'sanity') - seat.horror <= cond.count,
     hand: (table, seat) => seat.hand.length > 0,
+    handCard: (table, seat, cond) => seat.hand.some((code) => cond.codes.includes(code)),
     resources: (table, seat) => seat.resources > 0,
     doomInPlay: (table) => totalDoom(table) > 0,
     floodSeats: (table) => standingSeats(table).some((one) => ((placeOf(table, one.at) || {}).flood || 0) > 0),
@@ -47,7 +48,7 @@
       return;
     }
     const yes = check(table, who, effect.cond, item) === effect.cond.want;
-    autoLog(table, '「' + nameOf(item.code) + '」 — 「' + effect.cond.text + '」' + (yes ? ' 맞아요.' : ' 아니에요.'));
+    autoLog(table, '「' + nameOf(item.code) + '」 — ' + stepLine(effect.cond.text) + (yes ? ' — 맞아요.' : ' — 아니에요.'));
     runEffects(table, seat, item, yes ? effect.then : effect.otherwise);
   }
 

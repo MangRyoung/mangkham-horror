@@ -138,7 +138,7 @@
         table.enc.deck.splice(index, 1);
       }
       /* 12-09: 따로 둔 카드에 있는 적(「회합」의 구울 사제)도 꺼내 놓는다. 그 장소에 조사자가 있으면 첫 조사자와 교전(사냥감 규칙은 적 창에서 바꾼다). */
-      if (index >= 0 || takeAside(table, step.code)) {
+      if (index >= 0 || takeAside(table, step.code) || takeFromPiles(table, step.code)) {
         const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => MKH.auto.hasKeyword(step.code, word));
         const here = skip ? null : seatList(table).find((seat) => seat.at === place.uid);
         table.enemies.push({

@@ -22,13 +22,17 @@
   /* 지금 주요목적이 「둘레 단서」 목표로 이 장소를 가리키면 그 목표(장소 창의 둘레 단서 칸). */
   function aroundGoal(table, code) {
     const act = table.act.codes[table.act.at];
-    const goal = act && MKH.auto.objective(act);
-    return goal && goal.goal === '둘레 단서' && goal.name === code ? goal : null;
+    return (act && MKH.auto.objectives(act).find((goal) => goal.goal === '둘레 단서' && goal.name === code)) || null;
+  }
+
+  /* 목표에 적힌 카드인가: 영어 이름이나 카드 번호(판이 여럿이면 「|」). */
+  function goalNames(goal, code) {
+    return /^\d{5}/.test(goal.name) ? goal.name.split('|').includes(code) : englishName(code) === goal.name.toLowerCase().replace(/^the /, '');
   }
 
   const OBJECTIVE_MET = {
-    쓰러뜨리면: (table, goal, event) => Boolean(event.defeated) && englishName(event.defeated) === goal.name.toLowerCase().replace(/^the /, ''),
-    들어오면: (table, goal, event) => Boolean(event.entered) && englishName(event.entered) === goal.name.toLowerCase().replace(/^the /, ''),
+    쓰러뜨리면: (table, goal, event) => Boolean(event.defeated) && goalNames(goal, event.defeated),
+    들어오면: (table, goal, event) => Boolean(event.entered) && goalNames(goal, event.entered),
     '단서 없음': (table, goal) => {
       const place = onlyPlace(table, goal.name);
       return Boolean(place && place.revealed && !place.clues);
@@ -43,6 +47,8 @@
     '단서 모이면 바로': (table) =>
       actNeed(table) > 0 && standingSeats(table).reduce((sum, seat) => sum + seat.clues, 0) + (table.act.clues || 0) >= actNeed(table),
     '단서 낼 곳': () => false,
+    '단서 낼 특성': () => false,
+    조건: (table, goal, event, deckName) => objectiveConds(table, goal, event, deckName),
     /* 12-20 창궐을 억제하라(깨어난 악몽): 감염된 장소가 하나도 없으면(room/state 0799_more_hooks.js). */
     '감염 없음': (table) => Boolean(table.infest) && !infestedPlaces(table).length,
     /* 12-20 생명과 죽음의 의식 「희생된 민간인이 4[인원] 이상이면 넘긴다」 — 탁자 수치 칸. */
@@ -57,23 +63,24 @@
   };
 
   /* 12-19 망령 「마지막 주요사건의 「고대의 존재를 쓰러뜨리면 결말」」: 주요사건 카드에도 목표를 둘 수 있다 — 그때는 주요목적이 이미 치워져 있다.
-     「목표: … → 결말 Rn」은 넘기지 않고 결말을 적어 둔다. 주요사건은 결말이 적힌 목표만 본다(뒷면으로 넘기면 다른 결말이라). */
+     「목표: … → 결말 Rn」은 넘기지 않고 결말을 적어 둔다. 12-22 「차례대로 전부」: 목표 줄은 여럿 둘 수 있고(하나라도 이루면), 주요사건도 결말이 없는 목표면 넘긴다. */
   function checkObjective(table, event = {}) {
-    ['act', 'agenda'].forEach((deck) => checkDeckObjective(table, deck, event));
+    eachAct(table, () => checkDeckObjective(table, 'act', event));
+    checkDeckObjective(table, 'agenda', event);
+    foeCluesToDoom(table);
     hollowCapCheck(table);
   }
+
+  const goalWords = (goal) => (goal.goal === '조건' ? '' : '(' + goal.goal + (goal.name ? ' ' + goal.name : '') + ')');
 
   function checkDeckObjective(table, deck, event) {
     const pile = table[deck];
     const code = pile && pile.codes[pile.at];
-    const goal = code && MKH.auto.objective(code);
-    if (
-      !goal ||
-      (deck === 'agenda' && !goal.resolution) ||
-      !autoOn(table) ||
-      table.objectiveDone === code ||
-      !OBJECTIVE_MET[goal.goal](table, goal, event)
-    ) {
+    if (!code || pile.done || !autoOn(table) || table.objectiveDone === code) {
+      return;
+    }
+    const goal = MKH.auto.objectives(code).find((one) => OBJECTIVE_MET[one.goal](table, one, event, deck));
+    if (!goal) {
       return;
     }
     table.objectiveDone = code;
@@ -83,11 +90,9 @@
         table,
         '「' +
           nameOf(code) +
-          '」의 목표를 이뤘어요(' +
-          goal.goal +
-          ' ' +
-          goal.name +
-          ') — 결말 ' +
+          '」의 목표를 이뤘어요' +
+          goalWords(goal) +
+          ' — 결말 ' +
           goal.resolution +
           '(으)로 가요. 안내서의 결말을 읽고 「시나리오 끝내기」로 정산해 주세요.',
       );
@@ -96,19 +101,28 @@
     if (goal.goal === '단서 모이면 바로') {
       payClues(table, payDefault(table));
     }
-    advance(table, 'act');
-    autoLog(table, '주요목적 「' + nameOf(code) + '」의 목표를 이뤄(' + goal.goal + (goal.name ? ' ' + goal.name : '') + ') 다음 장으로 넘겼어요.');
+    advance(table, deck);
+    autoLog(table, threadWord(deck) + ' 「' + nameOf(code) + '」의 목표를 이뤄' + goalWords(goal) + ' 다음 장으로 넘겼어요.');
   }
 
   /* 「단서 낼 곳」 목표가 있으면 그 장소(판에 하나일 때) — 그 장소의 조사자만 단서를 낸다. 없으면 null. */
   function payPlace(table) {
-    const goal = MKH.auto.objective(table.act.codes[table.act.at]);
-    return goal && goal.goal === '단서 낼 곳' ? onlyPlace(table, goal.name) : null;
+    const goal = payGoal(table, '단서 낼 곳');
+    return goal ? onlyPlace(table, goal.name) : null;
   }
 
+  function payGoal(table, word) {
+    const code = table.act.codes[table.act.at];
+    return code && MKH.auto.objectives(code).find((goal) => goal.goal === word);
+  }
+
+  /* 12-22 「[항구] 장소의 조사자가 단서를 낸다」 — 「목표: 단서 낼 특성 Port」(「아닌 …」이면 그 특성이 아닌 장소). */
   function canPay(table, seat) {
     const place = payPlace(table);
-    return !place || seat.at === place.uid;
+    const kind = payGoal(table, '단서 낼 특성');
+    const here = placeOf(table, seat.at);
+    const fits = !kind || (Boolean(here) && kind.name.split('|').some((trait) => hasTrait(here, trait)) !== kind.not);
+    return (!place || seat.at === place.uid) && fits;
   }
 
   /* 주요사건 · 주요목적을 다음 장으로. 주요사건이 넘어가면 그 위의 파멸을 치운다. */
@@ -530,12 +544,21 @@
       deck.done = true;
       log(
         table,
-        threadWord(deckName) + ' 마지막 장 「' + nameOf(code) + '」을(를) 뒤집었어요. 뒷면대로 처리하고 「시나리오 끝내기」로 결말을 적어 주세요.',
+        threadWord(deckName) +
+          ' 마지막 장 「' +
+          nameOf(code) +
+          '」을(를) 뒤집었어요. ' +
+          (deckName === 'act' && (table.acts || []).length
+            ? '뒷면대로 처리해 주세요.'
+            : '뒷면대로 처리하고 「시나리오 끝내기」로 결말을 적어 주세요.'),
       );
       markFlipShow(table, code, deckName);
       enterBack(table, code);
       flipEffects(table, code);
       askFlip(table, code);
+      if (deckName === 'act') {
+        finishActTrack(table, code);
+      }
       return;
     }
     if (deck.at < deck.codes.length - 1) {
@@ -616,7 +639,8 @@
   /* 뒷면 글이 있는데 탁자가 읽은 줄(넘기면 · 넘기면 고르기 · 넘기면 맡기기)이 하나도 없으면, 손으로 할 일이 있다고 알린다. */
   function backNotice(table, code) {
     const card = MKH.data.card(code) || {};
-    const read = MKH.auto.onFlip(code).length || MKH.auto.flipChoices(code).length || MKH.auto.flipGives(code).length;
+    const read =
+      MKH.auto.onFlip(code).length || MKH.auto.flipChoices(code).length || MKH.auto.flipGives(code).length || MKH.auto.flipBranches(code).length;
     if (card.back_text && !read) {
       log(table, '알림 — 「' + nameOf(code) + '」 뒷면 글을 처리해 주세요(주요사건 · 주요목적 칸의 카드를 눌러 뒷면을 봐요).');
     }
@@ -635,7 +659,12 @@
     if (!enter || table.flippedIn.includes(back.code)) {
       return;
     }
-    if (!autoOn(table) || BACK_SWAP.test(englishText(back.code))) {
+    const swap = BACK_SWAP.test(englishText(back.code));
+    if (swap && autoOn(table) && swapBystander(table, back.code)) {
+      table.flippedIn.push(back.code);
+      return;
+    }
+    if (!autoOn(table) || swap) {
       log(table, '알림 — 「' + nameOf(frontCode) + '」의 뒷면은 「' + nameOf(back.code) + '」 카드예요. 뒷면 카드의 글대로 판에 들여 주세요.');
       return;
     }
@@ -738,9 +767,16 @@
       return;
     }
     const applied = steps.filter((step) => stepApplies(table, step));
-    applied.forEach((step) => SETUP_STEPS[step.op](table, step));
+    runSteps(table, code, applied);
     settleBoard(table);
     autoSteps(table, '「' + nameOf(code) + '」 뒷면(' + option.label + ')', applied);
+  }
+
+  /* 12-22: 세팅 일을 차례로 — 그동안 어느 카드의 일인지 적어 둔다(「대표 조사자: 결정 …」의 띠 · 판정 차례 줄이 그 카드 이름으로 뜬다). */
+  function runSteps(table, code, steps) {
+    table.stepFrom = code;
+    steps.forEach((step) => SETUP_STEPS[step.op](table, step));
+    delete table.stepFrom;
   }
 
   function flipEffects(table, code) {
@@ -757,7 +793,7 @@
     }
     table.flipped.push(code);
     const applied = steps.filter((step) => stepApplies(table, step, code));
-    applied.forEach((step) => SETUP_STEPS[step.op](table, step));
+    runSteps(table, code, applied);
     settleBoard(table);
     autoSteps(table, '「' + nameOf(code) + '」 뒷면', applied);
   }

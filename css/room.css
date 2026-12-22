@@ -6047,3 +6047,17 @@ img.gi {
     flex: 1 1 40%;
   }
 }
+
+/* 12-22 주요목적 덱이 여럿인 시나리오(실타래 같은 운명): 덱 이름 단추 — 칸 폭을 나누지 않고 이름만큼. */
+.otheracts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 6px;
+}
+
+.otheracts button {
+  flex: none;
+  width: auto;
+}

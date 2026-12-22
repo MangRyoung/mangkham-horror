@@ -314,7 +314,7 @@
   /* 판정 띠에 띄울 단추인가: 그 능력으로 판정 중일 때 쓰는 단추(재능), 또는 「때 …」가 지금 판정과 맞는 반응 단추.
      12-10 01:20 망령 「계속 해」로 뽑은 뒤 반응 단추를 모두 띄웠다가, 01:40 「692 노트 읽고 계속」으로 맞는 자리에만 —
      언제 터지는지 못 읽은 반응(「때」 없음)은 판정 띠에 띄우지 않고 카드 위 단추로만 둔다. */
-  const TEST_NEEDS = ['needTest', 'needMyTest', 'needDrawn', 'needUndrawn'];
+  const TEST_NEEDS = ['needTest', 'needMyTest', 'needDrawn', 'needUndrawn', 'needTestKind'];
 
   function forThisTest(table, item, button, seat) {
     const talent = button.effects.some((effect) => TEST_NEEDS.includes(effect.op) && NEEDS[effect.op](table, item, effect, seat));
@@ -390,6 +390,13 @@
       .map(([owner, code]) => ({ code, id: 'commit:' + code, owner }));
   }
 
+  /* 12-22 10:50 망령 「차례대로 전부」: 지금 주요사건 · 주요목적의 「이 판정 난이도 -2 · 이 공격 피해 +1」도 판정 띠에 — id 'thread:덱'. */
+  function threadSources(table, seat) {
+    return ['agenda', 'agenda2', 'agenda3', 'act']
+      .filter((deckName) => table[deckName] && !table[deckName].done && table[deckName].codes[table[deckName].at])
+      .map((deckName) => ({ code: table[deckName].codes[table[deckName].at], id: 'thread:' + deckName, uid: 'thread:' + deckName, owner: seat }));
+  }
+
   function testButtons(table) {
     const seat = table.test && table.seats[table.test.seat];
     if (!seat) {
@@ -404,6 +411,7 @@
         ),
       )
       .concat(committedSources(table))
+      .concat(threadSources(table, seat))
       .concat(Array.from(new Set(pileButtons(seat).map((one) => one.code))).map((code) => ({ code, id: 'pile:' + code, owner: seat })));
     return sources.flatMap((item) =>
       MKH.auto
@@ -566,6 +574,7 @@
     if (table.phase === INVESTIGATION_PHASE && !skipped) {
       seatPhaseForced(table, '조사 끝');
       boardForced(table, '조사 끝', { seats: false });
+      threadForced(table, '조사 끝');
     }
     if (table.phase === ENEMY_PHASE && !skipped) {
       boardForced(table, '적 끝');
@@ -668,6 +677,9 @@
       delete agenda.doomTold;
       return;
     }
+    if (check && autoOn(table) && insteadOfAdvance(table, deckName)) {
+      return;
+    }
     if ((check || table.tracks) && autoOn(table) && (agenda.at < agenda.codes.length - 1 || lastTrack)) {
       const code = agenda.codes[agenda.at];
       const cleared = totalDoom(table, deckName);
@@ -751,7 +763,7 @@
         '조우 카드 「' +
         card.name +
         '」' +
-        (card.type_code === 'location' ? ' — 장소예요. 따로 둔 카드에서 판에 놓아 주세요.' : ''),
+        (card.type_code === 'location' && table.aside[table.aside.length - 1] === code ? ' — 장소예요. 따로 둔 카드에서 판에 놓아 주세요.' : ''),
     );
     if (seat) {
       noteDrawn(table, seat, code);
@@ -913,6 +925,7 @@
     const place = placeOf(table, placeUid);
     if (!enemy) {
       log(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(place.code) + '」의 은폐 카드를 드러냈어요 — 미끼였어요.');
+      happen('미끼 드러남', { seat: seat ? seat.id : table.active, place: placeUid });
       return;
     }
     Object.assign(enemy, { at: placeUid, shadow: false, engaged: seat && seat.at === placeUid ? seat.id : '' });

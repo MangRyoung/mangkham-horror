@@ -255,7 +255,9 @@
 
   /* 찾아 적 출현: 조우 덱 → 버린 더미 → 따로 둔 카드 · 더미 차례로 그 특성(「적」이면 아무) 적을 찾아 그 장소에. 조우 덱은 섞는다. */
   function stepFindSpawn(table, step) {
-    const place = boardPlaceOf(table, step.places);
+    /* 12-22 실타래 같은 운명 「가장 먼 장소에 출현」: 후보가 여럿이면 판 위 띠에서 고른다. */
+    const picks = asidePickPlaces(table, step.places);
+    const place = picks ? picks[0] : boardPlaceOf(table, step.places);
     /* 12-20: 찾는 것이 카드 번호면 그 카드(공포의 추격자 02141). */
     const byCode = /^\d{5}/.test(step.find);
     const fits = (code) =>
@@ -270,6 +272,10 @@
     zone.splice(zone.indexOf(code), 1);
     shuffle(table.enc.deck);
     const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place.uid, engaged: '' };
+    if (picks && picks.length > 1) {
+      table.enemies.push(askSpawn(table, Object.assign(enemy, { at: '' }), picks, ASIDE_PICKS[step.places[0]].name));
+      return;
+    }
     table.enemies.push(enemy);
     log(table, '「' + nameOf(code) + '」을(를) 찾아 「' + nameOf(place.code) + '」에 출현시켰어요(조우 덱을 섞음).');
     engageIfAlone(table, enemy, null);
@@ -339,7 +345,10 @@
       return;
     }
     if (!code || !place) {
-      log(table, '알림 — ' + (code ? '적이 나올 장소가 판에 없어요.' : '따로 둔 그 적이 없어요.') + ' 손으로 해 주세요.');
+      log(
+        table,
+        '알림 — ' + (code ? '적이 나올 장소가 판에 없어요.' : '따로 둔 「' + nameOf(step.codes[0]) + '」이(가) 없어요.') + ' 손으로 해 주세요.',
+      );
       return;
     }
     takeAsideCode(table, kept);
@@ -987,7 +996,7 @@
   function stepLeadDo(table, step) {
     const lead = table.seats[table.order[0]];
     if (lead) {
-      runEffects(table, lead, { code: '' }, step.effects);
+      runEffects(table, lead, { code: table.stepFrom || '' }, step.effects);
     }
   }
 

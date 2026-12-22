@@ -428,8 +428,23 @@
   /* 그 때(차례 끝 · 라운드 끝 · 조사 성공 뒤)에 하는 강제 효과(구문 「강제 <때>: …」): 줄마다 일 목록. */
   /* 주요목적 카드의 목표(구문 「목표: …」) — 없으면 null. */
   function objective(code) {
-    return effects('cards', code, 'objective')[0] || null;
+    return objectives(code)[0] || null;
   }
+
+  function objectives(code) {
+    return effects('cards', code, 'objective');
+  }
+
+  /* 「파멸로 넘기는 대신 …」 · 「파멸 놓는 대신 …」 줄의 일 목록 — 없으면 null. */
+  function insteadAdvance(code) {
+    return (effects('cards', code, 'insteadAdvance')[0] || {}).effects || null;
+  }
+
+  function insteadDoom(code, byCard) {
+    return (effects('cards', code, 'insteadDoom').find((line) => byCard || !line.cardOnly) || {}).effects || null;
+  }
+
+  const foeClueDoom = (code) => effects('cards', code, 'foeClueDoom').length > 0;
 
   function payBlock(code) {
     return effects('cards', code, 'payBlock')[0] || null;
@@ -512,7 +527,8 @@
   /* 주요사건 · 주요목적 뒷면의 선택지들(구문 「넘기면 고르기: …」). 없으면 빈 배열. */
   function flipChoices(code) {
     const [line] = effects('cards', code, 'flipChoice');
-    return line ? line.options : [];
+    /* 12-22: 답마다 하는 일까지 읽힌 「넘기면 갈림」이 있으면 그쪽만 묻는다(오리아브 섬 — 같은 물음이 두 번 떴다). */
+    return line && !flipBranches(code).length ? line.options : [];
   }
 
   /* 재앙을 뽑자마자 하는 일들(구문 「폭로: …」). 없으면 빈 배열. */
@@ -749,6 +765,7 @@
     [/^\[플레이 중 (\S+)\] (.+)$/, (found) => ({ inPlay: found[1].split('|') })],
     /* 12-20 피의 제단 주요목적 3 「네크로노미콘(올라우스 웜미우스 번역본)이 플레이 중이면 R2, 아니면 R3」. */
     [/^\[플레이 중 아님 (\S+)\] (.+)$/, (found) => ({ notInPlay: found[1].split('|') })],
+    [/^\[목적 덱 ([\d|]+)\] (.+)$/, (found) => ({ actDecks: found[1].split('|').map(Number) })],
     [/^\[주요목적 ([\d|]+)\] (.+)$/, (found) => ({ actAt: found[1].split('|').map(Number) })],
     /* 12-19 외부 신들의 전쟁 「이 장이 그 단계(1b · 2b)로 처음 넘어간 주요사건이면」 · 「따로 둔 ○○이 있으면」. */
     [/^\[처음 넘김\] (.+)$/, () => ({ firstFlip: true })],
@@ -768,7 +785,7 @@
 
   /* 단추가 하는 일의 글 → 세팅 동작들(모르는 꼴은 kind 가 'unknown'). */
   function sceneSteps(does) {
-    return does.split('; ').map(sceneStep);
+    return splitOut(does, '; ').map(sceneStep);
   }
 
   /* 그 시나리오의 진행 단추들: [{ label, once, does }] — 조건이 붙은 줄은 답이 맞을 때만. 탁자에 그대로 적어 둔다. */
@@ -904,6 +921,10 @@
     fixedToken,
     forced,
     insteadDefeat,
+    insteadAdvance,
+    insteadDoom,
+    foeClueDoom,
+    objectives,
     parseEffects,
     acts,
     reveal,

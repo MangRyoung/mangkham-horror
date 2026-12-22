@@ -1199,6 +1199,7 @@
     portalOut(table, seat);
     turnForced(table, seat, '차례 시작');
     turnBeginsHere(table, seat);
+    threadForced(table, '차례 시작', seat);
     delete seat.air;
     const place = placeOf(table, seat.at);
     const ride = vehicleOf(table, seat);
@@ -1302,6 +1303,7 @@
       return;
     }
     seatList(table).forEach((seat) => seat.play.forEach((item) => runForced(table, seat, item, '라운드 시작')));
+    threadForced(table, '라운드 시작');
   }
 
   /* 라운드 끝(정비 단계를 마칠 때): 조사자의 플레이 · 위협 영역과 장소에 부착된 카드의 「강제 라운드 끝: …」. */
@@ -1312,6 +1314,7 @@
     table.roundOnce = [];
     boardForced(table, '라운드 끝');
     threadForced(table, '라운드 끝');
+    checkObjective(table, { roundEnd: true });
     delete table.roundOnce;
     tellDoomFull(table);
   }
@@ -1620,6 +1623,7 @@
     asideSetByHand,
     discardHandRandom,
     jumpThread,
+    swapAct,
     startPlaceTest,
     ANY_TRAIT,
     defeatEnemy,

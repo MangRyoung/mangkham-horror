@@ -182,10 +182,20 @@ MKH.tableview = (function () {
       nextButton +
       '</div>' +
       threadAttachedHtml(deck) +
+      (deckName === 'act' ? otherActsHtml(table) : '') +
       (deckName === 'agenda' ? agendaSideHtml(table) : '') +
       flipAskHtml(table, deckName) +
       `</div></div>`
     );
+  }
+
+  /* 12-22 주요목적 덱이 여럿이면(실타래 같은 운명) 이 칸에 올릴 덱을 고르는 단추 — 목표는 안 보이는 덱도 탁자가 같이 본다. */
+  function otherActsHtml(table) {
+    const others = (table.acts || []).map((one) => {
+      const card = cardOf(one.deck.codes[one.deck.at]);
+      return `<button class="ghost mini" data-do="actSwap" data-id="${escape(one.name)}" title="${escape(card.name)}">${escape(one.name)}</button>`;
+    });
+    return others.length ? `<div class="otheracts"><small class="hint">다른 덱 보기</small>${others.join('')}</div>` : '';
   }
 
   /* 12-19 망령 「계속 해」(외부 신들의 전쟁): 세력마다 따로 선 주요사건 덱은 저마다 파멸 · 결계를 센다(결계는 놓일 파멸을 하나씩 막는다). */
@@ -438,7 +448,7 @@ MKH.tableview = (function () {
 
   function topHtml(table) {
     return (
-      `<section class="rtop"><div class="threads">${agendaPanelsHtml(table)}${threadHtml(table, 'act', '주요목적')}${referenceHtml(table)}</div>` +
+      `<section class="rtop"><div class="threads">${agendaPanelsHtml(table)}${threadHtml(table, 'act', '주요목적' + (table.actName ? ' ' + table.actName : ''))}${referenceHtml(table)}</div>` +
       `<div class="rbar">${countersHtml(table)}${helpersHtml(table)}${encounterHtml(table)}</div></section>`
     );
   }

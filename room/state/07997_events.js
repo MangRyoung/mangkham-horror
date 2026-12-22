@@ -236,7 +236,7 @@
   /* 쓰러진 적(판에서 빠진 뒤라 카드 번호 foe 로) · 그 적에 붙어 있던 카드. 받는 조사자는 판정한 · 교전했던 · 차례인 사람. */
   function defeatHappened(table, enemy) {
     const seat = (table.test && table.test.seat) || enemy.engaged || table.active || table.order[0];
-    happen('적 쓰러짐', { seat, place: enemy.at, foe: enemy.code, count: enemy.doom || 0 });
+    happen('적 쓰러짐', { seat, place: enemy.at, foe: enemy.code, count: enemy.doom || 0, clues: enemy.clues || 0 });
     const items = (enemy.attached || []).map((one) => ({ code: one.code, place: enemy.at, owner: one.owner }));
     if (items.length) {
       happen('붙은 적 쓰러짐', { seat, place: enemy.at, foe: enemy.code, items });
@@ -337,7 +337,7 @@
       table.testQueue = rest;
       const seat = table.seats[entry.seat];
       if (seat && !seat.defeated) {
-        autoLog(table, seat.name + ': 「' + nameOf(entry.item.code) + '」의 판정 차례예요.');
+        autoLog(table, seat.name + ': ' + (entry.item.code ? '「' + nameOf(entry.item.code) + '」의 ' : '') + '판정 차례예요.');
         table.target = entry.target;
         runEffects(table, seat, entry.item, entry.effects);
         delete table.target;

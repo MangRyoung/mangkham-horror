@@ -244,7 +244,7 @@
     const place = focusPlace(table());
     const targets = rules().buttonTargets(table(), actor(table()), place, index);
     if (!targets) {
-      changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), index));
+      thenDecide(() => changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), index)));
     } else if (!targets.length) {
       MKH.app.status('고를 대상이 없어요.');
     } else {

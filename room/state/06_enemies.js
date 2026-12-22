@@ -781,13 +781,27 @@
 
   /* 카드 번호는 이름으로, 더미 이름의 「_」는 띄어 쓴다(「더미 로비_출입구에서 2장 03050 옆에 놓기」 → 「더미 로비 출입구에서 2장 「로비」 옆에 놓기」). */
   function stepLine(line) {
-    return line
-      .replace(/^세팅: /, '')
-      .replace(/^시작 적: (\S+) (?:1|\d+인이상) @/, '적 놓기 $1 @')
-      .replace(/ @ /g, ' → ')
-      .replace(/\b\d{5}[a-z]?\b/g, (code) => '「' + nameOf(code) + '」')
-      .replace(/_/g, ' ')
-      .replace(/\|/g, ' · ');
+    return sameNamesOnce(
+      line
+        .replace(/^세팅: /, '')
+        .replace(STEP_GUARD_HEADS, '')
+        .replace(/^시작 적: (\S+) (?:1|\d+인이상) @/, '적 놓기 $1 @')
+        .replace(/세트 (.*?섞기 )(.+)$/, (all, words, sets) => '세트 ' + words + sets.split('|').map(encounterSetName).join('|'))
+        .replace(/ @ /g, ' → ')
+        .replace(/\b\d{5}[a-z]?\b/g, (code) => '「' + nameOf(code) + '」')
+        .replace(/ 그리고 /g, ', ')
+        .replace(/[{}]/g, '')
+        .replace(/_/g, ' ')
+        .replace(/\|/g, ' · '),
+    );
+  }
+
+  /* 줄 앞의 조건(「[주요목적 1|2] 」 · 「[판에 없음 81028] 」)은 이미 맞은 것이라 기록에는 적지 않는다. */
+  const STEP_GUARD_HEADS = /^(?:\[[^\]]+\] )+/;
+
+  /* 12-22: 같은 이름의 판이 여럿인 카드(「버려진 탑」 여섯 판)는 기록에 이름을 한 번만. */
+  function sameNamesOnce(words) {
+    return words.replace(/「[^」]+」(?: · 「[^」]+」)+/g, (names) => [...new Set(names.split(' · '))].join(' · '));
   }
 
   /* 그 장소 옆 빈 칸들 — 위 · 아래 · 바깥쪽 옆(판 가운데에서 먼 쪽) · 안쪽 옆 차례. [[줄, 칸]] */

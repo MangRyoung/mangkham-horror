@@ -114,13 +114,14 @@
   }
 
   /* 「조우 덱 위 버려 적이면 뽑기」(안뜰): 맨 위 한 장을 버리고, 적이면 그 적을 뽑는다. */
-  function effectTopEnemyDraw(table, seat) {
+  function effectTopEnemyDraw(table, seat, item, effect) {
+    const type = effect.type || 'enemy';
     const top = table.enc.deck.shift();
     if (!top) {
       return;
     }
-    if ((MKH.data.card(top) || {}).type_code === 'enemy' && seat) {
-      autoLog(table, seat.name + ': 조우 덱 맨 위 「' + nameOf(top) + '」 — 적이라 뽑아요.');
+    if ((MKH.data.card(top) || {}).type_code === type && seat) {
+      autoLog(table, seat.name + ': 조우 덱 맨 위 「' + nameOf(top) + '」 — ' + (type === 'enemy' ? '적이라' : '재앙이라') + ' 뽑아요.');
       drawThisFor(table, seat, top);
       return;
     }
