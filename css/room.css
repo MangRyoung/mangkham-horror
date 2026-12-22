@@ -5594,11 +5594,37 @@ img.gi {
 .interboard .sp {
   flex: 1;
 }
+/* 단추 둘은 늘 한 묶음으로 오른쪽 위 — 이름이 길면 설명 글이 줄 바꿈한다(「그만두기」만 아랫줄로 떨어졌다). */
+.interboard header .hint {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.interboard header .keys {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+}
 .interboard .bar {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+/* 한 줄로 쌓는 화면(휴대폰 · 태블릿): 막간 · 세계지도가 열려 있으면 판 칸을 주요사건 · 목적보다 위로 — 두 화면을 내려야 보였다. */
+@media (max-width: 1199px) {
+  #roomTable:has(.interboard) > .rphase {
+    order: -2;
+  }
+  #roomTable:has(.interboard) > .rboard {
+    display: flex;
+    flex-direction: column;
+    order: -1;
+  }
+  .rboard > .interboard {
+    flex: none;
+    order: -1;
+  }
 }
 @media (max-width: 700px) {
   .interboard header b {

@@ -11,7 +11,8 @@ MKH.tablestory = (function () {
   const NONE = 'none';
   const interludeKey = (id) => '막간:' + id;
   /* 진행 기록의 열쇠 — 세계지도의 여행은 한 막간(travelling)을 여러 번 걸으니 몇 번째인지까지. */
-  const entryKey = (interlude) => interludeKey(interlude.trip ? '여행 ' + interlude.trip.n : interlude.id);
+  const entryKey = (interlude) =>
+    interludeKey(interlude.trip ? '여행 ' + interlude.trip.n : interlude.aside ? 'aside:' + interlude.id + ':' + interlude.aside : interlude.id);
   /* 바로 뒤에 이어지는 막간만 — 세계지도의 도시(data.places)는 거기 닿아야 한다. */
   const linear = (interludes, data) => interludes.filter((item) => !(data.places || {})[item.id] && item.id !== 'travelling');
 
@@ -88,8 +89,35 @@ MKH.tablestory = (function () {
     const run = MKH.store.get('campaigns', table.run);
     const ctx = contextOf(table, { run, data, skip: prepKey(scene) });
     ctx.said = Object.values(table.answers || {});
-    const walk = MKH.guiderun.play(data, scene, MKH.guiderun.PREP, ctx, (table.prep || {}).answers);
+    const answers = Object.assign(table.ref ? MKH.tablestate.guideAnswers(table, '준비') : {}, (table.prep || {}).answers);
+    const walk = MKH.guiderun.play(data, scene, MKH.guiderun.PREP, ctx, answers);
     return Object.assign(walk, { writes: walk.lines.filter((line) => PREP_WRITES.includes(line.kind)) });
+  }
+
+  /* ── 시나리오 도중의 막간 ── 12-23 02:00 망령 「시나리오 막간들도 이런 케이스들 다 검토해」: 주요목적 · 사건 뒷면이 「시나리오 막간 …을 읽습니다」 하는 것.
+     판 위 막간 칸을 그대로 쓴다(table.interlude = { aside, run, answers }). 끝내면 table.asides[id] = { marks, answers } 가 남아 이어지는 일 · 결말이 읽는다. */
+  function asidesOf(data, table, run) {
+    const base = data.scenes[sceneOf(data, table, run)] || {};
+    return (isReturn(table) && base.back && base.back.asides) || base.asides || [];
+  }
+
+  const asideMarks = (table) => Object.assign({}, ...Object.values(table.asides || {}).map((one) => one.marks));
+
+  function walkAside(table, data) {
+    const run = MKH.store.get('campaigns', table.run);
+    const scene = sceneOf(data, table, run);
+    const asked = table.interlude;
+    const marks = Object.assign({}, walkPrep(table, data, scene).marks, asideMarks(table));
+    const ctx = contextOf(table, { run, data, skip: entryKey({ id: scene, aside: asked.aside }), playing: true, marks });
+    ctx.said = Object.values(table.answers || {});
+    return MKH.guiderun.play(data, scene, MKH.guiderun.ASIDE + asked.aside, ctx, asked.answers);
+  }
+
+  /* 참조 카드의 자료를 이미 받아 두었으면 그것 — { data } · 자료가 없는 시나리오 {} · 아직이면 null. */
+  function readyFor(reference) {
+    const index = ready('index');
+    const folder = index && index.refs[reference];
+    return index && !folder ? {} : folder && ready(folder) ? { data: ready(folder) } : null;
   }
 
   /* 끝내기 창에서 고를 결말들 [{ id, name }] — 「돌아온」 판이 고친 것이 있으면 그것. 쓰러진 조사자의 차례(guiderun PRELUDE)는 고르는 것이 아니다. */
@@ -606,6 +634,10 @@ MKH.tablestory = (function () {
     isAfter,
     partsHtml,
     prepKey,
+    asidesOf,
+    asideMarks,
+    walkAside,
+    readyFor,
     walkPrep,
     resolutionsOf,
     contextOf,

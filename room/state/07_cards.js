@@ -871,10 +871,21 @@
   }
 
   /* 12-22: 세팅 일을 차례로 — 그동안 어느 카드의 일인지 적어 둔다(「대표 조사자: 결정 …」의 띠 · 판정 차례 줄이 그 카드 이름으로 뜬다). */
+  /* 제 기록 줄을 스스로 남긴 일(autoSteps 가 같은 말을 또 적지 않게). */
+  const toldSteps = new WeakSet();
+
   function runSteps(table, code, steps) {
+    const outer = table.stepFrom;
     table.stepFrom = code;
-    steps.forEach((step) => SETUP_STEPS[step.op](table, step));
-    delete table.stepFrom;
+    steps.forEach((step) => {
+      const lines = table.logN;
+      SETUP_STEPS[step.op](table, step);
+      toldSteps[table.logN > lines ? 'add' : 'delete'](step);
+    });
+    table.stepFrom = outer;
+    if (!outer) {
+      delete table.stepFrom;
+    }
   }
 
   function flipEffects(table, code) {

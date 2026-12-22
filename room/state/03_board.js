@@ -30,7 +30,7 @@
   /* 주요사건 파멸: 적힌 수만큼(「+인원」이면 조사자 수만큼) 얹는다. */
   function stepAgendaDoom(table, step) {
     if (table.order.length >= (step.least || 0)) {
-      doomToAgenda(table, step.perInvestigator ? table.order.length : step.by);
+      doomToAgenda(table, step.by * (step.perInvestigator ? table.order.length : 1));
     }
   }
 

@@ -125,7 +125,8 @@
     if (ready.length) {
       takeAsideCode(table, next);
     }
-    if (!step.gone) {
+    // 같은 카드의 다른 면으로 뒤집는 것이면 남는 카드가 없다(양육장 입구 11559 → 11559b).
+    if (!step.gone && !sameCard(old.code, next)) {
       table.aside.push(old.code);
     }
     moveLog(table, '「' + nameOf(old.code) + '」을(를) 「' + nameOf(next) + '」(으)로 맞바꿨어요(토큰 · 붙은 카드는 그대로).', next);

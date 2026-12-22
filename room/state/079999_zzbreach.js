@@ -5,7 +5,7 @@
 
   /* 장소의 표시 토큰을 부르는 이름. */
   function markWord(table) {
-    return (markRule(table) || { name: '표시 토큰' }).name;
+    return (markRule(table) || { name: MKH.auto.markName(table.ref) || '표시 토큰' }).name;
   }
 
   function addMarks(table, seat, place, by) {

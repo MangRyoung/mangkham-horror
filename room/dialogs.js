@@ -902,6 +902,26 @@ MKH.roomdialogs = (function () {
     );
   }
 
+  /* 시나리오 도중의 막간 칸(room/story.js walkAside) — 같은 자리 · 같은 꼴. 적을 진행이 없어도 이어서 할 수 있다. */
+  function middleBoardHtml(table, name, whole, data, folded) {
+    /* 칸 머리와 똑같은 첫 제목은 또 쓰지 않는다. */
+    const [first] = whole.nodes;
+    const doubled = first && first.kind === 'title' && first.text.replace(/<[^>]+>/g, '').endsWith(name);
+    const walk = doubled ? Object.assign({}, whole, { nodes: whole.nodes.slice(1) }) : whole;
+    const run = MKH.store.get('campaigns', table.run);
+    const words = MKH.tablestory.summary(walk, table, data);
+    const where = run ? `진행 「${escape(run.name)}」에 적고 이 탁자에도 넣어요.` : '이어 둔 진행이 없어 이 탁자에만 넣어요.';
+    return (
+      boardHead('시나리오 막간 — ' + name, '모두에게 보여요 · 누구나 답을 누를 수 있어요', [
+        ['interludeFold', folded ? '이야기 글 펴기' : '이야기 글 접기'],
+        ['interludeClose', '그만두기'],
+      ]) +
+      `<div class="interread">${MKH.tablestory.nodesHtml(walk, table, data, folded)}</div>` +
+      `<footer>${words ? `<p class="hint"><b>적힐 것</b> ${words}</p>` : ''}` +
+      `<div class="bar"><span class="hint">${where}</span><span class="sp"></span><button data-do="midWrite">이야기를 마치고 계속하기</button></div></footer></section>`
+    );
+  }
+
   /* ── 진홍색 열쇠의 세계지도(js/atlas.js · room/table/045_atlas.js) ── 12-23 02:10 망령 「ui도 이쁘게 잘 해놓고」: 막간 칸과 같은 자리 · 같은 꼴. */
   const atlasHead = (buttons) => boardHead('세계지도', '모두에게 보여요 · 누구나 고를 수 있어요', buttons, ' atlas');
 
@@ -985,7 +1005,7 @@ MKH.roomdialogs = (function () {
 
   function boardHead(title, note, buttons, kind = '') {
     const keys = buttons.map(([action, label]) => `<button class="ghost mini" data-do="${action}">${label}</button>`).join('');
-    return `<section class="interboard${kind}"><header><b>${escape(title)}</b><span class="hint">${note}</span><span class="sp"></span>${keys}</header>`;
+    return `<section class="interboard${kind}"><header><b>${escape(title)}</b><span class="hint">${note}</span><span class="keys">${keys}</span></header>`;
   }
 
   /* 적을 진행: 하나면 이름만, 여럿이면 고르기. */
@@ -1197,6 +1217,7 @@ MKH.roomdialogs = (function () {
     atlasWaitHtml,
     atlasBoardHtml,
     interludeBoardHtml,
+    middleBoardHtml,
     interludeWaitHtml,
     setupAnswers,
     setupCarry,

@@ -324,6 +324,8 @@
     },
     interludeClose: () => change((next) => delete next.interlude),
     interludeWrite: writeInterlude,
+    midOpen: (data) => openMiddle(data.id),
+    midWrite: writeMiddle,
     logbookOpen: openLogbook,
     finishXp: (data) => {
       const pick = dialogs().finishPick;

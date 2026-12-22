@@ -409,7 +409,7 @@
 
   /* 더미에서 조우 덱에 섞기: 맨 위 n장을 조우 덱에 섞는다. */
   function stepPileIntoDeck(table, step) {
-    const taken = pileOf(table, step.name).splice(0, step.count);
+    const taken = pileOf(table, step.name).splice(0, step.count + (step.per ? table.order.length : 0));
     table.enc.deck = shuffle(table.enc.deck.concat(taken));
     log(table, '더미 「' + step.name.replace(/_/g, ' ') + '」에서 ' + taken.length + '장을 조우 덱에 섞었어요.');
   }
@@ -684,7 +684,8 @@
       log(table, (lead ? lead.name + '이(가) ' : '') + '「' + nameOf(code) + '」을(를) 뽑았어요.');
       return;
     }
-    const place = placeOf(table, step.where) || placesWith(table, [step.where])[0];
+    const worded = step.where.startsWith(SPOT_WORDS) && spotsByWords(table, step.where.slice(SPOT_WORDS.length))[0];
+    const place = worded || placeOf(table, step.where) || boardPlaceOf(table, step.where.split('|'));
     const here = place && seatList(table).find((seat) => seat.at === place.uid);
     const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => MKH.auto.hasKeyword(code, word));
     table.enemies.push({

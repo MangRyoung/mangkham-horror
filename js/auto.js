@@ -2278,7 +2278,12 @@ MKH.auto = (function () {
       }),
       ['비용의 합이 그만큼 될 때까지 한 장씩 골라 버리기', '비용 합 내 장소 장막 버리기 손 이벤트 / 못 버리면: 급증'],
     ],
-    [/^판의 파멸 모두 비우기$/, 'clearDoom', () => ({ on: '' }), ['판의 파멸을 모두 치우기(주요사건까지)', '판의 파멸 모두 비우기']],
+    [
+      /^판의 파멸 모두 비우기(?: 빼고 (\S+))?$/,
+      'clearDoom',
+      (found) => ({ on: '', keep: found[1] ? found[1].split('|') : [] }),
+      ['판의 파멸을 모두 치우기(주요사건까지 — 「빼고」 카드의 것은 남김)', '판의 파멸 모두 비우기'],
+    ],
     [
       /^덱 위 (\d+장|방금 수장|실패 차이만큼|약점까지) 버리고 약점 뽑기$/,
       'millWeak',
@@ -3596,10 +3601,16 @@ MKH.auto = (function () {
       ['조우 덱 맨 위 카드를 시나리오 더미에 섞기', '조우 덱 맨 위 더미 실마리에 섞기'],
     ],
     [
-      /^카드 (토큰|파멸|피해) (\S+) ([+-]\d+)$/,
+      /^카드 (토큰|파멸|피해) (\S+) ([+-]\d+)(인원)?(\+\d+)?$/,
       'cardTokens',
-      (found) => ({ kind: { 토큰: 'tokens', 파멸: 'doom', 피해: 'damage' }[found[1]], codes: found[2].split('|'), by: Number(found[3]) }),
-      ['판에 있는 그 카드 위의 토큰 · 파멸 · 피해', '카드 토큰 10651 +1'],
+      (found) => ({
+        kind: { 토큰: 'tokens', 파멸: 'doom', 피해: 'damage' }[found[1]],
+        codes: found[2].split('|'),
+        by: Number(found[3]),
+        per: Boolean(found[4]),
+        more: Number(found[5]) || 0,
+      }),
+      ['판에 있는 그 카드 위의 토큰 · 파멸 · 피해(「+2인원+2」 = 조사자마다 2, 거기에 2 더)', '카드 토큰 10651 +1'],
     ],
     [
       /^직접 (피해|공포) (\d+)$/,
@@ -4559,6 +4570,28 @@ MKH.auto = (function () {
     [/^조우 덱에서 꺼내 출현 (\S+) @ (\S+)$/, 'deckFoeAt', (found) => ({ code: found[1], place: found[2] })],
   );
   MORE_IF_CONDS.push([/^방금 카드 번호 (\S+)$/, (found) => ({ kind: 'eventCodeIs', want: true, codes: found[1].split('|') })]);
+  /* ── 조각 01_effects_world_zyturns.js — 돌아가는 판: 아틀락나차의 다리 · 중심실(실행 room/state 079999_zzzturns) ── */
+  EFFECTS.push(
+    [
+      /^빼기 토큰 공개해 X: (.+)$/,
+      'minusToken',
+      (found) => ({ text: found[1] }),
+      ['토큰 하나를 공개해 보정이 음수면 그 절댓값을 X 로 한 일(토큰은 주머니로)', '빼기 토큰 공개해 X: 적 시계 방향으로 X칸 06347|06348'],
+    ],
+    [
+      /^적 시계 방향으로 (\d+|X)칸 (\S+)$/,
+      'foesRound',
+      (found) => ({ count: Number(found[1]) || 0, codes: found[2].split('|') }),
+      ['둥글게 놓인 장소를 따라 그 적들을 한 칸씩 n번', '적 시계 방향으로 2칸 06347|06348'],
+    ],
+    [
+      /^장소 돌리기 (\S+) (시계|반시계)$/,
+      'turnPlace',
+      (found) => ({ code: found[1], by: found[2] === '시계' ? 1 : 3 }),
+      ['장소 카드를 90도 돌려 아래쪽이 닿는 장소를 바꿈(「연결: 돌아가는 아래」)', '장소 돌리기 11572 시계'],
+    ],
+    [/^그 장소 단서 1 발견$/, 'discoverThat', () => ({}), ['고른 장소의 단서 1을 내가 발견', '가까운 장소 단서 있는: 그 장소 단서 1 발견']],
+  );
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [
@@ -5551,7 +5584,7 @@ MKH.auto = (function () {
     [/^판에 들어옴$/, 'enterBoard', () => ({}), ['조우 덱에서 뽑히면 판에 들어오는 장소', '판에 들어옴']],
     [/^범람 최대 (\d)$/, 'floodCap', (found) => ({ max: Number(found[1]) }), ['이 장소의 범람 한도(0 = 범람 안 함)', '범람 최대 1']],
     [
-      /^연결: (위아래|왼쪽|오른쪽|아래|이웃 칸|앞뒤 열|같은 이름|공개된 곳|특성 (.+?)|카드 (\S+))$/,
+      /^연결: (위아래|왼쪽|오른쪽|아래|돌아가는 아래|이웃 칸|앞뒤 열|같은 이름|공개된 곳|특성 (.+?)|카드 (\S+))$/,
       'linkRule',
       (found) => ({
         how: found[2] ? '특성' : found[3] ? '카드' : found[1],
@@ -6128,7 +6161,11 @@ MKH.auto = (function () {
       (found) => ({ op: 'counterBy', name: found[1], by: (found[2] === '올리기' ? 1 : -1) * Number(found[3]) }),
     ],
     [/^세팅: 더미 (\S+) 뽑기 (\d+)$/, 'step', (found) => ({ op: 'pileDraw', name: found[1], count: Number(found[2]) })],
-    [/^세팅: 더미 (\S+)에서 조우 덱에 섞기 (\d+)$/, 'step', (found) => ({ op: 'pileIntoDeck', name: found[1], count: Number(found[2]) })],
+    [
+      /^세팅: 더미 (\S+)에서 조우 덱에 섞기 (인원\+)?(\d+)$/,
+      'step',
+      (found) => ({ op: 'pileIntoDeck', name: found[1], per: Boolean(found[2]), count: Number(found[3]) }),
+    ],
     [/^세팅: 장소 없애기 (\S+)$/, 'step', (found) => ({ op: 'removePlaces', codes: found[1].split('|') })],
     /* 12-14 (테스트 플레이 — 회합 1막 뒷면 「서재의 적을 모두 버린다」): 그 장소에 있는 적(교전 중이어도)을 조우 버린 더미로. */
     [/^세팅: 장소의 적 버리기 (\S+)$/, 'step', (found) => ({ op: 'discardEnemiesAt', codes: found[1].split('|') })],
@@ -6142,13 +6179,13 @@ MKH.auto = (function () {
     [
       /^세팅: 주요사건 파멸 \+인원$/,
       'step',
-      () => ({ op: 'agendaDoom', perInvestigator: true }),
+      () => ({ op: 'agendaDoom', by: 1, perInvestigator: true }),
       ['주요사건 파멸 +인원', '세팅: 주요사건 파멸 +인원'],
     ],
     [
-      /^세팅: 주요사건 파멸 ([+-]\d+)(?: (\d)인이상)?$/,
+      /^세팅: 주요사건 파멸 ([+-]\d+)(인원)?(?: (\d)인이상)?$/,
       'step',
-      (found) => ({ op: 'agendaDoom', by: Number(found[1]), least: Number(found[2]) || 0 }),
+      (found) => ({ op: 'agendaDoom', by: Number(found[1]), perInvestigator: Boolean(found[2]), least: Number(found[3]) || 0 }),
       ['주요사건 파멸(조사자가 그 수보다 적으면 하지 않음)', '세팅: 주요사건 파멸 +1 3인이상'],
     ],
     [/^세팅: 더미 (\S+)에서 꺼내기 (\S+)$/, 'step', (found) => ({ op: 'pileTake', name: found[1], codes: found[2].split('|') })],
@@ -6432,9 +6469,9 @@ MKH.auto = (function () {
       ['시나리오 단추를 대신 누르기', '세팅: 시나리오 단추 므나르로'],
     ],
     [
-      /^세팅: 장 (?:되돌리기|바로 가기) (\S+)(?: 파멸 (\d+))?$/,
+      /^세팅: 장 (?:되돌리기|바로 가기) (\S+)(?: 파멸 (\d+)(인원)?)?$/,
       'step',
-      (found) => ({ op: 'threadBack', code: found[1], doom: Number(found[2]) || 0 }),
+      (found) => ({ op: 'threadBack', code: found[1], doom: Number(found[2]) || 0, perInvestigator: Boolean(found[3]) }),
       ['넘긴 장을 다시 앞면으로(파멸 n) · 그 장으로 바로 가기', '세팅: 장 되돌리기 09637 파멸 10'],
     ],
     [
@@ -7451,6 +7488,151 @@ MKH.auto = (function () {
       ['판의 그 적이 다른 면이면 적힌 면으로(토큰 · 붙은 카드 그대로)', '세팅: 적 면 맞추기 <카드>'],
     ],
   );
+  /* ── 조각 03_syntax_theft.js — 핏빛 그림자의 표적 · 시대에 없는 물건(실행 room/state 079999_zztheft) ── */
+  /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」: 알림 글로만 있던 준비와 뒷면. */
+  SYNTAX.push(
+    [
+      /^세팅: 조사자 카드 두고 오기(?: 유일 (\S+))?(?: 카드 (\S+))?$/,
+      'step',
+      (found) => ({ op: 'leaveBehind', trait: found[1] || '', codes: found[2] ? found[2].split('|') : [] }),
+      ['조사자의 덱 · 시작 손 · 플레이 영역에서 그 특성의 유일한 자산(또는 그 카드)을 따로 둔다', '세팅: 조사자 카드 두고 오기 유일 Item 카드 04032'],
+    ],
+    [
+      new RegExp('^세팅: 그림자 속으로 되돌리기 (\\S+) @ (' + PLACE_RULES + ')$'),
+      'step',
+      (found) => ({ op: 'shadowBack', codes: found[1].split('|'), rules: placeRules(found[2]) }),
+      ['판이나 따로 둔 곳의 그 적을 그림자 속으로 보내고 은폐 카드를 맞는 장소에 고르게', '세팅: 그림자 속으로 되돌리기 09557 @ 모든 표시 있는'],
+    ],
+    [
+      /^세팅: 표적 챙기기 (\S+) → (적|수치 \S+) (\d+)개면 (.+?) 아니면 (.+)$/,
+      'step',
+      (found) => ({
+        op: 'loot',
+        codes: found[1].split('|'),
+        counter: found[2] === '적' ? '' : found[2].replace('수치 ', ''),
+        enough: Number(found[3]),
+        done: found[4].split(' 그리고 '),
+        rest: found[5].split(' 그리고 '),
+      }),
+      [
+        '그 적에게서 가장 가까운 표시 하나를 적(이나 수치)으로 옮기고, 모인 수에 따라 갈리는 일',
+        '세팅: 표적 챙기기 09557 → 적 3개면 결말 R3 아니면 장 되돌리기 09547',
+      ],
+    ],
+  );
+  /* ── 조각 03_syntax_vaside.js — 시나리오 도중의 막간(실행 room/state 079999_zzasides) ── */
+  /* 12-23 02:00 망령 「시나리오 막간들도 이런 케이스들 다 검토해」: 뒷면의 「시나리오 막간 …을 읽습니다」가 판 위에 막간을 편다. 막간을 마친 뒤의 일은 「막간 뒤」 줄. */
+  SYNTAX.push(
+    [
+      /^세팅: 중간 막간 (\S+)$/,
+      'step',
+      (found) => ({ op: 'midInterlude', id: found[1] }),
+      ['캠페인 안내의 그 시나리오 막간을 판 위에 편다', '세팅: 중간 막간 cast_a_light'],
+    ],
+    [
+      /^막간 뒤 (\S+): (.+)$/,
+      'afterAside',
+      (found) => ({ id: found[1], does: found[2] }),
+      ['시나리오 도중의 막간을 마친 뒤 하는 일(고른 답은 「[막간에서 X] 」)', '막간 뒤 raw_deal: [막간에서 accept] 게임에서 빼기 <카드>'],
+    ],
+  );
+  /* ── 조각 03_syntax_vspin.js — 도중 막간 뒤의 판 갈아 놓기 · 안내 답 미리 채우기(실행 room/state 079999_zzzturns) ── */
+  /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」. 칸은 「줄,칸」. */
+  const pairList = (text) => text.split('|').map((part) => part.split('='));
+
+  SYNTAX.push(
+    [
+      /^세팅: 장소 자리 (\S+)( 나머지 빼기)?$/,
+      'step',
+      (found) => ({
+        op: 'placeCells',
+        cells: pairList(found[1]).map(([code, cell]) => ({ code, cell: cell.split(',').map(Number) })),
+        rest: Boolean(found[2]),
+      }),
+      ['그 장소들을 적힌 칸으로(판에 없으면 꺼내서) — 「나머지 빼기」는 다른 장소를 모두 걷음', '세팅: 장소 자리 11569=0,1|11570=1,0 나머지 빼기'],
+    ],
+    [
+      /^세팅: 거미줄 고리 (\S+)$/,
+      'step',
+      (found) => ({ op: 'webRing', name: found[1] }),
+      ['맨 아래 장소만 남겨 맨 위로 올리고, 더미에서 무작위 일곱 장으로 고리를 두른다', '세팅: 거미줄 고리 거대한_거미줄'],
+    ],
+    [
+      /^세팅: 더미 (\S+) 밝히기: 단서 \+(\S+), 밑에 (\S+), 이름표 (\S+)$/,
+      'step',
+      (found) => ({ op: 'openAnswer', name: found[1], clues: found[2], under: found[3], tag: found[4] }),
+      [
+        '더미에 숨겨 둔 장소와 적을 판에(단서를 더하고, 카드를 그 장소에, 적은 폭로 없이)',
+        '세팅: 더미 해답 밝히기: 단서 +1인원, 밑에 07083, 이름표 납치범',
+      ],
+    ],
+    [
+      /^세팅: 장소의 조사자마다 @ (\S+): (.+)$/,
+      'step',
+      (found) => ({ op: 'eachThere', places: found[1].split('|'), effects: parseLinked(found[2]) }),
+      ['그 장소(나 그 적이 있는 장소)의 조사자마다 하는 일', '세팅: 장소의 조사자마다 @ 08608: 공포 +1'],
+    ],
+    [
+      /^세팅: 자산에 붙이기 (\S+) @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'attachAsset', codes: found[1].split('|'), hosts: found[2].split('|') }),
+      ['따로 둔 카드를 플레이 중인 그 자산에', '세팅: 자산에 붙이기 09634a @ 09625b'],
+    ],
+    [
+      /^세팅: 표시 치우기 빼고 (\S+)$/,
+      'step',
+      (found) => ({ op: 'clearMarks', places: found[1].split('|') }),
+      ['그 장소(나 그 적이 있는 장소) 말고는 장소의 표시를 모두 치움', '세팅: 표시 치우기 빼고 09563'],
+    ],
+    [
+      /^세팅: 특성 적 모아 장소 밑에 (\S+) @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'gatherUnder', trait: found[1], places: found[2].split('|') }),
+      ['약점이 아닌 그 특성 적을 어디서든(판 · 조우 덱 · 승점 더미) 모아 섞어 그 장소 밑에', '세팅: 특성 적 모아 장소 밑에 Cultist @ 11567'],
+    ],
+    [
+      /^세팅: 카드 무리 하나 고르기 (\S+) = (\S+)(?: 손님 (\S+))?$/,
+      'step',
+      (found) => ({
+        op: 'oneGroup',
+        name: found[1],
+        groups: found[2].split('|').map((group) => group.split('/').map((part) => part.split('+'))),
+        pile: found[3] || '',
+      }),
+      [
+        '무리 하나만 무작위로 그 이름의 더미에 남기고 다른 무리는 뺌(「/」 뒤는 고른 무리일 때 「손님」 더미에서 뺄 카드)',
+        '세팅: 카드 무리 하나 고르기 경쟁자 = 71021+71022/71023|71027+71028/71029 손님 손님',
+      ],
+    ],
+    [
+      /^세팅: 더미 (\S+) 비우기$/,
+      'step',
+      (found) => ({ op: 'pileEmpty', name: found[1] }),
+      ['그 더미에 남은 카드를 모두 게임에서 뺌', '세팅: 더미 버려진_탑 비우기'],
+    ],
+    [
+      /^세팅: 잃은 대원의 조사자 (\S+): (.+)$/,
+      'step',
+      (found) => ({ op: 'lostHolder', code: found[1], effects: parseLinked(found[2]) }),
+      ['막간에서 잃은 그 대원을 조종하던(없었으면 대표) 조사자가 하는 일', '세팅: 잃은 대원의 조사자 08715: 공포 +1'],
+    ],
+    [/^표시 이름: (.+)$/, 'markName', (found) => ({ name: found[1] }), ['이 시나리오에서 장소의 표시 토큰을 부르는 이름', '표시 이름: 표적']],
+    /* 막간 · 준비 안내의 물음 가운데 탁자가 아는 답(숨겨 둔 카드 · 지금 주요사건 …)을 미리 골라 둔다. 막간 id 자리의 「준비」는 펴기 전 안내. */
+    [
+      /^안내 답 (\S+) (\S+): (.+)$/,
+      'guideAnswer',
+      (found) => ({ aside: found[1], ask: found[2], picks: pairsWithGuard(found[3]) }),
+      ['안내의 물음에서 조건이 맞는 답을 미리 고름', '안내 답 raw_deal raw_deal_ask_agenda: one=[주요사건 1] | two=[주요사건 2]'],
+    ],
+  );
+
+  /* 「답=[조건]」들을 「 | 」로 — 조건은 세팅 일 앞에 붙이는 것과 같다. */
+  function pairsWithGuard(text) {
+    return text.split(' | ').map((part) => {
+      const at = part.indexOf('=');
+      return { answer: part.slice(0, at), when: part.slice(at + 1) };
+    });
+  }
   /* ── 조각 04_check.js — 줄 종류 · 추천기 · 본보기 · 구문 확인 ── */
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
@@ -8180,7 +8362,7 @@ MKH.auto = (function () {
 
   /* 줄 하나가 카드 구문으로 읽히는지: { ok, note(무엇으로 읽혔는지 · 왜 안 되는지) }. forScenario = 시나리오 참조 카드(시나리오 구문도 읽는다). */
   /* 12-23 넘기면 · 공개하면 · 진행 단추 줄의 뒷부분(세팅 일)은 읽히는지 보지 않아 틀린 일도 통과했다 — 여기서 같이 본다. */
-  const DOES_KINDS = ['onFlip', 'onBegin', 'onReveal', 'sceneButton'];
+  const DOES_KINDS = ['onFlip', 'onBegin', 'onReveal', 'sceneButton', 'afterAside'];
 
   function unknownSteps(parsed) {
     const texts = parsed.kind === 'flipBranch' ? parsed.options.map((option) => option.does) : DOES_KINDS.includes(parsed.kind) ? [parsed.does] : [];
@@ -8671,6 +8853,16 @@ MKH.auto = (function () {
     왼쪽: (place, other) => place.row === other.row && other.col === place.col - 1,
     오른쪽: (place, other) => place.row === other.row && other.col === place.col + 1,
     아래: (place, other) => place.col === other.col && other.row === place.row + 1,
+    /* 양육장의 중심실: 카드의 아래쪽 변이 닿는 장소와만 이어진다. place.turn = 시계 방향으로 돌린 횟수(0 아래 · 1 왼쪽 · 2 위 · 3 오른쪽). */
+    '돌아가는 아래': (place, other) => {
+      const [row, col] = [
+        [1, 0],
+        [0, -1],
+        [-1, 0],
+        [0, 1],
+      ][place.turn || 0];
+      return other.row === place.row + row && other.col === place.col + col;
+    },
     '이웃 칸': (place, other) => Math.abs(place.row - other.row) + Math.abs(place.col - other.col) === 1,
     카드: (place, other, rule) => rule.codes.includes(other.code),
     /* 꿈 관문(루크 로빈슨): 공개된 장소 모두와 이어진다. */
@@ -8697,7 +8889,12 @@ MKH.auto = (function () {
 
   /* 원으로 놓인 장소들(구문 「연결: 시계 방향」이 있는 것)을 화면의 시계 방향 차례로. */
   function ring(places) {
-    const round = places.filter((place) => effects('cards', place.code, 'ringLink').length);
+    return around(places.filter((place) => effects('cards', place.code, 'ringLink').length));
+  }
+
+  /* 가운데에서 본 각도 차례(화면의 시계 방향). */
+  function around(places) {
+    const round = places.slice();
     const middle = (key) => round.reduce((sum, place) => sum + place[key], 0) / (round.length || 1);
     const [row, col] = [middle('row'), middle('col')];
     const angle = (place) => Math.atan2(place.row - row, place.col - col);
@@ -8971,6 +9168,11 @@ MKH.auto = (function () {
   /* 「파멸로 넘기는 대신 …」 · 「파멸 놓는 대신 …」 줄의 일 목록 — 없으면 null. */
   function insteadAdvance(code) {
     return (effects('cards', code, 'insteadAdvance')[0] || {}).effects || null;
+  }
+
+  /* 「표시 이름: 표적」 — 이 시나리오에서 장소의 표시 토큰을 부르는 이름(없으면 빈 글). */
+  function markName(referenceCode) {
+    return (effects('scen', referenceCode, 'markName')[0] || { name: '' }).name;
   }
 
   /* 「침습: 3 균열」 — { limit, name }, 없으면 undefined. */
@@ -9321,6 +9523,8 @@ MKH.auto = (function () {
     /* 12-22 한탕과 허탕(혼자면 역할 자산 둘) · 광기의 미궁. */
     [/^\[(\d)인이하\] (.+)$/, (found) => ({ maxPlayers: Number(found[1]) })],
     [/^\[(\d)인이상\] (.+)$/, (found) => ({ minPlayers: Number(found[1]) })],
+    /* 12-23 엑셀시어 호텔의 진상 — 고른 실마리 둘이 다 있을 때(「A&B」). 같은 조건을 두 번 겹쳐 적으면 뒤의 것만 남는다. */
+    [/^\[플레이 중 ([^\s|]+&\S+)\] (.+)$/, (found) => ({ allInPlay: found[1].split('&') })],
     [/^\[플레이 중 (\S+)\] (.+)$/, (found) => ({ inPlay: found[1].split('|') })],
     /* 12-20 피의 제단 주요목적 3 「네크로노미콘(올라우스 웜미우스 번역본)이 플레이 중이면 R2, 아니면 R3」. */
     [/^\[플레이 중 아님 (\S+)\] (.+)$/, (found) => ({ notInPlay: found[1].split('|') })],
@@ -9350,6 +9554,13 @@ MKH.auto = (function () {
     /* 12-23 헴록 베일의 운명 v.III · IV 「버티가 목숨을 잃었다로 기록되어 있으면」 — 기록지에 그 글이 있나. */
     [/^\[적힘 ([^\]]+)\] (.+)$/, (found) => ({ told: found[1] })],
     [/^\[적히지 않음 ([^\]]+)\] (.+)$/, (found) => ({ untold: found[1] })],
+    /* 12-23 시나리오 도중의 막간에서 켠 표시 · 고른 답(room/state 079999_zzasides). */
+    [/^\[막간에서 (\S+)\] (.+)$/, (found) => ({ asideSaid: found[1].split('|') })],
+    /* 펴기 전에 고른 답 · 그 카드가 그 더미에 있나 · 그 적의 자원 칸이 비었나(안내의 물음에 미리 답하기 — 「안내 답」 줄). */
+    [/^\[답 (\S+?)=([^\]]+)\] (.+)$/, (found) => ({ said: { key: found[1], value: found[2] } })],
+    [/^\[더미 (\S+) (\S+)\] (.+)$/, (found) => ({ pileHas: { name: found[1], codes: found[2].split('|') } })],
+    [/^\[적 자원 (없음|있음) (\S+)\] (.+)$/, (found) => ({ foeEmpty: { none: found[1] === '없음', codes: found[2].split('|') } })],
+    [/^\[장소 단서 (없음|있음) (\S+)\] (.+)$/, (found) => ({ placeClues: { none: found[1] === '없음', codes: found[2].split('|') } })],
     [/^\[판에 없음 (\S+)\] (.+)$/, (found) => ({ offBoard: found[1].split('|') })],
     [/^\[판에 (\S+)\] (.+)$/, (found) => ({ onBoard: found[1].split('|') })],
   ];
@@ -9373,6 +9584,21 @@ MKH.auto = (function () {
     return effects('scen', referenceCode, 'sceneButton')
       .filter(answered(referenceCode, answers))
       .map((button) => ({ label: button.label, once: button.once, does: button.does }));
+  }
+
+  /* 시나리오 도중의 막간을 마친 뒤 하는 세팅 일들(줄 「막간 뒤 <id>: …」). */
+  function asideSteps(referenceCode, answers = {}, id = '') {
+    return effects('scen', referenceCode, 'afterAside')
+      .filter(answered(referenceCode, answers))
+      .filter((row) => row.id === id)
+      .flatMap((row) => sceneSteps(row.does));
+  }
+
+  /* 안내의 물음에 미리 고를 답(줄 「안내 답 <막간 id|준비> <질문 id>: <답>=[조건] | …」): [{ ask, picks: [{ answer, step }] }] — step 은 조건만 든 빈 일. */
+  function guideAnswers(referenceCode, aside) {
+    return effects('scen', referenceCode, 'guideAnswer')
+      .filter((row) => row.aside === aside)
+      .map(({ ask, picks }) => ({ ask, picks: picks.map(({ answer, when }) => ({ answer, step: sceneStep(when + ' 알림: ' + answer) })) }));
   }
 
   /* 수를 적는 꼴: 숫자, 「인원」, 「인원+1」, 「인원-1」. */
@@ -9602,6 +9828,10 @@ MKH.auto = (function () {
     setupSteps,
     sceneSteps,
     sceneButtons,
+    asideSteps,
+    guideAnswers,
+    markName,
+    around,
     count,
     assets: () => db.assets,
   };

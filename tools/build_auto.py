@@ -3853,6 +3853,23 @@ def hoist_piles(out):
     print('더미 만드는 줄을 앞으로', moved)
 
 
+# 12-23 이스인 관찰자: 손으로 적은 준비 줄을 고쳐 다시 얹으면 새 줄이 뒤에 붙어 차례가 어긋난다(장소를 놓기 전에 그 장소에 카드를 놓음).
+# 손 줄이 서 있던 자리들에 auto_manual.json 에 적힌 차례대로 다시 채운다 — 다른 도구가 만든 줄의 자리는 그대로.
+SETUP_LINE = re.compile(r'^(?:\[[^\]]+\] )*(?:세팅|시작 적|알림|기록[^:]*): ')
+
+
+def settle_order(out):
+    here = os.path.dirname(os.path.abspath(__file__))
+    for reference, wanted in load(os.path.join(here, 'auto_manual.json')).get('scen', {}).items():
+        lines = out['scen'].get(reference, [])
+        # 「[준비n=답] …」 줄은 merge_questions 가 늘 맨 끝에 다시 얹으니 빼고 센다.
+        written = [line for line in wanted if SETUP_LINE.match(line) and not ASKED_KEY.match(line) and line in lines]
+        spots = [index for index, line in enumerate(lines) if line in written]
+        if len(spots) == len(written):
+            for index, line in zip(spots, written):
+                lines[index] = line
+
+
 # 안내 자료에서 저절로 만든 알림 가운데 손으로 적은 세팅 줄이 이미 하는 것(대의를 위하여 · 춤추는 광기)은 걷는다 — auto_manual.json 의 scenDrop { 시나리오: [알림 속 글] }.
 def drop_settled_notes(out):
     here = os.path.dirname(os.path.abspath(__file__))
@@ -4048,6 +4065,7 @@ def main():
     merge_bags(out)
     merge_text_lines(out)
     merge_guide_starts(out)
+    settle_order(out)
     hoist_piles(out)
     seat_after_places(out)
     drop_settled_notes(out)

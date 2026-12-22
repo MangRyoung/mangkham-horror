@@ -845,7 +845,7 @@
       return { nodes: told.concat({ kind: 'did', lines: found.lines }), lines: found.lines, open: 0, marks: {} };
     }
     const run = MKH.store.get('campaigns', pick.run);
-    const marks = (pick.prep || {}).marks;
+    const marks = Object.assign({}, (pick.prep || {}).marks, story().asideMarks(table()));
     const ctx = story().contextOf(table(), { run, data: pick.data, skip: endingKey(pick), playing: true, base, xp: pick.xp, marks });
     return MKH.guiderun.play(pick.data, pick.scene, found.id, ctx, pick.answers);
   }
@@ -911,12 +911,17 @@
       return;
     }
     const after = (item) => story().isAfter(item, table(), data);
+    const middle = story()
+      .asidesOf(data, table(), MKH.store.get('campaigns', table().run))
+      .map((item) => ['midOpen', '이 시나리오 도중 — ' + item.name + ((table().asides || {})[item.id] ? ' (마침)' : ''), { id: item.id }]);
     const ordered = interludes.filter(after).concat(interludes.filter((item) => !after(item)));
     openDialog('sheet', {
       title: '막간 진행',
       code: '',
       note: '진행할 막간을 골라 주세요. 「이 시나리오 뒤」가 지금 탁자의 시나리오 바로 다음 막간이에요.',
-      primary: ordered.map((item) => ['interludeOpen', (after(item) ? '이 시나리오 뒤 — ' : '') + item.name, { id: item.id, primary: after(item) }]),
+      primary: middle.concat(
+        ordered.map((item) => ['interludeOpen', (after(item) ? '이 시나리오 뒤 — ' : '') + item.name, { id: item.id, primary: after(item) }]),
+      ),
       secondary: [['dialogClose', '닫기']],
     });
   }
@@ -941,11 +946,79 @@
       next.interlude = { id, folder, name: item.name, before: item.before, run, answers: {}, done: false };
     });
     sayLine(says().line('막간', '「' + item.name + '」을(를) 판 위에 폈어요 — 다 같이 읽고 골라요.'));
-    /* 휴대폰 폭에서는 판이 한참 아래라 연 사람의 화면을 막간 칸으로. */
+    toInterlude();
+  }
+
+  /* 휴대폰 폭에서는 판이 한참 아래라 연 사람의 화면을 막간 칸으로. */
+  function toInterlude() {
     const board = root().querySelector('.interboard');
     if (board) {
       board.scrollIntoView({ block: 'start' });
     }
+  }
+
+  /* 시나리오 도중의 막간(room/story.js walkAside) — 메뉴에서 손으로 여는 길. 뒷면이 여는 길은 세팅 일 「중간 막간 …」(state 079999_zzasides). */
+  function openMiddle(id) {
+    ui.interludeFold = false;
+    dialogs().close();
+    change((next) => rules().beginAside(next, id));
+    toInterlude();
+  }
+
+  /* 도중의 막간 칸. 자료를 아직 안 받은 화면이면 받고 다시 그린다. */
+  function middleBoard(current) {
+    const asked = current.interlude;
+    const found = story().readyFor(current.ref);
+    if (!found) {
+      story()
+        .placeOf(current.ref)
+        .then(({ folder }) => folder && story().load(folder))
+        .then(show, () => MKH.app.status('막간 자료를 받지 못했어요.'));
+      return dialogs().interludeWaitHtml({ name: '시나리오 막간', folder: 'index' });
+    }
+    const row =
+      found.data &&
+      story()
+        .asidesOf(found.data, current, MKH.store.get('campaigns', current.run))
+        .find((one) => one.id === asked.aside);
+    if (!row) {
+      return dialogs().interludeWaitHtml({ name: '시나리오 막간' });
+    }
+    return dialogs().middleBoardHtml(current, row.name, story().walkAside(current, found.data), found.data, Boolean(ui.interludeFold));
+  }
+
+  /* 「이야기를 마치고 계속하기」: 이어 둔 진행이 있으면 거기 적고(경험치 · 외상 · 카드 · 기록지), 카드 · 외상 · 주머니와 이어지는 자동 처리는 이 탁자에.
+     주머니 줄은 진행에 적지 않는다 — 탁자의 「캠페인이 끝날 때까지」 몫(table.campaignBag)으로 들어가 시나리오를 끝낼 때 같이 적힌다. */
+  async function writeMiddle() {
+    const asked = table().interlude;
+    const { data } = story().readyFor(table().ref) || {};
+    if (!asked || !data) {
+      return;
+    }
+    const run = liveRun();
+    const scene = story().sceneOf(data, table(), MKH.store.get('campaigns', run));
+    const { name } = story()
+      .asidesOf(data, table(), MKH.store.get('campaigns', run))
+      .find((one) => one.id === asked.aside);
+    const walk = story().walkAside(table(), data);
+    const { bag } = story().outcome(table(), walk.lines, settleBlank());
+    const lost = walk.lines.filter((line) => line.kind === 'person' && line.status === 'eliminated').map((line) => line.code);
+    let rows = settleBlank();
+    if (run) {
+      const lines = walk.lines.filter((line) => line.kind !== 'bag');
+      await writeStory({ id: scene, aside: asked.aside, name }, run, Object.assign({}, walk, { lines }));
+      if (!dialogs().finishPick.done) {
+        return;
+      }
+      rows = dialogs().finishPick.seats;
+    } else {
+      story().outcome(table(), walk.lines, rows);
+    }
+    dialogs().close();
+    change((next) => {
+      rules().endAside(next, asked.aside, { name, bag, rows, lost, marks: walk.marks, answers: asked.answers });
+      return says().line('막간', '「' + name + '」을(를) 마치고 게임을 이어 가요.');
+    });
   }
 
   /* 막간을 지금 답까지 걷는다. */
@@ -960,6 +1033,9 @@
     const asked = current.interlude;
     if (!asked) {
       return '';
+    }
+    if (asked.aside) {
+      return middleBoard(current);
     }
     /* 12-23 전에 편 막간(folder 가 없다)은 그만두고 다시 열게 한다. */
     const data = asked.folder && story().ready(asked.folder);

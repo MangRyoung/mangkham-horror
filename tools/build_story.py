@@ -10,7 +10,7 @@
 만드는 것:
   data/story/index.json    { refs: { 참조 카드: 캠페인 폴더 }, interludes: { 폴더: [{ id, name, after(앞 시나리오의 참조 카드), prev(그 장면), before }] } }
   data/story/<폴더>.json   { scenes: { 시나리오 id: { name, refs, setup | resolutions, steps, back? } }, core: { 차례 }, texts: { '칸/항목': [적히는 글] }, titles: { 칸: 이름 }, labels: { 안쪽 표시: 켜는 고르기의 글 }, hiddenSections, partners, keyNames, places, supplies }
-    setup = 막간의 차례 목록, prep = 시나리오의 준비 차례(캠페인 안내 창), resolutions = [{ id, name, text, steps }], back = 「돌아온 …」 판에서 바뀌는 것(같은 꼴).
+    setup = 막간의 차례 목록, prep = 시나리오의 준비 차례(캠페인 안내 창), resolutions = [{ id, name, text, steps }], asides = 시나리오 도중의 막간 [{ id, name, steps }], back = 「돌아온 …」 판에서 바뀌는 것(같은 꼴).
 """
 import glob
 import json
@@ -132,6 +132,29 @@ def resolution_row(resolution, words):
     return row
 
 
+ASIDE = 'Scenario Interlude'
+
+
+def aside_rows(scenario, words):
+    """시나리오 도중에 하는 막간(「시나리오 막간: 실마리를 비추다」) [{ id, name, steps }] — 앱은 「진행」 차례의 고르기로 띄운다. id 는 끝낸 것을 적는 안쪽 표시."""
+    rows = []
+
+    def gather(node):
+        if isinstance(node, list):
+            for item in node:
+                gather(item)
+        if isinstance(node, dict):
+            if node.get('text') == ASIDE and node.get('steps'):
+                mark = next((one['id'] for one in node.get('effects') or [] if one.get('section') == 'hidden'), node['id'])
+                name = korean(node.get('description'), words) or node.get('description')
+                rows.append({'id': mark, 'name': name, 'steps': node['steps']})
+            for value in node.values():
+                gather(value)
+
+    gather(scenario.get('steps') or [])
+    return rows
+
+
 class Folder:
     """캠페인 폴더 하나."""
 
@@ -158,10 +181,11 @@ class Folder:
         rows = [resolution_row(item, words) for item in scenario.get('resolutions') or []] or (base or {}).get('resolutions') or []
         setup = (scenario.get('setup') or (base or {}).get('setup') or []) if kind in ('interlude', 'epilogue') else []
         prep = [] if setup else [item for item in scenario.get('setup') or (base or {}).get('setup') or [] if item not in PREP_SKIPPED]
-        starts = setup + prep + [item for row in rows for item in row['steps']]
+        asides = aside_rows(scenario, words) or (base or {}).get('asides') or []
+        starts = setup + prep + [item for row in rows + asides for item in row['steps']]
         made, shared = reached(starts, steps, {row['id']: row for row in rows}, self.core)
         self.shared.update(shared)
-        return {'type': kind, 'setup': setup, 'prep': prep, 'resolutions': rows, 'steps': made, 'all': steps}
+        return {'type': kind, 'setup': setup, 'prep': prep, 'resolutions': rows, 'asides': asides, 'steps': made, 'all': steps}
 
     def texts(self):
         """조건이 보는 기록지 항목마다 적힐 수 있는 글(한국어 · 번역이 없으면 원문)."""
@@ -233,7 +257,7 @@ def supply_names(node, found):
 
 def kept_scene(scene, name, refs):
     row = {'name': name, 'steps': scene['steps']}
-    row.update({key: value for key, value in (('type', scene['type']), ('refs', refs), ('setup', scene['setup']), ('prep', scene['prep']), ('resolutions', scene['resolutions'])) if value})
+    row.update({key: value for key, value in (('type', scene['type']), ('refs', refs), ('setup', scene['setup']), ('prep', scene['prep']), ('resolutions', scene['resolutions']), ('asides', scene['asides'])) if value})
     return row
 
 
@@ -272,7 +296,7 @@ def build_folder(source, folder, back_folder, refs_of):
             made = back.scene(scenario, dict(main.words, **back.words_at[scenario['id']]), base) if base else None
             if made and (made['setup'] or made['resolutions']):
                 row = out[scenario.get('original_id') or scenario['id']]
-                row['back'] = {key: made[key] for key in ('setup', 'prep', 'resolutions') if made[key]}
+                row['back'] = {key: made[key] for key in ('setup', 'prep', 'resolutions', 'asides') if made[key]}
                 row['back']['steps'] = {key: step for key, step in made['steps'].items() if row['steps'].get(key) != step}
         for key, rows in back.texts().items():
             texts[key] = texts.get(key, []) + [text for text in rows if text not in texts.get(key, [])]

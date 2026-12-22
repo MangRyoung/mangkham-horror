@@ -612,7 +612,7 @@
     [/^판에 들어옴$/, 'enterBoard', () => ({}), ['조우 덱에서 뽑히면 판에 들어오는 장소', '판에 들어옴']],
     [/^범람 최대 (\d)$/, 'floodCap', (found) => ({ max: Number(found[1]) }), ['이 장소의 범람 한도(0 = 범람 안 함)', '범람 최대 1']],
     [
-      /^연결: (위아래|왼쪽|오른쪽|아래|이웃 칸|앞뒤 열|같은 이름|공개된 곳|특성 (.+?)|카드 (\S+))$/,
+      /^연결: (위아래|왼쪽|오른쪽|아래|돌아가는 아래|이웃 칸|앞뒤 열|같은 이름|공개된 곳|특성 (.+?)|카드 (\S+))$/,
       'linkRule',
       (found) => ({
         how: found[2] ? '특성' : found[3] ? '카드' : found[1],
@@ -1189,7 +1189,11 @@
       (found) => ({ op: 'counterBy', name: found[1], by: (found[2] === '올리기' ? 1 : -1) * Number(found[3]) }),
     ],
     [/^세팅: 더미 (\S+) 뽑기 (\d+)$/, 'step', (found) => ({ op: 'pileDraw', name: found[1], count: Number(found[2]) })],
-    [/^세팅: 더미 (\S+)에서 조우 덱에 섞기 (\d+)$/, 'step', (found) => ({ op: 'pileIntoDeck', name: found[1], count: Number(found[2]) })],
+    [
+      /^세팅: 더미 (\S+)에서 조우 덱에 섞기 (인원\+)?(\d+)$/,
+      'step',
+      (found) => ({ op: 'pileIntoDeck', name: found[1], per: Boolean(found[2]), count: Number(found[3]) }),
+    ],
     [/^세팅: 장소 없애기 (\S+)$/, 'step', (found) => ({ op: 'removePlaces', codes: found[1].split('|') })],
     /* 12-14 (테스트 플레이 — 회합 1막 뒷면 「서재의 적을 모두 버린다」): 그 장소에 있는 적(교전 중이어도)을 조우 버린 더미로. */
     [/^세팅: 장소의 적 버리기 (\S+)$/, 'step', (found) => ({ op: 'discardEnemiesAt', codes: found[1].split('|') })],
@@ -1203,13 +1207,13 @@
     [
       /^세팅: 주요사건 파멸 \+인원$/,
       'step',
-      () => ({ op: 'agendaDoom', perInvestigator: true }),
+      () => ({ op: 'agendaDoom', by: 1, perInvestigator: true }),
       ['주요사건 파멸 +인원', '세팅: 주요사건 파멸 +인원'],
     ],
     [
-      /^세팅: 주요사건 파멸 ([+-]\d+)(?: (\d)인이상)?$/,
+      /^세팅: 주요사건 파멸 ([+-]\d+)(인원)?(?: (\d)인이상)?$/,
       'step',
-      (found) => ({ op: 'agendaDoom', by: Number(found[1]), least: Number(found[2]) || 0 }),
+      (found) => ({ op: 'agendaDoom', by: Number(found[1]), perInvestigator: Boolean(found[2]), least: Number(found[3]) || 0 }),
       ['주요사건 파멸(조사자가 그 수보다 적으면 하지 않음)', '세팅: 주요사건 파멸 +1 3인이상'],
     ],
     [/^세팅: 더미 (\S+)에서 꺼내기 (\S+)$/, 'step', (found) => ({ op: 'pileTake', name: found[1], codes: found[2].split('|') })],
@@ -1493,9 +1497,9 @@
       ['시나리오 단추를 대신 누르기', '세팅: 시나리오 단추 므나르로'],
     ],
     [
-      /^세팅: 장 (?:되돌리기|바로 가기) (\S+)(?: 파멸 (\d+))?$/,
+      /^세팅: 장 (?:되돌리기|바로 가기) (\S+)(?: 파멸 (\d+)(인원)?)?$/,
       'step',
-      (found) => ({ op: 'threadBack', code: found[1], doom: Number(found[2]) || 0 }),
+      (found) => ({ op: 'threadBack', code: found[1], doom: Number(found[2]) || 0, perInvestigator: Boolean(found[3]) }),
       ['넘긴 장을 다시 앞면으로(파멸 n) · 그 장으로 바로 가기', '세팅: 장 되돌리기 09637 파멸 10'],
     ],
     [

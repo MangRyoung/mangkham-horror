@@ -727,7 +727,7 @@
 
   /* 줄 하나가 카드 구문으로 읽히는지: { ok, note(무엇으로 읽혔는지 · 왜 안 되는지) }. forScenario = 시나리오 참조 카드(시나리오 구문도 읽는다). */
   /* 12-23 넘기면 · 공개하면 · 진행 단추 줄의 뒷부분(세팅 일)은 읽히는지 보지 않아 틀린 일도 통과했다 — 여기서 같이 본다. */
-  const DOES_KINDS = ['onFlip', 'onBegin', 'onReveal', 'sceneButton'];
+  const DOES_KINDS = ['onFlip', 'onBegin', 'onReveal', 'sceneButton', 'afterAside'];
 
   function unknownSteps(parsed) {
     const texts = parsed.kind === 'flipBranch' ? parsed.options.map((option) => option.does) : DOES_KINDS.includes(parsed.kind) ? [parsed.does] : [];

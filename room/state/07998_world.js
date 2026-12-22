@@ -844,9 +844,11 @@
         autoLog(table, '「' + nameOf(item.code) + '」에 단서 ' + count + '개를 놓았어요.');
       }
     },
-    clearDoom: (table) => {
+    clearDoom: (table, seat, item, { keep = [] }) => {
+      const kept = boardCards(table, keep).map((card) => [card, card.doom]);
       threadDecks(table).forEach((name) => (table[name].doom = 0));
       clearBoardDoom(table);
+      kept.forEach(([card, doom]) => (card.doom = doom));
       autoLog(table, '판의 파멸을 모두 치웠어요.');
     },
     selfTurn: (table, seat, item, effect) => {

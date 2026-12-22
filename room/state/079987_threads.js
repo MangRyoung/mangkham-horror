@@ -324,14 +324,15 @@
 
   function effectCardTokens(table, seat, item, effect) {
     const [card] = boardCards(table, effect.codes);
-    if (!card && tokensOnAside(table, effect.codes[0], effect.kind, effect.by)) {
+    const by = effect.by * (effect.per ? Math.max(1, table.order.length) : 1) + (effect.more || 0);
+    if (!card && tokensOnAside(table, effect.codes[0], effect.kind, by)) {
       return;
     }
     if (!card) {
       log(table, '알림 — 「' + nameOf(effect.codes[0]) + '」이(가) 판에 없어요. 카드 글대로 해 주세요.');
       return;
     }
-    card[effect.kind] = Math.max(0, (card[effect.kind] || 0) + effect.by);
+    card[effect.kind] = Math.max(0, (card[effect.kind] || 0) + by);
     autoLog(table, '「' + nameOf(card.code) + '」 — ' + SELF_TOKEN_WORDS[effect.kind] + ' ' + card[effect.kind] + '개.');
   }
 

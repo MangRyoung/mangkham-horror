@@ -169,10 +169,10 @@
     }
     ['done', 'fork', 'forkMates'].forEach((key) => delete deck[key]);
     deck.at = deck.codes.indexOf(step.code);
-    deck.doom = step.doom;
+    deck.doom = step.doom * (step.perInvestigator ? table.order.length : 1);
     table.flipped = (table.flipped || []).filter((code) => code !== step.code);
     table.branchDone = (table.branchDone || []).filter((done) => !done.startsWith(step.code + ':'));
-    log(table, '「' + nameOf(step.code) + '」(으)로 갔어요' + (step.doom ? ' — 파멸 ' + step.doom : '') + '.');
+    log(table, '「' + nameOf(step.code) + '」(으)로 갔어요' + (deck.doom ? ' — 파멸 ' + deck.doom : '') + '.');
   }
 
   /* 일 「다음 장 <번호>|…」: 갈린 다음 장을 정한다(여럿 적으면 지금 고를 수 있는 것 — 본편 · 돌아온 판의 번호). */

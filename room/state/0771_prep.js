@@ -81,7 +81,7 @@
 
   function stepLeadAsset(table, step) {
     const lead = table.seats[table.order[0]];
-    if (lead && (takeAside(table, step.code) || takeFromPiles(table, step.code))) {
+    if (lead && (takeAside(table, step.code) || takeFromPiles(table, step.code) || pullFace(table, step.code))) {
       putInPlay(table, lead, playItem(table, step.code));
       log(table, lead.name + ': 「' + nameOf(step.code) + '」을(를) 조종해요.');
     }

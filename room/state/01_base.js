@@ -332,7 +332,7 @@ MKH.tablestate = (function () {
 
   /* 12-23 캠페인 안내 창의 「진행에 적기」: 준비에서 생긴 일(진행 기록의 정산 줄 { 자리: { cards, drop, physical, mental } })을 이 탁자의 조사자에게도 —
      얻은 카드는 덱에 섞고, 덱에서 빼는 카드는 어디에 있든 거두고, 외상은 피해 · 공포로. 시트에는 세션 노트의 「정산 넣기」가 넣는다. */
-  function takePrep(table, rows) {
+  function takePrep(table, rows, where = '준비') {
     seatList(table)
       .filter((seat) => rows[seat.id])
       .forEach((seat) => {
@@ -354,7 +354,7 @@ MKH.tablestate = (function () {
           mental ? '공포 ' + mental : '',
         ].filter(Boolean);
         if (words.length) {
-          log(table, seat.name + ': 준비에서 — ' + words.join(' · ') + '.');
+          log(table, seat.name + ': ' + where + '에서 — ' + words.join(' · ') + '.');
         }
       });
   }

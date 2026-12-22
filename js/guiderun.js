@@ -33,6 +33,7 @@ MKH.guiderun = (function () {
       resolutions: (back && back.resolutions) || base.resolutions || [],
       setup: (back && back.setup) || base.setup || [],
       prep: (back && back.prep) || base.prep || [],
+      asides: (back && back.asides) || base.asides || [],
       step: (id) => (pools.find((pool) => pool[id]) || {})[id],
       push: (node) => walk.nodes.push(node),
       wait: (missing) => {
@@ -519,15 +520,18 @@ MKH.guiderun = (function () {
     }
   }
 
-  /* start = 결말 id(R1 …) · PREP = 시나리오의 준비 차례 · 없으면 막간의 차례. 쓰러진 조사자가 있으면 결말에 앞서 하는 차례(PRELUDE)가 먼저다. */
+  /* start = 결말 id(R1 …) · PREP = 시나리오의 준비 차례 · ASIDE + id = 시나리오 도중의 막간 · 없으면 막간의 차례. 쓰러진 조사자가 있으면 결말에 앞서 하는 차례(PRELUDE)가 먼저다. */
   const PRELUDE = 'investigator_defeat';
   const PREP = 'prep';
+  const ASIDE = 'aside:';
 
   function play(data, scene, start, ctx, answers) {
     const walk = begin(data, scene, ctx, answers || {});
     if (start === PREP) {
       /* 저녁 장면(헴록 베일)은 막간 꼴이라 준비 차례가 따로 없다. */
       walk.steps(walk.prep.length ? walk.prep : walk.setup, {});
+    } else if (start && start.startsWith(ASIDE)) {
+      walk.steps((walk.asides.find((one) => ASIDE + one.id === start) || {}).steps, {});
     } else if (start) {
       if (walk.ctx.seats.some((seat) => seat.status === 'defeated')) {
         resolve(walk, PRELUDE);
@@ -567,5 +571,5 @@ MKH.guiderun = (function () {
     return !cond || hiddenUnknown(walk, cond) ? '' : valueOf(cond, (judge(walk, cond)[0] || {}).option);
   }
 
-  return { play, probe, PRELUDE, PREP, inputs: Object.keys(INPUTS) };
+  return { play, probe, PRELUDE, PREP, ASIDE, inputs: Object.keys(INPUTS) };
 })();

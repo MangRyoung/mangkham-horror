@@ -275,7 +275,8 @@
     const saved = { target: table.target, margin: table.lastMargin };
     eventListeners(table, event).forEach(([scope, item, seat]) => {
       const when = scope + event.what + ' 뒤';
-      const key = [when, seat ? seat.id : '', item.code, item.uid || item.key || item.place || item.host || ''].join('/');
+      /* nth: 한 번에 여러 칸을 도는 적은 칸마다 따로(아틀락나차). */
+      const key = [when, seat ? seat.id : '', item.code, item.uid || item.key || item.place || item.host || '', event.nth || ''].join('/');
       if (done.has(key) || !MKH.auto.forced(item.code, when).length) {
         return;
       }

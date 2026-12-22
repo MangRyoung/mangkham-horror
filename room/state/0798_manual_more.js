@@ -127,6 +127,12 @@
     if (codes.includes('대표')) {
       return lead ? placeOf(table, lead.at) : null;
     }
+    /* 12-23 한겨울 무도회 「가장 오른쪽 [2층]」 · 「로비 바로 위」: 준비 때의 칸 「칸:줄,칸」. */
+    const cell = codes.find((code) => code.startsWith('칸:'));
+    if (cell) {
+      const [row, col] = cellOf(table, ...cell.slice(2).split(',').map(Number));
+      return table.places.find((one) => one.row === row && one.col === col) || null;
+    }
     /* 12-20 16:24 요스의 심연 「이 깊이 단계에서 조사자들이 시작한 장소」(0799 stepPursuitStart). */
     if (codes.includes('출발')) {
       return placeOf(table, table.pursuitStart) || null;

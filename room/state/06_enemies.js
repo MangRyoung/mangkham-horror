@@ -203,12 +203,17 @@
       return;
     }
     const old = new Set(((before && before.enemies) || []).map((enemy) => enemy.uid));
-    const fresh = after.enemies.filter((enemy) => !old.has(enemy.uid));
+    const arrived = after.enemies.filter((enemy) => !old.has(enemy.uid));
+    /* plain: 「폭로는 무시하고」 나온 적(밝혀진 납치범) — 들어올 때의 일을 하지 않는다. */
+    const fresh = arrived.filter((enemy) => !enemy.plain);
     const drawer = after.seats[after.active] || after.seats[after.order[0]];
     fresh.forEach((enemy) => {
       bringHurt(after, enemy);
       addSwarm(after, enemy);
-      conceal(after, enemy, after.seats[enemy.engaged] || drawer);
+      /* 12-23 춤추는 광기: 그림자 속에서 시작하는 적은 놓을 때 이미 숨었다 — 또 숨기면 은폐 카드가 두 벌 놓인다. */
+      if (!enemy.shadow) {
+        conceal(after, enemy, after.seats[enemy.engaged] || drawer);
+      }
       spawnKeys(after, enemy);
       runForced(after, after.seats[enemy.engaged] || drawer, { code: enemy.code, uid: enemy.uid }, '출현 뒤');
     });
@@ -864,7 +869,9 @@
   function toggleReveal(table, place) {
     place.revealed = !place.revealed;
     if (place.revealed) {
-      place.clues = mirageClues(table, place, clueCount(table, MKH.data.card(place.code) || {}));
+      /* moreClues: 공개되기 전에 「단서를 추가로」 놓아 둔 몫(감금 장소). */
+      place.clues = mirageClues(table, place, clueCount(table, MKH.data.card(place.code) || {})) + (place.moreClues || 0);
+      delete place.moreClues;
       log(table, '장소 「' + placeWord(place) + '」을(를) 공개했어요. 단서 ' + place.clues + '.');
       revealEffects(table, place);
     }
@@ -925,12 +932,17 @@
 
   /* 12-10 08:39 망령 「이런건 좀 줄마다 나눠야 가시성이 좋지」: 카드 하나가 한 세팅 일들은 한 줄에 몰지 않고 일마다 한 줄로 적는다.
      알림 줄은 따로 남으므로 빼고, 인원 때문에 0이 된 일(「3인이상」)도 뺀다. */
+  /* 12-23: 일이 제 줄을 이미 적었으면(「…을 맞바꿨어요」) 구문 그대로의 줄을 또 적지 않는다 — 그런 일뿐이면 한 줄로 갈음한다. */
   function autoSteps(table, title, steps) {
-    steps
-      .filter((step) => step.op !== 'notice' && !(step.op === 'startEnemies' && MKH.auto.count(step.count, table.order.length) < 1))
+    const done = steps.filter((step) => step.op !== 'notice' && !(step.op === 'startEnemies' && MKH.auto.count(step.count, table.order.length) < 1));
+    const lines = done
+      .filter((step) => !toldSteps.has(step))
       .reduce(joinPlacings, [])
-      .filter(Boolean)
-      .forEach((words) => autoLog(table, title + ' — ' + words));
+      .filter(Boolean);
+    lines.forEach((words) => autoLog(table, title + ' — ' + words));
+    if (done.length && !lines.length) {
+      autoLog(table, title + ' — 글대로 처리했어요.');
+    }
   }
 
   const PLACING = '장소 놓기 ';
@@ -1150,6 +1162,7 @@
      12-13 망령 「남은 일 해」(엑셀시어 84004 뒷면): 「[플레이 중 <카드>] 」 — 조사자 누군가의 플레이 영역에 그 카드가 있을 때만. */
   const STEP_GUARD_CHECKS = {
     actAt: (table, step) => step.actAt.includes(table.act.at + 1),
+    allInPlay: (table, step) => step.allInPlay.every((code) => seatList(table).some((seat) => seat.play.some((item) => item.code === code))),
     inPlay: (table, step) => seatList(table).some((seat) => seat.play.some((item) => step.inPlay.includes(item.code))),
     firstFlip: (table, step, code) => firstToStage(table, code),
     paidFlip: (table, step) => (step.paidFlip === 'yes') === Boolean(table.actPaid),

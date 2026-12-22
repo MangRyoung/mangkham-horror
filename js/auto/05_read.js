@@ -293,6 +293,16 @@
     왼쪽: (place, other) => place.row === other.row && other.col === place.col - 1,
     오른쪽: (place, other) => place.row === other.row && other.col === place.col + 1,
     아래: (place, other) => place.col === other.col && other.row === place.row + 1,
+    /* 양육장의 중심실: 카드의 아래쪽 변이 닿는 장소와만 이어진다. place.turn = 시계 방향으로 돌린 횟수(0 아래 · 1 왼쪽 · 2 위 · 3 오른쪽). */
+    '돌아가는 아래': (place, other) => {
+      const [row, col] = [
+        [1, 0],
+        [0, -1],
+        [-1, 0],
+        [0, 1],
+      ][place.turn || 0];
+      return other.row === place.row + row && other.col === place.col + col;
+    },
     '이웃 칸': (place, other) => Math.abs(place.row - other.row) + Math.abs(place.col - other.col) === 1,
     카드: (place, other, rule) => rule.codes.includes(other.code),
     /* 꿈 관문(루크 로빈슨): 공개된 장소 모두와 이어진다. */
@@ -319,7 +329,12 @@
 
   /* 원으로 놓인 장소들(구문 「연결: 시계 방향」이 있는 것)을 화면의 시계 방향 차례로. */
   function ring(places) {
-    const round = places.filter((place) => effects('cards', place.code, 'ringLink').length);
+    return around(places.filter((place) => effects('cards', place.code, 'ringLink').length));
+  }
+
+  /* 가운데에서 본 각도 차례(화면의 시계 방향). */
+  function around(places) {
+    const round = places.slice();
     const middle = (key) => round.reduce((sum, place) => sum + place[key], 0) / (round.length || 1);
     const [row, col] = [middle('row'), middle('col')];
     const angle = (place) => Math.atan2(place.row - row, place.col - col);
@@ -593,6 +608,11 @@
   /* 「파멸로 넘기는 대신 …」 · 「파멸 놓는 대신 …」 줄의 일 목록 — 없으면 null. */
   function insteadAdvance(code) {
     return (effects('cards', code, 'insteadAdvance')[0] || {}).effects || null;
+  }
+
+  /* 「표시 이름: 표적」 — 이 시나리오에서 장소의 표시 토큰을 부르는 이름(없으면 빈 글). */
+  function markName(referenceCode) {
+    return (effects('scen', referenceCode, 'markName')[0] || { name: '' }).name;
   }
 
   /* 「침습: 3 균열」 — { limit, name }, 없으면 undefined. */
@@ -943,6 +963,8 @@
     /* 12-22 한탕과 허탕(혼자면 역할 자산 둘) · 광기의 미궁. */
     [/^\[(\d)인이하\] (.+)$/, (found) => ({ maxPlayers: Number(found[1]) })],
     [/^\[(\d)인이상\] (.+)$/, (found) => ({ minPlayers: Number(found[1]) })],
+    /* 12-23 엑셀시어 호텔의 진상 — 고른 실마리 둘이 다 있을 때(「A&B」). 같은 조건을 두 번 겹쳐 적으면 뒤의 것만 남는다. */
+    [/^\[플레이 중 ([^\s|]+&\S+)\] (.+)$/, (found) => ({ allInPlay: found[1].split('&') })],
     [/^\[플레이 중 (\S+)\] (.+)$/, (found) => ({ inPlay: found[1].split('|') })],
     /* 12-20 피의 제단 주요목적 3 「네크로노미콘(올라우스 웜미우스 번역본)이 플레이 중이면 R2, 아니면 R3」. */
     [/^\[플레이 중 아님 (\S+)\] (.+)$/, (found) => ({ notInPlay: found[1].split('|') })],
@@ -972,6 +994,13 @@
     /* 12-23 헴록 베일의 운명 v.III · IV 「버티가 목숨을 잃었다로 기록되어 있으면」 — 기록지에 그 글이 있나. */
     [/^\[적힘 ([^\]]+)\] (.+)$/, (found) => ({ told: found[1] })],
     [/^\[적히지 않음 ([^\]]+)\] (.+)$/, (found) => ({ untold: found[1] })],
+    /* 12-23 시나리오 도중의 막간에서 켠 표시 · 고른 답(room/state 079999_zzasides). */
+    [/^\[막간에서 (\S+)\] (.+)$/, (found) => ({ asideSaid: found[1].split('|') })],
+    /* 펴기 전에 고른 답 · 그 카드가 그 더미에 있나 · 그 적의 자원 칸이 비었나(안내의 물음에 미리 답하기 — 「안내 답」 줄). */
+    [/^\[답 (\S+?)=([^\]]+)\] (.+)$/, (found) => ({ said: { key: found[1], value: found[2] } })],
+    [/^\[더미 (\S+) (\S+)\] (.+)$/, (found) => ({ pileHas: { name: found[1], codes: found[2].split('|') } })],
+    [/^\[적 자원 (없음|있음) (\S+)\] (.+)$/, (found) => ({ foeEmpty: { none: found[1] === '없음', codes: found[2].split('|') } })],
+    [/^\[장소 단서 (없음|있음) (\S+)\] (.+)$/, (found) => ({ placeClues: { none: found[1] === '없음', codes: found[2].split('|') } })],
     [/^\[판에 없음 (\S+)\] (.+)$/, (found) => ({ offBoard: found[1].split('|') })],
     [/^\[판에 (\S+)\] (.+)$/, (found) => ({ onBoard: found[1].split('|') })],
   ];
@@ -995,6 +1024,21 @@
     return effects('scen', referenceCode, 'sceneButton')
       .filter(answered(referenceCode, answers))
       .map((button) => ({ label: button.label, once: button.once, does: button.does }));
+  }
+
+  /* 시나리오 도중의 막간을 마친 뒤 하는 세팅 일들(줄 「막간 뒤 <id>: …」). */
+  function asideSteps(referenceCode, answers = {}, id = '') {
+    return effects('scen', referenceCode, 'afterAside')
+      .filter(answered(referenceCode, answers))
+      .filter((row) => row.id === id)
+      .flatMap((row) => sceneSteps(row.does));
+  }
+
+  /* 안내의 물음에 미리 고를 답(줄 「안내 답 <막간 id|준비> <질문 id>: <답>=[조건] | …」): [{ ask, picks: [{ answer, step }] }] — step 은 조건만 든 빈 일. */
+  function guideAnswers(referenceCode, aside) {
+    return effects('scen', referenceCode, 'guideAnswer')
+      .filter((row) => row.aside === aside)
+      .map(({ ask, picks }) => ({ ask, picks: picks.map(({ answer, when }) => ({ answer, step: sceneStep(when + ' 알림: ' + answer) })) }));
   }
 
   /* 수를 적는 꼴: 숫자, 「인원」, 「인원+1」, 「인원-1」. */
@@ -1224,6 +1268,10 @@
     setupSteps,
     sceneSteps,
     sceneButtons,
+    asideSteps,
+    guideAnswers,
+    markName,
+    around,
     count,
     assets: () => db.assets,
   };
