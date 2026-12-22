@@ -644,12 +644,12 @@
 
   /* 12-19: 세력 주요사건 덱이 여럿이면(table.tracks) 그 덱의 파멸만 센다(판의 다른 카드 파멸은 어느 덱에도 세지 않는다 — 075_factions). */
   function totalDoom(table, deckName = 'agenda') {
-    if (table.tracks) {
+    if (table.tracks && !table.sharedDoom) {
       return table[deckName] ? table[deckName].doom : 0;
     }
     const onBoard = table.places.concat(table.enemies).reduce((sum, item) => sum + (item.doom || 0), 0);
     const others = onBoard + zoneDoom(table);
-    return Math.max(0, table.agenda.doom + (agendaRule(table, '다른 파멸 빼기') ? -others : others));
+    return Math.max(0, ((table[deckName] || {}).doom || 0) + (agendaRule(table, '다른 파멸 빼기') ? -others : others));
   }
 
   /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 조사자 영역(플레이 · 위협)의 카드 위 파멸 — 비전 입문자 · 흉측한 융합체가 무기에 놓는 파멸 …
@@ -712,6 +712,9 @@
      세력 주요사건 덱(외부 신들의 전쟁 — table.tracks)은 전처럼 닿는 순간 넘긴다. */
   function tellDoomFull(table, deckName = 'agenda', check = false) {
     const agenda = table[deckName];
+    if (agenda.fork) {
+      return;
+    }
     const lastTrack = trackOf(table, deckName) && agenda.at === agenda.codes.length - 1;
     const full = doomFull(table, deckName);
     if (!full) {
@@ -721,10 +724,10 @@
     if (check && autoOn(table) && insteadOfAdvance(table, deckName)) {
       return;
     }
-    if ((check || table.tracks) && autoOn(table) && (agenda.at < agenda.codes.length - 1 || lastTrack)) {
+    if ((check || (table.tracks && !table.sharedDoom)) && autoOn(table) && (agenda.at < agenda.codes.length - 1 || lastTrack)) {
       const code = agenda.codes[agenda.at];
       const cleared = totalDoom(table, deckName);
-      const board = !table.tracks;
+      const board = !table.tracks || table.sharedDoom;
       if (board) {
         clearBoardDoom(table);
       }

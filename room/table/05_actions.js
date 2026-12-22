@@ -428,12 +428,19 @@
       offerGive(flipped);
       offerFlip();
     },
+    forkOpen: (data) => openFork(data.id),
+    forkPick: (data) => {
+      const [deckName, code] = data.id.split('|');
+      change((next) => rules().chooseFork(next, deckName, code));
+      dialogs().close();
+    },
     actSwap: (data) => change((next) => rules().swapAct(next, data.id)),
     flipBranchOpen: () => openFlipBranch(),
     flipBranch: (data) => {
       const [question, option] = String(data.by).split(':').map(Number);
       change((next) => rules().flipBranchRun(next, data.id, question, option));
       dialogs().close();
+      offerGive('');
     },
     flipOpen: (data) => {
       if (data.id && !table().flipChoice) {

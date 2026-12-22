@@ -457,7 +457,7 @@
     }
     const before = deck.codes[deck.at];
     deck.codes[deck.at] = code;
-    delete deck.done;
+    ['done', 'fork', 'forkMates'].forEach((key) => delete deck[key]);
     table.aside.push(before);
     return '지금 ' + threadWord(deckName) + '(「' + nameOf(before) + '」은(는) 따로 둠)';
   }
@@ -465,7 +465,7 @@
   /* 주요사건 · 주요목적을 그 장으로 바로(「agenda 2a 로 곧바로 넘긴다(1b 는 처리하지 않는다)」 · 잘못 넘긴 것 고치기) — 뒷면 일은 하지 않는다. */
   function jumpThread(table, deckName, at) {
     const deck = table[deckName];
-    delete deck.done;
+    ['done', 'fork', 'forkMates'].forEach((key) => delete deck[key]);
     deck.at = Math.max(0, Math.min(deck.codes.length - 1, at));
     deck.clues = 0;
     deck.res = 0;
@@ -490,6 +490,10 @@
   /* 잘못 넘긴 장을 되돌린다(앞 장으로). 파멸 · 낸 단서는 0 에서 다시 — 손으로 맞춘다. */
   function retreat(table, deckName) {
     const deck = table[deckName];
+    if (unFork(deck)) {
+      log(table, '「' + nameOf(deck.codes[deck.at]) + '」을(를) 다시 앞면으로 돌렸어요.');
+      return;
+    }
     if (deck.done) {
       delete deck.done;
       log(table, threadWord(deckName) + ' 마지막 장 「' + nameOf(deck.codes[deck.at]) + '」을(를) 다시 앞면으로 돌렸어요.');
@@ -590,6 +594,11 @@
       return;
     }
     const deck = table[deckName];
+    if (deck.fork) {
+      log(table, '알림 — ' + threadWord(deckName) + '의 다음 장이 갈려요. 「다음 장 고르기」로 먼저 골라 주세요.');
+      return;
+    }
+    notePaid(table, deckName);
     if (deck.at >= deck.codes.length - 1 && !deck.done) {
       const code = deck.codes[deck.at];
       deck.done = true;
@@ -617,19 +626,26 @@
       shedThreadAttached(table, deckName);
       deck.at += 1;
       /* 12-17 08:43: 「넘길 때 파멸 이어 가기」 주요사건(잊혀진 섬 · 09502 …)은 파멸을 다음 장으로 옮긴다. */
-      if (deckName === 'agenda' && deck.doom && MKH.auto.doomCarry(deck.codes[deck.at - 1])) {
+      if (isAgendaDeck(deckName) && deck.doom && MKH.auto.doomCarry(deck.codes[deck.at - 1])) {
         log(table, '「' + nameOf(deck.codes[deck.at - 1]) + '」의 파멸 ' + deck.doom + '개를 다음 주요사건으로 옮겼어요.');
-      } else if (deckName === 'agenda') {
+      } else if (isAgendaDeck(deckName)) {
         deck.doom = 0;
       }
       deck.clues = 0;
       deck.res = 0;
       delete deck.limitBy;
-      log(table, threadWord(deckName) + '이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요.');
-      markFlipShow(table, deck.codes[deck.at - 1], deckName);
-      enterBack(table, deck.codes[deck.at - 1]);
-      flipEffects(table, deck.codes[deck.at - 1]);
-      askFlip(table, deck.codes[deck.at - 1]);
+      const flipped = deck.codes[deck.at - 1];
+      const forked = openFork(deck);
+      log(
+        table,
+        forked
+          ? '「' + nameOf(flipped) + '」을(를) 넘겼어요 — 다음 장이 갈려요. 뒷면 글을 보고 골라 주세요.'
+          : threadWord(deckName) + '이 「' + nameOf(deck.codes[deck.at]) + '」(으)로 넘어갔어요.',
+      );
+      markFlipShow(table, flipped, deckName);
+      enterBack(table, flipped);
+      flipEffects(table, flipped);
+      askFlip(table, flipped);
     }
   }
 

@@ -107,7 +107,7 @@
     if (insteadOfDoom(table, effect.by, true)) {
       return;
     }
-    table.agenda.doom = Math.max(0, table.agenda.doom + effect.by);
+    doomToAgenda(table, effect.by);
     log(table, '주요사건에 파멸 ' + effect.by + '.');
     tellDoomFull(table, 'agenda', Boolean(effect.advance));
   }
@@ -1312,7 +1312,7 @@
     const places = table.places.filter((place) => effect.at.some((code) => standsFor(table, place, code))).map((place) => place.uid);
     const count = table.enemies.filter((enemy) => places.includes(enemy.at) && hasTraitCode(enemy.code, effect.trait)).length;
     if (count && !insteadOfDoom(table, count, true)) {
-      table.agenda.doom += count;
+      doomToAgenda(table, count);
       autoLog(
         table,
         '「' + nameOf(item.code) + '」: 파멸 ' + count + '(그 장소의 ' + (MKH.data.traitName(effect.trait) || effect.trait) + ' 적마다).',

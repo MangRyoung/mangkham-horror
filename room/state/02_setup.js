@@ -549,6 +549,7 @@
   /* 주요사건 · 주요목적 빼기: 적힌 카드를 그 줄에서 게임 밖으로 뺀다(날짜에 따라 안 쓰는 판본 등). */
   function stepDropThread(table, step) {
     step.codes.forEach((code) => takeFromThread(table, step.thread, code));
+    trimForks(table);
   }
 
   /* 판 치우기: 판의 장소를 모두 따로 둔 카드로 보내고, 판에 있던 적은 조우 버린 더미로 보낸다(지역을 옮겨 가는 시나리오). 조사자는 판 밖으로. */

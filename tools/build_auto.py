@@ -3932,7 +3932,9 @@ def merge_questions(out):
     for reference, asked in (load(path) if os.path.exists(path) else {}).items():
         lines = out['scen'].setdefault(reference, [])
         lines[:] = [line for line in lines if not ASKED_KEY.match(line)]
-        if not any(line.startswith('질문 ') and not line.startswith('질문 선택') for line in lines):
+        # 12-22 22:12 갈리는 주요목적: 손으로 적은 질문이 있어도, 손으로 적은 「[준비n=답] …」 줄이 있으면 저절로 만든 질문도 함께 쓴다는 뜻이다.
+        wanted = any(line.startswith('[준비') for line in manual_scen.get(reference, []))
+        if wanted or not any(line.startswith('질문 ') and not line.startswith('질문 선택') for line in lines):
             lines += asked
             # 12-21 시작 장소 빈 곳(춤추는 광기): 저절로 만든 질문의 답에 손으로 건 줄(auto_manual 의 「[준비n=답] …」)은 질문 뒤에 다시 얹는다(위에서 같이 걷혔다).
             lines += [line for line in manual_scen.get(reference, []) if line.startswith('[준비') and line not in lines]

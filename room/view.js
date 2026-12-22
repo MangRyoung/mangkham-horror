@@ -141,6 +141,7 @@ MKH.tableview = (function () {
     const waiting = table.flipChoice && table[deckName].codes.includes(table.flipChoice);
     const branch = table.flipBranch && table[deckName].codes.includes(table.flipBranch.code);
     return (
+      forkButtonHtml(table, deckName) +
       (waiting
         ? `<button class="flipask" data-do="flipOpen" title="「${escape(cardOf(table.flipChoice).name)}」 뒷면의 선택지">뒷면 고르기</button>`
         : '') +
@@ -150,10 +151,26 @@ MKH.tableview = (function () {
     );
   }
 
+  /* 12-22 22:12 망령 「2a 사본 중 하나로 진행되는 데」: 다음 장이 갈리면(deck.fork) 고를 때까지 칸 · 판 위 띠에 단추. */
+  function forkButtonHtml(table, deckName) {
+    return table[deckName].fork ? `<button class="flipask" data-do="forkOpen" data-id="${escape(deckName)}">다음 장 고르기</button>` : '';
+  }
+
+  function forkAskHtml(table) {
+    const waiting = ['act', 'agenda', ...(table.tracks || []).map((track) => track.deck)].filter((name, at, all) => all.indexOf(name) === at);
+    return waiting
+      .filter((name) => table[name] && table[name].fork)
+      .map(
+        (name) =>
+          `<p class="startask"><b>${rules().threadWord(name)}의 다음 장이 갈려요.</b> <button data-do="forkOpen" data-id="${escape(name)}">뒷면 글을 보고 고르기</button></p>`,
+      )
+      .join('');
+  }
+
   /* 주요사건 · 주요목적 한 칸: 눕힌 카드 그림(누르면 크게) + 이름 · 단계 · 수치. */
   function threadHtml(table, deckName, label) {
     const deck = table[deckName];
-    const code = deck.codes[deck.at];
+    const code = deck.codes[deck.at - (deck.fork ? 1 : 0)];
     if (!code) {
       return `<div class="tpanel ${deckName} none"><small>${label}</small><span class="hint">이 시나리오에는 없어요.</span></div>`;
     }
@@ -171,7 +188,9 @@ MKH.tableview = (function () {
     const res = counter('threadRes', deck.res || 0, '자원', 0, deckName, 'resource');
     const last = deck.at >= deck.codes.length - 1;
     /* 마지막 장은 「다음 장」 대신 「마지막 장 뒤집기」, 뒤집은 뒤엔 칸에 뒷면 그림과 「시나리오 끝내기」(12-17 00:19). */
-    const nextButton = !last
+    const nextButton = deck.fork
+      ? ''
+      : !last
       ? `<button class="ghost mini" data-do="advance" data-id="${deckName}">다음 장</button>`
       : deck.done
         ? `<button class="mini" data-do="finishOpen">시나리오 끝내기</button>`
@@ -180,7 +199,7 @@ MKH.tableview = (function () {
       ? `<button class="tcard sideways" data-do="zoomBack" data-id="${escape(code)}" data-wide="1">${MKH.locmap.sprite(code, { back: true })}</button>`
       : sidewaysHtml(code, 'threadOpen', deckName);
     return (
-      `<div class="tpanel ${agenda ? 'agenda' : deckName}${agenda && rules().doomFull(table, deckName) ? ' doomfull' : ''}" data-drop="thread" data-id="${escape(deckName)}">${face}<div class="tinfo"><small>${label} ${deck.at + 1} / ${deck.codes.length}${deck.done ? ' · 뒤집음' : ''}</small>` +
+      `<div class="tpanel ${agenda ? 'agenda' : deckName}${agenda && rules().doomFull(table, deckName) ? ' doomfull' : ''}" data-drop="thread" data-id="${escape(deckName)}">${face}<div class="tinfo"><small>${label} ${deck.at + (deck.fork ? 0 : 1)} / ${rules().threadLength(deck)}${deck.done ? ' · 뒤집음' : ''}</small>` +
       `<b class="tname">${escape(card.name)}</b><div class="tmeter"${agenda ? ` data-fx="doom:${rules().totalDoom(table, deckName)}"` : ''}>${meter}${res}</div>` +
       /* 09:51 망령 「다음 장으로 옆에 뒷면 공개도 있어야 하고 … 잘못 넘기면 이전 장으로 돌아갈 방법이 없고」 */
       `<div class="bar"><button class="ghost mini" data-do="threadOpen" data-id="${deckName}">크게 보기</button>` +
@@ -208,7 +227,7 @@ MKH.tableview = (function () {
   /* 12-19 망령 「계속 해」(외부 신들의 전쟁): 세력마다 따로 선 주요사건 덱은 저마다 파멸 · 결계를 센다(결계는 놓일 파멸을 하나씩 막는다). */
   function agendaMeterHtml(table, deckName) {
     const doom = counter('agendaDoom', rules().totalDoom(table, deckName), '파멸', rules().doomLimit(table, '', deckName), deckName, 'doom');
-    const wards = rules().trackOf(table, deckName) ? counter('trackWards', table[deckName].wards || 0, '결계', 0, deckName) : '';
+    const wards = rules().trackOf(table, deckName) && !table.sharedDoom ? counter('trackWards', table[deckName].wards || 0, '결계', 0, deckName) : '';
     return doom + doomPips(table, deckName) + wards;
   }
 
@@ -225,8 +244,8 @@ MKH.tableview = (function () {
     if (!table.doomAsk || !table.tracks) {
       return [];
     }
-    return [`<span>플레이어 카드의 파멸 ${table.doomAsk} — 주요사건에도:</span>`].concat(
-      table.tracks.map((track) => `<button class="ghost mini" data-do="doomAskPut" data-id="${escape(track.deck)}">${escape(track.name)}</button>`),
+    return [`<span>${table.sharedDoom ? `주요사건에 놓을 파멸 ${table.doomAsk} — 어느 쪽에:` : `플레이어 카드의 파멸 ${table.doomAsk} — 주요사건에도:`}</span>`].concat(
+      table.tracks.map((track) => `<button class="ghost mini" data-do="doomAskPut" data-id="${escape(track.deck)}">${escape(table.sharedDoom ? cardOf(table[track.deck].codes[table[track.deck].at]).name : track.name)}</button>`),
     );
   }
 
@@ -722,7 +741,7 @@ MKH.tableview = (function () {
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + spawnAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + forkAskHtml(table) + spawnAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:

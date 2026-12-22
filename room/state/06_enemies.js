@@ -1049,6 +1049,9 @@
       return;
     }
     const keep = shuffle(present)[0];
+    if (chooseFork(table, step.thread, keep)) {
+      return;
+    }
     const current = deck.codes[deck.at];
     const first = deck.codes.findIndex((code) => step.codes.includes(code));
     deck.codes = deck.codes.filter((code) => !step.codes.includes(code));
@@ -1074,6 +1077,7 @@
     actAt: (table, step) => step.actAt.includes(table.act.at + 1),
     inPlay: (table, step) => seatList(table).some((seat) => seat.play.some((item) => step.inPlay.includes(item.code))),
     firstFlip: (table, step, code) => firstToStage(table, code),
+    paidFlip: (table, step) => (step.paidFlip === 'yes') === Boolean(table.actPaid),
     asideHas: (table, step) =>
       step.asideHas.some((code) => table.aside.includes(code) || (table.piles || []).some((pile) => pile.codes.includes(code))),
   };

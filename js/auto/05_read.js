@@ -339,6 +339,11 @@
     return effects('cards', code, 'guard')[0] || null;
   }
 
+  /* 「앞 장: <번호|…>」 — 이 장이 이어지는 앞 장들(없으면 []). */
+  function stageBefore(code) {
+    return effects('cards', code, 'stageBefore').flatMap((one) => one.codes);
+  }
+
   function doomCarry(code) {
     return effects('cards', code, 'doomCarry').length > 0;
   }
@@ -863,6 +868,14 @@
     /* 12-19 외부 신들의 전쟁 「이 장이 그 단계(1b · 2b)로 처음 넘어간 주요사건이면」 · 「따로 둔 ○○이 있으면」. */
     [/^\[특성 적 없음 (\S+)\] (.+)$/, (found) => ({ noTraitFoe: found[1] })],
     [/^\[처음 넘김\] (.+)$/, () => ({ firstFlip: true })],
+    /* 12-22 22:12 갈리는 주요목적 — 단서를 다 내고 넘겼나, 다른 목표로 넘겼나. */
+    [/^\[단서로 넘김\] (.+)$/, () => ({ paidFlip: 'yes' })],
+    [/^\[단서 없이 넘김\] (.+)$/, () => ({ paidFlip: 'no' })],
+    /* 12-22 검은 별이 떠오르다 1a · 1c 뒷면 「지금 다른 쪽 주요사건이 1장이고 파멸이 2 이하/3 이상이면」. */
+    [
+      /^\[다른 덱 (\d)장 파멸 (\d+) (이하|이상)\] (.+)$/,
+      (found) => ({ otherDeck: { stage: Number(found[1]), doom: Number(found[2]), most: found[3] === '이하' } }),
+    ],
     [/^\[따로 둠 (\S+)\] (.+)$/, (found) => ({ asideHas: found[1].split('|') })],
     /* 12-19 22:55 시험방 제보(도박장 주요목적 1b 「주요사건 1이면 …」 · 과외 활동 「실험체가 판에 있으면 / 없으면」). */
     [/^\[주요사건 ([\d|]+)\] (.+)$/, (found) => ({ agendaAt: found[1].split('|').map(Number) })],
@@ -913,6 +926,7 @@
     commitSpend,
     faction,
     doomFixed,
+    stageBefore,
     doomAlone,
     factionHunts,
     traitKeywords,

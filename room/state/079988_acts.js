@@ -49,6 +49,11 @@
     if (!table.actName) {
       return;
     }
+    /* 나란히 놓인 두 장(0766_twin)은 하나를 넘기면 끝 — 결말은 그 장의 뒷면이 정한다. */
+    if (table.actBeside) {
+      ['actName', 'acts', 'actBeside'].forEach((key) => delete table[key]);
+      return;
+    }
     const [next, ...rest] = table.acts || [];
     log(table, '주요목적 「' + table.actName + '」 덱을 마쳤어요(「' + nameOf(code) + '」).');
     if (next) {

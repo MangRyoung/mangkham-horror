@@ -1063,6 +1063,9 @@ MKH.table = (function () {
 
   /* 창의 「다음 장으로」 — 마지막 장이면 「마지막 장 뒤집기」, 뒤집은 뒤엔 「시나리오 끝내기」(12-17 00:19 망령 「다음 장 눌러도 아무 반응 없는 데」). */
   function nextStep(deck, deckName, agenda) {
+    if (deck.fork) {
+      return ['forkOpen', '다음 장 고르기', { id: deckName, primary: true }];
+    }
     const last = deck.at >= deck.codes.length - 1;
     if (last && deck.done) {
       return ['finishOpen', '시나리오 끝내기', { primary: true }];
@@ -1073,7 +1076,7 @@ MKH.table = (function () {
   function openThread(deckName) {
     const current = table();
     const deck = current[deckName];
-    const code = deck.codes[deck.at];
+    const code = deck.codes[deck.at - (deck.fork ? 1 : 0)];
     const agenda = rules().isAgendaDeck(deckName);
     const held = rules()
       .seatList(current)
@@ -1081,7 +1084,7 @@ MKH.table = (function () {
     const of = (value, limit) => value + (limit ? ' / ' + limit : '');
     ui.focus = { reopen: () => openThread(deckName) };
     openDialog('sheet', {
-      title: (agenda ? '주요사건 ' : '주요목적 ') + (deck.at + 1) + ' / ' + deck.codes.length + ' — ' + cardOf(code).name,
+      title: (agenda ? '주요사건 ' : '주요목적 ') + (deck.at + (deck.fork ? 0 : 1)) + ' / ' + rules().threadLength(deck) + ' — ' + cardOf(code).name,
       code,
       sideways: true,
       stats: agenda
@@ -1109,6 +1112,24 @@ MKH.table = (function () {
             : [],
         ),
     });
+  }
+
+  /* 12-22 22:12 망령 「2a 사본 중 하나로 진행되는 데」: 갈린 다음 장을 카드 그림으로 고른다. 어느 것인지는 넘긴 장의 뒷면 글에. */
+  function openFork(deckName) {
+    const deck = table()[deckName];
+    if (!deck || !deck.fork) {
+      return;
+    }
+    const before = deck.codes[deck.at - 1];
+    openTargets(
+      'forkPick',
+      '',
+      deck.fork.map((code) => ({ id: deckName + '|' + code, card: code, note: cardOf(code).subname || '' })),
+      {
+        title: '다음 장 고르기',
+        hint: '「' + cardOf(before).name + '」 뒷면 글에 적힌 장을 눌러 주세요. 고르지 않은 장은 빠져요(「이전 장」으로 되돌리면 다시 골라요).',
+      },
+    );
   }
 
   function openPay() {
@@ -3047,6 +3068,7 @@ MKH.table = (function () {
     const now = deck.done ? '' : deck.codes[deck.at];
     const card = cardOf(shown.code);
     const choosing = current.flipChoice === shown.code;
+    const branching = current.flipBranch && current.flipBranch.code === shown.code;
     ui.focus = { reopen: openFlipShow };
     openDialog('sheet', {
       title: (agenda ? '주요사건' : '주요목적') + '을 넘겼어요 — 「' + card.name + '」 뒷면' + (card.back_name ? ' 「' + card.back_name + '」' : ''),
@@ -3059,6 +3081,7 @@ MKH.table = (function () {
       body: branchBodyHtml(current, shown.code),
       primary: (choosing ? [['flipOpen', '뒷면에서 고르기', { id: shown.code, primary: true }]] : [])
         .concat(branchButtons(current, shown.code))
+        .concat(deck.fork ? [['forkOpen', '다음 장 고르기', { id: shown.deck, primary: !choosing && !branching }]] : [])
         .concat(now ? [['threadOpen', '새 ' + (agenda ? '주요사건' : '주요목적') + ' 보기', { id: shown.deck }]] : []),
       secondary: [['zoomBack', '뒷면 크게 보기', { id: shown.code }]],
     });
@@ -3837,10 +3860,11 @@ MKH.table = (function () {
   function offerGive(flipped) {
     const current = table();
     /* 마지막 장이라 안 넘어갔으면(그 카드가 아직 맨 위) 묻지 않는다. */
-    const moved = ![current.agenda, current.act].some((deck) => deck.codes[deck.at] === flipped);
+    const moved = !flipped || ![current.agenda, current.act].some((deck) => deck.codes[deck.at] === flipped);
     const index = moved
       ? MKH.auto
           .flipGives(flipped)
+          .concat(current.giveAsk || [])
           .map((card) => current.aside.indexOf(card))
           .find((at) => at >= 0)
       : undefined;
@@ -4556,12 +4580,19 @@ MKH.table = (function () {
       offerGive(flipped);
       offerFlip();
     },
+    forkOpen: (data) => openFork(data.id),
+    forkPick: (data) => {
+      const [deckName, code] = data.id.split('|');
+      change((next) => rules().chooseFork(next, deckName, code));
+      dialogs().close();
+    },
     actSwap: (data) => change((next) => rules().swapAct(next, data.id)),
     flipBranchOpen: () => openFlipBranch(),
     flipBranch: (data) => {
       const [question, option] = String(data.by).split(':').map(Number);
       change((next) => rules().flipBranchRun(next, data.id, question, option));
       dialogs().close();
+      offerGive('');
     },
     flipOpen: (data) => {
       if (data.id && !table().flipChoice) {

@@ -761,7 +761,13 @@ MKH.tablestate = (function () {
 
   function threadCodes(scene, type) {
     const aside = scene.aside.filter((code) => (MKH.data.card(code) || {}).type_code === type);
-    return scene[type].length ? scene[type].slice() : Array.from(new Set(aside)).sort();
+    return stageOrder(scene[type].length ? scene[type].slice() : Array.from(new Set(aside)).sort());
+  }
+
+  /* 12-22 22:12 갈리는 주요목적을 훑다 찾음: 「돌아온」 상자가 더한 장(52035 · 51055 …)이 덱 맨 끝에 붙어 있었다 — 모두 단계가 적혀 있으면 단계 차례로. */
+  function stageOrder(codes) {
+    const stage = (code) => (MKH.data.card(code) || {}).stage;
+    return codes.every(stage) ? codes.sort((left, right) => stage(left) - stage(right)) : codes;
   }
 
   /* 처음 놓이는 장소들. 같은 칸에 둘 이상이 놓이는 것은 「둘 중 하나를 무작위로」인 장소라, 하나만 놓고 나머지는 따로 둔 카드로 보낸다. */

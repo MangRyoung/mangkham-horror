@@ -9,6 +9,9 @@
 
   /* 창의 「다음 장으로」 — 마지막 장이면 「마지막 장 뒤집기」, 뒤집은 뒤엔 「시나리오 끝내기」(12-17 00:19 망령 「다음 장 눌러도 아무 반응 없는 데」). */
   function nextStep(deck, deckName, agenda) {
+    if (deck.fork) {
+      return ['forkOpen', '다음 장 고르기', { id: deckName, primary: true }];
+    }
     const last = deck.at >= deck.codes.length - 1;
     if (last && deck.done) {
       return ['finishOpen', '시나리오 끝내기', { primary: true }];
@@ -19,7 +22,7 @@
   function openThread(deckName) {
     const current = table();
     const deck = current[deckName];
-    const code = deck.codes[deck.at];
+    const code = deck.codes[deck.at - (deck.fork ? 1 : 0)];
     const agenda = rules().isAgendaDeck(deckName);
     const held = rules()
       .seatList(current)
@@ -27,7 +30,7 @@
     const of = (value, limit) => value + (limit ? ' / ' + limit : '');
     ui.focus = { reopen: () => openThread(deckName) };
     openDialog('sheet', {
-      title: (agenda ? '주요사건 ' : '주요목적 ') + (deck.at + 1) + ' / ' + deck.codes.length + ' — ' + cardOf(code).name,
+      title: (agenda ? '주요사건 ' : '주요목적 ') + (deck.at + (deck.fork ? 0 : 1)) + ' / ' + rules().threadLength(deck) + ' — ' + cardOf(code).name,
       code,
       sideways: true,
       stats: agenda
@@ -55,6 +58,24 @@
             : [],
         ),
     });
+  }
+
+  /* 12-22 22:12 망령 「2a 사본 중 하나로 진행되는 데」: 갈린 다음 장을 카드 그림으로 고른다. 어느 것인지는 넘긴 장의 뒷면 글에. */
+  function openFork(deckName) {
+    const deck = table()[deckName];
+    if (!deck || !deck.fork) {
+      return;
+    }
+    const before = deck.codes[deck.at - 1];
+    openTargets(
+      'forkPick',
+      '',
+      deck.fork.map((code) => ({ id: deckName + '|' + code, card: code, note: cardOf(code).subname || '' })),
+      {
+        title: '다음 장 고르기',
+        hint: '「' + cardOf(before).name + '」 뒷면 글에 적힌 장을 눌러 주세요. 고르지 않은 장은 빠져요(「이전 장」으로 되돌리면 다시 골라요).',
+      },
+    );
   }
 
   function openPay() {

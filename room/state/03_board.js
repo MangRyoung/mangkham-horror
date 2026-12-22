@@ -28,7 +28,7 @@
 
   /* 주요사건 파멸: 적힌 수만큼(「+인원」이면 조사자 수만큼) 얹는다. */
   function stepAgendaDoom(table, step) {
-    table.agenda.doom = Math.max(0, table.agenda.doom + (step.perInvestigator ? table.order.length : step.by));
+    doomToAgenda(table, step.perInvestigator ? table.order.length : step.by);
   }
 
   /* 세팅 동작 표: 구문의 동작 이름 → 실행 함수. */

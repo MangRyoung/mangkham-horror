@@ -1627,6 +1627,8 @@
     noteLog,
     takeAttached,
     retreat,
+    chooseFork,
+    threadLength,
     shownTo,
     detachPlace,
     toDeck,

@@ -43,6 +43,10 @@
   }
 
   function mythosDoom(table) {
+    if (table.sharedDoom) {
+      twinMythos(table);
+      return;
+    }
     if (!table.tracks) {
       if (insteadOfDoom(table, 1, false)) {
         return;
@@ -67,7 +71,7 @@
   /* 세력 덱을 넘길 때(advance 가 부른다): 한도만큼 치우고 남은 것은 다음 장으로. 마지막 장이면 마지막 주요사건으로 모은다. true = 여기서 다 했다. */
   function advanceTrack(table, deckName) {
     const track = trackOf(table, deckName);
-    if (!track) {
+    if (!track || table.sharedDoom) {
       return false;
     }
     const deck = table[deckName];
@@ -386,6 +390,10 @@
   }
   function doomAskPut(table, deckName) {
     if (!table.doomAsk || !trackOf(table, deckName)) {
+      return;
+    }
+    if (table.sharedDoom) {
+      twinDoomPut(table, deckName);
       return;
     }
     table.doomAsk -= 1;

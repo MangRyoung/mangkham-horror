@@ -217,7 +217,7 @@
     const doom = enemy.doom || 0;
     enemy.doom = 0;
     autoLog(table, '「' + nameOf(enemy.code) + '」의 파멸 ' + doom + '을(를) 주요사건으로 옮겼어요.');
-    placeDoom(table, 'agenda', doom);
+    doomToAgenda(table, doom);
     tellDoomFull(table, 'agenda');
   });
 

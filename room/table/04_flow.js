@@ -142,6 +142,7 @@
     const now = deck.done ? '' : deck.codes[deck.at];
     const card = cardOf(shown.code);
     const choosing = current.flipChoice === shown.code;
+    const branching = current.flipBranch && current.flipBranch.code === shown.code;
     ui.focus = { reopen: openFlipShow };
     openDialog('sheet', {
       title: (agenda ? '주요사건' : '주요목적') + '을 넘겼어요 — 「' + card.name + '」 뒷면' + (card.back_name ? ' 「' + card.back_name + '」' : ''),
@@ -154,6 +155,7 @@
       body: branchBodyHtml(current, shown.code),
       primary: (choosing ? [['flipOpen', '뒷면에서 고르기', { id: shown.code, primary: true }]] : [])
         .concat(branchButtons(current, shown.code))
+        .concat(deck.fork ? [['forkOpen', '다음 장 고르기', { id: shown.deck, primary: !choosing && !branching }]] : [])
         .concat(now ? [['threadOpen', '새 ' + (agenda ? '주요사건' : '주요목적') + ' 보기', { id: shown.deck }]] : []),
       secondary: [['zoomBack', '뒷면 크게 보기', { id: shown.code }]],
     });
@@ -932,10 +934,11 @@
   function offerGive(flipped) {
     const current = table();
     /* 마지막 장이라 안 넘어갔으면(그 카드가 아직 맨 위) 묻지 않는다. */
-    const moved = ![current.agenda, current.act].some((deck) => deck.codes[deck.at] === flipped);
+    const moved = !flipped || ![current.agenda, current.act].some((deck) => deck.codes[deck.at] === flipped);
     const index = moved
       ? MKH.auto
           .flipGives(flipped)
+          .concat(current.giveAsk || [])
           .map((card) => current.aside.indexOf(card))
           .find((at) => at >= 0)
       : undefined;

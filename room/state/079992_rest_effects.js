@@ -163,15 +163,31 @@
     if (!deck) {
       return;
     }
+    ['done', 'fork', 'forkMates'].forEach((key) => delete deck[key]);
     deck.at = deck.codes.indexOf(step.code);
     deck.doom = step.doom;
-    delete deck.done;
     table.flipped = (table.flipped || []).filter((code) => code !== step.code);
     table.branchDone = (table.branchDone || []).filter((done) => !done.startsWith(step.code + ':'));
     log(table, '「' + nameOf(step.code) + '」(으)로 갔어요' + (step.doom ? ' — 파멸 ' + step.doom : '') + '.');
   }
 
-  Object.assign(SETUP_STEPS, { pressHelper: stepPressHelper, threadBack: stepThreadBack });
+  /* 일 「다음 장 <번호>|…」: 갈린 다음 장을 정한다(여럿 적으면 지금 고를 수 있는 것 — 본편 · 돌아온 판의 번호). */
+  function stepNextThread(table, step) {
+    const chosen = ['act', ...agendaDecks(table)].some((deckName) => step.codes.some((code) => chooseFork(table, deckName, code)));
+    if (!chosen) {
+      log(table, '알림 — 다음 장은 「' + nameOf(step.codes[0]) + '」이에요. 다르면 칸의 「크게 보기 → 다른 장으로 바로 가기」로 맞춰 주세요.');
+    }
+  }
+
+  Object.assign(SETUP_STEPS, { pressHelper: stepPressHelper, threadBack: stepThreadBack, nextThread: stepNextThread });
+  Object.assign(SETUP_STEPS, {
+    twinAgendas: stepTwinAgendas,
+    purgeOneSet: stepPurgeOneSet,
+    agendaToAct: stepAgendaToAct,
+    actBeside: stepActBeside,
+    giveAsk: stepGiveAsk,
+  });
+  STEP_GUARD_CHECKS.otherDeck = otherDeckFits;
 
   /* ── 열쇠의 변환 ── */
   /* 그늘 수확자: 고른 적이 같은 장소의 다른 적을 때린다 — 그 적의 피해와 공포를 모두 피해로. */
