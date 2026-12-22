@@ -1154,6 +1154,7 @@
     firstFlip: (table, step, code) => firstToStage(table, code),
     paidFlip: (table, step) => (step.paidFlip === 'yes') === Boolean(table.actPaid),
     told: (table, step) => toldHas(table, step.told),
+    actHas: (table, step) => table.act.codes.some((code) => step.actHas.includes(code)),
     untold: (table, step) => !toldHas(table, step.untold),
     asideHas: (table, step) =>
       step.asideHas.some((code) => table.aside.includes(code) || (table.piles || []).some((pile) => pile.codes.includes(code))),

@@ -2244,6 +2244,12 @@ img.gi {
   background: #6b5a1e;
   color: #fff3c4;
 }
+/* 균열이 가득 찬 장소(혼돈의 손아귀에서) — 하나 더 놓이면 침습. */
+.tok.mark.full {
+  color: #fff;
+  background: light-dark(#b3372f, #c2453b);
+  box-shadow: 0 0 0 2px light-dark(rgb(179 55 47 / 35%), rgb(224 104 92 / 45%));
+}
 /* 12-23 탑승물 줄: 장소 카드의 토큰 줄 바로 아래에 가로 딱지로(room/view.js ridesHtml). */
 .rides {
   position: absolute;

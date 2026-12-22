@@ -585,6 +585,15 @@
     return (effects('cards', code, 'insteadAdvance')[0] || {}).effects || null;
   }
 
+  /* 「침습: 3 균열」 — { limit, name }, 없으면 undefined. */
+  function incursion(code) {
+    return effects('cards', code, 'incursion')[0];
+  }
+
+  function resCarry(code) {
+    return effects('cards', code, 'resCarry').length > 0;
+  }
+
   function insteadDoom(code, byCard) {
     return (effects('cards', code, 'insteadDoom').find((line) => byCard || !line.cardOnly) || {}).effects || null;
   }
@@ -942,6 +951,8 @@
     ],
     [/^\[따로 둠 (\S+)\] (.+)$/, (found) => ({ asideHas: found[1].split('|') })],
     /* 12-19 22:55 시험방 제보(도박장 주요목적 1b 「주요사건 1이면 …」 · 과외 활동 「실험체가 판에 있으면 / 없으면」). */
+    /* 12-23 혼돈의 손아귀에서 — 어느 쪽 주요목적 덱으로 하고 있나. */
+    [/^\[목적에 (\S+)\] (.+)$/, (found) => ({ actHas: found[1].split('|') })],
     [/^\[주요사건 ([\d|]+)\] (.+)$/, (found) => ({ agendaAt: found[1].split('|').map(Number) })],
     /* 12-22 시간을 넘나드는 계략 뒷면 「그 모의가 판에 있으면」 — 주요사건 옆에 놓인 이야기 카드. */
     [/^\[옆에 (\S+)\] (.+)$/, (found) => ({ besideHas: found[1].split('|') })],
@@ -1145,6 +1156,8 @@
     insteadDefeat,
     insteadAdvance,
     insteadDoom,
+    incursion,
+    resCarry,
     foeClueDoom,
     objectives,
     parseEffects,

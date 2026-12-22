@@ -279,9 +279,9 @@
   /* 더미 밑 n장과 섞기: 더미의 맨 밑 n장에 적힌 카드를 섞어 다시 맨 밑에 둔다. */
   function stepPileBottom(table, step) {
     const pile = pileOf(table, step.name);
-    step.codes.forEach((code) => takeAside(table, code));
+    const taken = step.codes.filter((code) => takeAnywhere(table, code));
     const tail = pile.splice(Math.max(0, pile.length - step.count));
-    pile.push(...shuffle(tail.concat(step.codes)));
+    pile.push(...shuffle(tail.concat(taken)));
   }
 
   /* 더미에서 놓기: 더미 맨 위(「밑에서」면 맨 밑) 카드를 그 칸에 장소로 놓는다. */

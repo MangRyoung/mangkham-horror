@@ -331,8 +331,9 @@
     attachedTo: effectAttachedTo,
     hostAsset: effectHostAsset,
     thatMarksSet: thatPlace((table, seat, place, effect) => {
+      tellMarked(seat, place, effect.count - (place.marks || 0));
       place.marks = effect.count;
-      autoLog(table, '「' + placeWord(place) + '」 — 표시를 ' + effect.count + '개로 맞췄어요.');
+      autoLog(table, '「' + placeWord(place) + '」 — ' + markWord(table) + ' ' + effect.count + '개로 맞췄어요.');
     }),
     weakHome: effectWeakHome,
     trailClear: effectTrailClear,

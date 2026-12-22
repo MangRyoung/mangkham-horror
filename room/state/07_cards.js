@@ -659,7 +659,7 @@
         deck.doom = 0;
       }
       deck.clues = 0;
-      deck.res = 0;
+      deck.res = MKH.auto.resCarry(deck.codes[deck.at - 1]) ? deck.res || 0 : 0;
       delete deck.limitBy;
       const flipped = deck.codes[deck.at - 1];
       const forked = openFork(deck);

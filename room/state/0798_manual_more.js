@@ -171,13 +171,18 @@
 
   /* 따로 둔 세트(들)를 통째로 조우 덱에 섞는다. */
   function asideSetsIntoDeck(table, sets) {
-    const taken = sets.flatMap((set) => takeAsideSet(table, set));
+    const found = sets.map((set) => ({ set, codes: takeAsideSet(table, set) })).filter((one) => one.codes.length);
+    const taken = found.flatMap((one) => one.codes);
     if (!taken.length) {
       log(table, '알림 — 따로 둔 카드 · 더미에 섞을 조우 세트(' + sets.map(encounterSetName).join(' · ') + ')가 없어요.');
       return 0;
     }
     table.enc.deck = shuffle(table.enc.deck.concat(taken));
-    moveLog(table, '조우 세트 「' + sets.map(encounterSetName).join(' · ') + '」 ' + taken.length + '장을 조우 덱에 섞었어요.', taken[0]);
+    moveLog(
+      table,
+      '조우 세트 「' + found.map((one) => encounterSetName(one.set)).join(' · ') + '」 ' + taken.length + '장을 조우 덱에 섞었어요.',
+      taken[0],
+    );
     return taken.length;
   }
 

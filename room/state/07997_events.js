@@ -178,6 +178,9 @@
   function threadEvents(before, after, doer) {
     return threadDecks(after).flatMap((name) => {
       const [was, now] = [before[name], after[name]];
+      if (was && was.at === now.at && (now.res || 0) < (was.res || 0)) {
+        return [{ what: '장 자원 빠짐', seat: doer, count: was.res - (now.res || 0) }];
+      }
       if (!was || was.at !== now.at || (now.doom || 0) <= (was.doom || 0)) {
         return [];
       }

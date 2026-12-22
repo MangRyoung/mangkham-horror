@@ -1597,7 +1597,7 @@ MKH.table = (function () {
         view().counter('placeDoom', place.doom, '파멸', 0, '', 'doom') +
         view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)') +
         (place.civilians !== undefined ? view().counter('placeCivilians', place.civilians, '민간인') : '') +
-        view().counter('placeMark', place.marks || 0, '표시 토큰') +
+        view().counter('placeMark', place.marks || 0, rules().markWord(table())) +
         view().tagField(place) +
         (place.revealed ? view().counter('placeShroud', place.shroudBy || 0, '장막값 보정 (손으로)') : '') +
         barrierCounters(place) +
@@ -1646,6 +1646,7 @@ MKH.table = (function () {
             { id: String(index) },
           ]),
         )
+        .concat(rules().markRule(table()) ? [['placeIncur', '침습 처리 (균열을 모두 없애고 파멸 1 · 이어진 장소마다 균열 1)']] : [])
         .concat(enemyLocationOffer(place))
         .concat(otherFaceOffer(place.code, 'location', 'placeFlip'))
         .concat(place.revealed ? manualActOffer(place.code) : [])
@@ -5664,6 +5665,7 @@ MKH.table = (function () {
     placeMark: (data) => change((next) => (focusPlace(next).marks = step(focusPlace(next).marks || 0, data.by))),
     placeShroud: (data) => change((next) => (focusPlace(next).shroudBy = step(focusPlace(next).shroudBy || 0, data.by, -9))),
     agendaLimitBy: (data) => change((next) => (next[data.id].limitBy = step(next[data.id].limitBy || 0, data.by, -9))),
+    placeIncur: () => change((next) => rules().incurByHand(next, focusPlace(next).uid)),
     threadRes: (data) => change((next) => (next[data.id].res = step(next[data.id].res || 0, data.by))),
     placeExpose: exposeHere,
     placeDoom: (data) => change((next) => doomChange(next, focusPlace(next), data.by)),

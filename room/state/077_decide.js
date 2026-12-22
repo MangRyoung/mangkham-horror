@@ -74,6 +74,7 @@
     forcedCond: (table, seat, item, effect) =>
       effect.cond.kind !== 'onceIn' || onceIn(table, seat, Object.assign({}, effect.cond, { peek: true }), item) || !effect.cond.tag,
     deckPurge: (table, seat) => seat.deck.length > 0,
+    drawDiscardTrait: (table, seat, item, effect) => table.enc.discard.some((code) => hasTraitCode(code, effect.trait)),
     aroundClueDrop: (table, seat, item, effect) => ((table.places.find((place) => place.code === effect.code) || {}).around || 0) > 0,
   };
 

@@ -2111,9 +2111,11 @@ MKH.auto = (function () {
     '장소 나옴',
     '장소 단서 없음',
     '장소 파멸',
+    '장소 표시',
     '장소 공개',
     '범람',
     '장 파멸',
+    '장 자원 빠짐',
     '장 떠남',
     '조우 덱 바닥',
   ];
@@ -7099,6 +7101,61 @@ MKH.auto = (function () {
       ['조사자 덱 · 손에 있어도 꺼내 맡길 조사자 고르기(이미 플레이 중이면 그대로)', '세팅: 덱에서라도 맡기기 10702 칸 없이'],
     ],
   );
+  /* ── 조각 03_syntax_breach.js — 혼돈의 손아귀에서: 균열과 침습(실행 room/state 079999_zzbreach) ── */
+  /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」. */
+  SYNTAX.push(
+    [
+      /^침습: (\d+) (\S+)$/,
+      'incursion',
+      (found) => ({ limit: Number(found[1]), name: found[2] }),
+      ['이 장인 동안 장소의 표시 토큰을 그 이름으로 부르고, 그만큼 찬 장소에 또 놓이려 하면 대신 침습', '침습: 3 균열'],
+    ],
+    [/^넘길 때 자원 이어 가기$/, 'resCarry', () => ({}), ['넘길 때 이 장의 자원 칸을 다음 장으로', '넘길 때 자원 이어 가기']],
+  );
+
+  EFFECTS.push([
+    /^(이|그|내) 장소 침습$/,
+    'incur',
+    (found) => ({ mine: found[1] === '내' }),
+    ['그 장소의 균열을 모두 없애고 파멸 1, 이어진 장소마다 균열 1', '내 장소 침습'],
+  ]);
+  /* ── 조각 03_syntax_gather.js — 준비: 혼돈 주머니를 보고 갈리는 조우 세트 · 따로 덱에 섞기 · 최소 단서(실행 room/state 079999_zzgather) ── */
+  /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」: 안내서의 준비 가운데 빠져 있던 것(경계 너머 · 영면). */
+  function bagFork(text) {
+    const [, token, count, does] = /^(?:(\S+) (\d+)|아니면): (.+)$/.exec(text) || [];
+    return { token: token || '', count: Number(count || 0), steps: (does || '').split(' 그리고 ').map(sceneStep) };
+  }
+
+  SYNTAX.push(
+    [
+      /^세팅: 주머니 갈림 (\S+ \d+: .+)$/,
+      'step',
+      (found) => ({ op: 'bagFork', forks: found[1].split(' / ').map(bagFork) }),
+      [
+        '주머니에 그 토큰이 n개 이상이면 그 일 — 앞에서부터 처음 맞는 것 하나',
+        '세팅: 주머니 갈림 cultist 2: 따로 둔 세트 조우 덱에 섞기 pentagram / 아니면: 따로 둔 세트 조우 덱에 섞기 venom',
+      ],
+    ],
+    [
+      /^세팅: 더미 (\S+) 따로 덱에 섞기 (.+)$/,
+      'step',
+      (found) => ({ op: 'pileToSide', name: found[1], side: found[2] }),
+      ['그 이름의 따로 덱을 가진 조사자의 따로 덱에 더미를 섞기', '세팅: 더미 이단자 따로 덱에 섞기 영혼 덱'],
+    ],
+    [
+      /^세팅: 단서 없는 장소 단서 (\d+)인원$/,
+      'step',
+      (found) => ({ op: 'leastClues', count: Number(found[1]) }),
+      ['판의 장소마다 단서가 적어도 그만큼 되게', '세팅: 단서 없는 장소 단서 1인원'],
+    ],
+  );
+
+  EFFECTS.push([
+    /^따로 덱 맨 위 버리기 (.+)$/,
+    'sideMill',
+    (found) => ({ name: found[1] }),
+    ['그 이름의 따로 덱(누구 것이든) 맨 위 카드를 버리기', '따로 덱 맨 위 버리기 영혼 덱'],
+  ]);
   /* ── 조각 03_syntax_prep.js — 캠페인 기록을 읽는 준비 줄(실행 room/state 0771_prep) ── */
   /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」: 알림 글로만 남아 있던 준비를 탁자가 한다. */
   SYNTAX.push(
@@ -7335,6 +7392,8 @@ MKH.auto = (function () {
     'insteadDefeat',
     'insteadAdvance',
     'insteadDoom',
+    'incursion',
+    'resCarry',
     'foeClueDoom',
     'find',
     'startAttach',
@@ -7510,6 +7569,8 @@ MKH.auto = (function () {
     purgeUnder: '떠나면 밑 카드 빼기',
     leavePursuit: '떠나면 추격 영역으로',
     insteadDoom: '파멸이 놓이는 대신',
+    incursion: '침습',
+    resCarry: '넘길 때 자원 이어 가기',
     foeClueDoom: '적 위 단서는 파멸로',
     swarmCount: '무리 수 셈',
     dealSwap: '패 바꾸기',
@@ -8824,6 +8885,15 @@ MKH.auto = (function () {
     return (effects('cards', code, 'insteadAdvance')[0] || {}).effects || null;
   }
 
+  /* 「침습: 3 균열」 — { limit, name }, 없으면 undefined. */
+  function incursion(code) {
+    return effects('cards', code, 'incursion')[0];
+  }
+
+  function resCarry(code) {
+    return effects('cards', code, 'resCarry').length > 0;
+  }
+
   function insteadDoom(code, byCard) {
     return (effects('cards', code, 'insteadDoom').find((line) => byCard || !line.cardOnly) || {}).effects || null;
   }
@@ -9181,6 +9251,8 @@ MKH.auto = (function () {
     ],
     [/^\[따로 둠 (\S+)\] (.+)$/, (found) => ({ asideHas: found[1].split('|') })],
     /* 12-19 22:55 시험방 제보(도박장 주요목적 1b 「주요사건 1이면 …」 · 과외 활동 「실험체가 판에 있으면 / 없으면」). */
+    /* 12-23 혼돈의 손아귀에서 — 어느 쪽 주요목적 덱으로 하고 있나. */
+    [/^\[목적에 (\S+)\] (.+)$/, (found) => ({ actHas: found[1].split('|') })],
     [/^\[주요사건 ([\d|]+)\] (.+)$/, (found) => ({ agendaAt: found[1].split('|').map(Number) })],
     /* 12-22 시간을 넘나드는 계략 뒷면 「그 모의가 판에 있으면」 — 주요사건 옆에 놓인 이야기 카드. */
     [/^\[옆에 (\S+)\] (.+)$/, (found) => ({ besideHas: found[1].split('|') })],
@@ -9384,6 +9456,8 @@ MKH.auto = (function () {
     insteadDefeat,
     insteadAdvance,
     insteadDoom,
+    incursion,
+    resCarry,
     foeClueDoom,
     objectives,
     parseEffects,

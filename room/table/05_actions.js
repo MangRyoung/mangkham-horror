@@ -793,6 +793,7 @@
     placeMark: (data) => change((next) => (focusPlace(next).marks = step(focusPlace(next).marks || 0, data.by))),
     placeShroud: (data) => change((next) => (focusPlace(next).shroudBy = step(focusPlace(next).shroudBy || 0, data.by, -9))),
     agendaLimitBy: (data) => change((next) => (next[data.id].limitBy = step(next[data.id].limitBy || 0, data.by, -9))),
+    placeIncur: () => change((next) => rules().incurByHand(next, focusPlace(next).uid)),
     threadRes: (data) => change((next) => (next[data.id].res = step(next[data.id].res || 0, data.by))),
     placeExpose: exposeHere,
     placeDoom: (data) => change((next) => doomChange(next, focusPlace(next), data.by)),

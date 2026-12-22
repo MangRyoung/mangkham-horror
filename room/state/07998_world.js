@@ -1131,8 +1131,7 @@
       autoLog(table, '「' + placeWord(place) + '」 — 단서 ' + place.clues + '개.');
     }),
     thatMarks: thatPlace((table, seat, place, effect) => {
-      place.marks = Math.max(0, (place.marks || 0) + effect.by * (effect.each ? table.order.length : 1));
-      autoLog(table, '「' + placeWord(place) + '」 — 표시 토큰 ' + place.marks + '개.');
+      addMarks(table, seat, place, effect.by * (effect.each ? table.order.length : 1));
     }),
   });
 

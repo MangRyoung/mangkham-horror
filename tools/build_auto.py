@@ -3562,6 +3562,8 @@ def merge_text_lines(out):
         made = [line for line in made if not line.startswith(ELDER_HEADS)]
         if card['code'] in manual_reveals():
             made = [line for line in made if not line.startswith(REVEAL_HEADS)]
+        if card['code'] in manual_flip_ends():
+            made = [line for line in made if not line.startswith('넘기면 갈림: ')]
         before = list(kept)
         for heads in TEXT_KINDS:
             mine = [line for line in made if line.startswith(heads) and line not in kept]
@@ -3630,6 +3632,12 @@ def manual_reveals():
         manual = load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'auto_manual.json'))
         _manual_reveals.update(code for code, lines in manual.get('cards', {}).items() if any(line.startswith(REVEAL_HEADS) for line in lines))
     return _manual_reveals
+
+
+def manual_flip_ends():
+    """결말로 가는 뒷면을 손으로 적은 카드 번호들(「넘기면: [목적에 X] 결말 R3」) — 저절로 고르니 답을 묻는 「넘기면 갈림」을 만들지 않는다."""
+    manual = load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'auto_manual.json'))
+    return {code for code, lines in manual.get('cards', {}).items() if any(line.startswith('넘기면: [목적에 ') for line in lines)}
 
 
 def merge_manual(out, again=False):

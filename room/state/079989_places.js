@@ -226,8 +226,7 @@
   function effectHereMarks(table, seat, item, effect) {
     const place = hereOf(table, item);
     if (place) {
-      place.marks = Math.max(0, (place.marks || 0) + effect.by * (effect.per ? Math.max(1, table.order.length) : 1));
-      autoLog(table, '「' + placeWord(place) + '」 — 표시 토큰 ' + place.marks + '개.');
+      addMarks(table, seat, place, effect.by * (effect.per ? Math.max(1, table.order.length) : 1));
     }
   }
 
@@ -386,7 +385,7 @@
     if (count > 0) {
       place.marks -= count;
       table.act.res = (table.act.res || 0) + count;
-      autoLog(table, '「' + placeWord(place) + '」의 표시 토큰 ' + count + '개를 주요목적으로 옮겼어요(지금 ' + table.act.res + ').');
+      autoLog(table, '「' + placeWord(place) + '」의 ' + markWord(table) + ' ' + count + '개를 주요목적으로 옮겼어요(지금 ' + table.act.res + ').');
     }
   }
 

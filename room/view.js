@@ -185,7 +185,7 @@ MKH.tableview = (function () {
       : counter('actClues', deck.clues || 0, '낸 단서', need, '', 'clue') +
         `<button class="mini" data-do="payOpen" title="조사자들이 가진 단서를 주요목적에 내요">단서 지불</button><span class="hint">가진 단서 ${held}</span>`;
     /* 12-17 01:34 망령 「주요 목적이나 위협 영역에 자원을 올려둘 수 있게 해둘까? 특정 카운터 카운팅 용」: 지금 장에 얹는 자원(장을 넘기면 0 — deck.res). */
-    const res = counter('threadRes', deck.res || 0, '자원', 0, deckName, 'resource');
+    const res = counter('threadRes', deck.res || 0, !agenda && rules().markRule(table) ? rules().markWord(table) : '자원', 0, deckName, 'resource');
     const last = deck.at >= deck.codes.length - 1;
     /* 마지막 장은 「다음 장」 대신 「마지막 장 뒤집기」, 뒤집은 뒤엔 칸에 뒷면 그림과 「시나리오 끝내기」(12-17 00:19). */
     const nextButton = deck.fork
@@ -678,6 +678,14 @@ MKH.tableview = (function () {
     return chips.length ? `<div class="rides">${chips.join('')}</div>` : '';
   }
 
+  /* 장소의 표시 토큰(균열 …) — 다음 하나가 침습을 일으킬 만큼 찼으면 붉게. */
+  function markBadge(table, place) {
+    const rule = rules().markRule(table);
+    const full = rule && place.marks >= rule.limit;
+    const title = rules().markWord(table) + (full ? ' — 가득 찼어요. 하나 더 놓이면 침습이 일어나요' : '');
+    return `<span class="tok mark${full ? ' full' : ''}" title="${escape(title)}">${glyph('resource')}${place.marks}</span>`;
+  }
+
   function placeInner(table, place) {
     const here = rules()
       .seatList(table)
@@ -687,7 +695,7 @@ MKH.tableview = (function () {
       (place.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${place.clues}</span>` : '') +
       (place.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${place.doom}</span>` : '') +
       (place.flood ? `<span class="tok flood" title="범람">${FLOOD_WORDS[place.flood]}</span>` : '') +
-      (place.marks ? `<span class="tok mark" title="표시 토큰">${glyph('resource')}${place.marks}</span>` : '') +
+      (place.marks ? markBadge(table, place) : '') +
       (place.around ? `<span class="tok clue" title="둘레의 단서 — 발견할 수 없어요">둘레 ${glyph('clue')}${place.around}</span>` : '') +
       (place.keys || []).map((key) => `<span class="tok key" title="열쇠">열쇠 ${escape(key)}</span>`).join('') +
       (MKH.data.placeHidden(place) ? [] : MKH.auto.placeTags(place.code))
