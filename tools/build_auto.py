@@ -3853,7 +3853,7 @@ def seat_after_places(out):
                 lines.insert(last, lines.pop(start))
 
 
-# 12-17 04:34 망령 「해」(가이드가 시작 장소를 정해 두었는데도 판 위에서 고르라고 묻던 시나리오): 캠페인 안내(data/guide — 한국어 · 영어)의
+# 12-17 04:34 망령 「해」(가이드가 시작 장소를 정해 두었는데도 판 위에서 고르라고 묻던 시나리오): 캠페인 안내(data/story — 한국어 · 영어)의
 # 「모든 조사자는 ‘X’에서 시작합니다」 · 「Each investigator begins play at X.」가 한 장소로만 나오면(갈래마다 같은 곳이어도) 「세팅: 조사자 이동」을 얹는다.
 # 갈래마다 다른 곳(서부 장벽 · 비통의 그늘 …) · 「원하는 곳」 · 「가장 왼쪽」처럼 이름이 없는 것은 전처럼 판 위 띠에서 고른다.
 START_KO = re.compile(r'모든 조사자는 ‘([^’]+)’에서 시작합니다')
@@ -3861,11 +3861,13 @@ START_EN = re.compile(r'[Ee]ach investigator begins play (?:at|in) (?:the )?([A-
 
 
 def guide_texts(here):
+    """참조 카드 → 그 시나리오 차례의 글들(data/story — build_story.py)."""
     texts = {}
-    for path in glob.glob(os.path.join(here, '..', 'data', 'guide', '*.json')):
-        for key, nodes in load(path).items():
-            if isinstance(nodes, list) and '#' not in key:
-                texts[key] = [re.sub(r'<[^>]+>', '', node.get('s') or '') for node in nodes if node.get('k') in ('text', 'bullet')]
+    for path in glob.glob(os.path.join(here, '..', 'data', 'story', '*.json')):
+        for scene in (load(path).get('scenes') or {}).values():
+            said = json.dumps(scene.get('steps') or {}, ensure_ascii=False)
+            for reference in scene.get('refs') or []:
+                texts.setdefault(reference, []).append(re.sub(r'<[^>]+>', '', said))
     return texts
 
 

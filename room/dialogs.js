@@ -822,7 +822,7 @@ MKH.roomdialogs = (function () {
     return MKH.sheetview.paperHtml(sheet, investigator);
   }
 
-  /* 12-15 망령 「캠페인 가이드는 어디서 보지?」: 캠페인 안내 창 — 안내서의 준비 차례를 읽는 차례대로(자료 data/guide — tools/build_guide.py).
+  /* 12-15 망령 「캠페인 가이드는 어디서 보지?」: 캠페인 안내 창 — 안내서의 준비 차례를 읽는 차례대로(자료 data/story — tools/build_story.py).
      12-23 01:59 망령 「이런 케이스들 다 검토해」: 전에는 「기록지에 X 가 있으면 …」의 갈래를 모두 늘어놓기만 했다. 이제 막간 · 결말과 같은 엔진으로 이 진행의 기록을 읽어
      맞는 갈래만 보이고(읽은 것은 알약 — 눌러 뒤집는다), 고르기는 단추로, 준비에서 생긴 일은 「진행에 적기」로 적는다(room/story.js walkPrep). 오리지널 시나리오는 적은 글 그대로(own). */
   function guideHtml({ table, own, data, scene }) {
