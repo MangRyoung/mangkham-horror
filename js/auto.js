@@ -2107,6 +2107,7 @@ MKH.auto = (function () {
     '적 드러남',
     '적 숨음',
     '미끼 드러남',
+    '장소 드러남',
     '장소 나옴',
     '장소 단서 없음',
     '장소 파멸',
@@ -3502,6 +3503,7 @@ MKH.auto = (function () {
     [/^모두 같은 장소$/, () => ({ kind: 'allTogether', want: true })],
     [/^모두 쓰러짐$/, () => ({ kind: 'allDown', want: true })],
     [/^모두 떠남$/, () => ({ kind: 'allGone', want: true })],
+    [/^둘레 차례 이룸 (\S+)$/, (found) => ({ kind: 'umbraOpen', want: true, codes: found[1].split('|') })],
     [/^카드 장소 비었음 (\S+)$/, (found) => ({ kind: 'emptyPlace', want: true, codes: found[1].split('|') })],
     [/^특성 장소 단서 없음 (\S+)$/, (found) => ({ kind: 'emptyTrait', want: true, trait: found[1] })],
     [/^카드 붙은 장소 단서 없음 (\S+)$/, (found) => ({ kind: 'emptyUnder', want: true, codes: found[1].split('|') })],
@@ -5618,6 +5620,32 @@ MKH.auto = (function () {
     ],
     [/^파멸 한도: (\d+)$/, 'doomFixed', (found) => ({ count: Number(found[1]) }), ['카드에 인쇄되지 않은 파멸 한도', '파멸 한도: 6']],
     /* 12-19 22:55 시험방 제보(클로버 클럽 「모든 [[범죄자]] 적은 냉담을 얻는다」 · 「범죄자 적에게 피해를 주면 바로 넘긴다」): 지금 주요사건 · 주요목적 카드 줄. */
+    /* 12-23 흔적도 없이 · 열쇠 의회(「그림자 속 장소」 — 실행 room/state 0770_umbra). */
+    [
+      /^드러나면 (왼쪽|가운데|오른쪽): (.+)$/,
+      'umbraForced',
+      (found) => ({ spot: found[1], effects: parseEffects(found[2]) }),
+      ['그림자 속 그 자리에 있던 이 장소를 드러낼 때', '드러나면 왼쪽: 피해 +1'],
+    ],
+    [
+      /^그림자 속 은폐: (\d+)$/,
+      'umbraConceal',
+      (found) => ({ count: Number(found[1]) }),
+      ['그림자 속에 놓일 때 함께 놓는 미끼 수', '그림자 속 은폐: 1'],
+    ],
+    [
+      /^둘레 은폐: (차례|피해) ?(\d*)$/,
+      'umbraRule',
+      (found) => ({ how: found[1], count: Number(found[2] || 0) }),
+      ['이 장소 둘레의 은폐 카드를 드러낼 때 — 왼쪽 · 가운데 · 오른쪽 차례 맞추기 / 적이면 피해', '둘레 은폐: 피해 3'],
+    ],
+    [/^미끼로 피해 막기$/, 'decoyShield', () => ({}), ['피해를 받으려 할 때 은폐 카드를 드러내 미끼면 취소', '미끼로 피해 막기']],
+    [
+      /^둘레에 놓지 않음: 특성 (\S+)$/,
+      'umbraBar',
+      (found) => ({ trait: found[1] }),
+      ['이 장 동안 그 특성 장소 옆에는 장소 · 은폐 카드를 놓지 않음', '둘레에 놓지 않음: 특성 Tower'],
+    ],
     [
       /^은폐 얻음: (?:특성 (\S+)|(\S+)) (\d+)( 인원)?$/,
       'givenConceal',
@@ -5843,6 +5871,27 @@ MKH.auto = (function () {
       'step',
       (found) => ({ op: 'secondMix', sets: found[1] ? found[1].split('|') : [] }),
       ['둘째 조우 덱에 그 버린 더미와 따로 둔 세트를 섞기', '세팅: 둘째 조우 덱 다시 섞기 세트 the_watcher'],
+    ],
+    [
+      /^세팅: 그림자 장소 (\S+) @ (\S+) (\S+?)(?: 미끼 (\S+))?$/,
+      'step',
+      (found) => ({ op: 'umbra', pile: found[1], codes: found[2].split('|'), sides: found[3].split(','), decoys: found[4] || '' }),
+      [
+        '더미 맨 위 3장을 그림자 속에, 잔재의 도시 은폐 카드 3장과 미끼를 섞어 그 장소 둘레에',
+        '세팅: 그림자 장소 바깥세계 @ 09688 왼쪽,오른쪽,위,아래 미끼 1',
+      ],
+    ],
+    [
+      /^세팅: 은폐 카드 두르기 @ (\S+?)(?: 적 (\S+))? 미끼 (\S+)$/,
+      'step',
+      (found) => ({ op: 'umbraRing', codes: found[1].split('|'), foe: found[2] || '', decoys: found[3] }),
+      ['은폐 카드를 모두 걷고, 잔재의 도시 석 장(또는 그 적의 카드)과 미끼를 섞어 그 장소 둘레에', '세팅: 은폐 카드 두르기 @ 09713 미끼 1인원'],
+    ],
+    [
+      /^세팅: 은폐 카드 모두 섞기$/,
+      'step',
+      () => ({ op: 'shuffleMinis' }),
+      ['판의 은폐 카드를 모두 덮어 섞어 있던 자리에', '세팅: 은폐 카드 모두 섞기'],
     ],
     [
       /^세팅: 더미 (\S+) 밑 (\d+)장과 섞기: (\S+)$/,
@@ -7035,6 +7084,11 @@ MKH.auto = (function () {
     'doomAlone',
     'factionHunts',
     'givenConceal',
+    'umbraForced',
+    'umbraConceal',
+    'umbraRule',
+    'decoyShield',
+    'umbraBar',
     'traitKeyword',
     'traitHurtAdvance',
     'locusStat',
@@ -7199,6 +7253,11 @@ MKH.auto = (function () {
     doomAlone: '혼자일 때 파멸 한도',
     factionHunts: '세력 적이 사냥꾼으로',
     givenConceal: '이 장 동안 적이 얻는 은폐',
+    umbraForced: '그림자 속에서 드러낼 때',
+    umbraConceal: '그림자 속 은폐',
+    umbraRule: '둘레의 은폐 카드를 드러낼 때',
+    decoyShield: '미끼로 피해 막기',
+    umbraBar: '둘레에 놓지 않음',
     traitKeyword: '이 장 동안 그 특성 적의 키워드',
     traitHurtAdvance: '그 특성 적이 피해를 받으면 넘김',
     locusStat: '거점 밖 능력치',
@@ -7760,6 +7819,21 @@ MKH.auto = (function () {
   function givenConceal(code) {
     return effects('cards', code, 'givenConceal');
   }
+
+  /* 「그림자 속 장소」(흔적도 없이 · 열쇠 의회 — room/state 0770_umbra). */
+  function umbraForced(code, spot) {
+    return effects('cards', code, 'umbraForced')
+      .filter((line) => line.spot === spot)
+      .flatMap((line) => line.effects);
+  }
+
+  function umbraConceal(code) {
+    return effects('cards', code, 'umbraConceal').reduce((sum, line) => sum + line.count, 0);
+  }
+
+  const umbraRule = (code) => effects('cards', code, 'umbraRule')[0] || null;
+  const decoyShield = (code) => effects('cards', code, 'decoyShield').length > 0;
+  const umbraBars = (code) => effects('cards', code, 'umbraBar').map((line) => line.trait);
 
   function traitKeywords(code) {
     return effects('cards', code, 'traitKeyword');
@@ -8648,6 +8722,11 @@ MKH.auto = (function () {
     doomAlone,
     factionHunts,
     givenConceal,
+    umbraForced,
+    umbraConceal,
+    umbraRule,
+    decoyShield,
+    umbraBars,
     traitKeywords,
     traitHurtAdvance,
     locusStats,

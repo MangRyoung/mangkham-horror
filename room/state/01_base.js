@@ -773,9 +773,12 @@ MKH.tablestate = (function () {
     if (!table.places.length) {
       return;
     }
-    const rowMove = -Math.min(...table.places.map((place) => place.row));
-    const colMove = -Math.min(...table.places.map((place) => place.col));
+    settleMinis(table);
+    const cells = (table.minis || []).map((mini) => mini.cell).filter(Boolean);
+    const rowMove = -Math.min(...table.places.map((place) => place.row), ...cells.map(([row]) => row));
+    const colMove = -Math.min(...table.places.map((place) => place.col), ...cells.map(([, col]) => col));
     if (rowMove || colMove) {
+      (table.minis || []).filter((mini) => mini.cell).forEach((mini) => (mini.cell = [mini.cell[0] + rowMove, mini.cell[1] + colMove]));
       table.places.forEach((place) => Object.assign(place, { row: place.row + rowMove, col: place.col + colMove }));
       const [rowShift, colShift] = table.shift || [0, 0];
       table.shift = [rowShift + rowMove, colShift + colMove];

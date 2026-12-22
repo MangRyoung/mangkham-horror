@@ -37,6 +37,10 @@
 
   /* ── 은폐 카드 ── */
   function dealMinis(table, minis, places) {
+    if (table.shade) {
+      dealAround(table, minis, places);
+      return;
+    }
     const spots = shuffle(places.slice());
     minis.forEach((mini, index) => {
       mini.at = spots[index % spots.length].uid;
@@ -61,7 +65,7 @@
 
   function effectMinisSpread(table, seat, item, effect) {
     const here = effect.here ? hereOf(table, item) : null;
-    const minis = shuffle((table.minis || []).filter((mini) => !effect.here || (here && mini.at === here.uid)));
+    const minis = shuffle((table.minis || []).filter((mini) => !effect.here || (here && miniTouches(table, mini, here.uid))));
     const places = placesByRules(table, seat, item, effect.rules);
     if (minis.length && places.length) {
       dealMinis(table, minis, places);

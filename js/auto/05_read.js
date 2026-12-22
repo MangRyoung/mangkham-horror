@@ -72,6 +72,21 @@
     return effects('cards', code, 'givenConceal');
   }
 
+  /* 「그림자 속 장소」(흔적도 없이 · 열쇠 의회 — room/state 0770_umbra). */
+  function umbraForced(code, spot) {
+    return effects('cards', code, 'umbraForced')
+      .filter((line) => line.spot === spot)
+      .flatMap((line) => line.effects);
+  }
+
+  function umbraConceal(code) {
+    return effects('cards', code, 'umbraConceal').reduce((sum, line) => sum + line.count, 0);
+  }
+
+  const umbraRule = (code) => effects('cards', code, 'umbraRule')[0] || null;
+  const decoyShield = (code) => effects('cards', code, 'decoyShield').length > 0;
+  const umbraBars = (code) => effects('cards', code, 'umbraBar').map((line) => line.trait);
+
   function traitKeywords(code) {
     return effects('cards', code, 'traitKeyword');
   }
@@ -959,6 +974,11 @@
     doomAlone,
     factionHunts,
     givenConceal,
+    umbraForced,
+    umbraConceal,
+    umbraRule,
+    decoyShield,
+    umbraBars,
     traitKeywords,
     traitHurtAdvance,
     locusStats,

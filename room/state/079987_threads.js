@@ -117,6 +117,8 @@
     allTogether: (table) => standingSeats(table).length > 0 && new Set(standingSeats(table).map((one) => one.at)).size === 1,
     allDown: (table) => seatList(table).length > 0 && seatList(table).every((one) => one.defeated && one.defeated !== 'resign'),
     allGone: (table) => seatList(table).length > 0 && seatList(table).every((one) => one.defeated),
+    umbraOpen: (table, seat, cond) =>
+      placesWith(table, cond.codes).some((place) => minisAt(table, place.uid).filter((mini) => mini.open).length === UMBRA_SPOTS.length),
     emptyPlace: (table, seat, cond) => table.places.some((place) => cond.codes.includes(place.code) && emptied(place)),
     emptyTrait: (table, seat, cond) => {
       const pool = table.places.filter((place) => hasTrait(place, cond.trait));

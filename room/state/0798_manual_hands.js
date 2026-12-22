@@ -166,6 +166,10 @@
 
   /* 적힌 장소들의 은폐 카드를 한데 섞어 놓인 자리 수대로 다시 놓는다(본 것도 다시 모르게). */
   function mixMinis(table, uids) {
+    if (table.shade) {
+      stepShuffleMinis(table);
+      return;
+    }
     const minis = (table.minis || []).filter((mini) => uids.includes(mini.at));
     const spots = shuffle(minis.map((mini) => mini.at));
     minis.forEach((mini, index) => {

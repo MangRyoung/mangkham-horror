@@ -221,9 +221,13 @@ MKH.atlas = (function () {
     const mark = here ? '<path class="flag" d="M0,-34c9,0 15,6 15,14c0,9 -15,20 -15,20s-15,-11 -15,-20c0,-8 6,-14 15,-14z"/>' : '';
     return (
       `<g class="${kinds.filter(Boolean).join(' ')}" transform="translate(${spot.x},${spot.y})" ${pressing(id)}><title>${escape(spot.name)} — ${escape(barred(state, id) || '시간 ' + found[id].cost)}</title>` +
-      `<circle class="hit" r="24"/><circle class="dot" r="${RADIUS}"/>${mark}<text class="cost" y="6">${word}</text>${label}</g>`
+      `<g class="pinin"><circle class="hit" r="24"/><circle class="dot" r="${RADIUS}"/>${mark}<text class="cost" y="6">${word}</text>${label}</g></g>`
     );
   }
+
+  const ZOOM_BUTTONS =
+    '<div class="atzoom"><button data-atzoom="in" title="확대" aria-label="확대">+</button><button data-atzoom="out" title="축소" aria-label="축소">−</button>' +
+    '<button data-atzoom="whole" title="지도 전체 보기">전체</button></div>';
 
   function mapHtml(state, found, pick, pressing) {
     const [x, y, wide, high] = data.view;
@@ -233,28 +237,166 @@ MKH.atlas = (function () {
     ids.sort((a, b) => (a === pick || a === state.here) - (b === pick || b === state.here));
     const trail = state.trips.flatMap((trip) => (place(trip.from) && place(trip.to) ? legs([trip.from, trip.to]) : []));
     return (
-      `<div class="atmap"><svg viewBox="${x} ${y} ${wide} ${high}" role="img" aria-label="세계지도"><path class="land" d="${data.land}"/><g class="words">${words}</g>` +
+      `<div class="atmap" data-aim="${pick || state.here}"><svg viewBox="${x} ${y} ${wide} ${high}" role="img" aria-label="세계지도"><path class="land" d="${data.land}"/><g class="words">${words}</g>` +
       `<g class="roads">${roadsHtml(state)}</g><g class="trail">${trail.join('')}</g><g class="way">${pick && found[pick] ? legs(wayTo(found, pick)).join('') : ''}</g>` +
       ids.map((id) => pinHtml(state, id, found, id === pick, pressing)).join('') +
-      '</svg></div>'
+      `</svg>${ZOOM_BUTTONS}</div>`
     );
   }
 
-  /* 휴대폰 폭에서는 지도가 옆으로 구른다: 다시 그려도 보던 자리로, 고른 곳(지금 있는 곳)이 그 밖이면 가운데로. */
-  let scrolled = 0;
+  /* ── 지도를 잡고 끌기 · 확대 ── */
+  /* 12-23 04:48 망령 「지도는 잡고 드래그로 이동이나 줌 기능 있지?」: 끌기(마우스 · 손가락) · 휠 · 두 손가락 · − + 단추. 보이는 곳은 svg 의 viewBox 하나로 정한다.
+     lens = { x, y(한가운데) · wide(보이는 너비 — 지도 단위) } 는 이 화면의 기억이라 다시 그려도 보던 자리 그대로다. */
+  const ZOOM_MOST = 9;
+  const ZOOM_STEP = 1.5;
+  const DRAG_SLOP = 6;
+  /* 확대해도 핀과 글자는 덜 커진다 — 몰려 있는 유럽이 벌어져 읽힌다. */
+  const PIN_SCALE = { at: 0.72, power: 0.8, most: 1.35 };
+  let lens = null;
+  let aimed = '';
+
+  const clamp = (value, low, high) => (low > high ? (low + high) / 2 : Math.min(high, Math.max(low, value)));
+
+  function lensRange(box) {
+    const [, , wide, high] = data.view;
+    const shape = box.clientWidth / box.clientHeight;
+    return { shape, whole: Math.max(wide, high * shape), filled: Math.min(wide, high * shape) };
+  }
+
+  function drawLens(box) {
+    const [left, top, wide, high] = data.view;
+    const { shape, whole } = lensRange(box);
+    lens.wide = clamp(lens.wide, whole / ZOOM_MOST, whole);
+    const tall = lens.wide / shape;
+    lens.x = clamp(lens.x, left + lens.wide / 2, left + wide - lens.wide / 2);
+    lens.y = clamp(lens.y, top + tall / 2, top + high - tall / 2);
+    const svg = box.querySelector('svg');
+    svg.setAttribute('viewBox', [lens.x - lens.wide / 2, lens.y - tall / 2, lens.wide, tall].join(' '));
+    svg.style.setProperty('--pin', Math.min(PIN_SCALE.most, ((PIN_SCALE.at * lens.wide) / box.clientWidth) ** PIN_SCALE.power).toFixed(3));
+    box.classList.toggle('near', lens.wide < lensRange(box).filled - 1);
+  }
+
+  /* 화면의 그 점(없으면 한가운데)을 그대로 두고 확대 · 축소. 더 바뀔 것이 없으면 false. */
+  function zoomBy(box, times, point) {
+    const rect = box.getBoundingClientRect();
+    const { shape, whole } = lensRange(box);
+    const wide = clamp(lens.wide / times, whole / ZOOM_MOST, whole);
+    if (Math.abs(wide - lens.wide) < 0.5) {
+      return false;
+    }
+    const across = point ? (point.x - rect.left) / rect.width - 0.5 : 0;
+    const down = point ? (point.y - rect.top) / rect.height - 0.5 : 0;
+    lens.x += across * (lens.wide - wide);
+    lens.y += (down * (lens.wide - wide)) / shape;
+    lens.wide = wide;
+    drawLens(box);
+    return true;
+  }
+
+  function slideBy(box, dx, dy) {
+    const unit = lens.wide / box.getBoundingClientRect().width;
+    lens.x -= dx * unit;
+    lens.y -= dy * unit;
+    drawLens(box);
+  }
+
+  /* 고른 곳(없으면 지금 있는 곳)이 바뀌었는데 보이는 자리 밖이면 그리로. */
+  function aimLens(box, spot, id) {
+    const tall = lens.wide / lensRange(box).shape;
+    const outside = Math.abs(spot.x - lens.x) > lens.wide * 0.46 || Math.abs(spot.y - lens.y) > tall * 0.46;
+    if (id !== aimed && outside) {
+      Object.assign(lens, { x: spot.x, y: spot.y });
+    }
+    aimed = id;
+  }
+
+  const middle = (points) => ({
+    x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
+    y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
+  });
+  const spread = (points) => (points.length > 1 ? Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) : 0);
+
+  /* 손가락(마우스)마다 자리를 적어 두고 한가운데가 옮겨 간 만큼 밀고, 두 손가락이 벌어진 만큼 키운다. 끌고 난 뒤의 눌림은 도시 고르기로 치지 않는다. */
+  function holdMap(box) {
+    const held = new Map();
+    let moved = 0;
+    const points = () => Array.from(held.values());
+    const release = (event) => held.delete(event.pointerId);
+    box.addEventListener('pointerdown', (event) => {
+      moved = held.size ? DRAG_SLOP : 0;
+      if (event.button || event.target.closest('.atzoom')) {
+        return;
+      }
+      held.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    });
+    box.addEventListener('pointermove', (event) => {
+      if (!held.has(event.pointerId)) {
+        return;
+      }
+      const before = points();
+      const [from, apart] = [middle(before), spread(before)];
+      const last = held.get(event.pointerId);
+      moved += Math.hypot(event.clientX - last.x, event.clientY - last.y);
+      held.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (moved < DRAG_SLOP) {
+        return;
+      }
+      box.setPointerCapture(event.pointerId);
+      const now = points();
+      slideBy(box, middle(now).x - from.x, middle(now).y - from.y);
+      if (apart) {
+        zoomBy(box, spread(now) / apart, middle(now));
+      }
+    });
+    ['pointerup', 'pointercancel'].forEach((name) => box.addEventListener(name, release));
+    box.addEventListener(
+      'click',
+      (event) => {
+        if (moved >= DRAG_SLOP) {
+          event.stopPropagation();
+          moved = 0;
+        }
+      },
+      true,
+    );
+  }
+
+  const ZOOMS = {
+    in: (box) => zoomBy(box, ZOOM_STEP),
+    out: (box) => zoomBy(box, 1 / ZOOM_STEP),
+    whole: (box) => {
+      lens.wide = lensRange(box).whole;
+      drawLens(box);
+    },
+  };
+
+  /* 다시 그린 뒤마다 부르는 쪽(탁자의 판 · 캠페인 기록지)이 부른다. */
   function settle(root) {
     const box = root.querySelector('.atmap');
-    if (!box || box.scrollWidth <= box.clientWidth) {
+    if (!box || !box.clientWidth || box.dataset.held) {
       return;
     }
-    box.scrollLeft = scrolled;
-    const pin = box.querySelector('.atpin.picked') || box.querySelector('.atpin.here');
-    const at = pin ? pin.querySelector('.dot').getBoundingClientRect().left - box.getBoundingClientRect().left : 0;
-    if (at < 0 || at > box.clientWidth - 20) {
-      box.scrollLeft += at - box.clientWidth / 2;
-    }
-    scrolled = box.scrollLeft;
-    box.addEventListener('scroll', () => (scrolled = box.scrollLeft), { passive: true });
+    box.dataset.held = '1';
+    const id = box.dataset.aim;
+    const spot = place(id);
+    lens = lens || { x: spot.x, y: spot.y, wide: lensRange(box).filled };
+    aimLens(box, spot, id);
+    drawLens(box);
+    holdMap(box);
+    /* 더 줄일 수 없으면 휠은 화면을 넘긴다. */
+    box.addEventListener(
+      'wheel',
+      (event) => zoomBy(box, event.deltaY < 0 ? 1.18 : 1 / 1.18, { x: event.clientX, y: event.clientY }) && event.preventDefault(),
+      {
+        passive: false,
+      },
+    );
+    box.querySelectorAll('[data-atzoom]').forEach((button) =>
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        ZOOMS[button.dataset.atzoom](box);
+      }),
+    );
   }
 
   /* ── 고른 도시 ── */

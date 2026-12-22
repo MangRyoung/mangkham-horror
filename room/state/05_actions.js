@@ -1012,20 +1012,18 @@
   }
 
   function minisAt(table, placeUid) {
-    return (table.minis || []).filter((mini) => mini.at === placeUid);
+    return (table.minis || []).filter((mini) => miniTouches(table, mini, placeUid));
   }
 
-  function exposeMini(table, placeUid, seat) {
-    const here = minisAt(table, placeUid);
-    if (!here.length) {
+  /* cell 이 있으면 그 칸의 은폐 카드(장소 둘레에 놓는 시나리오 — 0770_umbra). 미리 본 은폐 카드가 있으면 본 적부터, 본 미끼는 맨 나중에. */
+  function exposeMini(table, placeUid, seat, cell) {
+    const mini = pickToExpose(table, placeUid, cell);
+    const place = placeOf(table, placeUid);
+    if (!mini || exposeInUmbra(table, place, seat, mini)) {
       return;
     }
-    /* 미리 본 은폐 카드(079989 「은폐 보기」)가 있으면 본 적부터, 본 미끼는 맨 나중에. */
-    const pool = ['적', undefined, '미끼'].map((seen) => here.filter((one) => one.seen === seen)).find((group) => group.length);
-    const mini = pool[Math.floor(Math.random() * pool.length)];
     table.minis = table.minis.filter((item) => item !== mini);
     const enemy = mini.uid && table.enemies.find((item) => item.uid === mini.uid);
-    const place = placeOf(table, placeUid);
     if (!enemy) {
       log(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(place.code) + '」의 은폐 카드를 드러냈어요 — 미끼였어요.');
       happen('미끼 드러남', { seat: seat ? seat.id : table.active, place: placeUid });
@@ -1036,7 +1034,7 @@
       table,
       (seat ? seat.name + ': ' : '') + '은폐 카드를 드러냈어요 — 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(place.code) + '」에 나왔어요.',
     );
-    if (!table.enemies.some((item) => item.shadow)) {
+    if (!table.shade && !table.enemies.some((item) => item.shadow)) {
       table.minis = [];
       autoLog(table, '그림자 속에 남은 적이 없어 남은 은폐 카드를 모두 치웠어요.');
     }

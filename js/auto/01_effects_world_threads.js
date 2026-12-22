@@ -126,6 +126,7 @@
     [/^모두 같은 장소$/, () => ({ kind: 'allTogether', want: true })],
     [/^모두 쓰러짐$/, () => ({ kind: 'allDown', want: true })],
     [/^모두 떠남$/, () => ({ kind: 'allGone', want: true })],
+    [/^둘레 차례 이룸 (\S+)$/, (found) => ({ kind: 'umbraOpen', want: true, codes: found[1].split('|') })],
     [/^카드 장소 비었음 (\S+)$/, (found) => ({ kind: 'emptyPlace', want: true, codes: found[1].split('|') })],
     [/^특성 장소 단서 없음 (\S+)$/, (found) => ({ kind: 'emptyTrait', want: true, trait: found[1] })],
     [/^카드 붙은 장소 단서 없음 (\S+)$/, (found) => ({ kind: 'emptyUnder', want: true, codes: found[1].split('|') })],

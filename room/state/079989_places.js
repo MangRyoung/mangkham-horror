@@ -315,12 +315,8 @@
   function effectMiniPeek(table, seat, item, effect) {
     const fresh = shuffle(minisAt(table, item.place).filter((mini) => !mini.seen)).slice(0, effect.count);
     fresh.forEach((mini) => {
-      const enemy = mini.uid && table.enemies.find((one) => one.uid === mini.uid);
-      mini.seen = enemy ? '적' : '미끼';
-      autoLog(
-        table,
-        seat.name + ': 「' + nameOf(placeOf(table, item.place).code) + '」의 은폐 카드를 봤어요 — ' + (enemy ? nameOf(enemy.code) : '미끼') + '.',
-      );
+      mini.seen = miniFace(table, mini);
+      autoLog(table, seat.name + ': 「' + nameOf(placeOf(table, item.place).code) + '」의 은폐 카드를 봤어요 — ' + miniName(table, mini) + '.');
     });
     if (!fresh.length) {
       log(table, '알림 — 「' + nameOf(item.code) + '」: 그 장소에는 아직 안 본 은폐 카드가 없어요.');
