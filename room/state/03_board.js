@@ -614,7 +614,9 @@
     };
     table.places = startPlaces(table, scene);
     sheets.forEach((sheet) => addSeat(table, sheet));
+    table.noted = MKH.campaign.bookHere(run, reference.code);
     steps.forEach((step) => bookedStep(table, step));
+    delete table.noted;
     settleBoard(table);
     startAtOnlyPlace(table);
     tellUnplaced(table);

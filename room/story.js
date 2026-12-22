@@ -39,7 +39,10 @@ MKH.tablestory = (function () {
   const partsOf = (data, reference) => list((data.parts || {})[reference]);
   const recordKey = (data, reference, scene) => (partsOf(data, reference).length ? reference + '~' + scene : reference);
 
-  /* 이 탁자가 하는 장면: 사람이 고른 것(table.part) → 아직 안 끝낸 첫 장면. */
+  /* 펼 때 「질문 부」에 답한 부(「2부」 · 「2부 강탈」 → 둘째 장면). */
+  const askedPart = (table, parts) => parts[parseInt((table.answers || {})['부'], 10) - 1];
+
+  /* 이 탁자가 하는 장면: 사람이 고른 것(table.part) → 펼 때 답한 부 → 아직 안 끝낸 첫 장면. */
   function sceneOf(data, table, run) {
     const parts = partsOf(data, table.ref);
     if (!parts.length) {
@@ -47,7 +50,7 @@ MKH.tablestory = (function () {
     }
     const log = (run && run.log) || {};
     const left = parts.filter((id) => !(log[recordKey(data, table.ref, id)] || {}).done);
-    return parts.includes(table.part) ? table.part : left[0] || parts[parts.length - 1];
+    return parts.includes(table.part) ? table.part : askedPart(table, parts) || left[0] || parts[parts.length - 1];
   }
 
   /* 같은 참조 카드로 이어서 할 장면이 남았나(1부를 끝냈으면 2부). */

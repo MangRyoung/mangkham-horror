@@ -211,6 +211,12 @@ MKH.campaign = (function () {
     return campaignOf(scen) || (rows.find((row) => row.code === scen) || rows[rows.length - 1] || {}).camp || '';
   }
 
+  /* 펼 시나리오의 캠페인 칸들(run.book[캠페인]) — 준비가 기록지를 읽을 때(room/state/0767_parts.js). */
+  const bookHere = (run, scen) => ((run || {}).book || {})[campaignHere(run, scen)] || {};
+
+  /* 한 참조 카드로 여러 부를 하는 시나리오에서 끝낸 부의 수(기록 열쇠 「참조 카드~장면」 — room/story.js recordKey). */
+  const partsDone = (run, scen) => Object.keys((run || {}).log || {}).filter((key) => key.startsWith(scen + '~') && run.log[key].done).length;
+
   /* 같은 캠페인에서 끝낸 것만(skip = 다시 펴는 그 시나리오 — 그 시나리오의 것은 준비에서 다시 넣는다). */
   function campaignRows(run, scen = '') {
     const camp = campaignHere(run, scen);
@@ -565,6 +571,8 @@ MKH.campaign = (function () {
     changeWords,
     campaignOf,
     campaignHere,
+    bookHere,
+    partsDone,
     campaignName,
     timeline,
     loggedLines,

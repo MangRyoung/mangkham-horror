@@ -460,7 +460,7 @@
 
   Object.assign(SETUP_STEPS, {
     threadDeck: (table, step) => {
-      step.codes.forEach((code) => takeAside(table, code));
+      step.codes.forEach((code) => takeAside(table, code) || takeFromPiles(table, code));
       table[step.thread].codes = step.codes.slice();
       table[step.thread].at = 0;
     },

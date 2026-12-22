@@ -6380,6 +6380,64 @@ MKH.auto = (function () {
       (found) => ({ op: 'cluesToValue', codes: found[1].split('|'), revealed: Boolean(found[2]), most: Number(found[3] || 0) }),
       ['그 장소들에 단서를 인쇄된 값까지(「최대 1인원」이면 그만큼만)', '세팅: 장소 단서 값까지 06300|06301'],
     ],
+    /* 12-23 여러 부로 나뉜 시나리오(얼음과 죽음 · 광기의 심장부 · 고대 문명의 심장부)의 부마다 다른 준비 — room/state/0767_parts.js. */
+    [
+      /^세팅: 더미 걷기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'pilesDown', names: found[1].split('|') }),
+      ['쌓아 둔 더미를 따로 둔 카드로 되돌리기', '세팅: 더미 걷기 환영체|미지의_장소'],
+    ],
+    [
+      /^세팅: 기록지 장소 공개 (\S+)$/,
+      'step',
+      (found) => ({ op: 'notedPlaces', section: found[1] }),
+      ['기록지의 그 칸에 적힌 장소를 공개해 두기', '세팅: 기록지 장소 공개 locations_revealed'],
+    ],
+    [
+      /^세팅: 실종 나누기 (\S+) 적 (\S+) 이야기 (\S+) @ 특성 (\S+)$/,
+      'step',
+      (found) => ({ op: 'missingUnder', section: found[1], foes: found[2].split('|'), stories: found[3].split('|'), trait: found[4] }),
+      [
+        '기록지에 실종된 사람의 적과 무작위 이야기 카드를 그 특성 장소 밑에 한 장씩',
+        '세팅: 실종 나누기 expedition_team 적 08535|08536 이야기 08527|08528 @ 특성 Uncharted',
+      ],
+    ],
+    [
+      /^세팅: 적 밑에 나누기 (\S+) @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'dealUnderFoes', codes: found[1].split('|'), foe: found[2] }),
+      ['카드를 섞어 판의 그 적들 밑에 고르게', '세팅: 적 밑에 나누기 08515|08689 @ 08547'],
+    ],
+    [
+      /^세팅: 기록지 카드 승점 더미로 (\S+)$/,
+      'step',
+      (found) => ({ op: 'notedVictory', section: found[1] }),
+      ['기록지 그 칸의 카드를 승점 더미로', '세팅: 기록지 카드 승점 더미로 memories_banished'],
+    ],
+    [
+      /^세팅: 기록지 장소 놓기 (\S+) (\d+)칸$/,
+      'step',
+      (found) => ({ op: 'notedLand', section: found[1], wide: Number(found[2]) }),
+      ['기록지 그 칸의 장소를 한 줄에 n칸씩', '세팅: 기록지 장소 놓기 memories_discovered 5칸'],
+    ],
+    [
+      /^세팅: 보유에서 따로 두기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'asideFromBox', codes: found[1].split('|') }),
+      ['보유 카드에서 꺼내 따로 둠', '세팅: 보유에서 따로 두기 <카드>|<카드>'],
+    ],
+    [
+      /^세팅: 시작 자원 (\d+)$/,
+      'step',
+      (found) => ({ op: 'startPurse', count: Number(found[1]) }),
+      ['기본 시작 자원 5 대신 그만큼', '세팅: 시작 자원 4'],
+    ],
+    [
+      /^세팅: 장소 단서 비우기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'placeCluesOff', codes: found[1].split('|') }),
+      ['그 장소의 단서를 모두 치우기', '세팅: 장소 단서 비우기 08502'],
+    ],
     [/^세팅: 적 피해 모두 치유 (\S+)$/, 'step', (found) => ({ op: 'foeMend', codes: found[1].split('|') })],
     [
       /^세팅: (주요사건|주요목적) 바로 (\S+?)( 파멸 그대로)?$/,

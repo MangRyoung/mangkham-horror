@@ -448,6 +448,10 @@ MKH.roomdialogs = (function () {
     return line && MKH.campaign.wasDone(run, line.ref) ? line.answer : '';
   }
 
+  /* 「질문 부: …」 — 끝낸 부 다음 것. */
+  const PART_ASK = '부';
+  const nextPart = (run, ask) => (ask.key === PART_ASK && run ? ask.answers[MKH.campaign.partsDone(run, setupPick.ref)] || '' : '');
+
   function recordedAnswer(ask) {
     const run = setupPlan().keeps;
     const logged = MKH.campaign.loggedLines(run, setupPick.ref);
@@ -455,7 +459,7 @@ MKH.roomdialogs = (function () {
     const tied = MKH.auto.records(setupPick.ref).find((record) => record.key === ask.key && ask.answers.includes(record.answer) && has(record.text));
     const found = LOG_ASK.exec(ask.text);
     const written = tied ? tied.answer : found && ask.answers.includes(YES) && has(found[1]) ? YES : '';
-    return written || recordedCount(run, logged, ask) || finishedAnswer(run, ask);
+    return written || recordedCount(run, logged, ask) || finishedAnswer(run, ask) || nextPart(run, ask);
   }
 
   /* 펴기에 넘길 답: 누른 답 → 진행 기록에서 읽은 답 → (없으면 구문 쪽에서 첫 답). */
