@@ -553,10 +553,13 @@
     underPass: effectUnderPass,
     underToDeck: fromUnder(
       (table, seat, code) => {
-        disownCard(table, code, seat);
-        if (mixInto(table, seat, [code])) {
-          moveLog(table, seat.name + ': 장소 밑의 「' + nameOf(code) + '」을(를) 덱에 섞었어요.', code, { seat });
+        if (mixBarred(table, seat, [code])) {
+          underMe(table, seat).unshift(code);
+          return;
         }
+        disownCard(table, code, seat);
+        seat.deck = shuffle(seat.deck.concat(code));
+        moveLog(table, seat.name + ': 장소 밑의 「' + nameOf(code) + '」을(를) 덱에 섞었어요.', code, { seat });
       },
       (code) => !(MKH.data.card(code) || {}).encounter_code,
     ),

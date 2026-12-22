@@ -92,11 +92,10 @@
   }
 
   function effectIntoEncounterTop(table, seat, item, effect) {
-    removeFromZones(seat, item);
-    if (encounterEmpty(table)) {
-      mixInto(table, null, [item.code]);
+    if (mixBarred(table, null, [item.code])) {
       return;
     }
+    removeFromZones(seat, item);
     const top = table.enc.deck.splice(0, effect.count);
     table.enc.deck.unshift(...shuffle(top.concat(item.code)));
   }
@@ -1251,8 +1250,10 @@
     const toHand = take(effect.hand);
     const toDeck = take(effect.deck);
     seat.hand.push(...toHand);
-    if (toDeck.length) {
-      mixInto(table, seat, toDeck);
+    if (mixBarred(table, seat, toDeck)) {
+      table.aside.push(...toDeck.splice(0));
+    } else if (toDeck.length) {
+      seat.deck = shuffle(seat.deck.concat(toDeck));
     }
     autoLog(
       table,

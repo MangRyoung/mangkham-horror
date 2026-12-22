@@ -48,6 +48,17 @@
     inSecond(table, () => runEffects(table, seat, item, effect.effects));
   }
 
+  /* 둘째 조우 덱도 비면 버린 더미가 새 덱이 되고, 둘 다 비었으면 한 장은 섞어 넣지 못한다(026 mixBarred 와 같은 규칙). */
+  function secondBarred(table, home, deck, gone, code) {
+    if (!home[deck].length) {
+      home[deck] = shuffle((home[gone] || []).splice(0));
+    }
+    if (!home[deck].length) {
+      noteLog(table, '알림 — 둘째 조우 덱에 카드가 한 장도 없어 「' + nameOf(code) + '」을(를) 섞어 넣지 못해요(FAQ 1.13).');
+    }
+    return !home[deck].length;
+  }
+
   function effectSelfToSecond(table, seat, item, effect) {
     const pile = secondDeck(table);
     const spot = cardSpot(table, item);
@@ -55,19 +66,18 @@
       lostSelf(table, item);
       return;
     }
-    LEAVE_SELF[spot.kind](table, spot);
     const [home, deck, gone] = pile.swapped ? [table.enc, 'deck', 'discard'] : [pile, 'codes', 'gone'];
-    /* 덱이 비면 버린 더미가 새 덱이 된다. 둘 다 비었으면 한 장은 못 섞고 버린 더미로(026 mixInto 와 같은 규칙). */
-    const again = effect.mix && !home[deck].length ? (home[gone] || []).splice(0) : [];
-    const mixed = effect.mix && home[deck].length + again.length > 0;
-    home[deck].push(...shuffle(again));
-    if (mixed) {
+    if (effect.mix && secondBarred(table, home, deck, gone, item.code)) {
+      return;
+    }
+    LEAVE_SELF[spot.kind](table, spot);
+    if (effect.mix) {
       home[deck] = shuffle(home[deck].concat(item.code));
     } else {
       home[gone] = (home[gone] || []).concat(item.code);
       pile.own = Array.from(new Set((pile.own || []).concat(item.code)));
     }
-    const where = pile.name.replace(/_/g, ' ') + (mixed ? '에 섞었어요.' : '의 버린 더미에 놓았어요.');
+    const where = pile.name.replace(/_/g, ' ') + (effect.mix ? '에 섞었어요.' : '의 버린 더미에 놓았어요.');
     moveLog(table, '「' + nameOf(item.code) + '」을(를) ' + where, item.code);
   }
 
@@ -215,11 +225,10 @@
   /* ── 그 밖의 일 ── */
   function effectWeakHome(table, seat) {
     const weak = seat.discard.filter(isWeakness);
-    if (weak.length) {
+    if (weak.length && !mixBarred(table, seat, weak)) {
       seat.discard = seat.discard.filter((code) => !isWeakness(code));
-      if (mixInto(table, seat, weak)) {
-        autoLog(table, seat.name + ': 버린 더미의 약점 ' + weak.length + '장을 덱에 섞었어요.');
-      }
+      seat.deck = shuffle(seat.deck.concat(weak));
+      autoLog(table, seat.name + ': 버린 더미의 약점 ' + weak.length + '장을 덱에 섞었어요.');
     }
   }
 

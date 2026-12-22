@@ -352,8 +352,8 @@
       return table.seats[seatId].name + '의 위협 영역';
     },
     seatDeck: (table, code, seatId) => {
-      const mixed = mixInto(table, table.seats[seatId], [code]);
-      return table.seats[seatId].name + (mixed ? '의 덱(섞음)' : '의 버린 더미');
+      table.seats[seatId].deck = shuffle(table.seats[seatId].deck.concat(code));
+      return table.seats[seatId].name + '의 덱(섞음)';
     },
     hollow: (table, code, seatId) => {
       addHollow(table, table.seats[seatId], code);
@@ -368,7 +368,10 @@
     },
     deckTop: (table, code) => table.enc.deck.unshift(code) && '조우 덱 맨 위',
     deckBottom: (table, code) => table.enc.deck.push(code) && '조우 덱 맨 밑',
-    deckShuffle: (table, code) => (mixInto(table, null, [code]) ? '조우 덱(섞음)' : '조우 버린 더미'),
+    deckShuffle: (table, code) => {
+      table.enc.deck = shuffle(table.enc.deck.concat(code));
+      return '조우 덱(섞음)';
+    },
     discard: (table, code) => table.enc.discard.push(code) && '조우 버린 더미',
     aside: (table, code) => table.aside.push(code) && '따로 둔 카드',
     victory: (table, code) => table.victory.push(code) && '승점 더미',
@@ -413,6 +416,12 @@
     },
   };
 
+  /* 손으로 「덱에 섞기」도 빈 덱이면 하지 않는다(FAQ 1.13 — 맨 위 · 맨 밑으로는 놓인다). */
+  function moveMixBarred(table, src, dest, arg) {
+    const [kind, id] = dest === 'mixIn' ? arg.key.split(':') : [{ seatDeck: 'seat', deckShuffle: 'enc' }[dest], arg];
+    return (kind === 'seat' || kind === 'enc') && mixBarred(table, kind === 'seat' ? table.seats[id] : null, [src.code]);
+  }
+
   function moveCard(table, src, dest, arg) {
     if (src.from === 'zone' && ZONE_WORDS[dest]) {
       passZoneItem(table, src, dest, arg);
@@ -421,6 +430,9 @@
     /* 12-20 16:24 판의 적을 추격 영역으로: 피해 · 파멸을 남긴 채(새 적으로 만들지 않는다). */
     if (src.from === 'enemy' && dest === 'pursuit') {
       toPursuit(table, src.uid);
+      return;
+    }
+    if (moveMixBarred(table, src, dest, arg)) {
       return;
     }
     /* 들어내기 전에 이름을 적어 둔다(손 · 덱의 자리가 바뀐다). */

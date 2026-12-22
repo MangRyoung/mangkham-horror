@@ -833,8 +833,12 @@
     '차례 끝에 손으로': (table, seat, uid) => leaveZone(table, seat, 'play', uid, true),
     '라운드 끝에 버리기': (table, seat, uid) => leaveZone(table, seat, 'play', uid, false),
     '라운드 끝에 덱에 섞기': (table, seat, uid) => {
+      if (mixBarred(table, seat, [zoneItem(seat, 'play', uid).code])) {
+        return;
+      }
       leaveZone(table, seat, 'play', uid, true);
-      mixInto(table, seat, [seat.hand.pop()]);
+      seat.deck.push(seat.hand.pop());
+      shuffle(seat.deck);
     },
   };
 
@@ -896,7 +900,14 @@
   /* 낸 사건을 버린 더미 대신 둘 곳(걸어 둔 것이 있을 때) — 낸 효과까지 하고 나서. */
   const AFTER_PLAY = {
     '덱 밑으로': (table, seat, code) => seat.deck.push(code),
-    '덱에 섞기': (table, seat, code) => mixInto(table, seat, [code]),
+    '덱에 섞기': (table, seat, code) => {
+      if (mixBarred(table, seat, [code])) {
+        seat.discard.push(code);
+        return;
+      }
+      seat.deck.push(code);
+      shuffle(seat.deck);
+    },
     '게임에서 빼기': (table, seat, code) => (seat.removed = (seat.removed || []).concat(code)),
   };
 
@@ -1081,8 +1092,12 @@
 
   function effectAttachedToDeck(table, seat, item) {
     const card = zoneItem(seat, 'play', item.uid);
-    const one = card && (card.attached || []).pop();
-    if (one && mixInto(table, seat, [one.code])) {
+    const held = (card && card.attached) || [];
+    const one = held[held.length - 1];
+    if (one && !mixBarred(table, seat, [one.code])) {
+      held.pop();
+      seat.deck.push(one.code);
+      shuffle(seat.deck);
       log(table, seat.name + ': 「' + nameOf(item.code) + '」에 붙은 카드 한 장을 덱에 섞었어요.');
     }
   }
@@ -1114,16 +1129,23 @@
     askOne(table, seat, item, options, '손에 그런 카드가 없어요.');
   }
 
-  /* 몇 장을 고를지는 고르기가 끝나야 안다 — 빈 덱에 한 장만 골랐으면 그 카드는 버린 더미로(026 mixInto). */
-  function effectHandMixed(table, seat) {
-    const codes = seat.mixed === seat.deck.length ? seat.deck.splice(0) : [];
-    mixInto(table, seat, codes);
+  /* 몇 장을 고를지는 고르기가 끝나야 안다 — 빈 덱에 한 장만 골랐으면 그 카드는 손에 남는다(FAQ 1.13). */
+  function effectDeckShuffled(table, seat) {
+    const only = seat.mixedCode;
+    delete seat.mixedCode;
+    if (only && seat.mixed === 1 && seat.deck.length === 1 && seat.deck[0] === only) {
+      seat.deck = [];
+      mixBarred(table, seat, [only]);
+      seat.hand.push(only);
+      seat.mixed = 0;
+    }
+    shuffle(seat.deck);
   }
 
   function effectHandToDeckPick(table, seat, item, effect) {
     seat.mixed = effect.again ? seat.mixed : 0;
     const next = Object.assign({}, effect, { again: true });
-    const done = { text: '그만 — 덱 섞기', effects: [{ op: 'handMixed' }].concat(effect.effects) };
+    const done = { text: '그만 — 덱 섞기', effects: [{ op: 'deckShuffled' }].concat(effect.effects) };
     const options = handOptions(
       seat,
       item,
@@ -1546,9 +1568,9 @@
     handIntoDeck: (table, seat, item, effect) => {
       seat.deck.push(pickFromHand(table, seat, effect.code));
       seat.mixed = (seat.mixed || 0) + 1;
+      seat.mixedCode = effect.code;
     },
-    handMixed: effectHandMixed,
-    deckShuffled: (table, seat) => shuffle(seat.deck),
+    deckShuffled: effectDeckShuffled,
     burnHand: effectBurnHand,
     handDrop: (table, seat, item, effect) => {
       seat.discard.push(pickFromHand(table, seat, effect.code));

@@ -138,14 +138,13 @@
       tell(table, item, '따로 둔 「' + nameOf(effect.codes[0]) + '」이(가) 더 없어요 — ' + seat.name + '의 몫은 카드 글대로 해 주세요.');
       return;
     }
+    if (mixBarred(table, seat, [code])) {
+      return;
+    }
     takeAside(table, code);
-    const mixed = mixInto(table, seat, [code]);
+    seat.deck = shuffle(seat.deck.concat(code));
     seat.gained = (seat.gained || []).concat(code);
-    moveLog(
-      table,
-      seat.name + ': 따로 둔 「' + nameOf(code) + '」을(를) ' + (mixed ? '덱에 섞었어요' : '얻었어요') + ' — 끝낼 때 시트 덱에도 넣어요.',
-      code,
-    );
+    moveLog(table, seat.name + ': 따로 둔 「' + nameOf(code) + '」을(를) 덱에 섞었어요 — 끝낼 때 시트 덱에도 넣어요.', code);
   }
 
   Object.assign(COUNT_OF, {

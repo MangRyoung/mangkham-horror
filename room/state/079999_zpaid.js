@@ -127,11 +127,10 @@
 
   function effectGoneToDeck(table, seat, item) {
     const owner = (seat ? [seat] : []).concat(seatList(table)).find((one) => one.discard.includes(item.code));
-    if (owner) {
+    if (owner && !mixBarred(table, owner, [item.code])) {
       owner.discard.splice(owner.discard.lastIndexOf(item.code), 1);
-      if (mixInto(table, owner, [item.code])) {
-        moveLog(table, owner.name + ': 「' + nameOf(item.code) + '」을(를) 덱에 섞었어요.', item.code, { seat: owner });
-      }
+      owner.deck = shuffle(owner.deck.concat(item.code));
+      moveLog(table, owner.name + ': 「' + nameOf(item.code) + '」을(를) 덱에 섞었어요.', item.code, { seat: owner });
     }
   }
 

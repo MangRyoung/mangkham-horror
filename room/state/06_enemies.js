@@ -166,9 +166,12 @@
     if (enemy.gone === '섞고 급증') {
       /* 조우 덱에 이 카드뿐이면 섞고 뽑기가 끝없이 되풀이되니 거기서 멈춘다. */
       const others = table.enc.deck.concat(table.enc.discard).some((code) => code !== enemy.code);
-      if (mixInto(table, null, [enemy.code])) {
-        autoLog(table, name + '조우 덱에 도로 섞었어요.' + (others ? '' : ' 다른 조우 카드가 없어 더 뽑지 않아요.'));
+      if (mixBarred(table, null, [enemy.code])) {
+        shown.held = true;
+        return others;
       }
+      table.enc.deck = shuffle(table.enc.deck.concat(enemy.code));
+      autoLog(table, name + '조우 덱에 도로 섞었어요.' + (others ? '' : ' 다른 조우 카드가 없어 더 뽑지 않아요.'));
       return others;
     }
     shown.held = true;

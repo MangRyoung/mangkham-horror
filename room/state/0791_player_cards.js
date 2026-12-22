@@ -228,7 +228,10 @@
   /* 고른 적(table.target)을 판에서 보낸다 — 버리기 · 조우 덱 섞기 · 덱 밑 · 승점 더미. 「(정예 빼고)」는 후보에서 이미 뺀다. */
   const AWAY_TO = {
     '버린 더미로': (table, code) => table.enc.discard.push(code),
-    '조우 덱에 섞기': (table, code) => mixInto(table, null, [code]),
+    '조우 덱에 섞기': (table, code) => {
+      table.enc.deck.push(code);
+      shuffle(table.enc.deck);
+    },
     '조우 덱 밑으로': (table, code) => table.enc.deck.push(code),
     '승점 더미로': (table, code) => table.victory.push(code),
   };
@@ -240,6 +243,9 @@
   function effectEnemyAway(table, seat, item, effect) {
     const enemy = targetEnemy(table);
     if (!enemy || (effect.notTrait && hasTraitCode(enemy.code, effect.notTrait))) {
+      return;
+    }
+    if (effect.to === '조우 덱에 섞기' && mixBarred(table, null, [enemy.code])) {
       return;
     }
     const code = MOVE_FROM.enemy(table, { uid: enemy.uid });

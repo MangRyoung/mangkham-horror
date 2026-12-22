@@ -70,7 +70,9 @@
 
   function effectVictoryToDeck(table, seat, item, effect) {
     const index = table.victory.indexOf(effect.code);
-    if (index >= 0 && mixInto(table, null, table.victory.splice(index, 1))) {
+    if (index >= 0 && !mixBarred(table, null, [effect.code])) {
+      table.enc.deck.push(...table.victory.splice(index, 1));
+      shuffle(table.enc.deck);
       autoLog(table, '승점 더미의 「' + nameOf(effect.code) + '」을(를) 조우 덱에 섞었어요.');
     }
   }
@@ -168,8 +170,11 @@
     const [code] = from.splice(Math.floor(Math.random() * from.length), 1);
     if (effect.to) {
       intoPile(table, code, effect.to);
+    } else if (mixBarred(table, null, [code])) {
+      from.push(code);
+      return;
     } else {
-      mixInto(table, null, [code]);
+      table.enc.deck = shuffle(table.enc.deck.concat(code));
     }
     autoLog(
       table,

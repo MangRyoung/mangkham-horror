@@ -74,10 +74,16 @@
     }
   }
 
+  /* 빈 덱이면 꺼내지 않는다 — 폭로 중인 약점 · 낸 사건은 그대로 버려지고, 판의 카드는 그 자리에 남는다. */
   function effectSelfToDeck(table, seat, item) {
+    if (mixBarred(table, seat, [item.code])) {
+      delete seat.replayed;
+      return;
+    }
     const code = pullAny(table, seat, item);
     delete seat.replayed;
-    if (code && mixInto(table, seat, [code])) {
+    if (code) {
+      seat.deck = shuffle(seat.deck.concat(code));
       autoLog(table, seat.name + ': 「' + nameOf(code) + '」을(를) 덱에 넣고 섞었어요.');
     }
   }
@@ -85,8 +91,12 @@
   /* 육신을 벗어난 경험. */
   function effectHandRenew(table, seat, item) {
     const count = seat.hand.length;
+    if (mixBarred(table, seat, seat.hand)) {
+      return;
+    }
+    seat.deck = shuffle(seat.deck.concat(seat.hand));
+    seat.hand = [];
     autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」 — 손 ' + count + '장을 덱에 섞고 같은 수를 뽑아요.');
-    mixInto(table, seat, seat.hand.splice(0));
     runEffects(table, seat, item, MKH.auto.parseSteps('카드 뽑기 ' + count));
   }
 

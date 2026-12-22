@@ -295,10 +295,12 @@
     },
     weakBack: effectWeakBack,
     weakBackOne: (table, seat, item, effect) => {
-      seat.discard.splice(seat.discard.indexOf(effect.code), 1);
-      if (mixInto(table, seat, [effect.code])) {
-        moveLog(table, seat.name + ': 「' + nameOf(effect.code) + '」을(를) 덱에 섞었어요.', effect.code, { seat });
+      if (mixBarred(table, seat, [effect.code])) {
+        return;
       }
+      seat.discard.splice(seat.discard.indexOf(effect.code), 1);
+      seat.deck = shuffle(seat.deck.concat(effect.code));
+      moveLog(table, seat.name + ': 「' + nameOf(effect.code) + '」을(를) 덱에 섞었어요.', effect.code, { seat });
     },
     packUnder: effectPackUnder,
     packOne: effectPackOne,
