@@ -224,6 +224,7 @@
         autoLog(after, '「' + nameOf(enemy.code) + '」 — 들어오며 단서 ' + clues + '을(를) 얹었어요.');
       }
     });
+    fresh.forEach((enemy) => bearKeys(after, enemy, enemy.code, false));
     const dooming = fresh.filter((enemy) => MKH.auto.spawnDoom(enemy.code));
     dooming.forEach((enemy) => {
       const doom = MKH.auto.spawnDoom(enemy.code);

@@ -977,9 +977,10 @@
      나오면 적은 그림자 속(판 밖 · enemy.shadow)에 두고, 그 적의 카드 하나 + 미끼 n장을 섞어 뽑은 조사자에게서 가까운 장소부터 고르게 하나씩 놓는다(table.minis — [{ id, uid(적 · 미끼는 빈 글), at }]).
      드러내기(장소 창 — 그 장소 장막값으로 전투 · 회피하거나 조사에 성공했을 때, 단서 · 피해 대신)는 그 장소의 카드 하나를 무작위로 뒤집는다: 미끼는 치우고, 적이면 그 장소에 나와 드러낸 조사자와 교전.
      그림자 속 적이 남지 않으면 남은 카드를 모두 치운다. */
-  function conceal(table, enemy, seat) {
-    const count = MKH.auto.mobCount(enemy.code, 'conceal', Math.max(1, table.order.length));
-    const order = placesByDistance(table, placeOf(table, seat && seat.at) || table.places[0]);
+  function conceal(table, enemy, seat, { extra = 0, but = [] } = {}) {
+    const own = concealCount(table, enemy);
+    const count = own && own + extra;
+    const order = placesByDistance(table, placeOf(table, seat && seat.at) || table.places[0]).filter((place) => !but.includes(place.uid));
     if (!count || !order.length) {
       return;
     }
@@ -988,6 +989,18 @@
     const cards = shuffle([enemy.uid].concat(Array.from({ length: count }, () => '')));
     table.minis = (table.minis || []).concat(cards.map((uid, index) => ({ id: nextUid(table), uid, at: order[index % order.length].uid })));
     autoLog(table, '은폐 — 「' + nameOf(enemy.code) + '」이(가) 그림자 속으로 숨었어요(은폐 카드 ' + cards.length + '장을 가까운 장소부터 놓음).');
+  }
+
+  /* 12-23 진홍색 열쇠: 적에 인쇄된 은폐 + 지금 주요사건 · 주요목적이 주는 은폐(「은폐 얻음: …」 — 어둠 속의 교단 · 진실과 거짓). */
+  function concealCount(table, enemy) {
+    const players = Math.max(1, table.order.length);
+    const printed = MKH.auto.mobCount(enemy.code, 'conceal', players);
+    const given = ['agenda', 'act']
+      .map((name) => (table[name] && table[name].codes[table[name].at]) || '')
+      .flatMap((thread) => MKH.auto.givenConceal(thread))
+      .filter((line) => (line.trait ? !enemy.owner && hasTraitCode(enemy.code, line.trait) : line.codes.includes(enemy.code)))
+      .map((line) => line.count * (line.perInvestigator ? players : 1));
+    return printed || Math.max(0, ...given);
   }
 
   function placesByDistance(table, from) {

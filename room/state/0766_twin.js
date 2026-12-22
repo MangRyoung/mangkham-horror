@@ -96,6 +96,7 @@
 
   /* 화면이 「누구에게 줄까요?」 창을 연다(table 04_flow offerGive). */
   function stepGiveAsk(table, step) {
+    step.codes.filter((code) => !table.aside.includes(code) && pullFace(table, code)).forEach((code) => table.aside.push(code));
     table.giveAsk = step.codes.filter((code) => table.aside.includes(code));
   }
 

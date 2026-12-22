@@ -441,7 +441,10 @@ MKH.roomdialogs = (function () {
       line.from === '칸'
         ? MKH.logbook.countOf(run, MKH.campaign.campaignHere(run, setupPick.ref), line.what)
         : MKH.logbook.countInLines(logged, line.what);
-    return count === null ? '' : answerForCount(ask.answers, count) || '';
+    if (count === null) {
+      return '';
+    }
+    return line.below ? line.below[count < line.below.limit ? 'yes' : 'no'] : answerForCount(ask.answers, count) || '';
   }
 
   function finishedAnswer(run, ask) {

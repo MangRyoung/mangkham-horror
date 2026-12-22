@@ -567,7 +567,7 @@
       change((next) => rules().revealShown(next, ui.focus.index));
       dialogs().close();
     },
-    sceneButton: (data) => change((next) => pressSceneButton(next, Number(data.id))),
+    sceneButton: (data) => sceneButton(Number(data.id)),
     tableCounter: (data) => change((next) => (next.counters[Number(data.id)].value += Number(data.by))),
     /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 시나리오가 두지 않은 수치(깊이 · 심연의 힘 · 소란 · 날짜 …)를 손으로 — 손으로 더한 것만 이름 고치기 · 지우기. */
     tableCounterAdd: () => {

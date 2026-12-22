@@ -236,7 +236,7 @@ MKH.tablestory = (function () {
     if (holder.type === 'investigator') {
       return (table.seats[holder.seat] || { name: '조사자' }).name;
     }
-    return holder.enemy ? cardOf(holder.enemy).name : '';
+    return holder.enemy ? cardOf(MKH.atlas.bearerCard(holder.enemy)).name : '';
   }
 
   /* 「다음은 이 시나리오」라고 적힌 줄(js/guideeffects.js next)이 있으면 그 참조 카드. */

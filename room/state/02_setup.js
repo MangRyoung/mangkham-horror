@@ -269,7 +269,7 @@
 
   /* 더미 빼기: 더미 맨 위 n장을 게임에서 뺀다. */
   function stepPileDrop(table, step) {
-    pileOf(table, step.name).splice(0, table.order.length >= 3 ? step.many : step.count);
+    pileOf(table, step.name).splice(0, MKH.auto.count(table.order.length >= 3 ? step.many : step.count, table.order.length));
   }
 
   /* 더미 맨 위 카드를 뽑아 「따로 둔 카드」로 꺼낸다(거기서 판에 놓는다). 뽑은 카드의 자리를 돌려준다. */

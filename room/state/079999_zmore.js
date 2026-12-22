@@ -51,7 +51,7 @@
       log(table, '알림 — 「' + nameOf(item.code) + '」: 그림자 속으로 보낼 적이나 은폐 카드를 놓을 장소가 없어요.');
       return;
     }
-    const count = effect.count || MKH.auto.mobCount(enemy.code, 'conceal', Math.max(1, table.order.length));
+    const count = effect.count || concealCount(table, enemy);
     Object.assign(enemy, { at: '', engaged: '', shadow: true });
     const minis = shuffle([enemy.uid].concat(Array.from({ length: count }, () => ''))).map((uid) => ({ id: nextUid(table), uid }));
     dealMinis(table, minis, places);

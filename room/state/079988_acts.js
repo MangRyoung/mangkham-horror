@@ -99,6 +99,13 @@
     return { code: taken.code || taken, at };
   }
 
+  /* 12-23 두 면이 제 번호를 가진 카드(열쇠 · 동지회 일원 — 적 a / 자산 b): 다른 면으로 놓여 있으면 그것을 꺼내 적은 면으로 돌려준다. */
+  function pullFace(table, code) {
+    const base = code.replace(/[ab]$/, '');
+    const found = pullCard(table, [code]) || pullCard(table, [base, base + 'a', base + 'b']);
+    return found && { code, at: found.at };
+  }
+
   /* 「○○에서 가장 가까운 조사자가 X 를 조종한다」: 거리가 같으면(자리를 모르면) 먼저 앉은 사람으로 하고 알린다. */
   function stepGiveNearest(table, step) {
     const taken = pullCard(table, step.codes);
@@ -130,7 +137,7 @@
       log(table, '알림 — 「' + nameOf(step.foes[0]) + '」이(가) 판에 없어 「' + nameOf(step.codes[0]) + '」을(를) 붙이지 못했어요.');
       return;
     }
-    const taken = pullCard(table, step.codes);
+    const taken = pullCard(table, step.codes) || pullFace(table, step.codes[0]);
     if (!taken) {
       return;
     }

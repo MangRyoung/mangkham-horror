@@ -796,6 +796,12 @@
     [/^파멸 한도: (\d+)$/, 'doomFixed', (found) => ({ count: Number(found[1]) }), ['카드에 인쇄되지 않은 파멸 한도', '파멸 한도: 6']],
     /* 12-19 22:55 시험방 제보(클로버 클럽 「모든 [[범죄자]] 적은 냉담을 얻는다」 · 「범죄자 적에게 피해를 주면 바로 넘긴다」): 지금 주요사건 · 주요목적 카드 줄. */
     [
+      /^은폐 얻음: (?:특성 (\S+)|(\S+)) (\d+)( 인원)?$/,
+      'givenConceal',
+      (found) => ({ trait: found[1] || '', codes: (found[2] || '').split('|'), count: Number(found[3]), perInvestigator: Boolean(found[4]) }),
+      ['이 장 동안 그 적이 은폐 n 을 얻음(약점 빼고)', '은폐 얻음: 특성 Cultist 1'],
+    ],
+    [
       /^특성 적 키워드: (\S+) (냉담|사냥꾼|거대|끈질김|달아남)$/,
       'traitKeyword',
       (found) => ({ trait: found[1], word: found[2] }),
@@ -1026,9 +1032,9 @@
       (found) => ({ op: 'pilePlace', name: found[1], row: Number(found[2]), col: Number(found[3]) }),
     ],
     [
-      /^세팅: 더미 (\S+) 빼기 (\d+)(?: 3인이상 (\d+))?$/,
+      /^세팅: 더미 (\S+) 빼기 (\d+(?:-\d+인원)?)(?: 3인이상 (\d+))?$/,
       'step',
-      (found) => ({ op: 'pileDrop', name: found[1], count: Number(found[2]), many: Number(found[3] || found[2]) }),
+      (found) => ({ op: 'pileDrop', name: found[1], count: found[2], many: found[3] || found[2] }),
     ],
     [
       /^세팅: 더미 (\S+) 둘 중 하나: (\S+) \/ (\S+)$/,
@@ -1070,9 +1076,9 @@
       ['그 장들로만 덱을 짜기(판본 · 그룹마다 다른 시나리오)', '세팅: 주요목적 덱 70007|70011|70015'],
     ],
     [
-      /^세팅: 주요사건 옆에 놓기 (\S+?)(?: 단서 (\d+))?$/,
+      /^세팅: 주요사건 옆에 놓기 (\S+?)(?: 단서 (\S+))?$/,
       'step',
-      (found) => ({ op: 'besideAgenda', codes: found[1].split('|'), clues: Number(found[2] || 0) }),
+      (found) => ({ op: 'besideAgenda', codes: found[1].split('|'), clues: found[2] || '0' }),
       ['이야기 카드를 주요사건 덱 옆에', '세팅: 주요사건 옆에 놓기 88023'],
     ],
     [
@@ -1609,6 +1615,43 @@
       (found) => ({ op: 'startPurse', count: Number(found[1]) }),
       ['기본 시작 자원 5 대신 그만큼', '세팅: 시작 자원 4'],
     ],
+    /* 12-23 02:01 망령 「날짜 처리, 그에 관련된 시나리오 처리 되있어?」(진홍색 열쇠): 그림자 속에서 시작하는 적 · 기록지와 표결로 정해지는 동지회. 실행 room/state 0768_shadows. */
+    [
+      /^세팅: 표시 (\S+) 이면 (.+)$/,
+      'step',
+      (found) => ({ op: 'ifMarked', mark: found[1], step: sceneStep(found[2]) }),
+      ['끝낸 시나리오 · 막간이 남긴 안쪽 표시가 있을 때만(상태 보고서를 읽었나 …)', '세팅: 표시 read_sr_epsilon 이면 조우 덱에 섞기 09752'],
+    ],
+    [
+      /^세팅: 그림자 속 출현 (\S+)( 시작 장소 빼고)?(?: 미끼 \+(\S+))?$/,
+      'step',
+      (found) => ({ op: 'shadowSpawn', codes: found[1].split('|'), notStart: Boolean(found[2]), extra: found[3] || '0' }),
+      ['적을 은폐 카드와 함께 그림자 속에', '세팅: 그림자 속 출현 09727a 미끼 +인원-1'],
+    ],
+    [
+      /^세팅: 조사자마다 버려 그림자 속 출현 (\S+)( 대표 빼고)?$/,
+      'step',
+      (found) => ({ op: 'shadowDig', trait: found[1], others: Boolean(found[2]) }),
+      ['조사자마다 그 특성 적이 나올 때까지 조우 덱을 버려 그림자 속에(나머지는 다시 섞음)', '세팅: 조사자마다 버려 그림자 속 출현 Cultist'],
+    ],
+    [
+      /^세팅: 목도 못 한 적 하나 조우 덱에 섞기 (\S+) 늘 (\S+)$/,
+      'step',
+      (found) => ({ op: 'unseenMix', codes: found[1].split('|'), always: found[2].split('|') }),
+      [
+        '기록지에 「최후를 목도하지 못했다」고 적힌 적(+ 늘 드는 적) 가운데 무작위 1장을 조우 덱에',
+        '세팅: 목도 못 한 적 하나 조우 덱에 섞기 09753|09754 늘 09752',
+      ],
+    ],
+    [
+      /^세팅: 표결한 적 (나눠 뽑기|따로 두기|맡기기) (\S+)$/,
+      'step',
+      (found) => ({ op: 'votedFoes', how: found[1], votes: found[2].split('|').map((one) => one.split('=')) }),
+      [
+        '캠페인 안내의 표결에서 표시된 동지회를 대표 빼고 1명씩 뽑기(나머지는 조우 덱) · 따로 두기 · 조사자에게 맡기기',
+        '세팅: 표결한 적 나눠 뽑기 beast_yay=09755|knight_yay=09756',
+      ],
+    ],
     [
       /^세팅: 장소 단서 비우기 (\S+)$/,
       'step',
@@ -1648,9 +1691,14 @@
     /* 12-23 02:25 망령 「이 부분이 자동화 안 된 것도」(파멸이 기다리는 곳 — 새끼 n마리 · 형언할 수 없는 존재 — 제물 n명): 기록지의 수로 고르는 물음.
        「칸 <기록지 칸>」 = 그 칸에 적힌 이름 수나 수 칸의 값, 「글 … #X# …」 = 그 글에 적힌 수. 「끝냄 <참조 카드>」 = 그 시나리오를 이 진행에서 끝냈으면 그 답. */
     [
-      /^기록 수 (\S+?): (칸|글) (.+)$/,
+      /^기록 수 (\S+?): (칸|글) (.+?)(?: (\d+) 미만=(.+)\|(.+))?$/,
       'recordCount',
-      (found) => ({ key: found[1], from: found[2], what: found[3] }),
+      (found) => ({
+        key: found[1],
+        from: found[2],
+        what: found[3],
+        below: found[4] ? { limit: Number(found[4]), yes: found[5], no: found[6] } : null,
+      }),
       ['기록지에 적힌 수에 맞는 답(「2」 · 「0~1」 · 「4 이상」)을 먼저 골라 둠', '기록 수 제물: 칸 sacrificed'],
     ],
     [

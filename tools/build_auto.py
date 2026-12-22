@@ -39,7 +39,7 @@ USE_TYPES = {
 # 카드 메타자료의 참 / 거짓 칸 → 구문 줄
 # 「더미」가 되는 TTS 덱: 오브젝트 종류, 건너뛸 이름(조우 덱 · 주요사건 · 주요목적 · 준비 안내), 이름 → 한국어
 DECK_OBJECTS = ('Deck', 'DeckCustom')
-PILE_SKIP = re.compile(r'encounter|agenda|^act\b|act deck|setup|addition|helper|instruction|choose|story|resolute|portrait|bonded|token|randomizer|set aside', re.I)
+PILE_SKIP = re.compile(r'encounter|agenda|^act\b|act deck|setup|addition|helper|instruction|choose|story|resolute|portrait|bonded|token|randomizer|set aside|concealed cards', re.I)
 PILE_MIN_KINDS = 3
 PILE_NAMES = {
     'exploration deck': '탐사', 'catacombs deck': '지하묘지', 'cultist deck': '사교도', 'unknown places deck': '미지의_장소',
@@ -56,7 +56,7 @@ PILE_NAMES = {
     'altered paths': '달라진_길', 'atwood farms': '애트우드_농장', 'back hall doorways': '복도_뒤편_출입구', 'backstage doorway': '무대_뒤_출입구', 'basement': '지하실',
     'basement doors': '지하실_문', "bishop's brook": '비숍의_개울', 'broods of yog-sothoth': '요그소토스의_자손', 'brotherhood': '형제단', 'burned ruins': '불에_탄_폐허',
     'casino guards': '카지노_경비원', 'chamber of secrets': '비밀의_방', 'children of paradise': '낙원의_아이들', 'city of remnants': '잔해의_도시',
-    'cleanup crew': '처리반', 'concealed cards': '은신_카드', 'congregational church': '조합_교회당', 'conspirators': '음모자', 'coterie enemies': '결사_적',
+    'cleanup crew': '처리반', 'congregational church': '조합_교회당', 'conspirators': '음모자', 'coterie enemies': '결사_적',
     'coterie sanctuaries': '결사_성소', 'creatures in the ice': '얼음_속의_괴수', 'crimson conspiracy': '선홍색_음모', 'cult of pnakotus': '프나코투스_사교',
     'cultist enemies': '추종자_적', 'dark cult': '어둠의_사교', 'death of stars': '별들의_죽음', 'defuse the explosives': '폭약을_해체하라', 'depths locations': '심연_장소',
     'dim streets': '어스레한_거리', 'diverging paths': '갈림길', 'drive off the mi-go': '미고를_몰아내라', 'eidolons': '환영체', 'enchanted woods': '마법_걸린_숲',

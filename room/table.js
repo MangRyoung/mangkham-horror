@@ -3776,11 +3776,32 @@ MKH.table = (function () {
   }
 
   /* 시나리오의 진행 단추: 누른 단추 이름을 채팅에 남긴다(이미 누른 한 번짜리는 남기지 않는다). */
-  function pressSceneButton(next, index) {
+  function pressSceneButton(next, index, told) {
     const helper = next.helpers[index];
     const fresh = !helper.done;
+    next.told = told;
     rules().pressSceneButton(next, index);
+    delete next.told;
     return fresh ? says().line('시나리오', helper.label) : '';
+  }
+
+  /* 12-23 열쇠 의회: 표결에 따라 갈리는 단추는 캠페인 안내의 준비를 끝까지 걸은 표시(누가 찬성했나)를 읽는다. */
+  const VOTE_WORD = '표결한 적';
+
+  async function sceneButton(index) {
+    if (!table().helpers[index].does.includes(VOTE_WORD)) {
+      change((next) => pressSceneButton(next, index));
+      return;
+    }
+    const { data, scene } = (await guideOf(table())) || {};
+    const walk = scene && story().walkPrep(table(), data, scene);
+    if (!walk || walk.open) {
+      MKH.app.status('캠페인 안내의 준비 글에서 아직 안 고른 것이 있어요 — 거기까지 고른 뒤 눌러 주세요.');
+      openGuide(false);
+      return;
+    }
+    const known = MKH.campaign.toldHere(MKH.store.get('campaigns', table().run), table().ref);
+    change((next) => pressSceneButton(next, index, { lines: known.lines, marks: Object.assign({}, known.marks, walk.marks) }));
   }
 
   /* ── 캠페인 기록지 ── */
@@ -5149,7 +5170,7 @@ MKH.table = (function () {
       change((next) => rules().revealShown(next, ui.focus.index));
       dialogs().close();
     },
-    sceneButton: (data) => change((next) => pressSceneButton(next, Number(data.id))),
+    sceneButton: (data) => sceneButton(Number(data.id)),
     tableCounter: (data) => change((next) => (next.counters[Number(data.id)].value += Number(data.by))),
     /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 시나리오가 두지 않은 수치(깊이 · 심연의 힘 · 소란 · 날짜 …)를 손으로 — 손으로 더한 것만 이름 고치기 · 지우기. */
     tableCounterAdd: () => {

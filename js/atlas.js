@@ -309,6 +309,34 @@ MKH.atlas = (function () {
     return `<section class="atreach">${rows.join('') || '<p class="hint">갈 수 있는 곳이 없어요.</p>'}</section>`;
   }
 
+  /* 열쇠 → 카드 번호(안정 면 · 불안정 면), 안내 자료가 열쇠를 맡기는 사람 → 그 사람의 카드(이름). */
+  const KEY_CARDS = {
+    eye_of_ravens: ['09519a', '09519b'],
+    last_blossom: ['09544a', '09544b'],
+    weeping_lady: ['09565a', '09565b'],
+    twisted_antiprism: ['09590a', '09590b'],
+    sable_glass: ['09634a', '09634b'],
+    light_of_pharos: ['09659a', '09659b'],
+    shade_reaper: ['09680a', '09680b'],
+    mirroring_blade: ['09768a', '09768b'],
+    bale_engine: ['09769a', '09769b'],
+    ruinous_chime: ['09770a', '09770b'],
+    wellspring_of_fortune: ['88045', '88045b'],
+  };
+  const BEARERS = {
+    ztsk_ece: '09584',
+    ztsk_rgm: '09752',
+    ztsk_chica: '09753',
+    ztsk_watcher: '09754',
+    ztsk_beast: '09755',
+    ztsk_knight: '09756',
+    ztsk_thorne: '09757',
+    ztsk_desi: '09758',
+    ztsk_amaranth: '09759',
+    ztsk_niang: '09760',
+  };
+  const bearerCard = (code) => BEARERS[code] || code;
+
   const heldKeys = (state, names) =>
     Object.entries(state.keys)
       .filter(([, holder]) => holder)
@@ -333,6 +361,8 @@ MKH.atlas = (function () {
     placeHtml,
     fixHtml,
     reachHtml,
+    KEY_CARDS,
+    bearerCard,
     heldKeys,
     settle,
   };

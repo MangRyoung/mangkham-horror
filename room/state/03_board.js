@@ -615,8 +615,15 @@
     table.places = startPlaces(table, scene);
     sheets.forEach((sheet) => addSeat(table, sheet));
     table.noted = MKH.campaign.bookHere(run, reference.code);
-    steps.forEach((step) => bookedStep(table, step));
+    table.told = MKH.campaign.toldHere(run, reference.code);
+    bindKeys(table);
+    /* 12-23 상태 보고서로 섞는 동지회는 조우 덱이 다 짜인 뒤(「조우 덱 세트」 줄이 덱을 새로 짠다). */
+    const late = steps.filter((step) => step.op === 'ifMarked');
+    steps.filter((step) => !late.includes(step)).forEach((step) => bookedStep(table, step));
+    late.forEach((step) => bookedStep(table, step));
+    table.enemies.forEach((enemy) => bearKeys(table, enemy, enemy.code, false));
     delete table.noted;
+    delete table.told;
     settleBoard(table);
     startAtOnlyPlace(table);
     tellUnplaced(table);

@@ -68,6 +68,10 @@
     return effects('cards', code, 'doomAlone').reduce((sum, line) => sum + line.count, 0);
   }
 
+  function givenConceal(code) {
+    return effects('cards', code, 'givenConceal');
+  }
+
   function traitKeywords(code) {
     return effects('cards', code, 'traitKeyword');
   }
@@ -926,7 +930,13 @@
 
   /* 수를 적는 꼴: 숫자, 「인원」, 「인원+1」, 「인원-1」. */
   /* 「인원」 · 「인원-1」 · 「3인이상」(조사자가 3명 이상이면 1 — 「3~4명이면 하나 더」). */
+  /* 「인원절반」(올림) · 「인원x2」 — 경과한 시간마다 다른 양(어둠 속의 거래). */
+  const WHOLE_COUNTS = { 인원절반: (investigators) => Math.ceil(investigators / 2), 인원x2: (investigators) => investigators * 2 };
+
   function count(text, investigators) {
+    if (WHOLE_COUNTS[text]) {
+      return WHOLE_COUNTS[text](investigators);
+    }
     const found = String(text).match(/^인원([+-]\d+)?$/);
     const atLeast = String(text).match(/^(\d+)인이상$/);
     /* 「12-3인원」 = 12 에서 조사자마다 3씩 뺀 수(불안한 동맹의 에드윈 베넷). */
@@ -948,6 +958,7 @@
     stageBefore,
     doomAlone,
     factionHunts,
+    givenConceal,
     traitKeywords,
     traitHurtAdvance,
     locusStats,

@@ -269,6 +269,7 @@ MKH.tablestate = (function () {
   function putInPlay(table, seat, item) {
     moreUses(seat, item);
     enterExtras(table, seat, item);
+    bearKeys(table, item, item.code, true);
     seat.play.push(item);
     tellOverLimit(table, seat, item.code);
     if (autoOn(table)) {
@@ -802,9 +803,13 @@ MKH.tablestate = (function () {
     return Object.keys(scene.enc).length ? threads : threads.concat(DECK_TYPES);
   }
 
-  /* 따로 둔 카드. 준비 주머니가 통째로 든 시나리오는 같은 카드가 두세 벌이라 인쇄된 장수까지만(우리 자료에 없는 은폐 카드는 그대로). */
+  /* 따로 둔 카드. 준비 주머니가 통째로 든 시나리오는 같은 카드가 두세 벌이라 인쇄된 장수까지만.
+     12-23: 우리 자료에 없는 것(소형 은폐 카드 HC… — 탁자가 제 은폐 카드를 쓴다)은 빼고, 두 면이 제 번호를 가진 열쇠는 앞면 번호로(「09544」 → 「09544a」). */
   function asideCodes(scene) {
-    const aside = scene.aside.filter((code) => !movedOut(scene).includes((MKH.data.card(code) || {}).type_code));
+    const known = scene.aside.map((code) => [code, MKH.data.card(code)]).filter(([, card]) => card);
+    const aside = known
+      .filter(([, card]) => !movedOut(scene).includes(card.type_code))
+      .map(([code, card]) => (card.type_code === 'key' ? card.code : code));
     return Object.keys(scene.enc).length ? aside : printedOnly(aside);
   }
 

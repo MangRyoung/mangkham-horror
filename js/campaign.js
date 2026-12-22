@@ -214,6 +214,9 @@ MKH.campaign = (function () {
   /* 펼 시나리오의 캠페인 칸들(run.book[캠페인]) — 준비가 기록지를 읽을 때(room/state/0767_parts.js). */
   const bookHere = (run, scen) => ((run || {}).book || {})[campaignHere(run, scen)] || {};
 
+  /* 펼 때 준비 줄이 읽는 지나온 일(room/state 0768_shadows): 적힌 줄 · 안쪽 표시. */
+  const toldHere = (run, scen) => (run ? historyOf(run, campaignHere(run, scen), scen) : { lines: [], marks: {} });
+
   /* 한 참조 카드로 여러 부를 하는 시나리오에서 끝낸 부의 수(기록 열쇠 「참조 카드~장면」 — room/story.js recordKey). */
   const partsDone = (run, scen) => Object.keys((run || {}).log || {}).filter((key) => key.startsWith(scen + '~') && run.log[key].done).length;
 
@@ -572,6 +575,7 @@ MKH.campaign = (function () {
     campaignOf,
     campaignHere,
     bookHere,
+    toldHere,
     partsDone,
     campaignName,
     timeline,

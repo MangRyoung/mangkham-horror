@@ -432,7 +432,11 @@
   function stepBesideAgenda(table, step) {
     step.codes.forEach((code) => {
       takeAnywhere(table, code);
-      table.agendaSide = (table.agendaSide || []).concat({ uid: nextUid(table), code, clues: step.clues });
+      table.agendaSide = (table.agendaSide || []).concat({
+        uid: nextUid(table),
+        code,
+        clues: MKH.auto.count(step.clues, Math.max(1, table.order.length)),
+      });
       moveLog(table, '「' + nameOf(code) + '」을(를) 주요사건 옆에 놓았어요.', code);
     });
   }

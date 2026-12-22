@@ -189,7 +189,7 @@
   }
 
   function canHide(table, enemy) {
-    return !enemy.shadow && (MKH.auto.mobCount(enemy.code, 'conceal', 1) > 0 || (table.minis || []).length > 0);
+    return !enemy.shadow && (concealCount(table, enemy) > 0 || (table.minis || []).length > 0);
   }
 
   /* 판의 적을 다시 그림자 속으로: 은폐 키워드가 있으면 처음처럼 다시 놓고, 없으면 있던 장소에 그 적의 은폐 카드만. */
