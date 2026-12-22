@@ -142,7 +142,8 @@
     교전: (table, enemy, seat, pick) => {
       const all = standingSeats(table).filter((one) => one.at && (!pick.here || !seat || one.at === seat.at));
       const near = pick.codes.length ? all.filter((one) => pick.codes.includes(one.code) || pick.codes.includes(one.origCode)) : all;
-      const prey = near.length === 1 ? near[0] : preyPick(enemy, near);
+      const top = preyTop(enemy, near);
+      const prey = top.length === 1 ? top[0] : null;
       if (prey) {
         Object.assign(enemy, { at: prey.at, engaged: prey.id });
         autoLog(table, '「' + nameOf(enemy.code) + '」 — ' + prey.name + '과(와) 교전한 채 출현했어요(카드의 출현 글대로).');

@@ -1346,8 +1346,15 @@ MKH.tableview = (function () {
     return (
       `<div class="testtile foe"><span class="testart" data-code="${escape(enemy.code)}">${MKH.locmap.sprite(enemy.code)}</span>` +
       `<span class="testinfo"><b>${escape(card.name)}</b>${engaged}${meterHtml('피해', enemy.damage || 0, rules().enemyHealth(table, card, enemy), 'damage')}` +
-      `${go('fight', 'combat', '전투')}${go('evade', 'agility', '회피')}</span></div>`
+      `${go('fight', 'combat', '전투')}${go('evade', 'agility', '회피')}${engageGoHtml(table, seat, enemy)}</span></div>`
     );
+  }
+
+  /* 12-23 00:57 망령 「교전 행동 메뉴가 없음」: 판정은 아니지만 행동을 고르는 자리가 여기라 전투 · 회피 옆에(나와 교전하지 않은 적만). */
+  function engageGoHtml(table, seat, enemy) {
+    return rules().engageTargets(table, seat).includes(enemy)
+      ? `<button class="testgo" data-do="engageAct" data-id="${escape(enemy.uid)}"><span>교전</span><small>판정 없이</small></button>`
+      : '';
   }
 
   function testMenuHtml(table, seat) {
@@ -1358,7 +1365,7 @@ MKH.tableview = (function () {
       `<div class="testmenuhead">${faceHtml(seat, 'big')}<div><b>${escape(seat.name)}</b><small>남은 행동 ${seat.actions}` +
       `${place ? ' · ' + escape(cardOf(place.code).name) : ''}</small></div></div>` +
       `<p class="testsect">능력 판정 <small>행동을 쓰지 않아요 · 난이도는 판정 띠에서</small></p><div class="testpicks">${testSkillTilesHtml(seat)}</div>` +
-      `<p class="testsect">조사 · 전투 · 회피 <small>행동 1</small></p>` +
+      `<p class="testsect">조사 · 전투 · 회피 · 교전 <small>행동 1</small></p>` +
       `<div class="testtiles">${tiles.join('') || '<p class="hint">판에 선 장소가 없어요. 장소에 서면 조사 · 그 장소의 적이 여기 떠요.</p>'}</div>`
     );
   }
@@ -1936,7 +1943,8 @@ MKH.tableview = (function () {
   ];
 
   /* 12-09 09:14 망령 「턴은 순서대로가 아니니까 턴 끝내기 옆에 턴 시작하기 버튼도 있어야지」: 지금 턴이 아닌 조사자의 매트에는 「턴 시작하기」가 뜬다. */
-  function matActionsHtml(seat, isActive, others) {
+  function matActionsHtml(table, seat) {
+    const isActive = seat.id === table.active && !seat.done;
     const startButton = isActive ? '' : '<button class="startturn" data-do="startTurn">턴 시작하기</button>';
     /* 12-17 00:01 망령 「쓰러진 거 복구시키는 기능」: 쓰러진 조사자는 「쓰러짐 되돌리기」, 자산에 나누면 버틸 수 있는 위태한 조사자는 「쓰러짐 처리」. */
     const fall = seat.defeated
@@ -1944,7 +1952,9 @@ MKH.tableview = (function () {
       : seat.atRisk
         ? '<button class="act" data-do="seatDefeat" title="자산에 나누지 않고 쓰러져요">쓰러짐 처리</button>'
         : '';
-    const buttons = MAT_ACTIONS.map(
+    /* 「교전」은 같은 장소에 나와 교전하지 않은 적이 있을 때만(줄이 길어지지 않게). */
+    const actions = MAT_ACTIONS.concat(rules().engageTargets(table, seat).length ? [['engageOpen', '교전', true]] : []);
+    const buttons = actions.map(
       ([action, label, costs, id]) =>
         `<button class="act${costs ? ' costs' : ''}" data-do="${action}"${id ? ` data-id="${id}"` : ''}${costs ? ' title="행동 1"' : ''}>${label}${costs ? glyph('action') : ''}</button>`,
     );
@@ -1962,7 +1972,10 @@ MKH.tableview = (function () {
           `<button class="act card" data-do="pileButton" data-id="${escape(code)}" data-by="${index}" title="${escape(cardOf(code).name)}">${escape(label)}</button>`,
       );
     /* 12-20 16:14 조사자끼리 자원 · 단서 넘기기(여럿이 앉았을 때만). */
-    const give = others ? '<button class="act" data-do="giveOpen" title="카드 효과로 다른 조사자에게 자원 · 단서를 넘겨요">넘겨주기</button>' : '';
+    const give =
+      table.order.length > 1
+        ? '<button class="act" data-do="giveOpen" title="카드 효과로 다른 조사자에게 자원 · 단서를 넘겨요">넘겨주기</button>'
+        : '';
     return `<div class="matacts">${buttons.concat(own, piled).join('')}${give}${fall}<span class="sp"></span>${startButton}<button class="ghost mini moodbtn" data-do="moodToggle" title="표정 · 감정 표현 줄을 펴고 접어요">표정</button><button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
   }
 
@@ -2023,7 +2036,7 @@ MKH.tableview = (function () {
     const classes =
       'rmat f-' + escape(cardOf(seat.code).faction_code || 'neutral') + (seat.done ? ' done' : '') + (seat.id === table.active ? ' turn' : '');
     return (
-      `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(table, seat, canAct)}${canAct ? matActionsHtml(seat, seat.id === table.active && !seat.done, table.order.length > 1) + moodBarHtml(seat) : ''}` +
+      `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(table, seat, canAct)}${canAct ? matActionsHtml(table, seat) + moodBarHtml(seat) : ''}` +
       `<div class="matbody">${playAreaHtml(seat, canAct, threatHtml(seat, canAct))}</div>` +
       '</section>'
     );

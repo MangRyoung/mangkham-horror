@@ -435,6 +435,9 @@ MKH.tablestate = (function () {
       at: '',
       done: false,
     };
+    /* 시트 덱에 든 이야기 카드(지난 시나리오에서 얻은 것)는 이 조사자의 카드(0753_owner.js). */
+    seat.owned = [];
+    ownCards(seat, Object.keys(sheet.deck || {}));
     buildSideDecks(table, seat, sheet);
     startAttachments(table, seat, sheet);
     if (!(seat.attachAsks || []).length) {

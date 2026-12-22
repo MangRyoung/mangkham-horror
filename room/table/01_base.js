@@ -349,10 +349,14 @@ MKH.table = (function () {
     rules().enemiesEntered(before, after);
     rules().dropLoose(after);
     rules().playerDoomPlaced(before, after);
+    if (!undoing) {
+      rules().engageSweep(before, after);
+    }
     rules().engagedForced(before, after);
     rules().threadHurtForced(before, after);
     if (!undoing) {
       rules().happenings(before, after);
+      rules().dropUnowned(before, after);
     }
     rules().checkDefeats(after);
     rules().checkObjective(after);

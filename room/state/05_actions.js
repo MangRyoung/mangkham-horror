@@ -555,6 +555,7 @@
       seat.resources += seat.noUpkeepResource || ruleBarred(table, seat, '정비 자원', '정비 단계의 자원을 얻지 못해요') ? 0 : upkeepResources(seat);
     });
     readyEnemies(table);
+    engageSweep(null, table);
     table.pressed = [];
     table.active = (standingSeats(table)[0] || { id: table.order[0] || '' }).id;
     readyAttached(table);
@@ -1032,24 +1033,23 @@
     });
   }
 
-  /* 규칙: 준비됐고 교전하지 않은 적은 같은 장소의 조사자와 교전한다(냉담 · 거대는 아니다). 조사자가 하나면 그 조사자와, 여럿이면 prefer(뽑은 조사자)가 거기 있을 때만 —
-     아니면 먹잇감을 따져야 하므로 알리기만 한다(12-09 23:52 망령 「좀 확실한 것만」). */
+  /* 규칙: 준비됐고 교전하지 않은 적은 같은 장소의 조사자와 교전한다(냉담 · 거대는 아니다). 조사자가 하나면 그 조사자와, 여럿이면 prefer(뽑은 조사자)나
+     먹잇감에 가장 맞는 조사자와. 그래도 여럿이면 대표 조사자에게 묻는다(0752_engage.js askEngage). */
   function engageIfAlone(table, enemy, prefer) {
-    const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => foeKeyword(table, enemy, word));
-    if (!autoOn(table) || skip || enemy.exhausted || table.seats[enemy.engaged] || !enemy.at || foeRule(table, enemy, '교전 안 함')) {
+    if (!canEngage(table, enemy)) {
       return;
     }
-    const here = standingSeats(table).filter((seat) => seat.at === enemy.at && !hiddenFrom(table, enemy, seat) && preyFits(enemy, seat));
-    const target = here.length === 1 ? here[0] : here.find((seat) => seat === prefer) || preyPick(enemy, here);
+    const here = engageCandidates(table, enemy);
+    const target = here.length === 1 ? here[0] : here.find((seat) => seat === prefer);
     if (target) {
-      enemy.engaged = target.id;
+      engageWith(table, enemy, target);
       autoLog(table, '「' + nameOf(enemy.code) + '」이(가) ' + target.name + '과(와) 교전해요.');
     } else if (here.length) {
-      log(table, '알림 — 「' + nameOf(enemy.code) + '」이(가) 조사자 여럿과 같은 장소에 있어요. 먹잇감을 보고 교전할 조사자를 정해 주세요.');
+      askEngage(table, enemy, here);
     }
   }
 
-  /* 12-17 07:59: 먹잇감(구문 「먹잇감: 가장 높은 민첩」 …)으로 여럿 가운데 하나가 정해지면 그 조사자. 같은 값이 여럿이면 null(알림 — 사람이 정한다). */
+  /* 12-17 07:59: 먹잇감(구문 「먹잇감: 가장 높은 민첩」 …)에 가장 맞는 조사자들 — 같은 값이면 여럿(사람이 정한다). */
   const PREY_VALUES = {
     의지: (seat) => seatStat(seat, 'willpower'),
     지식: (seat) => seatStat(seat, 'intellect'),
@@ -1076,15 +1076,14 @@
     return !enemy.owner || enemy.owner === seat.id;
   }
 
-  function preyPick(enemy, here) {
+  function preyTop(enemy, here) {
     const rule = MKH.auto.prey(enemy.code);
     if (!rule || here.length < 2) {
-      return null;
+      return here;
     }
     const score = (seat) => PREY_VALUES[rule.what](seat) * (rule.most ? 1 : -1);
     const best = Math.max(...here.map(score));
-    const top = here.filter((seat) => score(seat) === best);
-    return top.length === 1 ? top[0] : null;
+    return here.filter((seat) => score(seat) === best);
   }
 
   function engageAt(table, placeUid) {
@@ -1129,6 +1128,7 @@
           nameOf(code) +
           '」은(는) 출현 장소가 따로 적힌 적이에요. 판에서 하나로 정하지 못해 뽑은 자리에 두었으니 카드대로 옮겨 주세요(교전은 걸지 않았어요).',
       );
+      enemy.calm = CALM_BY_HAND;
       return enemy;
     }
     engageIfAlone(table, enemy, seat);

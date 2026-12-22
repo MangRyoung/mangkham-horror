@@ -422,6 +422,8 @@
     return (kind === 'seat' || kind === 'enc') && mixBarred(table, kind === 'seat' ? table.seats[id] : null, [src.code]);
   }
 
+  const OWN_PILES = ['hand', 'seatDeck', 'seatDeckTop', 'seatDeckBottom', 'seatDiscard'];
+
   function moveCard(table, src, dest, arg) {
     if (src.from === 'zone' && ZONE_WORDS[dest]) {
       passZoneItem(table, src, dest, arg);
@@ -441,6 +443,10 @@
     const code = MOVE_FROM[src.from](table, src);
     if (!code) {
       return;
+    }
+    /* 사람이 조사자의 손 · 덱 · 버린 더미로 옮긴 이야기 카드는 그 조사자의 카드로 친다(게임에서 저절로 빼지 않게 — 0753_owner.js). */
+    if (OWN_PILES.includes(dest)) {
+      ownCards(table.seats[arg], [code]);
     }
     const where = MOVE_TO[dest](table, code, arg, src);
     moveLog(table, from + '에서 「' + nameOf(code) + '」을(를) ' + where + '(으)로 옮겼어요.', code);

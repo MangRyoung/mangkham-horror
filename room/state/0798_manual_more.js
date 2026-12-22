@@ -456,6 +456,7 @@
     seat.defeated = 'card';
     table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
     autoLog(table, seat.name + ': 카드 효과로 쓰러져 이번 시나리오에서 빠져요(외상은 카드 · 결말 글대로).');
+    noteLeftBehind(table, seat);
   }
 
   /* 에식스 카운티 특급열차: 가장 왼쪽 장소(들)를 게임에서 — 승점이 있고 단서가 없으면 승점 더미로. 거기 조사자는 쓰러지고 적 · 붙은 카드는 버린다. */

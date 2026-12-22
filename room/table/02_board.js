@@ -484,6 +484,32 @@
     return name ? `<span class="statechip">${MKH.text.escape(name)} 세력</span>` : '';
   }
 
+  /* 내 조사자가 행동으로 교전할 수 있는 적이면 「교전하기」. */
+  function engageOffer(current, enemy) {
+    const seat = actor(current);
+    return seat && rules().engageTargets(current, seat).includes(enemy) ? [['engageAct', '교전하기 (행동 1)', { id: enemy.uid }]] : [];
+  }
+
+  function openEngage() {
+    const current = table();
+    const seat = actor(current);
+    const foes = seat ? rules().engageTargets(current, seat) : [];
+    if (!foes.length) {
+      MKH.app.status('같은 장소에 교전할 적이 없어요(이미 나와 교전한 적은 빼요).');
+      return;
+    }
+    if (foes.length === 1) {
+      ACTIONS.engageAct({ id: foes[0].uid });
+      return;
+    }
+    openTargets(
+      'engageAct',
+      foes[0].code,
+      foes.map((enemy) => ({ id: enemy.uid, enemy: enemy.uid })),
+      { title: '교전하기 (행동 1)', hint: '교전할 적을 눌러 주세요. 교전 중이던 다른 적은 기회 공격을 해요.' },
+    );
+  }
+
   function openEnemy(uid) {
     const current = table();
     const enemy = current.enemies.find((item) => item.uid === uid);
@@ -528,12 +554,13 @@
       primary: [
         ['enemyFight', '전투 판정', { primary: !dead }],
         ['enemyEvade', '회피 판정', { primary: !dead }],
+        ...engageOffer(current, enemy),
         ['enemyDefeat', dead ? '쓰러뜨림 — 체력이 다 됐어요' : '쓰러뜨림', { primary: dead, tone: 'kill' }],
       ].concat(enemyButtons(current, enemy)),
       secondary: [
         ['enemyAttackOpen', '공격 — 피해 ' + strike.damage + ' · 공포 ' + strike.horror],
         ['enemyExhaust', enemy.exhausted ? '준비시키기' : '소진시키기'],
-        ['enemyEngageOpen', '교전 상대 바꾸기'],
+        ['enemyEngageOpen', '교전 상대 바꾸기 · 풀기 (손으로 — 행동 없이)'],
         ['enemyMoveOpen', '다른 장소로'],
         ['enemyRandomMove', '연결된 장소로 무작위 이동'],
         ['enemyDiscard', enemy.owner ? '주인의 버린 더미로' : '조우 버린 더미로'],

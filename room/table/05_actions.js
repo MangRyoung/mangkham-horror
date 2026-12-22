@@ -949,15 +949,16 @@
     enemyExhaust: () => change((next) => (focusEnemy(next).exhausted = !focusEnemy(next).exhausted)),
     enemyEngageOpen: () =>
       openTargets('enemyEngage', focusEnemy(table()).code, whoTargets(rules().seatList(table()), [['', '교전 해제']]), {
-        title: '교전 상대',
-        hint: '이 적과 교전할 조사자를 눌러 주세요.',
+        title: '교전 상대 (행동 없이)',
+        hint: '카드 효과로 교전하거나 풀 때 써요. 행동을 쓰는 교전은 「교전하기」예요.',
       }),
-    enemyEngage: (data) =>
-      change((next) => {
-        const enemy = focusEnemy(next);
-        enemy.engaged = data.id;
-        enemy.at = data.id ? next.seats[data.id].at : enemy.at;
-      }),
+    enemyEngage: (data) => change((next) => rules().engageByHand(next, focusEnemy(next), data.id)),
+    /* 12-23 00:57 「교전 행동 메뉴가 없음」: 적 창 · 판정 창 · 행동 줄에서 — 행동 1. 후보가 하나면 바로, 여럿이면 그림으로 고른다. */
+    engageAct: (data) => {
+      dialogs().close();
+      changeActor((seat, next) => rules().engageAction(next, seat, data.id) && '');
+    },
+    engageOpen: openEngage,
     /* 12-17 02:25: 적 옮기기도 판 위에서 장소를 누른다(「판 밖에 두기」 단추도 그 띠에). */
     enemyMoveOpen: () => {
       const uid = ui.focus.uid;

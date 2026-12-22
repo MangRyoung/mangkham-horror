@@ -726,7 +726,12 @@
     const mine = new Set(table.enemies.filter((enemy) => enemy.engaged === seat.id).map((enemy) => enemy.uid));
     walkSeat(table, seat, effect.uid);
     if (effect.quiet) {
-      table.enemies.filter((enemy) => enemy.engaged === seat.id && !mine.has(enemy.uid)).forEach((enemy) => (enemy.engaged = ''));
+      table.enemies
+        .filter((enemy) => enemy.at === seat.at && !mine.has(enemy.uid))
+        .forEach((enemy) => {
+          enemy.engaged = enemy.engaged === seat.id ? '' : enemy.engaged;
+          enemy.calm = CALM_THIS_TURN;
+        });
     }
   }
 

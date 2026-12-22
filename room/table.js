@@ -350,10 +350,14 @@ MKH.table = (function () {
     rules().enemiesEntered(before, after);
     rules().dropLoose(after);
     rules().playerDoomPlaced(before, after);
+    if (!undoing) {
+      rules().engageSweep(before, after);
+    }
     rules().engagedForced(before, after);
     rules().threadHurtForced(before, after);
     if (!undoing) {
       rules().happenings(before, after);
+      rules().dropUnowned(before, after);
     }
     rules().checkDefeats(after);
     rules().checkObjective(after);
@@ -1570,6 +1574,32 @@ MKH.table = (function () {
     return name ? `<span class="statechip">${MKH.text.escape(name)} 세력</span>` : '';
   }
 
+  /* 내 조사자가 행동으로 교전할 수 있는 적이면 「교전하기」. */
+  function engageOffer(current, enemy) {
+    const seat = actor(current);
+    return seat && rules().engageTargets(current, seat).includes(enemy) ? [['engageAct', '교전하기 (행동 1)', { id: enemy.uid }]] : [];
+  }
+
+  function openEngage() {
+    const current = table();
+    const seat = actor(current);
+    const foes = seat ? rules().engageTargets(current, seat) : [];
+    if (!foes.length) {
+      MKH.app.status('같은 장소에 교전할 적이 없어요(이미 나와 교전한 적은 빼요).');
+      return;
+    }
+    if (foes.length === 1) {
+      ACTIONS.engageAct({ id: foes[0].uid });
+      return;
+    }
+    openTargets(
+      'engageAct',
+      foes[0].code,
+      foes.map((enemy) => ({ id: enemy.uid, enemy: enemy.uid })),
+      { title: '교전하기 (행동 1)', hint: '교전할 적을 눌러 주세요. 교전 중이던 다른 적은 기회 공격을 해요.' },
+    );
+  }
+
   function openEnemy(uid) {
     const current = table();
     const enemy = current.enemies.find((item) => item.uid === uid);
@@ -1614,12 +1644,13 @@ MKH.table = (function () {
       primary: [
         ['enemyFight', '전투 판정', { primary: !dead }],
         ['enemyEvade', '회피 판정', { primary: !dead }],
+        ...engageOffer(current, enemy),
         ['enemyDefeat', dead ? '쓰러뜨림 — 체력이 다 됐어요' : '쓰러뜨림', { primary: dead, tone: 'kill' }],
       ].concat(enemyButtons(current, enemy)),
       secondary: [
         ['enemyAttackOpen', '공격 — 피해 ' + strike.damage + ' · 공포 ' + strike.horror],
         ['enemyExhaust', enemy.exhausted ? '준비시키기' : '소진시키기'],
-        ['enemyEngageOpen', '교전 상대 바꾸기'],
+        ['enemyEngageOpen', '교전 상대 바꾸기 · 풀기 (손으로 — 행동 없이)'],
         ['enemyMoveOpen', '다른 장소로'],
         ['enemyRandomMove', '연결된 장소로 무작위 이동'],
         ['enemyDiscard', enemy.owner ? '주인의 버린 더미로' : '조우 버린 더미로'],
@@ -2295,7 +2326,7 @@ MKH.table = (function () {
         ? []
         : [
             ['zoneReturn', '손으로 되돌리기'],
-            ['zoneDiscard', '버리기'],
+            ['zoneDiscard', rules().isUnowned(shownSeat(table()), item.code) ? '버리기 (덱에 든 카드가 아니라 게임에서 빠져요)' : '버리기'],
             ['zoneMove', '옮기기… (다른 조사자에게 그대로 · 조우 덱 · 승점 더미 …)'],
             ['zoneTagOpen', '이름표 붙이기'],
             ['zoneFacedown', item.facedown ? '앞면으로 돌리기' : '뒷면으로 놓기 (글이 없는 카드로 침)'],
@@ -3422,7 +3453,10 @@ MKH.table = (function () {
           .filter((choice) => choice.ok)
           .map((choice) => Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice.text) }, choice.tile || { plain: choice.text }))
           .concat({ id: id + SKIP_REF, plain: '건너뛰기 (손으로)' }),
-        { title: '고르기', hint: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.') },
+        {
+          title: entry.engage ? '교전할 조사자 고르기' : '고르기',
+          hint: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.'),
+        },
       );
       return;
     }
@@ -5230,15 +5264,16 @@ MKH.table = (function () {
     enemyExhaust: () => change((next) => (focusEnemy(next).exhausted = !focusEnemy(next).exhausted)),
     enemyEngageOpen: () =>
       openTargets('enemyEngage', focusEnemy(table()).code, whoTargets(rules().seatList(table()), [['', '교전 해제']]), {
-        title: '교전 상대',
-        hint: '이 적과 교전할 조사자를 눌러 주세요.',
+        title: '교전 상대 (행동 없이)',
+        hint: '카드 효과로 교전하거나 풀 때 써요. 행동을 쓰는 교전은 「교전하기」예요.',
       }),
-    enemyEngage: (data) =>
-      change((next) => {
-        const enemy = focusEnemy(next);
-        enemy.engaged = data.id;
-        enemy.at = data.id ? next.seats[data.id].at : enemy.at;
-      }),
+    enemyEngage: (data) => change((next) => rules().engageByHand(next, focusEnemy(next), data.id)),
+    /* 12-23 00:57 「교전 행동 메뉴가 없음」: 적 창 · 판정 창 · 행동 줄에서 — 행동 1. 후보가 하나면 바로, 여럿이면 그림으로 고른다. */
+    engageAct: (data) => {
+      dialogs().close();
+      changeActor((seat, next) => rules().engageAction(next, seat, data.id) && '');
+    },
+    engageOpen: openEngage,
     /* 12-17 02:25: 적 옮기기도 판 위에서 장소를 누른다(「판 밖에 두기」 단추도 그 띠에). */
     enemyMoveOpen: () => {
       const uid = ui.focus.uid;

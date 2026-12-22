@@ -1172,6 +1172,7 @@
     autoLog(table, seat.name + ': 쓰러져 이번 시나리오에서 빠져요.');
     autoLog(table, seat.name + ': ' + trauma + '을(를) 받아요 — 세션 노트 시트에 적어 주세요.');
     autoLog(table, seat.name + ': 교전하던 적은 그 자리에 남고, 가진 단서는 장소에 놓였어요.');
+    noteLeftBehind(table, seat);
   }
 
   /* 12-09 「회합」 2인 시험: 거실의 「[행동]: 후퇴.」로 빠질 길이 없었다 — 후퇴한 조사자는 쓰러짐과 같이 판에서 빠지되 외상은 없다. 남은 조사자가 없으면 끝내기를 알린다. */
@@ -1190,6 +1191,7 @@
     seat.defeated = 'resign';
     table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
     log(table, seat.name + ': 후퇴했어요. 이번 시나리오에서 빠져요.');
+    noteLeftBehind(table, seat);
     if (!standingSeats(table).length) {
       log(
         table,
@@ -1549,6 +1551,12 @@
     stepMineCart,
     setFacing,
     engagedForced,
+    engageSweep,
+    dropUnowned,
+    isUnowned,
+    engageTargets,
+    engageAction,
+    engageByHand,
     happenings,
     clearHappened,
     vehicleOf,

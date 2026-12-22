@@ -97,6 +97,10 @@
       return false;
     }
     table.decides = table.decides.filter((one) => one !== entry);
+    const waiting = entry.engage && table.enemies.find((enemy) => enemy.uid === entry.engage);
+    if (waiting) {
+      waiting.calm = CALM_BY_HAND;
+    }
     log(table, (table.seats[entry.seat] || { name: '' }).name + ': 「' + nameOf(entry.code) + '」의 고르기를 건너뛰었어요.');
     return true;
   }

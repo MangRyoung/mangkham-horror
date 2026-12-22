@@ -436,6 +436,9 @@ MKH.tablestate = (function () {
       at: '',
       done: false,
     };
+    /* 시트 덱에 든 이야기 카드(지난 시나리오에서 얻은 것)는 이 조사자의 카드(0753_owner.js). */
+    seat.owned = [];
+    ownCards(seat, Object.keys(sheet.deck || {}));
     buildSideDecks(table, seat, sheet);
     startAttachments(table, seat, sheet);
     if (!(seat.attachAsks || []).length) {
@@ -5516,6 +5519,7 @@ MKH.tablestate = (function () {
       seat.resources += seat.noUpkeepResource || ruleBarred(table, seat, '정비 자원', '정비 단계의 자원을 얻지 못해요') ? 0 : upkeepResources(seat);
     });
     readyEnemies(table);
+    engageSweep(null, table);
     table.pressed = [];
     table.active = (standingSeats(table)[0] || { id: table.order[0] || '' }).id;
     readyAttached(table);
@@ -5993,24 +5997,23 @@ MKH.tablestate = (function () {
     });
   }
 
-  /* 규칙: 준비됐고 교전하지 않은 적은 같은 장소의 조사자와 교전한다(냉담 · 거대는 아니다). 조사자가 하나면 그 조사자와, 여럿이면 prefer(뽑은 조사자)가 거기 있을 때만 —
-     아니면 먹잇감을 따져야 하므로 알리기만 한다(12-09 23:52 망령 「좀 확실한 것만」). */
+  /* 규칙: 준비됐고 교전하지 않은 적은 같은 장소의 조사자와 교전한다(냉담 · 거대는 아니다). 조사자가 하나면 그 조사자와, 여럿이면 prefer(뽑은 조사자)나
+     먹잇감에 가장 맞는 조사자와. 그래도 여럿이면 대표 조사자에게 묻는다(0752_engage.js askEngage). */
   function engageIfAlone(table, enemy, prefer) {
-    const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => foeKeyword(table, enemy, word));
-    if (!autoOn(table) || skip || enemy.exhausted || table.seats[enemy.engaged] || !enemy.at || foeRule(table, enemy, '교전 안 함')) {
+    if (!canEngage(table, enemy)) {
       return;
     }
-    const here = standingSeats(table).filter((seat) => seat.at === enemy.at && !hiddenFrom(table, enemy, seat) && preyFits(enemy, seat));
-    const target = here.length === 1 ? here[0] : here.find((seat) => seat === prefer) || preyPick(enemy, here);
+    const here = engageCandidates(table, enemy);
+    const target = here.length === 1 ? here[0] : here.find((seat) => seat === prefer);
     if (target) {
-      enemy.engaged = target.id;
+      engageWith(table, enemy, target);
       autoLog(table, '「' + nameOf(enemy.code) + '」이(가) ' + target.name + '과(와) 교전해요.');
     } else if (here.length) {
-      log(table, '알림 — 「' + nameOf(enemy.code) + '」이(가) 조사자 여럿과 같은 장소에 있어요. 먹잇감을 보고 교전할 조사자를 정해 주세요.');
+      askEngage(table, enemy, here);
     }
   }
 
-  /* 12-17 07:59: 먹잇감(구문 「먹잇감: 가장 높은 민첩」 …)으로 여럿 가운데 하나가 정해지면 그 조사자. 같은 값이 여럿이면 null(알림 — 사람이 정한다). */
+  /* 12-17 07:59: 먹잇감(구문 「먹잇감: 가장 높은 민첩」 …)에 가장 맞는 조사자들 — 같은 값이면 여럿(사람이 정한다). */
   const PREY_VALUES = {
     의지: (seat) => seatStat(seat, 'willpower'),
     지식: (seat) => seatStat(seat, 'intellect'),
@@ -6037,15 +6040,14 @@ MKH.tablestate = (function () {
     return !enemy.owner || enemy.owner === seat.id;
   }
 
-  function preyPick(enemy, here) {
+  function preyTop(enemy, here) {
     const rule = MKH.auto.prey(enemy.code);
     if (!rule || here.length < 2) {
-      return null;
+      return here;
     }
     const score = (seat) => PREY_VALUES[rule.what](seat) * (rule.most ? 1 : -1);
     const best = Math.max(...here.map(score));
-    const top = here.filter((seat) => score(seat) === best);
-    return top.length === 1 ? top[0] : null;
+    return here.filter((seat) => score(seat) === best);
   }
 
   function engageAt(table, placeUid) {
@@ -6090,6 +6092,7 @@ MKH.tablestate = (function () {
           nameOf(code) +
           '」은(는) 출현 장소가 따로 적힌 적이에요. 판에서 하나로 정하지 못해 뽑은 자리에 두었으니 카드대로 옮겨 주세요(교전은 걸지 않았어요).',
       );
+      enemy.calm = CALM_BY_HAND;
       return enemy;
     }
     engageIfAlone(table, enemy, seat);
@@ -6240,7 +6243,8 @@ MKH.tablestate = (function () {
     교전: (table, enemy, seat, pick) => {
       const all = standingSeats(table).filter((one) => one.at && (!pick.here || !seat || one.at === seat.at));
       const near = pick.codes.length ? all.filter((one) => pick.codes.includes(one.code) || pick.codes.includes(one.origCode)) : all;
-      const prey = near.length === 1 ? near[0] : preyPick(enemy, near);
+      const top = preyTop(enemy, near);
+      const prey = top.length === 1 ? top[0] : null;
       if (prey) {
         Object.assign(enemy, { at: prey.at, engaged: prey.id });
         autoLog(table, '「' + nameOf(enemy.code) + '」 — ' + prey.name + '과(와) 교전한 채 출현했어요(카드의 출현 글대로).');
@@ -7455,6 +7459,265 @@ MKH.tablestate = (function () {
     checkObjective(table, { defeated: enemy.code });
   }
 
+  /* ── 조각 0752_engage.js — 교전: 준비된 적이 같은 장소의 조사자와 저절로 교전 · 교전 행동 · 여럿이면 고르기 ── */
+  /* 12-23 00:57 망령 「회피에 성공한 후 다시 준비된 적이 조사자가 있는 자리에 자동으로 교전하지 않음」 · 「교전 행동 메뉴가 없음」:
+     교전은 적이 나오거나 옮길 때 한 번 하는 일이 아니라 늘 지키는 규칙이다 — 준비됐고 교전하지 않은 적이 조사자와 같은 장소에 있으면 언제든 교전한다.
+     준비되는 길(정비 · 카드 · 손)마다 끼워 넣지 않고, 한 조작이 끝날 때마다(table.js change) 판의 적을 모두 본다. */
+
+  /* 교전이 풀린 채 두는 적: '손' = 사람이 푼 것(그 적이 소진되거나 옮기거나 교전할 때까지), '차례' = 카드 효과로 소진 없이 푼 것(다음 차례 · 단계까지). */
+  const CALM_BY_HAND = '손';
+  const CALM_THIS_TURN = '차례';
+
+  function engageSweep(before, after) {
+    dropEngageAsks(after);
+    after.enemies.forEach((enemy) => {
+      const was = ((before && before.enemies) || []).find((one) => one.uid === enemy.uid);
+      settleCalm(before, after, was, enemy);
+      if (!enemy.calm && !engageAskOf(after, enemy)) {
+        engageIfAlone(after, enemy, null);
+      }
+    });
+  }
+
+  function settleCalm(before, after, was, enemy) {
+    const turned = before && (before.phase !== after.phase || before.round !== after.round || before.active !== after.active);
+    const moved = was && was.at !== enemy.at;
+    if (enemy.engaged || enemy.exhausted || moved || (enemy.calm === CALM_THIS_TURN && turned)) {
+      delete enemy.calm;
+      return;
+    }
+    const partner = was && was.engaged && after.seats[was.engaged];
+    if (partner && !was.exhausted && !partner.defeated && partner.at === enemy.at && !enemy.calm) {
+      enemy.calm = CALM_THIS_TURN;
+    }
+  }
+
+  /* 규칙: 같은 장소에 조사자가 여럿이면 먹잇감에 맞는 사람, 그래도 여럿이면 대표 조사자가 고른다 — 판 위 띠의 「결정」에 조사자 그림으로. */
+  function askEngage(table, enemy, seats) {
+    const ids = seats.map((seat) => seat.id).join();
+    const open = engageAskOf(table, enemy);
+    if (open && open.among === ids) {
+      return;
+    }
+    table.decides = (table.decides || []).filter((entry) => entry !== open);
+    const lead = standingSeats(table)[0];
+    pushDecide(table, lead, enemy, {
+      engage: enemy.uid,
+      among: ids,
+      left: 1,
+      options: seats.map((seat) => ({
+        text: MKH.text.josa(seat.name + '과(와) 교전'),
+        manual: false,
+        tile: { who: seat.id },
+        effects: [{ op: 'engageWith', uid: enemy.uid, seat: seat.id }],
+      })),
+    });
+    log(
+      table,
+      '알림 — 「' +
+        nameOf(enemy.code) +
+        '」이(가) 교전할 조사자를 골라 주세요(' +
+        seats.map((seat) => seat.name).join(' · ') +
+        '). 대표 조사자가 판 위 띠의 「결정」에서.',
+    );
+  }
+
+  function engageAskOf(table, enemy) {
+    return (table.decides || []).find((entry) => entry.engage === enemy.uid);
+  }
+
+  /* 그 사이에 적이 교전 · 소진 · 이동 · 쓰러졌거나 조사자가 떠났으면 고를 것이 없다. */
+  function dropEngageAsks(table) {
+    if (!(table.decides || []).some((entry) => entry.engage)) {
+      return;
+    }
+    table.decides = table.decides.filter((entry) => {
+      const enemy = entry.engage && table.enemies.find((one) => one.uid === entry.engage);
+      const here = enemy && canEngage(table, enemy) ? engageCandidates(table, enemy) : [];
+      return !entry.engage || (!enemy.calm && here.map((seat) => seat.id).join() === entry.among);
+    });
+  }
+
+  /* 규칙대로 교전할 수 있는 적인가(냉담 · 거대는 저절로 교전하지 않는다). */
+  function canEngage(table, enemy) {
+    const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => foeKeyword(table, enemy, word));
+    return autoOn(table) && !skip && !enemy.exhausted && !table.seats[enemy.engaged] && Boolean(enemy.at) && !foeRule(table, enemy, '교전 안 함');
+  }
+
+  /* 그 적이 교전할 조사자들 — 먹잇감이 적혀 있으면 가장 맞는 사람만(같은 값이면 모두). */
+  function engageCandidates(table, enemy) {
+    const here = standingSeats(table).filter((seat) => seat.at === enemy.at && !hiddenFrom(table, enemy, seat) && preyFits(enemy, seat));
+    return preyTop(enemy, here);
+  }
+
+  function engageWith(table, enemy, seat) {
+    enemy.engaged = seat.id;
+    delete enemy.calm;
+    dropEngageAsks(table);
+  }
+
+  /* 적 창의 「교전 상대 바꾸기」: 카드 효과로 붙거나 떨어질 때 — 행동 없이. 빈 글이면 교전을 풀고 그대로 둔다. */
+  function engageByHand(table, enemy, seatId) {
+    const seat = table.seats[seatId];
+    if (seat) {
+      enemy.at = seat.at;
+      engageWith(table, enemy, seat);
+      return;
+    }
+    enemy.engaged = '';
+    enemy.calm = CALM_BY_HAND;
+  }
+
+  /* ── 교전 행동 ── */
+  /* 규칙: 같은 장소의 적 하나를 골라 교전한다. 소진된 적 · 냉담한 적 · 다른 조사자와 교전 중인 적(그쪽은 풀린다)도 된다. 이미 나와 교전한 적 · 거대한 적은 안 된다. */
+  function engageTargets(table, seat) {
+    return table.enemies.filter(
+      (enemy) => seat.at && enemy.at === seat.at && enemy.engaged !== seat.id && !enemy.shadow && !foeKeyword(table, enemy, KEYWORD_MASSIVE),
+    );
+  }
+
+  function engageAction(table, seat, uid) {
+    const enemy = engageTargets(table, seat).find((one) => one.uid === uid);
+    if (!enemy) {
+      log(table, '알림 — ' + seat.name + ': 그 적과는 교전할 수 없어요(같은 장소의, 나와 교전하지 않은 적만).');
+      return false;
+    }
+    if (actBanned(table, seat, '교전') || hiddenFrom(table, enemy, seat) || foeRule(table, enemy, '교전 안 함')) {
+      log(table, '알림 — ' + seat.name + ': 카드 효과 때문에 「' + nameOf(enemy.code) + '」과(와) 교전할 수 없어요.');
+      return false;
+    }
+    const from = table.seats[enemy.engaged];
+    spendAction(seat, true);
+    payExtra(table, seat, '교전');
+    engageWith(table, enemy, seat);
+    log(
+      table,
+      seat.name + ': 「' + nameOf(enemy.code) + '」과(와) 교전했어요(행동 1' + (from ? ' — ' + from.name + '과(와)의 교전은 풀려요' : '') + ').',
+    );
+    warnProvoked(table, seat, enemy);
+    return true;
+  }
+
+  /* 교전 행동은 기회 공격을 부른다 — 이미 나와 교전 중이던 준비된 적(방금 고른 적은 빼고). 공격은 적 창의 「공격」으로 사람이. */
+  function warnProvoked(table, seat, except) {
+    const foes = table.enemies.filter((enemy) => enemy !== except && enemy.engaged === seat.id && !enemy.exhausted);
+    if (foes.length) {
+      log(
+        table,
+        '알림 — ' +
+          seat.name +
+          ': 교전 중이던 ' +
+          foes.map((enemy) => '「' + nameOf(enemy.code) + '」').join(' · ') +
+          '의 기회 공격 — 적을 눌러 「공격」을 해 주세요.',
+      );
+    }
+  }
+
+  Object.assign(CARD_EFFECTS, {
+    engageWith: (table, seat, item, effect) => {
+      const enemy = table.enemies.find((one) => one.uid === effect.uid);
+      const target = table.seats[effect.seat];
+      if (enemy && target) {
+        engageWith(table, enemy, target);
+        log(table, '「' + nameOf(enemy.code) + '」이(가) ' + target.name + '과(와) 교전해요.');
+      }
+    },
+  });
+  /* ── 조각 0753_owner.js — 소유자 없는 카드: 덱에 들지 않은 이야기 자산은 판을 떠나거나 버려지면 게임에서 뺀다 ── */
+  /* 12-23 00:57 망령 「'소유권이 없는 카드는 플레이어의 플레이 영역을 벗어날 때 게임에서 제거된다' … 덱에 추가되지 않고 일시적으로 플레이 영역이나 손에 들어오는
+     모든 시나리오의 이야기 자산은 플레이 영역을 벗어나거나 버린 카드 더미로 갈 때 대신 게임에서 제거됨」(던위치 승객이 내 버린 더미로 가던 것).
+     버리는 길이 여럿이라 길마다 고치지 않고, 한 조작이 끝날 때(table.js change) 조사자의 더미에 새로 들어온 그런 카드를 걷는다.
+     카드에 제 갈 곳이 적힌 것(「판을 떠나면 조우 덱에 섞는다」 …)은 그 일이 먼저 끝난 뒤라 여기 남지 않는다. */
+  const STORY_KINDS = ['asset', 'event', 'skill'];
+
+  function isStoryCard(code) {
+    const card = MKH.data.card(code) || {};
+    return STORY_KINDS.includes(card.type_code) && Boolean(card.encounter_code) && !isWeakness(code);
+  }
+
+  /* 조사자의 카드인가: 덱에 있던 것(seat.owned — 이야기 카드만 적는다)이면 그의 것. 이 칸이 없던 때 편 탁자는 덱에 들 수 있는 카드(장수 제한이 있는 카드)를 그의 것으로 본다. */
+  function isUnowned(seat, code) {
+    return isStoryCard(code) && !(seat.owned ? seat.owned.includes(code) : (MKH.data.card(code) || {}).deck_limit);
+  }
+
+  function ownCards(seat, codes) {
+    const fresh = Array.from(new Set(codes)).filter((code) => isStoryCard(code) && !(seat.owned || []).includes(code));
+    if (fresh.length) {
+      seat.owned = (seat.owned || []).concat(fresh);
+    }
+  }
+
+  const copiesIn = (codes, code) => codes.filter((one) => one === code).length;
+
+  /* 판(조사자 영역 · 장소 · 적 · 카드에 붙은 것)에 놓인 그 카드의 장수. */
+  function standingCount(table, code) {
+    const attached = (list) => (list || []).map((entry) => entry.code || entry);
+    const zones = seatList(table).flatMap((seat) => seat.play.concat(seat.threat).flatMap((item) => [item.code].concat(attached(item.attached))));
+    const board = table.places.flatMap((place) => attached(place.attach)).concat(table.enemies.flatMap((enemy) => attached(enemy.attached)));
+    return zones.concat(board).filter((one) => sameFace(one, code)).length;
+  }
+
+  function dropUnowned(before, after) {
+    if (!before || !before.seats || !autoOn(after)) {
+      return;
+    }
+    seatList(after).forEach((seat) => {
+      const was = before.seats[seat.id];
+      if (was) {
+        ownCards(seat, was.deck);
+        purgeUnowned(before, after, seat, was);
+        ownCards(seat, seat.deck);
+      }
+    });
+  }
+
+  /* 버린 더미에 새로 들어온 것은 모두, 손 · 덱에 들어온 것은 판에서 온 것만(시나리오가 손에 쥐여 주거나 덱에 섞어 준 카드는 그대로). */
+  function purgeUnowned(before, after, seat, was) {
+    const piles = [
+      [seat.discard, was.discard, true],
+      [seat.hand, was.hand, false],
+      [seat.deck, was.deck, false],
+      [after.enc.discard, before.enc.discard, false],
+    ];
+    piles.forEach(([pile, old, always]) => {
+      Array.from(new Set(pile))
+        .filter((code) => isUnowned(seat, code))
+        .forEach((code) => {
+          const came = copiesIn(pile, code) - copiesIn(old, code);
+          const left = heldCount(before, code) - heldCount(after, code);
+          takeOut(after, seat, pile, code, always ? came : Math.min(came, left));
+        });
+    });
+  }
+
+  function heldCount(table, code) {
+    return seatList(table)
+      .flatMap((seat) => seat.play.concat(seat.threat))
+      .filter((item) => item.code === code).length;
+  }
+
+  function takeOut(table, seat, pile, code, count) {
+    for (let done = 0; done < count; done += 1) {
+      pile.splice(pile.lastIndexOf(code), 1);
+      seat.removed = (seat.removed || []).concat(code);
+      autoLog(table, '「' + nameOf(code) + '」 — ' + seat.name + '의 덱에 든 카드가 아니라 게임에서 뺐어요.');
+    }
+  }
+
+  /* 쓰러지거나 후퇴한 조사자가 조종하던 이야기 자산: 카드 글에 따라 갈 곳이 갈려(판을 떠남 · 다른 조사자에게) 탁자가 치우지 않고 알린다. */
+  function noteLeftBehind(table, seat) {
+    const left = seat.play.filter((item) => isUnowned(seat, item.code));
+    if (left.length) {
+      log(
+        table,
+        '알림 — ' +
+          seat.name +
+          '이(가) 조종하던 ' +
+          left.map((item) => '「' + nameOf(item.code) + '」').join(' · ') +
+          '은(는) 조사자와 함께 판을 떠나요. 카드를 눌러 버리거나, 카드 글이 다르면 「옮기기…」로 넘겨 주세요.',
+      );
+    }
+  }
   /* ── 조각 075_factions.js — 세력 주요사건 덱(외부 신들의 전쟁) · 전쟁 키워드 · 거점 · 늘 비용 깎기 ── */
   /* 12-19 망령 「계속 해」(대규모 플레이 주요사건 9장 — 외부 신들의 전쟁 86002 ~ 86010): 세력(초록 · 파랑 · 빨강)마다 주요사건 덱이 따로 있다.
      첫 세력 덱이 탁자의 주요사건 칸(table.agenda), 나머지는 table.agenda2 · agenda3 … (같은 꼴 — 칸 · 넘기기 · 되돌리기를 같이 쓴다).
@@ -8382,6 +8645,10 @@ MKH.tablestate = (function () {
       return false;
     }
     table.decides = table.decides.filter((one) => one !== entry);
+    const waiting = entry.engage && table.enemies.find((enemy) => enemy.uid === entry.engage);
+    if (waiting) {
+      waiting.calm = CALM_BY_HAND;
+    }
     log(table, (table.seats[entry.seat] || { name: '' }).name + ': 「' + nameOf(entry.code) + '」의 고르기를 건너뛰었어요.');
     return true;
   }
@@ -11035,7 +11302,12 @@ MKH.tablestate = (function () {
     const mine = new Set(table.enemies.filter((enemy) => enemy.engaged === seat.id).map((enemy) => enemy.uid));
     walkSeat(table, seat, effect.uid);
     if (effect.quiet) {
-      table.enemies.filter((enemy) => enemy.engaged === seat.id && !mine.has(enemy.uid)).forEach((enemy) => (enemy.engaged = ''));
+      table.enemies
+        .filter((enemy) => enemy.at === seat.at && !mine.has(enemy.uid))
+        .forEach((enemy) => {
+          enemy.engaged = enemy.engaged === seat.id ? '' : enemy.engaged;
+          enemy.calm = CALM_THIS_TURN;
+        });
     }
   }
 
@@ -13802,6 +14074,7 @@ MKH.tablestate = (function () {
     seat.defeated = 'card';
     table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
     autoLog(table, seat.name + ': 카드 효과로 쓰러져 이번 시나리오에서 빠져요(외상은 카드 · 결말 글대로).');
+    noteLeftBehind(table, seat);
   }
 
   /* 에식스 카운티 특급열차: 가장 왼쪽 장소(들)를 게임에서 — 승점이 있고 단서가 없으면 승점 더미로. 거기 조사자는 쓰러지고 적 · 붙은 카드는 버린다. */
@@ -16431,7 +16704,7 @@ MKH.tablestate = (function () {
       .filter((item) => !zoneItem(was, 'threat', item.uid))
       .forEach((item) => made.push({ what: '위협 들어옴', seat: seat.id, place, codes: [item.code], skip: item.uid }));
     was.play.concat(was.threat).forEach((item) => {
-      if (!zoneItem(seat, 'play', item.uid) && !zoneItem(seat, 'threat', item.uid) && !heldElsewhere(after, item)) {
+      if (!zoneItem(seat, 'play', item.uid) && !zoneItem(seat, 'threat', item.uid) && leftBoard(before, after, item)) {
         made.push({ what: '판 떠남', seat: seat.id, place, items: [{ code: item.code, uid: item.uid, gone: true }] });
       }
     });
@@ -16441,13 +16714,11 @@ MKH.tablestate = (function () {
     return made;
   }
 
-  /* 다른 조사자의 영역이나 장소로 옮겨 간 카드는 판을 떠난 것이 아니다. */
-  function heldElsewhere(table, item) {
-    return (
-      seatList(table).some((seat) => zoneItem(seat, 'play', item.uid) || zoneItem(seat, 'threat', item.uid)) ||
-      table.places.some((place) => (place.attach || []).some((entry) => (entry.code || entry) === item.code)) ||
-      table.enemies.some((enemy) => (enemy.attached || []).some((entry) => entry.code === item.code))
-    );
+  /* 다른 조사자의 영역이나 장소로 옮겨 간 카드는 판을 떠난 것이 아니다. 12-23 00:59 망령 「승객이 플레이 영역을 떠날 때 … 자동화 누락」:
+     같은 이름의 카드가 판에 또 있으면(승객 여럿) 옮겨 간 것으로 잘못 알았다 — 판에 놓인 장수가 줄었는지로 본다. */
+  function leftBoard(before, after, item) {
+    const held = seatList(after).some((seat) => zoneItem(seat, 'play', item.uid) || zoneItem(seat, 'threat', item.uid));
+    return !held && standingCount(after, item.code) < standingCount(before, item.code);
   }
 
   /* 적에게 생긴 일. 조사자는 한 사람을 정한다 — 교전한 사람, 아니면 판정한 · 차례인 사람(doer). */
@@ -16659,7 +16930,7 @@ MKH.tablestate = (function () {
     const saved = { target: table.target, margin: table.lastMargin };
     eventListeners(table, event).forEach(([scope, item, seat]) => {
       const when = scope + event.what + ' 뒤';
-      const key = [when, seat ? seat.id : '', item.code, item.uid || item.place || item.host || ''].join('/');
+      const key = [when, seat ? seat.id : '', item.code, item.uid || item.key || item.place || item.host || ''].join('/');
       if (done.has(key) || !MKH.auto.forced(item.code, when).length) {
         return;
       }
@@ -20444,9 +20715,10 @@ MKH.tablestate = (function () {
       seat.play.concat(seat.threat).map((card) => ({ key: card.uid, code: card.code, uid: card.uid, seat: seat.id, card })),
     );
     const laid = table.places.flatMap((place) =>
-      (place.attach || []).map((entry) => {
+      (place.attach || []).map((entry, index, all) => {
         const card = typeof entry === 'string' ? { code: entry } : entry;
-        return { key: place.uid + '/' + card.code, code: card.code, place: place.uid, card };
+        const twin = all.slice(0, index).filter((one) => (one.code || one) === card.code).length;
+        return { key: place.uid + '/' + card.code + '/' + twin, code: card.code, place: place.uid, card };
       }),
     );
     return held.concat(laid);
@@ -20461,10 +20733,10 @@ MKH.tablestate = (function () {
         what,
         seat: from.seat || doer,
         place: from.place || '',
-        items: [{ code: from.code, uid: from.uid || '', place: from.place || '' }],
+        items: [{ code: from.code, uid: from.uid || '', place: from.place || '', key: from.key }],
       });
       if (!one) {
-        const moved = !was.place || standingCards(after).some((other) => sameFace(other.code, was.code)) || heldElsewhere(after, was);
+        const moved = !was.place || standingCount(after, was.code) >= standingCount(before, was.code);
         return moved ? [] : [told('판 떠남', was)];
       }
       const made = [];
@@ -28690,6 +28962,8 @@ MKH.tablestate = (function () {
     return (kind === 'seat' || kind === 'enc') && mixBarred(table, kind === 'seat' ? table.seats[id] : null, [src.code]);
   }
 
+  const OWN_PILES = ['hand', 'seatDeck', 'seatDeckTop', 'seatDeckBottom', 'seatDiscard'];
+
   function moveCard(table, src, dest, arg) {
     if (src.from === 'zone' && ZONE_WORDS[dest]) {
       passZoneItem(table, src, dest, arg);
@@ -28709,6 +28983,10 @@ MKH.tablestate = (function () {
     const code = MOVE_FROM[src.from](table, src);
     if (!code) {
       return;
+    }
+    /* 사람이 조사자의 손 · 덱 · 버린 더미로 옮긴 이야기 카드는 그 조사자의 카드로 친다(게임에서 저절로 빼지 않게 — 0753_owner.js). */
+    if (OWN_PILES.includes(dest)) {
+      ownCards(table.seats[arg], [code]);
     }
     const where = MOVE_TO[dest](table, code, arg, src);
     moveLog(table, from + '에서 「' + nameOf(code) + '」을(를) ' + where + '(으)로 옮겼어요.', code);
@@ -30429,6 +30707,7 @@ MKH.tablestate = (function () {
     autoLog(table, seat.name + ': 쓰러져 이번 시나리오에서 빠져요.');
     autoLog(table, seat.name + ': ' + trauma + '을(를) 받아요 — 세션 노트 시트에 적어 주세요.');
     autoLog(table, seat.name + ': 교전하던 적은 그 자리에 남고, 가진 단서는 장소에 놓였어요.');
+    noteLeftBehind(table, seat);
   }
 
   /* 12-09 「회합」 2인 시험: 거실의 「[행동]: 후퇴.」로 빠질 길이 없었다 — 후퇴한 조사자는 쓰러짐과 같이 판에서 빠지되 외상은 없다. 남은 조사자가 없으면 끝내기를 알린다. */
@@ -30447,6 +30726,7 @@ MKH.tablestate = (function () {
     seat.defeated = 'resign';
     table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
     log(table, seat.name + ': 후퇴했어요. 이번 시나리오에서 빠져요.');
+    noteLeftBehind(table, seat);
     if (!standingSeats(table).length) {
       log(
         table,
@@ -30806,6 +31086,12 @@ MKH.tablestate = (function () {
     stepMineCart,
     setFacing,
     engagedForced,
+    engageSweep,
+    dropUnowned,
+    isUnowned,
+    engageTargets,
+    engageAction,
+    engageByHand,
     happenings,
     clearHappened,
     vehicleOf,

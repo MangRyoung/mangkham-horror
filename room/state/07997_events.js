@@ -46,7 +46,7 @@
       .filter((item) => !zoneItem(was, 'threat', item.uid))
       .forEach((item) => made.push({ what: '위협 들어옴', seat: seat.id, place, codes: [item.code], skip: item.uid }));
     was.play.concat(was.threat).forEach((item) => {
-      if (!zoneItem(seat, 'play', item.uid) && !zoneItem(seat, 'threat', item.uid) && !heldElsewhere(after, item)) {
+      if (!zoneItem(seat, 'play', item.uid) && !zoneItem(seat, 'threat', item.uid) && leftBoard(before, after, item)) {
         made.push({ what: '판 떠남', seat: seat.id, place, items: [{ code: item.code, uid: item.uid, gone: true }] });
       }
     });
@@ -56,13 +56,11 @@
     return made;
   }
 
-  /* 다른 조사자의 영역이나 장소로 옮겨 간 카드는 판을 떠난 것이 아니다. */
-  function heldElsewhere(table, item) {
-    return (
-      seatList(table).some((seat) => zoneItem(seat, 'play', item.uid) || zoneItem(seat, 'threat', item.uid)) ||
-      table.places.some((place) => (place.attach || []).some((entry) => (entry.code || entry) === item.code)) ||
-      table.enemies.some((enemy) => (enemy.attached || []).some((entry) => entry.code === item.code))
-    );
+  /* 다른 조사자의 영역이나 장소로 옮겨 간 카드는 판을 떠난 것이 아니다. 12-23 00:59 망령 「승객이 플레이 영역을 떠날 때 … 자동화 누락」:
+     같은 이름의 카드가 판에 또 있으면(승객 여럿) 옮겨 간 것으로 잘못 알았다 — 판에 놓인 장수가 줄었는지로 본다. */
+  function leftBoard(before, after, item) {
+    const held = seatList(after).some((seat) => zoneItem(seat, 'play', item.uid) || zoneItem(seat, 'threat', item.uid));
+    return !held && standingCount(after, item.code) < standingCount(before, item.code);
   }
 
   /* 적에게 생긴 일. 조사자는 한 사람을 정한다 — 교전한 사람, 아니면 판정한 · 차례인 사람(doer). */
@@ -274,7 +272,7 @@
     const saved = { target: table.target, margin: table.lastMargin };
     eventListeners(table, event).forEach(([scope, item, seat]) => {
       const when = scope + event.what + ' 뒤';
-      const key = [when, seat ? seat.id : '', item.code, item.uid || item.place || item.host || ''].join('/');
+      const key = [when, seat ? seat.id : '', item.code, item.uid || item.key || item.place || item.host || ''].join('/');
       if (done.has(key) || !MKH.auto.forced(item.code, when).length) {
         return;
       }

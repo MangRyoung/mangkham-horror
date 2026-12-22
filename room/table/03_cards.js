@@ -135,7 +135,7 @@
         ? []
         : [
             ['zoneReturn', '손으로 되돌리기'],
-            ['zoneDiscard', '버리기'],
+            ['zoneDiscard', rules().isUnowned(shownSeat(table()), item.code) ? '버리기 (덱에 든 카드가 아니라 게임에서 빠져요)' : '버리기'],
             ['zoneMove', '옮기기… (다른 조사자에게 그대로 · 조우 덱 · 승점 더미 …)'],
             ['zoneTagOpen', '이름표 붙이기'],
             ['zoneFacedown', item.facedown ? '앞면으로 돌리기' : '뒷면으로 놓기 (글이 없는 카드로 침)'],

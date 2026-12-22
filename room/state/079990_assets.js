@@ -5,9 +5,10 @@
       seat.play.concat(seat.threat).map((card) => ({ key: card.uid, code: card.code, uid: card.uid, seat: seat.id, card })),
     );
     const laid = table.places.flatMap((place) =>
-      (place.attach || []).map((entry) => {
+      (place.attach || []).map((entry, index, all) => {
         const card = typeof entry === 'string' ? { code: entry } : entry;
-        return { key: place.uid + '/' + card.code, code: card.code, place: place.uid, card };
+        const twin = all.slice(0, index).filter((one) => (one.code || one) === card.code).length;
+        return { key: place.uid + '/' + card.code + '/' + twin, code: card.code, place: place.uid, card };
       }),
     );
     return held.concat(laid);
@@ -22,10 +23,10 @@
         what,
         seat: from.seat || doer,
         place: from.place || '',
-        items: [{ code: from.code, uid: from.uid || '', place: from.place || '' }],
+        items: [{ code: from.code, uid: from.uid || '', place: from.place || '', key: from.key }],
       });
       if (!one) {
-        const moved = !was.place || standingCards(after).some((other) => sameFace(other.code, was.code)) || heldElsewhere(after, was);
+        const moved = !was.place || standingCount(after, was.code) >= standingCount(before, was.code);
         return moved ? [] : [told('판 떠남', was)];
       }
       const made = [];
