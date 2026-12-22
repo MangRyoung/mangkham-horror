@@ -332,6 +332,9 @@ MKH.tableview = (function () {
     /* 12-15 15:18 망령 「왼쪽 아래 공간을 조우덱칸으로」 · 「인원수 4명 정도는 뽑아도 ui가 어색하지 않도록」 · 「여러개를 뽑으면 세로로 늘어나서 가독성이 쓰레기」:
        위 = 조우 덱 · 버린 더미(크게), 가운데 = 공개한 카드(넓은 화면에서는 한 줄에 넷 — css .rtop .shownrow),
        15:38 「이거 세개는 혼돈 주머니 아래쪽에다 붙이자」: 시나리오 더미 · 따로 둔 카드 · 승점 더미는 혼돈 주머니 칸 아래(cornersHtml). */
+    if (table.abyss) {
+      return abyssHtml(table, cards, clear);
+    }
     return (
       `<div class="bpanel enc"><div class="bhead"><b>조우 덱</b><span class="bar">${clear}<button class="ghost mini" data-do="encounterMenu">섞기 · 더 보기</button></span></div>` +
       `<div class="encmain"><div class="encdeckbox" data-drop="encdeck" data-drag="encdeck" title="누르면 1장 공개 · 버린 더미로 끌어 놓으면 맨 위 1장 버리기(여러 장은 「섞기 · 더 보기」) · 공개한 카드를 끌어 놓으면 조우 덱 맨 위로">${backHtml('조우 덱', table.enc.deck.length, 'encounterDraw')}</div>` +
@@ -340,10 +343,22 @@ MKH.tableview = (function () {
     );
   }
 
+  /* 12-23 03:34 헴록 베일의 운명: 조우 덱이 「심연」 더미인 시나리오 — 밑에서 뽑고, 버린 조우 카드는 버린 더미 없이 맨 위로 간다. */
+  function abyssHtml(table, cards, clear) {
+    const { codes } = table.piles.find((pile) => pile.name === table.abyss) || { codes: [] };
+    const name = escape(table.abyss);
+    return (
+      `<div class="bpanel enc"><div class="bhead"><b>${name}</b><span class="bar">${clear}<button class="ghost mini" data-do="pileMenu" data-id="${name}">섞기 · 더 보기</button></span></div>` +
+      `<div class="encmain"><div class="encdeckbox abyss" title="누르면 맨 밑에서부터 공개해 처음 나온 조우 카드를 뽑아요">${backHtml(table.abyss, codes.length, 'encounterDraw')}</div>` +
+      `<div class="encdiscard" data-drop="encdiscard" title="버리는 조우 카드는 늘 맨 위로 가요 — 공개한 카드 · 판의 적을 여기로 끌어 놓으세요"><div class="tcard ghostcard"><small>버리면<br>맨 위로</small></div></div>` +
+      `<div class="shownrow" data-drag="shown">${cards.join('') || '<span class="hint">맨 밑에서 뽑은 카드가 여기 놓여요.</span>'}</div></div></div>`
+    );
+  }
+
   /* 시나리오가 따로 쌓아 둔 더미들(지하묘지 덱 · 사교도 덱 …). 누르면 뽑기 · 섞기 · 보기를 고른다. 더미가 없으면 칸도 없다.
      12-10 08:45 망령 「더미가 저 자리를 밀어내면 조우덱 부분이 가독성이 엉망이 되니까」 · 「여기 아래쪽 빈 공간에 배치 시키자」: 라운드 · 단계 칸의 빈 자리(단계 단추와 아래 두 더미 사이)에. */
   function pilesHtml(table) {
-    const piles = (table.piles || []).filter((pile) => pile.codes.length);
+    const piles = (table.piles || []).filter((pile) => pile.codes.length && pile.name !== table.abyss);
     if (!piles.length) {
       return '';
     }

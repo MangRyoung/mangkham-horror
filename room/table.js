@@ -345,6 +345,7 @@ MKH.table = (function () {
       return;
     }
     rules().keepSky(after);
+    rules().keepAbyss(after);
     rules().settleBoard(after);
     rules().clingBack(after);
     const line = made || quietLine(before, after);
@@ -4716,6 +4717,24 @@ MKH.table = (function () {
   }
 
   /* 12-10 08:45 망령 「이거 ui 보강 안되있고」: 시나리오 더미 창 — 글 목록 대신 카드 창 꼴(왼쪽 더미 뒷면 · 장수, 오른쪽 큰 단추 · 작은 단추). */
+  /* 더미마다 뽑는 단추: 여느 더미는 맨 위, 심연(조우 덱)은 맨 밑 — 카드마다 다른 처리는 room/state 079999_abyss. */
+  function pileDraws(name) {
+    if (name === table().abyss) {
+      return [
+        ['encounterDraw', '맨 밑에서 조우 카드 뽑기', { primary: true }],
+        ['pileDo', '맨 밑 한 장 뽑기 (종류대로 처리)', { id: 'bottom' }],
+      ];
+    }
+    const draw = ['pileDo', '맨 위 카드 뽑기', { id: 'draw', primary: true }];
+    return name === EXPLORE_PILE ? [draw, ['pileDo', '탐사 — 이어진 장소나 재앙이 나올 때까지 (행동 1)', { id: 'explore', primary: true }]] : [draw];
+  }
+
+  const PILE_WHOLE = [
+    ['pileDo', '모두 조우 덱에 섞기', { id: 'allDeck' }],
+    ['pileDo', '모두 조우 버린 더미로', { id: 'allDiscard' }],
+    ['pileDo', '모두 따로 두기', { id: 'allAside' }],
+  ];
+
   function openPileMenu(name) {
     const pile = (table().piles || []).find((item) => item.name === name);
     if (!pile) {
@@ -4727,22 +4746,24 @@ MKH.table = (function () {
       code: '',
       art: view().backHtml(pileLabel(name), pile.codes.length, 'dialogClose'),
       stats: [['남은 카드', pile.codes.length + '장']],
-      note: '시나리오가 따로 쌓아 둔 더미예요. 뒷면이라 무엇이 있는지는 들여다보기로만 봐요.',
-      primary: [['pileDo', '맨 위 카드 뽑기', { id: 'draw', primary: true }]].concat(
-        name === EXPLORE_PILE ? [['pileDo', '탐사 — 이어진 장소나 재앙이 나올 때까지 (행동 1)', { id: 'explore', primary: true }]] : [],
-      ),
+      note:
+        name === table().abyss
+          ? '이 시나리오의 조우 덱이에요 — 늘 맨 밑에서 뽑고, 버린 조우 카드는 맨 위로 가요. 무엇이 있는지는 들여다보기로만 봐요.'
+          : '시나리오가 따로 쌓아 둔 더미예요. 뒷면이라 무엇이 있는지는 들여다보기로만 봐요.',
+      primary: pileDraws(name),
       secondary: [
         ['pileDo', '섞기', { id: 'shuffle' }],
         ['pileDo', '들여다보기 (맨 위부터)', { id: 'look' }],
-        ['pileDo', '모두 조우 덱에 섞기', { id: 'allDeck' }],
-        ['pileDo', '모두 조우 버린 더미로', { id: 'allDiscard' }],
-        ['pileDo', '모두 따로 두기', { id: 'allAside' }],
-      ],
+      ].concat(name === table().abyss ? [] : PILE_WHOLE),
     });
   }
 
   const PILE_DOES = {
     draw: drawPile,
+    bottom: (name) => {
+      dialogs().close();
+      thenDecide(() => change((next) => rules().pileCard(next, actor(next), name, true) && ''));
+    },
     explore: (name) => drawPile(name, 'explorePile'),
     shuffle: (name) => change((next) => rules().shufflePile(next, name)),
     look: (name) =>

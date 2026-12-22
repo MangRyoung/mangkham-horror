@@ -44,10 +44,16 @@
   }
 
   /* 장소 놓기: 적힌 것 중 하나를 무작위로 그 칸에 놓는다(이미 판에 있으면 칸만 옮긴다). 「나머지 빼기」면 안 고른 것을 게임에서 뺀다. */
+  /* 뒷면(b)을 놓을 때 따로 둔 카드 · 더미에는 앞면 번호(a)로 있다 — 같은 카드이니 그것을 꺼낸다(헴록 베일 골짜기의 밤 면). */
+  function takeTwinFace(table, code) {
+    const front = /\d{5}b$/.test(code) && code.slice(0, -1);
+    return Boolean(front) && [front + 'a', front].some((one) => takeAside(table, one) || takeFromPiles(table, one));
+  }
+
   function stepPlace(table, step) {
     const chosen = shuffle(step.codes.slice())[0];
     const present = placesWith(table, step.codes)[0];
-    (step.dropRest ? step.codes : [chosen]).forEach((code) => takeAside(table, code) || takeFromPiles(table, code));
+    (step.dropRest ? step.codes : [chosen]).forEach((code) => takeAside(table, code) || takeFromPiles(table, code) || takeTwinFace(table, code));
     if (step.dropRest) {
       table.places = table.places.filter((place) => place === present || !step.codes.includes(place.code));
     }
@@ -831,9 +837,13 @@
     shufflePile(table, step.name);
   }
 
-  /* 더미에 조사자 덱 n: 조사자마다 덱 맨 위 n장을 그 더미에 넣는다(조사자 카드가 섞이는 「심연」 같은 더미). */
+  /* 더미에 조사자 덱 n: 조사자마다 덱 맨 위 n장을 그 더미에 넣는다(누구 것인지는 seat.lent — 조사자 카드가 섞이는 「심연」 같은 더미). */
   function stepSeatDecksToPile(table, step) {
-    seatList(table).forEach((seat) => pileOf(table, step.name).push(...seat.deck.splice(0, step.count)));
+    seatList(table).forEach((seat) => {
+      const cards = seat.deck.splice(0, step.count);
+      seat.lent = (seat.lent || []).concat(cards);
+      pileOf(table, step.name).push(...cards);
+    });
   }
 
   /* 더미 위 절반에 조사자 카드 섞기: 더미를 섞어 반으로 가르고, 위쪽 절반에 조사자 카드를 넣어 섞은 뒤 아래쪽 절반 위에 얹는다. */
@@ -841,7 +851,7 @@
     const pile = pileOf(table, step.name);
     const all = shuffle(pile.splice(0));
     const bottom = shuffle(all.splice(0, Math.floor(all.length / 2)));
-    const top = shuffle(all.concat(seatList(table).map((seat) => seat.code)));
+    const top = shuffle(all.concat(seatList(table).map((seat) => seat.origCode || seat.code)));
     pile.push(...top, ...bottom);
   }
 

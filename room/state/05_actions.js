@@ -804,6 +804,10 @@
     if (secondDeck(table) && !secondDeck(table).swapped) {
       secondDeck(table).last = false;
     }
+    /* 12-23 헴록 베일의 운명: 조우 덱 대신 심연 밑에서(079999_abyss). */
+    if (table.abyss && !table.enc.deck.length) {
+      return drawFromAbyss(table, seat, keepShown);
+    }
     if (!table.enc.deck.length) {
       table.enc.deck = shuffle(table.enc.discard.splice(0));
       autoLog(table, '조우 덱이 비어 조우 버린 더미를 섞어 새 조우 덱으로 했어요.');

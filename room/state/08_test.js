@@ -1805,6 +1805,8 @@
     discardEncounterTop,
     settleBoard,
     keepSky,
+    keepAbyss,
+    pileCard,
     isSky,
     skyLeave,
     windNow,

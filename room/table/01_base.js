@@ -344,6 +344,7 @@ MKH.table = (function () {
       return;
     }
     rules().keepSky(after);
+    rules().keepAbyss(after);
     rules().settleBoard(after);
     rules().clingBack(after);
     const line = made || quietLine(before, after);

@@ -958,6 +958,9 @@
 
   /* 그 카드를 조우 덱 맨 위에 얹어 그 조사자가 뽑는다(뽑기와 같은 길 — 출현 · 폭로). */
   function drawThisFor(table, seat, code) {
+    if (drawAbyssCard(table, seat, code)) {
+      return;
+    }
     table.enc.deck.unshift(code);
     drawEncounter(table, seat, true);
   }

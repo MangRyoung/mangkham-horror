@@ -309,9 +309,21 @@ MKH.data = (function () {
     return { url: back && uniqueBack ? backUrl : faceUrl, columns, rows, index: spot[1] };
   }
 
+  /* 12-23 헴록 베일의 운명 점검: 두 면이 제 번호를 가진 장소(「10706a」 · 「10706b」 — 예순 곳 남짓)는 TTS 자료에 「10706」 하나로만 있어 길이 하나도 이어지지 않았다.
+     a 면은 그 자료 그대로, b 면은 공개된 면(기호가 비었으면 다른 면)을 두 자리에. */
+  function twinLinks(code) {
+    const [, base, face] = /^(\d{5})([ab])$/.exec(code) || [];
+    const sides = base && (state.sced.loc[base] || state.sced.loc[base + 'a'] || state.sced.loc[base + 'b']);
+    if (!sides) {
+      return null;
+    }
+    const own = sides[1][0] ? sides[1] : sides[0];
+    return face === 'a' && state.sced.loc[base] ? sides : [own, own];
+  }
+
   /* 장소의 연결 기호: [앞면(공개 전), 뒷면(공개 뒤)] 각각 { icon, connections[] }. 없으면 null. */
   function locationLinks(code) {
-    const raw = state.sced && state.sced.loc[code];
+    const raw = state.sced && (state.sced.loc[code] || twinLinks(code));
     if (raw) {
       return raw.map(([icon, connections]) => ({ icon, connections: connections ? connections.split('|') : [] }));
     }

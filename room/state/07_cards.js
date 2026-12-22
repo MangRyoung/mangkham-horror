@@ -477,8 +477,18 @@
     return '지금 ' + threadWord(deckName) + '(「' + nameOf(before) + '」은(는) 따로 둠)';
   }
 
+  /* 덱의 마지막 장이어도 뒷면의 갈림이 따로 둔 다음 장으로 이어지나. */
+  function flipGoesOn(code) {
+    return MKH.auto.flipBranches(code).some((branch) => branch.options.some((option) => (option.does || '').includes('다음 장 ')));
+  }
+
   /* 주요사건 · 주요목적을 그 장으로 바로(「agenda 2a 로 곧바로 넘긴다(1b 는 처리하지 않는다)」 · 잘못 넘긴 것 고치기) — 뒷면 일은 하지 않는다. */
   function jumpThread(table, deckName, at) {
+    turnThread(table, deckName, at);
+    log(table, threadWord(deckName) + '을 「' + nameOf(table[deckName].codes[table[deckName].at]) + '」(으)로 바로 옮겼어요(뒷면 일은 하지 않음).');
+  }
+
+  function turnThread(table, deckName, at) {
     const deck = table[deckName];
     ['done', 'fork', 'forkMates'].forEach((key) => delete deck[key]);
     deck.at = Math.max(0, Math.min(deck.codes.length - 1, at));
@@ -488,7 +498,6 @@
     if (isAgendaDeck(deckName)) {
       deck.doom = 0;
     }
-    log(table, threadWord(deckName) + '을 「' + nameOf(deck.codes[deck.at]) + '」(으)로 바로 옮겼어요(뒷면 일은 하지 않음).');
   }
 
   /* 12-17 05:16 팀원 제보 「조우 덱에 맨 위 카드 버리는 기능도 하나 넣죠?」: 조우 덱 맨 위 n장을 버린 더미로(무엇을 버렸는지 기록에). */
@@ -626,7 +635,7 @@
           ' 마지막 장 「' +
           nameOf(code) +
           '」을(를) 뒤집었어요. ' +
-          (deckName === 'act' && (table.acts || []).length
+          ((deckName === 'act' && (table.acts || []).length) || flipGoesOn(code)
             ? '뒷면대로 처리해 주세요.'
             : '뒷면대로 처리하고 「시나리오 끝내기」로 결말을 적어 주세요.'),
       );
@@ -854,7 +863,8 @@
     const applied = steps.filter((step) => stepApplies(table, step));
     runSteps(table, code, applied);
     settleBoard(table);
-    autoSteps(table, '「' + nameOf(code) + '」 뒷면(' + option.label + ')', applied);
+    /* 답 뒤 괄호는 언제 고를 수 있는지의 설명이라 기록 제목에는 빼 둔다. */
+    autoSteps(table, '「' + nameOf(code) + '」 뒷면(' + option.label.replace(/ \([^()]*\)$/, '') + ')', applied);
   }
 
   /* 12-22: 세팅 일을 차례로 — 그동안 어느 카드의 일인지 적어 둔다(「대표 조사자: 결정 …」의 띠 · 판정 차례 줄이 그 카드 이름으로 뜬다). */

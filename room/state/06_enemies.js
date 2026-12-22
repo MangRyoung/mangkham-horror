@@ -916,7 +916,21 @@
   function autoSteps(table, title, steps) {
     steps
       .filter((step) => step.op !== 'notice' && !(step.op === 'startEnemies' && MKH.auto.count(step.count, table.order.length) < 1))
-      .forEach((step) => autoLog(table, title + ' — ' + stepWords(step)));
+      .reduce(joinPlacings, [])
+      .filter(Boolean)
+      .forEach((words) => autoLog(table, title + ' — ' + words));
+  }
+
+  const PLACING = '장소 놓기 ';
+
+  /* 12-23 헴록 베일의 운명: 골짜기 여덟 곳을 놓는 줄이 기록을 여덟 줄 차지했다 — 이어진 「장소 놓기」는 한 줄로. */
+  function joinPlacings(lines, step) {
+    const last = lines[lines.length - 1] || '';
+    const place = step.op === 'place' && step.codes.length === 1 && !step.inPlay && '「' + nameOf(step.codes[0]) + '」';
+    if (place && last.startsWith(PLACING)) {
+      return lines.slice(0, -1).concat(last + ' · ' + place);
+    }
+    return lines.concat(place ? PLACING + place : stepWords(step));
   }
 
   /* 12-14 망령 「2 다 하고」(자동 처리 기록 줄을 사람 말로): 12-13 에 새로 넣은 세팅 일은 구문이 그대로 보였다 — 일(op)마다 읽히는 말로. 표에 없는 일은 아래 stepLine 그대로.
@@ -1127,6 +1141,8 @@
     inPlay: (table, step) => seatList(table).some((seat) => seat.play.some((item) => step.inPlay.includes(item.code))),
     firstFlip: (table, step, code) => firstToStage(table, code),
     paidFlip: (table, step) => (step.paidFlip === 'yes') === Boolean(table.actPaid),
+    told: (table, step) => toldHas(table, step.told),
+    untold: (table, step) => !toldHas(table, step.untold),
     asideHas: (table, step) =>
       step.asideHas.some((code) => table.aside.includes(code) || (table.piles || []).some((pile) => pile.codes.includes(code))),
   };

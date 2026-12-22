@@ -172,9 +172,21 @@
   }
 
   /* 일 「다음 장 <번호>|…」: 갈린 다음 장을 정한다(여럿 적으면 지금 고를 수 있는 것 — 본편 · 돌아온 판의 번호). */
+  /* 12-23 헴록 베일의 운명: 다음 장을 준비 때 따로 둔 시나리오 — 지금 장 뒤에 끼우고 그리로 넘어간다. */
+  function nextFromAside(table, code) {
+    const deckName = { act: 'act', agenda: 'agenda' }[(MKH.data.card(code) || {}).type_code];
+    if (!deckName || !table[deckName] || !takeAside(table, code)) {
+      return false;
+    }
+    threadInsert(table, deckName, code);
+    turnThread(table, deckName, table[deckName].at + 1);
+    log(table, threadWord(deckName) + '이 「' + nameOf(code) + '」(으)로 넘어갔어요.');
+    return true;
+  }
+
   function stepNextThread(table, step) {
     const chosen = ['act', ...agendaDecks(table)].some((deckName) => step.codes.some((code) => chooseFork(table, deckName, code)));
-    if (!chosen) {
+    if (!chosen && !nextFromAside(table, step.codes[0])) {
       log(table, '알림 — 다음 장은 「' + nameOf(step.codes[0]) + '」이에요. 다르면 칸의 「크게 보기 → 다른 장으로 바로 가기」로 맞춰 주세요.');
     }
   }

@@ -109,8 +109,10 @@
   }
 
   /* 춤을 춘 주민(가장 긴 밤): 기록지에 그 글이 있으면 조사자 한 명이 조종한다. */
+  const toldHas = (table, text) => ((table.told || {}).lines || []).includes(text);
+
   function stepGiveIfTold(table, step) {
-    if (((table.told || {}).lines || []).includes(step.text)) {
+    if (toldHas(table, step.text)) {
       stepGiveAsk(table, { codes: [step.code] });
     }
   }
