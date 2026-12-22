@@ -6,6 +6,7 @@
     const codes = step.options[Math.floor(Math.random() * step.options.length)];
     const deck = { codes, at: 0, clues: 0 };
     table.aside = table.aside.filter((code) => !codes.includes(code));
+    table.actDecks = (table.actDecks || 0) + 1;
     if (table.actName) {
       table.acts = (table.acts || []).concat({ name: step.name, deck });
     } else {

@@ -326,6 +326,13 @@
     }
   }
 
+  /* 12-22: 고를 적 · 자산이 하나도 없는 선택지는 결정 · 실패 고르기에서 못 고른다(「없으면: …」이 있으면 고를 수 있다). */
+  Object.assign(DECIDE_CAN, {
+    nearFoe: (table, seat, item, effect) => effect.none.length > 0 || foesWithin(table, seat, item, effect).length > 0,
+    myAssetPick: (table, seat, item, effect) => effect.none.length > 0 || myAssetPool(table, seat, item, effect).length > 0,
+    withAsset: (table, seat, item, effect) => withAssetOptions(table, seat, item, effect).length > 0,
+  });
+
   Object.assign(CARD_EFFECTS, {
     foePlace: picked((table, seat, enemy, effect, item) => runEffects(table, seat, Object.assign({}, item, { place: enemy.at }), effect.effects)),
     pickedCome: picked((table, seat, enemy) => foeComes(table, seat, enemy, false)),
@@ -342,7 +349,9 @@
         );
         engageIfAlone(table, enemy, seat);
       }
-      if (table.seats[enemy.engaged]) {
+      if (isMassive(enemy)) {
+        massiveHits(table, enemy);
+      } else if (table.seats[enemy.engaged]) {
         enemyHits(table, enemy, table.seats[enemy.engaged]);
         enemy.exhausted = !foeKeyword(table, enemy, KEYWORD_RELENTLESS);
       }
@@ -1215,7 +1224,7 @@
     '정신력 있는': (table, seat, asset) => cardHurtMax(asset, 'horror') > 0,
   };
 
-  function effectMyAssetPick(table, seat, item, effect) {
+  function myAssetPool(table, seat, item, effect) {
     const cost = (asset) => Number((MKH.data.card(asset.code) || {}).cost) || 0;
     const words = effect.words.filter((word) => word !== '비싼');
     const pool = assetsOf(seat, { traits: effect.trait ? effect.trait.split('|') : [] }).filter(
@@ -1226,7 +1235,11 @@
         words.every((word) => ASSET_WORDS[word](table, seat, asset, item)),
     );
     const best = effect.words.includes('비싼') ? Math.max(-1, ...pool.map(cost)) : -1;
-    const options = pool.filter((asset) => best < 0 || cost(asset) === best);
+    return pool.filter((asset) => best < 0 || cost(asset) === best);
+  }
+
+  function effectMyAssetPick(table, seat, item, effect) {
+    const options = myAssetPool(table, seat, item, effect);
     if (!options.length) {
       runEffects(table, seat, item, effect.none);
       return;
@@ -1257,12 +1270,16 @@
   function effectDigUntil(table, seat, item, effect) {
     const at = table.enc.deck.findIndex((code) => digFits(code, effect));
     const dropped = table.enc.deck.splice(0, at < 0 ? table.enc.deck.length : at);
-    table.enc.discard.push(...dropped);
+    const goesBack = (code) => effect.placesBack && (MKH.data.card(code) || {}).type_code === 'location';
+    table.enc.discard.push(...dropped.filter((code) => !goesBack(code)));
     log(table, '조우 덱 맨 위에서 ' + dropped.length + '장을 버렸어요' + (at < 0 ? ' — 맞는 카드가 없었어요.' : '.'));
     if (at >= 0 && effect.draw && seat) {
       drawEncounter(table, seat, true);
     } else if (at >= 0) {
       table.enc.discard.push(table.enc.deck.shift());
+    }
+    if (dropped.some(goesBack)) {
+      table.enc.deck = shuffle(table.enc.deck.concat(dropped.filter(goesBack)));
     }
   }
 
@@ -1275,7 +1292,10 @@
     table.places.forEach((place) => dropCopy(table, place, item.code));
     table.agendaSide = (table.agendaSide || []).filter((one) => one.code !== item.code);
     seatList(table).forEach((one) => (one.threat = one.threat.filter((card) => card.code !== item.code)));
-    threadDecks(table).forEach((name) => (table[name].attached = (table[name].attached || []).filter((one) => one.code !== item.code)));
+    [threadDecks(table).map((name) => table[name]), table.enemies]
+      .flat()
+      .filter((one) => (one.attached || []).some((card) => card.code === item.code))
+      .forEach((one) => (one.attached = one.attached.filter((card) => card.code !== item.code)));
     table.enc.discard.push(...Array.from({ length: count }, () => item.code));
     moveLog(table, '판의 「' + nameOf(item.code) + '」 ' + count + '장을 모두 버렸어요.', item.code);
   }
@@ -1639,6 +1659,7 @@
       (eventOf(table).tokens || (table.test ? table.drawn : (table.lastTest || {}).tokens) || []).some((token) => tokenIn(cond.tokens, token)),
     onBoard: (table, seat, cond) =>
       table.places.concat(table.enemies, zoneItems(table), table.agendaSide || []).some((one) => cond.codes.includes(one.code)) ||
+      threadsNow(table).some((code) => cond.codes.includes(code)) ||
       table.places.some((place) => (place.attach || []).some((one) => cond.codes.includes(one.code || one))),
     inVictory: (table, seat, cond) => table.victory.some((code) => cond.codes.includes(code)),
     inAside: (table, seat, cond) => table.aside.some((code) => cond.codes.includes(code)),
@@ -1707,8 +1728,8 @@
   TAILED_COUNTS.push(
     [
       /^(.+) 최대 (\d+)$/,
-      (table, seat, found) => {
-        const count = countOf(table, seat, { code: '' }, found[1]);
+      (table, seat, found, item) => {
+        const count = countOf(table, seat, item, found[1]);
         return count === null ? null : Math.min(count, Number(found[2]));
       },
     ],

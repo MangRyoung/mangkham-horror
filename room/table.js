@@ -2998,6 +2998,9 @@ MKH.table = (function () {
       .trim();
   }
 
+  /* 12-22: 할 수 있는 선택지가 없거나 손으로 처리한 결정이 띠에 남지 않게 — 고르기 창마다 「건너뛰기」. */
+  const SKIP_REF = '|skip';
+
   /* 12-19 결정 창: 선택지마다 단추 — 할 수 없는 것은 흐리게(누르면 탁자가 까닭을 기록에). 고르는 것은 그 조사자다. */
   function openDecide(id) {
     const entry = (table().decides || []).find((one) => one.id === id);
@@ -3015,7 +3018,8 @@ MKH.table = (function () {
         entry.code,
         choices
           .filter((choice) => choice.ok)
-          .map((choice) => Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice.text) }, choice.tile || { plain: choice.text })),
+          .map((choice) => Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice.text) }, choice.tile || { plain: choice.text }))
+          .concat({ id: id + SKIP_REF, plain: '건너뛰기 (손으로)' }),
         { title: '고르기', hint: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.') },
       );
       return;
@@ -3029,7 +3033,10 @@ MKH.table = (function () {
         choice.text + (choice.ok ? '' : ' (할 수 없어요)'),
         { id: id + '|' + choice.ref, primary: choice.ok },
       ]),
-      secondary: [['dialogClose', '나중에']],
+      secondary: [
+        ['dialogClose', '나중에'],
+        ['decidePick', choices.some((choice) => choice.ok) ? '건너뛰기 (손으로 했어요)' : '건너뛰기 (할 수 있는 것이 없어요)', { id: id + SKIP_REF }],
+      ],
     });
   }
 
@@ -3037,7 +3044,8 @@ MKH.table = (function () {
     const cut = data.id.indexOf('|');
     const id = data.id.slice(0, cut);
     const before = decideIds();
-    change((next) => rules().chooseDecide(next, id, data.id.slice(cut + 1)) && '');
+    const skips = data.id.endsWith(SKIP_REF);
+    change((next) => (skips ? rules().skipDecide(next, id) : rules().chooseDecide(next, id, data.id.slice(cut + 1))) && '');
     if ((table().decides || []).some((one) => one.id === id)) {
       openDecide(id);
     } else if (!openNewDecide(before)) {

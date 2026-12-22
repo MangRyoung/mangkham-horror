@@ -1359,7 +1359,8 @@
     exileSelf: effectExileSelf,
     testStrikes: (table) => table.test && (table.test.strikes = true),
     difficultyFrom: effectDifficultyFrom,
-    fixedTokens: (table, seat, item, effect) => table.test && (table.test[effect.field] = effect.tokens),
+    fixedTokens: (table, seat, item, effect) =>
+      table.test && (table.test[effect.field] = effect.tokens.includes('열쇠') ? keysNearby(table, seat) : effect.tokens),
     jamSelf: effectJamSelf,
     clueOnDarkest: effectClueOnDarkest,
     clueOnPlace,

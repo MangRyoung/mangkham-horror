@@ -437,7 +437,11 @@ MKH.data = (function () {
     return state.encounterTraits ? state.encounterTraits.get(String(english).toLowerCase()) : '';
   }
 
+  /* 「A|B」처럼 여럿이면 하나씩 옮겨 「 · 」로 잇는다. */
   function traitName(english) {
+    if (String(english).includes('|')) {
+      return english.split('|').map(traitName).join(' · ');
+    }
     const entry = traits().find((item) => item.en.toLowerCase() === String(english).toLowerCase());
     return entry ? entry.ko : encounterTraitName(english) || english;
   }

@@ -99,14 +99,19 @@
     return tailedCount(table, seat, word, item);
   }
 
+  /* 셈 이름을 기록에 적을 때: 카드 번호는 카드 이름으로(「주요사건 옆 54066」 → 「주요사건 옆 「피할 수 없는 죽음」」). */
+  function countWord(count) {
+    return count.replace(/\b\d{5}[a-z]?\b/g, (code) => '「' + nameOf(code) + '」');
+  }
+
   function effectTimes(table, seat, item, effect) {
     const found = countOf(table, seat, item, effect.count);
     if (found === null) {
-      log(table, '알림 — 「' + nameOf(item.code) + '」: 「' + effect.count + '」을(를) 탁자가 못 세요. 카드 글대로 손으로 해 주세요.');
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 「' + countWord(effect.count) + '」을(를) 탁자가 못 세요. 카드 글대로 손으로 해 주세요.');
       return;
     }
     const times = effect.max ? Math.min(effect.max, found) : found;
-    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — ' + effect.count + ' ' + times + '.');
+    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — ' + countWord(effect.count) + ' ' + times + '.');
     Array.from({ length: times }).forEach(() => runEffects(table, seat, item, effect.effects));
   }
 
@@ -144,7 +149,7 @@
   function effectCountX(table, seat, item, effect) {
     const found = countOf(table, seat, item, effect.count);
     if (found === null) {
-      log(table, '알림 — 「' + nameOf(item.code) + '」: 「' + effect.count + '」을(를) 탁자가 못 세요. 카드 글대로 손으로 해 주세요.');
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 「' + countWord(effect.count) + '」을(를) 탁자가 못 세요. 카드 글대로 손으로 해 주세요.');
     } else {
       runEffects(table, seat, item, withX(effect.text, found));
     }
@@ -966,9 +971,9 @@
     return effects.every((effect) => !ASSET_SUITS[effect.op] || ASSET_SUITS[effect.op](asset, effect));
   }
 
-  function effectWithAsset(table, seat, item, effect) {
+  function withAssetOptions(table, seat, item, effect) {
     const owners = effect.here ? seatsNear(table, seat, '같은 장소') : [seat];
-    const options = owners.flatMap((owner) =>
+    return owners.flatMap((owner) =>
       owner.play
         .filter((asset) => asset.uid !== item.uid && (MKH.data.card(asset.code) || {}).type_code === 'asset' && traitsFit(asset.code, effect.traits))
         .filter((asset) => assetSuits(asset, effect.effects))
@@ -978,7 +983,10 @@
           effects: [{ op: 'onAsset', owner: owner.id, uid: asset.uid, effects: effect.effects }],
         })),
     );
-    askOne(table, seat, item, options, '고를 자산이 없어요.');
+  }
+
+  function effectWithAsset(table, seat, item, effect) {
+    askOne(table, seat, item, withAssetOptions(table, seat, item, effect), '고를 자산이 없어요.');
   }
 
   function effectOnAsset(table, seat, item, effect) {

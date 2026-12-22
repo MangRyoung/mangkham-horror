@@ -164,7 +164,13 @@
     const pending = table.test && table.test.failChoice;
     const rule = pending ? MKH.auto.failChoice(pending.code) : null;
     const short = rule ? shortfall(table) : 0;
-    return rule && short ? (pending.left === undefined ? (rule.each ? short : 1) : pending.left) : 0;
+    const first = rule && rule.differ ? Math.min(short, rule.options.length) : rule && rule.each ? short : 1;
+    return rule && short ? (pending.left === undefined ? first : pending.left) : 0;
+  }
+
+  /* 12-22 「모자란 만큼 서로 다른 선택지」(신들로부터 버림받다 · 트루넴브라의 목소리 …): 이미 고른 선택지는 다시 못 고른다. */
+  function failChosen(table, optionIndex) {
+    return ((table.test && table.test.failChoice && table.test.failChoice.done) || []).includes(optionIndex);
   }
 
   const SPENDS = { clues: 'clues', resources: 'resources', actions: 'actions', dropClues: 'clues' };
@@ -187,7 +193,9 @@
     const code = table.test.failChoice.code;
     table.test.failChoice.left = 0;
     log(table, seat.name + ': 「' + nameOf(code) + '」 — 단서가 많아 둘 다 받아요.');
-    MKH.auto.failChoice(code).options.forEach((option) => runEffects(table, seat, { code }, option.effects));
+    MKH.auto
+      .failChoice(code)
+      .options.forEach((option) => withLiveItem(table, { seat: seat.id, code }, undefined, (item) => runEffects(table, seat, item, option.effects)));
     return true;
   }
 
@@ -202,14 +210,21 @@
     const seat = left ? table.seats[table.test.seat] : null;
     const code = left ? table.test.failChoice.code : '';
     const option = left ? MKH.auto.failChoice(code).options[optionIndex] : null;
-    if (!option || option.effects.some((effect) => effect.op === 'unknown')) {
+    if (!option || option.effects.some((effect) => effect.op === 'unknown') || failChosen(table, optionIndex)) {
       return false;
     }
     if (cannotPay(seat, option)) {
       log(table, seat.name + ': 「' + nameOf(code) + '」 — 낼 것이 모자라 그 선택지는 고를 수 없어요.');
       return false;
     }
+    if (!withLiveItem(table, { seat: seat.id, code }, undefined, (item) => hasTargets(table, seat, item, option))) {
+      log(table, seat.name + ': 「' + nameOf(code) + '」 — 고를 카드가 없어 그 선택지는 고를 수 없어요.');
+      return false;
+    }
     table.test.failChoice.left = left - 1;
+    if (MKH.auto.failChoice(code).differ) {
+      table.test.failChoice.done = (table.test.failChoice.done || []).concat(optionIndex);
+    }
     log(
       table,
       seat.name +
@@ -218,7 +233,7 @@
         '」 — ' +
         (option.manual ? '다른 선택지를 골랐어요(카드 글대로 손으로 해 주세요).' : option.text.replace(/\b\d{5}[a-z]?\b/g, nameOf) + '.'),
     );
-    runEffects(table, seat, { code }, option.effects);
+    withLiveItem(table, { seat: seat.id, code }, undefined, (item) => runEffects(table, seat, item, option.effects));
     return true;
   }
 

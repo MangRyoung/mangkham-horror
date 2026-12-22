@@ -860,7 +860,7 @@ MKH.tableview = (function () {
       : rule.options
           .map(
             (option, at) =>
-              `<button data-do="failChoose" data-id="${at}"${left ? '' : ' disabled'}>${escape(option.manual ? '다른 선택지 — 손으로' : option.text.replace(/\b\d{5}[a-z]?\b/g, (code) => cardOf(code).name))}</button>`,
+              `<button data-do="failChoose" data-id="${at}"${left && !rules().failChosen(table, at) ? '' : ' disabled'}>${escape(option.manual ? '다른 선택지 — 손으로' : option.text.replace(/\b\d{5}[a-z]?\b/g, (code) => cardOf(code).name))}</button>`,
           )
           .join('');
     return `<span class="hint">${escape(cardOf(pending.code).name)} — ${left ? '하나 고르기' + (rule.each ? ' (남은 ' + left + '번)' : '') : '다 골랐어요'}</span>${buttons}`;
@@ -901,11 +901,7 @@ MKH.tableview = (function () {
 
   /* 짧은 일은 그대로, 조건 · 고르기가 든 긴 줄은 「토큰에 적힌 일」로(글은 판정 띠의 토큰 줄에 있다). */
   function tokenDoWords(line) {
-    const words = line
-      .split(': ')
-      .slice(1)
-      .join(': ')
-      .replace(/^일 /, '');
+    const words = line.split(': ').slice(1).join(': ').replace(/^일 /, '');
     return /[:{|;]/.test(words) ? '토큰에 적힌 일' : words;
   }
 

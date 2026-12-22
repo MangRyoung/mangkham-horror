@@ -509,15 +509,21 @@
   }
 
   function effectNextTest(table, seat, item, effect) {
-    seat.nextTest = (seat.nextTest || 0) + effect.by;
-    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 이번 단계의 다음 판정에 +' + effect.by + '.');
+    const field = effect.round ? 'nextTestRound' : 'nextTest';
+    seat[field] = (seat[field] || 0) + effect.by;
+    log(
+      table,
+      seat.name + ': 「' + nameOf(item.code) + '」 — 이번 ' + (effect.round ? '라운드' : '단계') + '의 다음 판정에 ' + signedOf(effect.by) + '.',
+    );
   }
 
   function takeNextTest(table, seat) {
-    if (seat.nextTest) {
-      table.test.mod += seat.nextTest;
-      log(table, seat.name + ': 걸어 둔 보정 +' + seat.nextTest + '을(를) 이 판정에 더했어요.');
+    const by = (seat.nextTest || 0) + (seat.nextTestRound || 0);
+    if (by) {
+      table.test.mod += by;
+      log(table, seat.name + ': 걸어 둔 보정 ' + signedOf(by) + '을(를) 이 판정에 더했어요.');
       delete seat.nextTest;
+      delete seat.nextTestRound;
     }
   }
 
@@ -533,6 +539,7 @@
       delete seat.nextTest;
       if (until === '라운드') {
         delete seat.roundMods;
+        delete seat.nextTestRound;
         dropBans(seat, '라운드');
       }
       if (seat.noAttacks && (seat.noAttacks.until === until || until === '라운드')) {

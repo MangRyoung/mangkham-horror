@@ -671,6 +671,9 @@
     if (held) {
       return '손에 「' + nameOf(held) + '」이(가) 없을 때만';
     }
+    if (test.noCommit && test.noCommit.seat === seat.id) {
+      return '이 판정에는 올릴 수 없어요(' + nameOf(test.noCommit.code) + ') — 다른 판정에만';
+    }
     const ban = ruleBan(table, seat, '올리기') || ((MKH.data.card(code) || {}).type_code === 'skill' && ruleBan(table, seat, '기술 올리기'));
     if (ban) {
       return '「' + nameOf(ban.code) + '」이(가) 없을 때만';
@@ -766,7 +769,7 @@
     const icons = liveCards(table, committedCards(table)).reduce(
       (sum, [owner, code]) =>
         sum +
-        iconsOf(code, iconSkill) * (iconsTwice ? 2 : 1) +
+        iconsNow(test, code, iconSkill) * (iconsTwice ? 2 : 1) +
         assistBonus(owner, code, test) +
         ruleIcons(table, owner, code, test) +
         spentIconsOf(test, code),
@@ -1182,15 +1185,18 @@
     return MKH.auto.hasKeyword(enemy.code, KEYWORD_MASSIVE) || isEnemyLocation(enemy.code);
   }
 
+  /* 거대 적 하나가 그 장소의 조사자마다 공격하고 소진한다. */
+  function massiveHits(table, enemy) {
+    const here = standingSeats(table).filter((seat) => seat.at === enemy.at);
+    here.forEach((seat) => enemyHits(table, enemy, seat));
+    if (here.length) {
+      enemy.exhausted = !foeKeyword(table, enemy, KEYWORD_RELENTLESS);
+    }
+  }
+
   function massiveAttacks(table) {
     const giants = table.enemies.filter((enemy) => !enemy.exhausted && enemy.at && isMassive(enemy));
-    giants.forEach((enemy) => {
-      const here = standingSeats(table).filter((seat) => seat.at === enemy.at);
-      here.forEach((seat) => enemyHits(table, enemy, seat));
-      if (here.length) {
-        enemy.exhausted = !foeKeyword(table, enemy, KEYWORD_RELENTLESS);
-      }
-    });
+    giants.forEach((enemy) => massiveHits(table, enemy));
     return giants.filter((enemy) => standingSeats(table).some((seat) => seat.at === enemy.at)).length;
   }
 
@@ -1516,11 +1522,13 @@
     mulligan,
     autoOn,
     failChoiceLeft,
+    failChosen,
     chooseFail,
     failChoiceAll,
     failRuleCount,
     decideChoices,
     chooseDecide,
+    skipDecide,
     cannotPay,
     flipLabels,
     chooseFlip,

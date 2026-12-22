@@ -208,9 +208,14 @@ MKH.auto = (function () {
     /* 12-14 망령 「할 수 있는거 전부 다 해」(판정 뒤에 고르는 폭로): 「실패하면, A 또는 B 를 고른다」 · 「실패한 만큼, A 또는 B 를 고른다」 —
        선택지는 ` | ` 로, 한 선택지 안의 일은 ` 그리고 ` 로 잇는다. 판정 띠에 선택지 단추가 뜨고(모자란 만큼이면 그 수만큼 누른다) 탁자가 대신 고르지 않는다. */
     [
-      /^실패하면 (모자란 만큼 )?고르기(?: \(단서 (\d+) 이상이면 모두\))?: (.+)$/,
+      /^실패하면 (모자란 만큼 (서로 다른 )?)?고르기(?: \(단서 (\d+) 이상이면 모두\))?: (.+)$/,
       'failChoose',
-      (found) => ({ each: Boolean(found[1]), allAt: Number(found[2] || 0), options: found[3].split(' | ').map((text) => failOption(text)) }),
+      (found) => ({
+        each: Boolean(found[1]),
+        differ: Boolean(found[2]),
+        allAt: Number(found[3] || 0),
+        options: splitOut(found[4], ' | ').map((text) => failOption(text)),
+      }),
       ['판정에 실패하면 하나 고르기', '실패하면 모자란 만큼 고르기: 행동 -1 | 공포 +1'],
     ],
     /* 12-14 「품이 드는거 전부 다 해」: 선택지에 자주 나오는 일 둘 — 손에서 무작위로 버리기(무작위는 규칙이 시키는 것이라 탁자가 고른다) · 실패한 만큼 받기. */
@@ -661,7 +666,7 @@ MKH.auto = (function () {
       ['하나 고르기(판 위 띠 「결정」)', '결정: 세력 파멸 +1 | 단서 놓기 1 | 공포 +2'],
     ],
     [
-      /^(?:(같은 장소 조사자마다|조사자마다) )?(?:손 (\d+)장|손 (모자란 만큼)|버린 더미 (\d+)장|(손 또는 )?자산(?: 특성 (\S+))?) 골라 (게임에서 빼기|버리기|공허로|특성 적 (.+?) 밑 무리로)(?: 없으면 (.+))?$/,
+      /^(?:(같은 장소 조사자마다|조사자마다) )?(?:손 (\d+)장|손 (모자란 만큼)|버린 더미 (\d+)장|(손 또는 )?자산(?: 특성 (\S+))?)(?: (사건|자산|기술)만)? 골라 (게임에서 빼기|버리기|공허로|특성 적 (.+?) 밑 무리로)(?: 없으면 (.+))?$/,
       'pick',
       (found) => ({
         scope: found[1] || '',
@@ -669,12 +674,13 @@ MKH.auto = (function () {
         count: Number(found[2] || found[4] || 1),
         short: Boolean(found[3]),
         trait: found[6] || '',
-        swarm: found[8] || '',
+        filter: found[7] ? { types: [ATTACH_TYPES[found[7]]], traits: [], level: null } : null,
+        swarm: found[9] || '',
         /* 12-19 교섭의 대가 「손에서 n장 골라 버린다」(허먼 콜린스). */
-        discard: found[7] === '버리기',
+        discard: found[8] === '버리기',
         /* 12-20 진홍색 열쇠 「약점이 아닌 카드를 골라 공허로 따로 둔다」(room/state 0799 공허) — 「없으면 <일>」 = 고를 것이 없을 때(신체 강탈 「대신 공포 2」). */
-        hollow: found[7] === '공허로',
-        otherwise: found[9] ? parseEffects(found[9]) : null,
+        hollow: found[8] === '공허로',
+        otherwise: found[10] ? parseEffects(found[10]) : null,
       }),
       ['손 · 버린 더미 · 자산에서 골라 게임에서 빼기 · 버리기 · 공허로 · 그 특성 적 밑 무리 카드로', '손 3장 골라 게임에서 빼기'],
     ],
@@ -1101,7 +1107,12 @@ MKH.auto = (function () {
       (found) => ({ skills: found[1].split(' ').map((word) => SKILL_KEYS[word]), by: Number(found[2] || 0), from: found[3] || '' }),
       ['라운드가 끝날 때까지 능력치', '라운드 끝까지 힘 민첩 +공포만큼'],
     ],
-    [/^다음 판정 \+(\d+)$/, 'nextTest', (found) => ({ by: Number(found[1]) }), ['이번 단계의 내 다음 판정에 보정', '다음 판정 +2']],
+    [
+      /^다음 판정 ([+-]\d+)( 라운드까지)?$/,
+      'nextTest',
+      (found) => ({ by: Number(found[1]), round: Boolean(found[2]) }),
+      ['이번 단계(라운드)의 내 다음 판정에 보정', '다음 판정 +2'],
+    ],
     [
       /^난이도 \+(\d+)(인원)?$/,
       'harder',

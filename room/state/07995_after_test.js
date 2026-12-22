@@ -4,7 +4,12 @@
   function withLiveItem(table, entry, margin, run) {
     const seat = table.seats[entry.seat];
     const live = entry.uid && !entry.place && (zoneItem(seat, 'play', entry.uid) || zoneItem(seat, 'threat', entry.uid));
-    const item = live || { code: entry.code, uid: entry.uid || '', place: entry.place || '', host: entry.host || '' };
+    const item =
+      live ||
+      Object.assign(
+        { code: entry.code, uid: entry.uid || '', place: entry.place || '', host: entry.host || '' },
+        entry.uid || entry.place ? {} : shownAgain(table, entry.code),
+      );
     if (margin !== undefined) {
       item.margin = margin;
     }

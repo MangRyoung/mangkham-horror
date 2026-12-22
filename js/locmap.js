@@ -159,19 +159,7 @@ MKH.locmap = (function () {
         (barrier || '')
       );
     });
-    return (
-      '<svg class="roads" width="' +
-      width +
-      '" height="' +
-      height +
-      '" viewBox="0 0 ' +
-      width +
-      ' ' +
-      height +
-      '">' +
-      paths.join('') +
-      '</svg>'
-    );
+    return '<svg class="roads" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">' + paths.join('') + '</svg>';
   }
 
   /* places: [{ code, row, col, revealed, inner(카드 위에 얹을 HTML), attrs(칸에 붙일 속성 글) }] */

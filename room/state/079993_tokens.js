@@ -190,8 +190,8 @@
   }
 
   function effectDirectHit(table, seat, item, effect) {
-    seat.damage += effect.count;
-    autoLog(table, seat.name + ': 직접 피해 ' + effect.count + '.');
+    seat[effect.take] = (seat[effect.take] || 0) + effect.count;
+    autoLog(table, seat.name + ': 직접 ' + (effect.take === 'horror' ? '공포 ' : '피해 ') + effect.count + '.');
   }
 
   function effectMyFloodUp(table, seat, item) {

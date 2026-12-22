@@ -493,6 +493,15 @@
       .concat((table.tracks || []).map((track) => track.deck))
       .filter((name, index, all) => table[name] && all.indexOf(name) === index);
   }
+  /* 지금 펴 둔 주요사건 · 주요목적 장들의 카드 번호(갈래로 나뉜 덱도). */
+  function threadsNow(table) {
+    return threadDecks(table)
+      .map((name) => table[name])
+      .concat((table.acts || []).map((one) => one.deck))
+      .filter((deck) => deck && !deck.done)
+      .map((deck) => (deck.codes || [])[deck.at])
+      .filter(Boolean);
+  }
 
   /* 붙은 카드를 뗀다: to = 'discard'(주인 · 조우 버린 더미) · 'threat'(그 조사자의 위협 영역) · 다른 덱 이름(그 장에 붙이기). */
   function leaveThread(table, uid, to, seatId = '') {

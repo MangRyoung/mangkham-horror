@@ -60,7 +60,12 @@
       (found) => ({ kind: found[1] === '토큰' ? 'tokens' : 'doom', codes: found[2].split('|'), by: Number(found[3]) }),
       ['판에 있는 그 카드 위의 토큰 · 파멸', '카드 토큰 10651 +1'],
     ],
-    [/^직접 피해 (\d+)$/, 'directHit', (found) => ({ count: Number(found[1]) }), ['자산이 대신 받을 수 없는 피해', '직접 피해 1']],
+    [
+      /^직접 (피해|공포) (\d+)$/,
+      'directHit',
+      (found) => ({ take: TAKE_KEYS[found[1]], count: Number(found[2]) }),
+      ['자산이 대신 받을 수 없는 피해 · 공포', '직접 피해 1'],
+    ],
     [/^내 열쇠 하나 내려놓기$/, 'keyDownOne', () => ({}), ['가진 열쇠 하나를 골라 내 장소에', '내 열쇠 하나 내려놓기']],
     [/^내 장소 범람 올리기$/, 'myFloodUp', () => ({}), ['내 장소의 범람 한 단계', '내 장소 범람 올리기']],
     [

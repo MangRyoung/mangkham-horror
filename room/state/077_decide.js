@@ -80,13 +80,25 @@
     }
     return (
       !cannotPay(seat, option) &&
-      option.effects.every(
-        (effect) =>
-          effect.op !== 'unknown' &&
-          (!NEEDS[effect.op] || NEEDS[effect.op](table, item, effect, seat)) &&
-          (!DECIDE_CAN[effect.op] || DECIDE_CAN[effect.op](table, seat, item, effect)),
-      )
+      option.effects.every((effect) => effect.op !== 'unknown' && (!NEEDS[effect.op] || NEEDS[effect.op](table, item, effect, seat))) &&
+      hasTargets(table, seat, item, option)
     );
+  }
+
+  /* 그 선택지에 드는 카드 · 적 · 자산이 있는가(표 DECIDE_CAN). */
+  function hasTargets(table, seat, item, option) {
+    return option.effects.every((effect) => !DECIDE_CAN[effect.op] || DECIDE_CAN[effect.op](table, seat, item, effect));
+  }
+
+  /* 12-22: 할 수 있는 선택지가 없거나 손으로 이미 처리한 결정을 띠에서 치운다. */
+  function skipDecide(table, id) {
+    const entry = (table.decides || []).find((one) => one.id === id);
+    if (!entry) {
+      return false;
+    }
+    table.decides = table.decides.filter((one) => one !== entry);
+    log(table, (table.seats[entry.seat] || { name: '' }).name + ': 「' + nameOf(entry.code) + '」의 고르기를 건너뛰었어요.');
+    return true;
   }
 
   /* 띠 · 창에 보일 선택지: [{ text, ref, ok }]. 손에서 고르는 것은 카드 번호(ref), 자산은 uid. */

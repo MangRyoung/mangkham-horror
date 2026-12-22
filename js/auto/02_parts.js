@@ -266,7 +266,7 @@
   function failOption(text) {
     const labeled = /^「([^」]+)」 (.+)$/.exec(text);
     const does = labeled ? labeled[2] : text;
-    return Object.assign(parseOption(gluedByX(splitOut(unwrapped(does), ' 그리고 ')).join('; ')), { text: labeled ? labeled[1] : text });
+    return Object.assign(parseOption(linkedParts(unwrapped(does)).join('; ')), { text: labeled ? labeled[1] : text });
   }
 
   /* 12-22 망령 「남긴것 자동화 해」(저주의 타래 · 자취를 쫓아서): 고르는 일 안에 또 고르는 일이 들 때 { … } 로 묶는다 — 묶인 안의 구분 글자는 가르지 않는다. */
@@ -302,11 +302,23 @@
     return asks < 0 || last <= asks ? parts : parts.slice(0, asks).concat(parts.slice(asks, last + 1).join(' 그리고 '), parts.slice(last + 1));
   }
 
+  /* 12-22 10:50 망령 「차례대로 전부」(맹습 · 올가미): 「{가까운 적 …: 고른 적 준비 그리고 고른 적 나와 교전}」 — 고른 적 · 자산에 하는 뒤의 일은 고르는 일과 한 덩어리. */
+  function gluedByPick(parts) {
+    const picks = parts.findIndex((part) => /^(?!만약 |결정|고른 )[^{}:]*(고르기|골라|가까운|모두|마다)[^{}:]*: /.test(part));
+    const last = parts.reduce((found, part, at) => (/^고른 /.test(part) ? at : found), -1);
+    return picks < 0 || last <= picks ? parts : parts.slice(0, picks).concat(parts.slice(picks, last + 1).join(' 그리고 '), parts.slice(last + 1));
+  }
+
+  /* 이어 붙인 일들을 가르되, 앞에서 고른 수 · 고른 것을 쓰는 뒤의 일은 떼지 않는다. */
+  function linkedParts(text) {
+    return gluedByPick(gluedByX(splitOut(text, ' 그리고 ')));
+  }
+
   /* 「성공하면 · 실패하면」 뒤의 일들 — 「 그리고 」로 이은 것. */
   function parseLinked(text) {
     const inner = unwrapped(text);
     /* { 결정: A 그리고 B | C } 는 묶인 통째가 한 일(선택지 안의 「 그리고 」는 그 선택지의 것). */
-    return inner !== text && /^(결정|만약)/.test(inner) ? repeated(inner) : gluedByX(splitOut(inner, ' 그리고 ')).flatMap(repeated);
+    return inner !== text && /^(결정|만약)/.test(inner) ? repeated(inner) : linkedParts(inner).flatMap(repeated);
   }
 
   /* 구문 표: [꼴(정규식), 종류, 읽은 값을 만드는 함수, 본보기 [이름, 줄]]. 새 구문은 여기에 줄을 더한다 — 다른 곳에서 줄을 따로 뜯어 읽지 않는다.
