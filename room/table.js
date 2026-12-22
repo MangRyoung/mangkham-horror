@@ -366,6 +366,8 @@ MKH.table = (function () {
     const autoCard = autoCardOf(before, after);
     const soakSeat = hurtSeatWithSoak(before, after);
     ui.askFresh = freshAsks(before, after);
+    const refused = refusedLines(before, after);
+    ui.revealHere = revealStamp(before) === revealStamp(after) ? '' : revealStamp(after);
     host().write(before, after);
     if (line && line.text) {
       host().say(line.text, line.mkh);
@@ -374,9 +376,37 @@ MKH.table = (function () {
       setTimeout(() => host().say(autoCard.text, autoCard.mkh), AUTO_SAY_WAIT);
     }
     show();
-    if (soakSeat && !ui.opened) {
-      openSoak(soakSeat);
+    if (soakSeat && (!ui.opened || revealsOpen())) {
+      afterReveals(() => openSoak(soakSeat));
     }
+    if (refused) {
+      MKH.app.status(refused, REFUSED_MS);
+    }
+  }
+
+  function revealStamp(current) {
+    return ((current && current.revealShow) || {}).stamp || '';
+  }
+
+  /* 이번 조작이 탁자 기록에 새로 적은 줄(탁자가 대신 한 일은 뺀다), 옛 것부터. */
+  function freshLines(before, after) {
+    return after.log
+      .slice(0, Math.max(0, (after.logN || 0) - (before.logN || 0)))
+      .map((entry) => entry.split(' · ').slice(1).join(' · ') || entry)
+      .filter((text) => !text.startsWith(rules().AUTO_MARK))
+      .reverse();
+  }
+
+  /* 12-23 00:40 망령 「플레이 막을 때도 경고 메시지가 없어서」: 막힌 까닭은 탁자 기록에만 남아 누른 사람이 몰랐다 — 이번 조작이 막혔다는 줄이면 누른 화면에 바로 띄운다. */
+  const REFUSED = /(수 없어요|못해요|못 해요|모자라요)/;
+  const REFUSED_MS = 5000;
+
+  function refusedLines(before, after) {
+    return freshLines(before, after)
+      .filter((text) => REFUSED.test(text))
+      .slice(0, 2)
+      .join(' / ')
+      .replace(/알림 — /g, '');
   }
 
   /* 이번 조작의 카드 움직임(state.js moveLog — { text, code })을 채팅 카드 한 장으로(줄마다 옮긴 카드의 작은 그림). 조작이 제 줄을 돌려주면 그 줄이 우선. */
@@ -387,11 +417,7 @@ MKH.table = (function () {
   /* 12-15 15:57 망령 「덱 셔플 눌렀을 때 … 아무 메시지가 안 뜨는 것도 있어요」: 제 줄을 안 돌려준 조작이 탁자 기록에 줄을 남겼으면 그 줄을 「탁자」 채팅 줄로
      (자동 처리 줄은 따로 「자동 처리」 카드로 가므로 뺀다). 수치 − + 처럼 기록도 안 남기는 조작은 조용히. */
   function quietLine(before, after) {
-    const fresh = after.log
-      .slice(0, Math.max(0, (after.logN || 0) - (before.logN || 0)))
-      .map((entry) => entry.split(' · ').slice(1).join(' · ') || entry)
-      .filter((text) => !text.startsWith(rules().AUTO_MARK))
-      .reverse();
+    const fresh = freshLines(before, after);
     return fresh.length ? says().line('탁자', fresh.join(' / ')) : null;
   }
 
@@ -1778,17 +1804,16 @@ MKH.table = (function () {
     const assist =
       test && test.seat !== seat.id && current.seats[test.seat] ? [['handAssist', current.seats[test.seat].name + '의 판정에 올리기']] : [];
     const commit = commitToo ? [['handCommit', '판정에 올리기 (아이콘)']] : [];
+    const barredBy = rules().playBan(current, seat, card.code);
     ui.focus = { index };
     openDialog('sheet', {
       title: card.name,
       code: seat.hand[index],
       stats: card.cost == null ? [] : [['비용', cost]],
+      warn: barredBy ? '「' + cardOf(barredBy).name + '」 때문에 지금은 낼 수 없어요.' : '',
       body: view().upgradesHtml(seat, card.code) + view().tabooNote(card.code),
       note:
         (MKH.auto.discardPlayOnly(card.code) ? '손에서는 못 내는 카드예요(버린 더미 창의 「여기서 내기」로). ' : '') +
-        (card.type_code === 'asset' && ![card.code, ''].includes(rules().heldBlock(seat, '자산 내기 막기'))
-          ? '손에 「' + cardOf(rules().heldBlock(seat, '자산 내기 막기')).name + '」이(가) 있어 자산을 낼 수 없어요. '
-          : '') +
         (cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : ''),
       primary: handActButtons(card, cost).concat(
         heldButtons(seat, card),
@@ -1796,7 +1821,7 @@ MKH.table = (function () {
           [
             'handPlay',
             (cost ? '내기 — 자원 ' + cost : '내기') + (rules().nextCutFree(seat, card.code) ? ' · 행동 없이' : ''),
-            { primary: !MKH.auto.acts(card.code).length, by: String(cost) },
+            { primary: !MKH.auto.acts(card.code).length && !barredBy, by: String(cost) },
           ],
         ],
         playForButtons(current, seat, card.code, cost),
@@ -3073,6 +3098,54 @@ MKH.table = (function () {
     return true;
   }
 
+  /* 12-23 00:40 망령 「폭로를 우측 채팅창으로만 처리하고 안 보여줘서」: 방금 공개한 카드들의 폭로 창 — 뽑은 조사자의 화면과 조작한 화면에 한 번.
+     다른 화면에는 조우 덱 칸의 공개한 줄에 흐린 카드로 남아 누르면 같은 창이 뜬다. */
+  const REVEAL_SEEN_KEY = 'mkh.room.revealSeen';
+
+  function offerReveals(current) {
+    const shown = current.revealShow;
+    const mine = shown && (ui.revealHere === shown.stamp || shown.cards.some((card) => card.seat === host().seatId()));
+    if (!mine || dialogs().isOpen() || localStorage.getItem(REVEAL_SEEN_KEY) === shown.stamp) {
+      return false;
+    }
+    localStorage.setItem(REVEAL_SEEN_KEY, shown.stamp);
+    openReveals();
+    return true;
+  }
+
+  function openReveals() {
+    const current = table();
+    if (current.revealShow) {
+      openDialog('reveals', {
+        cards: current.revealShow.cards.map((card) => Object.assign({ who: (current.seats[card.seat] || {}).name || '' }, card)),
+      });
+    }
+  }
+
+  function revealsOpen() {
+    return dialogs().isOpen() && dialogs().openKind() === 'reveals';
+  }
+
+  /* 폭로 창이 떠 있으면 그 뒤에 열 창(결정 · 고르는 폭로 · 피해 나누기)은 닫은 다음에 차례로 연다. */
+  function afterReveals(open) {
+    if (revealsOpen()) {
+      ui.afterReveals = (ui.afterReveals || []).concat(open);
+    } else {
+      open();
+    }
+  }
+
+  /* 창을 닫은 뒤: 미뤄 둔 창이 있으면 그것부터, 없으면 이 화면이 답할 것(고르기 · 뒷면 창)을. */
+  function afterClose() {
+    const [next, ...rest] = ui.afterReveals || [];
+    ui.afterReveals = rest;
+    if (next) {
+      next();
+    } else if (table()) {
+      offerAsk(table());
+    }
+  }
+
   function openFlipShow() {
     const current = table();
     const shown = current.flipShow;
@@ -3233,7 +3306,7 @@ MKH.table = (function () {
   }
 
   function offerAsk(current) {
-    if (offerFlipShow(current) || offerFlipBranch(current) || offerBackShow(current)) {
+    if (offerReveals(current) || offerFlipShow(current) || offerFlipBranch(current) || offerBackShow(current)) {
       return;
     }
     const mine = host().seatId();
@@ -3332,6 +3405,10 @@ MKH.table = (function () {
     if (!entry) {
       return;
     }
+    if (entry.board) {
+      openWounds(id, {});
+      return;
+    }
     const seat = table().seats[entry.seat];
     const pick = entry.pick;
     const what = !pick ? '하나' : pickWhat(pick);
@@ -3365,6 +3442,41 @@ MKH.table = (function () {
     });
   }
 
+  /* 12-23 00:31 망령 「토미 고대 표식 … ui 창 하나에서 해결 할 수 있게」: 도합 치유 · 피해와 공포 옮기기는 창 하나에서 나눈 뒤 「이대로」 한 번.
+     나누는 중(draft)은 이 화면에만 두고, 하나만 고르는 것(도합 1)은 누르자마자 끝낸다. */
+  function openWounds(id, draft) {
+    const board = rules().woundBoard(table(), id, draft);
+    if (!board) {
+      dialogs().close();
+      return;
+    }
+    ui.wounds = { id, draft };
+    const entry = table().decides.find((one) => one.id === id);
+    openDialog('wounds', { table: table(), id, board, code: entry.code, who: table().seats[entry.seat].name });
+  }
+
+  function stepWounds(data) {
+    const { id, draft } = ui.wounds;
+    const [row, kind] = data.id.split('|');
+    const next = rules().stepWounds(table(), id, draft, row, kind, Number(data.by));
+    if (next && rules().woundBoard(table(), id, next).limit === 1) {
+      settleWounds(next);
+    } else {
+      openWounds(id, next || draft);
+    }
+  }
+
+  function settleWounds(draft) {
+    const { id } = ui.wounds;
+    const before = decideIds();
+    change((next) => rules().settleWounds(next, id, draft) && '');
+    if ((table().decides || []).some((one) => one.id === id)) {
+      openWounds(id, draft);
+    } else if (!openNewDecide(before) && !revealsOpen()) {
+      dialogs().close();
+    }
+  }
+
   function pickDecide(data) {
     const cut = data.id.indexOf('|');
     const id = data.id.slice(0, cut);
@@ -3373,7 +3485,7 @@ MKH.table = (function () {
     change((next) => (skips ? rules().skipDecide(next, id) : rules().chooseDecide(next, id, data.id.slice(cut + 1))) && '');
     if ((table().decides || []).some((one) => one.id === id)) {
       openDecide(id);
-    } else if (!openNewDecide(before)) {
+    } else if (!openNewDecide(before) && !revealsOpen()) {
       dialogs().close();
     }
   }
@@ -3386,7 +3498,7 @@ MKH.table = (function () {
   function openNewDecide(before) {
     const fresh = (table().decides || []).find((one) => !before.includes(one.id) && one.seat === shownSeat(table()).id);
     if (fresh) {
-      openDecide(fresh.id);
+      afterReveals(() => openDecide(fresh.id));
     }
     return Boolean(fresh);
   }
@@ -3899,7 +4011,7 @@ MKH.table = (function () {
     const shown = rules().shownList(table());
     const last = shown[shown.length - 1];
     if (last && !last.revealed && MKH.auto.revealChoices(last.code).length) {
-      openShownCard(shown.length - 1);
+      afterReveals(() => openShownCard(shown.length - 1));
     }
   }
 
@@ -3963,8 +4075,9 @@ MKH.table = (function () {
   /* 손에서 내고 채팅에 알린다. */
   function playCard(next, seat, pay, target = '', index = ui.focus.index) {
     const code = seat.hand[index];
+    const barred = rules().playBan(next, seat, code);
     rules().playCard(next, seat, index, pay, target);
-    return says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
+    return barred ? '' : says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
   }
 
   /* 소진(사용)하면 채팅에 알리고, 준비시키는 것은 조용히. */
@@ -4180,9 +4293,7 @@ MKH.table = (function () {
     /* 닫으면 미뤄 둔 고르기 창(캠페인 안내 뒤의 붙일 카드 고르기 등)을 바로 띄운다 — 12-17 03:51. */
     dialogClose: () => {
       dialogs().close();
-      if (table()) {
-        offerAsk(table());
-      }
+      afterClose();
     },
     dialogBack: () => {
       dialogs().back();
@@ -4649,6 +4760,10 @@ MKH.table = (function () {
     nextPhase: () => change(nextPhase),
     askOpen: (data) => openAsk(data.id),
     decideOpen: (data) => openDecide(data.id),
+    woundStep: stepWounds,
+    woundHub: (data) => openWounds(ui.wounds.id, { hub: data.id, moves: {} }),
+    woundReset: () => openWounds(ui.wounds.id, { hub: ui.wounds.draft.hub, moves: {} }),
+    woundDone: () => settleWounds(ui.wounds.draft),
     decidePick: pickDecide,
     attachOpen: (data) => openAttachPick(data.id),
     sideTake: (data) => {
@@ -4714,12 +4829,15 @@ MKH.table = (function () {
       change((next) => rules().pressButton(next, next.seats[seatId], rules().zoneItem(next.seats[seatId], 'play', uid), Number(index)));
     },
     encounterDraw: () => {
-      change(drawEncounter);
+      thenDecide(() => change(drawEncounter));
       offerChoice();
     },
-    encounterAll: () => change((next) => says().drawn(next, rules().drawEncounterForAll(next))),
+    encounterAll: () => {
+      thenDecide(() => change((next) => says().drawn(next, rules().drawEncounterForAll(next))));
+    },
     shownCard: (data) => openShownCard(Number(data.id)),
-    shownClear: () => change((next) => rules().dismissShown(next, -1)),
+    revealsOpen: () => openReveals(),
+    shownClear: () => change((next) => rules().clearShown(next)),
     shownThreat: () => change((next) => rules().shownToThreat(next, ui.focus.index)),
     shownChoose: (data) => change((next) => rules().chooseReveal(next, ui.focus.index, Number(data.id)) && ''),
     shownAgendaSide: () => change((next) => rules().shownTo(next, ui.focus.index, 'agendaSide')),
@@ -4807,7 +4925,7 @@ MKH.table = (function () {
     },
     encTopMove: (data) => openMove({ from: 'deck', index: Number(data.id), code: table().enc.deck[Number(data.id)] }),
     enemyAttacks: () => change((next) => rules().enemyAttacks(next) || says().lastLog('적 단계', next)),
-    tokenDraw: () => change(drawToken),
+    tokenDraw: () => thenDecide(() => change(drawToken)),
     drawnToken: (data) => {
       ui.drawnPick = ui.drawnPick === Number(data.id) ? -1 : Number(data.id);
       show();
@@ -5829,7 +5947,13 @@ MKH.table = (function () {
     MKH.tabledrag.init(frame, onDrop, { allow: (kind, event) => kind !== 'place' || movesPlaces(event), onEnemy: (kind) => ON_ENEMY.includes(kind) });
     MKH.tablepeek.init(frame);
     MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));
-    MKH.dom.byId('roomDialog').addEventListener('cancel', (event) => dialogs().onCancel(event));
+    MKH.dom.byId('roomDialog').addEventListener('cancel', (event) => {
+      dialogs().onCancel(event);
+      if (!event.defaultPrevented) {
+        event.preventDefault();
+        run('dialogClose', {});
+      }
+    });
     frame.addEventListener('wheel', onWheel, { passive: false });
     frame.addEventListener('pointerdown', startPan);
     frame.addEventListener('keydown', onUndoKey);

@@ -361,7 +361,7 @@
     seat.deck = shuffle(seat.deck.concat(back));
     log(
       table,
-      seat.name + ': 덱에서 ' + (found ? passed.length + '장을 넘겨 「' + nameOf(found) + '」을(를) 찾았어요.' : '올릴 기술을 못 찾았어요.'),
+      seat.name + ': 덱에서 ' + (found ? passed.length + '장을 넘겨 「' + nameOf(found) + '」을(를) 찾았어요.' : '올릴 능력을 못 찾았어요.'),
     );
     if (found) {
       assistWith(table, seat, found, false);
@@ -529,7 +529,7 @@
       tile: { card: code, owner: (owner || seat).id },
       effects: [{ op: 'copyTake', code, owner: owner ? owner.id : '' }],
     }));
-    askOne(table, seat, item, options, '베낄 사건이 없어요.');
+    askOne(table, seat, item, options, '베낄 이벤트가 없어요.');
   }
 
   function effectCopyTake(table, seat, item, effect) {
@@ -553,7 +553,7 @@
   function effectReplayEvent(table, seat, item) {
     const code = seat.lastEvent;
     if (!code || !seat.discard.includes(code)) {
-      tell(table, item, '버린 더미에 방금 낸 사건이 없어요.');
+      tell(table, item, '버린 더미에 방금 낸 이벤트가 없어요.');
       return;
     }
     seat.discard.splice(seat.discard.lastIndexOf(code), 1);
@@ -566,7 +566,7 @@
   function effectEventIntoDeck(table, seat, item, effect) {
     const code = seat.lastEvent;
     if (!code || !seat.discard.includes(code) || !traitsFit(code, effect.traits)) {
-      tell(table, item, '버린 더미에 방금 낸 그 특성의 사건이 없어요.');
+      tell(table, item, '버린 더미에 방금 낸 그 특성의 이벤트가 없어요.');
       return;
     }
     if (mixBarred(table, seat, [code])) {
@@ -726,7 +726,7 @@
           effects: [{ op: 'commitDiscarded', code, owner: owner.id, to: effect.to }],
         })),
     );
-    askOne(table, seat, item, options, '버린 더미에 올릴 기술이 없어요.');
+    askOne(table, seat, item, options, '버린 더미에 올릴 능력이 없어요.');
   }
 
   function effectCommitDiscarded(table, seat, item, effect) {

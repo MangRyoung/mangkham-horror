@@ -1452,8 +1452,9 @@ ELDER_WIN = (
 # 고를 것이 있거나 「~해도 된다」인 일 → 단추(판정 띠 — 고대 표식을 뽑은 판정에서만): (꼴, 단추 이름, 일).
 ELDER_BUTTONS = (
     (re.compile(r'^You may heal 1 (damage|horror)$'), lambda found: (('피해' if found.group(1) == 'damage' else '공포') + ' 1 회복', [('피해' if found.group(1) == 'damage' else '공포') + ' -1'])),
-    (re.compile(r'^(?:You may )?[Hh]eal 1 (damage|horror) from an investigator(?: or \[\[Ally\]\] asset)? at your location$'),
-     lambda found: ('같은 장소 조사자 ' + ('피해' if found.group(1) == 'damage' else '공포') + ' 1 회복', ['치유 ' + ('피해' if found.group(1) == 'damage' else '공포') + ' 1'])),
+    (re.compile(r'^(?:You may )?[Hh]eal 1 (damage|horror) from an investigator( or \[\[Ally\]\] asset)? at your location$'),
+     lambda found: ('같은 장소 조사자' + (' · 조력자' if found.group(2) else '') + ' ' + ('피해' if found.group(1) == 'damage' else '공포') + ' 1 회복',
+                    [('골라 치유 ' if found.group(2) else '치유 ') + ('피해' if found.group(1) == 'damage' else '공포') + ' 1'])),
     (re.compile(r'^Deal 1 damage to an enemy at your location$'), lambda found: ('적 피해 1', ['적 피해 1'])),
     (re.compile(r'^After this test ends, you may move to a connecting location$'), lambda found: ('이어진 장소로 이동', ['이어진 장소로 이동'])),
     (re.compile(r'^Search the top (\d) cards of your deck for an? (?:\[\[\w+\]\] asset|event|card)(?: and draw it)?$'), lambda found: ('덱 위 ' + found.group(1) + '장에서 찾기', ['덱 검색 ' + found.group(1)])),

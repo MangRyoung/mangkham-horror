@@ -718,17 +718,16 @@
     const assist =
       test && test.seat !== seat.id && current.seats[test.seat] ? [['handAssist', current.seats[test.seat].name + '의 판정에 올리기']] : [];
     const commit = commitToo ? [['handCommit', '판정에 올리기 (아이콘)']] : [];
+    const barredBy = rules().playBan(current, seat, card.code);
     ui.focus = { index };
     openDialog('sheet', {
       title: card.name,
       code: seat.hand[index],
       stats: card.cost == null ? [] : [['비용', cost]],
+      warn: barredBy ? '「' + cardOf(barredBy).name + '」 때문에 지금은 낼 수 없어요.' : '',
       body: view().upgradesHtml(seat, card.code) + view().tabooNote(card.code),
       note:
         (MKH.auto.discardPlayOnly(card.code) ? '손에서는 못 내는 카드예요(버린 더미 창의 「여기서 내기」로). ' : '') +
-        (card.type_code === 'asset' && ![card.code, ''].includes(rules().heldBlock(seat, '자산 내기 막기'))
-          ? '손에 「' + cardOf(rules().heldBlock(seat, '자산 내기 막기')).name + '」이(가) 있어 자산을 낼 수 없어요. '
-          : '') +
         (cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : ''),
       primary: handActButtons(card, cost).concat(
         heldButtons(seat, card),
@@ -736,7 +735,7 @@
           [
             'handPlay',
             (cost ? '내기 — 자원 ' + cost : '내기') + (rules().nextCutFree(seat, card.code) ? ' · 행동 없이' : ''),
-            { primary: !MKH.auto.acts(card.code).length, by: String(cost) },
+            { primary: !MKH.auto.acts(card.code).length && !barredBy, by: String(cost) },
           ],
         ],
         playForButtons(current, seat, card.code, cost),

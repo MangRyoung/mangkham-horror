@@ -89,7 +89,7 @@
       place: item.place || '',
       seat: seat ? seat.id : '',
       turned: true,
-      stamp: Date.now() + ':' + Math.random().toString(36).slice(2, 6),
+      stamp: showStamp(),
     };
     autoLog(table, '「' + nameOf(item.code) + '」을(를) 뒤집었어요 — 뒷면 「' + nameOf(code) + '」의 글을 처리해 주세요.');
   }

@@ -13,7 +13,7 @@
   function effectMuteCommitted(table, seat, item, effect) {
     if (table.test) {
       table.test.mute = effect.skillOnly ? 'skill' : 'all';
-      autoLog(table, '이 판정에 올린 ' + (effect.skillOnly ? '기술 ' : '') + '카드의 아이콘과 효과가 없어져요.');
+      autoLog(table, '이 판정에 올린 ' + (effect.skillOnly ? '능력 ' : '') + '카드의 아이콘과 효과가 없어져요.');
     }
   }
 

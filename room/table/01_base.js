@@ -365,6 +365,8 @@ MKH.table = (function () {
     const autoCard = autoCardOf(before, after);
     const soakSeat = hurtSeatWithSoak(before, after);
     ui.askFresh = freshAsks(before, after);
+    const refused = refusedLines(before, after);
+    ui.revealHere = revealStamp(before) === revealStamp(after) ? '' : revealStamp(after);
     host().write(before, after);
     if (line && line.text) {
       host().say(line.text, line.mkh);
@@ -373,9 +375,37 @@ MKH.table = (function () {
       setTimeout(() => host().say(autoCard.text, autoCard.mkh), AUTO_SAY_WAIT);
     }
     show();
-    if (soakSeat && !ui.opened) {
-      openSoak(soakSeat);
+    if (soakSeat && (!ui.opened || revealsOpen())) {
+      afterReveals(() => openSoak(soakSeat));
     }
+    if (refused) {
+      MKH.app.status(refused, REFUSED_MS);
+    }
+  }
+
+  function revealStamp(current) {
+    return ((current && current.revealShow) || {}).stamp || '';
+  }
+
+  /* 이번 조작이 탁자 기록에 새로 적은 줄(탁자가 대신 한 일은 뺀다), 옛 것부터. */
+  function freshLines(before, after) {
+    return after.log
+      .slice(0, Math.max(0, (after.logN || 0) - (before.logN || 0)))
+      .map((entry) => entry.split(' · ').slice(1).join(' · ') || entry)
+      .filter((text) => !text.startsWith(rules().AUTO_MARK))
+      .reverse();
+  }
+
+  /* 12-23 00:40 망령 「플레이 막을 때도 경고 메시지가 없어서」: 막힌 까닭은 탁자 기록에만 남아 누른 사람이 몰랐다 — 이번 조작이 막혔다는 줄이면 누른 화면에 바로 띄운다. */
+  const REFUSED = /(수 없어요|못해요|못 해요|모자라요)/;
+  const REFUSED_MS = 5000;
+
+  function refusedLines(before, after) {
+    return freshLines(before, after)
+      .filter((text) => REFUSED.test(text))
+      .slice(0, 2)
+      .join(' / ')
+      .replace(/알림 — /g, '');
   }
 
   /* 이번 조작의 카드 움직임(state.js moveLog — { text, code })을 채팅 카드 한 장으로(줄마다 옮긴 카드의 작은 그림). 조작이 제 줄을 돌려주면 그 줄이 우선. */
@@ -386,11 +416,7 @@ MKH.table = (function () {
   /* 12-15 15:57 망령 「덱 셔플 눌렀을 때 … 아무 메시지가 안 뜨는 것도 있어요」: 제 줄을 안 돌려준 조작이 탁자 기록에 줄을 남겼으면 그 줄을 「탁자」 채팅 줄로
      (자동 처리 줄은 따로 「자동 처리」 카드로 가므로 뺀다). 수치 − + 처럼 기록도 안 남기는 조작은 조용히. */
   function quietLine(before, after) {
-    const fresh = after.log
-      .slice(0, Math.max(0, (after.logN || 0) - (before.logN || 0)))
-      .map((entry) => entry.split(' · ').slice(1).join(' · ') || entry)
-      .filter((text) => !text.startsWith(rules().AUTO_MARK))
-      .reverse();
+    const fresh = freshLines(before, after);
     return fresh.length ? says().line('탁자', fresh.join(' / ')) : null;
   }
 

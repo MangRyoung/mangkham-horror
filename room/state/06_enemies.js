@@ -460,6 +460,7 @@
   }
 
   function clearShown(table) {
+    delete table.revealShow;
     dismissShown(table, -1);
   }
 
@@ -583,6 +584,9 @@
   function playAttached(table, seat, handIndex, pay, target) {
     const host = cardHost(table, target);
     if (!host) {
+      return;
+    }
+    if (playBarred(table, seat, seat.hand[handIndex])) {
       return;
     }
     const [code] = seat.hand.splice(handIndex, 1);
@@ -1347,7 +1351,7 @@
     }
     /* 12-17 09:27 「쓰러지면 뒤집기」: 다른 면(back_link)의 글을 모두에게 창으로 보여 준다 — 그 글의 일은 사람이. */
     if (card.back_link && MKH.auto.flipOnDefeat(enemy.code)) {
-      table.backShow = { code: card.back_link, from: enemy.code, stamp: Date.now() + ':' + Math.random().toString(36).slice(2, 6) };
+      table.backShow = { code: card.back_link, from: enemy.code, stamp: showStamp() };
       log(table, '알림 — 「' + card.name + '」을(를) 뒤집었어요. 다른 면 「' + nameOf(card.back_link) + '」의 글대로 해 주세요.');
     }
     checkObjective(table, { defeated: enemy.code });

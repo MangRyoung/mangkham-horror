@@ -160,6 +160,11 @@ MKH.tablestate = (function () {
     });
   }
 
+  /* 「모두의 화면에 한 번 뜨는 창」의 표 — 화면마다 본 것을 이 글로 적어 둔다(뒷면 창 · 폭로 창). */
+  function showStamp() {
+    return Date.now() + ':' + Math.random().toString(36).slice(2, 6);
+  }
+
   function takeMoves() {
     return moves.splice(0);
   }
@@ -4658,6 +4663,9 @@ MKH.tablestate = (function () {
     giveSeat: effectGiveSeat,
     healPick: effectHealPick,
     healOne: effectHealOne,
+    healSplit: effectHealSplit,
+    healSweep: effectHealSweep,
+    woundMove: effectWoundMove,
     discardIntoDeck: effectDiscardIntoDeck,
     assetTokens: effectAssetTokens,
     assetTokensAt: effectAssetTokensAt,
@@ -5725,6 +5733,23 @@ MKH.tablestate = (function () {
      12-09 14:27 망령 「치우기 하기전엔 버린 더미로 가면 안되지」: 버린 더미로는 치우기 · 버린 더미에 끌어 놓기 · 다음 공개(줄이 바뀔 때)에서 간다. */
   /* 12-14 망령 「테스트 플레이 진행하면서 이상한 점 없는지」: 폭로로 곧장 위협 영역에 간 재앙은 공개한 줄에서 빠져 채팅에 「조우」 줄이 안 남았다 —
      뽑은 카드들([{ code, seat }] — 급증으로 더 뽑은 것까지)을 돌려주어 채팅은 그것으로 적는다. */
+  /* 12-23 00:40 망령 「시끄러운 소음을 폭로를 우측 채팅창으로만 처리하고 안 보여줘서」: 폭로로 바로 위협 영역 · 장소로 간 카드는 공개한 줄에서 사라져 무엇이 나왔는지 보이지 않았다 —
+     공개한 카드와 탁자가 한 일을 적어 두면 뽑은 사람과 조작한 사람의 화면에 폭로 창이 뜬다(room/table/04_flow.js offerReveals). 한 조작에서 뽑은 것(모두 뽑기 · 급증)은 한 창에.
+     고르는 폭로 · 결정은 그 카드의 고르기 창이 따로 뜨므로 뺀다. */
+  function noteReveal(table, seat, code, since) {
+    if (MKH.auto.revealChoices(code).length || (table.decides || []).some((entry) => entry.code === code)) {
+      return;
+    }
+    const did = table.log
+      .slice(0, (table.logN || 0) - since)
+      .map((line) => line.replace(/^R\d+ \S+ · /, '').replace(AUTO_MARK, ''))
+      .filter((line) => !line.includes('조우 카드 「' + nameOf(code) + '」') && !line.endsWith('「' + nameOf(code) + '」 폭로.'))
+      .reverse();
+    const now = table.revealShow;
+    const kept = now && now.rev === (table.rev || 0) ? now.cards : [];
+    table.revealShow = { cards: kept.concat({ code, seat: seat.id, did }), rev: table.rev || 0, stamp: showStamp() };
+  }
+
   function drawEncounter(table, seat, keepShown) {
     /* 12-22 「죗값」: 혼령계 장소의 조사자는 둘째 조우 덱에서 뽑는다(079999_yonder). */
     if (usesSecond(table, seat)) {
@@ -5743,6 +5768,7 @@ MKH.tablestate = (function () {
       return [];
     }
     const card = MKH.data.card(code) || { name: code };
+    const since = table.logN || 0;
     if (!keepShown) {
       clearShown(table);
     }
@@ -5790,6 +5816,9 @@ MKH.tablestate = (function () {
     }
     if (MKH.auto.revealChoices(code).length) {
       log(table, '알림 — 「' + card.name + '」: 하나를 골라야 해요. 공개한 카드를 눌러 골라 주세요.');
+    }
+    if (seat && !secret && (card.type_code === 'treachery' || revealsToo)) {
+      noteReveal(table, seat, code, since);
     }
     const drawn = [{ code, seat: seat ? seat.id : '' }];
     const failed = foe && foe.gone && spawnFails(table, foe, table.enc.shown[table.enc.shown.length - 1]);
@@ -6529,6 +6558,7 @@ MKH.tablestate = (function () {
   }
 
   function clearShown(table) {
+    delete table.revealShow;
     dismissShown(table, -1);
   }
 
@@ -6652,6 +6682,9 @@ MKH.tablestate = (function () {
   function playAttached(table, seat, handIndex, pay, target) {
     const host = cardHost(table, target);
     if (!host) {
+      return;
+    }
+    if (playBarred(table, seat, seat.hand[handIndex])) {
       return;
     }
     const [code] = seat.hand.splice(handIndex, 1);
@@ -7416,7 +7449,7 @@ MKH.tablestate = (function () {
     }
     /* 12-17 09:27 「쓰러지면 뒤집기」: 다른 면(back_link)의 글을 모두에게 창으로 보여 준다 — 그 글의 일은 사람이. */
     if (card.back_link && MKH.auto.flipOnDefeat(enemy.code)) {
-      table.backShow = { code: card.back_link, from: enemy.code, stamp: Date.now() + ':' + Math.random().toString(36).slice(2, 6) };
+      table.backShow = { code: card.back_link, from: enemy.code, stamp: showStamp() };
       log(table, '알림 — 「' + card.name + '」을(를) 뒤집었어요. 다른 면 「' + nameOf(card.back_link) + '」의 글대로 해 주세요.');
     }
     checkObjective(table, { defeated: enemy.code });
@@ -9288,54 +9321,6 @@ MKH.tablestate = (function () {
   function effectGiveSeat(table, seat, item, effect) {
     runEffects(table, table.seats[effect.seat], item, [effect.does]);
     log(table, '「' + nameOf(item.code) + '」 — ' + table.seats[effect.seat].name + ': ' + (effect.does.op === 'draw' ? '카드' : '자원') + ' 1.');
-  }
-
-  /* 위로의 선율: 같은 장소의 조사자 · 조력자에게 쌓인 피해 · 공포를 하나씩 골라 치유한다. */
-  function effectHealPick(table, seat, item, effect) {
-    const rest = effect.count > 1 ? [Object.assign({}, effect, { count: effect.count - 1 })] : [];
-    const here = standingSeats(table).filter((other) => other.id === seat.id || (seat.at && other.at === seat.at));
-    const wounds = here.flatMap((other) =>
-      [{ name: other.name, holder: other, id: other.id, tile: { who: other.id } }]
-        .concat(
-          other.play
-            .filter((asset) => hasTraitCode(asset.code, 'Ally'))
-            .map((asset) => ({ name: '「' + nameOf(asset.code) + '」', holder: asset, id: asset.uid, tile: { card: asset.code, owner: other.id } })),
-        )
-        .flatMap((wound) => effect.kinds.filter((kind) => wound.holder[kind] > 0).map((kind) => Object.assign({ kind }, wound))),
-    );
-    if (effect.both) {
-      askOne(table, seat, item, healBothOptions(wounds, effect.count), '치유할 피해 · 공포가 없어요.');
-      return;
-    }
-    const options = wounds.map((wound) => ({
-      text: wound.name + ' ' + TAKE_WORDS[wound.kind] + ' 1 치유',
-      effects: [{ op: 'healOne', id: wound.id, kind: wound.kind }].concat(rest),
-    }));
-    askOne(table, seat, item, options, '치유할 피해 · 공포가 없어요.');
-  }
-
-  /* 12-22 「한 조사자나 조력자에게서 피해 1과 공포 1」(신경 쇠약 치료 · 기적의 물약 …): 대상 하나를 고르면 있는 것을 모두. */
-  function healBothOptions(wounds, count) {
-    return Array.from(new Set(wounds.map((wound) => wound.id))).map((id) => {
-      const mine = wounds.filter((wound) => wound.id === id);
-      return {
-        text: mine[0].name + ' ' + mine.map((wound) => TAKE_WORDS[wound.kind]).join(' · ') + ' ' + count + ' 치유',
-        tile: mine[0].tile,
-        effects: mine.flatMap((wound) => Array.from({ length: count }, () => ({ op: 'healOne', id, kind: wound.kind }))),
-      };
-    });
-  }
-
-  function effectHealOne(table, seat, item, effect) {
-    const holder =
-      table.seats[effect.id] ||
-      seatList(table)
-        .flatMap((other) => other.play)
-        .find((asset) => asset.uid === effect.id);
-    if (holder && !(table.seats[effect.id] && healBarred(table, holder, effect.kind))) {
-      holder[effect.kind] = Math.max(0, (holder[effect.kind] || 0) - 1);
-      log(table, seat.name + ': ' + (holder.name || '「' + nameOf(holder.code) + '」') + '의 ' + TAKE_WORDS[effect.kind] + ' 1을 치유했어요.');
-    }
   }
 
   function effectDiscardIntoDeck(table, seat, item) {
@@ -11286,7 +11271,7 @@ MKH.tablestate = (function () {
       tile: { card: code, owner: owner.id },
       effects: [{ op: ended ? 'commitBackAt' : 'commitKeep', code }],
     }));
-    askOne(table, seat, item, options, '돌려받을 다른 기술 카드가 없어요.');
+    askOne(table, seat, item, options, '돌려받을 다른 능력 카드가 없어요.');
   }
 
   function keepLater(table, owner, code) {
@@ -12360,6 +12345,319 @@ MKH.tablestate = (function () {
     foeDamageOn: effectFoeDamageOn,
     foeDamageAt: effectFoeDamageAt,
   });
+  /* ── 조각 0795_wounds.js — 치유(한 대상 · 도합) · 피해와 공포 옮기기: 창 하나에서 ── */
+  /* 12-23 00:30 망령 「피해/공포를 2 이상 회복시키는 카드들 싹 전수조사 … 한 번만 누르게」 · 00:31 「토미 고대 표식 … ui 창 하나에서 해결 할 수 있게」:
+     한 대상 치유(healPick)는 대상을 한 번 고르면 끝. 도합 치유(healSplit)와 옮기기(woundMove)는 결정 줄에 board 로 쌓고 「나누기 창」(room/table/04_flow.js openWounds)에서
+     나눈 뒤 한 번에 처리한다. 나누는 중의 모습(draft = { hub, moves: { '<카드>|<종류>': n } })은 그 화면의 것이고, 탁자에는 「이대로」를 누를 때만 쓴다. */
+  const WOUND_KINDS = ['damage', 'horror'];
+
+  /* 피해 · 공포가 놓이는 카드 한 장: { id(자리 id · 자산 uid), holder(그 수를 든 것), owner, code, seat(조사자면 참) }. */
+  function seatWound(one) {
+    return { id: one.id, holder: one, owner: one.id, code: one.code, seat: true };
+  }
+
+  function assetWounds(owner, fits = () => true) {
+    return owner.play.filter(fits).map((asset) => ({ id: asset.uid, holder: asset, owner: owner.id, code: asset.code, seat: false }));
+  }
+
+  function woundName(table, spot) {
+    return spot.seat ? spot.holder.name : '「' + nameOf(spot.code) + '」';
+  }
+
+  /* 치유할 수 있는 카드들(구문의 「누구를 · 어디까지」). */
+  const HEAL_WHO = {
+    '': (one, scope) => [seatWound(one)].concat(assetWounds(one, (asset) => hasTraitCode(asset.code, scope.trait))),
+    조사자만: (one) => [seatWound(one)],
+    '아무 카드': (one) => [seatWound(one)].concat(assetWounds(one)),
+  };
+  const HEAL_MINE = { '내 카드': '아무 카드', '이 카드': '아무 카드', '나와 조력자': '', 나만: '조사자만' };
+
+  function healSpots(table, seat, item, scope) {
+    const near = { '이어진 곳까지': () => seatsNear(table, seat, '1칸'), 어디든: () => standingSeats(table) };
+    const seats = scope.who in HEAL_MINE ? [seat] : (near[scope.reach] || (() => seatsNear(table, seat, '같은 장소')))();
+    const pick = HEAL_WHO[scope.who in HEAL_MINE ? HEAL_MINE[scope.who] : scope.who];
+    return seats
+      .flatMap((one) => pick(one, scope))
+      .filter((spot) => (scope.who !== '이 카드' || spot.id === item.uid) && (!scope.except || spot.id !== item.uid));
+  }
+
+  function canHeal(table, spot, kind) {
+    return (spot.holder[kind] || 0) > 0 && !(spot.seat && ruleBan(table, spot.holder, TAKE_WORDS[kind] + ' 치유'));
+  }
+
+  function healSpot(table, seat, spot, kind, count) {
+    const healed = Math.min(count, spot.holder[kind] || 0);
+    if (healed > 0 && canHeal(table, spot, kind)) {
+      spot.holder[kind] -= healed;
+      log(table, seat.name + ': ' + woundName(table, spot) + '의 ' + TAKE_WORDS[kind] + ' ' + healed + '을(를) 치유했어요.');
+    }
+  }
+
+  const NO_WOUNDS = '치유할 피해 · 공포가 없어요.';
+
+  /* 한 대상: 타일 하나를 누르면 그 카드에서 count 만큼(both 면 피해와 공포를 저마다). */
+  function effectHealPick(table, seat, item, effect) {
+    const options = healSpots(table, seat, item, effect.scope).flatMap((spot) => {
+      const kinds = effect.kinds.filter((kind) => canHeal(table, spot, kind));
+      const groups = effect.both ? [kinds] : kinds.map((kind) => [kind]);
+      return groups.filter((group) => group.length).map((group) => healOption(table, spot, group, effect));
+    });
+    askOne(table, seat, item, options, NO_WOUNDS);
+  }
+
+  function healOption(table, spot, kinds, effect) {
+    const words = kinds.map((kind) => TAKE_WORDS[kind] + ' ' + Math.min(effect.count, spot.holder[kind])).join(' · ') + ' 치유';
+    return {
+      text: woundName(table, spot) + ' (' + words + ')',
+      tile: spot.seat ? { who: spot.id, does: words } : { card: spot.code, owner: spot.owner },
+      effects: kinds.map((kind) => ({ op: 'healOne', id: spot.id, kind, count: effect.count })).concat(effect.then),
+    };
+  }
+
+  function woundSpot(table, id) {
+    return standingSeats(table)
+      .flatMap((one) => HEAL_WHO['아무 카드'](one))
+      .find((spot) => spot.id === id);
+  }
+
+  function effectHealOne(table, seat, item, effect) {
+    const spot = woundSpot(table, effect.id);
+    if (spot) {
+      healSpot(table, seat, spot, effect.kind, effect.count);
+    }
+  }
+
+  function effectHealSweep(table, seat, item, effect) {
+    healSpots(table, seat, item, effect.scope).forEach((spot) => effect.kinds.forEach((kind) => healSpot(table, seat, spot, kind, effect.count)));
+  }
+
+  /* 도합 치유: 나눌 것이 없으면(다친 것이 모두 낫거나 한 카드의 한 종류뿐) 바로, 아니면 나누기 창. 값을 하나씩 치르는 치유(「하나마다 …」)는 늘 묻는다.
+     같은 카드가 잇달아 시키면(면죄 — 공개한 축복마다) 한 창에 보탠다. */
+  function effectHealSplit(table, seat, item, effect) {
+    const { kinds, scope, one, each } = effect;
+    const board = { mode: 'heal', kinds, scope, one, each, limit: effect.count };
+    const same = (table.decides || []).find(
+      (entry) => entry.board && entry.seat === seat.id && entry.code === item.code && entry.board.mode === 'heal' && !entry.board.each.length,
+    );
+    if (same) {
+      board.limit += same.board.limit;
+      table.decides = table.decides.filter((entry) => entry !== same);
+    }
+    const cells = healSpots(table, seat, item, scope).flatMap((spot) =>
+      kinds.filter((kind) => canHeal(table, spot, kind)).map((kind) => ({ spot, kind })),
+    );
+    const total = cells.reduce((sum, cell) => sum + cell.spot.holder[cell.kind], 0);
+    const single = new Set(cells.map((cell) => cell.spot.id)).size === 1;
+    if (!cells.length) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: ' + NO_WOUNDS);
+    } else if (!each.length && (cells.length === 1 || (total <= board.limit && (!one || single)))) {
+      cells.forEach((cell) => healSpot(table, seat, cell.spot, cell.kind, board.limit));
+    } else if (board.limit > 0) {
+      pushBoard(table, seat, item, board, '치유를 나눠 주세요');
+    }
+  }
+
+  function pushBoard(table, seat, item, board, words) {
+    pushDecide(table, seat, item, { board, left: 1 });
+    log(table, '알림 — 「' + nameOf(item.code) + '」: ' + seat.name + '이(가) ' + words + '. 판 위 띠의 「결정」.');
+  }
+
+  /* 옮기기의 두 끝(구문 「A → B」의 이름). */
+  const WOUND_ENDS = {
+    나: (table, seat) => [seatWound(seat)],
+    '이 카드': (table, seat, item) => assetWounds(seat, (asset) => asset.uid === item.uid),
+    '내 자산': (table, seat) => assetWounds(seat),
+    '내 카드': (table, seat) => HEAL_WHO['아무 카드'](seat),
+    '주인 카드': (table, seat, item) => {
+      const owner = table.seats[item.home];
+      return owner && owner.id !== seat.id && owner.at === seat.at ? HEAL_WHO['아무 카드'](owner) : [];
+    },
+    '같은 장소 자산': (table, seat) => seatsNear(table, seat, '같은 장소').flatMap((one) => assetWounds(one)),
+    '같은 장소 카드': (table, seat) => seatsNear(table, seat, '같은 장소').flatMap((one) => HEAL_WHO['아무 카드'](one)),
+    '같은 장소 조사자와 조력자': (table, seat) => seatsNear(table, seat, '같은 장소').flatMap((one) => HEAL_WHO[''](one, { trait: 'Ally' })),
+  };
+  const WOUND_SINGLE = ['나', '이 카드'];
+
+  /* 그 카드가 그 종류를 더 받을 수 있는 수(조사자는 끝없이 — 한도를 넘으면 쓰러진다). */
+  function woundRoom(spot, kind) {
+    return spot.seat ? Infinity : Math.max(0, soakLimit(spot.holder, kind) - (spot.holder[kind] || 0));
+  }
+
+  function effectWoundMove(table, seat, item, effect) {
+    const { kinds, from, to, one, back, fallen } = effect;
+    const board = { mode: 'move', kinds, from, to, one, back, fallen, limit: effect.count };
+    const spots = (end) => WOUND_ENDS[end](table, seat, item);
+    const flows = (givers, takers) =>
+      kinds.some((kind) => givers.some((give) => give.holder[kind] > 0 && takers.some((take) => take.id !== give.id && woundRoom(take, kind) > 0)));
+    if (flows(spots(from), spots(to)) || (back && flows(spots(to), spots(from)))) {
+      pushBoard(table, seat, item, board, '피해 · 공포를 옮겨 주세요');
+    } else {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 옮길 피해 · 공포나 받을 카드가 없어요.');
+    }
+  }
+
+  /* 나누기 창의 한가운데 카드(hub)와 줄(rows): 옮기기에서 한 장뿐인 쪽(나 · 이 카드)이 가운데, 아니면 받을 쪽에서 하나를 고른다. */
+  function boardSpots(table, seat, item, board, draft) {
+    if (board.mode === 'heal') {
+      return { hubs: [], hub: null, rows: healSpots(table, seat, item, board.scope) };
+    }
+    const [from, to] = [board.from, board.to].map((end) => WOUND_ENDS[end](table, seat, item));
+    const giving = WOUND_SINGLE.includes(board.from);
+    const hubs = giving ? from : to.filter((spot) => board.kinds.some((kind) => woundRoom(spot, kind) > 0));
+    const hub = hubs.find((spot) => spot.id === draft.hub) || hubs[0] || null;
+    return { hubs, hub, giving, rows: (giving ? to : from).filter((spot) => hub && spot.id !== hub.id) };
+  }
+
+  function draftKey(spot, kind) {
+    return spot.id + '|' + kind;
+  }
+
+  function draftSum(moves, fits = () => true) {
+    return Object.keys(moves)
+      .filter(fits)
+      .reduce((sum, key) => sum + moves[key], 0);
+  }
+
+  /* 한 번 더 누를 수 있나: by = +1(치유 · 가운데 → 줄) · -1(줄 → 가운데). 이미 누른 것을 무르는 쪽은 늘 된다. */
+  function canStep(table, board, spots, moves, spot, kind, by) {
+    const now = moves[draftKey(spot, kind)] || 0;
+    if (now * by < 0) {
+      return true;
+    }
+    const used = Object.values(moves).reduce((sum, count) => sum + Math.abs(count), 0);
+    const elsewhere = Object.keys(moves).some((key) => moves[key] && !key.startsWith(spot.id + '|'));
+    if (used >= board.limit || (board.one && elsewhere)) {
+      return false;
+    }
+    if (board.mode === 'heal') {
+      return by > 0 && canHeal(table, spot, kind) && spot.holder[kind] > now;
+    }
+    const allowed = board.back || by > 0 === spots.giving;
+    const turned = Object.values(moves).some((count) => count * by < 0);
+    const moved = draftSum(moves, (key) => key.endsWith('|' + kind));
+    const [give, gone, take, got] = by > 0 ? [spots.hub, moved, spot, now] : [spot, -now, spots.hub, -moved];
+    return allowed && !turned && (give.holder[kind] || 0) > gone && woundRoom(take, kind) > got;
+  }
+
+  /* 나누기 창에 보일 모습: { mode, limit, used, hubs, hub, rows: [{ id, name, cells: [{ kind, held, limit, by, plus, minus }] }] }. 줄은 다친 카드 · 받을 수 있는 카드만. */
+  function woundBoard(table, id, draft) {
+    const entry = (table.decides || []).find((one) => one.id === id);
+    const seat = entry && entry.board && table.seats[entry.seat];
+    if (!seat) {
+      return null;
+    }
+    const { board } = entry;
+    const moves = draft.moves || {};
+    return withLiveItem(table, entry, entry.margin, (item) => {
+      const spots = boardSpots(table, seat, item, board, draft);
+      const shown = (spot, cells) => ({ id: spot.id, code: spot.code, owner: spot.owner, seat: spot.seat, name: woundName(table, spot), cells });
+      const cell = (spot, kind, by, steps) => ({ kind, held: (spot.holder[kind] || 0) + by, limit: spotLimit(spot, kind), by, ...steps });
+      const rowCell = (spot, kind) => {
+        const by = moves[draftKey(spot, kind)] || 0;
+        const steps = { plus: canStep(table, board, spots, moves, spot, kind, 1), minus: canStep(table, board, spots, moves, spot, kind, -1) };
+        return cell(spot, kind, board.mode === 'heal' ? -by : by, steps);
+      };
+      const fits = (one) => one.plus || one.minus || one.by || one.held;
+      const hubCells = (spot) => board.kinds.map((kind) => cell(spot, kind, -draftSum(moves, (key) => key.endsWith('|' + kind)), {}));
+      return {
+        mode: board.mode,
+        one: board.one,
+        giving: spots.giving,
+        back: board.back,
+        limit: board.limit,
+        used: Object.values(moves).reduce((sum, count) => sum + Math.abs(count), 0),
+        hubs: spots.hubs.map((spot) => shown(spot, [])),
+        hub: spots.hub && shown(spots.hub, hubCells(spots.hub)),
+        rows: spots.rows
+          .map((spot) =>
+            shown(
+              spot,
+              board.kinds.filter((kind) => spot.holder[kind] || woundRoom(spot, kind) > 0).map((kind) => rowCell(spot, kind)),
+            ),
+          )
+          .filter((row) => row.cells.some(fits)),
+      };
+    });
+  }
+
+  function spotLimit(spot, kind) {
+    return spot.seat ? seatStat(spot.holder, SOAK_LIMITS[kind]) : soakLimit(spot.holder, kind);
+  }
+
+  /* 한 번 누른 다음의 draft(누를 수 없으면 null). */
+  function stepWounds(table, id, draft, rowId, kind, by) {
+    const entry = (table.decides || []).find((one) => one.id === id);
+    const moves = draft.moves || {};
+    return withLiveItem(table, entry, entry.margin, (item) => {
+      const spots = boardSpots(table, table.seats[entry.seat], item, entry.board, draft);
+      const spot = spots.rows.find((one) => one.id === rowId);
+      if (!spot || !canStep(table, entry.board, spots, moves, spot, kind, by)) {
+        return null;
+      }
+      const key = draftKey(spot, kind);
+      return { hub: spots.hub ? spots.hub.id : '', moves: Object.assign({}, moves, { [key]: (moves[key] || 0) + by }) };
+    });
+  }
+
+  /* 「이대로」: 그새 탁자가 바뀌었을 수 있으니 하나씩 다시 눌러 보고, 다 되면 한 번에 한다. */
+  function settleWounds(table, id, draft) {
+    const entry = (table.decides || []).find((one) => one.id === id);
+    const seat = entry && entry.board && table.seats[entry.seat];
+    const units = Object.entries(draft.moves || {}).flatMap(([key, count]) => Array.from({ length: Math.abs(count) }, () => [key, Math.sign(count)]));
+    const checked =
+      seat && units.reduce((made, [key, by]) => made && stepWounds(table, id, made, ...key.split('|'), by), { hub: draft.hub, moves: {} });
+    if (!checked || !units.length) {
+      return false;
+    }
+    withLiveItem(table, entry, entry.margin, (item) => {
+      const spots = boardSpots(table, seat, item, entry.board, checked);
+      table.decides = table.decides.filter((one) => one !== entry);
+      const run = entry.board.mode === 'heal' ? healByDraft : moveByDraft;
+      run(table, seat, item, entry.board, spots, checked.moves);
+    });
+    return true;
+  }
+
+  function draftCells(spots, moves) {
+    return spots.rows.flatMap((spot) =>
+      WOUND_KINDS.filter((kind) => moves[draftKey(spot, kind)]).map((kind) => ({ spot, kind, by: moves[draftKey(spot, kind)] })),
+    );
+  }
+
+  function healByDraft(table, seat, item, board, spots, moves) {
+    draftCells(spots, moves).forEach(({ spot, kind, by }) => {
+      healSpot(table, seat, spot, kind, by);
+      Array.from({ length: by }).forEach(() => runEffects(table, seat, item, board.each));
+    });
+  }
+
+  function moveByDraft(table, seat, item, board, spots, moves) {
+    draftCells(spots, moves).forEach(({ spot, kind, by }) => {
+      const [give, take] = by > 0 ? [spots.hub, spot] : [spot, spots.hub];
+      give.holder[kind] -= Math.abs(by);
+      take.holder[kind] = (take.holder[kind] || 0) + Math.abs(by);
+      log(
+        table,
+        seat.name +
+          ': ' +
+          woundName(table, give) +
+          '의 ' +
+          TAKE_WORDS[kind] +
+          ' ' +
+          Math.abs(by) +
+          '을(를) ' +
+          woundName(table, take) +
+          '(으)로 옮겼어요.',
+      );
+    });
+    [spots.hub].concat(spots.rows).forEach((spot) => {
+      if (!spot.seat && soakFull(spot.holder) && !threadTakesFallen(table, spot.code)) {
+        leaveZone(table, table.seats[spot.owner], 'play', spot.id, false);
+        runEffects(table, seat, item, board.fallen);
+      }
+    });
+  }
+
   /* ── 조각 0797_reveal_if.js — 「만약 …」 조건 폭로 · 판에서 센 난이도 · 이름 · 특성 적을 부르는 폭로 ── */
   /* 12-19 망령 「남은 추가 작업 계속 진행」: 폭로 줄이 하나도 없던 재앙 가운데 「If …, A. Otherwise, B.」 꼴(약 60장 — 그림자 · 습격 · 끔찍한 자장가 …).
      조건(js/auto.js IF_CONDS)이 맞는지 여기서 보고, 맞으면 앞 일들 · 아니면 뒤 일들을 한다(runEffects — 일은 다른 폭로와 같은 표).
@@ -14892,7 +15190,7 @@ MKH.tablestate = (function () {
     seat.deck = shuffle(seat.deck.concat(back));
     log(
       table,
-      seat.name + ': 덱에서 ' + (found ? passed.length + '장을 넘겨 「' + nameOf(found) + '」을(를) 찾았어요.' : '올릴 기술을 못 찾았어요.'),
+      seat.name + ': 덱에서 ' + (found ? passed.length + '장을 넘겨 「' + nameOf(found) + '」을(를) 찾았어요.' : '올릴 능력을 못 찾았어요.'),
     );
     if (found) {
       assistWith(table, seat, found, false);
@@ -15060,7 +15358,7 @@ MKH.tablestate = (function () {
       tile: { card: code, owner: (owner || seat).id },
       effects: [{ op: 'copyTake', code, owner: owner ? owner.id : '' }],
     }));
-    askOne(table, seat, item, options, '베낄 사건이 없어요.');
+    askOne(table, seat, item, options, '베낄 이벤트가 없어요.');
   }
 
   function effectCopyTake(table, seat, item, effect) {
@@ -15084,7 +15382,7 @@ MKH.tablestate = (function () {
   function effectReplayEvent(table, seat, item) {
     const code = seat.lastEvent;
     if (!code || !seat.discard.includes(code)) {
-      tell(table, item, '버린 더미에 방금 낸 사건이 없어요.');
+      tell(table, item, '버린 더미에 방금 낸 이벤트가 없어요.');
       return;
     }
     seat.discard.splice(seat.discard.lastIndexOf(code), 1);
@@ -15097,7 +15395,7 @@ MKH.tablestate = (function () {
   function effectEventIntoDeck(table, seat, item, effect) {
     const code = seat.lastEvent;
     if (!code || !seat.discard.includes(code) || !traitsFit(code, effect.traits)) {
-      tell(table, item, '버린 더미에 방금 낸 그 특성의 사건이 없어요.');
+      tell(table, item, '버린 더미에 방금 낸 그 특성의 이벤트가 없어요.');
       return;
     }
     if (mixBarred(table, seat, [code])) {
@@ -15257,7 +15555,7 @@ MKH.tablestate = (function () {
           effects: [{ op: 'commitDiscarded', code, owner: owner.id, to: effect.to }],
         })),
     );
-    askOne(table, seat, item, options, '버린 더미에 올릴 기술이 없어요.');
+    askOne(table, seat, item, options, '버린 더미에 올릴 능력이 없어요.');
   }
 
   function effectCommitDiscarded(table, seat, item, effect) {
@@ -19860,7 +20158,7 @@ MKH.tablestate = (function () {
   /* ── 사건 · 이 카드를 묻는 조건 ── */
   const eventOf = (table) => table.event || {};
   const eventCodes = (table) => eventOf(table).codes || [];
-  const CARD_TYPES = { 자산: 'asset', 사건: 'event', 기술: 'skill', 재앙: 'treachery', 적: 'enemy' };
+  const CARD_TYPES = { 자산: 'asset', 이벤트: 'event', 능력: 'skill', 재앙: 'treachery', 적: 'enemy' };
 
   /* 「라운드 1회」: 그 카드의 표시를 적어 두고, 이미 있으면 안 맞는다. 라운드 · 단계 · 차례가 바뀌면 표시가 달라져 저절로 풀린다. */
   const ONCE_STAMPS = {
@@ -20230,7 +20528,7 @@ MKH.tablestate = (function () {
       place: item.place || '',
       seat: seat ? seat.id : '',
       turned: true,
-      stamp: Date.now() + ':' + Math.random().toString(36).slice(2, 6),
+      stamp: showStamp(),
     };
     autoLog(table, '「' + nameOf(item.code) + '」을(를) 뒤집었어요 — 뒷면 「' + nameOf(code) + '」의 글을 처리해 주세요.');
   }
@@ -20422,15 +20720,24 @@ MKH.tablestate = (function () {
   const PLAY_BANS = {
     내기: () => true,
     '자산 내기': (card) => card.type_code === 'asset',
-    '사건 내기': (card) => card.type_code === 'event',
+    '이벤트 내기': (card) => card.type_code === 'event',
     '신속 내기': (card) => isFast(card),
   };
+
+  /* 손에 들거나 위협 영역에 둔 약점의 「자산 내기 막기 · 이벤트 내기 막기」(그 카드 자신은 막지 않는다). */
+  const PLAY_BLOCKS = { asset: '자산 내기 막기', event: '이벤트 내기 막기' };
+
+  function heldPlayBan(table, seat, code) {
+    const what = PLAY_BLOCKS[(MKH.data.card(code) || {}).type_code];
+    const by = what && autoOn(table) ? heldBlock(seat, what) : '';
+    return by === code ? '' : by;
+  }
 
   function playBan(table, seat, code) {
     const card = MKH.data.card(code) || {};
     const shuts = (ban) => (PLAY_BANS[ban] ? PLAY_BANS[ban](card) : ban.startsWith('내기 특성 ') && traitsFit(code, ban.slice(6).split('|')));
     const found = seatRules(table, seat, '못 함').find(({ part }) => part.bans.some(shuts));
-    return found ? found.source.code : '';
+    return found ? found.source.code : heldPlayBan(table, seat, code);
   }
 
   function playBarred(table, seat, code) {
@@ -21212,7 +21519,7 @@ MKH.tablestate = (function () {
   function effectMuteCommitted(table, seat, item, effect) {
     if (table.test) {
       table.test.mute = effect.skillOnly ? 'skill' : 'all';
-      autoLog(table, '이 판정에 올린 ' + (effect.skillOnly ? '기술 ' : '') + '카드의 아이콘과 효과가 없어져요.');
+      autoLog(table, '이 판정에 올린 ' + (effect.skillOnly ? '능력 ' : '') + '카드의 아이콘과 효과가 없어져요.');
     }
   }
 
@@ -25110,47 +25417,6 @@ MKH.tablestate = (function () {
     }
   }
 
-  /* ── 「솟아날 구멍은 있다」: 내 피해 · 공포를 하나씩 같은 장소 조사자의 자산으로 ── */
-  function effectWoundsAway(table, seat, item, effect) {
-    const room = (asset, kind) => soakLimit(asset, kind) > (asset[kind] || 0);
-    const options = standingSeats(table)
-      .filter((owner) => owner.id === seat.id || (seat.at && owner.at === seat.at))
-      .flatMap((owner) =>
-        owner.play.flatMap((asset) =>
-          Object.keys(TAKE_WORDS)
-            .filter((kind) => seat[kind] > 0 && room(asset, kind))
-            .map((kind) => ({
-              text: '「' + nameOf(asset.code) + '」 (' + TAKE_WORDS[kind] + ' 1)',
-              tile: { card: asset.code, owner: owner.id },
-              effects: [{ op: 'woundTo', owner: owner.id, uid: asset.uid, kind, fallen: effect.fallen }].concat(
-                effect.left > 1 ? [Object.assign({}, effect, { left: effect.left - 1, begun: true })] : [],
-              ),
-            })),
-        ),
-      );
-    if (options.length) {
-      options.push({ text: '그만 옮기기', tile: { plain: '그만 옮기기' }, effects: [{ op: 'ignoreNote', why: '그만 옮기기' }] });
-    } else if (effect.begun) {
-      return;
-    }
-    askOne(table, seat, item, options, '옮길 피해 · 공포나 받을 자산이 없어요.');
-  }
-
-  function effectWoundTo(table, seat, item, effect) {
-    const owner = table.seats[effect.owner];
-    const asset = zoneItem(owner, 'play', effect.uid);
-    if (!asset || !(seat[effect.kind] > 0)) {
-      return;
-    }
-    seat[effect.kind] -= 1;
-    asset[effect.kind] = (asset[effect.kind] || 0) + 1;
-    log(table, seat.name + ': ' + TAKE_WORDS[effect.kind] + ' 1을 「' + nameOf(asset.code) + '」(으)로 옮겼어요.');
-    if (soakFull(asset)) {
-      leaveZone(table, owner, 'play', asset.uid, false);
-      runEffects(table, seat, item, effect.fallen);
-    }
-  }
-
   /* ── 머를 가빈: 놓인 카드가 나에게서 그만큼 떨어진 장소로 ── */
   function effectLaidFlee(table, seat, item, effect) {
     const from = placeOf(table, item.place);
@@ -25186,46 +25452,6 @@ MKH.tablestate = (function () {
       effects: (pay || []).concat({ op: 'topPeekDrop', pile: effect.pile, code }),
     };
     pushDecide(table, seat, item, { left: 1, options: pay ? [drop, keep] : [keep] });
-  }
-
-  /* ── 굳은 맹세: 내(내 자산의) 피해 · 공포 하나를 이 카드 주인(item.home)이나 그 자산으로 ── */
-  function effectWoundHome(table, seat, item) {
-    const owner = table.seats[item.home];
-    if (!owner || owner.id === seat.id || owner.at !== seat.at) {
-      log(table, '알림 — 「' + nameOf(item.code) + '」의 주인이 내 장소에 없어요.');
-      return;
-    }
-    const cardsOf = (one) =>
-      [{ uid: '', code: one.code, held: one }].concat(one.play.map((asset) => ({ uid: asset.uid, code: asset.code, held: asset })));
-    const options = cardsOf(seat).flatMap((from) =>
-      Object.keys(TAKE_WORDS)
-        .filter((kind) => from.held[kind] > 0)
-        .flatMap((kind) =>
-          cardsOf(owner)
-            .filter((to) => !to.uid || soakLimit(to.held, kind) > (to.held[kind] || 0))
-            .map((to) => ({
-              text: '「' + nameOf(to.code) + '」 (' + nameOf(from.code) + '의 ' + TAKE_WORDS[kind] + ' 1)',
-              tile: { card: to.code, owner: owner.id },
-              effects: [{ op: 'woundHomeAt', kind, from: from.uid, to: to.uid, owner: owner.id }],
-            })),
-        ),
-    );
-    askOne(table, seat, item, options, '옮길 피해 · 공포가 없어요.');
-  }
-
-  function effectWoundHomeAt(table, seat, item, effect) {
-    const owner = table.seats[effect.owner];
-    const from = effect.from ? zoneItem(seat, 'play', effect.from) : seat;
-    const to = effect.to ? zoneItem(owner, 'play', effect.to) : owner;
-    if (!from || !to || !(from[effect.kind] > 0)) {
-      return;
-    }
-    from[effect.kind] -= 1;
-    to[effect.kind] = (to[effect.kind] || 0) + 1;
-    log(table, seat.name + ': ' + TAKE_WORDS[effect.kind] + ' 1을 ' + owner.name + '의 「' + nameOf(to.code) + '」(으)로 옮겼어요.');
-    if (effect.to && soakFull(to)) {
-      leaveZone(table, owner, 'play', to.uid, false);
-    }
   }
 
   /* ── 휘몰아치는 역청: 이름이 같은 장소들의 카드만 서로 바꾼다 — 조사자 · 적은 그 자리(칸)에 남는다. ── */
@@ -25291,8 +25517,6 @@ MKH.tablestate = (function () {
       seat.guards = { stamp: ONCE_STAMPS.단계(table), less: effect.less, code: item.code };
       log(table, seat.name + ': 이 단계 동안 같은 장소의 다른 조사자가 받을 공격을 대신 받아요.');
     },
-    woundsAway: effectWoundsAway,
-    woundTo: effectWoundTo,
     laidFlee: effectLaidFlee,
     topPeek: effectTopPeek,
     topPeekDrop: (table, seat, item, effect) => dropFromPile(table, effect.pile === '조우 덱' ? table.enc.deck : pileOf(table, '탐사'), effect.code),
@@ -25303,8 +25527,6 @@ MKH.tablestate = (function () {
         log(table, '「' + nameOf(item.code) + '」의 글은 라운드가 끝날 때까지 없는 것으로 쳐요.');
       }
     },
-    woundHome: effectWoundHome,
-    woundHomeAt: effectWoundHomeAt,
     lentHome: (table, seat, item, effect) => {
       if (seat.discard.includes(effect.code) && !mixBarred(table, seat, [effect.code])) {
         seat.discard.splice(seat.discard.lastIndexOf(effect.code), 1);
@@ -27216,7 +27438,7 @@ MKH.tablestate = (function () {
     groupPay(table, place.uid, offer.cost);
     const card = MKH.data.card(place.code) || {};
     if (card.back_link) {
-      table.backShow = { code: card.back_link, from: place.code, stamp: Date.now() + ':' + Math.random().toString(36).slice(2, 6) };
+      table.backShow = { code: card.back_link, from: place.code, stamp: showStamp() };
     }
     log(table, seat.name + ': 「' + nameOf(place.code) + '」 신기루 — 단서 ' + offer.cost + '개를 모아 내고 뒤집었어요.');
     const effects = MKH.auto.mirageFlipEffects(place.code);
@@ -28710,7 +28932,7 @@ MKH.tablestate = (function () {
   /* 12-17 05:09 · 05:16 팀원 제보 「주요 사건이 넘어갈 때 강제로 주요 사건 문구를 띄우는 과정이 있어야」 · 「지 맘대로 넘겨버리니까 진행했을 때 뭐인지 알 방법이 없어서」
      · 05:38 망령 「자동화가 안 되면 수동으로 처리할 수 있게라도 뒷면 문구 창으로 띄워줘야」: 넘긴 카드를 적어 두면 모두의 화면이 그 뒷면 창을 한 번 연다(room/table.js offerFlipShow). */
   function markFlipShow(table, code, deckName) {
-    table.flipShow = { code, deck: deckName, stamp: Date.now() + ':' + Math.random().toString(36).slice(2, 6) };
+    table.flipShow = { code, deck: deckName, stamp: showStamp() };
   }
 
   /* ── 뒷면이 다른 카드인 주요사건 · 주요목적(12-17 01:11 망령 「한밤의 가면에 매우 중대한 찐빠 — 주요사건 뒷면이 적 카드인 경우는 감우가 전혀 인식을 못 했어요 …
@@ -29719,7 +29941,7 @@ MKH.tablestate = (function () {
     if (test.noCommit && test.noCommit.seat === seat.id) {
       return '이 판정에는 올릴 수 없어요(' + nameOf(test.noCommit.code) + ') — 다른 판정에만';
     }
-    const ban = ruleBan(table, seat, '올리기') || ((MKH.data.card(code) || {}).type_code === 'skill' && ruleBan(table, seat, '기술 올리기'));
+    const ban = ruleBan(table, seat, '올리기') || ((MKH.data.card(code) || {}).type_code === 'skill' && ruleBan(table, seat, '능력 올리기'));
     if (ban) {
       return '「' + nameOf(ban.code) + '」이(가) 없을 때만';
     }
@@ -30631,6 +30853,9 @@ MKH.tablestate = (function () {
     decideChoices,
     chooseDecide,
     skipDecide,
+    woundBoard,
+    stepWounds,
+    settleWounds,
     cannotPay,
     flipLabels,
     chooseFlip,
@@ -30716,6 +30941,7 @@ MKH.tablestate = (function () {
     drawEncounter,
     drawEncounterForAll,
     shownList,
+    clearShown,
     shownToThreat,
     shownToDeck,
     dismissShown,
@@ -30858,7 +31084,7 @@ MKH.tablestate = (function () {
     enemyAttacks,
     searchFound,
     searchWatched,
-    heldBlock,
+    playBan,
     topShown,
     dropLoose,
     endTally,

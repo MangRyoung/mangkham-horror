@@ -962,7 +962,7 @@
       tile: { card: code, owner: owner.id },
       effects: [{ op: ended ? 'commitBackAt' : 'commitKeep', code }],
     }));
-    askOne(table, seat, item, options, '돌려받을 다른 기술 카드가 없어요.');
+    askOne(table, seat, item, options, '돌려받을 다른 능력 카드가 없어요.');
   }
 
   function keepLater(table, owner, code) {

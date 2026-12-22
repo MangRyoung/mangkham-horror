@@ -120,6 +120,7 @@ MKH.roomdialogs = (function () {
     primary = [],
     secondary = [],
     note = '',
+    warn = '',
     textSide = '',
     artBack = false,
     sideways = false,
@@ -130,6 +131,7 @@ MKH.roomdialogs = (function () {
     const side =
       (statBoxes ? `<div class="statrow">${statBoxes}</div>` : '') +
       (body ? `<div class="actbody">${body}</div>` : '') +
+      (warn ? `<p class="barred">${escape(warn)}</p>` : '') +
       (note ? `<p class="hint">${escape(note)}</p>` : '') +
       buttonRow('actprimary', primary) +
       buttonRow('actsecondary', secondary) +
@@ -214,6 +216,47 @@ MKH.roomdialogs = (function () {
       '<p class="hint">조력자 · 방호구처럼 체력 · 정신력이 있는 자산이 피해 · 공포를 대신 받아요. 1씩 옮기고, 잘못 옮겼으면 − 로 되돌려요.</p>' +
         view().soakHtml(table, seat),
     );
+  }
+
+  /* 나누기 창(12-23 00:31): 도합 치유 · 피해와 공포 옮기기. 도합 하나짜리는 누르자마자 끝나 「이대로」가 없다. */
+  function woundsHint(board, who) {
+    if (board.mode === 'heal') {
+      return who + '이(가) 도합 ' + board.limit + '까지 치유해요' + (board.one ? '(한 카드에서만)' : '') + '.';
+    }
+    const ways = board.back
+      ? '◀ 는 위 카드로, ▶ 는 그 줄의 카드로 옮겨요. 한 방향으로만'
+      : board.giving
+        ? '▶ 를 누르면 그 줄의 카드로 옮겨요'
+        : '◀ 를 누르면 위 카드로 옮겨요';
+    return who + '이(가) 피해 · 공포를 도합 ' + board.limit + '까지 옮겨요. ' + ways + (board.one ? ' · 자산 하나하고만' : '') + '.';
+  }
+
+  /* 폭로 창: 방금 공개한 카드마다 그림 · 뽑은 사람 · 카드 글 · 탁자가 한 일(05_actions noteReveal). */
+  function revealsHtml({ cards }) {
+    const rows = cards.map(({ code, who, did }) => {
+      const text = cardText(code);
+      const lines = did.map((line) => `<li>${escape(line)}</li>`).join('');
+      return (
+        `<div class="revealrow">${view().cardHtml(code)}<div class="revealmain"><b>${escape(cardOf(code).name)}</b><small>${escape(who)}</small>` +
+        (text ? `<div class="acttext">${MKH.text.markup(text)}</div>` : '') +
+        (lines ? `<ul class="revealdid">${lines}</ul>` : '<p class="hint">탁자가 대신 한 일은 없어요. 카드 글대로 해 주세요.</p>') +
+        '</div></div>'
+      );
+    });
+    return frame('폭로', `<div class="reveals">${rows.join('')}</div><div class="bar revealfoot"><button data-do="dialogClose">확인</button></div>`);
+  }
+
+  function woundsDialogHtml({ table, id, board, code, who }) {
+    const head =
+      `<div class="targethead"><span class="targetsrc" data-code="${escape(code)}">${MKH.locmap.sprite(code)}</span>` +
+      `<div><b>${escape(cardOf(code).name)}</b><p class="hint">${escape(MKH.text.josa(woundsHint(board, who)))}</p></div></div>`;
+    const done =
+      board.limit === 1
+        ? ''
+        : `<button data-do="woundDone"${board.used ? '' : ' disabled'}>이대로 하기 (${board.used} / ${board.limit})</button>` +
+          `<button class="ghost" data-do="woundReset"${board.used ? '' : ' disabled'}>처음으로</button>`;
+    const foot = `<div class="bar woundfoot">${done}<button class="ghost" data-do="decidePick" data-id="${escape(id)}|skip">건너뛰기</button></div>`;
+    return frame(board.mode === 'heal' ? '치유 나누기' : '피해 · 공포 옮기기', head + view().woundsHtml(table, board) + foot);
   }
 
   /* 단서 지불 창: 조사자마다 가진 단서와 낼 수(− + · 적기), 아래에 합계 / 필요. 12-09 망령 「단서 지불 버튼 만들어서 ui 띄워야지」. */
@@ -851,6 +894,8 @@ MKH.roomdialogs = (function () {
     testMenu: testMenuDialogHtml,
     log: logDialogHtml,
     soak: soakDialogHtml,
+    wounds: woundsDialogHtml,
+    reveals: revealsHtml,
     pay: payHtml,
     bag: bagHtml,
     seals: sealsHtml,

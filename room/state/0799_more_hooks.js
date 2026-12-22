@@ -657,7 +657,7 @@
     groupPay(table, place.uid, offer.cost);
     const card = MKH.data.card(place.code) || {};
     if (card.back_link) {
-      table.backShow = { code: card.back_link, from: place.code, stamp: Date.now() + ':' + Math.random().toString(36).slice(2, 6) };
+      table.backShow = { code: card.back_link, from: place.code, stamp: showStamp() };
     }
     log(table, seat.name + ': 「' + nameOf(place.code) + '」 신기루 — 단서 ' + offer.cost + '개를 모아 내고 뒤집었어요.');
     const effects = MKH.auto.mirageFlipEffects(place.code);

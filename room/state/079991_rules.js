@@ -37,15 +37,24 @@
   const PLAY_BANS = {
     내기: () => true,
     '자산 내기': (card) => card.type_code === 'asset',
-    '사건 내기': (card) => card.type_code === 'event',
+    '이벤트 내기': (card) => card.type_code === 'event',
     '신속 내기': (card) => isFast(card),
   };
+
+  /* 손에 들거나 위협 영역에 둔 약점의 「자산 내기 막기 · 이벤트 내기 막기」(그 카드 자신은 막지 않는다). */
+  const PLAY_BLOCKS = { asset: '자산 내기 막기', event: '이벤트 내기 막기' };
+
+  function heldPlayBan(table, seat, code) {
+    const what = PLAY_BLOCKS[(MKH.data.card(code) || {}).type_code];
+    const by = what && autoOn(table) ? heldBlock(seat, what) : '';
+    return by === code ? '' : by;
+  }
 
   function playBan(table, seat, code) {
     const card = MKH.data.card(code) || {};
     const shuts = (ban) => (PLAY_BANS[ban] ? PLAY_BANS[ban](card) : ban.startsWith('내기 특성 ') && traitsFit(code, ban.slice(6).split('|')));
     const found = seatRules(table, seat, '못 함').find(({ part }) => part.bans.some(shuts));
-    return found ? found.source.code : '';
+    return found ? found.source.code : heldPlayBan(table, seat, code);
   }
 
   function playBarred(table, seat, code) {

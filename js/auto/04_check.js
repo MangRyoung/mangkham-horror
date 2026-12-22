@@ -188,7 +188,7 @@
     hostRule: '붙은 적의 규칙',
     whileCommitted: '올린 동안',
     sealedFirst: '봉인 먼저 뽑기',
-    eventsToBottom: '낸 사건은 덱 밑으로',
+    eventsToBottom: '낸 이벤트는 덱 밑으로',
     discardPlay: '버린 더미에서 내기',
     defeatShuffle: '쓰러지면 덱에 섞기',
     noDamage: '피해 안 받음',
@@ -685,11 +685,20 @@
   }
 
   /* 줄 하나가 카드 구문으로 읽히는지: { ok, note(무엇으로 읽혔는지 · 왜 안 되는지) }. forScenario = 시나리오 참조 카드(시나리오 구문도 읽는다). */
+  /* 12-23 망령 「사건 말고 이벤트로 해둬」 · 「기술도 능력으로 바꾸죠」: 카드 종류 이름을 카드 글대로 바꿨다 — 전에 커스텀 카드에 적어 둔 옛 이름의 줄도 그대로 읽는다(「주요사건」 · 더미 이름 · 「사건 장소」는 그대로). */
+  const EVENT_JOSA = { 으로: '로', 이면: '면', 을: '를', 은: '는', 과: '와' };
+
+  function renamed(line) {
+    return line
+      .replace(/(주요 ?)?사건(?! 장소|의_)(으로|이면|을|은|과)?/g, (all, main, josa) => (main ? all : '이벤트' + (josa ? EVENT_JOSA[josa] : '')))
+      .replace(/기술(?=[ :;}|만]|$)/g, '능력');
+  }
+
   function check(line, forScenario) {
     if (line.includes(PLACEHOLDER)) {
       return { ok: false, note: PLACEHOLDER + ' 자리에 카드를 넣어 주세요(아래 카드 딱지를 눌러요).' };
     }
-    const parsed = parse(line);
+    const parsed = parse(renamed(line));
     if (parsed.kind === 'unknown') {
       return { ok: false, note: '모르는 구문이에요.' };
     }
@@ -735,7 +744,7 @@
   /* 카드(또는 시나리오 참조 카드)의 구문 줄: 기본 DB 의 것 + 커스텀 문서의 auto 칸. */
   function linesOf(bucket, code) {
     const custom = (MKH.data.card(code) || {}).auto || [];
-    return (db[bucket][code] || []).concat(custom);
+    return (db[bucket][code] || []).concat(custom.map(renamed));
   }
 
   /* 12-22 점검: 같은 줄을 부를 때마다 표 전체와 다시 견줘 판정 하나에 0.1초 가까이 걸렸다 — 한 번 읽은 줄은 적어 두고, 쓰는 쪽이 고쳐도 되게 사본을 준다. */

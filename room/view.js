@@ -295,6 +295,17 @@ MKH.tableview = (function () {
     );
   }
 
+  /* 12-23 폭로로 공개한 줄을 떠난 카드(위협 영역 · 장소 …)는 치울 때까지 흐리게 남겨 둔다 — 누르면 폭로 창. */
+  function revealedAwayHtml(table) {
+    const here = rules().shownList(table);
+    return ((table.revealShow || {}).cards || [])
+      .filter((card) => !here.some((item) => item.code === card.code && item.seat === card.seat))
+      .map(
+        (card) =>
+          `<span class="showncol away">${cardHtml(card.code, { action: 'revealsOpen', badge: '<span class="choosebadge">놓임</span>' })}${drawerHtml(table.seats[card.seat])}</span>`,
+      );
+  }
+
   /* 조우 덱: 덱(누르면 내 조사자로 한 장) · 방금 공개한 카드들(누르면 크게 · 위협 영역에) · 버린 더미(누르면 살펴보기). */
   function encounterHtml(table) {
     const cards = rules()
@@ -310,6 +321,7 @@ MKH.tableview = (function () {
         });
         return `<span class="showncol">${card}${drawerHtml(table.seats[item.seat])}</span>`;
       });
+    cards.push(...revealedAwayHtml(table));
     const top = table.enc.discard[table.enc.discard.length - 1];
     const discard = top
       ? cardHtml(top, { action: 'encounterDo', id: 'discard', badge: `<span class="foehp">${table.enc.discard.length}</span>` })
@@ -783,7 +795,7 @@ MKH.tableview = (function () {
       .filter((entry) => table.seats[entry.seat])
       .map(
         (entry) =>
-          `<button data-do="decideOpen" data-id="${escape(entry.id)}">${escape(table.seats[entry.seat].name)} — 「${escape(cardOf(entry.code).name)}」 ${entry.pick ? '고르기' : '결정'}${entry.left > 1 ? ' (' + entry.left + ')' : ''}</button>`,
+          `<button data-do="decideOpen" data-id="${escape(entry.id)}">${escape(table.seats[entry.seat].name)} — 「${escape(cardOf(entry.code).name)}」 ${entry.board ? '나누기' : entry.pick ? '고르기' : '결정'}${entry.left > 1 ? ' (' + entry.left + ')' : ''}</button>`,
       );
     return buttons.length ? `<p class="startask"><b>골라 주세요.</b> ${buttons.join('')}</p>` : '';
   }
@@ -1124,7 +1136,9 @@ MKH.tableview = (function () {
       `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}">${faceHtml(seat, 'big')}<b>${escape(seat.name)}</b>` +
       meterHtml('피해', seat.damage, rules().seatStat(seat, 'health'), 'damage') +
       meterHtml('공포', seat.horror, rules().seatStat(seat, 'sanity'), 'horror') +
-      `<small>${escape(place ? cardOf(place.code).name : '장소 없음')}</small></button>`
+      (item.does
+        ? `<small class="targetnote">${escape(item.does)}</small></button>`
+        : `<small>${escape(place ? cardOf(place.code).name : '장소 없음')}</small></button>`)
     );
   }
 
@@ -1183,6 +1197,56 @@ MKH.tableview = (function () {
       .soakItems(seat, table)
       .map((item) => soakTileHtml(table, seat, item));
     return `<div class="targetgrid">${who}${tiles.join('')}</div>`;
+  }
+
+  /* 12-23 00:31 나누기 창(도합 치유 · 피해와 공포 옮기기): 줄마다 카드 그림 · 지금 수(누른 만큼 바뀐 모습) · 단추.
+     옮기기는 가운데 카드(hub)를 위에 붙여 두고, 줄의 ◀ 는 위 카드로 · ▶ 는 그 줄의 카드로. */
+  function woundArtHtml(table, spot) {
+    return spot.seat
+      ? faceHtml(table.seats[spot.id], 'big')
+      : `<span class="targetart" data-code="${escape(spot.code)}">${MKH.locmap.sprite(spot.code)}</span>`;
+  }
+
+  function woundMeterHtml(cell) {
+    const by = cell.by ? `<i class="woundby">${cell.by > 0 ? '+' : '−'}${Math.abs(cell.by)}</i>` : '';
+    return `<span class="woundmeter">${meterHtml(TAKE_LABELS[cell.kind], cell.held, cell.limit, cell.kind)}${by}</span>`;
+  }
+
+  function woundStepHtml(row, cell, by, label, title) {
+    const can = by > 0 ? cell.plus : cell.minus;
+    return `<button class="targetdoes ${cell.kind}" data-do="woundStep" data-id="${escape(row.id + '|' + cell.kind)}" data-by="${by}"${can ? '' : ' disabled'} title="${escape(title)}">${label}</button>`;
+  }
+
+  function woundCellHtml(board, row, cell) {
+    const word = TAKE_LABELS[cell.kind] + ' 1';
+    const [back, on] = board.mode === 'heal' ? [word + ' 치유 무르기', word + ' 치유'] : [word + ' → ' + board.hub.name, word + ' → ' + row.name];
+    const [backLabel, onLabel] = board.mode === 'heal' ? ['−', '치유'] : ['◀', '▶'];
+    return `<div class="woundcell">${woundStepHtml(row, cell, -1, backLabel, back)}${woundMeterHtml(cell)}${woundStepHtml(row, cell, 1, onLabel, on)}</div>`;
+  }
+
+  function woundRowHtml(table, board, row) {
+    const owner = row.seat ? '' : `<small>${escape(table.seats[row.owner].name)}의 자산</small>`;
+    const cells = row.cells.map((cell) => woundCellHtml(board, row, cell)).join('');
+    return `<div class="woundrow">${woundArtHtml(table, row)}<div class="woundmain"><b>${escape(row.name)}</b>${owner}${cells}</div></div>`;
+  }
+
+  function woundHubHtml(table, board) {
+    const { hub, hubs } = board;
+    const pick =
+      hubs.length > 1
+        ? `<div class="bar woundhubs"><span class="hint">받을 카드</span>${hubs
+            .map(
+              (spot) =>
+                `<button class="mini${spot.id === hub.id ? '' : ' ghost'}" data-do="woundHub" data-id="${escape(spot.id)}">${escape(spot.name)}</button>`,
+            )
+            .join('')}</div>`
+        : '';
+    return `${pick}<div class="woundrow woundhub">${woundArtHtml(table, hub)}<div class="woundmain"><b>${escape(hub.name)}</b>${hub.cells.map(woundMeterHtml).join('')}</div></div>`;
+  }
+
+  function woundsHtml(table, board) {
+    const hub = board.hub ? woundHubHtml(table, board) : '';
+    return `<div class="wounds">${hub}${board.rows.map((row) => woundRowHtml(table, board, row)).join('')}</div>`;
   }
 
   /* 플레이 영역 카드 위의 딱지: 그 자산이 대신 받은 피해 · 공포. */
@@ -2193,6 +2257,7 @@ MKH.tableview = (function () {
     targetTilesHtml,
     testMenuHtml,
     soakHtml,
+    woundsHtml,
     autoHtml,
     slotsHtml,
     testHtml,

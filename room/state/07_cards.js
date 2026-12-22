@@ -664,7 +664,7 @@
   /* 12-17 05:09 · 05:16 팀원 제보 「주요 사건이 넘어갈 때 강제로 주요 사건 문구를 띄우는 과정이 있어야」 · 「지 맘대로 넘겨버리니까 진행했을 때 뭐인지 알 방법이 없어서」
      · 05:38 망령 「자동화가 안 되면 수동으로 처리할 수 있게라도 뒷면 문구 창으로 띄워줘야」: 넘긴 카드를 적어 두면 모두의 화면이 그 뒷면 창을 한 번 연다(room/table.js offerFlipShow). */
   function markFlipShow(table, code, deckName) {
-    table.flipShow = { code, deck: deckName, stamp: Date.now() + ':' + Math.random().toString(36).slice(2, 6) };
+    table.flipShow = { code, deck: deckName, stamp: showStamp() };
   }
 
   /* ── 뒷면이 다른 카드인 주요사건 · 주요목적(12-17 01:11 망령 「한밤의 가면에 매우 중대한 찐빠 — 주요사건 뒷면이 적 카드인 경우는 감우가 전혀 인식을 못 했어요 …

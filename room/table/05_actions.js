@@ -12,9 +12,7 @@
     /* 닫으면 미뤄 둔 고르기 창(캠페인 안내 뒤의 붙일 카드 고르기 등)을 바로 띄운다 — 12-17 03:51. */
     dialogClose: () => {
       dialogs().close();
-      if (table()) {
-        offerAsk(table());
-      }
+      afterClose();
     },
     dialogBack: () => {
       dialogs().back();
@@ -481,6 +479,10 @@
     nextPhase: () => change(nextPhase),
     askOpen: (data) => openAsk(data.id),
     decideOpen: (data) => openDecide(data.id),
+    woundStep: stepWounds,
+    woundHub: (data) => openWounds(ui.wounds.id, { hub: data.id, moves: {} }),
+    woundReset: () => openWounds(ui.wounds.id, { hub: ui.wounds.draft.hub, moves: {} }),
+    woundDone: () => settleWounds(ui.wounds.draft),
     decidePick: pickDecide,
     attachOpen: (data) => openAttachPick(data.id),
     sideTake: (data) => {
@@ -546,12 +548,15 @@
       change((next) => rules().pressButton(next, next.seats[seatId], rules().zoneItem(next.seats[seatId], 'play', uid), Number(index)));
     },
     encounterDraw: () => {
-      change(drawEncounter);
+      thenDecide(() => change(drawEncounter));
       offerChoice();
     },
-    encounterAll: () => change((next) => says().drawn(next, rules().drawEncounterForAll(next))),
+    encounterAll: () => {
+      thenDecide(() => change((next) => says().drawn(next, rules().drawEncounterForAll(next))));
+    },
     shownCard: (data) => openShownCard(Number(data.id)),
-    shownClear: () => change((next) => rules().dismissShown(next, -1)),
+    revealsOpen: () => openReveals(),
+    shownClear: () => change((next) => rules().clearShown(next)),
     shownThreat: () => change((next) => rules().shownToThreat(next, ui.focus.index)),
     shownChoose: (data) => change((next) => rules().chooseReveal(next, ui.focus.index, Number(data.id)) && ''),
     shownAgendaSide: () => change((next) => rules().shownTo(next, ui.focus.index, 'agendaSide')),
@@ -639,7 +644,7 @@
     },
     encTopMove: (data) => openMove({ from: 'deck', index: Number(data.id), code: table().enc.deck[Number(data.id)] }),
     enemyAttacks: () => change((next) => rules().enemyAttacks(next) || says().lastLog('적 단계', next)),
-    tokenDraw: () => change(drawToken),
+    tokenDraw: () => thenDecide(() => change(drawToken)),
     drawnToken: (data) => {
       ui.drawnPick = ui.drawnPick === Number(data.id) ? -1 : Number(data.id);
       show();

@@ -108,9 +108,9 @@ MKH.host = (function () {
 })();
 
 MKH.app = {
-  status(message) {
+  status(message, ms) {
     if (message) {
-      window.OM_APP.toast(message);
+      window.OM_APP.toast(message, ms);
     }
   },
   redraw() {

@@ -159,6 +159,11 @@ MKH.tablestate = (function () {
     });
   }
 
+  /* 「모두의 화면에 한 번 뜨는 창」의 표 — 화면마다 본 것을 이 글로 적어 둔다(뒷면 창 · 폭로 창). */
+  function showStamp() {
+    return Date.now() + ':' + Math.random().toString(36).slice(2, 6);
+  }
+
   function takeMoves() {
     return moves.splice(0);
   }

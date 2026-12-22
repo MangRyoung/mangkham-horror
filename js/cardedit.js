@@ -254,7 +254,7 @@ MKH.cardedit = (function () {
       (skill) => `<button class="skadd" data-cstep="skill_${skill}" data-by="1"${full ? ' disabled' : ''}>＋ ${MKH.text.icon(skill)}</button>`,
     );
     return sectionHtml(
-      '기술 아이콘',
+      '능력 아이콘',
       `<div class="skline">${placed.join('') || '<span class="hint">아직 없어요 — 아래에서 더해요</span>'}</div><div class="skadds">${adders.join('')}</div>`,
       `${skillTotal(card)} / ${MAX_ICONS}`,
     );

@@ -1569,7 +1569,7 @@
   /* ── 사건 · 이 카드를 묻는 조건 ── */
   const eventOf = (table) => table.event || {};
   const eventCodes = (table) => eventOf(table).codes || [];
-  const CARD_TYPES = { 자산: 'asset', 사건: 'event', 기술: 'skill', 재앙: 'treachery', 적: 'enemy' };
+  const CARD_TYPES = { 자산: 'asset', 이벤트: 'event', 능력: 'skill', 재앙: 'treachery', 적: 'enemy' };
 
   /* 「라운드 1회」: 그 카드의 표시를 적어 두고, 이미 있으면 안 맞는다. 라운드 · 단계 · 차례가 바뀌면 표시가 달라져 저절로 풀린다. */
   const ONCE_STAMPS = {

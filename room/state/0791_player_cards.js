@@ -104,54 +104,6 @@
     log(table, '「' + nameOf(item.code) + '」 — ' + table.seats[effect.seat].name + ': ' + (effect.does.op === 'draw' ? '카드' : '자원') + ' 1.');
   }
 
-  /* 위로의 선율: 같은 장소의 조사자 · 조력자에게 쌓인 피해 · 공포를 하나씩 골라 치유한다. */
-  function effectHealPick(table, seat, item, effect) {
-    const rest = effect.count > 1 ? [Object.assign({}, effect, { count: effect.count - 1 })] : [];
-    const here = standingSeats(table).filter((other) => other.id === seat.id || (seat.at && other.at === seat.at));
-    const wounds = here.flatMap((other) =>
-      [{ name: other.name, holder: other, id: other.id, tile: { who: other.id } }]
-        .concat(
-          other.play
-            .filter((asset) => hasTraitCode(asset.code, 'Ally'))
-            .map((asset) => ({ name: '「' + nameOf(asset.code) + '」', holder: asset, id: asset.uid, tile: { card: asset.code, owner: other.id } })),
-        )
-        .flatMap((wound) => effect.kinds.filter((kind) => wound.holder[kind] > 0).map((kind) => Object.assign({ kind }, wound))),
-    );
-    if (effect.both) {
-      askOne(table, seat, item, healBothOptions(wounds, effect.count), '치유할 피해 · 공포가 없어요.');
-      return;
-    }
-    const options = wounds.map((wound) => ({
-      text: wound.name + ' ' + TAKE_WORDS[wound.kind] + ' 1 치유',
-      effects: [{ op: 'healOne', id: wound.id, kind: wound.kind }].concat(rest),
-    }));
-    askOne(table, seat, item, options, '치유할 피해 · 공포가 없어요.');
-  }
-
-  /* 12-22 「한 조사자나 조력자에게서 피해 1과 공포 1」(신경 쇠약 치료 · 기적의 물약 …): 대상 하나를 고르면 있는 것을 모두. */
-  function healBothOptions(wounds, count) {
-    return Array.from(new Set(wounds.map((wound) => wound.id))).map((id) => {
-      const mine = wounds.filter((wound) => wound.id === id);
-      return {
-        text: mine[0].name + ' ' + mine.map((wound) => TAKE_WORDS[wound.kind]).join(' · ') + ' ' + count + ' 치유',
-        tile: mine[0].tile,
-        effects: mine.flatMap((wound) => Array.from({ length: count }, () => ({ op: 'healOne', id, kind: wound.kind }))),
-      };
-    });
-  }
-
-  function effectHealOne(table, seat, item, effect) {
-    const holder =
-      table.seats[effect.id] ||
-      seatList(table)
-        .flatMap((other) => other.play)
-        .find((asset) => asset.uid === effect.id);
-    if (holder && !(table.seats[effect.id] && healBarred(table, holder, effect.kind))) {
-      holder[effect.kind] = Math.max(0, (holder[effect.kind] || 0) - 1);
-      log(table, seat.name + ': ' + (holder.name || '「' + nameOf(holder.code) + '」') + '의 ' + TAKE_WORDS[effect.kind] + ' 1을 치유했어요.');
-    }
-  }
-
   function effectDiscardIntoDeck(table, seat, item) {
     const rest = withoutPlayed(seat.discard, item.code);
     const played = seat.discard.slice(rest.length);

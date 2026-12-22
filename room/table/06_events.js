@@ -298,7 +298,13 @@
     MKH.tabledrag.init(frame, onDrop, { allow: (kind, event) => kind !== 'place' || movesPlaces(event), onEnemy: (kind) => ON_ENEMY.includes(kind) });
     MKH.tablepeek.init(frame);
     MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));
-    MKH.dom.byId('roomDialog').addEventListener('cancel', (event) => dialogs().onCancel(event));
+    MKH.dom.byId('roomDialog').addEventListener('cancel', (event) => {
+      dialogs().onCancel(event);
+      if (!event.defaultPrevented) {
+        event.preventDefault();
+        run('dialogClose', {});
+      }
+    });
     frame.addEventListener('wheel', onWheel, { passive: false });
     frame.addEventListener('pointerdown', startPan);
     frame.addEventListener('keydown', onUndoKey);

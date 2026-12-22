@@ -684,7 +684,7 @@
     if (test.noCommit && test.noCommit.seat === seat.id) {
       return '이 판정에는 올릴 수 없어요(' + nameOf(test.noCommit.code) + ') — 다른 판정에만';
     }
-    const ban = ruleBan(table, seat, '올리기') || ((MKH.data.card(code) || {}).type_code === 'skill' && ruleBan(table, seat, '기술 올리기'));
+    const ban = ruleBan(table, seat, '올리기') || ((MKH.data.card(code) || {}).type_code === 'skill' && ruleBan(table, seat, '능력 올리기'));
     if (ban) {
       return '「' + nameOf(ban.code) + '」이(가) 없을 때만';
     }
@@ -1596,6 +1596,9 @@
     decideChoices,
     chooseDecide,
     skipDecide,
+    woundBoard,
+    stepWounds,
+    settleWounds,
     cannotPay,
     flipLabels,
     chooseFlip,
@@ -1681,6 +1684,7 @@
     drawEncounter,
     drawEncounterForAll,
     shownList,
+    clearShown,
     shownToThreat,
     shownToDeck,
     dismissShown,
@@ -1823,7 +1827,7 @@
     enemyAttacks,
     searchFound,
     searchWatched,
-    heldBlock,
+    playBan,
     topShown,
     dropLoose,
     endTally,

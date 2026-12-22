@@ -63,7 +63,7 @@ MKH.deckstats = (function () {
     const icons = MKH.text.SKILLS.map(
       (skill) => `<span class="dsskill"><i class="ic ic-${skill}">${MKH.text.ICONS[skill]}</i><b>${skills[skill] || 0}</b></span>`,
     );
-    return `<div class="dsbox"><h4>기술 아이콘</h4><div class="dsskills">${icons.join('')}</div></div>`;
+    return `<div class="dsbox"><h4>능력 아이콘</h4><div class="dsskills">${icons.join('')}</div></div>`;
   }
 
   function countsHtml(stats) {

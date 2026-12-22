@@ -4046,6 +4046,168 @@ img.gi {
   background: #4f74c9;
 }
 
+/* 12-23 폭로 창 · 공개한 줄을 떠난 카드 */
+.showncol.away .pcard {
+  opacity: 0.6;
+}
+.reveals {
+  display: grid;
+  gap: 12px;
+}
+.revealrow {
+  --cw: 190px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.revealrow > .tcard {
+  flex: none;
+}
+.revealrow + .revealrow {
+  --cw: 150px;
+  padding-top: 12px;
+  border-top: 1px solid #6b5c3a;
+}
+.revealmain {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.revealmain small {
+  color: #b5a98c;
+}
+.revealdid {
+  margin: 0;
+  padding-left: 18px;
+  color: #f1dca6;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.revealfoot {
+  justify-content: center;
+  padding: 8px 0;
+}
+.barred {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #b5484a;
+  border-radius: 10px;
+  background: rgba(181, 72, 74, 0.22);
+  color: #ffd9d6;
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .revealrow,
+  .revealrow + .revealrow {
+    --cw: 116px;
+    gap: 10px;
+  }
+}
+
+/* 12-23 나누기 창(도합 치유 · 피해와 공포 옮기기): 카드마다 한 줄, 가운데 카드와 단추 줄은 붙여 둔다. */
+.targettile .targetnote {
+  color: #f1dca6;
+  font-size: 13px;
+  font-weight: 700;
+}
+.wounds {
+  display: grid;
+  gap: 8px;
+}
+.woundrow {
+  --cw: 74px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid #6b5c3a;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #2a241c, #1b1814);
+  color: #efe6d0;
+}
+.woundrow > .targetart,
+.woundrow > .face.big {
+  flex: none;
+  width: 74px;
+}
+.woundrow > .face.big {
+  height: 74px;
+  font-size: 28px;
+}
+.woundrow.woundhub {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-color: var(--gold);
+}
+.woundmain {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.woundmain small {
+  color: #b5a98c;
+  font-size: 12px;
+}
+.woundcell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.roomdialog .woundcell .targetdoes {
+  flex: none;
+  min-width: 52px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-weight: 700;
+  color: #fff !important;
+}
+.woundmeter {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+.woundby {
+  position: absolute;
+  top: -5px;
+  right: 6px;
+  padding: 0 7px;
+  border-radius: 10px;
+  background: #f1dca6;
+  color: #241d12;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 18px;
+}
+.roomdialog .woundfoot button:disabled {
+  opacity: 0.4;
+}
+@media (max-width: 760px) {
+  .woundby {
+    top: -11px;
+    right: -6px;
+  }
+  .roomdialog .woundfoot button {
+    padding: 8px 12px;
+  }
+}
+.woundhubs {
+  align-items: center;
+}
+.woundfoot {
+  position: sticky;
+  bottom: 0;
+  justify-content: center;
+  margin-top: 10px;
+  padding: 8px 0;
+}
+
 /* 12-10 01:20 후보가 많을 때 작은 타일 · 시트 타일의 「앉아 있음」 */
 .targetgrid.compact {
   gap: 8px;

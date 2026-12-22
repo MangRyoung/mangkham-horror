@@ -772,6 +772,23 @@
      12-09 14:27 망령 「치우기 하기전엔 버린 더미로 가면 안되지」: 버린 더미로는 치우기 · 버린 더미에 끌어 놓기 · 다음 공개(줄이 바뀔 때)에서 간다. */
   /* 12-14 망령 「테스트 플레이 진행하면서 이상한 점 없는지」: 폭로로 곧장 위협 영역에 간 재앙은 공개한 줄에서 빠져 채팅에 「조우」 줄이 안 남았다 —
      뽑은 카드들([{ code, seat }] — 급증으로 더 뽑은 것까지)을 돌려주어 채팅은 그것으로 적는다. */
+  /* 12-23 00:40 망령 「시끄러운 소음을 폭로를 우측 채팅창으로만 처리하고 안 보여줘서」: 폭로로 바로 위협 영역 · 장소로 간 카드는 공개한 줄에서 사라져 무엇이 나왔는지 보이지 않았다 —
+     공개한 카드와 탁자가 한 일을 적어 두면 뽑은 사람과 조작한 사람의 화면에 폭로 창이 뜬다(room/table/04_flow.js offerReveals). 한 조작에서 뽑은 것(모두 뽑기 · 급증)은 한 창에.
+     고르는 폭로 · 결정은 그 카드의 고르기 창이 따로 뜨므로 뺀다. */
+  function noteReveal(table, seat, code, since) {
+    if (MKH.auto.revealChoices(code).length || (table.decides || []).some((entry) => entry.code === code)) {
+      return;
+    }
+    const did = table.log
+      .slice(0, (table.logN || 0) - since)
+      .map((line) => line.replace(/^R\d+ \S+ · /, '').replace(AUTO_MARK, ''))
+      .filter((line) => !line.includes('조우 카드 「' + nameOf(code) + '」') && !line.endsWith('「' + nameOf(code) + '」 폭로.'))
+      .reverse();
+    const now = table.revealShow;
+    const kept = now && now.rev === (table.rev || 0) ? now.cards : [];
+    table.revealShow = { cards: kept.concat({ code, seat: seat.id, did }), rev: table.rev || 0, stamp: showStamp() };
+  }
+
   function drawEncounter(table, seat, keepShown) {
     /* 12-22 「죗값」: 혼령계 장소의 조사자는 둘째 조우 덱에서 뽑는다(079999_yonder). */
     if (usesSecond(table, seat)) {
@@ -790,6 +807,7 @@
       return [];
     }
     const card = MKH.data.card(code) || { name: code };
+    const since = table.logN || 0;
     if (!keepShown) {
       clearShown(table);
     }
@@ -837,6 +855,9 @@
     }
     if (MKH.auto.revealChoices(code).length) {
       log(table, '알림 — 「' + card.name + '」: 하나를 골라야 해요. 공개한 카드를 눌러 골라 주세요.');
+    }
+    if (seat && !secret && (card.type_code === 'treachery' || revealsToo)) {
+      noteReveal(table, seat, code, since);
     }
     const drawn = [{ code, seat: seat ? seat.id : '' }];
     const failed = foe && foe.gone && spawnFails(table, foe, table.enc.shown[table.enc.shown.length - 1]);

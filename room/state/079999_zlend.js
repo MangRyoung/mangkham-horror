@@ -342,47 +342,6 @@
     }
   }
 
-  /* ── 「솟아날 구멍은 있다」: 내 피해 · 공포를 하나씩 같은 장소 조사자의 자산으로 ── */
-  function effectWoundsAway(table, seat, item, effect) {
-    const room = (asset, kind) => soakLimit(asset, kind) > (asset[kind] || 0);
-    const options = standingSeats(table)
-      .filter((owner) => owner.id === seat.id || (seat.at && owner.at === seat.at))
-      .flatMap((owner) =>
-        owner.play.flatMap((asset) =>
-          Object.keys(TAKE_WORDS)
-            .filter((kind) => seat[kind] > 0 && room(asset, kind))
-            .map((kind) => ({
-              text: '「' + nameOf(asset.code) + '」 (' + TAKE_WORDS[kind] + ' 1)',
-              tile: { card: asset.code, owner: owner.id },
-              effects: [{ op: 'woundTo', owner: owner.id, uid: asset.uid, kind, fallen: effect.fallen }].concat(
-                effect.left > 1 ? [Object.assign({}, effect, { left: effect.left - 1, begun: true })] : [],
-              ),
-            })),
-        ),
-      );
-    if (options.length) {
-      options.push({ text: '그만 옮기기', tile: { plain: '그만 옮기기' }, effects: [{ op: 'ignoreNote', why: '그만 옮기기' }] });
-    } else if (effect.begun) {
-      return;
-    }
-    askOne(table, seat, item, options, '옮길 피해 · 공포나 받을 자산이 없어요.');
-  }
-
-  function effectWoundTo(table, seat, item, effect) {
-    const owner = table.seats[effect.owner];
-    const asset = zoneItem(owner, 'play', effect.uid);
-    if (!asset || !(seat[effect.kind] > 0)) {
-      return;
-    }
-    seat[effect.kind] -= 1;
-    asset[effect.kind] = (asset[effect.kind] || 0) + 1;
-    log(table, seat.name + ': ' + TAKE_WORDS[effect.kind] + ' 1을 「' + nameOf(asset.code) + '」(으)로 옮겼어요.');
-    if (soakFull(asset)) {
-      leaveZone(table, owner, 'play', asset.uid, false);
-      runEffects(table, seat, item, effect.fallen);
-    }
-  }
-
   /* ── 머를 가빈: 놓인 카드가 나에게서 그만큼 떨어진 장소로 ── */
   function effectLaidFlee(table, seat, item, effect) {
     const from = placeOf(table, item.place);
@@ -418,46 +377,6 @@
       effects: (pay || []).concat({ op: 'topPeekDrop', pile: effect.pile, code }),
     };
     pushDecide(table, seat, item, { left: 1, options: pay ? [drop, keep] : [keep] });
-  }
-
-  /* ── 굳은 맹세: 내(내 자산의) 피해 · 공포 하나를 이 카드 주인(item.home)이나 그 자산으로 ── */
-  function effectWoundHome(table, seat, item) {
-    const owner = table.seats[item.home];
-    if (!owner || owner.id === seat.id || owner.at !== seat.at) {
-      log(table, '알림 — 「' + nameOf(item.code) + '」의 주인이 내 장소에 없어요.');
-      return;
-    }
-    const cardsOf = (one) =>
-      [{ uid: '', code: one.code, held: one }].concat(one.play.map((asset) => ({ uid: asset.uid, code: asset.code, held: asset })));
-    const options = cardsOf(seat).flatMap((from) =>
-      Object.keys(TAKE_WORDS)
-        .filter((kind) => from.held[kind] > 0)
-        .flatMap((kind) =>
-          cardsOf(owner)
-            .filter((to) => !to.uid || soakLimit(to.held, kind) > (to.held[kind] || 0))
-            .map((to) => ({
-              text: '「' + nameOf(to.code) + '」 (' + nameOf(from.code) + '의 ' + TAKE_WORDS[kind] + ' 1)',
-              tile: { card: to.code, owner: owner.id },
-              effects: [{ op: 'woundHomeAt', kind, from: from.uid, to: to.uid, owner: owner.id }],
-            })),
-        ),
-    );
-    askOne(table, seat, item, options, '옮길 피해 · 공포가 없어요.');
-  }
-
-  function effectWoundHomeAt(table, seat, item, effect) {
-    const owner = table.seats[effect.owner];
-    const from = effect.from ? zoneItem(seat, 'play', effect.from) : seat;
-    const to = effect.to ? zoneItem(owner, 'play', effect.to) : owner;
-    if (!from || !to || !(from[effect.kind] > 0)) {
-      return;
-    }
-    from[effect.kind] -= 1;
-    to[effect.kind] = (to[effect.kind] || 0) + 1;
-    log(table, seat.name + ': ' + TAKE_WORDS[effect.kind] + ' 1을 ' + owner.name + '의 「' + nameOf(to.code) + '」(으)로 옮겼어요.');
-    if (effect.to && soakFull(to)) {
-      leaveZone(table, owner, 'play', to.uid, false);
-    }
   }
 
   /* ── 휘몰아치는 역청: 이름이 같은 장소들의 카드만 서로 바꾼다 — 조사자 · 적은 그 자리(칸)에 남는다. ── */
@@ -523,8 +442,6 @@
       seat.guards = { stamp: ONCE_STAMPS.단계(table), less: effect.less, code: item.code };
       log(table, seat.name + ': 이 단계 동안 같은 장소의 다른 조사자가 받을 공격을 대신 받아요.');
     },
-    woundsAway: effectWoundsAway,
-    woundTo: effectWoundTo,
     laidFlee: effectLaidFlee,
     topPeek: effectTopPeek,
     topPeekDrop: (table, seat, item, effect) => dropFromPile(table, effect.pile === '조우 덱' ? table.enc.deck : pileOf(table, '탐사'), effect.code),
@@ -535,8 +452,6 @@
         log(table, '「' + nameOf(item.code) + '」의 글은 라운드가 끝날 때까지 없는 것으로 쳐요.');
       }
     },
-    woundHome: effectWoundHome,
-    woundHomeAt: effectWoundHomeAt,
     lentHome: (table, seat, item, effect) => {
       if (seat.discard.includes(effect.code) && !mixBarred(table, seat, [effect.code])) {
         seat.discard.splice(seat.discard.lastIndexOf(effect.code), 1);
