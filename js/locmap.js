@@ -87,6 +87,13 @@ MKH.locmap = (function () {
           lines.push({ from, to, mutual: true });
           return;
         }
+        if (MKH.auto && MKH.auto.ringLinked(places, from, to)) {
+          const back = MKH.auto.ringLinked(places, to, from);
+          if (!back || fromIndex < toIndex) {
+            lines.push({ from, to, mutual: back });
+          }
+          return;
+        }
         if (fromIndex === toIndex || !fromLinks || !toLinks || !fromLinks.connections.includes(toLinks.icon)) {
           return;
         }
@@ -118,6 +125,17 @@ MKH.locmap = (function () {
     );
   }
 
+  /* 12-22 10:50 망령 「차례대로 전부」(베네치아 카니발 — 시계 방향 한쪽 길): 화살촉은 닿는 장소 바로 앞의 빈틈(반 칸 앞)에.
+     전에는 선 끝에서 일정한 거리라 가로 길의 화살촉이 카드 밑에 가렸다. */
+  function arrowHead(line, start, end) {
+    const steps = Math.max(Math.abs(line.to.col - line.from.col), Math.abs(line.to.row - line.from.row), 1);
+    const along = 1 - 0.5 / steps;
+    const x = start.x + (end.x - start.x) * along;
+    const y = start.y + (end.y - start.y) * along;
+    const turn = (Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI;
+    return '<path class="roadhead" transform="translate(' + x + ',' + y + ') rotate(' + turn + ')" d="M-10,-13 L15,0 L-10,13 z"/>';
+  }
+
   function linesSvg(places, width, height) {
     const paths = connections(places).map((line) => {
       const start = center(line.from);
@@ -136,9 +154,8 @@ MKH.locmap = (function () {
         end.y +
         '" class="' +
         (line.mutual ? 'road' : 'road oneway') +
-        '"' +
-        (line.mutual ? '' : ' marker-end="url(#roadArrow)"') +
-        '/>' +
+        '"/>' +
+        (line.mutual ? '' : arrowHead(line, start, end)) +
         (barrier || '')
       );
     });
@@ -151,7 +168,7 @@ MKH.locmap = (function () {
       width +
       ' ' +
       height +
-      '"><defs><marker id="roadArrow" markerWidth="10" markerHeight="10" refX="34" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>' +
+      '">' +
       paths.join('') +
       '</svg>'
     );

@@ -45,7 +45,7 @@
   }
 
   function effectDiscoverPick(table, seat, item, effect) {
-    const places = herePlaces(table, seat, effect.reach).filter((place) => place.clues > 0);
+    const places = herePlaces(table, seat, effect.reach).filter((place) => place.clues > 0 && !clueBarred(table, place, true));
     const options = places.map((place) => ({
       text: '「' + nameOf(place.code) + '」의 단서 ' + (effect.one ? Math.min(effect.count, place.clues) : 1),
       tile: { place: place.uid },
@@ -56,7 +56,7 @@
 
   function effectDiscoverAt(table, seat, item, effect) {
     const place = placeOf(table, effect.uid);
-    if (place && place.clues > 0) {
+    if (place && place.clues > 0 && !clueBarred(table, place, true)) {
       place.clues -= 1;
       seat.clues += 1;
       log(table, seat.name + ': 「' + nameOf(place.code) + '」에서 단서 1개를 발견했어요.');
@@ -130,7 +130,7 @@
       seatList(table)
         .flatMap((other) => other.play)
         .find((asset) => asset.uid === effect.id);
-    if (holder) {
+    if (holder && !(table.seats[effect.id] && healBarred(table, holder, effect.kind))) {
       holder[effect.kind] = Math.max(0, (holder[effect.kind] || 0) - 1);
       log(table, seat.name + ': ' + (holder.name || '「' + nameOf(holder.code) + '」') + '의 ' + TAKE_WORDS[effect.kind] + ' 1을 치유했어요.');
     }
@@ -502,8 +502,8 @@
         nameOf(item.code) +
         '」 — 라운드 끝까지 ' +
         effect.skills.map((skill) => MKH.text.ICONS[skill]).join(' · ') +
-        ' +' +
-        by +
+        ' ' +
+        (by < 0 ? by : '+' + by) +
         '.',
     );
   }

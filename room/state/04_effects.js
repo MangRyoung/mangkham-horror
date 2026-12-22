@@ -223,9 +223,13 @@
   }
 
   function effectDiscardRandom(table, seat, item, effect) {
-    Array.from({ length: Math.min(effect.count, seat.hand.length) }).forEach(() =>
-      discardFromHand(table, seat, Math.floor(Math.random() * seat.hand.length)),
-    );
+    for (let left = effect.count; left > 0; left -= 1) {
+      const pool = seat.hand.map((code, index) => index).filter((index) => !effect.safe || !isWeakness(seat.hand[index]));
+      if (!pool.length) {
+        return;
+      }
+      discardFromHand(table, seat, pool[Math.floor(Math.random() * pool.length)]);
+    }
   }
 
   /* 판정에 모자란 만큼 받는다(선택지 「모자란 만큼 공포」) — 판정이 열려 있을 때만. */
@@ -675,7 +679,10 @@
 
   function effectDiscover(table, seat, item, effect) {
     const place = placeOf(table, seat.at);
-    const found = Math.min(effect.count, place && !clueBarred(table, place) ? place.clues : 0);
+    const found = Math.min(
+      effect.count,
+      place && !clueBarred(table, place, true) && !ruleBarred(table, seat, '단서 찾기', '단서를 발견하지 못해요') ? place.clues : 0,
+    );
     if (found) {
       place.clues -= found;
       seat.clues += found;
@@ -712,7 +719,7 @@
   function effectHeal(table, seat, item, effect) {
     const [seatId, kind] = String(table.target || '').split(':');
     const healed = table.seats[seatId];
-    if (healed && effect.kinds.includes(kind)) {
+    if (healed && effect.kinds.includes(kind) && !healBarred(table, healed, kind)) {
       healed[kind] = Math.max(0, healed[kind] - effect.count);
       log(table, seat.name + ': ' + healed.name + '의 ' + TAKE_WORDS[kind] + ' ' + effect.count + '을(를) 치유했어요.');
     }
@@ -1263,7 +1270,7 @@
     table.enemies
       .filter((enemy) => !enemy.engaged && hasTraitCode(enemy.code, effect.trait) && !uids.includes(enemy.at))
       .forEach((enemy) => {
-        const steps = stepsToward(table, placeOf(table, enemy.at), uids);
+        const steps = stepsToward(table, placeOf(table, enemy.at), uids, enemy);
         if (steps.length !== 1) {
           log(table, '알림 — 「' + nameOf(enemy.code) + '」: 갈 길이 ' + (steps.length ? '여럿이에요' : '없어요') + '. 손으로 옮겨 주세요.');
           return;
@@ -1969,7 +1976,11 @@
     discardRandom: effectDiscardRandom,
     takeShort: effectTakeShort,
     clues: (table, seat, item, effect) => (seat.clues = Math.max(0, seat.clues + effect.by)),
-    resources: (table, seat, item, effect) => (seat.resources = Math.max(0, seat.resources + effect.by * perInvestigators(table, effect))),
+    resources: (table, seat, item, effect) => {
+      if (effect.by < 0 || !ruleBarred(table, seat, '자원 얻기', '자원을 얻지 못해요')) {
+        seat.resources = Math.max(0, seat.resources + effect.by * perInvestigators(table, effect));
+      }
+    },
     actions: (table, seat, item, effect) => (seat.actions = Math.max(0, seat.actions + effect.by)),
     damage: (table, seat, item, effect) => (seat.damage = Math.max(0, seat.damage + effect.by)),
     horror: (table, seat, item, effect) => (seat.horror = Math.max(0, seat.horror + effect.by)),
@@ -2129,6 +2140,7 @@
     needReady: '카드가 소진돼 있어요',
     needHypothesis: '이번 라운드 준거를 먼저 골라야 해요(카드의 「준거 고르기」 단추) — 고른 준거가 다르면 그 반응은 못 써요',
     needResources: '자원이 모자라요',
+    needActions: '행동이 모자라요',
     needPlaceTrait: '그 특성의 장소에 있을 때만 써요',
     needTraitEnemy: '그 특성의 적이 판에 있을 때만 써요',
     needTest: '그 능력으로 판정 중일 때만 써요',
@@ -2155,6 +2167,7 @@
     needReady: (table, card) => !card.exhausted,
     needHypothesis: (table, card, effect) => (effect.name === HYPOTHESIS_ANY ? Boolean(card.hypothesis) : card.hypothesis === effect.name),
     needUpgrade: (table, card, effect, seat) => Boolean((customOf(seat, card.code).options[effect.index] || {}).open),
+    needActions: (table, card, effect, seat) => seat.actions >= effect.count,
     needResources: (table, card, effect, seat) => seat.resources >= effect.count * perInvestigators(table, effect),
     needTraitEnemy: (table, card, effect) => table.enemies.some((enemy) => hasTraitCode(enemy.code, effect.trait)),
     needPlaceTrait: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && hasTraitCode(placeOf(table, seat.at).code, effect.trait),
@@ -2236,6 +2249,18 @@
       log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 대상을 골라야 해요.');
       return;
     }
+    const parley = button.label.startsWith('교섭');
+    const foe = table.enemies.find((enemy) => enemy.uid === card.uid);
+    if (parley && (actBanned(table, seat, '교섭') || (foe && foeRule(table, foe, '교섭 안 됨')))) {
+      log(table, '알림 — 「' + nameOf(card.code) + '」: 지금은 교섭할 수 없어요(판에 나온 카드의 효과).');
+      return;
+    }
+    if (parley) {
+      payExtra(table, seat, '교섭');
+    }
+    if (button.effects.some((effect) => effect.op === 'actions') && (MKH.data.card(card.code) || {}).type_code === 'location') {
+      payExtra(table, seat, '발동');
+    }
     holder[list].push(key);
     const testBefore = table.test;
     answerAsk(seat, card, button);
@@ -2248,7 +2273,7 @@
       button.effects.filter((effect) => !NEEDS[effect.op]),
     );
     delete table.target;
-    if (table.test !== testBefore && button.label.startsWith('교섭')) {
+    if (table.test !== testBefore && parley) {
       markParley(table);
     }
     return true;

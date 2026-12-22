@@ -597,7 +597,9 @@ MKH.tableview = (function () {
   /* 12-17 01:35 은폐: 그 장소의 은폐 카드 수(뒷면이라 적인지 미끼인지는 안 보인다). 누르면 장소 창 — 「은폐 카드 드러내기」. */
   function minisHtml(table, place) {
     const minis = rules().minisAt(table, place.uid);
-    const seen = ['적', '미끼'].filter((kind) => minis.some((mini) => mini.seen === kind)).map((kind) => `${kind} ${minis.filter((mini) => mini.seen === kind).length}`);
+    const seen = ['적', '미끼']
+      .filter((kind) => minis.some((mini) => mini.seen === kind))
+      .map((kind) => `${kind} ${minis.filter((mini) => mini.seen === kind).length}`);
     return minis.length
       ? `<span class="tok mini" title="은폐 카드 — 장막값으로 전투 · 회피하거나 조사에 성공하면 드러내요(장소 창)">은폐 ${minis.length}${seen.length ? ` (본 것 ${seen.join(' · ')})` : ''}</span>`
       : '';
@@ -877,7 +879,7 @@ MKH.tableview = (function () {
     /* 12-21: 무엇을 하는지 적는다(「경보 +1」 · 「변이 +1 …」 — 구문 줄의 일 그대로). */
     const dos = rules()
       .tokenDoRules(table, '실패', table.drawn || [])
-      .map((rule) => rule.line.split(': ').slice(1).join(': ').replace(/^일 /, '') + (test.failTaken ? ' 함' : ' 하기'));
+      .map((rule) => tokenDoWords(rule.line) + (test.failTaken ? ' 함' : ' 하기'));
     const parts = (takes.length ? [takes.join(' · ') + (test.failTaken ? ' 받음' : ' 받기')] : []).concat(
       drops,
       dos,
@@ -895,6 +897,16 @@ MKH.tableview = (function () {
     }
     const label = escape(test.source ? cardOf(test.source).name : '기호 토큰') + ' — ' + parts.join(' · ');
     return `<button data-do="outcome" data-id="failEffects"${test.failTaken ? ' disabled' : ''}>${label}</button>` + finds;
+  }
+
+  /* 짧은 일은 그대로, 조건 · 고르기가 든 긴 줄은 「토큰에 적힌 일」로(글은 판정 띠의 토큰 줄에 있다). */
+  function tokenDoWords(line) {
+    const words = line
+      .split(': ')
+      .slice(1)
+      .join(': ')
+      .replace(/^일 /, '');
+    return /[:{|;]/.test(words) ? '토큰에 적힌 일' : words;
   }
 
   /* 찾아 뽑기의 대상 글(이름은 조우 덱 · 버린 더미에 있는 카드의 한국어 이름으로). */

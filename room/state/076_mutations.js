@@ -100,19 +100,25 @@
     return tokens.flatMap((token) => MKH.auto.tokenDos(table.ref, side, token, when));
   }
 
-  function runTokenDos(table, when, tokens) {
+  function runTokenDos(table, when, tokens, margin = 0) {
     const seat = table.test && table.seats[table.test.seat];
     if (!seat || !autoOn(table)) {
       return;
     }
     const live = tokens.filter((token) => !tokenMuted(table, token));
-    tokenDoRules(table, when, live).forEach((rule) => {
-      autoLog(
-        table,
-        seat.name + ': ' + (MKH.text.ICONS[rule.token] || rule.token) + ' 토큰 — ' + (when === '실패' ? '판정에 실패해 ' : '') + '참조 카드의 일.',
-      );
-      runEffects(table, seat, { code: table.ref }, rule.effects);
-    });
+    tokenDoRules(table, when, live).forEach((rule) => doTokenRule(table, seat, rule, TOKEN_WHEN_WORDS[when] || '', margin));
+  }
+
+  const TOKEN_WHEN_WORDS = { 실패: '판정에 실패해 ', 성공: '판정에 성공해 ' };
+
+  /* 기호 토큰의 일을 하는 「이 카드」 = 참조 카드. 자리는 판정하는 조사자의 장소 — 「이 장소 …」 · 「여기 …」가 내 장소로 읽힌다. */
+  function tokenItem(table, seat, margin = 0) {
+    return { code: table.ref, place: seat.at, margin };
+  }
+
+  function doTokenRule(table, seat, rule, words, margin) {
+    autoLog(table, seat.name + ': ' + (MKH.text.ICONS[rule.token] || rule.token) + ' 토큰 — ' + words + '참조 카드의 일.');
+    runEffects(table, seat, tokenItem(table, seat, margin), rule.effects);
   }
 
   /* 「버린 더미 맨 위 특성 <영어 특성> 뽑기」: 조우 버린 더미에서 맨 위의 그 특성 카드를 뽑는다 — 판정 중이면 판정을 끝낸 뒤에(drawAfterTest). */

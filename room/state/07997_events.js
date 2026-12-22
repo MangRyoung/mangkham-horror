@@ -347,6 +347,7 @@
     if (!before || !before.seats || !before.places) {
       return;
     }
+    followHosts(after);
     const done = new Set();
     let last = before;
     for (let round = 0; round < EVENT_ROUNDS; round += 1) {
@@ -362,6 +363,8 @@
       }
     }
     clearHappened();
+    followHosts(after);
+    sweepPiles(after);
     nextQueuedTest(after);
   }
 

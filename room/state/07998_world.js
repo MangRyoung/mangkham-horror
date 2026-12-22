@@ -15,6 +15,8 @@
     '파멸 없는': (table, enemy) => !enemy.doom,
     '파멸 있는': (table, enemy) => (enemy.doom || 0) > 0,
     '피해 있는': (table, enemy) => enemy.damage > 0,
+    '단서 있는': (table, enemy) => (enemy.clues || 0) > 0,
+    '전투 차이 이하': (table, enemy, item) => enemyValue(table, enemy, 'fight') <= wonBy(table, item),
     '이 카드 없는': (table, enemy, item) => !(enemy.attached || []).some((one) => nameOf(one.code) === nameOf(item.code)),
     사냥꾼: (table, enemy) => foeKeyword(table, enemy, KEYWORD_HUNTER),
     '그림자 속': (table, enemy) => Boolean(enemy.shadow),
@@ -100,6 +102,7 @@
     '파멸 많은': (table, seat, pool) => topEnemies(pool, (enemy) => enemy.doom || 0),
     '피해 많은': (table, seat, pool) => topEnemies(pool, (enemy) => enemy.damage),
     '전투 높은': (table, seat, pool) => topEnemies(pool, (enemy) => enemyValue(table, enemy, 'fight')),
+    '회피 높은': (table, seat, pool) => topEnemies(pool, (enemy) => enemyValue(table, enemy, 'evade')),
     '체력 많은': (table, seat, pool) => topEnemies(pool, (enemy) => foeLeft(table, enemy)),
     '체력 적은': (table, seat, pool) => topEnemies(pool, (enemy) => foeLeft(table, enemy), true),
   };
@@ -169,7 +172,11 @@
       return;
     }
     const steps =
-      word === '멀리' ? awaySteps(table, here) : word === '무작위' ? shuffle(neighbors(table, here)).slice(0, 1) : stepsToward(table, here, goals);
+      word === '멀리'
+        ? awaySteps(table, here)
+        : word === '무작위'
+          ? shuffle(neighbors(table, here)).slice(0, 1)
+          : stepsToward(table, here, goals, enemy);
     if (steps.length !== 1) {
       const why = steps.length ? '갈 수 있는 길이 여럿이에요' : '갈 곳을 찾지 못했어요';
       log(table, '알림 — 「' + nameOf(enemy.code) + '」 이동: ' + why + '. 손으로 옮겨 주세요.');
@@ -284,7 +291,7 @@
         return;
       }
       const here = hereOf(table, item);
-      const steps = here && enemy.at !== here.uid ? stepsToward(table, placeOf(table, enemy.at), [here.uid]) : [];
+      const steps = here && enemy.at !== here.uid ? stepsToward(table, placeOf(table, enemy.at), [here.uid], enemy) : [];
       if (steps.length === 1) {
         putFoe(table, enemy, steps[0].uid);
       } else if (steps.length) {
@@ -676,7 +683,7 @@
       cost(code) > 0 &&
       (!effect.type || (MKH.data.card(code) || {}).type_code === effect.type) &&
       (!effect.trait || traitsFit(code, effect.trait.split('|')));
-    const hand = Array.from(new Set(seat.hand.filter(fits))).map((code) => ({ code, uid: '', worth: cost(code) }));
+    const hand = Array.from(new Set(effect.noHand ? [] : seat.hand.filter(fits))).map((code) => ({ code, uid: '', worth: cost(code) }));
     const board = effect.board ? seat.play.filter((one) => fits(one.code) && !isPermanent(one.code)) : [];
     return hand.concat(board.map((one) => ({ code: one.code, uid: one.uid, worth: cost(one.code) })));
   }
@@ -863,6 +870,64 @@
     '같은 줄': (table, place, seat, item) => (baseOf(table, seat, item) || {}).row === place.row,
   });
 
+  Object.assign(PLACE_TESTS, {
+    /* 조사자도 적도 없는 곳 — 이 적 자신은 세지 않는다(순찰하는 적이 이미 거기 있으면 머문다). */
+    빈: (table, place, seat, item) => PLACE_TESTS['조사자 없는'](table, place) && !enemiesHere(table, place, item).length,
+    '덜 범람된': (table, place) => (place.flood || 0) < 2,
+    '범람 가능한': (table, place) => canFlood(place),
+  });
+
+  /* 이 카드 자신을 뺀, 그 장소의 적들. */
+  function enemiesHere(table, place, item) {
+    return table.enemies.filter((enemy) => enemy.at === place.uid && enemy.uid !== item.uid);
+  }
+
+  /* 그 장소의 자산: 장소에 놓인 것과 거기 선 조사자들의 플레이 영역. */
+  function assetsHere(table, place) {
+    const laid = (place.attach || []).map((one) => ({ code: one.code || one }));
+    const held = standingSeats(table)
+      .filter((one) => one.at === place.uid)
+      .flatMap((one) => one.play);
+    return laid.concat(held).filter((one) => (MKH.data.card(one.code) || {}).type_code === 'asset');
+  }
+
+  /* 「[적 특성 Cultist] 있는」의 대괄호 안: 무엇을(종류) 어떻게(특성 X · 카드 번호 · 정예 · 파멸 없음) 세는지. */
+  const BRACKET_KINDS = {
+    적: enemiesHere,
+    자산: assetsHere,
+    모두: (table, place, item) => enemiesHere(table, place, item).concat(assetsHere(table, place)),
+    붙음: (table, place) => (place.attach || []).map((one) => ({ code: one.code || one })),
+    카드: (table, place) => [place],
+    탑승물: (table, place) => (table.vehicles || []).filter((one) => one.at === place.uid),
+  };
+
+  function bracketFits(card, what) {
+    const [head, rest] = [what.split(' ')[0], what.slice(what.indexOf(' ') + 1)];
+    const FITS = {
+      '': () => true,
+      특성: () => hasTrait(card, rest),
+      정예: () => hasTrait(card, 'Elite'),
+      파멸: () => !card.doom,
+    };
+    return FITS[head] ? FITS[head]() : (head === '카드' ? rest : what).split('|').includes(card.code);
+  }
+
+  function bracketCount(table, place, item, word) {
+    const [, kind, what] = word.match(/^\[(\S+?)(?: ([^\]]+))?\]/);
+    return BRACKET_KINDS[kind](table, place, item).filter((card) => bracketFits(card, what || '')).length;
+  }
+
+  function placeWordFits(table, place, seat, item, word) {
+    if (!word.startsWith('[')) {
+      return PLACE_TESTS[word](table, place, seat, item);
+    }
+    if (/\] (적은|많은)$/.test(word)) {
+      return true;
+    }
+    const count = bracketCount(table, place, item, word);
+    return word.endsWith('있는') ? count > 0 : count === 0;
+  }
+
   /* 고르는 기준이 되는 장소: 이 카드의 장소, 없으면 내 장소. */
   function baseOf(table, seat, item) {
     return hereOf(table, item) || (seat && placeOf(table, seat.at));
@@ -883,7 +948,7 @@
       (!effect.trait || effect.trait.split('|').some((trait) => hasTrait(place, trait))) &&
       (!effect.notTrait || !effect.notTrait.split('|').some((trait) => hasTrait(place, trait))) &&
       (!effect.codes.length || effect.codes.includes(place.code)) &&
-      effect.words.every((word) => PLACE_TESTS[word](table, place, seat, item))
+      effect.words.every((word) => placeWordFits(table, place, seat, item, word))
     );
   }
 
@@ -907,7 +972,25 @@
     return here ? table.places.filter((place) => place.row === here.row + row && place.col === here.col + col) : [];
   }
 
+  /* 원으로 놓인 장소에서 내 장소의 맞은편 · 시계 반대 방향으로 돌아 처음 맞는 곳(공포의 사육제 「across from」 · 「counter-clockwise」). */
+  function ringPick(table, seat, pool, back) {
+    const round = MKH.auto.ring(table.places);
+    const at = round.findIndex((place) => seat && place.uid === seat.at);
+    if (at < 0) {
+      return [];
+    }
+    if (!back) {
+      return round.length % 2 ? [] : pool.filter((place) => place === round[(at + round.length / 2) % round.length]);
+    }
+    const walk = round.map((place, step) => round[(at - step + round.length) % round.length]);
+    return walk.filter((place) => pool.includes(place)).slice(0, 1);
+  }
+
   const PLACE_PICKS = {
+    맞은편: (table, seat, pool) => ringPick(table, seat, pool, false),
+    반시계: (table, seat, pool) => ringPick(table, seat, pool, true),
+    '조사자 많은': (table, seat, pool) => topPlaces(pool, (place) => standingSeats(table).filter((one) => one.at === place.uid).length),
+    '밑 카드 많은': (table, seat, pool) => topPlaces(pool, (place) => (place.under || []).length),
     '단서 많은': (table, seat, pool) => topPlaces(pool, (place) => place.clues || 0),
     '단서 적은': (table, seat, pool) => topPlaces(pool, (place) => place.clues || 0, true),
     '파멸 많은': (table, seat, pool) => topPlaces(pool, (place) => place.doom || 0),
@@ -925,9 +1008,21 @@
     골라: (table, seat, pool) => pool,
   };
 
+  /* 고르는 말 하나에 맞는 장소들 — 거르고, 「[…] 많은」으로 좁히고, 고르는 법(가까운 · 먼 …)으로 좁힌다. */
+  function placesByRule(table, seat, item, rule) {
+    const fits = table.places.filter((place) => placeFits(table, place, seat, item, rule));
+    const pool = rule.words
+      .filter((word) => /\] (많은|적은)$/.test(word))
+      .reduce((left, word) => (left.length ? topPlaces(left, (place) => bracketCount(table, place, item, word), word.endsWith('적은')) : left), fits);
+    return pool.length && PLACE_PICKS[rule.how] ? PLACE_PICKS[rule.how](table, seat, pool) : pool;
+  }
+
+  function placesByRules(table, seat, item, rules) {
+    return rules.reduce((found, rule) => (found.length ? found : placesByRule(table, seat, item, rule)), []);
+  }
+
   function effectOnPlaces(table, seat, item, effect) {
-    const fits = table.places.filter((place) => placeFits(table, place, seat, item, effect));
-    const pool = fits.length && PLACE_PICKS[effect.how] ? PLACE_PICKS[effect.how](table, seat, fits) : fits;
+    const pool = placesByRule(table, seat, item, effect);
     if (!pool.length) {
       runEffects(table, seat, item, effect.none);
       return;
@@ -1222,7 +1317,7 @@
   }
 
   function actBanned(table, seat, act) {
-    const ban = autoOn(table) && banOf(seat, act);
+    const ban = autoOn(table) && (banOf(seat, act) || ruleBan(table, seat, act));
     if (ban) {
       log(table, '알림 — ' + seat.name + ': 「' + nameOf(ban.code) + '」 때문에 ' + act + ' 행동을 할 수 없어요.');
     }
@@ -1230,7 +1325,9 @@
   }
 
   function warnBanned(table, seat, label) {
-    const ban = ((seat && seat.bans) || []).find((one) => label.includes(one.act));
+    const ban =
+      ((seat && seat.bans) || []).find((one) => label.includes(one.act)) ||
+      ['조사', '전투', '회피'].filter((act) => label.includes(act)).reduce((found, act) => found || ruleBan(table, seat, act), null);
     if (ban) {
       log(
         table,
@@ -1324,11 +1421,7 @@
       log(table, '조우 버린 더미를 조우 덱에 섞었어요.');
     },
     pileDraw: (table, seat, item, effect) => {
-      const pile = (table.piles || []).find((one) => one.name === effect.name);
-      const code = pile && (effect.bottom ? pile.codes.pop() : pile.codes.shift());
-      if (code) {
-        drawThisFor(table, seat, code);
-      } else {
+      if (!pileCard(table, seat, effect.name, effect.bottom)) {
         log(table, '알림 — 시나리오 더미 「' + effect.name.replace(/_/g, ' ') + '」이(가) 비었어요. 카드대로 해 주세요.');
       }
     },
@@ -1518,6 +1611,7 @@
       const pool = cond.who === '적' ? table.enemies : standingSeats(table);
       return Boolean(here) && pool.some((one) => one.at === here.uid);
     },
+    cardHereTrait: (table, seat, cond, item) => Boolean(hereOf(table, item)) && hasTrait(hereOf(table, item), cond.trait),
     cardHereClues: (table, seat, cond, item) => Boolean((hereOf(table, item) || {}).clues),
     cardHereFlood: (table, seat, cond, item) => floodFits(cond.level, (hereOf(table, item) || {}).flood || 0),
     foeWears: (table, seat, cond, item) => ((selfHost(table, item) || {}).attached || []).some((one) => cond.codes.includes(one.code)),

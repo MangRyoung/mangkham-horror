@@ -138,6 +138,8 @@
 
   /* 12-19 「만약 …」의 조건 · 「판정 … X = …」의 셈: 꼴 → 값. 못 읽으면 { kind: 'unknown' }(조건은 늘 아님 · 셈은 X 그대로). */
   const IF_CONDS = [
+    /* 12-22 「A 이고 B」(참조 카드의 「준비된 이방인을 공격하는 판정이면」) — 다른 꼴보다 먼저 나눠 읽는다. */
+    [/^(.+?) 이고 (.+)$/, (found) => ({ kind: 'both', conds: [found[1], found[2]].map((text) => readTable(IF_CONDS, text)), want: true })],
     [/^특성 적 (있음|없음) (.+)$/, (found) => ({ kind: 'traitEnemy', want: found[1] === '있음', trait: found[2] })],
     [/^교전 안 한 특성 적 (있음|없음) (.+)$/, (found) => ({ kind: 'freeTraitEnemy', want: found[1] === '있음', trait: found[2] })],
     [/^적 (있음|없음)$/, (found) => ({ kind: 'enemy', want: found[1] === '있음' })],
@@ -165,7 +167,7 @@
     { 전투: 'fight', 회피: 'evade', 체력: 'health', 피해: 'damage', 공포: 'horror', 장막: 'shroud' },
     { 의지: 'willpower', 지식: 'intellect', 힘: 'combat', 민첩: 'agility' },
   );
-  const ALWAYS_PARTS = [
+  const ALWAYS_PARTS = SEAT_RULE_PARTS.concat([
     [
       /^(\S+) ([+-]\d+)( 인원)?(?: 셈 (.+?)(?: (\d+)마다)?(?: 최대 (\d+))?)?$/,
       (found) => ({
@@ -190,7 +192,7 @@
     [/^받는 피해 (-\d+)$/, (found) => ({ stat: 'taken', by: Number(found[1]), per: false, count: '', every: 1, most: Infinity })],
     [/^키워드 (냉담|사냥꾼|보복|경계|거대|끈질김)( 잃음)?$/, (found) => ({ word: found[1], lose: Boolean(found[2]) })],
     [/^(피해 안 받음|공격 안 함|회피 안 됨|소진 안 됨|쓰러지지 않음|단서 못 찾음)$/, (found) => ({ rule: found[1] })],
-  ];
+  ]);
 
   function alwaysPart(text) {
     const [pattern, read] = ALWAYS_PARTS.find(([one]) => one.test(text)) || [];

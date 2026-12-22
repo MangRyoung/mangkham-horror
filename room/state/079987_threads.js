@@ -312,7 +312,7 @@
       return;
     }
     card[effect.kind] = Math.max(0, (card[effect.kind] || 0) + effect.by);
-    autoLog(table, '「' + nameOf(card.code) + '」 — ' + (effect.kind === 'clues' ? '단서 ' : '자원 ') + card[effect.kind] + '개.');
+    autoLog(table, '「' + nameOf(card.code) + '」 — ' + SELF_TOKEN_WORDS[effect.kind] + ' ' + card[effect.kind] + '개.');
   }
 
   function effectCodeToHand(table, seat, item, effect) {

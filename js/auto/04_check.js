@@ -47,6 +47,8 @@
     'noBoardEngaged',
     'boardLink',
     'noMythosDraw',
+    'plainToPursuit',
+    'movesWith',
     'enterBoard',
     'floodCap',
     'linkRule',
@@ -58,6 +60,9 @@
     'vehicleDry',
     'veiled',
     'sideLinks',
+    'ringLink',
+    'peekFlips',
+    'spawnTired',
     'placeTag',
     'underDraw',
     'guard',
@@ -192,6 +197,8 @@
     noBoardEngaged: '교전 중 탑승 막기',
     boardLink: '판 전체 연결',
     noMythosDraw: '신화 단계 조우 카드 없음',
+    movesWith: '그 적과 늘 같은 장소',
+    plainToPursuit: '출현 글 없는 적은 추격 영역',
     enterBoard: '뽑히면 판에 들어옴',
     floodCap: '범람 한도',
     linkRule: '글로 적힌 연결',
@@ -203,6 +210,9 @@
     vehicleDry: '탑승물 안 범람 없음',
     veiled: '장막',
     sideLinks: '좌우 연결',
+    ringLink: '시계 방향 연결',
+    peekFlips: '보면 뒤집힘',
+    spawnTired: '소진된 채 출현',
     placeTag: '장소 표시',
     underDraw: '장소 밑의 조우 카드 뽑기',
     guard: '다른 조사자 피해 대신 받기',
@@ -692,10 +702,21 @@
     return (db[bucket][code] || []).concat(custom);
   }
 
+  /* 12-22 점검: 같은 줄을 부를 때마다 표 전체와 다시 견줘 판정 하나에 0.1초 가까이 걸렸다 — 한 번 읽은 줄은 적어 두고, 쓰는 쪽이 고쳐도 되게 사본을 준다. */
+  const readLines = new Map();
+
+  function readOnce(line) {
+    if (!readLines.has(line)) {
+      readLines.set(line, parse(line));
+    }
+    return readLines.get(line);
+  }
+
   function effects(bucket, code, kind) {
     return linesOf(bucket, code)
-      .map(parse)
-      .filter((effect) => effect.kind === kind);
+      .map(readOnce)
+      .filter((effect) => effect.kind === kind)
+      .map((effect) => structuredClone(effect));
   }
 
   /* 자산이 들어올 때 얹는 토큰 수(사용 횟수). investigators = 조사자 수. */

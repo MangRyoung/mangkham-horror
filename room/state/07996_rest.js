@@ -1020,6 +1020,9 @@
 
   /* ── 정비 ── */
   function upkeepCards(table, seat) {
+    if (ruleBarred(table, seat, '정비 뽑기', '정비 단계에 카드를 뽑지 않아요')) {
+      return;
+    }
     const rules = seatCodes(seat).flatMap((code) => MKH.auto.upkeepRules(code));
     const renew = rules.find((rule) => rule.kind === '새 손');
     if (!renew) {
@@ -1165,7 +1168,7 @@
 
   Object.assign(COUNT_OF, {
     '섞은 카드': (table, seat) => seat.mixed || 0,
-    '손 초과': (table, seat) => Math.max(0, seat.hand.length - handLimit(seat)),
+    '손 초과': (table, seat) => Math.max(0, seat.hand.length - handLimit(seat, table)),
     '이 카드 토큰': (table, seat, item) => (zoneItem(seat, 'play', item.uid) || item).tokens || 0,
     '쓸 토큰': spendable,
     '쓸 토큰과 단서': (table, seat, item) => Math.min(spendable(table, seat, item), (placeOf(table, seat.at) || {}).clues || 0),

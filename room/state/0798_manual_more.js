@@ -304,7 +304,7 @@
     table.enemies
       .filter((enemy) => step.codes.includes(enemy.code) && enemy.at)
       .forEach((enemy) => {
-        const steps = goal && enemy.at !== goal.uid ? stepsToward(table, placeOf(table, enemy.at), [goal.uid]) : [];
+        const steps = goal && enemy.at !== goal.uid ? stepsToward(table, placeOf(table, enemy.at), [goal.uid], enemy) : [];
         if (steps.length !== 1) {
           log(
             table,

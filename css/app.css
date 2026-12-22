@@ -1405,7 +1405,7 @@ input.title {
 .road.oneway {
   stroke-dasharray: 10 8;
 }
-.roads marker path {
+.roads .roadhead {
   fill: #e9dfc6;
 }
 .roads .barrier rect {

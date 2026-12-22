@@ -10,6 +10,9 @@
   }
 
   function namedPlaces(table, name) {
+    if (/^\d{5}/.test(name)) {
+      return table.places.filter((place) => name.split('|').includes(place.code));
+    }
     const wanted = name.toLowerCase().replace(/^the /, '');
     return table.places.filter((place) => englishName(place.code) === wanted);
   }
@@ -122,7 +125,7 @@
     const kind = payGoal(table, '단서 낼 특성');
     const here = placeOf(table, seat.at);
     const fits = !kind || (Boolean(here) && kind.name.split('|').some((trait) => hasTrait(here, trait)) !== kind.not);
-    return (!place || seat.at === place.uid) && fits;
+    return (!place || seat.at === place.uid) && fits && !ruleBan(table, seat, '단서 쓰기');
   }
 
   /* 주요사건 · 주요목적을 다음 장으로. 주요사건이 넘어가면 그 위의 파멸을 치운다. */
@@ -827,7 +830,7 @@
   /* 12-15 망령 「'다른 토큰을 공개합니다' 기능이 제대로 자동화가 안 돼서 회합 어려움에서 추종자 뽑자마자 바로 성공 떠버리고」:
      판정 중에 뽑은 토큰의 글이 곧바로 「다른 혼돈 토큰을 하나 더 공개합니다」로 시작하면(보정 숫자 뒤 포함 — 회합 어려움의 추종자) 한 개를 더 뽑는다. 축복 · 저주도 같다.
      「~라면 다른 토큰을 …」처럼 조건이 붙은 글은 탁자가 판단하지 않고 알림만 남긴다(확실할 때만). 자동 처리를 껐으면 하지 않는다. */
-  const ANOTHER_TOKEN = /다른 (?:혼돈 )?토큰을 하나 더 공개|reveal another (?:chaos )?token/i;
+  const ANOTHER_TOKEN = /다른 (?:혼돈 )?토큰을 하나 더 공개|reveal (?:another|an additional) (?:chaos )?token/i;
   const ALWAYS_ANOTHER = ['bless', 'curse'];
 
   function anotherToken(table, token) {
@@ -843,9 +846,19 @@
     return effect.search(ANOTHER_TOKEN) === 0 ? 'always' : 'maybe';
   }
 
+  /* 12-22 「~라면 다른 토큰을 하나 더 공개」(구문 「토큰 더 …」): 조건이 맞으면 뽑고, 안 맞으면 뽑지 않는다. 줄이 없는 토큰은 전처럼 글을 보고(anotherToken). */
+  function anotherByRule(table, token) {
+    const rules = tokenIfRules(table, 'tokenMore', token);
+    const seat = table.seats[table.test.seat];
+    if (!rules.length || tokenMuted(table, token)) {
+      return '';
+    }
+    return rules.some((rule) => condMet(table, seat, rule.cond, tokenItem(table, seat))) ? 'always' : 'no';
+  }
+
   function revealAnother(table, token) {
-    const kind = table.test && autoOn(table) ? anotherToken(table, token) : '';
     const name = MKH.text.ICONS[token] || token;
+    const kind = table.test && autoOn(table) ? anotherByRule(table, token) || anotherToken(table, token) : '';
     if (kind === 'maybe') {
       log(table, '알림 — ' + name + ': 글의 조건이 맞으면 토큰을 하나 더 뽑아 주세요(「토큰 뽑기」).');
     } else if (kind === 'always' && table.bag.length) {

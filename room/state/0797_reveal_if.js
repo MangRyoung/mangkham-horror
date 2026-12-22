@@ -227,7 +227,7 @@
   /* 12-19 「계속」: 「Each investigator (at your location) …」 — 조사자마다 뒤의 일(뽑은 조사자부터). 판정이 든 일은 만들지 않는다(build_auto). */
   function effectEachSeat(table, seat, item, effect) {
     const at = seat && seat.at;
-    const seats = standingSeats(table).filter((one) => !effect.here || (at && one.at === at));
+    const seats = standingSeats(table).filter((one) => (!effect.here || (at && one.at === at)) && !(effect.others && one === seat));
     seats.sort((a, b) => (b === seat) - (a === seat)).forEach((one) => runEffects(table, one, item, effect.effects));
   }
 

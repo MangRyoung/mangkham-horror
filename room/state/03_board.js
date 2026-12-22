@@ -172,13 +172,15 @@
           ? '탑승물과 같은 장소에 있어야 해요'
           : table.enemies.some((enemy) => enemy.engaged === seat.id && MKH.auto.noBoardEngaged(enemy.code))
             ? '교전 중인 적 때문에 탑승물에 탈 수 없어요'
-            : rule.locked
-              ? '달리는 중이라 타고 내릴 수 없어요'
-              : rule.limit && vehicle.riders.length >= rule.limit
-                ? '자리가 다 찼어요(최대 ' + rule.limit + '명)'
-                : seat.vehicleRound === table.round
-                  ? '이번 라운드에 이미 타고 내렸어요'
-                  : '';
+            : ruleBan(table, seat, '탑승')
+              ? '「' + nameOf(ruleBan(table, seat, '탑승').code) + '」 때문에 탑승물에 탈 수 없어요'
+              : rule.locked
+                ? '달리는 중이라 타고 내릴 수 없어요'
+                : rule.limit && vehicle.riders.length >= rule.limit
+                  ? '자리가 다 찼어요(최대 ' + rule.limit + '명)'
+                  : seat.vehicleRound === table.round
+                    ? '이번 라운드에 이미 타고 내렸어요'
+                    : '';
     if (why) {
       log(table, '알림 — ' + seat.name + ': ' + why + '.');
       return;
@@ -318,7 +320,7 @@
   function groupPay(table, placeUid, need) {
     let paid = 0;
     standingSeats(table)
-      .filter((seat) => seat.at === placeUid)
+      .filter((seat) => seat.at === placeUid && !ruleBan(table, seat, '단서 쓰기'))
       .sort((left, right) => right.clues - left.clues)
       .forEach((seat) => {
         const give = Math.min(seat.clues, need - paid);
@@ -679,10 +681,11 @@
 
   /* 행동으로 자원 1개. */
   function gainResource(table, seat) {
-    if (actBanned(table, seat, '자원')) {
+    if (actBanned(table, seat, '자원') || ruleBarred(table, seat, '자원 얻기', '자원을 얻지 못해요')) {
       return;
     }
     spendAction(seat, true);
+    payExtra(table, seat, '자원');
     seat.resources += 1;
     log(table, seat.name + ': 자원 1개를 얻었어요(행동 1).');
   }
@@ -693,10 +696,13 @@
       log(table, '알림 — ' + seat.name + ': 덱 맨 위의 「' + nameOf(deckLock(seat)) + '」 때문에 카드를 뽑지 못해요.');
       return;
     }
-    if (asAction && actBanned(table, seat, '뽑기')) {
+    if ((asAction && actBanned(table, seat, '뽑기')) || ruleBarred(table, seat, '카드 뽑기', '카드를 뽑지 못해요')) {
       return;
     }
     spendAction(seat, asAction);
+    if (asAction) {
+      payExtra(table, seat, '뽑기');
+    }
     if (!seat.deck.length && seat.discard.length) {
       seat.deck = shuffle(seat.discard.splice(0));
       seat.horror += 1;
@@ -752,6 +758,9 @@
   }
 
   function playCard(table, seat, handIndex, pay = 0, target = '') {
+    if (playBarred(table, seat, seat.hand[handIndex])) {
+      return;
+    }
     const [code] = seat.hand.splice(handIndex, 1);
     const free = nextCutFree(seat, code);
     if (nextCutFor(seat, code) || free) {
@@ -765,6 +774,9 @@
     const card = MKH.data.card(code) || { name: code };
     seat.resources = Math.max(0, seat.resources - pay);
     spendAction(seat, !isFast(card) && !free);
+    if (!isFast(card) && !free) {
+      payExtra(table, seat, '내기');
+    }
     if (card.type_code === 'asset') {
       putInPlay(table, seat, withCustomBonus(seat, playItem(table, code)));
     } else if (card.type_code === 'enemy' || card.type_code === 'treachery') {

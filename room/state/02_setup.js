@@ -269,7 +269,7 @@
 
   /* 더미 빼기: 더미 맨 위 n장을 게임에서 뺀다. */
   function stepPileDrop(table, step) {
-    pileOf(table, step.name).splice(0, step.count);
+    pileOf(table, step.name).splice(0, table.order.length >= 3 ? step.many : step.count);
   }
 
   /* 더미 맨 위 카드를 뽑아 「따로 둔 카드」로 꺼낸다(거기서 판에 놓는다). 뽑은 카드의 자리를 돌려준다. */
@@ -293,6 +293,9 @@
 
   /* 탐사(잊힌 시대): 더미 위에서부터, 지금 장소와 이어진 장소이거나 장소가 아닌 카드가 나올 때까지 넘긴다. 넘긴 카드는 더미에 도로 섞는다. 행동 1. */
   function explorePile(table, seat, name) {
+    if (ruleBarred(table, seat, '탐사', '여기서 탐사할 수 없어요')) {
+      return -1;
+    }
     const pile = pileOf(table, name);
     const here = placeOf(table, seat.at);
     const wanted = ((here && MKH.data.locationLinks(here.code)) || []).flatMap((link) => link.connections);
@@ -477,7 +480,17 @@
   }
 
   function stepRemovePlaces(table, step) {
-    placesWith(table, step.codes).forEach((place) => removePlace(table, place));
+    placesWith(table, step.codes).forEach((place) => clearPlace(table, place));
+  }
+
+  /* 12-22 망령 「차례대로 전부」: 뒷면이 장소를 치울 때 — 공개했고 승점이 있고 단서가 없으면 승점 더미로, 아니면 따로 둔다. */
+  function clearPlace(table, place) {
+    if (!place.revealed || !(MKH.data.card(place.code) || {}).victory || place.clues) {
+      removePlace(table, place);
+      return;
+    }
+    table.victory.push(liftPlace(table, place).code);
+    log(table, '장소 「' + nameOf(place.code) + '」을(를) 승점 더미로 옮겼어요.');
   }
 
   /* 장소 공개: 아직 공개 전인 그 장소를 공개한다(단서를 놓는다). */
@@ -585,20 +598,23 @@
     if (step.where === '대표') {
       const enemy = drawnEnemy(table, code, lead);
       enemy.doom = (enemy.doom || 0) + step.doom;
+      if (step.tired) {
+        Object.assign(enemy, { exhausted: true, engaged: '' });
+      }
       table.enemies.push(enemy);
       log(table, (lead ? lead.name + '이(가) ' : '') + '「' + nameOf(code) + '」을(를) 뽑았어요.');
       return;
     }
-    const place = placesWith(table, [step.where])[0];
+    const place = placeOf(table, step.where) || placesWith(table, [step.where])[0];
     const here = place && seatList(table).find((seat) => seat.at === place.uid);
     const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => MKH.auto.hasKeyword(code, word));
     table.enemies.push({
       uid: nextUid(table),
       code,
       damage: 0,
-      exhausted: false,
+      exhausted: Boolean(step.tired),
       at: place ? place.uid : lead ? lead.at : '',
-      engaged: here && !skip ? here.id : '',
+      engaged: here && !skip && !step.tired ? here.id : '',
       doom: step.doom,
     });
     log(
@@ -688,7 +704,9 @@
     const pile = pileOf(table, step.name);
     placesWith(table, step.codes).forEach((place) => {
       const code = pile.shift();
-      if (code) {
+      if (code && step.veiled) {
+        place.attach = (place.attach || []).concat({ code: otherFace(code) || code, veiled: code });
+      } else if (code) {
         table.enemies.push({ uid: nextUid(table), code, damage: 0, exhausted: false, at: place.uid, engaged: '', clues: 0 });
       }
     });

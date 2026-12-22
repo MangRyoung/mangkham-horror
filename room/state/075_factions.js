@@ -271,7 +271,7 @@
     return mine
       .concat(place)
       .filter((cut) => cutFits(cut, code))
-      .reduce((sum, cut) => sum + cut.by, selfCut(table, seat, code));
+      .reduce((sum, cut) => sum + cut.by, selfCut(table, seat, code) - ruleCost(table, seat, code));
   }
 
   /* 의례복: 라운드의 첫 그 카드에만 깎는다 — 쓴 라운드를 적어 둔다(seat.firstCuts). playCard 가 낼 때마다 부른다. */

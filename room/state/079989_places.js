@@ -5,13 +5,36 @@
      뒷면 글의 규칙은 아직 덮인 장소일 때만, 「(공개된 뒤)」가 붙은 줄은 공개된 뒤에만. */
   const placeWord = (place) => (place.revealed ? nameOf(place.code) : (MKH.data.card(place.code) || {}).back_name || '덮인 장소');
 
-  function gatesOn(from, to) {
+  function gatesOn(table, seat, from, to) {
     const read = (place, side) =>
       MKH.auto
         .gates(place.code)
         .filter((gate) => gate.side === side && (side === '나' || Boolean(gate.open) === Boolean(place.revealed)))
-        .map((gate) => Object.assign({ place }, gate));
-    return read(from, '나').concat(read(to, '들어'));
+        .map((gate) => Object.assign({ place, item: placeItem(place) }, gate));
+    /* 장소에 붙은 카드 · 거기 있는 적의 「못 나감 · 나가는 값 · 들어가는 값」(거미줄 · 막힌 길 · 알비노 펭귄)은 장소가 덮여 있어도.
+       지금 장과 옮기는 조사자의 카드(다른 세계의 공포 · 한치 앞도 보이지 않는)도 읽는다. */
+    const lines = (cards, place, side) =>
+      cards.flatMap((item) =>
+        MKH.auto
+          .gates(item.code)
+          .filter((gate) => gate.side === side)
+          .map((gate) => Object.assign({ place, item }, gate)),
+      );
+    const carried = currentThreadCodes(table)
+      .map((code) => ({ code }))
+      .concat(seat.play, seat.threat);
+    return read(from, '나').concat(
+      lines(laidAt(table, from).concat(carried), from, '나'),
+      read(to, '들어'),
+      lines(laidAt(table, to).concat(carried), to, '들어'),
+    );
+  }
+
+  /* 그 장소에 붙은 카드와 거기 있는 적. */
+  function laidAt(table, place) {
+    return (place.attach || [])
+      .map((entry) => (entry.code ? Object.assign({}, entry, { place: place.uid }) : { code: entry, place: place.uid }))
+      .concat(table.enemies.filter((enemy) => enemy.at === place.uid));
   }
 
   const FORCED_LEADS = ['forcedCond', 'forcedIf'];
@@ -53,7 +76,7 @@
     }
     const kept = table.event;
     table.event = { what: '떠남', seat: seat.id, place: from.uid, from: from.uid, to: to.uid };
-    const gates = gatesOn(from, to).filter((gate) => forcedFits(table, seat, placeItem(gate.place), gate.effects));
+    const gates = gatesOn(table, seat, from, to).filter((gate) => forcedFits(table, seat, gate.item, gate.effects));
     const open = payGates(table, seat, to, gates, asAction) && !holdMove(table, seat, from, to, asAction);
     table.event = kept;
     if (!kept) {
@@ -69,7 +92,7 @@
       return false;
     }
     const costs = gates.map((gate) => [gate, pastLeads(gate.effects)]);
-    const short = costs.find(([gate, effects]) => gateUnmet(table, seat, placeItem(gate.place), effects, asAction));
+    const short = costs.find(([gate, effects]) => gateUnmet(table, seat, gate.item, effects, asAction));
     if (short) {
       tellShut(table, seat, short[0], to, (short[0].side === '나' ? '에서 나가는' : '에 들어가는') + ' 값(' + gateWords(short[0]) + ')이 모자라요.');
       return false;
@@ -82,7 +105,7 @@
       runEffects(
         table,
         seat,
-        { code: gate.place.code, place: seat.at },
+        gate.item,
         effects.filter((effect) => !NEEDS[effect.op]),
       );
     });
@@ -94,18 +117,20 @@
     const found = [
       [from, '떠나려 할 때'],
       [to, '들어가려 할 때'],
-    ].find(([place, when]) => MKH.auto.forced(place.code, when).some((effects) => forcedFits(table, seat, placeItem(place), effects)));
+    ]
+      .flatMap(([place, when]) => [placeItem(place)].concat(laidAt(table, place)).map((item) => [place, when, item]))
+      .find(([, when, item]) => MKH.auto.forced(item.code, when).some((effects) => forcedFits(table, seat, item, effects)));
     if (!found) {
       return false;
     }
-    const [place, when] = found;
+    const [place, when, item] = found;
     if (table.test) {
       log(table, '알림 — 판정이 열려 있어 「' + placeWord(place) + '」의 「' + when + '」를 하지 않고 옮겼어요. 카드대로 처리해 주세요.');
       return false;
     }
     spendAction(seat, asAction);
     seat.pendingMove = to.uid;
-    runForced(table, seat, { code: place.code, place: place.uid }, when);
+    runForced(table, seat, item, when);
     return true;
   }
 
@@ -300,6 +325,11 @@
     if (!fresh.length) {
       log(table, '알림 — 「' + nameOf(item.code) + '」: 그 장소에는 아직 안 본 은폐 카드가 없어요.');
     }
+  }
+
+  /* 밝혀 주는 거울(안정): 내 장소의 은폐 카드를 모두 드러내지 않고 본다. */
+  function effectMiniPeekHere(table, seat, item) {
+    effectMiniPeek(table, seat, Object.assign({}, item, { place: seat.at }), { count: minisAt(table, seat.at).length });
   }
 
   /* 두 장소의 자리만 바꾼다(조사자 · 적 · 토큰은 장소를 따라간다). 고를 짝이 여럿이면 묻는다. */

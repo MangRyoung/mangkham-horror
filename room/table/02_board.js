@@ -118,7 +118,7 @@
           ['attachedVictory', '승점 더미로'],
           ['attachedDiscard', owner ? owner.name + '의 버린 더미로' : '조우 버린 더미로'],
         ])
-        .concat(manualActOffer(code), faceOffer(code, 'attachedFlip')),
+        .concat(manualActOffer(code), item.veiled ? [['attachedFlip', '뒤집어 정체 보기']] : faceOffer(code, 'attachedFlip')),
     });
   }
 

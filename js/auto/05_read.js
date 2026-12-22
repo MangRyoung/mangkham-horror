@@ -188,8 +188,15 @@
   }
 
   function boardLink(code) {
-    const line = effects('cards', code, 'boardLink')[0];
-    return line ? line.how : '';
+    return effects('cards', code, 'boardLink')[0] || null;
+  }
+
+  function movesWith(code) {
+    return effects('cards', code, 'movesWith').flatMap((line) => line.codes);
+  }
+
+  function plainToPursuit(code) {
+    return effects('cards', code, 'plainToPursuit').length > 0;
   }
 
   function noMythosDraw(code) {
@@ -215,13 +222,16 @@
     위아래: (place, other) => place.col === other.col && Math.abs(place.row - other.row) === 1,
     왼쪽: (place, other) => place.row === other.row && other.col === place.col - 1,
     오른쪽: (place, other) => place.row === other.row && other.col === place.col + 1,
+    아래: (place, other) => place.col === other.col && other.row === place.row + 1,
+    '이웃 칸': (place, other) => Math.abs(place.row - other.row) + Math.abs(place.col - other.col) === 1,
+    카드: (place, other, rule) => rule.codes.includes(other.code),
     /* 고속 추격전의 길 n: 바로 뒤 · 앞 열의 장소와 이어지고 같은 열끼리는 안 이어진다(규칙서 「Road X」). */
     '앞뒤 열': (place, other) => Math.abs(place.col - other.col) === 1,
     '같은 이름': (place, other) => (MKH.data.card(place.code) || {}).name === (MKH.data.card(other.code) || {}).name,
     특성: (place, other, rule) =>
       String((MKH.data.card(other.code) || {}).traits_en || '')
         .split(/\.\s*/)
-        .includes(rule.trait),
+        .some((trait) => rule.trait.split('|').includes(trait)),
   };
 
   function oneWayLinked(place, other) {
@@ -231,6 +241,40 @@
 
   function textLinked(place, other) {
     return oneWayLinked(place, other) || oneWayLinked(other, place);
+  }
+
+  /* 원으로 놓인 장소들(구문 「연결: 시계 방향」이 있는 것)을 화면의 시계 방향 차례로. */
+  function ring(places) {
+    const round = places.filter((place) => effects('cards', place.code, 'ringLink').length);
+    const middle = (key) => round.reduce((sum, place) => sum + place[key], 0) / (round.length || 1);
+    const [row, col] = [middle('row'), middle('col')];
+    const angle = (place) => Math.atan2(place.row - row, place.col - col);
+    return round.sort((one, other) => angle(one) - angle(other));
+  }
+
+  /* from 에서 to 로 갈 수 있는가 — 시계 방향의 바로 다음, 「양쪽」이면 바로 앞도. */
+  function ringLinked(places, from, to) {
+    const [rule] = effects('cards', from.code, 'ringLink');
+    if (!rule || from === to) {
+      return false;
+    }
+    const round = ring(places);
+    const gap = (round.indexOf(to) - round.indexOf(from) + round.length) % round.length;
+    return round.includes(to) && (gap === 1 || (rule.both && gap === round.length - 1));
+  }
+
+  /* 원의 맞은편(장소가 짝수일 때 꼭 반대쪽). */
+  function ringAcross(places, from, to) {
+    const round = ring(places);
+    return round.includes(from) && round.includes(to) && Math.abs(round.indexOf(from) - round.indexOf(to)) * 2 === round.length;
+  }
+
+  function peekFlips(code) {
+    return effects('cards', code, 'peekFlips').length > 0;
+  }
+
+  function spawnTired(code) {
+    return effects('cards', code, 'spawnTired').length > 0;
   }
 
   function openingPlay(code) {
@@ -390,17 +434,11 @@
     return read ? parts : { fight: 0, evade: 0, health: 0, damage: 0, horror: 0, bad: true };
   }
 
-  /* 「늘 …」 줄(그릴 때마다 판의 모든 카드에 물으므로 읽은 것을 적어 둔다). */
-  const alwaysRead = new Map();
+  /* 「늘 …」 줄(그릴 때마다 판의 모든 카드에 묻는다). */
   function always(code) {
     return linesOf('cards', code)
       .filter((line) => line.startsWith('늘 '))
-      .map((line) => {
-        if (!alwaysRead.has(line)) {
-          alwaysRead.set(line, parse(line));
-        }
-        return alwaysRead.get(line);
-      })
+      .map(readOnce)
       .filter((line) => line.kind === 'always');
   }
 
@@ -698,6 +736,11 @@
     );
   }
 
+  /* 「토큰 값 …」(op tokenWhen) · 「토큰 더 …」(op tokenMore)의 줄들. */
+  function tokenIfs(referenceCode, op, side, token) {
+    return effects('scen', referenceCode, op).filter((effect) => effect.side === SIDE_WORDS[side] && effect.token === token);
+  }
+
   function tokenFails(referenceCode, side, token) {
     return effects('scen', referenceCode, 'tokenFail').filter((effect) => effect.side === SIDE_WORDS[side] && effect.token === token);
   }
@@ -896,11 +939,18 @@
     oceanToll,
     noBoardEngaged,
     noMythosDraw,
+    plainToPursuit,
+    movesWith,
     floodCap,
     linkRules,
     textLinked,
     openingPlay,
     sideLinks,
+    ring,
+    ringLinked,
+    ringAcross,
+    peekFlips,
+    spawnTired,
     placeTags,
     statBonus,
     enemyMods,
@@ -940,6 +990,7 @@
     failChoice,
     tokenFails,
     tokenDos,
+    tokenIfs,
     perMutation,
     decideTwice,
     strikeOne,

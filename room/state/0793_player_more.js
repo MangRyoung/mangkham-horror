@@ -277,6 +277,7 @@
       failed: result.drawn && !result.success,
       amount: testAmount(table),
       short: shortfall(table),
+      total: result.fail ? 0 : result.total,
       tokens: table.drawn.concat(table.sideTokens || []),
       kept,
     };

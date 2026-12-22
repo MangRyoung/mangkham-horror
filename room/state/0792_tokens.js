@@ -271,7 +271,7 @@
 
   /* 올려 둔 카드들의 「올린 동안: …」(수단 정당화 · 회의론 · 비가 오나 눈이 오나). 「같은 카드 n장」은 그만큼 올렸을 때만. */
   function commitRulesNow(table) {
-    const codes = (table.test.endCards || committedCards(table)).map(([, code]) => code);
+    const codes = liveCards(table, table.test.endCards || committedCards(table)).map(([, code]) => code);
     return codes.flatMap((code) =>
       MKH.auto.whileCommitted(code).filter((rule) => codes.filter((other) => nameOf(other) === nameOf(code)).length >= rule.copies),
     );

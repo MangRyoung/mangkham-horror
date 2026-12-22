@@ -978,7 +978,7 @@ def english_text(card):
 # 적의 출현 장소(이름이 적힌 것), 기술 카드의 「성공하면 …」, 한 줄짜리 사건(자원 · 카드 · 단서), 덱에서 뽑는 약점의 폭로(폭로 줄은 위에서 이미 만든다).
 KEYWORDS = {'Hunter': '사냥꾼', 'Aloof': '냉담', 'Surge': '급증', 'Massive': '거대', 'Relentless': '끈질김', 'Elusive': '달아남'}
 SPAWN_LINE = re.compile(r'^<b>Spawn</b> - ((?:St\. )?[A-Z][^.\[]*)\.$')
-SPAWN_SKIP = re.compile(r'^(Any|Engaged|Nearest|Location|The |Farthest|Your location|Connecting|Same)')
+SPAWN_SKIP = re.compile(r'^(.*whichever is nearest|Any|Engaged|Nearest|Location|The |Farthest|Your location|Connecting|Same)')
 COMMIT_SENTENCES = (
     (re.compile(r'^If this (?:skill )?test is successful, (?:the performing investigator draws|draw) (\d) cards?\.$'),
      lambda found: ['성공하면 카드 뽑기 ' + found.group(1)]),

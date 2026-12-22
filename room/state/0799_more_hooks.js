@@ -1031,6 +1031,10 @@
     const item = place && (place.attach || [])[index];
     const code = item && (item.code || item);
     const to = code && otherFace(code);
+    if (item && item.veiled) {
+      unveilAt(table, placeUid, index);
+      return;
+    }
     if (!to) {
       return;
     }
@@ -1227,31 +1231,17 @@
     return true;
   }
 
-  /* 「추격 중인 적 가운데 회피가 가장 높은 적」: 하나로 정해지면 그 적, 없거나 같은 수치가 여럿이면 알리고 null. */
+  /* 「추격 중인 적 가운데 회피가 가장 높은 적」: 그 수치가 가장 높은(낮은) 적들 — 여럿이면 부른 쪽이 고르게 한다. */
   function pursuitPick(table, stat, dir) {
     const field = PURSUIT_STATS[stat];
     const value = (enemy) => foePrinted(table, enemy, field);
     const list = table.pursuit || [];
     if (!list.length) {
       log(table, '알림 — 추격 영역에 적이 없어요.');
-      return null;
+      return [];
     }
     const best = (dir === '최저' ? Math.min : Math.max)(...list.map(value));
-    const top = list.filter((enemy) => value(enemy) === best);
-    if (top.length > 1) {
-      log(
-        table,
-        '알림 — 추격 영역에서 ' +
-          stat +
-          ' 수치가 ' +
-          best +
-          '(으)로 같은 적이 여럿이에요(' +
-          top.map((enemy) => nameOf(enemy.code)).join(' · ') +
-          '). 추격 영역 창에서 골라 주세요.',
-      );
-      return null;
-    }
-    return top[0];
+    return list.filter((enemy) => value(enemy) === best);
   }
 
   /* 세팅 일 「추격 영역으로 판의 적 모두( 교전 안 한)( 특성 장소 <영어>)」(요스의 심연 다음 깊이 · 버티는 어디 있지?) · 「추격 영역으로 <카드>」(판 · 판 밖 어디서든). */
@@ -1289,14 +1279,15 @@
       log(table, '알림 — 추격 영역의 적이 나올 장소가 판에 없어요. 손으로 해 주세요.');
       return;
     }
-    const enemy = pursuitPick(table, step.stat, step.dir);
-    if (enemy) {
-      fromPursuit(table, enemy.uid, place.uid, step.places.includes('대표') ? table.order[0] : '');
+    const top = pursuitPick(table, step.stat, step.dir);
+    if (top.length) {
+      const lead = table.seats[table.order[0]];
+      askPursuit(table, lead, { code: top[0].code }, top, place.uid, step.places.includes('대표') ? lead.id : '');
     }
   }
 
   /* 카드 일 「추격에서 출현 <회피|전투|체력> <최고|최저>( 교전)( 없으면 조우 카드 뽑기)」 — 내 장소에(교전이면 나와). 판 밖이면 알림.
-     곰 굴(10620) 「If you cannot, draw the top card of the encounter deck」: 추격 영역이 비었을 때만 뽑는다(같은 수치가 여럿이면 알림 — 고른 뒤 사람이). */
+     곰 굴(10620) 「If you cannot, draw the top card of the encounter deck」: 추격 영역이 비었을 때만 뽑는다(같은 수치가 여럿이면 고른다). */
   function effectPursuitSpawn(table, seat, item, effect) {
     if (effect.orDraw && !(table.pursuit || []).length) {
       log(table, '추격 영역에 적이 없어 ' + seat.name + '이(가) 조우 카드를 뽑아요.');
@@ -1308,9 +1299,9 @@
       log(table, '알림 — ' + seat.name + '이(가) 판에 없어 추격 영역의 적을 놓지 못했어요.');
       return;
     }
-    const enemy = pursuitPick(table, effect.stat, effect.dir);
-    if (enemy) {
-      fromPursuit(table, enemy.uid, place.uid, effect.engage ? seat.id : '');
+    const top = pursuitPick(table, effect.stat, effect.dir);
+    if (top.length) {
+      askPursuit(table, seat, item, top, place.uid, effect.engage ? seat.id : '');
     }
   }
 

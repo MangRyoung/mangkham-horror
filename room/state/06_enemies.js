@@ -80,8 +80,11 @@
     return seats.filter((item) => (item.clues || 0) === most);
   }
 
-  function pickedSpawn(table, code, seat, pick) {
-    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: '', engaged: '' };
+  function pickedSpawn(table, code, seat, pick, fresh) {
+    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: MKH.auto.spawnTired(code), at: '', engaged: '' };
+    if (SPAWN_WAYS[pick.pick]) {
+      return SPAWN_WAYS[pick.pick](table, enemy, seat, pick, fresh);
+    }
     const prey = pick.pick === '단서 가장 많은 조사자' ? preyByClues(table) : [];
     if (prey.length === 1) {
       Object.assign(enemy, { at: prey[0].at, engaged: prey[0].id });
@@ -100,6 +103,76 @@
     }
     const how = pick.pick === '손으로' ? '카드의 출현 글대로' : pick.pick + (found.length ? '' : ' — 맞는 곳이 없어 모든 장소에서');
     return askSpawn(table, enemy, found.length ? found : table.places, how);
+  }
+
+  function spawnsAt(table, enemy, seat, place) {
+    enemy.at = place.uid;
+    autoLog(
+      table,
+      '「' +
+        nameOf(enemy.code) +
+        '」 — 「' +
+        nameOf(place.code) +
+        '」에 ' +
+        (enemy.exhausted ? '소진된 채 ' : '') +
+        '출현했어요(카드의 출현 글대로).',
+    );
+    engageIfAlone(table, enemy, seat);
+    return enemy;
+  }
+
+  /* 12-22 「손으로」로 남은 출현: 적힌 말대로 — 맞는 곳이 하나면 거기, 여럿이면 그 가운데서 고르기, 하나도 없으면 다음 말로.
+     다 없으면 「없으면 …」(급증 · 섞고 급증 · 추격)은 갓 뽑은 적(fresh)만 — 그 밖에는 판의 모든 장소에서 사람이 고른다. */
+  const SPAWN_WAYS = {
+    곳: (table, enemy, seat, pick, fresh) => {
+      const found = placesByRules(table, seat, { code: enemy.code, uid: enemy.uid }, pick.rules);
+      if (found.length === 1) {
+        return spawnsAt(table, enemy, seat, found[0]);
+      }
+      if (!found.length && pick.none && fresh) {
+        return Object.assign(enemy, { gone: pick.none });
+      }
+      return askSpawn(
+        table,
+        enemy,
+        found.length ? found : table.places,
+        '카드의 출현 글대로' + (found.length ? '' : ' — 맞는 곳이 없어 모든 장소에서'),
+      );
+    },
+    교전: (table, enemy, seat, pick) => {
+      const all = standingSeats(table).filter((one) => one.at && (!pick.here || !seat || one.at === seat.at));
+      const near = pick.codes.length ? all.filter((one) => pick.codes.includes(one.code) || pick.codes.includes(one.origCode)) : all;
+      const prey = near.length === 1 ? near[0] : preyPick(enemy, near);
+      if (prey) {
+        Object.assign(enemy, { at: prey.at, engaged: prey.id });
+        autoLog(table, '「' + nameOf(enemy.code) + '」 — ' + prey.name + '과(와) 교전한 채 출현했어요(카드의 출현 글대로).');
+        return enemy;
+      }
+      const uids = near.map((one) => one.at);
+      const found = table.places.filter((place) => uids.includes(place.uid));
+      return askSpawn(table, enemy, found.length ? found : table.places, '먹잇감과 교전');
+    },
+  };
+
+  /* 갓 뽑은 적이 나올 곳이 없을 때(구문 「/ 없으면 …」): 공개한 카드 줄에 두었다가 버리거나, 조우 덱에 도로 섞거나, 추격 영역으로. 급증이면 참. */
+  function spawnFails(table, enemy, shown) {
+    const name = '「' + nameOf(enemy.code) + '」 — 나올 곳이 없어요: ';
+    if (enemy.gone === '추격') {
+      table.pursuit = (table.pursuit || []).concat([{ uid: enemy.uid, code: enemy.code, damage: 0, exhausted: false, at: '', engaged: '' }]);
+      table.pursuitOn = true;
+      autoLog(table, name + '추격 영역에 놓았어요.');
+      return false;
+    }
+    if (enemy.gone === '섞고 급증') {
+      /* 조우 덱에 이 카드뿐이면 섞고 뽑기가 끝없이 되풀이되니 거기서 멈춘다. */
+      const others = table.enc.deck.concat(table.enc.discard).some((code) => code !== enemy.code);
+      table.enc.deck = shuffle(table.enc.deck.concat(enemy.code));
+      autoLog(table, name + '조우 덱에 도로 섞었어요.' + (others ? '' : ' 다른 조우 카드가 없어 더 뽑지 않아요.'));
+      return others;
+    }
+    shown.held = true;
+    autoLog(table, name + '버려요.');
+    return true;
   }
 
   /* 출현 장소를 사람이 고르게 둔다: 적은 판 밖(at 비움)에서 기다리고 판 위 띠에 「출현 장소 고르기」(view.js spawnAskHtml). */
@@ -185,6 +258,8 @@
   const BOARD_LINKS = {
     '같은 줄': (place, other) => place.row === other.row,
     '이웃 칸': (place, other) => Math.abs(place.row - other.row) + Math.abs(place.col - other.col) === 1,
+    위아래: (place, other) => place.col === other.col && Math.abs(place.row - other.row) === 1,
+    특성: (place, other, link) => [place, other].every((one) => hasTraitCode(one.code, link.trait)),
   };
 
   function currentThreadCodes(table) {
@@ -196,8 +271,8 @@
 
   function boardLinked(table, place, other) {
     return currentThreadCodes(table).some((code) => {
-      const how = MKH.auto.boardLink(code);
-      return Boolean(how) && BOARD_LINKS[how](place, other);
+      const link = MKH.auto.boardLink(code);
+      return Boolean(link) && BOARD_LINKS[link.how](place, other, link);
     });
   }
 
@@ -208,7 +283,7 @@
       if (other === place) {
         return false;
       }
-      if (MKH.auto.textLinked(place, other) || boardLinked(table, place, other)) {
+      if (MKH.auto.textLinked(place, other) || MKH.auto.ringLinked(table.places, place, other) || boardLinked(table, place, other)) {
         return true;
       }
       const links = MKH.data.locationLinks(other.code);
@@ -232,10 +307,10 @@
   }
 
   /* 조사자가 있는 가장 가까운 장소로 가는 첫 걸음들(너비 우선 — 같은 거리의 길이 여럿이면 여럿). 갈 길이 없으면 빈 배열. */
-  function stepsToward(table, from, goals) {
+  function stepsToward(table, from, goals, enemy = null) {
     const seen = new Set([from.uid]);
     /* 12-20 방벽이 있는 길은 건너지 않는다(깊은 곳으로 · 기나긴 밤 — 사냥꾼 · 순찰). */
-    const open = (place) => neighbors(table, place).filter((next) => !barrierBetween(table, place.uid, next.uid));
+    const open = (place) => foeNeighbors(table, place, enemy).filter((next) => !barrierBetween(table, place.uid, next.uid));
     let frontier = open(from).map((place) => [place, place]);
     while (frontier.length) {
       frontier.forEach(([place]) => seen.add(place.uid));
@@ -259,7 +334,7 @@
     if (!here || goals.includes(enemy.at)) {
       return;
     }
-    const steps = stepsToward(table, here, goals);
+    const steps = stepsToward(table, here, goals, enemy);
     if (steps.length !== 1) {
       const why = steps.length ? '갈 수 있는 길이 여럿이에요' : '조사자에게 가는 길을 찾지 못했어요';
       log(table, '알림 — 사냥꾼 「' + nameOf(enemy.code) + '」: ' + why + '. 손으로 옮겨 주세요.');
@@ -278,14 +353,14 @@
       .filter(Boolean);
     table.enemies
       .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && foeKeyword(table, enemy, KEYWORD_HUNTER))
-      .filter((enemy) => !attachedRule(enemy, '이동 안 함') && !marksOf(enemy, '이동 안 함'))
+      .filter((enemy) => !attachedRule(enemy, '이동 안 함') && !marksOf(enemy, '이동 안 함') && !foeRule(table, enemy, '이동 안 함'))
       .forEach((enemy) => {
         hunterMoves(table, enemy, goals);
         engageIfAlone(table, enemy, null);
       });
     table.enemies
       .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && MKH.auto.patrol(enemy.code))
-      .filter((enemy) => !foeKeyword(table, enemy, KEYWORD_HUNTER) && !marksOf(enemy, '이동 안 함'))
+      .filter((enemy) => !foeKeyword(table, enemy, KEYWORD_HUNTER) && !marksOf(enemy, '이동 안 함') && !foeRule(table, enemy, '이동 안 함'))
       .forEach((enemy) => patrolMoves(table, enemy));
     warringMoves(table);
   }
@@ -297,25 +372,30 @@
     '빈 장소': (table) => SPAWN_PICKS['빈 장소'](table),
   };
 
-  function patrolGoals(table, rule) {
+  function patrolGoals(table, enemy, rule) {
     if (rule.named) {
       return placesNamed(table, rule.goal);
+    }
+    if (rule.rules) {
+      return placesByRules(table, null, { code: enemy.code, uid: enemy.uid, place: enemy.at }, rule.rules);
     }
     return PATROL_GOALS[rule.goal] ? PATROL_GOALS[rule.goal](table) : null;
   }
 
   function patrolMoves(table, enemy) {
-    const goals = patrolGoals(table, MKH.auto.patrol(enemy.code));
+    const rule = MKH.auto.patrol(enemy.code);
+    const goals = patrolGoals(table, enemy, rule);
     const here = placeOf(table, enemy.at);
     if (!goals || !here) {
-      log(table, '알림 — 순찰 「' + nameOf(enemy.code) + '」: 카드에 적힌 곳 쪽으로 손으로 옮겨 주세요.');
+      const way = rule.goal.startsWith('시계') ? rule.goal + '으로 한 칸' : '카드에 적힌 곳 쪽으로';
+      log(table, '알림 — 순찰 「' + nameOf(enemy.code) + '」: ' + way + ' 손으로 옮겨 주세요.');
       return;
     }
     const uids = goals.map((place) => place.uid);
     if (!uids.length || uids.includes(here.uid)) {
       return;
     }
-    const steps = stepsToward(table, here, uids);
+    const steps = stepsToward(table, here, uids, enemy);
     if (steps.length !== 1) {
       log(table, '알림 — 순찰 「' + nameOf(enemy.code) + '」: 갈 길이 ' + (steps.length ? '여럿이에요' : '없어요') + '. 손으로 옮겨 주세요.');
       return;
@@ -1036,6 +1116,9 @@
     const from = seat.at;
     delete seat.pendingMove;
     spendAction(seat, asAction && Boolean(seat.at));
+    if (asAction && from) {
+      payExtra(table, seat, '이동');
+    }
     seat.at = placeUid;
     if (seat.air && (place.flood || 0) < FLOOD_MAX) {
       seat.air.breathed = true;
@@ -1047,7 +1130,7 @@
     log(table, seat.name + ': 「' + nameOf(place.code) + '」(으)로 이동했어요.');
     if (from && from !== placeUid) {
       leaveEffects(table, seat, from);
-      enterEffects(table, seat, place);
+      enterEffects(table, seat, place, from);
     }
     engageAt(table, placeUid);
   }
@@ -1072,7 +1155,7 @@
   const ENTER_PREFIX = '들어오면: ';
 
   /* 장소의 「들어오면: …」 줄(다락방의 공포 1 같은 강제 효과)을 들어온 조사자에게 건다. */
-  function enterEffects(table, seat, place) {
+  function enterEffects(table, seat, place, from = '') {
     checkObjective(table, { entered: place.code });
     const effects = MKH.auto.onEnter(place.code);
     if (!effects.length || !autoOn(table)) {
@@ -1082,7 +1165,13 @@
       log(table, '알림 — 「' + nameOf(place.code) + '」에 들어온 강제 효과를 손으로 해 주세요(장소를 눌러 글을 봐요).');
       return;
     }
+    const kept = table.event;
+    table.event = { what: '들어옴', seat: seat.id, place: place.uid, from, to: place.uid };
     runEffects(table, seat, { code: place.code, place: place.uid }, effects);
+    table.event = kept;
+    if (!kept) {
+      delete table.event;
+    }
     const words = MKH.auto
       .linesOf('cards', place.code)
       .filter((line) => line.startsWith(ENTER_PREFIX))

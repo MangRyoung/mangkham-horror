@@ -46,12 +46,20 @@
       return (
         aimed &&
         (!line.ready || !enemy.exhausted) &&
+        (!line.clued || enemy.clues > 0) &&
+        (!line.spot || foeSpotFits(table, enemy, line.spot)) &&
         alwaysReaches(table, source, line, enemy.at) &&
         (!line.trait || traitsFit(enemy.code, line.trait.split('|'))) &&
         (!line.codes.length || line.codes.includes(enemy.code)) &&
         alwaysHolds(table, entry, mine ? seat : null)
       );
     });
+  }
+
+  /* 「감염된 곳」의 적 · 「장소 특성 X」에 있는 적에만. */
+  function foeSpotFits(table, enemy, spot) {
+    const place = placeOf(table, enemy.at);
+    return Boolean(place) && (spot === '감염된 곳' ? Boolean(place.infested) : hasTrait(place, spot.replace(/_/g, ' ')));
   }
 
   /* 셈 하나(그 적이 누구와도 교전하지 않았으면 「아니면 n」). */
@@ -114,16 +122,19 @@
   }
 
   /* 그 장소에 늘 붙는 것: 「여기 장막」 = 그 카드가 있는 장소, 「장소 특성 X」 = 판의 그 장소들. */
-  function alwaysForPlace(table, place) {
+  function alwaysForPlace(table, place, seat = null) {
     const reaches = ({ source, line }) =>
       line.who === '장소'
         ? (!line.trait || hasTrait(place, line.trait)) && (!line.codes.length || line.codes.includes(place.code))
         : line.who === '여기 장막' && source.at === place.uid;
-    return alwaysNow(table).filter((entry) => reaches(entry) && alwaysHolds(table, entry));
+    return alwaysNow(table).filter((entry) => reaches(entry) && alwaysHolds(table, entry, seat));
   }
 
-  function alwaysShroud(table, place) {
-    return alwaysSum(table, alwaysForPlace(table, place), 'shroud');
+  /* seat = 조사하는 조사자(「이 장소를 조사하는 동안 손 카드마다 +1」) — 안 주면 거기 선 차례인 조사자, 없으면 거기 선 첫 조사자. */
+  function alwaysShroud(table, place, seat = null) {
+    const active = table.seats[table.active];
+    const who = seat || (active && active.at === place.uid ? active : standingSeats(table).find((one) => one.at === place.uid)) || null;
+    return alwaysSum(table, alwaysForPlace(table, place, who), 'shroud', who);
   }
 
   /* 그 장소에서 단서를 발견할 수 없다(파드마 암리타 · 에드윈 베넷). */
@@ -160,8 +171,10 @@
     return (place.doom || 0) + sumBy(foes, doomOn) + sumBy((place.attach || []).concat(cards), (one) => one.doom || 0);
   }
 
-  function clueBarred(table, place) {
-    return autoOn(table) && alwaysForPlace(table, place).some(({ line }) => line.parts.some((part) => part.rule === '단서 못 찾음'));
+  /* byCard = 조사가 아니라 카드 효과로 발견할 때(「조사로만 단서를 발견할 수 있다」도 막는다). */
+  function clueBarred(table, place, byCard = false) {
+    const shuts = byCard ? ['단서 못 찾음', '조사로만 단서'] : ['단서 못 찾음'];
+    return autoOn(table) && alwaysForPlace(table, place).some(({ line }) => line.parts.some((part) => shuts.includes(part.rule)));
   }
 
   /* 장소의 인쇄된 장막값 — X 면 그 셈(「늘 여기 장막: 장막 = 셈 이 장소 층」). */
@@ -178,7 +191,10 @@
   /* 「늘 나 …」 = 그 카드를 앞에 둔 조사자만(12-22 이야기 묶음 — 해럴드 월스테드 · 숨은 실력자). */
   function reachesSeat(table, { source, line }, seat) {
     if (line.who === '나') {
-      return Boolean(source.holder) && source.holder.id === seat.id;
+      return source.holder ? source.holder.id === seat.id : Boolean(source.enemy) && !source.host && source.enemy.engaged === seat.id;
+    }
+    if (line.who === '모든 조사자') {
+      return !line.trait || traitsFit(seat.code, line.trait.split('|'));
     }
     return line.who === '여기 조사자' && seat.at && alwaysReaches(table, source, Object.assign({}, line, { reach: line.reach || '여기' }), seat.at);
   }
@@ -271,7 +287,11 @@
     '밑 카드 없는 장소': (table) => table.places.filter((place) => !(place.under || []).length).length,
     '버린 덱 카드 비용': (table, seat) => sumBy(seat.milled || [], (code) => Math.max(0, Number((MKH.data.card(code) || {}).cost) || 0)),
     '승점 이야기': (table) => table.victory.filter((code) => (MKH.data.card(code) || {}).type_code === 'story').length,
-    '복수 점수': (table) => sumBy(table.victory, (code) => (MKH.data.card(code) || {}).vengeance),
+    '복수 점수': (table) =>
+      sumBy(
+        table.victory.concat(table.places.filter((place) => placeRule(table, place, '복수로 침')).map((place) => place.code)),
+        (code) => (MKH.data.card(code) || {}).vengeance,
+      ),
     '내 장소 이야기 자산': (table, seat) => storyAssetsAt(table, seat.at).length,
   });
 
@@ -335,7 +355,7 @@
     [/^공개한 특성 장소 (\S+)$/, (table, seat, found) => table.places.filter((place) => place.revealed && hasTrait(place, found[1])).length],
     [/^승점 카드 (\S+)$/, (table, seat, found) => table.victory.filter((code) => found[1].split('|').includes(code)).length],
     [/^판의 특성 재앙 (\S+)$/, (table, seat, found) => treacheriesOut(table).filter((code) => traitsFit(code, [found[1]])).length],
-    [/^내 특성 자산 (\S+)$/, (table, seat, found) => seat.play.filter((one) => traitsFit(one.code, [found[1]])).length],
+    [/^내 특성 자산 (\S+)$/, (table, seat, found) => seat.play.filter((one) => traitsFit(one.code, found[1].split('|'))).length],
     [
       /^공개한 이름 장소 (\S+)$/,
       (table, seat, found) => table.places.filter((place) => place.revealed && found[1].split('|').includes(place.code)).length,

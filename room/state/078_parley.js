@@ -161,7 +161,7 @@
   }
 
   /* 이 카드 위의 단서 · 자원 · 파멸(토큰 은행에서 놓기 · 덜기 · 「모두 제거」 · 「차이만큼」 — 성공한 차이, laterEffects 가 item.margin 에). 장소면 장소의 단서 · 파멸. */
-  const SELF_TOKEN_WORDS = { clues: '단서', res: '자원', doom: '파멸' };
+  const SELF_TOKEN_WORDS = { clues: '단서', res: '자원', doom: '파멸', tokens: '토큰' };
 
   function effectSelfToken(table, seat, item, effect) {
     const spot = tokenSpot(table, item);

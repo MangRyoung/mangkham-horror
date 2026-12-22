@@ -98,13 +98,16 @@
   function openActTest(table, seat, code, act, targetUid, item = null) {
     const actions = seat.actions;
     startTest(table, seat, act.kind, targetUid);
+    if (act.skill && !table.test.skillSet) {
+      table.test.skill = act.skill;
+    }
+    ruleSkill(table);
     /* 12-16 23:51: [fast] 판정 능력(교살용 와이어 · 루거)은 행동을 쓰지 않는다. */
     if (act.fast) {
       seat.actions = actions;
     }
     const test = table.test;
     Object.assign(test, {
-      skill: act.skill || test.skill,
       mod: test.mod + act.mod + (act.addSkill ? seatStat(seat, act.addSkill) : 0) + (act.perToken && item ? item.tokens || 0 : 0),
       tokenExtra: act.tokenExtra && item ? { uid: item.uid, max: act.tokenExtra } : null,
       amount: 1 + act.extra,
@@ -133,6 +136,9 @@
      카드를 내는 것이 곧 그 행동이라 판정은 행동을 더 쓰지 않는다(「신속」 사건이면 행동이 들지 않는다 — playCard 가 정한 대로). */
   function playAct(table, seat, handIndex, pay, targetUid, actIndex = 0) {
     const code = seat.hand[handIndex];
+    if (playBarred(table, seat, code)) {
+      return;
+    }
     const act = MKH.auto.acts(code)[actIndex];
     playCard(table, seat, handIndex, pay);
     /* 12-16 23:34 「야근」: 판정을 열 때 하는 일(「자원 +2」)은 판정 앞에. */
@@ -524,7 +530,7 @@
   /* 정비 단계: 행동 채우기 → 소진한 카드 준비 → 카드 1장 · 자원 1개. */
   function upkeep(table) {
     standingSeats(table).forEach((seat) => {
-      seat.actions = Math.max(0, turnActions(seat) - (seat.actionDebt || 0));
+      seat.actions = Math.max(0, turnActions(seat) + ruleSum(table, seat, '행동') - (seat.actionDebt || 0));
       delete seat.actionDebt;
       seat.once = false;
       seat.done = false;
@@ -533,7 +539,7 @@
       delete seat.stayDown;
       seat.pressed = [];
       upkeepCards(table, seat);
-      seat.resources += seat.noUpkeepResource ? 0 : upkeepResources(seat);
+      seat.resources += seat.noUpkeepResource || ruleBarred(table, seat, '정비 자원', '정비 단계의 자원을 얻지 못해요') ? 0 : upkeepResources(seat);
     });
     readyEnemies(table);
     table.pressed = [];
@@ -541,17 +547,18 @@
     readyAttached(table);
     log(table, '정비: 모두 준비하고 카드 1장 · 자원 1개를 얻었어요.');
     seatList(table)
-      .filter((seat) => seat.hand.length > handLimit(seat))
-      .forEach((seat) => log(table, seat.name + ': 손이 ' + seat.hand.length + '장이에요. ' + handLimit(seat) + '장까지 버려 주세요.'));
+      .filter((seat) => seat.hand.length > handLimit(seat, table))
+      .forEach((seat) => log(table, seat.name + ': 손이 ' + seat.hand.length + '장이에요. ' + handLimit(seat, table) + '장까지 버려 주세요.'));
   }
 
   /* 손 크기 한도: 기본 8 + 플레이 · 위협 영역 카드의 구문 「손 크기: +2」(12-14 전체 검토 — 구문은 있는데 세지 않아 한도가 늘 8 이었다). */
-  function handLimit(seat) {
+  function handLimit(seat, table = null) {
     const byUnder = MKH.auto.handByUnder(seat.code);
     const base = byUnder ? Math.min(byUnder, underOf(seat).length) : HAND_LIMIT;
     return (
       [{ code: seat.code }].concat(seat.play, seat.threat).reduce((sum, item) => sum + MKH.auto.handSize(item.code), base) +
-      heldSum(seat, (rule) => rule.hand, 'hand')
+      heldSum(seat, (rule) => rule.hand, 'hand') +
+      (table ? ruleSum(table, seat, '손 크기') : 0)
     );
   }
 
@@ -742,8 +749,9 @@
     const secret = card.type_code === 'enemy' && MKH.auto.reveal(code).some((effect) => effect.op === 'toHand') && autoOn(table);
     const held = secret || (card.type_code !== 'enemy' && card.type_code !== 'location');
     table.enc.shown = shownList(table).concat({ code, seat: seat ? seat.id : '', held });
-    if (card.type_code === 'enemy' && !secret) {
-      table.enemies.push(drawnEnemy(table, code, seat));
+    const foe = card.type_code === 'enemy' && !secret ? drawnEnemy(table, code, seat, true) : null;
+    if (foe && !foe.gone) {
+      table.enemies.push(foe);
     } else if (card.type_code === 'location' && autoOn(table) && MKH.auto.enterBoard(code) && seat && placeOf(table, seat.at)) {
       const [cell] = cellsNear(table, placeOf(table, seat.at));
       if (cell) {
@@ -769,7 +777,7 @@
       noteDrawn(table, seat, code);
       happen('조우 카드 뽑음', { seat: seat.id, place: seat.at, codes: [code] });
       /* 12-22 방금 뽑은 조우 카드(재앙 · 적) — 「그 카드를 무르고 …」가 거둔다. */
-      table.lastDrawn = { seat: seat.id, code, uid: card.type_code === 'enemy' && !secret ? table.enemies[table.enemies.length - 1].uid : '' };
+      table.lastDrawn = { seat: seat.id, code, uid: foe && !foe.gone ? foe.uid : '' };
     }
     if (card.type_code === 'treachery' && seat) {
       table.lastReveal = { seat: seat.id, code };
@@ -783,8 +791,10 @@
       log(table, '알림 — 「' + card.name + '」: 하나를 골라야 해요. 공개한 카드를 눌러 골라 주세요.');
     }
     const drawn = [{ code, seat: seat ? seat.id : '' }];
-    if (autoOn(table) && MKH.auto.hasKeyword(code, KEYWORD_SURGE)) {
-      autoLog(table, '「' + card.name + '」 — 급증: 한 장 더 뽑아요.');
+    const failed = foe && foe.gone && spawnFails(table, foe, table.enc.shown[table.enc.shown.length - 1]);
+    const surged = autoOn(table) ? ruleSurge(table, seat, code) : '';
+    if (failed || surged || (autoOn(table) && MKH.auto.hasKeyword(code, KEYWORD_SURGE))) {
+      autoLog(table, '「' + card.name + '」 — 급증' + (surged ? '(「' + nameOf(surged) + '」)' : '') + ': 한 장 더 뽑아요.');
       return drawn.concat(drawEncounter(table, seat, true));
     }
     return drawn;
@@ -828,7 +838,10 @@
     const word = MKH.auto.swarmWord(enemy.code);
     const count = word
       ? countOf(table, seat, { code: enemy.code, uid: enemy.uid }, word) || 0
-      : MKH.auto.mobCount(enemy.code, 'swarm', Math.max(1, table.order.length));
+      : Math.max(
+          MKH.auto.mobCount(enemy.code, 'swarm', Math.max(1, table.order.length)),
+          ...foeParts(table, enemy, '무리').map(({ part }) => part.by),
+        );
     if (!count || !seat) {
       return;
     }
@@ -954,7 +967,7 @@
      아니면 먹잇감을 따져야 하므로 알리기만 한다(12-09 23:52 망령 「좀 확실한 것만」). */
   function engageIfAlone(table, enemy, prefer) {
     const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => foeKeyword(table, enemy, word));
-    if (!autoOn(table) || skip || enemy.exhausted || table.seats[enemy.engaged] || !enemy.at) {
+    if (!autoOn(table) || skip || enemy.exhausted || table.seats[enemy.engaged] || !enemy.at || foeRule(table, enemy, '교전 안 함')) {
       return;
     }
     const here = standingSeats(table).filter((seat) => seat.at === enemy.at && !hiddenFrom(table, enemy, seat));
@@ -996,7 +1009,7 @@
     table.enemies.filter((enemy) => enemy.at === placeUid).forEach((enemy) => engageIfAlone(table, enemy, null));
   }
 
-  function drawnEnemy(table, code, seat) {
+  function drawnEnemy(table, code, seat, fresh) {
     if (!autoOn(table)) {
       return { uid: nextUid(table), code, damage: 0, exhausted: false, at: seat ? seat.at : '', engaged: seat ? seat.id : '' };
     }
@@ -1008,9 +1021,12 @@
     const trait = MKH.auto.spawnTrait(code);
     const pick = MKH.auto.spawnPick(code);
     if (pick) {
-      return pickedSpawn(table, code, seat, pick);
+      return pickedSpawn(table, code, seat, pick, fresh);
     }
     /* 12-17 「출현 — 다락방 또는 위층 복도」(이름 없는 것 06169b): 이름이 여럿이면 판에 있는 것 가운데서 — 둘 다 있으면 고른다. */
+    if (fresh && !spawn && !trait && currentThreadCodes(table).some((one) => MKH.auto.plainToPursuit(one))) {
+      return { uid: nextUid(table), code, damage: 0, exhausted: false, at: '', engaged: '', gone: '추격' };
+    }
     const found = spawn ? spawn.split(' or ').flatMap((name) => placesNamed(table, name)) : [];
     if (found.length > 1 && autoOn(table)) {
       return askSpawn(table, { uid: nextUid(table), code, damage: 0, exhausted: false, at: '', engaged: '' }, found, '적힌 장소');
