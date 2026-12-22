@@ -22,6 +22,7 @@ MKH.sheet = (function () {
     onepage: false,
     weakOffer: [],
     poolOpen: false,
+    armed: '',
   };
   const DECK_TYPES = ['asset', 'event', 'skill', 'treachery', 'enemy'];
   /* 12-09 망령 「메이킹 시트 쪽도 기능 개선과 ui 전체 개선」: 카드 넣기 목록을 거르고 줄 세우는 표.
@@ -208,7 +209,8 @@ MKH.sheet = (function () {
     const canCreate = MKH.store.canCreate('sheets');
     const own = current()
       ? (canCreate ? '<button class="ghost mini" data-copysheet="1">시트 복제</button>' : '') +
-        '<button class="ghost mini" data-repick="1">조사자 바꾸기</button><button class="ghost mini" data-dropsheet="1">시트 지우기</button>'
+        '<button class="ghost mini" data-repick="1">조사자 바꾸기</button>' +
+        MKH.ui.dropButton(view, 'sheet', 'data-dropsheet="1"', '시트 지우기')
       : '';
     return (
       '<div class="bar"><h2>조사자 시트</h2>' +
@@ -1042,8 +1044,23 @@ MKH.sheet = (function () {
     return false;
   }
 
+  /* 12-22 망령 「넣어둬」: 시트 지우기는 확인 없이 바로 지워졌다 — 시나리오 제작처럼 한 번 더 눌러야 지운다(다른 곳을 누르면 풀린다).
+     첫 눌림이면 true(그 눌림은 여기서 끝). */
+  function armedDrop(event) {
+    const button = event.target.closest('button');
+    const data = button ? button.dataset : {};
+    const state = MKH.ui.armStep(view, data);
+    if (state === 'armed') {
+      MKH.app.status(`「${current().name || '이름 없는 시트'}」 시트를 지우려면 「정말 지우기」를 한 번 더 눌러 주세요.`);
+    }
+    if (state === 'armed' || (state === 'cleared' && !data.arm)) {
+      draw();
+    }
+    return state === 'armed';
+  }
+
   function onClick(event) {
-    if (onePageClick(event) || closePoolOnBackdrop(event)) {
+    if (armedDrop(event) || onePageClick(event) || closePoolOnBackdrop(event)) {
       return;
     }
     if (current() && MKH.ui.handleImageEvent(event, current(), imageChanged)) {
