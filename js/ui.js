@@ -288,7 +288,27 @@ MKH.ui = (function () {
     return true;
   }
 
+  /* 지우기는 두 번 눌러야 한다(12-15: 확인 없이 바로 지워졌다) — 처음 누르면 단추가 「정말 지우기」로 바뀌고(view.armed), 다른 곳을 누르면 풀린다.
+     12-22: 시나리오 제작 · 조사자 시트가 같이 쓰도록 여기에 한 벌. */
+  function dropButton(view, key, attribute, label) {
+    const armed = view.armed === key;
+    return `<button class="${armed ? 'danger' : 'ghost'} mini" ${attribute} data-arm="${escape(key)}">${armed ? '정말 지우기' : label}</button>`;
+  }
+
+  /* 눌림마다 한 번 부른다. 'armed' = 지우기 단추의 첫 눌림(다시 그리고 끝낸다) · 'cleared' = 걸려 있던 것이 풀림 · '' = 그대로. */
+  function armStep(view, data) {
+    const confirmed = Boolean(data.arm) && view.armed === data.arm;
+    const wasArmed = Boolean(view.armed);
+    view.armed = data.arm && !confirmed ? data.arm : '';
+    if (view.armed) {
+      return 'armed';
+    }
+    return wasArmed ? 'cleared' : '';
+  }
+
   return {
+    dropButton,
+    armStep,
     chips,
     factionChips,
     factionIcon,

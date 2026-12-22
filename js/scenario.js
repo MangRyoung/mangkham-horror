@@ -91,10 +91,8 @@ MKH.scenario = (function () {
     return scenarios().find((scenario) => scenario.id === view.open) || null;
   }
 
-  /* 지우기는 두 번 눌러야 한다(12-15: 확인 없이 바로 지워졌다) — 처음 누르면 단추가 「정말 지우기」로 바뀌고(view.armed), 다른 곳을 누르면 풀린다. */
   function dropButton(key, attribute, label) {
-    const armed = view.armed === key;
-    return `<button class="${armed ? 'danger' : 'ghost'} mini" ${attribute} data-arm="${escape(key)}">${armed ? '정말 지우기' : label}</button>`;
+    return MKH.ui.dropButton(view, key, attribute, label);
   }
 
   function newCustom() {
@@ -500,11 +498,8 @@ MKH.scenario = (function () {
     const target = event.target.closest('button, .crow, .place');
     const data = target ? target.dataset : {};
     /* 지우기 단추는 첫 눌림에 「정말 지우기」로만 바뀐다. 다른 곳을 누르면 풀린다. */
-    const armedNow = Boolean(data.arm) && view.armed === data.arm;
-    const wasArmed = view.armed;
-    view.armed = '';
-    if (data.arm && !armedNow) {
-      view.armed = data.arm;
+    const armState = MKH.ui.armStep(view, data);
+    if (armState === 'armed') {
       draw();
       return;
     }
@@ -548,7 +543,7 @@ MKH.scenario = (function () {
       }
       return;
     } else {
-      if (wasArmed) {
+      if (armState === 'cleared') {
         draw();
       }
       return;
