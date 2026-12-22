@@ -188,10 +188,11 @@
   function stepPurgeLands(table, step) {
     const lands = table.places.filter((place) => hasTrait(place, step.trait));
     const there = table.enemies.filter((enemy) => lands.some((place) => place.uid === enemy.at));
-    const thrown = there.filter((enemy) => !hasTrait(enemy, step.keep));
+    const thrown = there.filter((enemy) => !(step.keep && hasTrait(enemy, step.keep)));
     throwFoes(table, thrown);
     table.enemies = table.enemies.filter((enemy) => !thrown.includes(enemy));
     lands.forEach((place) => liftPlace(table, place));
+    table.vehicles = (table.vehicles || []).filter((vehicle) => !hasTrait(vehicle, step.trait));
     log(table, '장소 ' + lands.length + '곳을 게임에서 뺐어요' + (thrown.length ? ' — 거기 있던 적 ' + thrown.length + '은 버렸어요.' : '.'));
   }
 

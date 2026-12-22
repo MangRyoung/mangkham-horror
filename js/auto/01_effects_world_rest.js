@@ -16,9 +16,14 @@
       ['라운드가 끝날 때까지 능력치 빼기', '라운드 끝까지 의지 지식 힘 민첩 -1'],
     ],
     [
-      /^아이콘 합 (\d+) 버리기 (의지|지식|힘|민첩|만능)( 자산도)?$/,
+      /^아이콘 합 (\d+) 버리기 (의지|지식|힘|민첩|만능)( 자산도)?(?: \/ 못 버리면: (.+))?$/,
       'iconDrop',
-      (found) => ({ count: Number(found[1]), icon: found[2] === '만능' ? 'wild' : SKILL_KEYS[found[2]], board: Boolean(found[3]) }),
+      (found) => ({
+        count: Number(found[1]),
+        icon: found[2] === '만능' ? 'wild' : SKILL_KEYS[found[2]],
+        board: Boolean(found[3]),
+        none: found[4] ? parseLinked(found[4]) : [],
+      }),
       ['그 아이콘의 합이 n이 될 때까지 손에서 골라 버리기(만능도 셈)', '아이콘 합 2 버리기 민첩'],
     ],
     [

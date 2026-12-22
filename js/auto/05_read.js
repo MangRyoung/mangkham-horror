@@ -412,6 +412,16 @@
     return effects('cards', code, 'onFlip').flatMap((line) => sceneSteps(line.does));
   }
 
+  /* 이 장으로 넘어온 바로 뒤에 하는 세팅 일(필름 파탈 막간 「테이크 투」). */
+  function onBegin(code) {
+    return effects('cards', code, 'onBegin').flatMap((line) => sceneSteps(line.does));
+  }
+
+  /* 「달아남」으로 움직일 때 이어진 장소 대신 가는 곳(백작 부인 — 피의 옥좌). */
+  function fleeHome(code) {
+    return effects('cards', code, 'fleeTo').flatMap((line) => line.codes);
+  }
+
   /* 이 카드가 늘 붙여 주는 수치(구문 「능력치: …」). testKind 가 그 줄의 「… 중」과 같을 때만 「중」 줄도 센다. */
   function statBonus(code, stat, testKind = '') {
     return effects('cards', code, 'stat')
@@ -952,6 +962,9 @@
     [/^\[따로 둠 (\S+)\] (.+)$/, (found) => ({ asideHas: found[1].split('|') })],
     /* 12-19 22:55 시험방 제보(도박장 주요목적 1b 「주요사건 1이면 …」 · 과외 활동 「실험체가 판에 있으면 / 없으면」). */
     /* 12-23 혼돈의 손아귀에서 — 어느 쪽 주요목적 덱으로 하고 있나. */
+    /* 12-23 필름 파탈 1막 뒷면: 승점 더미에 그 카드가 (모두) 있을 때 · 없을 때 — 아직 조사하지 않은 소품의 영화로 간다. */
+    [/^\[승점에 없음 (\S+)\] (.+)$/, (found) => ({ notScored: found[1].split('|') })],
+    [/^\[승점에 (\S+)\] (.+)$/, (found) => ({ scored: found[1].split('&') })],
     [/^\[목적에 (\S+)\] (.+)$/, (found) => ({ actHas: found[1].split('|') })],
     [/^\[주요사건 ([\d|]+)\] (.+)$/, (found) => ({ agendaAt: found[1].split('|').map(Number) })],
     /* 12-22 시간을 넘나드는 계략 뒷면 「그 모의가 판에 있으면」 — 주요사건 옆에 놓인 이야기 카드. */
@@ -1158,6 +1171,8 @@
     insteadDoom,
     incursion,
     resCarry,
+    onBegin,
+    fleeHome,
     foeClueDoom,
     objectives,
     parseEffects,

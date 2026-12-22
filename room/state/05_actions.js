@@ -902,7 +902,8 @@
     if (!autoOn(table) || !here || !MKH.auto.hasKeyword(enemy.code, KEYWORD_ELUSIVE)) {
       return;
     }
-    const near = neighbors(table, here);
+    const home = boardPlaceOf(table, MKH.auto.fleeHome(enemy.code));
+    const near = home ? [home] : neighbors(table, here);
     const empty = near.filter((place) => !standingSeats(table).some((seat) => seat.at === place.uid));
     const choices = empty.length ? empty : near;
     Object.assign(enemy, { engaged: '', exhausted: true });

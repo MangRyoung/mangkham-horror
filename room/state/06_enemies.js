@@ -849,7 +849,7 @@
     }
     const toPlay = (MKH.data.card(code) || {}).type_code === 'asset';
     if (toPlay) {
-      putInPlay(table, seat, playItem(table, code));
+      putInPlay(table, seat, Object.assign(playItem(table, code), takeAsideTokens(table, code)));
     } else {
       seat.hand.push(code);
     }
@@ -1154,6 +1154,8 @@
     firstFlip: (table, step, code) => firstToStage(table, code),
     paidFlip: (table, step) => (step.paidFlip === 'yes') === Boolean(table.actPaid),
     told: (table, step) => toldHas(table, step.told),
+    scored: (table, step) => step.scored.every((code) => table.victory.includes(code)),
+    notScored: (table, step) => !table.victory.some((code) => step.notScored.includes(code)),
     actHas: (table, step) => table.act.codes.some((code) => step.actHas.includes(code)),
     untold: (table, step) => !toldHas(table, step.untold),
     asideHas: (table, step) =>

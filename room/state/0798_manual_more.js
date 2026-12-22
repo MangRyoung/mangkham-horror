@@ -645,7 +645,7 @@
   function stepAsidePlaceAt(table, step) {
     const place = boardPlaceOf(table, [step.code]);
     const [row, col] = place ? [place.row + step.row, place.col + step.col] : [0, 0];
-    if (!place || !takeAside(table, step.placeCode)) {
+    if (!place || !(takeAside(table, step.placeCode) || takeAside(table, flipFaceOf(step.placeCode, 'location')))) {
       log(
         table,
         '알림 — 따로 둔 「' +

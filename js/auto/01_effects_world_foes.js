@@ -25,9 +25,9 @@
       ['따로 둔(없으면 보유한) 그 카드를 내 위협 영역에', '따로 둔 카드 위협 영역에 04102'],
     ],
     [
-      /^조우 덱 위 (\d+)장 버려 적 출현 여기(?: 특성 (\S+))?(?: \/ 없으면: (.+))?$/,
+      /^조우 덱 위 (\d+)(인원)?장 버려 적 출현 여기(?: 특성 (\S+))?(?: \/ 없으면: (.+))?$/,
       'millFoes',
-      (found) => ({ count: Number(found[1]), trait: found[2] || '', none: foeNone(found[3]) }),
+      (found) => ({ count: Number(found[1]), per: Boolean(found[2]), trait: found[3] || '', none: foeNone(found[4]) }),
       ['조우 덱 맨 위 n장을 버리고 그 가운데 맞는 적을 모두 이 장소에 출현', '조우 덱 위 3장 버려 적 출현 여기 특성 Witch'],
     ],
     [

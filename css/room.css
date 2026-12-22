@@ -2164,6 +2164,33 @@ img.gi {
   font-size: 10px;
 }
 
+/* 12-23 적 카드 위의 딱지가 여럿이면 체력 딱지에 겹쳐 가려졌다 — 체력 밑에서부터 줄지어 선다. */
+.foetoks {
+  position: absolute;
+  top: 22px;
+  left: 2px;
+  right: 2px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.foetoks .tok {
+  min-width: 0;
+  height: 19px;
+  padding: 0 4px;
+  font-size: 11px;
+}
+.foetoks .tok.res {
+  background: #5b4a22;
+  border: 2px solid #d8c48a;
+}
+.foetoks .tok.tag {
+  position: static;
+  line-height: 19px;
+}
+
 /* 카드 위에 봉인한 혼돈 토큰 */
 .bcard {
   position: relative;
@@ -4490,6 +4517,13 @@ img.gi {
   color: var(--gold-dim);
   margin-right: 6px;
   white-space: nowrap;
+}
+/* 그 카드 위의 토큰(헬리오스 망원경의 파편) — 카드가 작아 옆에 글로. */
+.agendaside .sidetok {
+  margin-left: 8px;
+  color: var(--gold);
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 /* 여러 장이면 겹쳐 늘어선다(줄이 꺾여 주요사건 칸이 길어지지 않게). */
 .agendaside .tcard + .tcard {

@@ -18,6 +18,10 @@
     if (effect.count <= 0) {
       return;
     }
+    if (!hand.length && (effect.none || []).length) {
+      runEffects(table, seat, item, effect.none);
+      return;
+    }
     askOne(
       table,
       seat,

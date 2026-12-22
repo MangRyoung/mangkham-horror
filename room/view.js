@@ -271,7 +271,8 @@ MKH.tableview = (function () {
       return '';
     }
     const cards = items.map((item) => cardHtml(item.code, { action: 'sideOpen', id: item.uid }));
-    return `<div class="agendaside"><small title="주요사건 옆에 놓인 카드">옆</small>${cards.join('')}</div>`;
+    const words = items.map(laidWords).filter(Boolean).join(' · ');
+    return `<div class="agendaside"><small title="주요사건 옆에 놓인 카드">옆</small>${cards.join('')}${words ? `<b class="sidetok">${escape(words)}</b>` : ''}</div>`;
   }
 
   function phaseHtml(table, bag = {}) {
@@ -620,6 +621,8 @@ MKH.tableview = (function () {
       (boosted ? `<span class="tok boost" title="판의 카드가 붙여 주는 수치">${escape(boosted)}</span>` : '') +
       (enemy.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${enemy.clues}</span>` : '') +
       (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '') +
+      /* 12-23 적 위에 모으는 자원(알로사우루스의 봉인 · 교섭 자원 …)이 판에서는 안 보였다. */
+      (enemy.res ? `<span class="tok res" title="적 위의 자원">${glyph('resource')}${enemy.res}</span>` : '') +
       tagBadge(enemy) +
       sealedHtml(enemy) +
       (enemy.mutations ? `<span class="tok res" title="변이(적 위의 자원)">${glyph('resource')}변이 ${enemy.mutations}</span>` : '') +
@@ -635,7 +638,7 @@ MKH.tableview = (function () {
     const hurtable = health || enemy.damage || !MKH.auto.has(enemy.code, 'noDamage');
     const badge =
       (hurtable ? `<span class="foehp">${enemy.damage}/${health || '?'}</span>` : '') +
-      tokens +
+      (tokens ? `<span class="foetoks">${tokens}</span>` : '') +
       stuck +
       (engaged && !enemy.at ? faceHtml(engaged, 'tiny') : '');
     /* 12-13 망령 「거대한 적은 카드도 크게 나와?」: 거대(Massive) 적은 판 위 카드를 크게(css .tcard.massive) — 모든 조사자와 교전하는 적이라 눈에 띄게. */
@@ -1776,7 +1779,7 @@ MKH.tableview = (function () {
 
   function laidWords(item) {
     return LAID_TOKENS.filter(([key]) => item[key])
-      .map(([key, word]) => word + ' ' + item[key])
+      .map(([key, word]) => ((key === 'tokens' && MKH.auto.usesLabel(item.code)) || word) + ' ' + item[key])
       .join(' · ');
   }
 

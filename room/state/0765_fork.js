@@ -52,6 +52,7 @@
     }
     settleFork(deck, deck.forkMates, code);
     log(table, threadWord(deckName) + '이 「' + nameOf(code) + '」(으)로 넘어갔어요.');
+    threadBegins(table, deckName);
     return true;
   }
 

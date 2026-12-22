@@ -210,14 +210,22 @@ MKH.locmap = (function () {
   const MIN_FIT = 0.5;
   const HEIGHT_FLOOR = 0.6;
 
+  /* 12-23 맨 오른쪽 장소의 적 줄이 판 테두리 밖으로 잘렸다: 적 줄이 판 폭 너머로 나온 만큼을 양쪽에(판은 가운데 놓인다) 더 비운다. */
+  function foeOverhang(map, width) {
+    const leftIn = (node) => (node && node !== map ? node.offsetLeft + leftIn(node.offsetParent) : 0);
+    const rights = Array.from(map.querySelectorAll('.foes')).map((foes) => leftIn(foes) + foes.offsetWidth);
+    return 2 * Math.max(0, ...rights.map((right) => right + 6 - width));
+  }
+
   function fit(container, { scale = 0, grow = 1, least = null } = {}) {
     let applied = 1;
     container.querySelectorAll('.felt').forEach((felt) => {
       const map = felt.querySelector('.mapbox');
-      const width = parseFloat(map.style.width);
-      if (!width) {
+      const bare = parseFloat(map.style.width);
+      if (!bare) {
         return;
       }
+      const width = bare + foeOverhang(map, bare);
       const style = getComputedStyle(felt);
       const room = felt.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       /* 12-15 망령 「지도도 보통 6~9개는 까니까 크기를 그 기준으로」: 칸의 높이에 끝이 있으면(css max-height — 웹툴 탁자의 넓은 화면 배치) 높이에도 맞춘다 —

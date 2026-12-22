@@ -673,6 +673,9 @@
       enterBack(table, flipped);
       flipEffects(table, flipped);
       askFlip(table, flipped);
+      if (!forked) {
+        threadBegins(table, deckName);
+      }
     }
   }
 
@@ -876,21 +879,32 @@
 
   function flipEffects(table, code) {
     markFlipBranch(table, code);
-    const steps = MKH.auto.onFlip(code);
-    table.flipped = table.flipped || [];
-    if (!steps.length || table.flipped.includes(code) || !autoOn(table)) {
+    runThreadSteps(table, code, MKH.auto.onFlip(code), 'flipped', '뒷면');
+  }
+
+  /* 이 장이 된 바로 뒤의 일(카드 줄 「이 장이 되면: …」). 갈리는 장은 고른 뒤에 온다. */
+  function threadBegins(table, deckName) {
+    const deck = table[deckName];
+    const code = deck.codes[deck.at];
+    runThreadSteps(table, code, MKH.auto.onBegin(code), 'begun', '준비');
+  }
+
+  /* 주요사건 · 목적 한 장의 세팅 일을 한 번만 한다(doneKey = 한 것을 적어 두는 칸). */
+  function runThreadSteps(table, code, steps, doneKey, word) {
+    table[doneKey] = table[doneKey] || [];
+    if (!steps.length || table[doneKey].includes(code) || !autoOn(table)) {
       return;
     }
     const unknown = steps.filter((step) => step.kind !== 'step');
     if (unknown.length) {
-      log(table, '알림 — 「' + nameOf(code) + '」 뒷면 효과에 모르는 구문이 있어 손으로 해 주세요: ' + unknown[0].line);
+      log(table, '알림 — 「' + nameOf(code) + '」 ' + word + ' 효과에 모르는 구문이 있어 손으로 해 주세요: ' + unknown[0].line);
       return;
     }
-    table.flipped.push(code);
+    table[doneKey].push(code);
     const applied = steps.filter((step) => stepApplies(table, step, code));
     runSteps(table, code, applied);
     settleBoard(table);
-    autoSteps(table, '「' + nameOf(code) + '」 뒷면', applied);
+    autoSteps(table, '「' + nameOf(code) + '」 ' + word, applied);
   }
 
   /* 혼돈 토큰 뽑기. 뽑은 토큰은 「돌려놓기」 전까지 주머니 밖에 있다. */

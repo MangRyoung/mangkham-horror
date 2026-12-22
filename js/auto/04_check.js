@@ -15,6 +15,8 @@
     'insteadDoom',
     'incursion',
     'resCarry',
+    'onBegin',
+    'fleeTo',
     'foeClueDoom',
     'find',
     'startAttach',
@@ -192,6 +194,8 @@
     insteadDoom: '파멸이 놓이는 대신',
     incursion: '침습',
     resCarry: '넘길 때 자원 이어 가기',
+    onBegin: '이 장이 되면',
+    fleeTo: '달아나는 곳',
     foeClueDoom: '적 위 단서는 파멸로',
     swarmCount: '무리 수 셈',
     dealSwap: '패 바꾸기',
@@ -723,7 +727,7 @@
 
   /* 줄 하나가 카드 구문으로 읽히는지: { ok, note(무엇으로 읽혔는지 · 왜 안 되는지) }. forScenario = 시나리오 참조 카드(시나리오 구문도 읽는다). */
   /* 12-23 넘기면 · 공개하면 · 진행 단추 줄의 뒷부분(세팅 일)은 읽히는지 보지 않아 틀린 일도 통과했다 — 여기서 같이 본다. */
-  const DOES_KINDS = ['onFlip', 'onReveal', 'sceneButton'];
+  const DOES_KINDS = ['onFlip', 'onBegin', 'onReveal', 'sceneButton'];
 
   function unknownSteps(parsed) {
     const texts = parsed.kind === 'flipBranch' ? parsed.options.map((option) => option.does) : DOES_KINDS.includes(parsed.kind) ? [parsed.does] : [];

@@ -525,8 +525,10 @@
   }
 
   /* 12-17 06:53 「Discard each enemy in play.」: 판의 적 모두(따로 둔 · 판 밖의 적 포함)를 조우 버린 더미로. */
-  function stepDiscardAllEnemies(table) {
-    const gone = table.enemies.splice(0);
+  function stepDiscardAllEnemies(table, step) {
+    const kept = table.enemies.filter((enemy) => (step.keep || []).includes(enemy.code));
+    const gone = table.enemies.filter((enemy) => !kept.includes(enemy));
+    table.enemies = kept;
     throwFoes(table, gone);
     if (gone.length) {
       log(table, '판의 적 ' + gone.map((enemy) => '「' + nameOf(enemy.code) + '」').join(' · ') + '을(를) 조우 버린 더미에 놓았어요.');

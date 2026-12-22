@@ -34,9 +34,9 @@
       ['그 특성의 적을 모두 다른 면으로', '세팅: 특성 적 뒤집기 Emissary'],
     ],
     [
-      /^세팅: 특성 장소 모두 게임에서 빼기 (\S+) 적 남기기 (\S+)$/,
+      /^세팅: 특성 장소 모두 게임에서 빼기 (\S+?)(?: 적 남기기 (\S+))?$/,
       'step',
-      (found) => ({ op: 'purgeLands', trait: found[1], keep: found[2] }),
+      (found) => ({ op: 'purgeLands', trait: found[1], keep: found[2] || '' }),
       [
         '그 특성의 장소를 게임에서 빼고 거기 있던 적 · 붙은 카드는 버리기(남길 적은 판 밖에)',
         '세팅: 특성 장소 모두 게임에서 빼기 Lair|Cave 적 남기기 Emissary',
