@@ -637,7 +637,8 @@
       return table[deckName] ? table[deckName].doom : 0;
     }
     const onBoard = table.places.concat(table.enemies).reduce((sum, item) => sum + (item.doom || 0), 0);
-    return table.agenda.doom + onBoard + zoneDoom(table);
+    const others = onBoard + zoneDoom(table);
+    return Math.max(0, table.agenda.doom + (agendaRule(table, '다른 파멸 빼기') ? -others : others));
   }
 
   /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 조사자 영역(플레이 · 위협)의 카드 위 파멸 — 비전 입문자 · 흉측한 융합체가 무기에 놓는 파멸 …
@@ -658,7 +659,15 @@
     /* 12-20 손으로 건 한도 보정(주요사건 창 — 「이 주요사건의 파멸 한도 +1」 같은 효과). 지금 장에만, 넘기면 지운다. */
     const deck = table[deckName];
     const by = deck && deck.codes && shown === deck.codes[deck.at] ? deck.limitBy || 0 : 0;
-    return base > 0 ? Math.max(1, base + MKH.auto.perInvestigator(shown, 'doomPer', Math.max(1, table.order.length)) + by) : 0;
+    return base > 0
+      ? Math.max(
+          1,
+          base +
+            MKH.auto.perInvestigator(shown, 'doomPer', Math.max(1, table.order.length)) +
+            (table.order.length === 1 ? MKH.auto.doomAlone(shown) : 0) +
+            by,
+        )
+      : 0;
   }
 
   /* 파멸이 주요사건의 한도에 닿았나(한도가 적히지 않은 주요사건은 아니다). */

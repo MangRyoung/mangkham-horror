@@ -47,19 +47,21 @@
         aimed &&
         (!line.ready || !enemy.exhausted) &&
         (!line.clued || enemy.clues > 0) &&
+        (!line.plain || !isElite(enemy)) &&
         (!line.spot || foeSpotFits(table, enemy, line.spot)) &&
         alwaysReaches(table, source, line, enemy.at) &&
         (!line.trait || traitsFit(enemy.code, line.trait.split('|'))) &&
-        (!line.codes.length || line.codes.includes(enemy.code)) &&
+        (!line.codes.length || codeFits(line.codes, enemy)) &&
         alwaysHolds(table, entry, mine ? seat : null)
       );
     });
   }
 
-  /* 「감염된 곳」의 적 · 「장소 특성 X」에 있는 적에만. */
+  /* 「감염된 곳」 · 「단서 없는 곳」의 적 · 「장소 특성 X」에 있는 적에만. */
   function foeSpotFits(table, enemy, spot) {
     const place = placeOf(table, enemy.at);
-    return Boolean(place) && (spot === '감염된 곳' ? Boolean(place.infested) : hasTrait(place, spot.replace(/_/g, ' ')));
+    const known = { '감염된 곳': (one) => Boolean(one.infested), '단서 없는 곳': (one) => !one.clues };
+    return Boolean(place) && (known[spot] ? known[spot](place) : hasTrait(place, spot.replace(/_/g, ' ')));
   }
 
   /* 셈 하나(그 적이 누구와도 교전하지 않았으면 「아니면 n」). */
@@ -125,7 +127,7 @@
   function alwaysForPlace(table, place, seat = null) {
     const reaches = ({ source, line }) =>
       line.who === '장소'
-        ? (!line.trait || hasTrait(place, line.trait)) && (!line.codes.length || line.codes.includes(place.code))
+        ? (!line.trait || hasTrait(place, line.trait)) && (!line.codes.length || codeFits(line.codes, place))
         : line.who === '여기 장막' && source.at === place.uid;
     return alwaysNow(table).filter((entry) => reaches(entry) && alwaysHolds(table, entry, seat));
   }

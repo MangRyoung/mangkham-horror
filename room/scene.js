@@ -76,10 +76,8 @@ MKH.roomscene = (function () {
     const custom = customDocs().map((doc) => ({ id: doc.id, name: doc.name, group: CUSTOM_GROUP, search: { name: doc.name } }));
     const merged = new Set(Object.values(MKH.data.state.sced ? MKH.data.state.sced.scen : {}).flatMap((scene) => scene.aside));
     const scenarios = MKH.data.state.encounter.filter((card) => card.type_code === 'scenario');
-    scenarios.forEach((card) => ((madeReturnScene(card) || { aside: [] }).aside.forEach((code) => merged.add(code))));
-    const official = scenarios
-      .filter((card) => !(isReturn(card.code) && merged.has(card.code)))
-      .map(officialChoice);
+    scenarios.forEach((card) => (madeReturnScene(card) || { aside: [] }).aside.forEach((code) => merged.add(code)));
+    const official = scenarios.filter((card) => !(isReturn(card.code) && merged.has(card.code))).map(officialChoice);
     return custom.concat(official.map((choice) => tellApart(choice, official)));
   }
 
@@ -175,7 +173,9 @@ MKH.roomscene = (function () {
     const twin =
       reference &&
       MKH.auto.setupSteps(RETURN_KEY + reference.code).length > 0 &&
-      MKH.data.state.encounter.find((card) => card.type_code === 'scenario' && isReturn(card.code) && card.name_en === 'Return to ' + reference.name_en);
+      MKH.data.state.encounter.find(
+        (card) => card.type_code === 'scenario' && isReturn(card.code) && card.name_en === 'Return to ' + reference.name_en,
+      );
     if (!twin) {
       return null;
     }

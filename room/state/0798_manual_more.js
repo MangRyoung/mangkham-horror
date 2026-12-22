@@ -137,10 +137,14 @@
       const edge = table.places.filter((one) => one.col === col);
       return edge.length === 1 ? edge[0] : null;
     }
-    const place = table.places.find((one) => codes.some((code) => one.code === code || sameLocation(one.code, code)));
+    const place = table.places.find((one) => codeFits(codes, one) || codes.some((code) => sameLocation(one.code, code)));
     /* 12-20 꿈속의 카르코사 「창백한 가면을 쓴 남자가 있는 장소에 하스터 출현」: 장소가 아니라 판의 적 번호면 그 적이 있는 장소. */
-    const foe = place ? null : table.enemies.find((enemy) => enemy.at && codes.some((code) => sameCard(enemy.code, code)));
-    return place || (foe && placeOf(table, foe.at)) || null;
+    const foe = place
+      ? null
+      : table.enemies.find((enemy) => enemy.at && (codeFits(codes, enemy) || codes.some((code) => sameCard(enemy.code, code))));
+    /* 12-22 이방인을 찾아서(v.III): 방금 쓰러진 적이 있던 장소(table.leftAt). */
+    const gone = place || foe ? '' : codes.map((code) => (table.leftAt || {})[code]).find(Boolean);
+    return place || (foe && placeOf(table, foe.at)) || placeOf(table, gone) || null;
   }
 
   /* 조우 덱에 들어가는 카드(적 · 재앙)만 — 시나리오 세트의 장소 · 이야기 자산은 따로 둔 채로. */

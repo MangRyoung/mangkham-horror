@@ -6,7 +6,7 @@
     traitEnemy: (table, seat, cond) => table.enemies.some((enemy) => hasTraitCode(enemy.code, cond.trait)),
     freeTraitEnemy: (table, seat, cond) => table.enemies.some((enemy) => !table.seats[enemy.engaged] && hasTraitCode(enemy.code, cond.trait)),
     enemy: (table) => table.enemies.length > 0,
-    namedEnemy: (table, seat, cond) => table.enemies.some((enemy) => cond.codes.includes(enemy.code)),
+    namedEnemy: (table, seat, cond) => table.enemies.some((enemy) => codeFits(cond.codes, enemy)),
     placeClues: (table, seat) => ((placeOf(table, seat.at) || {}).clues || 0) > 0,
     clues: (table, seat) => seat.clues > 0,
     hereTrait: (table, seat, cond) => Boolean(placeOf(table, seat.at)) && hasTrait(placeOf(table, seat.at), cond.trait),

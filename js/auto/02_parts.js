@@ -191,7 +191,9 @@
     ],
     [/^받는 피해 (-\d+)$/, (found) => ({ stat: 'taken', by: Number(found[1]), per: false, count: '', every: 1, most: Infinity })],
     [/^키워드 (냉담|사냥꾼|보복|경계|거대|끈질김)( 잃음)?$/, (found) => ({ word: found[1], lose: Boolean(found[2]) })],
-    [/^(피해 안 받음|공격 안 함|회피 안 됨|소진 안 됨|쓰러지지 않음|단서 못 찾음)$/, (found) => ({ rule: found[1] })],
+    /* 12-22 대참사의 조짐: 모든 적이 순찰을 얻는다 · 다른 카드의 파멸은 더하지 않고 뺀다. */
+    [new RegExp('^순찰 (' + PLACE_RULES + ')$'), (found) => ({ rule: '순찰', patrol: { goal: '곳', rules: placeRules(found[1]) } })],
+    [/^(다른 파멸 빼기|피해 안 받음|공격 안 함|회피 안 됨|소진 안 됨|쓰러지지 않음|단서 못 찾음)$/, (found) => ({ rule: found[1] })],
   ]);
 
   function alwaysPart(text) {
@@ -327,7 +329,13 @@
   /* 12-22 「손에 있는 동안: …」: 막는 것(blocks) · 손 크기(hand) · 능력치(stat). */
   function heldRule(text) {
     const [, word, by] = text.match(/^(.+?) ?([+-]\d+)?$/);
-    return { blocks: by ? '' : word, stat: STAT_KEYS[word] || '', hand: word === '손 크기' ? Number(by) : 0, by: Number(by || 0) };
+    return {
+      blocks: by ? '' : word,
+      stat: STAT_KEYS[word] || '',
+      hand: word === '손 크기' ? Number(by) : 0,
+      cost: word === '비용' ? Number(by) : 0,
+      by: Number(by || 0),
+    };
   }
 
   const ELDER_COUNT_NAMES = [

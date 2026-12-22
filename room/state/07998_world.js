@@ -28,7 +28,7 @@
     return (
       (Boolean(enemy.at) || effect.words.includes('그림자 속')) &&
       (!effect.trait || traitsFit(enemy.code, effect.trait.split('|'))) &&
-      (!effect.codes.length || effect.codes.includes(enemy.code)) &&
+      (!effect.codes.length || codeFits(effect.codes, enemy)) &&
       effect.words.every((word) => FOE_TESTS[word](table, enemy, item, seat))
     );
   }
@@ -960,7 +960,7 @@
     return (
       (!effect.trait || effect.trait.split('|').some((trait) => hasTrait(place, trait))) &&
       (!effect.notTrait || !effect.notTrait.split('|').some((trait) => hasTrait(place, trait))) &&
-      (!effect.codes.length || effect.codes.includes(place.code)) &&
+      (!effect.codes.length || codeFits(effect.codes, place)) &&
       effect.words.every((word) => placeWordFits(table, place, seat, item, word))
     );
   }

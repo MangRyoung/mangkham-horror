@@ -327,6 +327,8 @@
     if (isPlace && cell) {
       const place = newPlace(table, code, ...cell);
       table.places.push(place);
+      /* 12-22 「이번 차례에 탐사에 성공하지 못했으면」(밀림의 소리 — 조건 「이번 차례 탐사 성공 안 함」). */
+      seat.did = (seat.did || []).concat('탐사 성공');
       moveSeat(table, seat, place.uid, false);
       settleBoard(table);
       autoLog(table, seat.name + ': 탐사 — 「' + nameOf(code) + '」을(를) 옆에 놓고 그리로 이동했어요.');

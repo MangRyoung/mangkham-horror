@@ -264,21 +264,30 @@
   /* ── 늘 비용 깎기(명민한 거래 수완 · 아컴 동부 · 골동품 상점 · 포부르 마리니): 플레이 영역의 카드, 또는 지금 장소(「여기」)의 줄. ── */
   function standingCut(table, seat, code) {
     const here = placeOf(table, seat.at);
-    const mine = seatCodes(seat).flatMap((owned) =>
-      MKH.auto.standingCuts(owned).filter((cut) => !cut.here && !(cut.once && (seat.firstCuts || {})[owned] === table.round)),
-    );
-    const place = here ? MKH.auto.standingCuts(here.code).filter((cut) => cut.here) : [];
+    const live = (owned, atHere) =>
+      MKH.auto.standingCuts(owned).filter((cut) => cut.here === atHere && !(cut.once && (seat.firstCuts || {})[owned] === table.round));
+    const mine = seatCodes(seat).flatMap((owned) => live(owned, false));
+    const place = here ? live(here.code, true) : [];
     return mine
       .concat(place)
       .filter((cut) => cutFits(cut, code))
-      .reduce((sum, cut) => sum + cut.by, selfCut(table, seat, code) - ruleCost(table, seat, code));
+      .reduce((sum, cut) => sum + cut.by, selfCut(table, seat, code) - ruleCost(table, seat, code) - handTax(seat, code));
   }
 
   /* 의례복: 라운드의 첫 그 카드에만 깎는다 — 쓴 라운드를 적어 둔다(seat.firstCuts). playCard 가 낼 때마다 부른다. */
   function markFirstCuts(table, seat, code) {
+    const here = placeOf(table, seat.at);
     seatCodes(seat)
+      .concat(here ? here.code : [])
       .filter((owned) => MKH.auto.standingCuts(owned).some((cut) => cut.once && cutFits(cut, code)))
       .forEach((owned) => (seat.firstCuts = Object.assign({}, seat.firstCuts, { [owned]: table.round })));
+  }
+
+  /* 검은 오닉스 장식 고리: 손에 있는 동안 손의 다른 카드가 비싸진다(구문 「손에 있는 동안: 비용 +1」 — 내려는 카드 자신의 줄은 빼고). */
+  function handTax(seat, code) {
+    const others = seat.hand.slice();
+    others.splice(Math.max(0, others.indexOf(code)), 1);
+    return others.flatMap((held) => MKH.auto.whileHeld(held).filter((line) => line.zone === 'hand')).reduce((sum, line) => sum + (line.cost || 0), 0);
   }
 
   /* 폭넓은 연구 · 스틱스의 눈: 그 수만큼 제 비용을 깎는다(낼 카드는 아직 손에 있다). */

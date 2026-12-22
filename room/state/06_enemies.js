@@ -359,7 +359,7 @@
         engageIfAlone(table, enemy, null);
       });
     table.enemies
-      .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && MKH.auto.patrol(enemy.code))
+      .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && patrolRule(table, enemy))
       .filter((enemy) => !foeKeyword(table, enemy, KEYWORD_HUNTER) && !marksOf(enemy, '이동 안 함') && !foeRule(table, enemy, '이동 안 함'))
       .forEach((enemy) => patrolMoves(table, enemy));
     warringMoves(table);
@@ -382,8 +382,14 @@
     return PATROL_GOALS[rule.goal] ? PATROL_GOALS[rule.goal](table) : null;
   }
 
+  /* 그 적의 순찰 — 카드 구문 「순찰: …」이나 지금 장이 붙여 준 것(「늘 모든 적: 순찰 …」 — 대참사의 조짐). */
+  function patrolRule(table, enemy) {
+    const given = alwaysForFoe(table, enemy).flatMap(({ line }) => line.parts.filter((part) => part.patrol));
+    return given.length ? given[0].patrol : MKH.auto.patrol(enemy.code);
+  }
+
   function patrolMoves(table, enemy) {
-    const rule = MKH.auto.patrol(enemy.code);
+    const rule = patrolRule(table, enemy);
     const goals = patrolGoals(table, enemy, rule);
     const here = placeOf(table, enemy.at);
     if (!goals || !here) {

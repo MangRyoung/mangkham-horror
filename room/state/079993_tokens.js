@@ -254,7 +254,7 @@
     '단서 있음': (table, enemy) => (enemy.clues || 0) > 0,
     준비됨: (table, enemy) => !enemy.exhausted,
     무리: (table, enemy) => (enemy.swarm || []).length > 0,
-    순찰: (table, enemy) => Boolean(MKH.auto.patrol(enemy.code)),
+    순찰: (table, enemy) => Boolean(patrolRule(table, enemy)),
     사냥꾼: (table, enemy) => foeKeyword(table, enemy, KEYWORD_HUNTER),
     보복: (table, enemy) => foeKeyword(table, enemy, STRIKE_BACK.fight),
     유일: (table, enemy) => Boolean((MKH.data.card(enemy.code) || {}).is_unique),
@@ -323,7 +323,7 @@
     directHit: effectDirectHit,
     myFloodUp: effectMyFloodUp,
     pickedPatrol: picked((table, seat, enemy) =>
-      MKH.auto.patrol(enemy.code) ? patrolMoves(table, enemy) : hunterMoves(table, enemy, spotsOfSeats(table)),
+      patrolRule(table, enemy) ? patrolMoves(table, enemy) : hunterMoves(table, enemy, spotsOfSeats(table)),
     ),
     pickedCluesGone: effectPickedCluesGone,
     pickedDoomUp: effectPickedDoomUp,

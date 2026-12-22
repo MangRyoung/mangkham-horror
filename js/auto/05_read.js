@@ -58,6 +58,11 @@
     return line ? line.count : 0;
   }
 
+  /* 영면에 들지 못한 망자: 「게임에 조사자가 하나뿐이면 파멸 한도 +1」. */
+  function doomAlone(code) {
+    return effects('cards', code, 'doomAlone').reduce((sum, line) => sum + line.count, 0);
+  }
+
   function traitKeywords(code) {
     return effects('cards', code, 'traitKeyword');
   }
@@ -241,7 +246,9 @@
 
   function oneWayLinked(place, other) {
     const side = sideLinks(place.code) && place.row === other.row && Math.abs(place.col - other.col) === 1;
-    return side || linkRules(place.code).some((rule) => TEXT_LINKS[rule.how](place, other, rule));
+    /* 12-22 손으로(구문 「길 잇기」 · 장소 창) 이어 둔 길 — place.linked 에 상대 장소의 uid. */
+    const made = (place.linked || []).includes(other.uid);
+    return side || made || linkRules(place.code).some((rule) => TEXT_LINKS[rule.how](place, other, rule));
   }
 
   function textLinked(place, other) {
@@ -864,6 +871,7 @@
     commitSpend,
     faction,
     doomFixed,
+    doomAlone,
     factionHunts,
     traitKeywords,
     traitHurtAdvance,

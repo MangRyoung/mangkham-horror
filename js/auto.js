@@ -3181,6 +3181,28 @@ MKH.auto = (function () {
     [/^내 장소 적 카드 (\S+)$/, (found) => ({ kind: 'foeByMe', want: true, codes: found[1].split('|') })],
     [/^내 장소 표시 (있음|없음)$/, (found) => ({ kind: 'markByMe', want: found[1] === '있음' })],
   );
+  /* ── 조각 01_effects_world_tags.js — 이름표 붙이기 · 한 장짜리 장치들의 일과 조건 ── */
+  /* 12-22 10:50 망령 「차례대로 전부」(한 장짜리 장치). 실행은 room/state 079997_tags. 이름표의 띄어쓰기는 _ 로 적는다. */
+  EFFECTS.push(
+    [/^고른 적 이름표 (\S+)$/, 'foeTag', (found) => ({ tag: found[1] }), ['고른 적에 이름표 붙이기', '고른 적 이름표 납치범']],
+    [/^그 장소 이름표 (\S+)$/, 'placeTag', (found) => ({ tag: found[1] }), ['고른 장소에 이름표 붙이기', '그 장소 이름표 목적지']],
+    [
+      /^덱 위 1장 버리고 같은 카드마다 고르기$/,
+      'topOrTwin',
+      () => ({}),
+      ['덱 맨 위를 버리고 손 · 판의 같은 카드마다 공포 1이나 그 카드 버리기', '덱 위 1장 버리고 같은 카드마다 고르기'],
+    ],
+    [/^사본 버리기 (\w+)$/, 'copyDrop', (found) => ({ code: found[1] }), ['손이나 판의 그 카드 한 장 버리기', '사본 버리기 01088']],
+  );
+
+  MORE_IF_CONDS.push(
+    [/^판정 순환$/, () => ({ kind: 'circle', want: true })],
+    [/^여기 신기루 걷힘$/, () => ({ kind: 'mirageGone', want: true })],
+    [/^그 적 적-장소$/, () => ({ kind: 'foeBody', want: true })],
+    [/^떠난 장소 표시 있음$/, () => ({ kind: 'leftMarked', want: true })],
+    [/^내 장소 이름표 (\S+)$/, (found) => ({ kind: 'tagSpot', want: true, tag: found[1] })],
+    [/^이름표 장소 단서 없음 (\S+)$/, (found) => ({ kind: 'tagClean', want: true, tag: found[1] })],
+  );
   /* ── 조각 01_effects_world_threads.js — 일의 표에 더하는 줄: 주요사건 · 주요목적이 묻고 하는 일 ── */
   /* 12-22 10:50 망령 「차례대로 전부」(주요사건 · 목적 묶음): 「목표: 조건 …」 · 「만약 …」이 묻는 판 전체의 모습과, 장(주요사건 · 주요목적) 위의 토큰.
      판단 · 실행은 room/state 079987_threads. */
@@ -3734,7 +3756,9 @@ MKH.auto = (function () {
     ],
     [/^받는 피해 (-\d+)$/, (found) => ({ stat: 'taken', by: Number(found[1]), per: false, count: '', every: 1, most: Infinity })],
     [/^키워드 (냉담|사냥꾼|보복|경계|거대|끈질김)( 잃음)?$/, (found) => ({ word: found[1], lose: Boolean(found[2]) })],
-    [/^(피해 안 받음|공격 안 함|회피 안 됨|소진 안 됨|쓰러지지 않음|단서 못 찾음)$/, (found) => ({ rule: found[1] })],
+    /* 12-22 대참사의 조짐: 모든 적이 순찰을 얻는다 · 다른 카드의 파멸은 더하지 않고 뺀다. */
+    [new RegExp('^순찰 (' + PLACE_RULES + ')$'), (found) => ({ rule: '순찰', patrol: { goal: '곳', rules: placeRules(found[1]) } })],
+    [/^(다른 파멸 빼기|피해 안 받음|공격 안 함|회피 안 됨|소진 안 됨|쓰러지지 않음|단서 못 찾음)$/, (found) => ({ rule: found[1] })],
   ]);
 
   function alwaysPart(text) {
@@ -3870,7 +3894,13 @@ MKH.auto = (function () {
   /* 12-22 「손에 있는 동안: …」: 막는 것(blocks) · 손 크기(hand) · 능력치(stat). */
   function heldRule(text) {
     const [, word, by] = text.match(/^(.+?) ?([+-]\d+)?$/);
-    return { blocks: by ? '' : word, stat: STAT_KEYS[word] || '', hand: word === '손 크기' ? Number(by) : 0, by: Number(by || 0) };
+    return {
+      blocks: by ? '' : word,
+      stat: STAT_KEYS[word] || '',
+      hand: word === '손 크기' ? Number(by) : 0,
+      cost: word === '비용' ? Number(by) : 0,
+      by: Number(by || 0),
+    };
   }
 
   const ELDER_COUNT_NAMES = [
@@ -3953,7 +3983,7 @@ MKH.auto = (function () {
       ['내 교섭 판정에만 붙는 수', '교섭 난이도: -2'],
     ],
     [
-      /^(손에|위협 영역에) 있는 동안: ((?:올리기|자산 내기|사건 내기|이동|자원|뽑기|교섭|조사|전투) 막기|손 크기 -\d+|(?:의지|지식|힘|민첩) [+-]\d+)$/,
+      /^(손에|위협 영역에) 있는 동안: ((?:올리기|자산 내기|사건 내기|이동|자원|뽑기|교섭|조사|전투) 막기|손 크기 -\d+|비용 [+-]\d+|(?:의지|지식|힘|민첩) [+-]\d+)$/,
       'whileHeld',
       (found) => Object.assign({ zone: found[1] === '손에' ? 'hand' : 'threat' }, heldRule(found[2])),
       ['손에 들고 있거나 위협 영역에 있는 동안 걸리는 것(약점)', '손에 있는 동안: 의지 -2'],
@@ -4253,13 +4283,14 @@ MKH.auto = (function () {
     /* 12-22 10:50 망령 「차례대로 전부」: 카드가 판에 있는 동안 늘 붙는 것 — 조건이 맞을 때만 · 셈만큼. 실행은 room/state 07999_always.
        전부터 있던 「적 보정: …」(수가 정해진 것)에 조건 · 셈 · 키워드를 더한 꼴이고, 값이 X 인 적은 「전투 = 셈 …」. */
     [
-      /^늘 (이 적|다른 적|모든 적|여기 장막|여기 조사자|모든 조사자|나|장소)( 여기| 이어진 곳까지)?( 준비된| 단서 있는)?(?: (감염된 곳|장소 특성 \S+))?(?: 특성 (\S+))?(?: 카드 (\S+))?(?: 조건 (.+?))?: (.+)$/,
+      /^늘 (이 적|다른 적|모든 적|여기 장막|여기 조사자|모든 조사자|나|장소)( 여기| 이어진 곳까지)?( 준비된| 단서 있는| 정예 아닌)?(?: (감염된 곳|단서 없는 곳|장소 특성 \S+))?(?: 특성 (\S+))?(?: 카드 (\S+))?(?: 조건 (.+?))?: (.+)$/,
       'always',
       (found) => ({
         who: found[1],
         reach: (found[2] || '').trim(),
         ready: found[3] === ' 준비된',
         clued: found[3] === ' 단서 있는',
+        plain: found[3] === ' 정예 아닌',
         spot: (found[4] || '').replace('장소 특성 ', ''),
         trait: found[5] || '',
         codes: found[6] ? found[6].split('|') : [],
@@ -4579,6 +4610,12 @@ MKH.auto = (function () {
     [/^체력 변이마다: \+(\d+)$/, 'mutationHealth', (found) => ({ by: Number(found[1]) }), ['변이마다 체력 +n', '체력 변이마다: +1']],
     [/^피해 변이마다: \+(\d+)$/, 'mutationDamage', (found) => ({ by: Number(found[1]) }), ['변이마다 공격 피해 +n', '피해 변이마다: +1']],
     [/^세력: (\S+)$/, 'faction', (found) => ({ name: found[1] }), ['적 · 재앙의 세력(외부 신들의 전쟁)', '세력: 파랑']],
+    [
+      /^파멸 한도 혼자면: \+(\d+)$/,
+      'doomAlone',
+      (found) => ({ count: Number(found[1]) }),
+      ['조사자가 하나뿐이면 파멸 한도 +n', '파멸 한도 혼자면: +1'],
+    ],
     [/^파멸 한도: (\d+)$/, 'doomFixed', (found) => ({ count: Number(found[1]) }), ['카드에 인쇄되지 않은 파멸 한도', '파멸 한도: 6']],
     /* 12-19 22:55 시험방 제보(클로버 클럽 「모든 [[범죄자]] 적은 냉담을 얻는다」 · 「범죄자 적에게 피해를 주면 바로 넘긴다」): 지금 주요사건 · 주요목적 카드 줄. */
     [
@@ -5284,6 +5321,20 @@ MKH.auto = (function () {
       ['적이 나올 때까지 조우 덱 버리기', '세팅: 조우 덱 버려 적 찾기 Monster 1 @ <장소|대표> 파멸 1'],
     ],
     /* 따로 둔 장소를 이어진(연결 기호) 장소 옆 빈 칸에 — 이미 판에 있으면 그대로(「플레이 중이 아니면 따로 둔 의식 장소를 놓는다」). */
+    /* 12-22 「검은 동굴과 시청은 이제부터 이어져 있다」: 판의 두 장소 사이에 길을 놓거나 끊는다. */
+    [
+      /^세팅: 길 (잇기|끊기) (\S+) (\S+)$/,
+      'step',
+      (found) => ({ op: 'road', on: found[1] === '잇기', ends: [found[2].split('|'), found[3].split('|')] }),
+      ['판의 두 장소 사이에 길을 놓거나 끊기', '세팅: 길 잇기 <장소> <장소>'],
+    ],
+    /* 12-22 「이치타카의 사냥감 · 목적지」: 판의 그 카드(장소 · 적)나 그 장소에 방금 나온 적에 이름표 — 뒤에서 「#이름표」로 가리킨다. */
+    [
+      /^세팅: 이름표 (\S+?)( 방금 나온 적)? @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'tag', tag: found[1], newest: Boolean(found[2]), codes: found[3].split('|') }),
+      ['판의 적 · 장소에 이름표 붙이기', '세팅: 이름표 목적지 @ <장소>'],
+    ],
     [
       /^세팅: 장소 이어 놓기 (\S+)(?: @ (\S+))?$/,
       'step',
@@ -5614,6 +5665,7 @@ MKH.auto = (function () {
     'mutationHealth',
     'mutationDamage',
     'doomFixed',
+    'doomAlone',
     'factionHunts',
     'traitKeyword',
     'traitHurtAdvance',
@@ -5766,6 +5818,7 @@ MKH.auto = (function () {
     mutationHealth: '변이마다 체력',
     mutationDamage: '변이마다 피해',
     doomFixed: '파멸 한도',
+    doomAlone: '혼자일 때 파멸 한도',
     factionHunts: '세력 적이 사냥꾼으로',
     traitKeyword: '이 장 동안 그 특성 적의 키워드',
     traitHurtAdvance: '그 특성 적이 피해를 받으면 넘김',
@@ -6274,6 +6327,11 @@ MKH.auto = (function () {
     return line ? line.count : 0;
   }
 
+  /* 영면에 들지 못한 망자: 「게임에 조사자가 하나뿐이면 파멸 한도 +1」. */
+  function doomAlone(code) {
+    return effects('cards', code, 'doomAlone').reduce((sum, line) => sum + line.count, 0);
+  }
+
   function traitKeywords(code) {
     return effects('cards', code, 'traitKeyword');
   }
@@ -6457,7 +6515,9 @@ MKH.auto = (function () {
 
   function oneWayLinked(place, other) {
     const side = sideLinks(place.code) && place.row === other.row && Math.abs(place.col - other.col) === 1;
-    return side || linkRules(place.code).some((rule) => TEXT_LINKS[rule.how](place, other, rule));
+    /* 12-22 손으로(구문 「길 잇기」 · 장소 창) 이어 둔 길 — place.linked 에 상대 장소의 uid. */
+    const made = (place.linked || []).includes(other.uid);
+    return side || made || linkRules(place.code).some((rule) => TEXT_LINKS[rule.how](place, other, rule));
   }
 
   function textLinked(place, other) {
@@ -7080,6 +7140,7 @@ MKH.auto = (function () {
     commitSpend,
     faction,
     doomFixed,
+    doomAlone,
     factionHunts,
     traitKeywords,
     traitHurtAdvance,

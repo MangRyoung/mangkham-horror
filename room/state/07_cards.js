@@ -70,6 +70,8 @@
   function checkObjective(table, event = {}) {
     eachAct(table, () => checkDeckObjective(table, 'act', event));
     checkDeckObjective(table, 'agenda', event);
+    checkPlaceObjectives(table, event);
+    syncRoads(table);
     foeCluesToDoom(table);
     hollowCapCheck(table);
   }

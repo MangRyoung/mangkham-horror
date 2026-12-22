@@ -498,6 +498,14 @@
     },
     tableCounterName: (data) =>
       change((next) => next.counters[Number(data.id)] && (next.counters[Number(data.id)].name = data.text.trim() || '수치')),
+    /* 12-22 이름표: 적 · 장소 창의 이름 칸 — 비우면 뗀다. */
+    thingTag: (data) =>
+      change((next) => {
+        const thing = next.enemies.concat(next.places).find((one) => one.uid === data.id);
+        if (thing) {
+          rules().setTag(next, thing, data.text);
+        }
+      }),
     memoDrop: (data) => change((next) => rules().dropMemo(next, data.id)),
     tableCounterDrop: (data) => change((next) => (next.counters = next.counters.filter((item, index) => index !== Number(data.id)))),
     pileMenu: (data) => openPileMenu(data.id),
@@ -660,6 +668,18 @@
           .barrierSides(table(), place)
           .map((other) => [other.uid, '「' + cardOf(other.code).name + '」 쪽 (지금 ' + rules().barrierBetween(table(), uid, other.uid) + '개)']),
         '방벽이 있는 길은 이동 행동으로 건널 수 없어요. 치울 때는 장소 창의 방벽 칸 − 로.',
+      );
+    },
+    placeRoadOpen: () => {
+      const uid = ui.focus.uid;
+      const others = table().places.filter((place) => place.uid !== uid);
+      pickPlace(
+        '어느 장소와 길을 이을까요? (손으로 이어 둔 길이면 끊어요)',
+        (next, picked) => {
+          const [from, to] = [uid, picked].map((one) => rules().placeOf(next, one));
+          rules().setRoad(next, from, to, !rules().roadBetween(from, to));
+        },
+        others.map((place) => place.uid),
       );
     },
     placeBarrierAdd: (data) => {

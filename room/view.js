@@ -327,6 +327,20 @@ MKH.tableview = (function () {
     );
   }
 
+  /* 12-22 이름표(「이치타카의 사냥감」 · 「납치범」 — state 079997_tags): 판 위 딱지와 적 · 장소 창의 이름 칸. */
+  const tagText = (thing) => (thing.tag || '').replace(/_/g, ' ');
+
+  function tagBadge(thing) {
+    return thing.tag ? `<span class="tok tag" title="이름표 — 창에서 고치거나 지워요">${escape(tagText(thing))}</span>` : '';
+  }
+
+  function tagField(thing) {
+    return (
+      `<label class="ctr">이름표 <input class="ctrname tagname" value="${escape(tagText(thing))}" data-text="thingTag" data-id="${escape(thing.uid)}" ` +
+      'placeholder="없음" aria-label="이름표"></label>'
+    );
+  }
+
   /* 12-20 손으로 더한 수치(탁자 메뉴 「시나리오 수치 더하기」): 이름 칸 · − + · ✕. 시나리오가 둔 수치는 구문이 이름으로 찾으니 이름을 고치지 않는다. */
   function manualCounter(item, index) {
     const id = String(index);
@@ -518,6 +532,7 @@ MKH.tableview = (function () {
       (boosted ? `<span class="tok boost" title="판의 카드가 붙여 주는 수치">${escape(boosted)}</span>` : '') +
       (enemy.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${enemy.clues}</span>` : '') +
       (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '') +
+      tagBadge(enemy) +
       (enemy.mutations ? `<span class="tok res" title="변이(적 위의 자원)">${glyph('resource')}변이 ${enemy.mutations}</span>` : '') +
       ((enemy.swarm || []).length ? `<span class="tok swarm" title="무리 카드 — 하나하나가 같은 수치의 적">무리 ${enemy.swarm.length}</span>` : '') +
       (enemy.shadow ? '<span class="tok shadow" title="은폐 — 그림자 속(장소의 은폐 카드를 드러내면 나와요)">그림자 속</span>' : '');
@@ -580,6 +595,7 @@ MKH.tableview = (function () {
       (MKH.auto.veiled(place.code) && !place.veilDone
         ? '<span class="tok tag" title="단서가 없으면 그 장소의 조사자가 뒤집어 읽어요">장막</span>'
         : '') +
+      tagBadge(place) +
       (place.infested ? '<span class="tok tag" title="감염된 장소(깨어난 악몽) — 장소 창에서 풀기">감염</span>' : '') +
       (place.civilians
         ? `<span class="tok tag" title="이 장소의 민간인(죽음과 혹서) — 장소 창에서 구하기 · 고치기">민간인 ${place.civilians}</span>`
@@ -2046,6 +2062,7 @@ MKH.tableview = (function () {
     cardHtml,
     backHtml,
     counter,
+    tagField,
     glyph,
     skillIcon,
     trackHtml,

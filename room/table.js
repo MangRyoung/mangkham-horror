@@ -1123,6 +1123,7 @@ MKH.table = (function () {
         view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)') +
         (place.civilians !== undefined ? view().counter('placeCivilians', place.civilians, '민간인') : '') +
         view().counter('placeMark', place.marks || 0, '표시 토큰') +
+        view().tagField(place) +
         (place.revealed ? view().counter('placeShroud', place.shroudBy || 0, '장막값 보정 (손으로)') : '') +
         barrierCounters(place) +
         (place.around !== undefined || rules().aroundGoal(table(), place.code) ? view().counter('placeAround', place.around || 0, '둘레 단서') : ''),
@@ -1183,6 +1184,8 @@ MKH.table = (function () {
           ['placeMoveCard', '장소 카드 옮기기… (승점 더미 · 게임에서 빼기 · 시나리오 더미 …)'],
         ])
         .concat(rules().barrierSides(table(), place).length ? [['placeBarrierOpen', '이어진 길에 방벽 놓기…']] : [])
+        /* 12-22 10:50 망령 「차례대로 전부」: 카드 글로만 이어지는 길(비밀 통로 · 신기루끼리)은 손으로도 놓고 끊는다. */
+        .concat(table().places.length > 1 ? [['placeRoadOpen', '다른 장소와 길 잇기 · 끊기…']] : [])
         /* 12-20 16:28 망령 「시나리오 조작도 검토」: 헴록 베일 숲 더미 「위 · 아래 · 왼쪽 · 오른쪽에 숲 더미의 장소를」 — 손으로는 더미마다 칸을 네 번 골라야 했다. */
         .concat(
           (table().piles || []).some((pile) => pile.codes.length)
@@ -1300,6 +1303,7 @@ MKH.table = (function () {
           ? view().counter('enemyRes', enemy.res || 0, '자원', 0, '', 'resource')
           : '') +
         mutationCounter(enemy) +
+        (enemy.tag || ui.enemyMods === uid ? view().tagField(enemy) : '') +
         enemyModCounters(enemy) +
         `<div class="statechips">${enemyChips(current, enemy)}</div>`,
       primary: [
@@ -1317,7 +1321,9 @@ MKH.table = (function () {
         ['enemyMoveAny', '옮기기… (따로 두기 · 승점 · 조우 덱 · 위협 영역 …)'],
       ]
         .concat(current.pursuitOn ? [['enemyPursuit', '추격 영역으로 (피해 · 파멸은 남기고 교전만 풀어요)']] : [])
-        .concat(ui.enemyMods === uid || hasEnemyMods(enemy) ? [] : [['enemyModsOpen', '수치 보정 · 자원 칸 (손으로 — 전투 · 회피 · 체력 · 공격)']])
+        .concat(
+          ui.enemyMods === uid || hasEnemyMods(enemy) ? [] : [['enemyModsOpen', '수치 보정 · 자원 칸 · 이름표 (손으로 — 전투 · 회피 · 체력 · 공격)']],
+        )
         .concat(enemyKeyButtons(current, enemy))
         /* 12-20 붙은 카드도 적 창에서 한 장씩 열기(떼기 · 버리기 · 소진) — 판의 「붙음 n」 딱지와 같은 창. */
         .concat(
@@ -4321,6 +4327,14 @@ MKH.table = (function () {
     },
     tableCounterName: (data) =>
       change((next) => next.counters[Number(data.id)] && (next.counters[Number(data.id)].name = data.text.trim() || '수치')),
+    /* 12-22 이름표: 적 · 장소 창의 이름 칸 — 비우면 뗀다. */
+    thingTag: (data) =>
+      change((next) => {
+        const thing = next.enemies.concat(next.places).find((one) => one.uid === data.id);
+        if (thing) {
+          rules().setTag(next, thing, data.text);
+        }
+      }),
     memoDrop: (data) => change((next) => rules().dropMemo(next, data.id)),
     tableCounterDrop: (data) => change((next) => (next.counters = next.counters.filter((item, index) => index !== Number(data.id)))),
     pileMenu: (data) => openPileMenu(data.id),
@@ -4483,6 +4497,18 @@ MKH.table = (function () {
           .barrierSides(table(), place)
           .map((other) => [other.uid, '「' + cardOf(other.code).name + '」 쪽 (지금 ' + rules().barrierBetween(table(), uid, other.uid) + '개)']),
         '방벽이 있는 길은 이동 행동으로 건널 수 없어요. 치울 때는 장소 창의 방벽 칸 − 로.',
+      );
+    },
+    placeRoadOpen: () => {
+      const uid = ui.focus.uid;
+      const others = table().places.filter((place) => place.uid !== uid);
+      pickPlace(
+        '어느 장소와 길을 이을까요? (손으로 이어 둔 길이면 끊어요)',
+        (next, picked) => {
+          const [from, to] = [uid, picked].map((one) => rules().placeOf(next, one));
+          rules().setRoad(next, from, to, !rules().roadBetween(from, to));
+        },
+        others.map((place) => place.uid),
       );
     },
     placeBarrierAdd: (data) => {
