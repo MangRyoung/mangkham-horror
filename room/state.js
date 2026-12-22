@@ -17520,7 +17520,7 @@ MKH.tablestate = (function () {
 
   /* 카드 줄 「받는 피해 최대 n( 공격만)」(털갈이하는 혼종 조류 · 혼종 말 · 혼종 가재 낮): 한 번에 받는 피해를 줄인다. attack = 판정 공격인지. */
   function cappedDamage(table, enemy, given, attack) {
-    const eased = given > 0 && attack && autoOn(table) ? alwaysSum(table, enemy, 'taken') : 0;
+    const eased = given > 0 && attack && autoOn(table) ? alwaysSum(table, alwaysForFoe(table, enemy, null), 'taken') : 0;
     const amount = Math.max(0, given + eased) + (given > 0 ? enemy.nextHurt || 0 : 0);
     if (given > 0) {
       delete enemy.nextHurt;
