@@ -1151,9 +1151,7 @@ MKH.table = (function () {
         '」에 부착한 카드' +
         (owner ? ' — ' + owner.name + '의 카드' : '') +
         '. 판에서 조사자 매트 · 승점 더미 · 다른 장소로 끌어 놓아도 돼요.',
-      body:
-        (cardButtonsUse(code, 'clues') || cardButtonsUse(code, 'res') || item.clues || item.res ? countersOf(item) : '') +
-        (cardOf(code).type_code === 'asset' ? laidHurts(cardOf(code), item) : ''),
+      body: countersOf(item) + (cardOf(code).type_code === 'asset' ? laidHurts(cardOf(code), item) : ''),
       primary: attachedTests(code)
         .concat(attachedButtons(place, code))
         .concat(
@@ -1178,9 +1176,15 @@ MKH.table = (function () {
   }
 
   /* 판의 카드(장소에 붙은 카드 · 주요사건 옆 · 주요사건/목적에 붙은 카드) 위의 단서 · 자원 칸. */
+  /* 12-22 22:24 망령 「붙인 카드에 자원을 놓을 방법이 없네」: 적 · 자산에 붙은 카드도 같은 칸 — 파멸과, 쓰임새(탄약 …)가 있는 카드는 그 토큰도. */
   function countersOf(item) {
+    const code = item.code || item;
+    const uses = MKH.auto.usesLabel(code);
     return (
-      view().counter('attachedClue', item.clues || 0, '단서', 0, '', 'clue') + view().counter('attachedRes', item.res || 0, '자원', 0, '', 'resource')
+      view().counter('attachedRes', item.res || 0, '자원', 0, '', 'resource') +
+      view().counter('attachedClue', item.clues || 0, '단서', 0, '', 'clue') +
+      view().counter('attachedDoom', item.doom || 0, '파멸', 0, '', 'doom') +
+      (uses || item.tokens ? view().counter('attachedToken', item.tokens || 0, uses || '토큰') : '')
     );
   }
 
@@ -1965,7 +1969,7 @@ MKH.table = (function () {
     if (!attached) {
       return;
     }
-    ui.focus = { host, attached: Number(index) };
+    ui.focus = { reopen: () => openAttachedCard(id), host, attached: Number(index) };
     const playable = MKH.auto.attachedPlay(found.code);
     const play = playable
       ? [['cardAttachedPlay', '손에 있는 것처럼 내기' + (playable.exhaust ? ' (「' + cardOf(found.code).name + '」 소진)' : ''), { primary: true }]]
@@ -1974,6 +1978,7 @@ MKH.table = (function () {
       title: cardOf(attached.code).name,
       code: attached.code,
       note: '「' + cardOf(found.code).name + '」에 붙어 있어요.',
+      body: countersOf(attached) + (cardOf(attached.code).type_code === 'asset' ? laidHurts(cardOf(attached.code), attached) : ''),
       /* 12-19 19:26 망령 「부착된 카드를 소진시키는 기능 … 무기 마법 부여 / 섬세한 손질 / 혼령 방패」: 붙은 카드 소진 · 준비(딱지가 흐려진다 — 정비 단계에 저절로 준비). */
       primary: play.concat(attachedCardButtons(attached), [
         ['cardAttachedExhaust', attached.exhausted ? '준비하기' : '소진하기', { primary: !playable }],
@@ -3945,9 +3950,11 @@ MKH.table = (function () {
 
   /* 장소에 붙은 카드 위의 단서 · 자원(교섭 카드 — 콘스탄스 듀메인 · 마리아 드실바 …). 번호로만 놓인 카드는 { code } 로 바꿔 얹는다. */
   function attachedCount(next, kind, by) {
-    const loose = ui.focus.side
-      ? (next.agendaSide || []).find((item) => item.uid === ui.focus.side)
-      : ui.focus.threadCard && (rules().threadAttached(next, ui.focus.threadCard) || {}).item;
+    const loose = ui.focus.host
+      ? rules().attachedOn(rules().cardHost(next, ui.focus.host), ui.focus.attached)
+      : ui.focus.side
+        ? (next.agendaSide || []).find((item) => item.uid === ui.focus.side)
+        : ui.focus.threadCard && (rules().threadAttached(next, ui.focus.threadCard) || {}).item;
     if (loose) {
       loose[kind] = step(loose[kind] || 0, by);
       return;
@@ -5160,6 +5167,8 @@ MKH.table = (function () {
     },
     attachedClue: (data) => change((next) => attachedCount(next, 'clues', data.by)),
     attachedRes: (data) => change((next) => attachedCount(next, 'res', data.by)),
+    attachedDoom: (data) => change((next) => attachedCount(next, 'doom', data.by)),
+    attachedToken: (data) => change((next) => attachedCount(next, 'tokens', data.by)),
     attachedDamage: (data) => change((next) => attachedCount(next, 'damage', data.by)),
     attachedHorror: (data) => change((next) => attachedCount(next, 'horror', data.by)),
     attachedExhaust: () =>
@@ -5510,6 +5519,8 @@ MKH.table = (function () {
     'enemyRes',
     'attachedClue',
     'attachedRes',
+    'attachedDoom',
+    'attachedToken',
     'attachedDamage',
     'attachedHorror',
     'attachedExhaust',

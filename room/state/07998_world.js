@@ -832,8 +832,7 @@
     },
     clearDoom: (table) => {
       threadDecks(table).forEach((name) => (table[name].doom = 0));
-      table.places.concat(table.enemies).forEach((one) => (one.doom = 0));
-      zoneItems(table).forEach((one) => one.doom && (one.doom = 0));
+      clearBoardDoom(table);
       autoLog(table, '판의 파멸을 모두 치웠어요.');
     },
     selfTurn: (table, seat, item, effect) => {

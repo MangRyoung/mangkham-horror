@@ -25,6 +25,8 @@
     'enemyRes',
     'attachedClue',
     'attachedRes',
+    'attachedDoom',
+    'attachedToken',
     'attachedDamage',
     'attachedHorror',
     'attachedExhaust',

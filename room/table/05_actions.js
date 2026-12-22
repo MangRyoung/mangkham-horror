@@ -1039,6 +1039,8 @@
     },
     attachedClue: (data) => change((next) => attachedCount(next, 'clues', data.by)),
     attachedRes: (data) => change((next) => attachedCount(next, 'res', data.by)),
+    attachedDoom: (data) => change((next) => attachedCount(next, 'doom', data.by)),
+    attachedToken: (data) => change((next) => attachedCount(next, 'tokens', data.by)),
     attachedDamage: (data) => change((next) => attachedCount(next, 'damage', data.by)),
     attachedHorror: (data) => change((next) => attachedCount(next, 'horror', data.by)),
     attachedExhaust: () =>

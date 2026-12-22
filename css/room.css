@@ -1611,16 +1611,44 @@ img.gi {
   opacity: 0.55;
   font-style: italic;
 }
+/* 12-22 22:24 망령 「붙인 카드에 자원을 놓을 방법이 없네」: 붙은 카드 위의 토큰 — 이름은 줄여도 수는 늘 보이게. */
+.attchip > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.attchip > b {
+  display: block;
+  color: #fff;
+  font-size: 10px;
+}
+.laidtok {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(12, 12, 10, 0.86);
+  color: #fff;
+  font-size: 10px;
+  white-space: nowrap;
+}
 .foeatt {
   position: absolute;
   bottom: 3px;
   left: 3px;
+  right: 3px;
+  width: fit-content;
   z-index: 1;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: 8px;
   background: rgba(60, 46, 22, 0.92);
   color: var(--gold);
   font-size: 10px;
+  line-height: 1.4;
+  text-align: left;
   cursor: pointer;
 }
 /* 탁자 기록 창(12-15 16:04 다듬음): 위 = 되돌리기 · 되돌리기 취소 카드 단추, 거르기 딱지, 아래 = 라운드 · 단계 묶음의 줄들. */

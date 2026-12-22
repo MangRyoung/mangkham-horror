@@ -557,8 +557,9 @@ MKH.tableview = (function () {
       (enemy.shadow ? '<span class="tok shadow" title="은폐 — 그림자 속(장소의 은폐 카드를 드러내면 나와요)">그림자 속</span>' : '');
     /* 09:31 망령 「교전은 … 작게 토큰 띄울 게 아니라 서로 교전 선으로 묶어줘」: 판 위의 적은 교전 상대와 선으로 잇는다(room/table.js drawEngagements). 판 밖의 적만 얼굴 딱지. */
     const massive = MKH.auto.hasKeyword(enemy.code, '거대');
+    const stuckWords = (enemy.attached || []).map(laidWords).filter(Boolean).join(' · ');
     const stuck = (enemy.attached || []).length
-      ? `<span class="foeatt" data-do="cardAttachedOpen" data-id="enemy:${escape(enemy.uid)}|0" title="붙은 카드: ${escape(enemy.attached.map((item) => cardOf(item.code).name).join(', '))} — 눌러서 떼기">붙음 ${enemy.attached.length}</span>`
+      ? `<span class="foeatt" data-do="cardAttachedOpen" data-id="enemy:${escape(enemy.uid)}|0" title="붙은 카드: ${escape(enemy.attached.map((item) => cardOf(item.code).name).join(', '))} — 눌러서 토큰 놓기 · 떼기">붙음 ${enemy.attached.length}${stuckWords ? ' · ' + escape(stuckWords) : ''}</span>`
       : '';
     const badge =
       `<span class="foehp">${enemy.damage}/${health || '?'}</span>` + tokens + stuck + (engaged && !enemy.at ? faceHtml(engaged, 'tiny') : '');
@@ -627,7 +628,7 @@ MKH.tableview = (function () {
       `<div class="toks">${tokens}</div>` +
       `<div class="standees${here.length > 2 ? ' crowd' : ''}">${here.map((seat) => standeeHtml(table, seat)).join('')}</div>` +
       `<div class="foes" data-drag="enemy" style="--step:${foeStep(foes.length)}px">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>` +
-      `<div class="attached" data-drag="attached">${(place.attach || []).map((item, index) => cardHtml(item.code || item, { action: 'attachedOpen', id: place.uid + ':' + index, tilt: Boolean(item.exhausted), facedown: Boolean(item.facedown) })).join('')}</div>`
+      `<div class="attached" data-drag="attached">${(place.attach || []).map((item, index) => cardHtml(item.code || item, { action: 'attachedOpen', id: place.uid + ':' + index, tilt: Boolean(item.exhausted), facedown: Boolean(item.facedown), badge: laidBadge(item) })).join('')}</div>`
     );
   }
 
@@ -1517,6 +1518,27 @@ MKH.tableview = (function () {
     return item.doom ? `<span class="usebadge doombadge" title="파멸">${glyph('doom')}<b>${item.doom}</b></span>` : '';
   }
 
+  /* 12-22 22:24 망령 「붙인 카드에 자원을 놓을 방법이 없네」: 붙은 카드 위의 토큰을 딱지에도 — 「자원 2 · 파멸 1」. */
+  const LAID_TOKENS = [
+    ['res', '자원'],
+    ['clues', '단서'],
+    ['doom', '파멸'],
+    ['tokens', '토큰'],
+    ['damage', '피해'],
+    ['horror', '공포'],
+  ];
+
+  function laidWords(item) {
+    return LAID_TOKENS.filter(([key]) => item[key])
+      .map(([key, word]) => word + ' ' + item[key])
+      .join(' · ');
+  }
+
+  function laidBadge(item) {
+    const words = laidWords(item);
+    return words ? `<span class="laidtok">${escape(words)}</span>` : '';
+  }
+
   /* 붙은 카드(item.attached — 12-15 16:13 「다른 카드에 부착」): 카드 밑에 이름 딱지 한 줄씩. 누르면 그 카드 창(떼어서 버리기 · 주인의 손으로), 마우스를 올리면 크게 보기. host = 대상 id. */
   function attachedChipsHtml(item, host) {
     const attached = item.attached || [];
@@ -1525,7 +1547,7 @@ MKH.tableview = (function () {
       .filter(({ entry }) => !entry.hidden)
       .map(
         ({ entry, index }) =>
-          `<button class="attchip${entry.exhausted ? ' spent' : ''}" data-do="cardAttachedOpen" data-id="${escape(host)}|${index}" data-code="${escape(entry.code)}" title="붙은 카드${entry.exhausted ? '(소진)' : ''} — 눌러서 소진 · 내기 · 떼기">${entry.exhausted ? '⤵ ' : ''}${escape(cardOf(entry.code).name)}</button>`,
+          `<button class="attchip${entry.exhausted ? ' spent' : ''}" data-do="cardAttachedOpen" data-id="${escape(host)}|${index}" data-code="${escape(entry.code)}" title="붙은 카드${entry.exhausted ? '(소진)' : ''} — 눌러서 소진 · 내기 · 떼기">${entry.exhausted ? '⤵ ' : ''}<span>${escape(cardOf(entry.code).name)}</span>${laidWords(entry) ? '<b>' + escape(laidWords(entry)) + '</b>' : ''}</button>`,
       );
     /* 12-17 03:21 밑에 쌓은 덱(밀거래 시장 덱)은 장수만. */
     const hidden = attached.filter((entry) => entry.hidden).length;

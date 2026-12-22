@@ -658,8 +658,22 @@
     return seatList(table).flatMap((seat) => seat.play.concat(seat.threat));
   }
 
+  /* 12-22 22:24 망령 「붙인 카드에 자원을 놓을 방법이 없네」: 다른 카드 · 장소에 붙은 카드도 판의 카드라 그 위의 파멸을 같이 세고 같이 치운다. */
+  function cardsOnCards(table) {
+    const hosts = table.enemies.concat(zoneItems(table));
+    return hosts
+      .flatMap((host) => host.attached || [])
+      .concat(table.places.flatMap((place) => place.attach || []).filter((one) => typeof one === 'object'));
+  }
+
   function zoneDoom(table) {
-    return zoneItems(table).reduce((sum, item) => sum + (item.doom || 0), 0);
+    return zoneItems(table)
+      .concat(cardsOnCards(table))
+      .reduce((sum, item) => sum + (item.doom || 0), 0);
+  }
+
+  function clearBoardDoom(table) {
+    table.places.concat(table.enemies, zoneItems(table), cardsOnCards(table)).forEach((item) => item.doom && (item.doom = 0));
   }
 
   /* 12-19: 카드에 인쇄되지 않은 한도(구문 「파멸 한도: n」 — 외부 신들의 전쟁 「그룹마다 6」)가 먼저. */
@@ -712,7 +726,7 @@
       const cleared = totalDoom(table, deckName);
       const board = !table.tracks;
       if (board) {
-        table.places.concat(table.enemies, zoneItems(table)).forEach((item) => (item.doom = 0));
+        clearBoardDoom(table);
       }
       advance(table, deckName);
       autoLog(
