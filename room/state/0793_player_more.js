@@ -206,9 +206,13 @@
   }
 
   /* 고난의 시험대: 정해 둔 기본값(없으면 카드에 인쇄된 값). seatStat 이 묻는다. */
-  function setBase(seat, key, printed) {
+  function setBase(seat, key, printed, handOut) {
     const set = (seat.baseSets || []).filter((one) => one.skill === key).pop();
-    return set ? set.value : printed;
+    if (set) {
+      return set.value;
+    }
+    const byHand = key === 'health' || key === 'sanity' ? 0 : MKH.auto.handStats(seat.code);
+    return byHand ? Math.min(byHand, seat.hand.length - handOut) : printed;
   }
 
   function effectUseInstead(table, seat, item, effect) {
@@ -751,6 +755,10 @@
 
   function putCost(seat, code, cost, margin) {
     const printed = Math.max(0, Number((MKH.data.card(code) || {}).cost) || 0);
+    /* 윌슨 리처즈: 방금 손으로 되돌린 도구보다 비싸지 않은 것만, 비용 없이. */
+    if (cost === '이하') {
+      return printed <= (seat.backCost || 0) ? 0 : Infinity;
+    }
     const cut = cost === '그대로' ? 0 : cost === '-X' ? seat.backCost || 0 : cost === '-차이' ? margin || 0 : Number(cost.slice(1)) || 0;
     return cost ? Math.max(0, printed - cut) : 0;
   }
@@ -763,7 +771,11 @@
       (code) => (MKH.data.card(code) || {}).type_code === 'asset' && !isWeakness(code) && traitsFit(code, effect.traits),
     ).filter(({ code }) => putCost(seat, code, effect.cost, wonBy(table, item)) <= seat.resources);
     const options = pool.map(({ code, owner, pile }) => ({
-      text: '「' + nameOf(code) + '」' + (effect.cost ? ' (자원 ' + putCost(seat, code, effect.cost, wonBy(table, item)) + ')' : ''),
+      text:
+        '「' +
+        nameOf(code) +
+        '」' +
+        (effect.cost && effect.cost !== '이하' ? ' (자원 ' + putCost(seat, code, effect.cost, wonBy(table, item)) + ')' : ''),
       tile: { card: code, owner: owner.id },
       effects: [
         {
@@ -925,7 +937,7 @@
       return;
     }
     const ended = Boolean(table.test.endCards);
-    const mine = ([owner, code]) => effect.all || (owner === seat && (MKH.data.card(code) || {}).type_code === 'skill');
+    const mine = ([owner, code]) => effect.all || (owner === seat && (effect.own || (MKH.data.card(code) || {}).type_code === 'skill'));
     const others = (table.test.endCards || committedCards(table)).filter((entry) => mine(entry) && entry[1] !== item.code);
     if (effect.all) {
       others.forEach(([owner, code]) => (ended ? backToHand(table, owner, code) : keepLater(table, owner, code)));
@@ -980,10 +992,12 @@
   /* ── 자산 고르기(재충전 · 심야 근무 …) ── */
   /* 12-22 망령 「더 자동화 해 남은 것도」: 고른 자산에 할 일을 할 수 없는 자산은 고르기 창에 띄우지 않는다(토큰 빼기 = 토큰 있는 것 · 버리기 = 영구 아닌 것 …). */
   const ASSET_SUITS = {
-    assetTokens: (asset, effect) => (asset.tokens || 0) > 0 || (effect.by > 0 && MKH.auto.startingUses(asset.code, 1) > 0),
+    pickedTokens: (asset, effect) => (asset.tokens || 0) > 0 || (effect.by > 0 && MKH.auto.startingUses(asset.code, 1) > 0),
     assetCash: (asset) => (asset.tokens || 0) > 0,
     assetGive: (asset) => !(MKH.data.card(asset.code) || {}).permanent,
     assetOnto: (asset, effect) => !effect.under || !(MKH.data.card(asset.code) || {}).permanent,
+    assetHurt: (asset, effect) => (effect.by > 0 ? soakLimit(asset, effect.take) > 0 : (asset[effect.take] || 0) > 0),
+    assetClue: (asset, effect) => effect.by > 0 || (asset.clues || 0) > 0,
     assetDo: (asset, effect) => (effect.what === '준비' ? asset.exhausted : !(MKH.data.card(asset.code) || {}).permanent),
   };
 
@@ -1569,7 +1583,7 @@
     commitLater: effectCommitLater,
     withAsset: effectWithAsset,
     onAsset: effectOnAsset,
-    assetTokens: pickedAsset((table, owner, asset, effect) => (asset.tokens = Math.max(0, (asset.tokens || 0) + effect.by))),
+    pickedTokens: pickedAsset((table, owner, asset, effect) => (asset.tokens = Math.max(0, (asset.tokens || 0) + effect.by))),
     assetDo: pickedAsset((table, owner, asset, effect) => ASSET_DOES[effect.what](table, owner, asset)),
     discardPicked: picked((table, seat, enemy) => discardEnemy(table, enemy.uid)),
     bondedHere: effectBondedHere,

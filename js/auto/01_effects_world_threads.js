@@ -89,7 +89,6 @@
     ],
     [/^고른 적 무리 \+(\d+)$/, 'pickedSwarm', (found) => ({ count: Number(found[1]) }), ['고른 적에 무리 카드 더하기', '고른 적 무리 +1']],
     [/^단서 \+(\d+)인원$/, 'cluesGainPer', (found) => ({ count: Number(found[1]) }), ['조사자당 단서 받기(더미에서)', '단서 +2인원']],
-    [/^고른 적 단서 \+(\d+)$/, 'pickedClueMore', (found) => ({ count: Number(found[1]) }), ['고른 적 위에 단서 놓기', '고른 적 단서 +1']],
     [
       /^고른 적 피해 (-?\d+)인원$/,
       'pickedHurtPer',

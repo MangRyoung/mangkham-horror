@@ -533,7 +533,7 @@
 
   /* 보정 · 카드를 더한 지금 수치(0 아래로는 안 내려간다). */
   function seatStat(seat, key, testKind = '', handOut = 0) {
-    const printed = setBase(seat, key, (MKH.data.card(seat.code) || {})[SEAT_STATS[key]] || 0);
+    const printed = setBase(seat, key, (MKH.data.card(seat.code) || {})[SEAT_STATS[key]] || 0, handOut);
     const base = Math.max(printed, chosenBase(seat, key));
     return Math.max(
       0,
@@ -778,7 +778,7 @@
         assistBonus(owner, code, test) +
         ruleIcons(table, owner, code, test) +
         spentIconsOf(test, code),
-      0,
+      twiceIcons(test, iconSkill),
     );
     const tokens = table.drawn.map((token) => tokenValue(table, ruleToken(table, token)));
     const tokenSum = tokens.reduce(
@@ -1056,6 +1056,7 @@
     seat.horror += strike.horror;
     /* 12-17 09:34 「공격을 취소한다」 사건(포위 · 몸으로 막기 …)이 무르도록 가장 최근 공격을 적어 둔다. */
     table.lastAttack = { seat: seat.id, enemy: enemy.uid, damage: strike.damage, horror: strike.horror, logN: table.logN || 0 };
+    seat.struckRound = table.round;
     log(table, '「' + card.name + '」이(가) ' + seat.name + '을(를) 공격: 피해 ' + strike.damage + ' · 공포 ' + strike.horror + '.');
     /* 12-20 망령 「계속 해」(적 강제): 「이 적이 공격한 뒤」(어린 늑대 혼종 치유 · 순례자 시종 파멸 · 매복하는 그림자 …). */
     if (autoOn(table)) {

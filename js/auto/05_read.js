@@ -354,6 +354,12 @@
       .reduce((sum, line) => sum + line.by, 0);
   }
 
+  /* 능력치가 손 카드 수인 조사자(산산이 조각난 자아) — 그 한도, 아니면 0. */
+  function handStats(code) {
+    const [line] = effects('cards', code, 'handStats');
+    return line ? line.max : 0;
+  }
+
   function condStats(code) {
     return effects('cards', code, 'condStat');
   }
@@ -928,6 +934,7 @@
     linesOf,
     startingUses,
     condStats,
+    handStats,
     selfCuts,
     auraStats,
     usesLabel,

@@ -586,7 +586,6 @@
   Object.assign(COUNT_OF, {
     '장소 밑 카드': (table) => allUnder(table).length,
     '내 장소 밑 카드': (table, seat) => underMe(table, seat).length,
-    '고른 적 받은 피해': (table) => (targetEnemy(table) || {}).damage || 0,
     '납치된 카드': (table) => pileOf(table, ABDUCTED).length + allUnder(table).length,
   });
 

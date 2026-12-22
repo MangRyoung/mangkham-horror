@@ -606,6 +606,7 @@
       roundEndForced(table);
       clearTimedEffects(table, '라운드');
       table.round += 1;
+      seatList(table).forEach((seat) => (seat.roundAt = seat.at));
     }
     table.phase = (table.phase + 1) % PHASES.length;
     clearShown(table);

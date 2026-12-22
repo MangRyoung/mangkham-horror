@@ -1475,7 +1475,7 @@ MKH.auto = (function () {
       ['장소를 골라 이동(멈출 수 있음)', '이동 고르기 이어진 곳 교전 안 함 ×3까지'],
     ],
     [
-      /^골라 들이기 (손|버린 더미|모두의 버린 더미|덱|덱 위 \d+장|덱과 버린 더미) (\S+)(?: 비용 (그대로|-\d+|-X|-차이|X))?(?: (차례 끝에 손으로|라운드 끝에 버리기|라운드 끝에 덱에 섞기|이 카드에 얹기))?(?:: (\{.+\}))?$/,
+      /^골라 들이기 (손|버린 더미|모두의 버린 더미|덱|덱 위 \d+장|덱과 버린 더미) (\S+)(?: 비용 (그대로|이하|-\d+|-X|-차이|X))?(?: (차례 끝에 손으로|라운드 끝에 버리기|라운드 끝에 덱에 섞기|이 카드에 얹기))?(?:: (\{.+\}))?$/,
       'putPick',
       (found) => ({
         from: found[1],
@@ -1509,9 +1509,9 @@ MKH.auto = (function () {
       ['내 자산을 골라 손으로', '자산 골라 손으로 Item'],
     ],
     [
-      /^올린 카드 (하나|모두) 돌려받기$/,
+      /^올린 (내 )?카드 (하나|모두) 돌려받기$/,
       'commitBack',
-      (found) => ({ all: found[1] === '모두' }),
+      (found) => ({ own: Boolean(found[1]), all: found[2] === '모두' }),
       ['판정에 올린 (다른) 카드를 버리지 않고 손으로', '올린 카드 하나 돌려받기'],
     ],
     [
@@ -1622,7 +1622,7 @@ MKH.auto = (function () {
       }),
       ['내(같은 장소 조사자의) 자산을 하나 골라 「고른 자산 …」 일들을', '자산 고르기 같은 장소 특성 Spell|Relic: 고른 자산 토큰 +3'],
     ],
-    [/^고른 자산 토큰 ([+-]\d+)$/, 'assetTokens', (found) => ({ by: Number(found[1]) }), ['고른 자산의 토큰', '고른 자산 토큰 +3']],
+    [/^고른 자산 토큰 ([+-]\d+)$/, 'pickedTokens', (found) => ({ by: Number(found[1]) }), ['고른 자산의 토큰', '고른 자산 토큰 +3']],
     [/^고른 자산 (버리기|손으로|준비|소진)$/, 'assetDo', (found) => ({ what: found[1] }), ['고른 자산을 버리기 · 준비 · 소진', '고른 자산 버리기']],
     [/^라운드 끝에 일: (.+)$/, 'atRoundEnd', (found) => ({ text: found[1] }), ['이번 라운드가 끝날 때 하는 일', '라운드 끝에 일: 카드 뽑기 1']],
     [/^다음 차례 행동 ([+-]\d+)$/, 'actionBonus', (found) => ({ count: Number(found[1]) }), ['다음 차례에 행동 더', '다음 차례 행동 +1']],
@@ -1894,9 +1894,9 @@ MKH.auto = (function () {
     [/^쓰러뜨린 적 승점 더미로$/, 'buryDefeated', () => ({}), ['방금 쓰러뜨린 적을 승점 더미에', '쓰러뜨린 적 승점 더미로']],
     [/^위협 영역 모두 버리기$/, 'clearThreat', () => ({}), ['내 위협 영역의 카드를 모두 버리기', '위협 영역 모두 버리기']],
     [
-      /^(다른 조사자의 )?버린 더미 기술 판정에 올리기(?: (이 카드))?(?: 직업 (\S+))?( 덱 밑으로)?$/,
+      /^(다른 조사자의 )?버린 더미 기술 판정에 올리기(?: (이 카드))?(?: 직업 (\S+))?( 덱 밑으로| 끝나면 손으로)?$/,
       'commitFromDiscard',
-      (found) => ({ others: Boolean(found[1]), self: Boolean(found[2]), faction: found[3] || '', to: found[4] ? '덱 밑으로' : '덱에 섞기' }),
+      (found) => ({ others: Boolean(found[1]), self: Boolean(found[2]), faction: found[3] || '', to: found[4] ? found[4].trim() : '덱에 섞기' }),
       ['버린 더미의 기술을 이 판정에(끝나면 덱에 섞기 · 덱 밑으로)', '버린 더미 기술 판정에 올리기'],
     ],
     [/^덱에서 이 카드 (손으로|버리기|플레이 영역에)$/, 'fromDeck', (found) => ({ to: found[1] }), ['찾다가 나온 이 카드를', '덱에서 이 카드 버리기']],
@@ -2176,7 +2176,6 @@ MKH.auto = (function () {
       ['고른 적이 그쪽으로 한 걸음', '고른 적 한 걸음 나'],
     ],
     [/^고른 적 나와 교전하고 공격$/, 'pickedStrike', () => ({}), ['고른 적이 준비 · 내 장소로 와서 교전 · 공격', '고른 적 나와 교전하고 공격']],
-    [/^고른 적의 공격$/, 'pickedHit', () => ({}), ['고른 적이 나를 공격', '고른 적의 공격']],
     [/^고른 적 피해 -(\d+)$/, 'pickedMend', (found) => ({ count: Number(found[1]) }), ['고른 적의 피해 치유', '고른 적 피해 -1']],
     [/^고른 적 승점 더미로$/, 'pickedWin', () => ({}), ['고른 적을 승점 더미로', '고른 적 승점 더미로']],
     [/^고른 적의 단서 모두 내게$/, 'pickedClues', () => ({}), ['고른 적 위의 단서를 모두 가져오기', '고른 적의 단서 모두 내게']],
@@ -2523,7 +2522,7 @@ MKH.auto = (function () {
     [/^고른 적 카드 (\S+)$/, (found) => ({ kind: 'foeCode', want: true, codes: found[1].split('|') })],
     [/^고른 적 특성 (\S+)$/, (found) => ({ kind: 'foeTrait', want: true, traits: found[1].split('|') })],
     [/^고른 적 내 장소에$/, () => ({ kind: 'pickedHere', want: true })],
-    [/^고른 적 (나와 )?교전함$/, (found) => ({ kind: 'pickedHeld', want: true, me: Boolean(found[1]) })],
+    [/^고른 적 (나와 )?교전함$/, (found) => ({ kind: 'pickedEngaged', want: true, me: Boolean(found[1]) })],
     [/^고른 적 장소 카드 (\S+)$/, (found) => ({ kind: 'pickedAt', want: true, codes: found[1].split('|') })],
     [/^추격 특성 있음 (\S+)$/, (found) => ({ kind: 'pursuitHas', want: true, trait: found[1] })],
     [/^위협에 (\S+)$/, (found) => ({ kind: 'threatHas', want: true, codes: found[1].split('|') })],
@@ -3447,7 +3446,6 @@ MKH.auto = (function () {
     ],
     [/^고른 적 무리 \+(\d+)$/, 'pickedSwarm', (found) => ({ count: Number(found[1]) }), ['고른 적에 무리 카드 더하기', '고른 적 무리 +1']],
     [/^단서 \+(\d+)인원$/, 'cluesGainPer', (found) => ({ count: Number(found[1]) }), ['조사자당 단서 받기(더미에서)', '단서 +2인원']],
-    [/^고른 적 단서 \+(\d+)$/, 'pickedClueMore', (found) => ({ count: Number(found[1]) }), ['고른 적 위에 단서 놓기', '고른 적 단서 +1']],
     [
       /^고른 적 피해 (-?\d+)인원$/,
       'pickedHurtPer',
@@ -4049,6 +4047,65 @@ MKH.auto = (function () {
   function iconSpoilsOf(text) {
     return Array.from(text.matchAll(/(\S+) (\{.+?\})(?= |$)/g)).map((found) => ({ skill: SKILL_KEYS[found[1]], effects: parseLinked(found[2]) }));
   }
+  /* ── 조각 01_effects_world_zsign.js — 고대 표식 효과와 조사자 능력의 남은 일(실행 room/state 079999_zsign) ── */
+  /* 12-22 10:50 망령 「차례대로 전부」: 고대 표식을 뽑아도 수치만 붙던 조사자들(짐 컬버 · 리타 영 · 아미나 지단 · 사일러스 마쉬 …). */
+  EFFECTS.push(
+    [
+      /^이 토큰을 (skull|curse|bless|cultist|tablet|elder_thing)로 보기$/,
+      'tokenAs',
+      (found) => ({ to: found[1] }),
+      ['뽑은 고대 표식을 다른 기호로 치기', '이 토큰을 skull로 보기'],
+    ],
+    [
+      /^(올린|밑) 카드 하나만 아이콘 두 배$/,
+      'iconTwice',
+      (found) => ({ beneath: found[1] === '밑' }),
+      ['올린 카드 하나(또는 내 조사자 밑 카드)의 아이콘만 두 배로', '올린 카드 하나만 아이콘 두 배'],
+    ],
+    [
+      /^내 능력 한도 풀기 라운드까지$/,
+      'limitOff',
+      () => ({}),
+      ['조사자 능력의 「라운드 1회」를 이번 라운드 동안 세지 않기', '내 능력 한도 풀기 라운드까지'],
+    ],
+    [/^카드 파멸 모두 옮기기$/, 'doomShift', () => ({}), ['내 장소의 카드 하나의 파멸을 모두 다른 카드로', '카드 파멸 모두 옮기기']],
+    [
+      /^버린 더미 1장만 남기고 덱에 섞기$/,
+      'discardKeep',
+      () => ({}),
+      ['버린 더미에서 남길 한 장을 고르고 나머지를 덱에', '버린 더미 1장만 남기고 덱에 섞기'],
+    ],
+    [
+      /^카드 (\S+) 밑에서 하나 손으로$/,
+      'underToHand',
+      (found) => ({ codes: found[1].split('|') }),
+      ['내 그 카드 밑의 카드 하나를 주인 손으로', '카드 89002 밑에서 하나 손으로'],
+    ],
+    [
+      /^판에 붙은 내 카드 하나 손으로$/,
+      'laidBack',
+      () => ({}),
+      ['장소 · 적 · 주요사건에 붙은 내 카드를 골라 손으로', '판에 붙은 내 카드 하나 손으로'],
+    ],
+    [/^이 카드 장소에서 단서 1 발견$/, 'discoverHere', () => ({}), ['이 카드가 붙은 장소의 단서 1을 내가 발견', '이 카드 장소에서 단서 1 발견']],
+    [/^내 카드 준비 (\S+)$/, 'readyCode', (found) => ({ codes: found[1].split('|') }), ['내 영역의 그 카드를 준비', '내 카드 준비 02014']],
+    [
+      /^판정한 적에 (주머니|뽑은) 토큰 봉인 (\S+)$/,
+      'sealFoe',
+      (found) => ({ drawn: found[1] === '뽑은', tokens: found[2].split('|') }),
+      ['회피한 적에 토큰을 봉인(주머니 = 하나 골라, 뽑은 = 이 판정에 나온 것 모두)', '판정한 적에 주머니 토큰 봉인 bless|curse'],
+    ],
+    [
+      /^적에 봉인한 토큰 하나 (풀고 그 적 소진|풀고 그 적 파멸 -1|이 판정에)$/,
+      'foeSealUse',
+      (found) => ({ how: found[1] }),
+      ['적에 봉인해 둔 토큰을 풀어 준비 · 파멸을 막거나, 뽑는 대신 쓰기', '적에 봉인한 토큰 하나 풀고 그 적 소진'],
+    ],
+  );
+  MORE_IF_CONDS.push(
+    [/^이번 라운드 공격받음$/, () => ({ kind: 'struckNow', want: true })],
+    [/^라운드 시작한 곳에서 (\d)칸 이상$/, (found) => ({ kind: 'farFromStart', want: true, count: Number(found[1]) })],
+  );
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [
@@ -4577,6 +4634,12 @@ MKH.auto = (function () {
       'stat',
       (found) => ({ stat: STAT_KEYS[found[1]], by: Number(found[2]), during: found[3] ? ACT_KINDS[found[3]] : '' }),
       ['늘 붙는 능력치', '능력치: 지식 +1 조사 중'],
+    ],
+    [
+      /^기본 능력치 = 손 카드 최대 (\d+)$/,
+      'handStats',
+      (found) => ({ max: Number(found[1]) }),
+      ['네 능력치가 손 카드 수인 조사자(카드에 X 로 인쇄)', '기본 능력치 = 손 카드 최대 5'],
     ],
     /* 12-22 망령 「1번 2번 해보고」: 조건이 맞을 때만 · 그 수만큼 붙는 능력치(신문 · 셀라이노 단편 · 데이비드 렌필드 · 이스의 열쇠). 셈은 room/state 0791 SEAT_COUNTS. */
     [
@@ -6192,6 +6255,7 @@ MKH.auto = (function () {
     'commitRule',
     'iconRule',
     'condStat',
+    'handStats',
     'selfCut',
     'auraStat',
     'onFlipEnemy',
@@ -6424,6 +6488,7 @@ MKH.auto = (function () {
     gameEnd: '게임이 끝날 때',
     turnGrant: '묶인 행동',
     condStat: '조건 능력치',
+    handStats: '기본 능력치',
     selfCut: '제 비용 깎기',
     auraStat: '같은 장소 모두 능력치',
     slot: '슬롯 칸',
@@ -6771,7 +6836,20 @@ MKH.auto = (function () {
     ['고대 표식', ['elderSign', 'elderCount', 'elderWin', 'elderReveal', 'elderSuccess'], 'lines'],
     [
       '늘 붙는 것',
-      ['stat', 'condStat', 'extraActions', 'slot', 'handSize', 'startResources', 'redraw', 'upkeepRule', 'usesBonus', 'parleyMod', 'openTop'],
+      [
+        'stat',
+        'condStat',
+        'handStats',
+        'extraActions',
+        'slot',
+        'handSize',
+        'startResources',
+        'redraw',
+        'upkeepRule',
+        'usesBonus',
+        'parleyMod',
+        'openTop',
+      ],
       'lines',
     ],
     [
@@ -7280,6 +7358,12 @@ MKH.auto = (function () {
     return effects('cards', code, 'stat')
       .filter((line) => line.stat === stat && (!line.during || line.during === testKind))
       .reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* 능력치가 손 카드 수인 조사자(산산이 조각난 자아) — 그 한도, 아니면 0. */
+  function handStats(code) {
+    const [line] = effects('cards', code, 'handStats');
+    return line ? line.max : 0;
   }
 
   function condStats(code) {
@@ -7856,6 +7940,7 @@ MKH.auto = (function () {
     linesOf,
     startingUses,
     condStats,
+    handStats,
     selfCuts,
     auraStats,
     usesLabel,

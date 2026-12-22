@@ -369,8 +369,21 @@
     }
   }
 
+  const SNARE_RULE = '준비되려 하면 이 카드를 버림';
+
+  /* 12-22 올가미 덫: 붙은 적이 준비되려 하면 준비하는 대신 그 카드를 버린다(「붙은 적: 준비되려 하면 이 카드를 버림」). */
+  function snareHolds(table, enemy) {
+    const at = enemy.exhausted ? (enemy.attached || []).findIndex((card) => MKH.auto.hostRules(card.code).includes(SNARE_RULE)) : -1;
+    if (at >= 0) {
+      autoLog(table, '「' + nameOf(enemy.code) + '」 — 준비되는 대신 「' + nameOf(enemy.attached[at].code) + '」을(를) 버려요.');
+      detachCard(table, 'enemy:' + enemy.uid, at, false);
+    }
+    return at >= 0;
+  }
+
   function readyEnemies(table) {
     table.enemies.forEach((enemy) => {
+      enemy.stayDown = snareHolds(table, enemy) || enemy.stayDown;
       enemy.exhausted = Boolean(enemy.stayDown && enemy.exhausted);
       delete enemy.stayDown;
     });

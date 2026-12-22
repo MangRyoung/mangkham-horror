@@ -314,7 +314,6 @@
       }
     }),
     pickedStrike: picked((table, seat, enemy) => strikeFrom(table, seat, enemy, false)),
-    pickedHit: picked((table, seat, enemy) => enemyHits(table, enemy, seat)),
     pickedMend: picked((table, seat, enemy, effect) => {
       enemy.damage = Math.max(0, enemy.damage - effect.count);
       autoLog(table, '「' + nameOf(enemy.code) + '」 — 피해 ' + effect.count + ' 치유(남은 피해 ' + enemy.damage + ').');
@@ -1707,7 +1706,7 @@
     pickedHurt: (table) => Boolean(targetEnemy(table)) && targetEnemy(table).damage > 0,
     pickedReady: (table) => Boolean(targetEnemy(table)) && !targetEnemy(table).exhausted,
     pickedHere: (table, seat) => Boolean(seat && targetEnemy(table)) && targetEnemy(table).at === seat.at,
-    pickedHeld: (table, seat, cond) =>
+    pickedEngaged: (table, seat, cond) =>
       Boolean(targetEnemy(table)) && (cond.me ? targetEnemy(table).engaged === seat.id : Boolean(targetEnemy(table).engaged)),
     pickedAt: (table, seat, cond) => Boolean(targetEnemy(table)) && cond.codes.includes((placeOf(table, targetEnemy(table).at) || {}).code),
     pursuitHas: (table, seat, cond) => (table.pursuit || []).some((enemy) => hasTraitCode(enemy.code, cond.trait)),

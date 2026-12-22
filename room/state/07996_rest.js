@@ -706,7 +706,7 @@
     const owner = table.seats[effect.owner];
     owner.discard.splice(owner.discard.lastIndexOf(effect.code), 1);
     assistWith(table, owner, effect.code, false);
-    table.test.keep = (table.test.keep || []).concat({ seat: owner.id, code: effect.code, to: effect.to });
+    table.test.keep = (table.test.keep || []).concat({ seat: owner.id, code: effect.code, to: effect.to === '끝나면 손으로' ? '' : effect.to });
     commitNowEffects(table, seat, effect.code);
   }
 
@@ -1230,7 +1230,6 @@
     '고른 적 자원': (table) => (targetEnemy(table) || {}).res || 0,
     '고른 자산 맞는 아이콘': matchingIcons,
     '파멸 있는 내 카드': (table, seat) => seat.play.concat(seat.threat).filter((one) => one.doom).length,
-    '이 카드 피해': (table, seat, item) => item.damage || 0,
     '이 카드 피해 공포': (table, seat, item) => (item.damage || 0) + (item.horror || 0),
   });
 

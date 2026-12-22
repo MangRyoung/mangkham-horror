@@ -153,6 +153,10 @@
   }
 
   function ruleToken(table, token) {
+    const read = table.test && table.test.readAs;
+    if (read && read.from === token) {
+      return read.to;
+    }
     const seat = table.test && table.seats[table.test.seat];
     const swap = seat && seatRules(table, seat, '토큰 바꿈').find(({ part }) => part.from.includes(token));
     return swap ? swap.part.to : token;

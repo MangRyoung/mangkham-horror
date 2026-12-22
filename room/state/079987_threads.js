@@ -343,7 +343,6 @@
     },
     cardTokens: effectCardTokens,
     codeToHand: effectCodeToHand,
-    pickedClueMore: picked((table, seat, enemy, effect) => (enemy.clues = (enemy.clues || 0) + effect.count)),
     pickedSwarm: picked((table, seat, enemy, effect) => addSwarmCards(table, enemy, effect.count)),
     cluesGainPer: (table, seat, item, effect) => runEffects(table, seat, item, [{ op: 'clues', by: effect.count * Math.max(1, table.order.length) }]),
     pickedHurtPer: (table, seat, item, effect) => {

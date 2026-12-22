@@ -2255,12 +2255,17 @@
      게임은 pressedGame, 판정은 그 판정에(12-22 — 판정이 끝나면 같이 사라진다). */
   const PRESS_SPANS = { 라운드: '이번 라운드에', 게임: '이번 게임에', 차례: '이번 차례에', 단계: '이번 단계에', 판정: '이번 판정에' };
 
+  /* 12-22 리타 영: 고대 표식을 뽑은 라운드에는 조사자 능력의 「라운드 1회」를 세지 않는다(「내 능력 한도 풀기 라운드까지」). */
+  function limitLifted(table, seat, button, code) {
+    return seat.limitOff === table.round && button.span === '라운드' && !button.group && code.startsWith(seat.code + ':');
+  }
+
   function pressedSpot(table, seat, button, code) {
     const list = button.span === '게임' ? 'pressedGame' : 'pressed';
     const holder = button.span === '판정' && table.test ? table.test : button.group ? table : seat;
     const key = code + (['차례', '단계'].includes(button.span) ? '@' + ONCE_STAMPS[button.span](table) : '');
     return {
-      count: () => (holder[list] || []).filter((one) => one === key).length,
+      count: () => (limitLifted(table, seat, button, code) ? 0 : (holder[list] || []).filter((one) => one === key).length),
       mark: () => (holder[list] = (holder[list] || []).concat(key)),
     };
   }

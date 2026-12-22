@@ -1520,7 +1520,9 @@ def elder_lines(card, text):
 ELDER_HEADS = ('고대 표식: ', '고대 표식 ', '단추 고대 표식 — ')
 ELDER_FIXED = re.compile(r'^고대 표식: (X|[+-]?\d+)$')
 ELDER_WHEN = '때 토큰 elder_sign'
-ELDER_WHEN_MARK = ELDER_WHEN
+
+
+ELDER_DOES_HEADS = ('단추 고대 표식 — ', '고대 표식 공개: ', '고대 표식 성공하면: ')
 
 
 def elder_made(line):
@@ -1528,11 +1530,12 @@ def elder_made(line):
 
 
 def refresh_elder(kept, made, code):
-    """12-19: 글에서 읽은 고대 표식 줄. 셈 · 자동 성공 · 공개 · 성공하면 · 단추는 새로 읽은 것으로 바꾸고(손으로 적은 고대 표식 단추가 있는 카드는 단추를 건드리지 않는다),
+    """12-19: 글에서 읽은 고대 표식 줄. 셈 · 자동 성공 · 공개 · 성공하면 · 단추는 새로 읽은 것으로 바꾸고, 손으로 적은 줄(auto_manual)은 남긴다
+    (12-22 — 손으로 적은 고대 표식 일이 다시 만들 때마다 지워지던 것. 손 줄이 있으면 글에서 읽은 일은 얹지 않는다).
     보정(「고대 표식: +N」)은 SCED 자료에 없을 때만 얹는다. 바꾼 줄 수."""
-    hand_buttons = any(line.startswith('단추 고대 표식 — ') and not line.endswith(ELDER_WHEN_MARK) and ELDER_WHEN not in line for line in manual_card_lines(code) + kept)
-    hand_kinds = ('단추 ', '고대 표식 공개: ', '고대 표식 성공하면: ')
-    fresh = [line for line in made if elder_made(line) and not (hand_buttons and line.startswith(hand_kinds))]
+    hand = [line for line in manual_card_lines(code) if elder_made(line) or line.startswith('단추 고대 표식 — ')]
+    does = any(line.startswith(ELDER_DOES_HEADS) for line in hand)
+    fresh = [line for line in hand if elder_made(line)] + [line for line in made if elder_made(line) and line not in hand and not (does and line.startswith(ELDER_DOES_HEADS))]
     if sorted(fresh) == sorted(line for line in kept if elder_made(line)):
         fresh = [line for line in kept if elder_made(line)]
     fixed = [] if any(ELDER_FIXED.match(line) for line in kept) else [line for line in made if ELDER_FIXED.match(line)]
@@ -3437,7 +3440,13 @@ MADE_KEYS = (
 )
 
 
-def refresh_made(kept, made):
+def refresh_made(kept, made, code):
+    """손으로 적은 줄(auto_manual)은 바꾸지 않고, 손 줄과 열쇠가 같은 새 줄도 얹지 않는다(12-22 72034 · 11562 의 「성공하면」이 지워지던 것)."""
+    hand = manual_card_lines(code)
+    for head, key in MADE_KEYS:
+        mine = {key(line) for line in hand if line.startswith(head)}
+        made[:] = [line for line in made if not (line.startswith(head) and key(line) in mine and line not in hand)]
+        kept[:] = [line for line in kept if not (line.startswith(head) and key(line) in mine and line not in hand)]
     changed = 0
     for head, key in MADE_KEYS:
         fresh = {key(line): line for line in made if line.startswith(head)}
@@ -3531,7 +3540,7 @@ def merge_text_lines(out):
             continue
         kept = out['cards'].setdefault(card['code'], [])
         added += refresh_reactions(kept, made)
-        added += refresh_made(kept, made) if card.get('type_code') == 'location' else 0
+        added += refresh_made(kept, made, card['code']) if card.get('type_code') == 'location' else 0
         added += refresh_flips(kept, made, card['code'])
         added += refresh_if_reveals(kept, made)
         added += refresh_parley(kept, made, card['code'])
@@ -3935,6 +3944,8 @@ def merge_questions(out):
 # 손으로 적은 주머니 줄(「캠페인 주머니」 · 「주머니 바꾸기」)이 있는 시나리오는 그대로 둔다. 같은 글의 질문이 이미 있으면(기록지 질문 「준비n」) 그 키로 바꾸고 질문은 하나만.
 BAG_HEADS = ('세팅: 캠페인 주머니 ', '세팅: 주머니 바꾸기 ')
 GUARD = re.compile(r'\[([^=\]]+)=')
+# 이 도구가 지은 갈림 물음은 「선택n」 — 손으로 적은 「질문 선택: …」(11688a)은 지우지 않는다.
+MADE_ASK = re.compile(r'질문 선택\d')
 
 
 def bag_line(line):
@@ -3953,7 +3964,7 @@ def merge_bags(out):
     added = 0
     for reference, lines in made.items():
         have = out['scen'].setdefault(reference, [])
-        have[:] = [line for line in have if line not in (before.get(reference) or []) and not line.startswith('질문 선택')]
+        have[:] = [line for line in have if line not in (before.get(reference) or []) and not MADE_ASK.match(line)]
         expanded = expand_bag_lines(reference, lines, have, grids.get(reference) or {}, scenes.get(reference) or {}, cards)
         if not any(not line.startswith('질문 ') for line in expanded):
             continue
