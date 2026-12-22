@@ -702,6 +702,8 @@
       seat.hand.push(code);
       moveLog(table, seat.name + ': 카드를 뽑았어요.', '', { seat });
       revealWeakness(table, seat, code);
+      noteDrawn(table, seat, code);
+      offerDrawn(table, seat, code);
     }
   }
 

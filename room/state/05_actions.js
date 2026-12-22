@@ -751,6 +751,7 @@
         (card.type_code === 'location' ? ' — 장소예요. 따로 둔 카드에서 판에 놓아 주세요.' : ''),
     );
     if (seat) {
+      noteDrawn(table, seat, code);
       /* 12-22 방금 뽑은 조우 카드(재앙 · 적) — 「그 카드를 무르고 …」가 거둔다. */
       table.lastDrawn = { seat: seat.id, code, uid: card.type_code === 'enemy' && !secret ? table.enemies[table.enemies.length - 1].uid : '' };
     }

@@ -52,6 +52,7 @@
     takeNextTest(table, seat);
     takeTokenRules(table, seat);
     forcedCommits(table, seat);
+    starCommit(table, seat);
   }
 
   /* 12-17 07:59: 장소 능력의 판정(「[action]: Test [willpower] (3)」) — 능력 판정을 행동 1로 열고 난이도를 그 수로. 판정 뒤의 일은 카드 글대로 손으로. */
@@ -1284,6 +1285,7 @@
       airAtTurnEnd(table, seat);
       turnEndForced(table, seat);
       returnHandBack(table, seat);
+      delete seat.starred;
       clearTurnEffects(table, seat);
       const next = standingSeats(table).find((item) => !item.done);
       table.active = next ? next.id : table.active;

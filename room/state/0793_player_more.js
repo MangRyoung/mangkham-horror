@@ -965,10 +965,10 @@
   function effectSourceSpend(table, seat, item, effect) {
     const source = table.test && seat.play.find((one) => one.uid === table.test.sourceUid || one.code === table.test.source);
     if (source) {
-      source.tokens = Math.max(0, (source.tokens || 0) - effect.count);
-      log(table, seat.name + ': 「' + nameOf(source.code) + '」의 토큰 ' + effect.count + '을(를) 더 썼어요(남은 ' + source.tokens + ').');
+      source.tokens = Math.max(0, (source.tokens || 0) + effect.by);
+      log(table, seat.name + ': 「' + nameOf(source.code) + '」의 토큰 ' + signedOf(effect.by) + '(지금 ' + source.tokens + ').');
     } else {
-      log(table, '알림 — 판정에 쓴 무기의 탄약 ' + effect.count + '을(를) 덜어 주세요.');
+      log(table, '알림 — 판정에 쓴 카드의 토큰 ' + signedOf(effect.by) + '을(를) 고쳐 주세요.');
     }
   }
 
@@ -1020,12 +1020,14 @@
   }
 
   function effectHandToDeckPick(table, seat, item, effect) {
+    seat.mixed = effect.again ? seat.mixed : 0;
+    const next = Object.assign({}, effect, { again: true });
     const done = { text: '그만 — 덱 섞기', effects: [{ op: 'deckShuffled' }].concat(effect.effects) };
     const options = handOptions(
       seat,
       item,
       (code) => !isWeakness(code),
-      (code) => [{ op: 'handIntoDeck', code }, effect],
+      (code) => [{ op: 'handIntoDeck', code }, next],
     );
     pushDecide(table, seat, item, { options: options.concat(done).map((one) => Object.assign({ manual: false }, one)), left: 1 });
   }
@@ -1424,7 +1426,10 @@
     tuckHand: effectTuckHand,
     tuckAt: (table, seat, item, effect) => tuckTo(table, seat, item, effect.code) && pickFromHand(table, seat, effect.code),
     handToDeckPick: effectHandToDeckPick,
-    handIntoDeck: (table, seat, item, effect) => seat.deck.push(pickFromHand(table, seat, effect.code)),
+    handIntoDeck: (table, seat, item, effect) => {
+      seat.deck.push(pickFromHand(table, seat, effect.code));
+      seat.mixed = (seat.mixed || 0) + 1;
+    },
     deckShuffled: (table, seat) => shuffle(seat.deck),
     burnHand: effectBurnHand,
     handDrop: (table, seat, item, effect) => {

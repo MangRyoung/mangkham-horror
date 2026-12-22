@@ -3,6 +3,9 @@
      실행은 room/state 07996_rest. 자산을 세고 고르는 꼬리말은 「 특성 X」 · 「 상처 있는」 두 가지. */
   const assetFilter = (trait, hurt) => ({ traits: trait ? trait.split('|') : [], hurt: Boolean(hurt) });
 
+  /* 「비용 없이」 = 어떤 비용보다 큰 깎기. */
+  const FREE_CUT = 99;
+
   const GAME_END_KEYS = { '외상 육체': 'physical', '외상 정신': 'mental', 경험치: 'xp' };
 
   EFFECTS.push(
@@ -222,9 +225,43 @@
       ['내 단서 1을 단서 없는 그 특성 자산에', '단서 자산에 Science|Tool'],
     ],
     [/^고른 자산 단서 ([+-]\d+)$/, 'assetClue', (found) => ({ by: Number(found[1]) }), ['고른 자산 위 단서', '고른 자산 단서 -1']],
+    /* 12-22 뒤 문장이 손으로 남아 있던 카드들. */
+    [
+      /^이 카드 한 장 더 내기 비용 (없이|-\d+)$/,
+      'playTwin',
+      (found) => ({ by: found[1] === '없이' ? FREE_CUT : -Number(found[1]) }),
+      ['손의 같은 카드를 행동 없이 낼 수 있게(손 카드 창에서)', '이 카드 한 장 더 내기 비용 없이'],
+    ],
+    [/^봉인 하나 풀기$/, 'unsealOne', () => ({}), ['이 카드에 봉인한 토큰 하나를 주머니로', '봉인 하나 풀기']],
+    [/^필요 봉인$/, 'needSeal', () => ({}), ['이 카드에 봉인한 토큰이 있을 때만', '필요 봉인']],
+    [
+      /^토큰 (\d+)개 보고 (\S+)마다 (.+)$/,
+      'tokenEach',
+      (found) => ({ count: Number(found[1]), tokens: tokenWords(found[2]), effects: parseLinked(found[3]) }),
+      ['주머니에서 토큰을 보고, 그 토큰마다 그 일', '토큰 3개 보고 나쁜기호마다 자원 +2'],
+    ],
+    [
+      /^동전 던지기: 앞 (.+?) \/ 뒤 (.+)$/,
+      'coin',
+      (found) => ({ heads: parseLinked(found[1]), tails: parseLinked(found[2]) }),
+      ['동전을 던져 앞 · 뒤에 따라', '동전 던지기: 앞 자원 +1 / 뒤 공포 +1'],
+    ],
+    [/^(자원|토큰) -내 장소 장막$/, 'payShroud', (found) => ({ pay: found[1] }), ['지금 장소의 장막값만큼 내기', '자원 -내 장소 장막']],
+    [/^필요 (자원|토큰) 내 장소 장막$/, 'needShroud', (found) => ({ pay: found[1] }), ['지금 장소의 장막값만큼 있을 때만', '필요 자원 내 장소 장막']],
+    [
+      /^덱 맨 위 버리고 이번 차례 판정마다 올리기$/,
+      'starTop',
+      () => ({}),
+      ['맨 위 카드를 버리고, 차례 동안 맞는 판정마다 저절로 올림(약점이면 덱에 섞기)', '덱 맨 위 버리고 이번 차례 판정마다 올리기'],
+    ],
   );
 
   MORE_IF_CONDS.push(
+    [/^내 차례$/, () => ({ kind: 'myTurn', want: true })],
+    [/^이번 라운드 뽑은 (적|재앙)$/, (found) => ({ kind: 'drewKind', want: true, type: found[1] === '적' ? 'enemy' : 'treachery' })],
+    [/^판정한 카드 시나리오$/, () => ({ kind: 'sourceScenario', want: true })],
+    [/^판정한 카드 특성 (\S+)$/, (found) => ({ kind: 'sourceTrait', want: true, traits: found[1].split('|') })],
+    [/^공격한 적 특성 (\S+)$/, (found) => ({ kind: 'strikerTrait', want: true, trait: found[1] })],
     [/^내 역할 (\S+)$/, (found) => ({ kind: 'myRole', want: true, role: found[1] })],
     [/^고른 적 사냥꾼$/, () => ({ kind: 'pickedHunter', want: true })],
     [/^뽑은 조우 카드 재앙$/, () => ({ kind: 'drewTreachery', want: true })],

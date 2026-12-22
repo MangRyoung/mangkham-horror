@@ -353,6 +353,10 @@
     return effects('cards', code, 'whileHeld');
   }
 
+  function playDrawn(code) {
+    return effects('cards', code, 'playDrawn');
+  }
+
   function fixedToken(code, token) {
     return effects('cards', code, 'fixedToken').find((line) => line.token === token);
   }
@@ -867,6 +871,7 @@
     atGameEnd,
     handByUnder,
     whileHeld,
+    playDrawn,
     fixedToken,
     forced,
     acts,

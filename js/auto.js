@@ -959,7 +959,7 @@ MKH.auto = (function () {
       ['버린 더미에서 골라 손으로(종류 · 직업 · 레벨 · 영어 특성)', '버린 더미에서 손으로 1장 자산 Item'],
     ],
     [
-      /^단서 골라 발견 (\d+) (이어진 곳까지|이어진 곳만|다른 곳|아무 곳)$/,
+      /^단서 골라 발견 (\d+) (이어진 곳까지|이어진 곳만|2칸|다른 곳|아무 곳)$/,
       'discoverPick',
       (found) => ({ count: Number(found[1]), reach: found[2] }),
       ['장소를 골라 단서 발견', '단서 골라 발견 2 이어진 곳까지'],
@@ -1545,9 +1545,9 @@ MKH.auto = (function () {
     ],
     [/^걸어 둔 몫 쓰기$/, 'hangUse', () => ({}), ['이 판정에 건 횟수를 하나 씀', '걸어 둔 몫 쓰기']],
     [
-      /^판정한 카드 토큰 -(\d+)$/,
+      /^판정한 카드 토큰 ([+-]\d+)$/,
       'sourceSpend',
-      (found) => ({ count: Number(found[1]) }),
+      (found) => ({ by: Number(found[1]) }),
       ['지금 판정을 연 카드(무기)의 토큰을 씀', '판정한 카드 토큰 -1'],
     ],
     [
@@ -1659,6 +1659,9 @@ MKH.auto = (function () {
   /* 12-22 09:59 망령 「더 자동화 해 남은 것도」: 줄이 하나도 없던 카드(약점 폭로 · 조사자 본인 능력 · 반응)들이 함께 쓰는 일.
      실행은 room/state 07996_rest. 자산을 세고 고르는 꼬리말은 「 특성 X」 · 「 상처 있는」 두 가지. */
   const assetFilter = (trait, hurt) => ({ traits: trait ? trait.split('|') : [], hurt: Boolean(hurt) });
+
+  /* 「비용 없이」 = 어떤 비용보다 큰 깎기. */
+  const FREE_CUT = 99;
 
   const GAME_END_KEYS = { '외상 육체': 'physical', '외상 정신': 'mental', 경험치: 'xp' };
 
@@ -1879,9 +1882,43 @@ MKH.auto = (function () {
       ['내 단서 1을 단서 없는 그 특성 자산에', '단서 자산에 Science|Tool'],
     ],
     [/^고른 자산 단서 ([+-]\d+)$/, 'assetClue', (found) => ({ by: Number(found[1]) }), ['고른 자산 위 단서', '고른 자산 단서 -1']],
+    /* 12-22 뒤 문장이 손으로 남아 있던 카드들. */
+    [
+      /^이 카드 한 장 더 내기 비용 (없이|-\d+)$/,
+      'playTwin',
+      (found) => ({ by: found[1] === '없이' ? FREE_CUT : -Number(found[1]) }),
+      ['손의 같은 카드를 행동 없이 낼 수 있게(손 카드 창에서)', '이 카드 한 장 더 내기 비용 없이'],
+    ],
+    [/^봉인 하나 풀기$/, 'unsealOne', () => ({}), ['이 카드에 봉인한 토큰 하나를 주머니로', '봉인 하나 풀기']],
+    [/^필요 봉인$/, 'needSeal', () => ({}), ['이 카드에 봉인한 토큰이 있을 때만', '필요 봉인']],
+    [
+      /^토큰 (\d+)개 보고 (\S+)마다 (.+)$/,
+      'tokenEach',
+      (found) => ({ count: Number(found[1]), tokens: tokenWords(found[2]), effects: parseLinked(found[3]) }),
+      ['주머니에서 토큰을 보고, 그 토큰마다 그 일', '토큰 3개 보고 나쁜기호마다 자원 +2'],
+    ],
+    [
+      /^동전 던지기: 앞 (.+?) \/ 뒤 (.+)$/,
+      'coin',
+      (found) => ({ heads: parseLinked(found[1]), tails: parseLinked(found[2]) }),
+      ['동전을 던져 앞 · 뒤에 따라', '동전 던지기: 앞 자원 +1 / 뒤 공포 +1'],
+    ],
+    [/^(자원|토큰) -내 장소 장막$/, 'payShroud', (found) => ({ pay: found[1] }), ['지금 장소의 장막값만큼 내기', '자원 -내 장소 장막']],
+    [/^필요 (자원|토큰) 내 장소 장막$/, 'needShroud', (found) => ({ pay: found[1] }), ['지금 장소의 장막값만큼 있을 때만', '필요 자원 내 장소 장막']],
+    [
+      /^덱 맨 위 버리고 이번 차례 판정마다 올리기$/,
+      'starTop',
+      () => ({}),
+      ['맨 위 카드를 버리고, 차례 동안 맞는 판정마다 저절로 올림(약점이면 덱에 섞기)', '덱 맨 위 버리고 이번 차례 판정마다 올리기'],
+    ],
   );
 
   MORE_IF_CONDS.push(
+    [/^내 차례$/, () => ({ kind: 'myTurn', want: true })],
+    [/^이번 라운드 뽑은 (적|재앙)$/, (found) => ({ kind: 'drewKind', want: true, type: found[1] === '적' ? 'enemy' : 'treachery' })],
+    [/^판정한 카드 시나리오$/, () => ({ kind: 'sourceScenario', want: true })],
+    [/^판정한 카드 특성 (\S+)$/, (found) => ({ kind: 'sourceTrait', want: true, traits: found[1].split('|') })],
+    [/^공격한 적 특성 (\S+)$/, (found) => ({ kind: 'strikerTrait', want: true, trait: found[1] })],
     [/^내 역할 (\S+)$/, (found) => ({ kind: 'myRole', want: true, role: found[1] })],
     [/^고른 적 사냥꾼$/, () => ({ kind: 'pickedHunter', want: true })],
     [/^뽑은 조우 카드 재앙$/, () => ({ kind: 'drewTreachery', want: true })],
@@ -2238,16 +2275,23 @@ MKH.auto = (function () {
       ['내 교섭 판정에만 붙는 수', '교섭 난이도: -2'],
     ],
     [
-      /^손에 있는 동안: (올리기 막기|자산 내기 막기|손 크기 -\d+|(?:의지|지식|힘|민첩) [+-]\d+)$/,
+      /^(손에|위협 영역에) 있는 동안: (올리기 막기|자산 내기 막기|손 크기 -\d+|(?:의지|지식|힘|민첩) [+-]\d+)$/,
       'whileHeld',
-      (found) => heldRule(found[1]),
-      ['손에 들고 있는 동안 걸리는 것(약점)', '손에 있는 동안: 의지 -2'],
+      (found) => Object.assign({ zone: found[1] === '손에' ? 'hand' : 'threat' }, heldRule(found[2])),
+      ['손에 들고 있거나 위협 영역에 있는 동안 걸리는 것(약점)', '손에 있는 동안: 의지 -2'],
     ],
     [
       /^토큰값 늘: (\S+) = ([+-]?\d+)$/,
       'fixedToken',
       (found) => ({ token: found[1], value: Number(found[2]) }),
       ['내 판정에서 그 토큰의 값', '토큰값 늘: skull = 0'],
+    ],
+    /* 12-22 속사 · 손쉬운 표적류: 내 차례에 뽑으면 바로 낼 수 있는 카드. */
+    [
+      /^뽑으면 낼 수 있음(?: 비용 -(\d+))?$/,
+      'playDrawn',
+      (found) => ({ by: Number(found[1] || 0) }),
+      ['내 차례에 뽑으면 행동 없이 낼 수 있음(비용도 깎음)', '뽑으면 낼 수 있음 비용 -2'],
     ],
     [/^덱 위 공개$/, 'openTop', () => ({}), ['내 덱 맨 위를 펴 둠(약점이 드러나면 뽑음)', '덱 위 공개']],
     [/^덱 잠금$/, 'deckLock', () => ({}), ['이 카드가 덱 맨 위에 있으면 뽑거나 찾지 못함', '덱 잠금']],
@@ -3502,6 +3546,7 @@ MKH.auto = (function () {
     'upkeepRule',
     'fixedToken',
     'whileHeld',
+    'playDrawn',
     'usesBonus',
     'parleyMod',
     'openTop',
@@ -3628,7 +3673,8 @@ MKH.auto = (function () {
     handSize: '손 크기',
     upkeepRule: '정비 때 더',
     fixedToken: '토큰값',
-    whileHeld: '손에 있는 동안',
+    whileHeld: '있는 동안',
+    playDrawn: '뽑으면',
     usesBonus: '들어오는 토큰',
     parleyMod: '교섭 판정',
     openTop: '덱 위 공개',
@@ -4476,6 +4522,10 @@ MKH.auto = (function () {
     return effects('cards', code, 'whileHeld');
   }
 
+  function playDrawn(code) {
+    return effects('cards', code, 'playDrawn');
+  }
+
   function fixedToken(code, token) {
     return effects('cards', code, 'fixedToken').find((line) => line.token === token);
   }
@@ -4990,6 +5040,7 @@ MKH.auto = (function () {
     atGameEnd,
     handByUnder,
     whileHeld,
+    playDrawn,
     fixedToken,
     forced,
     acts,

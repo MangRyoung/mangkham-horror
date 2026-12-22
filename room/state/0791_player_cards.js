@@ -20,6 +20,8 @@
     const reaches = {
       '이어진 곳까지': () => (here ? [here].concat(neighbors(table, here)) : []),
       '이어진 곳만': () => (here ? neighbors(table, here) : []),
+      '2칸': () =>
+        here ? Array.from(new Set([here].concat(neighbors(table, here).flatMap((place) => [place].concat(neighbors(table, place)))))) : [],
       '아무 곳': () => table.places,
       '다른 곳': () => table.places.filter((place) => place !== here),
     };
