@@ -6,7 +6,7 @@
         (place.attach || []).filter((entry) => !entry.blank).map((entry) => ({ code: entry.code || entry, place: place.uid, at: place.uid })),
       ),
     );
-    const foes = table.enemies.map((enemy) => ({ code: enemy.code, uid: enemy.uid, at: enemy.at, enemy }));
+    const foes = table.enemies.filter((enemy) => !enemy.facedown).map((enemy) => ({ code: enemy.code, uid: enemy.uid, at: enemy.at, enemy }));
     const hosted = table.enemies.flatMap((enemy) =>
       (enemy.attached || []).filter((card) => !card.blank).map((card) => ({ code: card.code, host: enemy.uid, uid: card.uid, at: enemy.at, enemy })),
     );
@@ -98,6 +98,9 @@
 
   /* 적의 인쇄된 값 — X 면 그 카드의 셈(「늘 이 적: 전투 = 셈 …」), 셈이 없으면 0(적 창의 수치 보정으로). */
   function foePrinted(table, enemy, stat, seat) {
+    if (enemy.facedown) {
+      return 0;
+    }
     const entry = alwaysForFoe(table, enemy, seat).find(({ line }) => line.parts.some((part) => part.set && part.stat === stat));
     if (entry) {
       return alwaysCount(

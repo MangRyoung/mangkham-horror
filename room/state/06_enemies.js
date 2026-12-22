@@ -1104,6 +1104,7 @@
       .filter((seat) => seat.at === place.uid)
       .forEach((seat) => (seat.at = ''));
     table.enemies.filter((enemy) => enemy.at === place.uid).forEach((enemy) => (enemy.at = ''));
+    shedPlace(table, place);
     return place;
   }
 
@@ -1304,7 +1305,7 @@
     shedAttached(table, enemy);
     shedSwarm(table, enemy);
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
-    if (card.victory || enemy.body) {
+    if ((card.victory && !enemy.facedown) || enemy.body) {
       table.victory.push(enemy.code);
     } else {
       throwFoes(table, [enemy]);

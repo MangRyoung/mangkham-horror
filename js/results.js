@@ -33,7 +33,12 @@ MKH.results = (function () {
   }
 
   function settleWords(row) {
-    return ['경험치 +' + (row.xp || 0), row.physical ? '육체 외상 +' + row.physical : '', row.mental ? '정신 외상 +' + row.mental : '']
+    return [
+      '경험치 +' + (row.xp || 0),
+      row.physical ? '육체 외상 +' + row.physical : '',
+      row.mental ? '정신 외상 +' + row.mental : '',
+      MKH.campaign.fateWord(row),
+    ]
       .filter(Boolean)
       .join(' · ');
   }

@@ -35,6 +35,8 @@
     'enemyExhaust',
     'cardToken',
     'cardExhaust',
+    'zoneFacedown',
+    'attachedFacedown',
     'cardRelease',
   ];
 

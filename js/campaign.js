@@ -365,5 +365,10 @@ MKH.campaign = (function () {
     }
   }
 
-  return { TOKENS, barHtml, logHtml, sheetHtml, bagHtml, bagChanges, isDone, settleKey, onClick, onInput, onChange };
+  /* 12-22 21:29 정산 줄의 사망 · 광기(탁자 끝내기 창 — row.fate). */
+  function fateWord(row) {
+    return { killed: '사망 — 새 조사자로', insane: '광기 — 새 조사자로' }[row.fate] || '';
+  }
+
+  return { fateWord, TOKENS, barHtml, logHtml, sheetHtml, bagHtml, bagChanges, isDone, settleKey, onClick, onInput, onChange };
 })();

@@ -849,7 +849,7 @@
     Object.entries(pick.seats)
       .filter(([id]) => current.seats[id])
       /* 막간은 받은 것이 있는 조사자만(경험치 +0 정산이 세션 노트에 쌓이지 않게). */
-      .filter(([, row]) => !pick.interlude || row.xp || row.physical || row.mental || (row.cards || []).length)
+      .filter(([, row]) => !pick.interlude || row.xp || row.physical || row.mental || (row.cards || []).length || row.fate)
       .forEach(([id, row]) => (settle[id] = Object.assign({ name: current.seats[id].name }, row)));
     const entry = {
       done: true,
@@ -996,7 +996,9 @@
       code: item.code,
       note: choices.length ? '하나를 골라 주세요. 단추가 없는 선택지는 「다른 선택지 — 손으로」를 누르고 카드 글대로 해요.' : '',
       primary: choices.concat(reveal, toCard, toThreat, findButtons([item.code], cardOf(item.code).type_code === 'story' ? [item.code] : [])),
-      secondary: toSide.concat([['zoom', '크게 보기', { id: item.code }]]),
+      secondary: toSide.concat(item.held ? [['shownMove', '옮기기… (탈것 · 자산에 붙이기 · 장소로 · 따로 두기 …)']] : [], [
+        ['zoom', '크게 보기', { id: item.code }],
+      ]),
     });
   }
 

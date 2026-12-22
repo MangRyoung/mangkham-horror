@@ -114,6 +114,8 @@
           ['attachedMoveOpen', '다른 장소로'],
           ['attachedToCardOpen', '판의 적 · 자산에 붙이기…'],
           ['attachedExhaust', item.exhausted ? '준비하기' : '소진하기'],
+          ['attachedMoveCard', '옮기기… (조우 덱 · 손 · 따로 두기 · 게임에서 빼기 …)'],
+          ['attachedFacedown', item.facedown ? '앞면으로 돌리기' : '뒷면으로 놓기 (글이 없는 카드로 침)'],
           ['attachedVictory', '승점 더미로'],
           ['attachedDiscard', owner ? owner.name + '의 버린 더미로' : '조우 버린 더미로'],
         ])
@@ -232,7 +234,10 @@
             .seatList(table())
             .map((seat) => ['threadAttachedDo', seat.name + '의 위협 영역으로', { id: 'threat:' + seat.id }]),
         )
-        .concat([['zoom', '크게 보기', { id: found.item.code }]]),
+        .concat([
+          ['threadAttachedMove', '옮기기… (조우 덱 · 장소 · 승점 더미 · 게임에서 빼기 …)'],
+          ['zoom', '크게 보기', { id: found.item.code }],
+        ]),
     });
   }
 
@@ -294,7 +299,7 @@
         ? [
             [
               '장막',
-              card.shroud == null
+              card.shroud == null && !place.shroudBy
                 ? '—'
                 : rules().testDifficulty(table(), 'investigate', place.uid) +
                   (place.shroudBy ? ' (보정 ' + (place.shroudBy > 0 ? '+' : '') + place.shroudBy + ')' : ''),
@@ -364,6 +369,7 @@
           ['placeAllHere', '모든 조사자를 여기로 옮기기 (시나리오 지시 — 행동 없이)'],
           ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
           ['placeShift', '다른 칸으로 옮기기'],
+          ['placeMoreOpen', '손으로 더… (자리 맞바꾸기 · 열쇠 · 토큰 놓기 · 은폐 카드)'],
           ['placeRemove', '판에서 치우기'],
           ['placeMoveCard', '장소 카드 옮기기… (승점 더미 · 게임에서 빼기 · 시나리오 더미 …)'],
         ])
@@ -462,7 +468,7 @@
     const strike = rules().enemyStrike(current, enemy);
     /* 12-22 (X 값인 적): 자료의 -2 는 X — 구문 「늘 이 적: 전투 = 셈 …」이 있으면 지금 값을, 없으면 0 으로 친다(수치 보정으로). */
     const statWord = (stat, printed) => {
-      if (printed == null) {
+      if (printed == null && !enemy.facedown) {
         return '—';
       }
       const now = rules().foePrinted(current, enemy, stat, shownSeat(current));
@@ -471,8 +477,10 @@
     };
     ui.focus = { reopen: () => openEnemy(uid), uid };
     openDialog('sheet', {
-      title: card.name,
-      code: enemy.code,
+      title: enemy.facedown ? '뒷면 적' : card.name,
+      code: enemy.facedown ? '' : enemy.code,
+      art: enemy.facedown ? view().backHtml('뒷면', 1, 'dialogClose') : '',
+      note: enemy.facedown ? '뒷면으로 놓은 카드예요. 적힌 수치 대신 「수치 보정」의 값이 이 적의 수치예요.' : '',
       stats: [
         ['전투', statWord('fight', card.enemy_fight)],
         ['체력', health || '—'],
@@ -510,6 +518,8 @@
           ui.enemyMods === uid || hasEnemyMods(enemy) ? [] : [['enemyModsOpen', '수치 보정 · 자원 칸 · 이름표 (손으로 — 전투 · 회피 · 체력 · 공격)']],
         )
         .concat(enemyKeyButtons(current, enemy))
+        /* 12-22 21:29 「그 적을 그림자 속으로 되돌리고 은폐를 다시 처리」(09567 · 09579). */
+        .concat(rules().canHide(current, enemy) ? [['enemyHide', '그림자 속으로 되돌리기 (은폐 카드 다시 놓기)']] : [])
         /* 12-20 붙은 카드도 적 창에서 한 장씩 열기(떼기 · 버리기 · 소진) — 판의 「붙음 n」 딱지와 같은 창. */
         .concat(
           (enemy.attached || []).map((item, index) => [
@@ -909,7 +919,10 @@
         ['cardAttachedDiscard', '떼어서 버리기'],
       ]),
       secondary: (table().seats[attached.owner] ? [['attachedToHand', '주인의 손으로']] : []).concat(
-        [['zoom', '크게 보기', { id: attached.code }]],
+        [
+          ['cardAttachedMove', '옮기기… (조우 덱 · 장소 · 다른 카드 · 따로 두기 …)'],
+          ['zoom', '크게 보기', { id: attached.code }],
+        ],
         faceOffer(attached.code, 'cardAttachedFlip'),
       ),
     });

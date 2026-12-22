@@ -262,8 +262,20 @@ MKH.roomdialogs = (function () {
     return frame(
       '혼돈 주머니',
       '<p class="hint">지금 주머니에 든 토큰이에요. − + 는 이 탁자에서만, 「캠− · 캠+」는 「캠페인이 끝날 때까지」 넣고 빼는 것 — 시나리오를 끝낼 때 진행에 적혀 다음 시나리오 주머니에도 들어가요.</p>' +
-        `<div class="baggrid">${rows.join('')}</div>`,
+        `<div class="baggrid">${rows.join('')}</div>` +
+        laidTokensHtml(table),
     );
+  }
+
+  /* 12-22 21:29 판 위에 놓은 토큰(「이 장소에 토큰을 놓는다」 · 「자기 조사자에 봉인」)과 새로 놓기. */
+  function laidTokensHtml(table) {
+    const laid = rules()
+      .laidTokens(table)
+      .map(
+        ({ ref, index, token, where }) =>
+          `<button class="ghost mini" data-do="laidTokenBack" data-id="${escape(ref)}" data-by="${index}" title="주머니로 돌려놓기">${view().tokenChip(token)} ${escape(where)} ✕</button>`,
+      );
+    return `<div class="bar wrap"><small>판 위에 놓은 토큰</small>${laid.join('')}<button class="ghost mini" data-do="layTokenOpen">조사자 · 장소 · 적 위에 놓기…</button></div>`;
   }
 
   function menuHtml({ table }) {
@@ -275,6 +287,8 @@ MKH.roomdialogs = (function () {
       button('referenceOpen', '시나리오 참조 카드') +
       button('tableCounterAdd', '시나리오 수치 더하기 — 깊이 · 심연의 힘 · 소란 · 날짜처럼 이름을 붙여 세는 칸') +
       button('phaseFixOpen', '단계 · 라운드 손으로 고치기 — 지금 라운드 ' + table.round) +
+      button('memoAdd', '메모 붙이기 — 「라운드 끝까지」 · 「이번 게임 동안」처럼 기억해 둘 것') +
+      button('keysOpen', '열쇠 옮기기 · 새로 놓기') +
       button('randomOpen', '무작위로 고르기 — 조사자 · 장소 · 적 · 손 카드') +
       button('finishOpen', '시나리오 끝내기 — 진행에 기록') +
       button('interludeList', '막간 진행 — 이야기 · 고르기 · 경험치 · 주머니를 진행에 기록') +
@@ -433,6 +447,9 @@ MKH.roomdialogs = (function () {
     return names.length ? `<span class="hint">추방 — 다시 살 카드: ${escape(names.join(', '))}</span>` : '';
   }
 
+  /* 12-22 21:29 결말 · 카드가 「사망」 · 「광기」라고 할 때 적을 칸이 없었다. 진행 기록의 정산 줄(row.fate)에 남고 세션 노트의 결과 기록지 · 정산 글에 보인다. */
+  const FATE_WORDS = { '': '살아 있음', killed: '사망', insane: '광기' };
+
   function settleRowHtml(table, id) {
     const row = finishPick.seats[id];
     return (
@@ -440,6 +457,7 @@ MKH.roomdialogs = (function () {
       view().counter('finishSeatXp', row.xp, '경험치', 0, id) +
       view().counter('finishSeatBody', row.physical, '육체 외상', 0, id) +
       view().counter('finishSeatMind', row.mental, '정신 외상', 0, id) +
+      `<button class="ghost mini${row.fate ? ' fated' : ''}" data-do="finishSeatFate" data-id="${escape(id)}" title="누를 때마다 바뀌어요">${FATE_WORDS[row.fate || '']}</button>` +
       exiledHtml(table.seats[id]) +
       ((row.cards || []).length ? `<span class="hint">얻은 카드: ${escape(row.cards.map((code) => cardOf(code).name).join(', '))}</span>` : '') +
       '</div>'

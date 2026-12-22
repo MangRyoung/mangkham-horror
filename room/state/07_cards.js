@@ -211,6 +211,7 @@
         return '';
       }
       rememberSpot(table, enemy);
+      freeSeals(table, enemy);
       shedAttached(table, enemy);
       shedSwarm(table, enemy);
       table.enemies = table.enemies.filter((item) => item !== enemy);
@@ -218,6 +219,12 @@
     },
     /* 12-20 16:05 망령 「일단 계속 해」(손 조작 빈 곳): 조사자의 손 · 버린 더미 · 덱 · 플레이/위협 영역의 카드와 판의 장소도 어디로든 —
        남에게 넘기기 · 조우 덱에 섞기 · 승점 더미 · 게임에서 빼기 · 시나리오 더미. */
+    /* 12-22 21:29 망령 「직접 처리 … 조작으로 다 할 수 있는건지」: 붙은 카드 · 공개한 카드 · 따로 덱(밑 카드)도 어디로든(0798_manual_hands). */
+    placeAttached: takePlaceAttached,
+    hostAttached: takeHostAttached,
+    threadAttached: takeThreadAttached,
+    shown: pullShown,
+    sideDeck: takeSideDeck,
     seatHand: (table, src) => table.seats[src.seat].hand.splice(src.index, 1)[0],
     seatDiscard: (table, src) => table.seats[src.seat].discard.splice(src.index, 1)[0],
     seatDeck: (table, src) => table.seats[src.seat].deck.splice(src.index, 1)[0],
@@ -292,11 +299,24 @@
     seatDeck: (table, src) => table.seats[src.seat].name + '의 덱',
     zone: (table, src) => table.seats[src.seat].name + '의 ' + ZONE_WORDS[src.zone],
     place: '판(장소)',
+    side: '주요사건 옆',
+    placeAttached: (table, src) => '「' + nameOf(placeOf(table, src.uid).code) + '」',
+    hostAttached: (table, src) => '「' + nameOf(cardHost(table, src.host).code) + '」',
+    threadAttached: '주요사건 · 주요목적',
+    shown: '공개한 카드',
+    sideDeck: (table, src) => table.seats[src.seat].name + '의 ' + src.name,
   };
 
   const MOVE_TO = {
     /* 12-20 16:24 추격 영역(잊힌 시대 · 헴록 베일 — 0799 toPursuit). */
     pursuit: (table, code) => codeToPursuit(table, code),
+    /* 12-22 21:29: 덱 맨 위 · 맨 밑 n장 사이에 섞기(「조우 덱 맨 밑 10장에 섞는다」) · 뒷면 적으로. */
+    mixIn: mixIntoDeck,
+    turned: (table, code, placeUid, src) => {
+      const enemy = facedownFoe(table, code, { at: placeUid, owner: src.seat });
+      engageIfAlone(table, enemy);
+      return '「' + nameOf(placeOf(table, placeUid).code) + '」(뒷면 적 — 전투 1 · 체력 1 · 회피 1 · 피해 1)';
+    },
     /* 12-20 16:28 망령 「시나리오 조작도 검토」: 바꿔 쓰는 장(요스의 심연 3g · 죄의 대가 1a 다른 판 …) · 특수 주요사건(다시 헴록 베일로!)을 덱에 넣기. */
     /* 「X 를 Y 로 바꾼다」(장소 갈아 끼우기): 같은 자리 · 같은 장소로 카드만 — 조사자 · 적 · 단서 · 붙은 카드는 그대로, 원래 카드는 따로 둔다. */
     replace: (table, code, placeUid) => {
@@ -406,7 +426,7 @@
     if (!code) {
       return;
     }
-    const where = MOVE_TO[dest](table, code, arg);
+    const where = MOVE_TO[dest](table, code, arg, src);
     moveLog(table, from + '에서 「' + nameOf(code) + '」을(를) ' + where + '(으)로 옮겼어요.', code);
   }
 

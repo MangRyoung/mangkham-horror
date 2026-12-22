@@ -126,6 +126,64 @@
         '보유 카드에 있는 다른 장은 탁자 메뉴 「보유 카드에서 찾아 들이기」로 찾아 같은 「옮기기…」로 넣어요.',
       );
     },
+    /* 12-22 21:29 손 조작 빈 곳(025_manual · state 0798_manual_hands). */
+    shownMove: () => {
+      const item = rules().shownList(table())[ui.focus.index];
+      openMove({ from: 'shown', index: ui.focus.index, code: item.code });
+    },
+    attachedMoveCard: () => {
+      const { uid, attached } = ui.focus;
+      const item = rules().placeOf(table(), uid).attach[attached];
+      openMove({ from: 'placeAttached', uid, index: attached, code: item.code || item });
+    },
+    threadAttachedMove: () => {
+      const uid = ui.focus.threadCard;
+      openMove({ from: 'threadAttached', uid, code: rules().threadAttached(table(), uid).item.code });
+    },
+    cardAttachedMove: () => {
+      const { host: target, attached } = ui.focus;
+      openMove({ from: 'hostAttached', host: target, index: attached, code: rules().cardHost(table(), target).attached[attached].code });
+    },
+    sideDeckMove: (data) => {
+      const { seat, name } = ui.sideDeck;
+      const index = Number(data.id);
+      openMove({ from: 'sideDeck', seat, name, index, code: table().seats[seat].sideDecks[name][index] });
+    },
+    zoneTagOpen: () => {
+      ui.tagging = ui.focus.uid;
+      ui.focus.reopen();
+    },
+    zoneFacedown: () => changeSeat((seat, next) => rules().toggleFacedown(next, focusItem(next))),
+    attachedFacedown: () => change((next) => rules().facedownAttached(next, focusPlace(next), ui.focus.attached)),
+    mixDeck: (data) => openMixCount(data.id),
+    mixCount: (data) => mixCardIn(Number(data.id)),
+    placeMoreOpen: openPlaceMore,
+    placeMoreDo: (data) => PLACE_MORE[data.id](),
+    placeMix: (data) => {
+      dialogs().close();
+      change((next) => rules().mixPlaces(next, data.id));
+    },
+    miniMoveKind: (data) => pickMiniPlace(data.id === '안 봄' ? '' : data.id),
+    enemyHide: () => change((next) => rules().hideFoe(next, ui.focus.uid, actor(next))),
+    keysOpen: openKeys,
+    keyPick: (data) => pickKey(data.id),
+    keyNew: (data) => openKeyTo(null, data.id),
+    keyTo: (data) => moveKeyTo(data.id),
+    layTokenOpen: () => openLayToken(),
+    layToken: (data) => pickLayToken(data.id),
+    layTokenTo: (data) => {
+      dialogs().close();
+      change((next) => rules().layToken(next, ui.layToken, data.id));
+    },
+    laidTokenBack: (data) => {
+      ui.opened = true;
+      change((next) => rules().liftToken(next, data.id, Number(data.by)));
+    },
+    memoAdd: () => {
+      dialogs().close();
+      change((next) => rules().addMemo(next));
+    },
+    memoText: (data) => change((next) => rules().renameMemo(next, data.id, data.text)),
     threadPickMove: (data) => ACTIONS.asideMove({ id: String(ui.threadPicks[Number(data.id)]) }),
     asideMove: (data) => openMove({ from: 'aside', index: Number(data.id), code: table().aside[Number(data.id)] }),
     /* 12-20 16:05 손 조작 빈 곳: 조사자의 손 · 버린 더미 · 덱 · 영역의 카드와 판의 장소도 「옮기기…」(state.js MOVE_FROM). */
@@ -275,6 +333,11 @@
     finishCard,
     finishSeatBody: (data) => stepSettle('physical', data),
     finishSeatMind: (data) => stepSettle('mental', data),
+    finishSeatFate: (data) => {
+      const row = dialogs().finishPick.seats[data.id];
+      row.fate = { '': 'killed', killed: 'insane', insane: '' }[row.fate || ''];
+      openDialog('finish', { table: table() });
+    },
     finishNext,
     finishGo,
     seatAddOpen: openSeatAdd,
@@ -502,10 +565,13 @@
     },
     tableCounterName: (data) =>
       change((next) => next.counters[Number(data.id)] && (next.counters[Number(data.id)].name = data.text.trim() || '수치')),
-    /* 12-22 이름표: 적 · 장소 창의 이름 칸 — 비우면 뗀다. */
+    /* 12-22 이름표: 적 · 장소 · 영역 카드 창의 이름 칸 — 비우면 뗀다. */
     thingTag: (data) =>
       change((next) => {
-        const thing = next.enemies.concat(next.places).find((one) => one.uid === data.id);
+        const cards = rules()
+          .seatList(next)
+          .flatMap((seat) => seat.play.concat(seat.threat));
+        const thing = next.enemies.concat(next.places, cards).find((one) => one.uid === data.id);
         if (thing) {
           rules().setTag(next, thing, data.text);
         }
@@ -1170,16 +1236,21 @@
     },
     zoneAttachTo: (data) => changeSeat((seat, next) => rules().zoneToCard(next, seat, ui.zoneAttach.zone, ui.zoneAttach.uid, data.id)),
     deckMenu: () =>
-      choose('덱', 'deckDo', [
-        ['draw', '카드 1장 뽑기 (효과 — 행동 없이)'],
-        ['look', '덱 살펴보기(찾기 효과)'],
-        ['mill', '맨 위에서 n장 버리기'],
-        ['shuffle', '덱 섞기'],
-        ['shuffleAll', '버린 더미까지 넣어 섞기'],
-        ['weakness', '무작위 기본 약점 넣기 (특성 골라 — 끝낼 때 시트 덱에도)'],
-        ['handRandom', '손에서 무작위로 n장 버리기'],
-        ['swap', '조사자 카드 바꾸기 (이스인의 육신 등)'],
-      ]),
+      choose(
+        '덱',
+        'deckDo',
+        [
+          ['draw', '카드 1장 뽑기 (효과 — 행동 없이)'],
+          ['look', '덱 살펴보기(찾기 효과)'],
+          ['mill', '맨 위에서 n장 버리기'],
+          ['shuffle', '덱 섞기'],
+          ['shuffleAll', '버린 더미까지 넣어 섞기'],
+          ['weakness', '무작위 기본 약점 넣기 (특성 골라 — 끝낼 때 시트 덱에도)'],
+          ['handRandom', '손에서 무작위로 n장 버리기'],
+          ['swap', '조사자 카드 바꾸기 (이스인의 육신 등)'],
+          ['topFoe', '맨 위 카드를 뒷면 적으로 내 앞에 놓기'],
+        ].concat(sideDeckItems(shownSeat(table()))),
+      ),
     deckDo: (data) => {
       const seat = shownSeat(table());
       if (data.id === 'weakness') {
@@ -1190,6 +1261,10 @@
           'handRandom',
           MILL_COUNTS.filter((count) => count <= seat.hand.length).map((count) => [String(count), count + '장']),
         );
+      } else if (data.id.startsWith('side:')) {
+        openSideDeck(seat, data.id.slice(5));
+      } else if (data.id === 'topFoe') {
+        changeSeat((mine, next) => rules().deckTopAsFoe(next, mine));
       } else if (data.id === 'swap') {
         openSwap(seat);
       } else if (data.id === 'look' && canSeeHand(seat)) {

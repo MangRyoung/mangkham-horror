@@ -12,7 +12,7 @@
 
   /* 적이 한 번 공격할 때의 피해 · 공포(인쇄 수치 + 변이마다 더하는 피해 + 붙은 카드 · 보정). */
   function enemyStrike(table, enemy) {
-    const card = MKH.data.card(enemy.code) || {};
+    const card = (!enemy.facedown && MKH.data.card(enemy.code)) || {};
     const fromMutations = (enemy.mutations || 0) * MKH.auto.perMutation(enemy.code, 'mutationDamage');
     const bonus = enemyBonus(table, enemy);
     return { damage: (card.enemy_damage || 0) + fromMutations + bonus.damage, horror: (card.enemy_horror || 0) + bonus.horror };

@@ -114,6 +114,7 @@
         view().counter('cardToken', item.tokens || 0, '토큰(탄약 · 충전 · 피해)', 0, id) +
         view().counter('cardDoom', item.doom || 0, '파멸 (판의 파멸로 셈)', 0, id, 'doom') +
         assetHurtCounters(item, id) +
+        (item.tag || ui.tagging === uid ? view().tagField(item) : '') +
         view().upgradesHtml(shownSeat(table()), item.code) +
         view().tabooNote(item.code) +
         (sealed.length ? `<div class="bar"><small>봉인한 토큰</small>${sealed.join('')}</div>` : ''),
@@ -130,6 +131,8 @@
             ['zoneReturn', '손으로 되돌리기'],
             ['zoneDiscard', '버리기'],
             ['zoneMove', '옮기기… (다른 조사자에게 그대로 · 조우 덱 · 승점 더미 …)'],
+            ['zoneTagOpen', '이름표 붙이기'],
+            ['zoneFacedown', item.facedown ? '앞면으로 돌리기' : '뒷면으로 놓기 (글이 없는 카드로 침)'],
           ].concat(hollowOffer(table(), 'zoneHollow'))
       ).concat(
         canSeal ? [['cardSealOpen', '혼돈 토큰 봉인']] : [['cardSealAnyOpen', '혼돈 토큰 봉인 (손으로 — 주머니에서 아무거나)']],
@@ -599,14 +602,16 @@
     ['seatDiscard', '조사자의 버린 더미', 'seat'],
     ['hollow', '조사자의 공허로 (비플레이)', 'seat'],
     ['spawn', '적으로 판에 출현', 'place', 'enemy'],
+    ['turned', '뒷면 적으로 놓기 (전투 1 · 체력 1 · 회피 1 · 피해 1)', 'place'],
     ['attach', '장소에 부착', 'place'],
     ['under', '장소 밑에 뒷면으로', 'place'],
     ['vehicle', '판에 탑승물로 놓기', 'place', 'asset'],
-    ['board', '판에 장소로 놓기', 'cell', 'location'],
+    ['board', '판에 장소로 놓기', 'cell'],
     ['replace', '판의 장소와 바꾸기 (조사자 · 적 · 토큰은 그대로)', 'place', 'location'],
     ['deckTop', '조우 덱 맨 위'],
     ['deckBottom', '조우 덱 맨 밑'],
     ['deckShuffle', '조우 덱에 섞기'],
+    ['mixIn', '덱 맨 위 · 맨 밑 몇 장 사이에 섞기…', 'mix'],
     ['discard', '조우 버린 더미'],
     ['aside', '따로 두기'],
     ['pursuit', '추격 영역 (판 밖의 적)', '', 'enemy'],
@@ -666,6 +671,8 @@
         names.map((pile) => [pile, pileLabel(pile)]).concat(names.includes(NEW_PILE) ? [] : [[NEW_PILE, '새 더미']]),
         '시나리오 더미는 라운드 · 단계 칸 안에 있어요.',
       );
+    } else if (need === 'mix') {
+      openMixDeck();
     } else if (need === 'cell') {
       pickSlot(MKH.text.josa('「' + name + '」을(를) 놓을 칸을 골라 주세요.'), (next, row, col) => rules().moveCard(next, src, dest, [row, col]));
     } else {

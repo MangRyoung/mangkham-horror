@@ -1350,7 +1350,7 @@
   /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 카드 하나의 그 때 강제 효과(구문 「강제 <때>: …」)를 한다.
      확실할 때만 — 앞의 조건이 안 맞으면 말없이 지나가고, 모르는 일이 든 줄, 판정을 여는데 다른 판정이 열려 있거나 판정할 조사자가 없는 줄은 알림만 남긴다. */
   function runForced(table, seat, item, when) {
-    if (isBlank(table, item)) {
+    if (isBlank(table, item) || facedownAt(table, item)) {
       return;
     }
     MKH.auto.forced(item.code, when).forEach((effects) => {
@@ -1477,6 +1477,34 @@
   }
 
   return {
+    deckKeys,
+    deckKeyWord,
+    deckTopAsFoe,
+    toggleFacedown,
+    facedownAttached,
+    miniKinds,
+    MINI_WORDS,
+    moveMini,
+    swapMinis,
+    mixMinis,
+    addDecoy,
+    dropDecoy,
+    canHide,
+    hideFoe,
+    peekMini: (table, seat, placeUid) => effectMiniPeek(table, seat, { code: placeOf(table, placeUid).code, place: placeUid }, { count: 1 }),
+    thingRefs,
+    thingAt,
+    KEYS_ASIDE,
+    keyRows,
+    moveKey,
+    layToken,
+    laidTokens,
+    liftToken,
+    swapPlacesByHand,
+    placeMixKinds,
+    mixPlaces,
+    addMemo,
+    renameMemo,
     attachedOn,
     dropGrant,
     moveAskDone,

@@ -325,6 +325,7 @@ MKH.sheet = (function () {
       row.physical ? '육체 외상 +' + row.physical : '',
       row.mental ? '정신 외상 +' + row.mental : '',
       cards.length ? '덱에 ' + cards.join(', ') : '',
+      MKH.campaign.fateWord(row),
     ]
       .filter(Boolean)
       .join(' · ');

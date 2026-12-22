@@ -89,10 +89,17 @@ MKH.tableview = (function () {
 
   /* 카드 한 장(그림). 눌리면 data-do 동작. tilt = 소진해서 눕힌 카드, lift = 판정에 올린 카드. */
   /* data-code 는 마우스를 올렸을 때 크게 보여 줄 카드(room/peek.js), fx 는 움직임 열쇠(room/fx.js — 「종류:무엇」). */
-  function cardHtml(code, { action = 'zoom', id = code, tilt = false, lift = false, badge = '', back = false, fx = '', extra = '' } = {}) {
+  function cardHtml(
+    code,
+    { action = 'zoom', id = code, tilt = false, lift = false, badge = '', back = false, facedown = false, fx = '', extra = '' } = {},
+  ) {
     const classes = 'tcard' + (tilt ? ' tilt' : '') + (lift ? ' lift' : '') + (extra ? ' ' + extra : '');
-    const marks = `data-code="${escape(code)}"` + (fx ? ` data-fx="${escape(fx)}"` : '');
-    return `<button class="${classes}" data-do="${action}" data-id="${escape(id)}" ${marks}>${MKH.locmap.sprite(code, { back, extra: badge })}</button>`;
+    /* 12-22 뒷면으로 놓은 카드는 카드 뒷면으로 — 마우스를 올려도 앞면이 안 뜬다(data-code 를 안 단다). */
+    const marks = (facedown ? '' : `data-code="${escape(code)}"`) + (fx ? ` data-fx="${escape(fx)}"` : '');
+    const face = facedown
+      ? `<div class="pcard cardback">${badge}<span class="pcname">뒷면</span></div>`
+      : MKH.locmap.sprite(code, { back, extra: badge });
+    return `<button class="${classes}" data-do="${action}" data-id="${escape(id)}" ${marks}>${face}</button>`;
   }
 
   function backHtml(label, count, action, id = '') {
@@ -320,9 +327,13 @@ MKH.tableview = (function () {
   }
 
   /* 12-22 10:50 망령 「차례대로 전부」(장소 묶음): 카드가 「기억하세요」 한 것. ✕ 로 지운다 — 조건 「기억함 …」이 이 글을 읽는다. */
+  /* 12-22 21:29 손으로 더한 메모(탁자 메뉴 「메모 붙이기」)는 글을 적을 때까지 입력 칸. */
   function memoHtml(text) {
+    const words = /^메모 \d+$/.test(text)
+      ? `<input class="ctrname memotext" value="" data-text="memoText" data-id="${escape(text)}" placeholder="기억해 둘 것" aria-label="메모">`
+      : escape(text);
     return (
-      `<span class="ctr memo" title="카드가 기억하라고 한 것">${escape(text)}` +
+      `<span class="ctr memo" title="기억해 둘 것">${words}` +
       `<button class="ctl ctrx" data-do="memoDrop" data-id="${escape(text)}" aria-label="기억 지우기">✕</button></span>`
     );
   }
@@ -332,6 +343,13 @@ MKH.tableview = (function () {
 
   function tagBadge(thing) {
     return thing.tag ? `<span class="tok tag" title="이름표 — 창에서 고치거나 지워요">${escape(tagText(thing))}</span>` : '';
+  }
+
+  /* 판 위(장소 · 적 · 조사자)에 놓은 혼돈 토큰. 돌려놓기는 혼돈 주머니 창. */
+  function sealedHtml(thing) {
+    return (thing.sealed || []).length
+      ? `<span class="tok laid" title="놓아 둔 혼돈 토큰 — 혼돈 주머니 창에서 돌려놓아요">${thing.sealed.map((token) => tokenChip(token)).join('')}</span>`
+      : '';
   }
 
   function tagField(thing) {
@@ -533,6 +551,7 @@ MKH.tableview = (function () {
       (enemy.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${enemy.clues}</span>` : '') +
       (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '') +
       tagBadge(enemy) +
+      sealedHtml(enemy) +
       (enemy.mutations ? `<span class="tok res" title="변이(적 위의 자원)">${glyph('resource')}변이 ${enemy.mutations}</span>` : '') +
       ((enemy.swarm || []).length ? `<span class="tok swarm" title="무리 카드 — 하나하나가 같은 수치의 적">무리 ${enemy.swarm.length}</span>` : '') +
       (enemy.shadow ? '<span class="tok shadow" title="은폐 — 그림자 속(장소의 은폐 카드를 드러내면 나와요)">그림자 속</span>' : '');
@@ -548,6 +567,7 @@ MKH.tableview = (function () {
       action: 'enemy',
       id: enemy.uid,
       tilt: enemy.exhausted,
+      facedown: Boolean(enemy.facedown),
       badge: badge + (massive ? '<span class="massivetag">거대</span>' : ''),
       fx: `enemy:${enemy.uid} foehit:${enemy.uid}=${enemy.damage}`,
       extra: massive ? 'massive' : '',
@@ -600,13 +620,14 @@ MKH.tableview = (function () {
       (place.civilians
         ? `<span class="tok tag" title="이 장소의 민간인(죽음과 혹서) — 장소 창에서 구하기 · 고치기">민간인 ${place.civilians}</span>`
         : '') +
+      sealedHtml(place) +
       ((place.under || []).length ? `<span class="tok under" title="밑에 뒤집힌 카드">밑 ${place.under.length}</span>` : '') +
       minisHtml(table, place);
     return (
       `<div class="toks">${tokens}</div>` +
       `<div class="standees${here.length > 2 ? ' crowd' : ''}">${here.map((seat) => standeeHtml(table, seat)).join('')}</div>` +
       `<div class="foes" data-drag="enemy" style="--step:${foeStep(foes.length)}px">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>` +
-      `<div class="attached" data-drag="attached">${(place.attach || []).map((item, index) => cardHtml(item.code || item, { action: 'attachedOpen', id: place.uid + ':' + index, tilt: Boolean(item.exhausted) })).join('')}</div>`
+      `<div class="attached" data-drag="attached">${(place.attach || []).map((item, index) => cardHtml(item.code || item, { action: 'attachedOpen', id: place.uid + ':' + index, tilt: Boolean(item.exhausted), facedown: Boolean(item.facedown) })).join('')}</div>`
     );
   }
 
@@ -1435,6 +1456,7 @@ MKH.tableview = (function () {
         )
         .join('') +
       ((seat.keys || []).length ? `<small>열쇠</small><b title="${escape(seat.keys.join(' · '))}">${seat.keys.length}</b>` : '') +
+      ((seat.sealed || []).length ? `<small>토큰</small>${sealedHtml(seat)}` : '') +
       (seat.beneath ? `<small>밑</small><b title="${escape(cardOf(seat.beneath).name)}">1</b>` : '') +
       (seat.role ? `<small>역할</small><b>${escape(rules().ROLES[seat.role])}</b>` : '') +
       phaseBoostHtml(seat)
@@ -1526,7 +1548,8 @@ MKH.tableview = (function () {
       id,
       tilt: item.exhausted,
       fx: 'play:' + item.uid,
-      badge: tokenBadge(item) + doomBadge(item) + soakBadge(item),
+      facedown: Boolean(item.facedown),
+      badge: tokenBadge(item) + doomBadge(item) + soakBadge(item) + tagBadge(item),
     });
     const drag = canAct && !rules().isPermanent(item.code) ? ' data-drag="zone"' : '';
     const attached = owner ? attachedChipsHtml(item, owner + ':' + item.uid) : '';
@@ -1558,7 +1581,7 @@ MKH.tableview = (function () {
       .filter((item) => !isPermanentItem(item))
       .forEach((item) => {
         /* 12-22 다른 카드에 얹은 자산(도서관 이용권 …)은 칸을 차지하지 않는다. */
-        const slots = item.rides && seat.play.some((host) => host.uid === item.rides) ? [] : slotsOf(cardOf(item.code));
+        const slots = item.facedown || (item.rides && seat.play.some((host) => host.uid === item.rides)) ? [] : slotsOf(cardOf(item.code));
         slots.forEach(([name, times]) => used.set(name, (used.get(name) || 0) + times));
         const home = slots.length && boxes.has(slots[0][0]) ? slots[0][0] : NO_SLOT;
         boxes.get(home).push(item);
