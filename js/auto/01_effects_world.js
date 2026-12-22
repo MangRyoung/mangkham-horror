@@ -55,6 +55,9 @@
     '적 소진',
     '적 준비',
     '적 교전',
+    '적 뒤집힘',
+    '적 드러남',
+    '적 숨음',
     '장소 나옴',
     '장소 단서 없음',
     '장소 파멸',
@@ -109,9 +112,17 @@
       ['그 적마다 「고른 적 …」 일들을(여기 = 이 카드가 있는 장소)', '적 모두 어디든 특성 Spider: 고른 적 준비'],
     ],
     [
-      new RegExp('^(가까운|먼|골라|파멸 많은|피해 많은|전투 높은|체력 많은|체력 적은|무작위) 적' + FOE_TAIL + ': (.+?)(?: / 없으면: (.+))?$'),
+      new RegExp(
+        '^(가까운|먼|골라|파멸 많은|피해 많은|전투 높은|체력 많은|체력 적은|무작위) 적(?: (여기|내 장소|이어진 곳까지|이어진 곳))?' +
+          FOE_TAIL +
+          ': (.+?)(?: / 없으면: (.+))?$',
+      ),
       'nearFoe',
-      (found) => Object.assign({ how: found[1], effects: parseLinked(found[5]), none: found[6] ? parseLinked(found[6]) : [] }, foeFilter(found, 2)),
+      (found) =>
+        Object.assign(
+          { how: found[1], reach: found[2] || '', effects: parseLinked(found[6]), none: found[7] ? parseLinked(found[7]) : [] },
+          foeFilter(found, 3),
+        ),
       ['가장 가까운(먼 · 파멸 많은 …) 그 적 하나에 「고른 적 …」 일들을', '가까운 적 특성 Cultist: 고른 적 파멸 +1 / 없으면: 급증'],
     ],
     [

@@ -27,7 +27,7 @@
 
   /* 12-22 망령 「남긴것 자동화 해」: 조사자 카드의 「만약 …」. */
   Object.assign(IF_CHECKS, {
-    testKind: (table, seat, cond) => Boolean(table.test) && table.test.kind === cond.test,
+    testKind: (table, seat, cond) => (table.test || eventOf(table).test || {}).kind === cond.test,
     drawnToken: (table, seat, cond) => lastTokens(table).some((token) => tokenIn(cond.tokens, token)),
     pickedElite: (table) => Boolean(targetEnemy(table)) && isElite(targetEnemy(table)),
     pickedDoom: (table) => ((targetEnemy(table) || {}).doom || 0) > 0,
@@ -40,11 +40,13 @@
 
   function effectIfThen(table, seat, item, effect) {
     const check = IF_CHECKS[effect.cond.kind];
-    if (!check || !seat) {
+    /* 조사자가 없는 때(단계 끝 · 적 단계 시작의 판 위 카드)는 대표 조사자로 조건을 본다. */
+    const who = seat || standingSeats(table)[0];
+    if (!check || !who) {
       log(table, '알림 — 「' + nameOf(item.code) + '」: 조건 「' + effect.cond.text + '」을(를) 탁자가 못 봐요. 카드 글대로 손으로 해 주세요.');
       return;
     }
-    const yes = check(table, seat, effect.cond, item) === effect.cond.want;
+    const yes = check(table, who, effect.cond, item) === effect.cond.want;
     autoLog(table, '「' + nameOf(item.code) + '」 — 「' + effect.cond.text + '」' + (yes ? ' 맞아요.' : ' 아니에요.'));
     runEffects(table, seat, item, yes ? effect.then : effect.otherwise);
   }

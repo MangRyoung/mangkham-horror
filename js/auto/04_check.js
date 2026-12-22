@@ -3,6 +3,7 @@
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
     'payBlock',
+    'insteadDefeat',
     'find',
     'startAttach',
     'sideDeck',

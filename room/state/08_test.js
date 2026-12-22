@@ -53,6 +53,16 @@
     takeTokenRules(table, seat);
     forcedCommits(table, seat);
     starCommit(table, seat);
+    struckForced(table, seat, kind, targetUid);
+  }
+
+  /* 12-22 「차례대로 전부」(결사단 추종자 「이 적을 공격하려 할 때 파멸 1」): 공격을 시작하자마자 하고 난이도를 다시 본다. */
+  function struckForced(table, seat, kind, targetUid) {
+    const enemy = kind === 'fight' && autoOn(table) && table.enemies.find((one) => one.uid === targetUid);
+    if (enemy && MKH.auto.forced(enemy.code, '공격받을 때').length) {
+      runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '공격받을 때');
+      table.test.difficulty = testDifficulty(table, kind, targetUid, seat);
+    }
   }
 
   /* 12-17 07:59: 장소 능력의 판정(「[action]: Test [willpower] (3)」) — 능력 판정을 행동 1로 열고 난이도를 그 수로. 판정 뒤의 일은 카드 글대로 손으로. */
@@ -1223,13 +1233,23 @@
   const TURN_END_FORCED = [/강제\s*-\s*당신의 차례(?: 끝에|가 끝날 때)/, /Forced\s*-\s*(?:At the end of your turn|When your turn ends)/i];
   const plainText = (code) => String((MKH.data.card(code) || {}).text || '').replace(/<[^>]+>/g, '');
 
+  /* 줄 맨 앞의 조건들이 맞는가(「라운드 1회」 는 세는 일이라 여기서 보지 않는다). */
+  function forcedFits(table, seat, item, effects) {
+    const lead = effects.findIndex((effect) => !['forcedCond', 'forcedIf'].includes(effect.op) || (effect.cond || {}).kind === 'onceIn');
+    return effects
+      .slice(0, lead < 0 ? effects.length : lead)
+      .every((effect) =>
+        effect.op === 'forcedIf' ? FORCED_IF[effect.when](table, item, seat, effect.arg) : condMet(table, seat, effect.cond, item),
+      );
+  }
+
   /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 카드 하나의 그 때 강제 효과(구문 「강제 <때>: …」)를 한다.
-     확실할 때만 — 모르는 일이 든 줄, 판정을 여는데 다른 판정이 열려 있거나 판정할 조사자가 없는 줄은 알림만 남긴다. */
+     확실할 때만 — 앞의 조건이 안 맞으면 말없이 지나가고, 모르는 일이 든 줄, 판정을 여는데 다른 판정이 열려 있거나 판정할 조사자가 없는 줄은 알림만 남긴다. */
   function runForced(table, seat, item, when) {
     MKH.auto.forced(item.code, when).forEach((effects) => {
       const opensTest = hasTestEffect(effects);
       const alreadyOnce = effects.every((effect) => effect.op === 'discardOneCopy') && (table.roundOnce || []).includes(item.code);
-      if (alreadyOnce) {
+      if (alreadyOnce || !forcedFits(table, seat, item, effects)) {
         return;
       }
       if (opensTest && table.test && seat && autoOn(table)) {
@@ -1249,6 +1269,10 @@
   function turnEndForced(table, seat) {
     turnEndDue(table, seat);
     const here = placeOf(table, seat.at);
+    /* 12-22 「차례대로 전부」(우몰도스 「조사자의 차례가 끝날 때마다 준비」): 판의 적은 어디에 있든. */
+    if (autoOn(table)) {
+      table.enemies.slice().forEach((enemy) => runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '차례 끝'));
+    }
     if (here && autoOn(table)) {
       runForced(table, seat, { code: here.code, place: here.uid }, '차례 끝 여기');
       /* 12-20 진홍색 열쇠: 장소에 붙은 카드(뒤틀린 현실) · 그 장소의 적(패러다임 말소자)의 「차례를 끝낼 때 여기」. */

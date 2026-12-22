@@ -61,13 +61,22 @@
     어디든: (table) => table.places,
   };
 
-  function effectEachFoe(table, seat, item, effect) {
+  /* 그 범위 안의 맞는 적들(범위가 없으면 판에 없는 그림자 속 적까지). */
+  function foesWithin(table, seat, item, effect) {
+    const fits = (enemy) => foeFits(table, enemy, item, effect, seat);
+    if (!effect.reach) {
+      return table.enemies.filter(fits);
+    }
     const spots = new Set(
       EACH_REACH[effect.reach](table, seat, item)
         .filter(Boolean)
         .map((place) => place.uid),
     );
-    const found = table.enemies.filter((enemy) => spots.has(enemy.at) && foeFits(table, enemy, item, effect, seat));
+    return table.enemies.filter((enemy) => spots.has(enemy.at) && fits(enemy));
+  }
+
+  function effectEachFoe(table, seat, item, effect) {
+    const found = foesWithin(table, seat, item, effect);
     if (!found.length) {
       runEffects(table, seat, item, effect.none);
     }
@@ -101,7 +110,7 @@
 
   /* 가장 가까운(먼 · 파멸 많은 …) 그 적 — 여럿이면 판 위 띠로 고른다. */
   function effectNearFoe(table, seat, item, effect) {
-    const pool = table.enemies.filter((enemy) => foeFits(table, enemy, item, effect, seat));
+    const pool = foesWithin(table, seat, item, effect);
     const asker = seat || seatList(table)[0];
     if (!pool.length || !asker) {
       runEffects(table, seat, item, effect.none);
@@ -205,8 +214,14 @@
     log(table, '「' + nameOf(enemy.code) + '」 — 라운드 끝까지 ' + what + '.');
   }
 
+  /* 「떠난곳」 = 그 이동(사건)의 앞 장소 — 라 치카 로하(교전한 조사자가 움직이면 남는다). */
+  const SELF_PUTS = {
+    나: (table, seat) => seat && placeOf(table, seat.at),
+    떠난곳: (table) => placeOf(table, eventOf(table).from),
+  };
+
   function putSelfFoe(table, seat, enemy, effect) {
-    const place = effect.to === '나' ? seat && placeOf(table, seat.at) : boardPlaceOf(table, effect.to);
+    const place = SELF_PUTS[effect.to] ? SELF_PUTS[effect.to](table, seat) : boardPlaceOf(table, effect.to);
     if (place) {
       putFoe(table, enemy, place.uid);
     } else {
@@ -1533,6 +1548,13 @@
       (table, seat, found) => {
         const count = countOf(table, seat, { code: '' }, found[1]);
         return count === null ? null : Math.min(count, Number(found[2]));
+      },
+    ],
+    [
+      /^(.+) (\d+)마다$/,
+      (table, seat, found, item) => {
+        const count = countOf(table, seat, item, found[1]);
+        return count === null ? null : Math.floor(count / Number(found[2]));
       },
     ],
     [/^수치 (\S+)$/, (table, seat, found) => (counterOf(table, found[1]) ? counterOf(table, found[1]).value : null)],

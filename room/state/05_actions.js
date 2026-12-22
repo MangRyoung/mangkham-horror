@@ -520,7 +520,9 @@
       delete seat.actionDebt;
       seat.once = false;
       seat.done = false;
-      seat.play.forEach((item) => (item.exhausted = false));
+      /* 12-22 보아뱀 「다음 정비에 소진된 카드가 준비되지 않는다」. */
+      seat.play.forEach((item) => (item.exhausted = Boolean(seat.stayDown && item.exhausted)));
+      delete seat.stayDown;
       seat.pressed = [];
       upkeepCards(table, seat);
       seat.resources += seat.noUpkeepResource ? 0 : upkeepResources(seat);

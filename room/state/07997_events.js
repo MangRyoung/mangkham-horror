@@ -68,10 +68,11 @@
   function enemyEvents(before, enemy, doer) {
     const was = before.enemies.find((one) => one.uid === enemy.uid);
     if (!was) {
-      return [{ what: '적 나옴', enemy: enemy.uid, place: enemy.at, seat: enemy.engaged || doer }];
+      const came = { enemy: enemy.uid, place: enemy.at, seat: enemy.engaged || doer };
+      return [Object.assign({ what: '적 나옴' }, came)].concat(enemy.shadow ? Object.assign({ what: '적 숨음' }, came) : []);
     }
     const base = { enemy: enemy.uid, place: enemy.at, seat: enemy.engaged || doer };
-    const made = [];
+    const made = enemy.shadow && !was.shadow ? [Object.assign({ what: '적 숨음' }, base)] : [];
     if (enemy.damage > was.damage) {
       made.push(Object.assign({ what: '적 피해', count: enemy.damage - was.damage }, base, { seat: doer || enemy.engaged }));
     }
@@ -87,6 +88,12 @@
     }
     if (enemy.engaged && enemy.engaged !== was.engaged) {
       made.push(Object.assign({ what: '적 교전' }, base));
+    }
+    if (enemy.code !== was.code) {
+      made.push(Object.assign({ what: '적 뒤집힘' }, base));
+    }
+    if (was.shadow && !enemy.shadow) {
+      made.push(Object.assign({ what: '적 드러남' }, base));
     }
     return made;
   }
@@ -262,6 +269,16 @@
     return marksOf(enemy, '공격 안 함') || alwaysRule(table, enemy, '공격 안 함') || Boolean(seat && marksOf(enemy, '공격 안 함:' + seat.id));
   }
 
+  /* 판정으로 받은 피해에는 그 판정을 함께 적는다 — 「공격이 아닌 피해를 받은 뒤」. */
+  function noteStruck(events) {
+    const won = events.find((event) => event.what === '판정 성공' && event.enemy);
+    events
+      .filter((event) => won && event.what === '적 피해' && event.enemy === won.enemy)
+      .forEach((event) => {
+        event.test = won.test;
+      });
+  }
+
   function happenings(before, after) {
     if (!before || !before.seats || !before.places) {
       return;
@@ -274,6 +291,7 @@
         break;
       }
       last = structuredClone(after);
+      noteStruck(events);
       noteDeeds(after, events);
       if (autoOn(after)) {
         events.forEach((event) => fireEvent(after, event, done));
