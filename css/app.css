@@ -3910,7 +3910,7 @@ button.danger {
 }
 .atzoom {
   position: absolute;
-  right: 8px;
+  left: 8px;
   bottom: 8px;
   display: flex;
   gap: 4px;
@@ -4026,6 +4026,9 @@ button.danger {
 }
 .atpin.shut .name {
   opacity: 0.72;
+}
+.atpin.mute:not(:hover) .name {
+  display: none;
 }
 .atpin .flag {
   fill: var(--at-red);

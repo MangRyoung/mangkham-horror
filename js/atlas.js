@@ -216,11 +216,10 @@ MKH.atlas = (function () {
     const open = spot.kind !== 'locked' || state.open.includes(id);
     const kinds = ['atpin', open ? (spot.kind === 'side' ? 'side' : 'open') : 'shut', been ? 'been' : '', here ? 'here' : '', picked ? 'picked' : ''];
     const word = here ? '' : been ? '✓' : open && found[id] ? found[id].cost : '';
-    const [x, y, anchor] = spot.low ? [0, 36, 'middle'] : spot.left ? [-RADIUS - 7, 8, 'end'] : [RADIUS + 7, 8, 'start'];
-    const label = `<text class="name" x="${x}" y="${y}" text-anchor="${anchor}">${escape(spot.name)}</text>`;
+    const label = `<text class="name">${escape(spot.name)}</text>`;
     const mark = here ? '<path class="flag" d="M0,-34c9,0 15,6 15,14c0,9 -15,20 -15,20s-15,-11 -15,-20c0,-8 6,-14 15,-14z"/>' : '';
     return (
-      `<g class="${kinds.filter(Boolean).join(' ')}" transform="translate(${spot.x},${spot.y})" ${pressing(id)}><title>${escape(spot.name)} — ${escape(barred(state, id) || '시간 ' + found[id].cost)}</title>` +
+      `<g class="${kinds.filter(Boolean).join(' ')}" data-pin="${id}" transform="translate(${spot.x},${spot.y})" ${pressing(id)}><title>${escape(spot.name)} — ${escape(barred(state, id) || '시간 ' + found[id].cost)}</title>` +
       `<g class="pinin"><circle class="hit" r="24"/><circle class="dot" r="${RADIUS}"/>${mark}<text class="cost" y="6">${word}</text>${label}</g></g>`
     );
   }
@@ -242,6 +241,142 @@ MKH.atlas = (function () {
       ids.map((id) => pinHtml(state, id, found, id === pick, pressing)).join('') +
       `</svg>${ZOOM_BUTTONS}</div>`
     );
+  }
+
+  /* ── 이름표 자리 ── */
+  /* 12-23 망령 「화면 개선 … 다 해봐」: 유럽 도시 이름이 서로 겹쳐 읽히지 않았다. 확대한 만큼 자리를 다시 잡는다 —
+     너무 가까운 핀은 서로 조금 밀어내고, 이름은 핀 둘레의 여덟 자리 가운데 다른 핀 · 이름과 안 겹치는 곳에 둔다. 어디에도 안 들어가면 감추고(더 확대하면 나온다) 가리키면 보인다. */
+  const SIDES = {
+    right: [RADIUS + 7, 8, 'start'],
+    left: [-RADIUS - 7, 8, 'end'],
+    low: [0, 36, 'middle'],
+    high: [0, -20, 'middle'],
+    lowRight: [8, 32, 'start'],
+    lowLeft: [-8, 32, 'end'],
+    highRight: [8, -17, 'start'],
+    highLeft: [-8, -17, 'end'],
+  };
+  const NAME_UP = 18;
+  const NAME_DOWN = 5;
+  const PIN_GAP = 2 * RADIUS + 5;
+  const STARTS_AT = { start: 0, middle: 0.5, end: 1 };
+  const overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+
+  /* 지금 있는 곳의 깃발은 위로 솟아 있으니 그 위의 핀은 더 떨어진다. */
+  const FLAG_GAP = 1.45;
+  const gapOf = (a, b, gap) => ((a.here && b.y < a.y) || (b.here && a.y < b.y) ? gap * FLAG_GAP : gap);
+
+  /* 핀이 서로 덮지 않게 반씩 민다(몇 번 되풀이하면 셋이 몰린 곳도 풀린다). */
+  function spreadPins(pins, gap) {
+    for (let round = 0; round < 12; round += 1) {
+      pins.forEach((a, index) =>
+        pins.slice(index + 1).forEach((b) => {
+          const apart = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+          const push = (gapOf(a, b, gap) - apart) / 2;
+          if (push > 0.2) {
+            const [dx, dy] = [((b.x - a.x) / apart) * push, ((b.y - a.y) / apart) * push];
+            Object.assign(a, { x: a.x - dx, y: a.y - dy });
+            Object.assign(b, { x: b.x + dx, y: b.y + dy });
+          }
+        }),
+      );
+    }
+  }
+
+  function nameBox(pin, side, scale) {
+    const [x, y, anchor] = SIDES[side];
+    const left = pin.x + (x - pin.long * STARTS_AT[anchor]) * scale;
+    return [left, pin.y + (y - NAME_UP) * scale, left + pin.long * scale, pin.y + (y + NAME_DOWN) * scale];
+  }
+
+  /* 그 자리가 얼마나 나쁜가 — 다른 핀 · 이름과 겹친 넓이 + 보이는 자리 밖으로 나간 넓이. */
+  function crowding(box, taken, seen) {
+    const area = (box[2] - box[0]) * (box[3] - box[1]);
+    return taken.reduce((sum, one) => sum + overlap(box, one), 0) + (area - overlap(box, seen));
+  }
+
+  function putName(pin, side) {
+    const [x, y, anchor] = SIDES[side];
+    pin.side = side;
+    pin.name.setAttribute('x', x);
+    pin.name.setAttribute('y', y);
+    pin.name.setAttribute('text-anchor', anchor);
+  }
+
+  function pinsOf(svg) {
+    svg.pins =
+      svg.pins ||
+      Array.from(svg.querySelectorAll('.atpin')).map((node) => {
+        const spot = place(node.dataset.pin);
+        const name = node.querySelector('.name');
+        const first = spot.low ? 'low' : spot.left ? 'left' : 'right';
+        const here = node.classList.contains('here');
+        const rank = here || node.classList.contains('picked') ? 0 : node.classList.contains('shut') ? 2 : 1;
+        return { node, name, spot, first, here, rank, side: first, long: name.getComputedTextLength() };
+      });
+    return svg.pins;
+  }
+
+  /* 이름을 놓는 차례 — 먼저 놓은 이름이 자리를 차지하니, 감추는 이름이 생기면 다른 차례로도 놓아 보고 가장 적게 감추는 것을 쓴다. */
+  const NAME_ORDERS = [() => 0, (a, b) => b.long - a.long, (a, b) => a.y - b.y, (a, b) => b.x - a.x];
+
+  function placeNames(pins, scale, seen, dots, order) {
+    const names = [];
+    return [...pins]
+      .sort((a, b) => a.rank - b.rank || order(a, b))
+      .map((pin) => {
+        const taken = dots.filter((_, index) => pins[index] !== pin).concat(names);
+        const tries = [pin.side, pin.first, ...Object.keys(SIDES)].filter((side) => !pin.here || !side.startsWith('high'));
+        const costs = tries.map((side) => crowding(nameBox(pin, side, scale), taken, seen));
+        const least = Math.min(...costs);
+        const side = tries[costs.findIndex((cost) => cost <= least + 0.5)];
+        const box = nameBox(pin, side, scale);
+        const hidden = pin.rank > 0 && least > (box[2] - box[0]) * (box[3] - box[1]) * 0.12;
+        if (!hidden) {
+          names.push(box);
+        }
+        return { pin, side, hidden };
+      });
+  }
+
+  /* 보이는 자리 밖의 핀은 이름이 어차피 안 보이니 세지 않는다. */
+  const hiddenIn = (rows, seen) =>
+    rows.filter(({ pin, hidden }) => hidden && pin.x > seen[0] && pin.x < seen[2] && pin.y > seen[1] && pin.y < seen[3]).length;
+
+  /* 지도 위의 확대 단추가 덮는 자리(지도 단위). */
+  function buttonsBox(box) {
+    const map = box.getBoundingClientRect();
+    const buttons = box.querySelector('.atzoom').getBoundingClientRect();
+    const unit = lens.wide / map.width;
+    const [left, top] = [lens.x - lens.wide / 2, lens.y - (map.height * unit) / 2];
+    return [
+      left + (buttons.left - map.left) * unit,
+      top + (buttons.top - map.top) * unit,
+      left + (buttons.right - map.left) * unit,
+      top + (buttons.bottom - map.top) * unit,
+    ];
+  }
+
+  function layNames(box, scale, seen) {
+    const svg = box.querySelector('svg');
+    const pins = pinsOf(svg);
+    pins.forEach((pin) => Object.assign(pin, { x: pin.spot.x, y: pin.spot.y }));
+    spreadPins(pins, PIN_GAP * scale);
+    const round = (RADIUS + 1) * scale;
+    const dots = pins.map((pin) => [pin.x - round, pin.y - (pin.here ? 34 * scale : round), pin.x + round, pin.y + round]);
+    dots.push(buttonsBox(box));
+    let best = null;
+    NAME_ORDERS.forEach((order) => {
+      if (!best || hiddenIn(best, seen)) {
+        const rows = placeNames(pins, scale, seen, dots, order);
+        best = !best || hiddenIn(rows, seen) < hiddenIn(best, seen) ? rows : best;
+      }
+    });
+    best.forEach(({ pin, side, hidden }) => {
+      putName(pin, side);
+      pin.node.classList.toggle('mute', hidden);
+      pin.node.setAttribute('transform', `translate(${pin.x.toFixed(1)},${pin.y.toFixed(1)})`);
+    });
   }
 
   /* ── 지도를 잡고 끌기 · 확대 ── */
@@ -272,7 +407,9 @@ MKH.atlas = (function () {
     lens.y = clamp(lens.y, top + tall / 2, top + high - tall / 2);
     const svg = box.querySelector('svg');
     svg.setAttribute('viewBox', [lens.x - lens.wide / 2, lens.y - tall / 2, lens.wide, tall].join(' '));
-    svg.style.setProperty('--pin', Math.min(PIN_SCALE.most, ((PIN_SCALE.at * lens.wide) / box.clientWidth) ** PIN_SCALE.power).toFixed(3));
+    const pin = Math.min(PIN_SCALE.most, ((PIN_SCALE.at * lens.wide) / box.clientWidth) ** PIN_SCALE.power);
+    svg.style.setProperty('--pin', pin.toFixed(3));
+    layNames(box, pin, [lens.x - lens.wide / 2, lens.y - tall / 2, lens.x + lens.wide / 2, lens.y + tall / 2]);
     box.classList.toggle('near', lens.wide < lensRange(box).filled - 1);
   }
 

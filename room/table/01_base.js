@@ -753,28 +753,22 @@ MKH.table = (function () {
     felt.style.maxHeight = felt.style.height = Math.max(FELT_MIN, Math.floor(height)) + 'px';
   }
 
-  const fitScale = (least = FIT_LEAST) => MKH.locmap.fit(root(), { scale: zoomSetting(), grow: FIT_GROW, least });
+  const fitScale = () => MKH.locmap.fit(root(), { scale: zoomSetting(), grow: FIT_GROW, least: FIT_LEAST });
 
-  /* 12-23 가로로 긴 판(추격전의 도로 · 특급열차)은 조사자 현황판 오른쪽에 맞추느라 작았다 — 현황판 아래의 넓은 폭을 쓰는 쪽이 BENEATH_GAIN 배 넘게 크면 그쪽에 놓는다. */
-  const BENEATH_GAIN = 1.1;
-
+  /* 떠 있는 칸을 비켜 놓을 수 있는 화면(넓은 화면 · 「맞춤」 · 칸을 고르는 중이 아닐 때)이면 packBoard, 아니면 칸 폭 · 높이에 맞춘다. */
   function fitBeside() {
     const felt = root().querySelector('.felt');
-    const corner = root().querySelector('.rboard:not(.testing) .bcorner.left:not(.folded)');
-    const long = parseFloat(felt.querySelector('.mapbox').style.width) > FIT_LEAST.columns * MKH.locmap.CELL.width;
-    felt.classList.remove('beneath');
-    const beside = fitScale();
-    if (zoomSetting() || !long || !corner || getComputedStyle(corner).position !== 'absolute') {
-      return beside;
+    const map = felt.querySelector('.mapbox');
+    const floats = root().querySelector('.rboard .zoombar');
+    felt.classList.remove('packed');
+    felt.closest('.rboard').classList.remove('slim');
+    map.style.margin = '';
+    const plain = fitScale();
+    const wide = getComputedStyle(felt).maxHeight !== 'none' && floats;
+    if (zoomSetting() || !wide || map.matches('.picking') || !map.querySelector('.place')) {
+      return plain;
     }
-    felt.style.setProperty('--corner-end', Math.ceil(corner.offsetTop + corner.offsetHeight + 8) + 'px');
-    felt.classList.add('beneath');
-    const beneath = fitScale({ columns: FIT_LEAST.columns, rows: 1 });
-    if (beneath > beside * BENEATH_GAIN && felt.scrollHeight <= felt.clientHeight + 1) {
-      return beneath;
-    }
-    felt.classList.remove('beneath');
-    return fitScale();
+    return packBoard(felt, plain) || plain;
   }
 
   function fitBoard() {
