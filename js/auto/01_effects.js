@@ -1003,9 +1003,9 @@ MKH.auto = (function () {
       ['같은 장소 조사자끼리 나눠 갖기', '나눠 주기 카드 3'],
     ],
     [
-      /^골라 치유 (피해|공포|피해\|공포) (\d+)$/,
+      /^골라 치유 (피해|공포|피해\|공포|피해와 공포) (\d+)$/,
       'healPick',
-      (found) => ({ kinds: found[1].split('|').map((word) => TAKE_KEYS[word]), count: Number(found[2]) }),
+      (found) => ({ kinds: found[1].split(/\||와 /).map((word) => TAKE_KEYS[word]), both: found[1].includes('와'), count: Number(found[2]) }),
       ['같은 장소의 조사자 · 조력자를 하나씩 골라 치유', '골라 치유 피해|공포 2'],
     ],
     [/^버린 더미를 덱에 섞기$/, 'discardIntoDeck', () => ({}), ['내 버린 더미를 덱에 섞기', '버린 더미를 덱에 섞기']],

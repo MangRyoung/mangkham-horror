@@ -275,7 +275,10 @@
     );
     const pile = pileOf(table, step.name);
     const uids = gone.map((place) => place.uid);
-    table.enc.discard.push(...table.enemies.filter((enemy) => uids.includes(enemy.at)).map((enemy) => enemy.code));
+    throwFoes(
+      table,
+      table.enemies.filter((enemy) => uids.includes(enemy.at)),
+    );
     table.enemies = table.enemies.filter((enemy) => !uids.includes(enemy.at));
     table.places = table.places.filter((place) => !gone.includes(place));
     pile.unshift(...shuffle(pile.splice(0, step.count).concat(gone.map((place) => place.code))));

@@ -63,8 +63,9 @@
       return seat.at ? [seat.at] : [];
     }
     const engaged = table.enemies.filter((enemy) => enemy.engaged === seat.id);
-    const here = engaged.length && !act.reach ? engaged : table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at);
-    return enemiesByReach(table, seat, act.reach, here).map((enemy) => enemy.uid);
+    const reach = act.reach || (act.kind === 'fight' && seat.farFight ? '까지' : '');
+    const here = engaged.length && !reach ? engaged : table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at);
+    return enemiesByReach(table, seat, reach, here).map((enemy) => enemy.uid);
   }
 
   function enemiesByReach(table, seat, reach, here) {
@@ -85,6 +86,9 @@
     runEffects(table, seat, item, actSteps(act, false));
     openActTest(table, seat, item.code, act, targetUid, item);
     runEffects(table, seat, item, actSteps(act, true));
+    if (!act.fast) {
+      useGrant(table, seat, '', item.code);
+    }
   }
 
   /* 12-22 망령 「1번 2번 해보고」: 판정을 연 뒤에 걸어 두는 일(「성공하면 … · 실패하면 …」)과 그 앞에 하는 일(자원 · 토큰)을 나눈다. */
@@ -97,6 +101,7 @@
   /* 행동 능력의 꾸밈대로 판정을 연다(startTest 가 행동 1 을 쓴다). 「능력 더하기 민첩」은 그 능력치만큼 보정에 더한다. */
   function openActTest(table, seat, code, act, targetUid, item = null) {
     const actions = seat.actions;
+    delete seat.farFight;
     startTest(table, seat, act.kind, targetUid);
     if (act.skill && !table.test.skillSet) {
       table.test.skill = act.skill;
@@ -378,7 +383,7 @@
     }
     /* 「판정 실패 차이 2+」는 모자란 만큼(자동 실패는 합 0)으로 본다(12-17 실험적 가설). */
     const failed = !result.success;
-    const by = failed ? table.test.difficulty - (result.fail ? 0 : result.total) : passedBy(table, result);
+    const by = failed ? shortfall(table) : passedBy(table, result);
     return margin.min !== undefined ? by >= margin.min : margin.exact.includes(by);
   }
 
@@ -416,6 +421,7 @@
           other.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid, owner: other, here: true })),
         ),
       )
+      .concat(attachedSources(table, seat))
       .concat(committedSources(table))
       .concat(threadSources(table, seat))
       .concat(Array.from(new Set(pileButtons(seat).map((one) => one.code))).map((code) => ({ code, id: 'pile:' + code, owner: seat })));
@@ -530,7 +536,7 @@
   /* 정비 단계: 행동 채우기 → 소진한 카드 준비 → 카드 1장 · 자원 1개. */
   function upkeep(table) {
     standingSeats(table).forEach((seat) => {
-      seat.actions = Math.max(0, turnActions(seat) + ruleSum(table, seat, '행동') - (seat.actionDebt || 0));
+      seat.actions = Math.max(0, turnActions(seat) + ruleSum(table, seat, '행동') + renewGrants(seat) - (seat.actionDebt || 0));
       delete seat.actionDebt;
       seat.once = false;
       seat.done = false;
@@ -986,7 +992,7 @@
     if (!autoOn(table) || skip || enemy.exhausted || table.seats[enemy.engaged] || !enemy.at || foeRule(table, enemy, '교전 안 함')) {
       return;
     }
-    const here = standingSeats(table).filter((seat) => seat.at === enemy.at && !hiddenFrom(table, enemy, seat));
+    const here = standingSeats(table).filter((seat) => seat.at === enemy.at && !hiddenFrom(table, enemy, seat) && preyFits(enemy, seat));
     const target = here.length === 1 ? here[0] : here.find((seat) => seat === prefer) || preyPick(enemy, here);
     if (target) {
       enemy.engaged = target.id;
@@ -1009,6 +1015,18 @@
     피해: (seat) => seat.damage || 0,
     공포: (seat) => seat.horror || 0,
   };
+
+  /* 「먹잇감: 주인만」 — 주인을 모르는(손으로 놓은) 적이면 가리지 않는다. */
+  function preyFits(enemy, seat) {
+    const rule = MKH.auto.preyOnly(enemy.code);
+    if (!rule) {
+      return true;
+    }
+    if (rule.who) {
+      return (MKH.data.card(seat.origCode || seat.code) || {}).name_en === rule.who;
+    }
+    return !enemy.owner || enemy.owner === seat.id;
+  }
 
   function preyPick(enemy, here) {
     const rule = MKH.auto.prey(enemy.code);

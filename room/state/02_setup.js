@@ -474,14 +474,14 @@
     const spots = placesWith(table, step.codes).map((place) => place.uid);
     const gone = table.enemies.filter((enemy) => spots.includes(enemy.at));
     table.enemies = table.enemies.filter((enemy) => !gone.includes(enemy));
-    table.enc.discard.push(...gone.map((enemy) => enemy.code));
+    throwFoes(table, gone);
     gone.forEach((enemy) => log(table, '「' + nameOf(enemy.code) + '」을(를) 조우 버린 더미에 놓았어요.'));
   }
 
   /* 12-17 06:53 「Discard each enemy in play.」: 판의 적 모두(따로 둔 · 판 밖의 적 포함)를 조우 버린 더미로. */
   function stepDiscardAllEnemies(table) {
     const gone = table.enemies.splice(0);
-    table.enc.discard.push(...gone.map((enemy) => enemy.code));
+    throwFoes(table, gone);
     if (gone.length) {
       log(table, '판의 적 ' + gone.map((enemy) => '「' + nameOf(enemy.code) + '」').join(' · ') + '을(를) 조우 버린 더미에 놓았어요.');
     }
@@ -542,7 +542,7 @@
   /* 판 치우기: 판의 장소를 모두 따로 둔 카드로 보내고, 판에 있던 적은 조우 버린 더미로 보낸다(지역을 옮겨 가는 시나리오). 조사자는 판 밖으로. */
   function stepClearBoard(table) {
     table.aside.push(...table.places.map((place) => place.code));
-    table.enc.discard.push(...table.enemies.map((enemy) => enemy.code));
+    throwFoes(table, table.enemies);
     table.places = [];
     table.enemies = [];
     seatList(table).forEach((seat) => (seat.at = ''));
@@ -781,7 +781,7 @@
     const gone = table.places.filter((place) => !step.keep.includes(place.code));
     const goneUids = gone.map((place) => place.uid);
     const leaving = table.enemies.filter((enemy) => goneUids.includes(enemy.at));
-    table.enc.discard.push(...leaving.map((enemy) => enemy.code));
+    throwFoes(table, leaving);
     table.enemies = table.enemies.filter((enemy) => !leaving.includes(enemy));
     seatList(table)
       .filter((seat) => goneUids.includes(seat.at))

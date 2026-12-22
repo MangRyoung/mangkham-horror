@@ -36,6 +36,12 @@
       if (was.card.clues > 0 && !one.card.clues) {
         made.push(told('단서 떨어짐', one));
       }
+      if (was.card.tokens > 0 && !one.card.tokens) {
+        made.push(told('토큰 떨어짐', one));
+      }
+      if ((was.card.sealed || []).length && !(one.card.sealed || []).length) {
+        made.push(told('봉인 떨어짐', one));
+      }
       return made;
     });
   }
@@ -213,6 +219,16 @@
 
   /* 게임이 끝날 때 기록지에 적을 것(「게임 끝 판: 조건 …; 기록 …」 — 헴록 베일의 과제) — 끝내기 창이 미리 채운다. */
   function endNotes(table) {
+    return handEndNotes(table).concat(standingEndNotes(table));
+  }
+
+  function handEndNotes(table) {
+    const linesOf = (seat, code) =>
+      MKH.auto.atGameEnd(code, '손').filter((line) => line.text && line.conds.every((cond) => condMet(table, seat, cond, { code })));
+    return seatList(table).flatMap((seat) => seat.hand.flatMap((code) => linesOf(seat, code).map((line) => seat.name + ' — ' + line.text)));
+  }
+
+  function standingEndNotes(table) {
     return standingCards(table).flatMap((one) => {
       const seat = table.seats[one.seat] || null;
       const item = Object.assign({ code: one.code, uid: one.uid || '' }, one.place ? { place: one.place } : {});

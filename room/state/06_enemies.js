@@ -331,7 +331,7 @@
      12-09 23:52 망령 「너무 자동화 하려다가 에러나는 것도 별로니까 좀 확실한 것만」: 같은 거리의 길이 여럿이거나 길을 모르면 알리기만 한다. 닿으면 교전(engageIfAlone). */
   function hunterMoves(table, enemy, goals) {
     const here = placeOf(table, enemy.at);
-    if (!here || goals.includes(enemy.at)) {
+    if (!here || !goals.length || goals.includes(enemy.at)) {
       return;
     }
     const steps = stepsToward(table, here, goals, enemy);
@@ -348,14 +348,15 @@
     if (!autoOn(table)) {
       return;
     }
-    const goals = standingSeats(table)
-      .map((seat) => seat.at)
-      .filter(Boolean);
+    const goalsOf = (enemy) =>
+      standingSeats(table)
+        .filter((seat) => seat.at && preyFits(enemy, seat))
+        .map((seat) => seat.at);
     table.enemies
       .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && foeKeyword(table, enemy, KEYWORD_HUNTER))
       .filter((enemy) => !attachedRule(enemy, '이동 안 함') && !marksOf(enemy, '이동 안 함') && !foeRule(table, enemy, '이동 안 함'))
       .forEach((enemy) => {
-        hunterMoves(table, enemy, goals);
+        hunterMoves(table, enemy, goalsOf(enemy));
         engageIfAlone(table, enemy, null);
       });
     table.enemies
@@ -571,7 +572,7 @@
   }
 
   function attachToCard(table, host, code, owner) {
-    host.attached = (host.attached || []).concat({ code, owner: owner || '' });
+    host.attached = (host.attached || []).concat({ code, owner: owner || '', tokens: playItem(table, code).tokens });
   }
 
   /* 손에서 내며 붙인다(비용 pay · 빠르지 않으면 행동 1). */
@@ -1265,12 +1266,16 @@
     shedAttached(table, enemy);
     shedSwarm(table, enemy);
     table.enemies = table.enemies.filter((item) => item !== enemy);
-    table.enc.discard.push(enemy.code);
+    throwFoes(table, [enemy]);
     const shownAt = shownList(table).findIndex((item) => !item.held && item.code === enemy.code);
     if (shownAt >= 0) {
       table.enc.shown = shownList(table).filter((item, at) => at !== shownAt);
     }
-    moveLog(table, '「' + nameOf(enemy.code) + '」을(를) 판에서 조우 버린 더미로 보냈어요.', enemy.code);
+    moveLog(
+      table,
+      '「' + nameOf(enemy.code) + '」을(를) 판에서 ' + (ownerOf(table, enemy) ? '주인의' : '조우') + ' 버린 더미로 보냈어요.',
+      enemy.code,
+    );
   }
 
   /* 15:19 「조우덱에서 버린 더미로 드래그 했는데 왜 맵으로 배치되고」: 공개한 줄의 적을 버린 더미에 놓으면 판에 놓인 그 적(같은 번호의 마지막)도 버린 더미로.
@@ -1299,7 +1304,11 @@
     shedAttached(table, enemy);
     shedSwarm(table, enemy);
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
-    (card.victory || enemy.body ? table.victory : table.enc.discard).push(enemy.code);
+    if (card.victory || enemy.body) {
+      table.victory.push(enemy.code);
+    } else {
+      throwFoes(table, [enemy]);
+    }
     log(table, '「' + card.name + '」을(를) 쓰러뜨렸어요.' + (card.victory ? ' 승점 ' + card.victory + '.' : ''));
     MKH.auto.defeatNotes(enemy.code).forEach((text) => log(table, '알림 — 「' + card.name + '」: ' + text));
     /* 12-20 땅끝 「이 적을 쓰러뜨릴 때」(설원을 가르는 괴형체): 판정한 조사자(없으면 교전했던 · 차례인 조사자)에게. */

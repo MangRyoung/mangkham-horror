@@ -16,6 +16,7 @@
     '파멸 있는': (table, enemy) => (enemy.doom || 0) > 0,
     '피해 있는': (table, enemy) => enemy.damage > 0,
     '단서 있는': (table, enemy) => (enemy.clues || 0) > 0,
+    '자원 있는': (table, enemy) => enemy.res > 0,
     '자원 없는': (table, enemy) => !enemy.res,
     '전투 차이 이하': (table, enemy, item) => enemyValue(table, enemy, 'fight') <= wonBy(table, item),
     '이 카드 없는': (table, enemy, item) => !(enemy.attached || []).some((one) => nameOf(one.code) === nameOf(item.code)),
@@ -425,7 +426,7 @@
 
   function effectSelfToFoe(table, seat, item) {
     const enemy = targetEnemy(table);
-    const spot = cardSpot(table, item);
+    const spot = cardSpot(table, item) || playedSpot(seat, item);
     if (!enemy || !spot) {
       lostSelf(table, item);
       return;

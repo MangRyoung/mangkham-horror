@@ -351,6 +351,24 @@ MKH.tablestate = (function () {
 
   /* 12-10 미스캐토닉 박물관 2인 시험: 첫 손에 약점(심기증 · 학기말 채점)이 그대로 들어와 있었다 —
      규칙대로 첫 손에서 나온 약점은 옆에 두고 한 장 더 뽑은 뒤, 다 뽑고 나서 덱에 도로 섞는다(덱을 고친다). */
+  /* 12-22 조사자 덱에서 나온 약점 적은 주인(enemy.owner)이 있다 — 판을 떠나면 조우 버린 더미가 아니라 주인의 버린 더미로 간다. */
+  function ownerOf(table, enemy) {
+    return (enemy.owner && table.seats[enemy.owner]) || null;
+  }
+
+  /* 판을 떠나는 적에 봉인된 토큰(이그의 뱀)은 주머니로 돌아간다. */
+  function freeSeals(table, card) {
+    table.bag.push(...(card.sealed || []));
+    card.sealed = [];
+  }
+
+  function throwFoes(table, enemies) {
+    enemies.forEach((enemy) => {
+      freeSeals(table, enemy);
+      (ownerOf(table, enemy) || table.enc).discard.push(enemy.code);
+    });
+  }
+
   function isWeakness(code) {
     return Boolean((MKH.data.card(code) || {}).subtype_code);
   }
@@ -603,6 +621,9 @@ MKH.tablestate = (function () {
     }
     if (rule.exhaust) {
       host.exhausted = true;
+    }
+    if (rule.token) {
+      host.tokens = Math.max(0, (host.tokens || 0) - 1);
     }
     seat.hand.push(attached.code);
     moveLog(

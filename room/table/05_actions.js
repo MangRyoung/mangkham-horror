@@ -1048,6 +1048,14 @@
     cardAttachedFlip: () => change((next) => rules().flipCardAttached(next, ui.focus.host, ui.focus.attached)),
     attachedFlip: () => change((next) => rules().flipPlaceAttached(next, ui.focus.uid, ui.focus.attached)),
     zoneFlip: () => changeSeat((seat, next) => rules().flipZoneItem(next, seat, ui.focus.zone, ui.focus.uid)),
+    cardAttachedButton: (data) =>
+      thenDecide(() =>
+        change((next) => {
+          const card = rules().attachedOn(rules().cardHost(next, ui.focus.host), ui.focus.attached);
+          rules().pressButton(next, next.seats[card.owner], card, Number(data.id));
+        }),
+      ),
+    seatGrantDrop: (data) => changeSeat((seat, next) => rules().dropGrant(next, seat, Number(data.id))),
     cardAttachedExhaust: () => change((next) => rules().exhaustAttached(next, ui.focus.host, ui.focus.attached)),
     handButton: (data) => pressHandButton(Number(data.id)),
     handAct: (data) => pressHandAct(Number(data.by), Number(data.id || 0)),
@@ -1120,7 +1128,7 @@
       thenDecide(() =>
         change((next) => {
           const owner = next.seats[data.seat || next.test.seat];
-          const item = data.id.startsWith('thread:') ? threadCard(next, data.id.slice(7)) : itemOfSeat(owner, data.id);
+          const item = data.id.startsWith('thread:') ? threadCard(next, data.id.slice(7)) : itemOfSeat(owner, data.id, next);
           return rules().pressButton(next, owner, item, Number(data.by));
         }),
       ),

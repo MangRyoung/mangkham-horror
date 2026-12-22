@@ -264,8 +264,12 @@
 
   function effectMarginBy(table, seat, item, effect) {
     if (table.test) {
-      table.test.marginBy = (table.test.marginBy || 0) + effect.by;
-      log(table, '「' + nameOf(item.code) + '」 — 성공한 차이 ' + (effect.by > 0 ? '+' : '−') + Math.abs(effect.by) + '.');
+      const key = effect.lost ? 'shortBy' : 'marginBy';
+      table.test[key] = (table.test[key] || 0) + effect.by;
+      log(
+        table,
+        '「' + nameOf(item.code) + '」 — ' + (effect.lost ? '실패' : '성공') + '한 차이 ' + (effect.by > 0 ? '+' : '−') + Math.abs(effect.by) + '.',
+      );
     }
   }
 
@@ -362,7 +366,7 @@
   }
 
   /* ── 적 고르기 ── */
-  const ENEMY_REACH = { 여기: 0, '1칸': 1, '2칸': 2, '2칸 공개': 2 };
+  const ENEMY_REACH = { 여기: 0, '1칸': 1, '2칸': 2, '2칸 공개': 2, '3칸 공개': 3 };
 
   function enemiesWithin(table, seat, reach) {
     if (reach === '교전') {
@@ -981,6 +985,7 @@
     return owners.flatMap((owner) =>
       owner.play
         .filter((asset) => asset.uid !== item.uid && (MKH.data.card(asset.code) || {}).type_code === 'asset' && traitsFit(asset.code, effect.traits))
+        .filter((asset) => !effect.uses.length || effect.uses.includes(MKH.auto.usesLabel(asset.code)))
         .filter((asset) => assetSuits(asset, effect.effects))
         .map((asset) => ({
           text: '「' + nameOf(asset.code) + '」',
@@ -1221,6 +1226,8 @@
     clearShrouds(table, '차례');
     seat.baseSets = (seat.baseSets || []).filter((one) => one.until !== '차례');
     delete seat.turnKinds;
+    delete seat.grants;
+    delete seat.farFight;
     delete seat.noTokens;
     putBacksDue(table, seat, '차례 끝');
   }

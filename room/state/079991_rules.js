@@ -79,6 +79,7 @@
 
   /* ── 「행동을 1 더 써야 한다」: 이미 쓴 행동 1 위에 더 낸다. 모자라면 있는 만큼 내고 알린다. ── */
   function payExtra(table, seat, act) {
+    useGrant(table, seat, act);
     const due = seatRules(table, seat, '행동 더').filter(({ source, part }) => {
       const key = source.code + ':' + part.acts.join();
       const done = part.first && (seat.firstActs || {})[key] === table.round;

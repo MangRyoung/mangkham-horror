@@ -135,7 +135,7 @@
     table.aside.splice(at, 1, asset.code);
     autoLog(table, seat.name + ': 「' + nameOf(asset.code) + '」을(를) 결속 카드 「' + nameOf(effect.code) + '」(으)로 바꿨어요.');
     asset.code = effect.code;
-    asset.tokens = playItem(table, effect.code).tokens;
+    asset.tokens = effect.carry ? asset.tokens : playItem(table, effect.code).tokens;
   }
 
   function copiesOf(seat, item) {
@@ -228,6 +228,12 @@
     const at = table.pickedAsset;
     const asset = at && zoneItem(table.seats[at.owner], 'play', at.uid);
     return asset && table.test ? iconsOf(asset.code, table.test.skill) : 0;
+  }
+
+  /* 버린 더미 맨 위 카드의 아이콘 가운데 지금 판정 능력과 같은 수(만능은 안 센다 — 야오틀). */
+  function topDiscardIcons(table, seat) {
+    const top = MKH.data.card(seat.discard[seat.discard.length - 1]) || {};
+    return table.test ? top['skill_' + table.test.skill] || 0 : 0;
   }
 
   /* ── 덱 · 컬렉션 ── */
@@ -536,6 +542,18 @@
     seat.hand.push(code);
     seat.nextCuts = (seat.nextCuts || []).concat({ by: 0, type: '', traits: [], from: item.code, free: true, code });
     log(table, '알림 — ' + seat.name + ': 「' + nameOf(code) + '」을(를) 다시 손에 들었어요. 손에서 눌러 바로 내 주세요(비용은 내고 행동 없이).');
+  }
+
+  /* 의례용 단검: 방금 낸 주문 사건을 버리는 대신 덱에 섞는다. */
+  function effectEventIntoDeck(table, seat, item, effect) {
+    const code = seat.lastEvent;
+    if (!code || !seat.discard.includes(code) || !traitsFit(code, effect.traits)) {
+      tell(table, item, '버린 더미에 방금 낸 그 특성의 사건이 없어요.');
+      return;
+    }
+    seat.discard.splice(seat.discard.lastIndexOf(code), 1);
+    seat.deck = shuffle(seat.deck.concat(code));
+    autoLog(table, '「' + nameOf(item.code) + '」 — ' + seat.name + ': 「' + nameOf(code) + '」을(를) 덱에 섞었어요.');
   }
 
   /* ── 공격 · 조우 카드 무르기 ── */
@@ -1009,11 +1027,20 @@
 
   /* ── 정산: 끝내기 창이 더하는 경험치 · 외상(교단에 진 “빚” · 난관에 봉착하다 · 이자벨을 찾아서 …) ── */
   function endTally(table, seat) {
-    const places = table.places.flatMap((place) => (place.attach || []).filter((entry) => entry.owner === seat.id).map((entry) => entry.code));
-    const spots = { 손: seat.hand, 판: seatCodes(seat).slice(1).concat(places) };
+    /* 12-22 장소 · 적에 붙은 내 카드와 내 조사자 카드도, 조건이 붙은 줄(「단서가 남아 있으면 외상」 — 은폐)도 센다. */
+    const pinned = table.places
+      .flatMap((place) => (place.attach || []).map((entry) => Object.assign({}, entry, { place: place.uid })))
+      .concat(table.enemies.flatMap((enemy) => (enemy.attached || []).map((entry) => Object.assign({}, entry, { host: enemy.uid }))))
+      .filter((entry) => entry.owner === seat.id);
+    const spots = { 손: seat.hand.map((code) => ({ code })), 판: [{ code: seat.code }].concat(seat.play, seat.threat, pinned) };
     const tally = { xp: seat.bonusXp || 0, physical: 0, mental: 0 };
-    Object.entries(spots).forEach(([where, codes]) =>
-      codes.flatMap((code) => MKH.auto.atGameEnd(code, where).filter((line) => line.key)).forEach((line) => (tally[line.key] += line.by)),
+    Object.entries(spots).forEach(([where, items]) =>
+      items.forEach((item) =>
+        MKH.auto
+          .atGameEnd(item.code, where)
+          .filter((line) => line.key && line.conds.every((cond) => condMet(table, seat, cond, item)))
+          .forEach((line) => (tally[line.key] += line.by)),
+      ),
     );
     return tally;
   }
@@ -1171,6 +1198,7 @@
     '손 초과': (table, seat) => Math.max(0, seat.hand.length - handLimit(seat, table)),
     '이 카드 토큰': (table, seat, item) => (zoneItem(seat, 'play', item.uid) || item).tokens || 0,
     '쓸 토큰': spendable,
+    '버린 더미 맨 위 맞는 아이콘': topDiscardIcons,
     '쓸 토큰과 단서': (table, seat, item) => Math.min(spendable(table, seat, item), (placeOf(table, seat.at) || {}).clues || 0),
     자원: (table, seat) => seat.resources,
     손: (table, seat, item) => seat.hand.length - (item && item.fromHand ? 1 : 0),
@@ -1410,6 +1438,7 @@
     copyPlay: effectCopyPlay,
     copyTake: effectCopyTake,
     replayEvent: effectReplayEvent,
+    eventIntoDeck: effectEventIntoDeck,
     skipPhase: effectSkipPhase,
     repeatPhase: effectRepeatPhase,
     playTwin: effectPlayTwin,

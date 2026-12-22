@@ -117,11 +117,27 @@
         )
         .flatMap((wound) => effect.kinds.filter((kind) => wound.holder[kind] > 0).map((kind) => Object.assign({ kind }, wound))),
     );
+    if (effect.both) {
+      askOne(table, seat, item, healBothOptions(wounds, effect.count), '치유할 피해 · 공포가 없어요.');
+      return;
+    }
     const options = wounds.map((wound) => ({
       text: wound.name + ' ' + TAKE_WORDS[wound.kind] + ' 1 치유',
       effects: [{ op: 'healOne', id: wound.id, kind: wound.kind }].concat(rest),
     }));
     askOne(table, seat, item, options, '치유할 피해 · 공포가 없어요.');
+  }
+
+  /* 12-22 「한 조사자나 조력자에게서 피해 1과 공포 1」(신경 쇠약 치료 · 기적의 물약 …): 대상 하나를 고르면 있는 것을 모두. */
+  function healBothOptions(wounds, count) {
+    return Array.from(new Set(wounds.map((wound) => wound.id))).map((id) => {
+      const mine = wounds.filter((wound) => wound.id === id);
+      return {
+        text: mine[0].name + ' ' + mine.map((wound) => TAKE_WORDS[wound.kind]).join(' · ') + ' ' + count + ' 치유',
+        tile: mine[0].tile,
+        effects: mine.flatMap((wound) => Array.from({ length: count }, () => ({ op: 'healOne', id, kind: wound.kind }))),
+      };
+    });
   }
 
   function effectHealOne(table, seat, item, effect) {
@@ -596,6 +612,10 @@
 
   /* 방금 낸 사건은 버린 더미 맨 위에 있다 — 「이 카드 게임에서 빼기 · 승점 더미로」가 찾는 자리. */
   function playedSpot(seat, item) {
+    /* 12-22 별들이 정렬하다(뽑자마자 「게임에서 뺀다」): 아직 손에 든 카드. */
+    if (item.fromHand && seat && seat.hand.includes(item.code)) {
+      return { kind: 'held', seat, index: seat.hand.lastIndexOf(item.code) };
+    }
     const index = seat ? seat.discard.lastIndexOf(item.code) : -1;
     return index >= 0 ? { kind: 'played', seat, index } : null;
   }

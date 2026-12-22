@@ -17,7 +17,13 @@
     threadDecks(table).forEach((name) =>
       (table[name].attached || []).slice().forEach((item) => runForced(table, null, { code: item.code, uid: item.uid, side: true }, when)),
     );
-    table.enemies.slice().forEach((enemy) => runForced(table, table.seats[enemy.engaged] || null, { code: enemy.code, uid: enemy.uid }, when));
+    table.enemies.slice().forEach((enemy) => {
+      runForced(table, table.seats[enemy.engaged] || null, { code: enemy.code, uid: enemy.uid }, when);
+      /* 12-22 적에 붙은 조사자 카드(구속) — 주인이 있으면 주인이 한다. */
+      (enemy.attached || [])
+        .slice()
+        .forEach((card) => runForced(table, table.seats[card.owner] || null, Object.assign({}, card, { uid: '', host: enemy.uid }), when));
+    });
   }
 
   /* 이 카드가 있는 장소: 장소 · 붙은 카드면 item.place, 적이면 그 적의 자리. */

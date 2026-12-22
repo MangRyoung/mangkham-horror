@@ -189,12 +189,16 @@
 
   /* 자산에 붙은 카드의 일 — item.uid 는 그 자산(turnEndForced 가 넘긴다). */
   function effectHostAsset(table, seat, item, effect) {
-    const owner = seatList(table).find((one) => zoneItem(one, 'play', item.uid));
-    const asset = owner && zoneItem(owner, 'play', item.uid);
+    const uid = item.host || item.uid;
+    const owner = seatList(table).find((one) => zoneItem(one, 'play', uid));
+    const asset = owner && zoneItem(owner, 'play', uid);
     if (!asset) {
       lostSelf(table, item);
-    } else if (effect.drop) {
-      leaveZone(table, owner, 'play', asset.uid, false);
+    } else if (effect.to === '준비') {
+      asset.exhausted = false;
+      autoLog(table, '「' + nameOf(asset.code) + '」 — 준비(「' + nameOf(item.code) + '」).');
+    } else if (effect.to) {
+      leaveZone(table, owner, 'play', asset.uid, effect.to === '손으로');
     } else {
       asset[effect.take] = (asset[effect.take] || 0) + effect.by;
       autoLog(

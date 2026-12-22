@@ -730,8 +730,34 @@
 
   /* 12-09 23:45 망령 「더 공통 자동화」: 덱에서 뽑은 약점 재앙의 폭로(구문 「폭로: …」)를 바로 한다 — 위협 영역에 놓는 것은 놓고, 그 밖은 하고 나서 버린다.
      판정이 열려 있을 때 판정을 여는 폭로는 손에 둔 채 알린다(손으로). */
+  /* 12-22 약점인 적(행동 대장 · 뒤따라 오는 존재 …)은 뽑아도 손에 남아 있기만 했다 — 조우 덱에서 뽑은 것처럼 출현 글대로 판에 놓고(없으면 뽑은 조사자와 교전) 주인을 적어 둔다.
+     「비밀리에 손에」 적(다른 차원에서 온 감시자)은 손에 둔다. */
+  function spawnWeakness(table, seat, code) {
+    const secret = MKH.auto.reveal(code).some((effect) => effect.op === 'toHand');
+    if (secret || !autoOn(table) || !placeOf(table, seat.at)) {
+      log(
+        table,
+        '알림 — ' + seat.name + ': 약점 적 「' + nameOf(code) + '」을(를) 뽑았어요(손에 있어요).' + (secret ? ' 숨긴 채 카드대로 해 주세요.' : ''),
+      );
+      return;
+    }
+    seat.hand.splice(seat.hand.lastIndexOf(code), 1);
+    autoLog(table, seat.name + ': 약점 적 「' + nameOf(code) + '」을(를) 뽑아 판에 놓았어요.');
+    const enemy = Object.assign(drawnEnemy(table, code, seat, false), { owner: seat.id });
+    if (enemy.gone) {
+      seat.discard.push(code);
+      log(table, '알림 — 「' + nameOf(code) + '」이(가) 나올 곳이 없어 버렸어요.');
+      return;
+    }
+    table.enemies.push(enemy);
+  }
+
   function revealWeakness(table, seat, code) {
     const card = MKH.data.card(code) || {};
+    if (card.type_code === 'enemy') {
+      spawnWeakness(table, seat, code);
+      return;
+    }
     /* 12-22 딜레마(09106 …)는 약점이 아닌 사건이지만 뽑으면 바로 해야 한다 — 「폭로:」 줄이 있는 사건도. */
     const effects = (/^(treachery|asset)$/.test(card.type_code) && card.subtype_code) || card.type_code === 'event' ? MKH.auto.reveal(code) : [];
     if (!effects.length || !autoOn(table)) {
@@ -787,6 +813,8 @@
     }
     if (card.type_code === 'asset') {
       putInPlay(table, seat, withCustomBonus(seat, playItem(table, code)));
+    } else if (card.type_code === 'enemy' && placeOf(table, seat.at)) {
+      table.enemies.push(Object.assign(drawnEnemy(table, code, seat, false), { owner: seat.id }));
     } else if (card.type_code === 'enemy' || card.type_code === 'treachery') {
       seat.threat.push({ uid: nextUid(table), code, exhausted: false, tokens: 0 });
     } else if (MKH.data.exilesItself(code)) {

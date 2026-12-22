@@ -489,6 +489,7 @@
         mutationCounter(enemy) +
         (enemy.tag || ui.enemyMods === uid ? view().tagField(enemy) : '') +
         enemyModCounters(enemy) +
+        ((enemy.sealed || []).length ? `<div class="bar"><small>봉인한 토큰</small>${enemy.sealed.map(view().tokenChip).join('')}</div>` : '') +
         `<div class="statechips">${enemyChips(current, enemy)}</div>`,
       primary: [
         ['enemyFight', '전투 판정', { primary: !dead }],
@@ -501,7 +502,7 @@
         ['enemyEngageOpen', '교전 상대 바꾸기'],
         ['enemyMoveOpen', '다른 장소로'],
         ['enemyRandomMove', '연결된 장소로 무작위 이동'],
-        ['enemyDiscard', '조우 버린 더미로'],
+        ['enemyDiscard', enemy.owner ? '주인의 버린 더미로' : '조우 버린 더미로'],
         ['enemyMoveAny', '옮기기… (따로 두기 · 승점 · 조우 덱 · 위협 영역 …)'],
       ]
         .concat(current.pursuitOn ? [['enemyPursuit', '추격 영역으로 (피해 · 파멸은 남기고 교전만 풀어요)']] : [])
@@ -878,6 +879,13 @@
     openTargets(action, code, items, { title: '어디에 붙일까요?', hint: '「' + cardOf(code).name + '」을(를) 붙일 카드를 눌러 주세요.' });
   }
 
+  /* 12-22 10:50 망령 「차례대로 전부」: 붙은 카드의 능력 단추(섬세한 조정 · 가늠쇠 · 구슬리기) — 주인이 쓴다. 판정 중에 쓰는 것은 판정 띠에도 뜬다. */
+  function attachedCardButtons(attached) {
+    return table().seats[attached.owner]
+      ? MKH.auto.buttons(attached.code).map((button, index) => ['cardAttachedButton', button.label, { id: String(index), primary: true }])
+      : [];
+  }
+
   /* 붙은 카드를 누르면: 크게 보기 · 버리기 · 주인의 손으로. id = 「대상 id|차례」. */
   function openAttachedCard(id) {
     const [host, index] = id.split('|');
@@ -896,7 +904,7 @@
       code: attached.code,
       note: '「' + cardOf(found.code).name + '」에 붙어 있어요.',
       /* 12-19 19:26 망령 「부착된 카드를 소진시키는 기능 … 무기 마법 부여 / 섬세한 손질 / 혼령 방패」: 붙은 카드 소진 · 준비(딱지가 흐려진다 — 정비 단계에 저절로 준비). */
-      primary: play.concat([
+      primary: play.concat(attachedCardButtons(attached), [
         ['cardAttachedExhaust', attached.exhausted ? '준비하기' : '소진하기', { primary: !playable }],
         ['cardAttachedDiscard', '떼어서 버리기'],
       ]),

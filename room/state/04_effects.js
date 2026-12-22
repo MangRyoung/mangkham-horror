@@ -46,7 +46,9 @@
   }
 
   /* 주머니에 그 토큰이 있고 카드에 자리가 남았으면 하나 봉인한다. 봉인했는지를 돌려준다. */
-  function sealIfPossible(table, item, token) {
+  function sealIfPossible(table, one, token) {
+    /* 12-22 이그의 뱀(폭로로 고대 표식을 봉인하는 적) · 심판의 날: 강제 · 폭로의 「이 카드」는 사본이라 봉인이 남지 않았다 — 판의 진짜 카드에. */
+    const item = (selfSpot(table, one) || { card: one }).card;
     const rule = MKH.auto.seal(item.code) || { max: 0 };
     const index = table.bag.indexOf(token);
     const full = rule.max && (item.sealed || []).length >= rule.max;
@@ -518,7 +520,7 @@
 
   function effectDiscardSelf(table, seat, item) {
     /* 12-19 교섭 단추: 판의 적이면 조우 버린 더미로, 판정 뒤(성공하면 …)에 받은 카드 자리 사본이면 진짜 카드를 찾아서(078_parley selfSpot). */
-    const spot = item.uid && !item.side ? selfSpot(table, item) : null;
+    const spot = (item.uid || item.host) && !item.side ? selfSpot(table, item) : null;
     if (spot && spot.kind === 'enemy') {
       discardEnemy(table, spot.card.uid);
       return;
@@ -528,7 +530,8 @@
       return;
     }
     if (spot && spot.kind === 'host') {
-      detachCard(table, 'enemy:' + spot.host.uid, spot.index);
+      const holder = seatList(table).find((one) => one.play.includes(spot.host));
+      detachCard(table, (holder ? holder.id : 'enemy') + ':' + spot.host.uid, spot.index);
       return;
     }
     if (item.thread || (spot && spot.kind === 'thread')) {
@@ -2248,16 +2251,26 @@
     );
   }
 
+  /* 12-19 「(모두 …)」(Group limit)는 탁자 하나에, 그 밖은 조사자마다 센다. 라운드 · 단계 · 차례는 pressed(정비 때 비움 — 단계 · 차례는 도장을 붙여 센다),
+     게임은 pressedGame, 판정은 그 판정에(12-22 — 판정이 끝나면 같이 사라진다). */
+  const PRESS_SPANS = { 라운드: '이번 라운드에', 게임: '이번 게임에', 차례: '이번 차례에', 단계: '이번 단계에', 판정: '이번 판정에' };
+
+  function pressedSpot(table, seat, button, code) {
+    const list = button.span === '게임' ? 'pressedGame' : 'pressed';
+    const holder = button.span === '판정' && table.test ? table.test : button.group ? table : seat;
+    const key = code + (['차례', '단계'].includes(button.span) ? '@' + ONCE_STAMPS[button.span](table) : '');
+    return {
+      count: () => (holder[list] || []).filter((one) => one === key).length,
+      mark: () => (holder[list] = (holder[list] || []).concat(key)),
+    };
+  }
+
   /* 카드의 단추를 누른다. item 이 없으면 조사자 카드의 단추. 「(라운드 1회)」 단추는 누른 것을 자리에 적어 두고 정비 때 지운다. */
   function pressButton(table, seat, item, index, target = '') {
     const card = item || { code: seat.code };
     const button = MKH.auto.buttons(card.code)[index];
-    const key = card.code + ':' + index;
-    /* 12-19 「(모두 …)」(Group limit)는 탁자 하나에, 그 밖은 조사자마다 센다. 라운드 1회는 pressed(정비 때 비움) · 게임 1회는 pressedGame. */
-    const holder = button.group ? table : seat;
-    const list = button.game ? 'pressedGame' : 'pressed';
-    holder[list] = holder[list] || [];
-    if (button.once && holder[list].includes(key)) {
+    const used = pressedSpot(table, seat, button, card.code + ':' + index);
+    if (button.times && used.count() >= button.times) {
       log(
         table,
         seat.name +
@@ -2266,8 +2279,9 @@
           '」 — ' +
           button.label +
           '은(는) ' +
-          (button.game ? '이번 게임에' : '이번 라운드에') +
-          ' 이미 썼어요.',
+          PRESS_SPANS[button.span] +
+          (button.times > 1 ? ' ' + button.times + '번 모두' : ' 이미') +
+          ' 썼어요.',
       );
       return;
     }
@@ -2312,8 +2326,10 @@
     }
     if (button.effects.some((effect) => effect.op === 'actions') && (MKH.data.card(card.code) || {}).type_code === 'location') {
       payExtra(table, seat, '발동');
+    } else if (!parley && button.effects.some((effect) => effect.op === 'actions' && effect.by < 0)) {
+      useGrant(table, seat, '', card.code);
     }
-    holder[list].push(key);
+    used.mark();
     const testBefore = table.test;
     answerAsk(seat, card, button);
     log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '.');

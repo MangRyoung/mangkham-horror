@@ -1373,6 +1373,16 @@ img.gi {
   height: 30px;
   border-style: dashed;
 }
+/* 12-22 정해진 일에만 쓰는 추가 행동(「이동만 1」). */
+.grantchip {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 15px;
+  border-style: dashed;
+  color: var(--gold);
+  font-size: 12px;
+  white-space: nowrap;
+}
 .apip {
   width: 34px;
   height: 34px;

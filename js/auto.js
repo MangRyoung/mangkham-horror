@@ -1004,9 +1004,9 @@ MKH.auto = (function () {
       ['같은 장소 조사자끼리 나눠 갖기', '나눠 주기 카드 3'],
     ],
     [
-      /^골라 치유 (피해|공포|피해\|공포) (\d+)$/,
+      /^골라 치유 (피해|공포|피해\|공포|피해와 공포) (\d+)$/,
       'healPick',
-      (found) => ({ kinds: found[1].split('|').map((word) => TAKE_KEYS[word]), count: Number(found[2]) }),
+      (found) => ({ kinds: found[1].split(/\||와 /).map((word) => TAKE_KEYS[word]), both: found[1].includes('와'), count: Number(found[2]) }),
       ['같은 장소의 조사자 · 조력자를 하나씩 골라 치유', '골라 치유 피해|공포 2'],
     ],
     [/^버린 더미를 덱에 섞기$/, 'discardIntoDeck', () => ({}), ['내 버린 더미를 덱에 섞기', '버린 더미를 덱에 섞기']],
@@ -1318,9 +1318,14 @@ MKH.auto = (function () {
     ],
     [/^난이도 -(\d+)$/, 'easier', (found) => ({ by: Number(found[1]) }), ['지금 판정의 난이도 내리기', '난이도 -2']],
     [/^마지막 판정 다시(?: \+(\d+))?$/, 'retest', (found) => ({ by: Number(found[1] || 0) }), ['방금 끝낸 판정을 다시 시도', '마지막 판정 다시 +2']],
-    [/^성공 차이 ([+-]\d+)$/, 'marginBy', (found) => ({ by: Number(found[1]) }), ['성공한 차이를 그만큼 바꾸기(0 밑으로는 안 감)', '성공 차이 +1']],
     [
-      /^적 고르기 (여기|교전|[12]칸|2칸 공개|다른 곳|아무 곳)( 정예 빼고)?(?: 특성 (\S+))?: (.+)$/,
+      /^(성공|실패) 차이 ([+-]\d+)$/,
+      'marginBy',
+      (found) => ({ by: Number(found[2]), lost: found[1] === '실패' }),
+      ['성공한 차이를 그만큼 바꾸기(0 밑으로는 안 감)', '성공 차이 +1'],
+    ],
+    [
+      /^적 고르기 (여기|교전|[12]칸|[23]칸 공개|다른 곳|아무 곳)( 정예 빼고)?(?: 특성 (\S+))?: (.+)$/,
       'withEnemy',
       (found) => ({ reach: found[1], notElite: Boolean(found[2]), trait: found[3] || '', effects: parseLinked(found[4]) }),
       ['그 거리 안의 적을 하나 골라 「고른 적 …」 일들을', '적 고르기 2칸 정예 빼고: 고른 적 불러오기 그리고 고른 적 전투 판정'],
@@ -1600,9 +1605,14 @@ MKH.auto = (function () {
       ['올린 이 카드를 버리는 대신', '이 올린 카드 판정 뒤 손으로'],
     ],
     [
-      /^자산 고르기( 같은 장소)?(?: 특성 (\S+))?: (.+)$/,
+      /^자산 고르기( 같은 장소)?(?: 특성 (\S+))?(?: 종류 (\S+))?: (.+)$/,
       'withAsset',
-      (found) => ({ here: Boolean(found[1]), traits: found[2] ? found[2].split('|') : [], effects: parseLinked(found[3]) }),
+      (found) => ({
+        here: Boolean(found[1]),
+        traits: found[2] ? found[2].split('|') : [],
+        uses: found[3] ? found[3].split('|') : [],
+        effects: parseLinked(found[4]),
+      }),
       ['내(같은 장소 조사자의) 자산을 하나 골라 「고른 자산 …」 일들을', '자산 고르기 같은 장소 특성 Spell|Relic: 고른 자산 토큰 +3'],
     ],
     [/^고른 자산 토큰 ([+-]\d+)$/, 'assetTokens', (found) => ({ by: Number(found[1]) }), ['고른 자산의 토큰', '고른 자산 토큰 +3']],
@@ -1673,6 +1683,7 @@ MKH.auto = (function () {
     [/^내 카드 직업 (\S+)$/, (found) => ({ kind: 'myClass', want: true, faction: found[1] })],
     [/^교전 적 없음$/, () => ({ kind: 'freeOfEnemies', want: true })],
     [/^내 장소 적 없음$/, () => ({ kind: 'clearHere', want: true })],
+    [/^얹은 자산 있음$/, () => ({ kind: 'hasRiders' })],
     [/^붙은 카드 있음$/, () => ({ kind: 'hasTucked', want: true })],
     [/^이 카드 토큰 없음$/, () => ({ kind: 'noTokens', want: true })],
     [/^(쓰러뜨림|마지막 단서)$/, (found) => ({ kind: found[1] === '쓰러뜨림' ? 'beaten' : 'lastClue', want: true })],
@@ -1734,10 +1745,10 @@ MKH.auto = (function () {
     [/^필요 같은 카드 (\d+)장$/, 'needCopies', (found) => ({ count: Number(found[1]) }), ['이 카드가 n장 플레이 중일 때만', '필요 같은 카드 3장']],
     [/^손의 같은 카드 버리기$/, 'burnCopy', () => ({}), ['손에 있는 이 카드의 다른 한 장 버리기(없으면 못 누름)', '손의 같은 카드 버리기']],
     [
-      /^이 카드 결속 (\S+)와 바꾸기$/,
+      /^이 카드 결속 (\S+)와 바꾸기( 토큰 옮겨)?$/,
       'swapBonded',
-      (found) => ({ code: found[1] }),
-      ['따로 둔 결속 카드와 자리를 바꿈', '이 카드 결속 06276와 바꾸기'],
+      (found) => ({ code: found[1], carry: Boolean(found[2]) }),
+      ['따로 둔 결속 카드와 자리를 바꿈(「토큰 옮겨」면 이 카드 위 토큰도)', '이 카드 결속 06276와 바꾸기'],
     ],
     [
       /^결속에서 (\S+) 무작위 들이고 나머지 덱에 섞기$/,
@@ -1845,6 +1856,12 @@ MKH.auto = (function () {
       ['사건을 골라 똑같이 내기(비용은 냄 · 끝나면 게임에서 빼기)', '골라 복사해 내기 모두의 버린 더미 Insight'],
     ],
     [/^방금 낸 사건 다시$/, 'replayEvent', () => ({}), ['마지막에 낸 사건을 다시 손에 들고 내기(비용은 냄)', '방금 낸 사건 다시']],
+    [
+      /^방금 낸 사건 덱에 섞기 (\S+)$/,
+      'eventIntoDeck',
+      (found) => ({ traits: found[1].split('|') }),
+      ['마지막에 낸 그 특성 사건을 버린 더미 대신 덱에', '방금 낸 사건 덱에 섞기 Spell'],
+    ],
     [/^이번 단계 건너뛰기$/, 'skipPhase', () => ({}), ['지금 단계의 남은 일을 하지 않고 다음 단계로', '이번 단계 건너뛰기']],
     [/^지난 단계 다시$/, 'repeatPhase', () => ({}), ['방금 끝난 단계로 되돌아가 한 번 더', '지난 단계 다시']],
     [
@@ -2002,9 +2019,9 @@ MKH.auto = (function () {
 
   /* 「적 모두 …」 · 「가까운 적 …」의 거르는 꼬리말: 특성 · 이 적 빼고 · 정예 빼고 · 준비된 · 소진된 · 교전 안 한 · 카드 번호. */
   const FOE_TAIL =
-    '(?: 특성 (\\S+))?(?: 카드 (\\S+))?((?: (?:이 적 빼고|고른 적 빼고|정예 빼고|정예인|준비된|소진된|교전 안 한|교전한|나와 교전한|나와 교전 안 한|파멸 없는|파멸 있는|피해 있는|이 카드 없는|사냥꾼|그림자 속|적-장소|공개된 곳|유일 빼고|단서 있는|자원 없는|전투 차이 이하))*)';
+    '(?: 특성 (\\S+))?(?: 카드 (\\S+))?((?: (?:이 적 빼고|고른 적 빼고|정예 빼고|정예인|준비된|소진된|교전 안 한|교전한|나와 교전한|나와 교전 안 한|파멸 없는|파멸 있는|피해 있는|이 카드 없는|사냥꾼|그림자 속|적-장소|공개된 곳|유일 빼고|단서 있는|자원 있는|자원 없는|전투 차이 이하))*)';
   const FOE_WORDS =
-    /이 적 빼고|고른 적 빼고|정예 빼고|정예인|준비된|소진된|나와 교전 안 한|나와 교전한|교전 안 한|교전한|파멸 없는|파멸 있는|피해 있는|이 카드 없는|사냥꾼|그림자 속|적-장소|공개된 곳|유일 빼고|단서 있는|자원 없는|전투 차이 이하/g;
+    /이 적 빼고|고른 적 빼고|정예 빼고|정예인|준비된|소진된|나와 교전 안 한|나와 교전한|교전 안 한|교전한|파멸 없는|파멸 있는|피해 있는|이 카드 없는|사냥꾼|그림자 속|적-장소|공개된 곳|유일 빼고|단서 있는|자원 있는|자원 없는|전투 차이 이하/g;
 
   function foeFilter(found, from) {
     const [trait, codes, words] = found.slice(from, from + 3).map((part) => (part || '').trim());
@@ -2036,6 +2053,14 @@ MKH.auto = (function () {
   }
 
   /* 알아채는 사건 이름(room/state 07997_events 가 같은 이름으로 적는다). */
+  /* 묶인 행동(12-22 — 탐사 일지 「추가 행동은 탐사에만」): 정해진 행동들 · 「카드」(그 특성의 카드 능력) · 「이 카드」. */
+  const GRANT_WORDS = '이 카드|카드 특성 \\S+|[가-힣|]+';
+
+  function grantOf(text) {
+    const trait = text.match(/^카드 특성 (\S+)$/);
+    return { self: text === '이 카드', traits: trait ? trait[1].split('|') : [], acts: trait || text === '이 카드' ? [] : text.split('|'), text };
+  }
+
   const WORLD_EVENTS = [
     '이동',
     '떠남',
@@ -2559,7 +2584,7 @@ MKH.auto = (function () {
   );
   /* ── 조각 01_effects_world_assets.js — 일의 표에 더하는 줄: 이야기 자산 · 이야기 카드가 스스로 하는 일(12-22 망령 「차례대로 전부」 — 이야기 묶음) ── */
   /* 한도 참 = 이 자산의 피해 · 공포가 체력 · 정신력에 닿음(판에 남아 있을 때), 단서 떨어짐 = 이 카드 위의 단서가 다 없어짐, 경보 = 경보 수치가 오름. */
-  WORLD_EVENTS.push('한도 참', '단서 떨어짐', '경보');
+  WORLD_EVENTS.push('한도 참', '단서 떨어짐', '토큰 떨어짐', '봉인 떨어짐', '경보');
 
   EFFECTS.push(
     /* 12-22 「소름끼치는 현실」 · 다이안 드바인: 장소에 놓인 카드(구경꾼)를 찾아 그 장소에서 하는 일 — 번호나 특성, 단서가 가장 적은/많은 것. */
@@ -3255,7 +3280,7 @@ MKH.auto = (function () {
         per: Boolean(found[4]),
         ends: Boolean(found[5]),
         lastDown: Boolean(found[6]),
-        drop: Boolean(found[7]),
+        drop: found[7] ? Number(found[3]) * 4 : 0,
       }),
       ['시나리오 더미에서 몇 장을 보고 원하는 차례로 돌려놓기', '더미 동굴 위 3장 보고 차례 정하기'],
     ],
@@ -3834,10 +3859,10 @@ MKH.auto = (function () {
       ['장소에 붙은 이 카드를 고르는 말에 맞는 장소 쪽으로 한 칸', '이 카드 한 걸음 가까운 단서 있는'],
     ],
     [
-      /^붙은 자산 (?:(피해|공포) \+(\d+)|(버리기))$/,
+      /^붙은 자산 (?:(피해|공포) \+(\d+)|(버리기|준비|손으로))$/,
       'hostAsset',
-      (found) => ({ take: found[1] === '피해' ? 'damage' : 'horror', by: Number(found[2] || 0), drop: Boolean(found[3]) }),
-      ['이 카드가 붙은 자산이 피해 · 공포를 받거나 버려짐', '붙은 자산 피해 +1'],
+      (found) => ({ take: found[1] === '피해' ? 'damage' : 'horror', by: Number(found[2] || 0), to: found[3] || '' }),
+      ['이 카드가 붙은 자산이 피해 · 공포를 받거나, 버리기 · 준비 · 주인의 손으로', '붙은 자산 피해 +1'],
     ],
     [/^그 장소 표시 = (\d+)$/, 'thatMarksSet', (found) => ({ count: Number(found[1]) }), ['그 장소의 표시를 꼭 n개로', '그 장소 표시 = 3']],
     [/^버린 더미의 약점 모두 덱에 섞기$/, 'weakHome', () => ({}), ['내 버린 더미의 약점을 모두 덱에', '버린 더미의 약점 모두 덱에 섞기']],
@@ -3865,6 +3890,46 @@ MKH.auto = (function () {
     [/^내 장소 특성 나눔$/, () => ({ kind: 'sharesTrait', want: true })],
     [/^그 일 장소 특성 (\S+)$/, (found) => ({ kind: 'eventTrait', want: true, trait: found[1] })],
     [/^그 장소 범람됨$/, () => ({ kind: 'thatFlooded', want: true })],
+  );
+  /* ── 조각 01_effects_world_zdecks.js — 덱 들여다보기 · 묶인 행동 · 만능으로 올리기(실행 room/state 079998_slide · 079999_zdecks) ── */
+  /* 12-22 10:50 망령 「차례대로 전부」(조사자 카드 다시 훑기): 점술 · 비밀의 두루마리 · 앨리사 그레이엄 …, 「추가 행동은 이동에만」(탐사 일지 …). */
+  EFFECTS.push(
+    [
+      /^(아무 덱|내 덱|조우 덱) (위|밑|위나 밑) (\d+)장 보고 차례 정하기( 위나 밑으로)?(?: 버리기 (\d+)까지)?(?: 손으로 (\d+)까지)?( 섞어도 됨)?(?: 밑으로 보내면 (\{.+?\}))?(?: 본 특성 (\S+)면 (.+))?$/,
+      'deckLook',
+      (found) => ({
+        which: found[1],
+        sides: found[2].split('나 '),
+        count: Number(found[3]),
+        ends: Boolean(found[4]),
+        drop: Number(found[5]) || 0,
+        hand: Number(found[6]) || 0,
+        mix: Boolean(found[7]),
+        sink: found[8] ? parseLinked(found[8]) : null,
+        sinkText: found[8] ? unwrapped(found[8]) : '',
+        omen: found[9] ? { traits: found[9].split('|'), effects: parseLinked(found[10]) } : null,
+      }),
+      ['덱을 골라 몇 장을 보고 원하는 차례로(버리기 · 주인 손 · 맨 밑도)', '아무 덱 위 3장 보고 차례 정하기'],
+    ],
+    [
+      /^조우 덱 위 (\d+)장과 같은 판의 카드 버리기( 정예 빼고)?$/,
+      'twinPurge',
+      (found) => ({ count: Number(found[1]), notElite: Boolean(found[2]) }),
+      ['조우 덱 위 몇 장을 보고 그 가운데 하나와 같은 판의 카드를 버린 뒤 섞기', '조우 덱 위 9장과 같은 판의 카드 버리기 정예 빼고'],
+    ],
+    [
+      /^손 카드 골라 만능으로 올리기$/,
+      'commitWild',
+      () => ({}),
+      ['손의 약점 아닌 카드를 이 판정에 — 아이콘을 모두 만능으로', '손 카드 골라 만능으로 올리기'],
+    ],
+    [/^다음 전투 이어진 곳까지$/, 'farFight', () => ({}), ['이번 차례 다음 카드 전투는 이어진 장소의 적도 고를 수 있음', '다음 전투 이어진 곳까지']],
+    [
+      new RegExp('^묶인 행동 \\+(\\d+) (' + GRANT_WORDS + ')$'),
+      'grantActs',
+      (found) => Object.assign({ count: Number(found[1]) }, grantOf(found[2])),
+      ['그 일에만 쓸 수 있는 행동을 더(행동 구슬 옆 딱지)', '묶인 행동 +1 이동|조사|회피'],
+    ],
   );
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
@@ -4161,6 +4226,11 @@ MKH.auto = (function () {
     return whole ? text.slice(1, -1) : text;
   }
 
+  /* 「조건 …; 조건 …; 」 머리말 → 조건들(게임 끝 줄). */
+  function leadConds(text) {
+    return (text.match(/조건 [^;]+/g) || []).map((part) => readTable(IF_CONDS, part.slice(3)));
+  }
+
   function parseEffects(text) {
     return splitOut(text, '; ').flatMap(repeated);
   }
@@ -4292,9 +4362,9 @@ MKH.auto = (function () {
       ['손에 들고 있거나 위협 영역에 있는 동안 걸리는 것(약점)', '손에 있는 동안: 의지 -2'],
     ],
     [
-      /^토큰값 늘: (\S+) = ([+-]?\d+)$/,
+      /^토큰값 늘: (\S+) = ([+-]?\d+|자동 실패)$/,
       'fixedToken',
-      (found) => ({ token: found[1], value: Number(found[2]) }),
+      (found) => ({ token: found[1], value: Number(found[2]) || 0, fail: found[2] === '자동 실패' }),
       ['내 판정에서 그 토큰의 값', '토큰값 늘: skull = 0'],
     ],
     /* 12-22 속사 · 손쉬운 표적류: 내 차례에 뽑으면 바로 낼 수 있는 카드. */
@@ -4314,16 +4384,22 @@ MKH.auto = (function () {
       ['내 덱을 찾는 카드 가운데 이 카드가 있을 때(취소 = 그 찾기를 무름)', '찾을 때: 덱에서 이 카드 손으로'],
     ],
     [
-      /^게임 끝 (손|판): (외상 육체|외상 정신|경험치) ([+-]\d+)$/,
+      /^게임 끝 (손|판): ((?:조건 [^;]+; )*)(외상 육체|외상 정신|경험치) ([+-]\d+)$/,
       'gameEnd',
-      (found) => ({ where: found[1], key: GAME_END_KEYS[found[2]], by: Number(found[3]) }),
+      (found) => ({ where: found[1], conds: leadConds(found[2]), key: GAME_END_KEYS[found[3]], by: Number(found[4]) }),
       ['게임이 끝날 때 손 · 판에 있으면 끝내기 창에', '게임 끝 손: 외상 정신 +1'],
     ],
     [
-      /^게임 끝 판: ((?:조건 [^;]+; )*)기록 (.+)$/,
+      /^게임 끝 (손|판): ((?:조건 [^;]+; )*)기록 (.+)$/,
       'gameEnd',
-      (found) => ({ where: '판', conds: (found[1].match(/조건 [^;]+/g) || []).map((part) => readTable(IF_CONDS, part.slice(3))), text: found[2] }),
+      (found) => ({ where: found[1], conds: leadConds(found[2]), text: found[3] }),
       ['게임이 끝날 때 조건이 맞으면 기록지에 적을 것', '게임 끝 판: 조건 이 카드 자원 1 이상; 기록 과제를 한 칸 진행'],
+    ],
+    [
+      new RegExp('^행동 묶음: \\+(\\d+) (' + GRANT_WORDS + ')$'),
+      'turnGrant',
+      (found) => Object.assign({ count: Number(found[1]) }, grantOf(found[2])),
+      ['차례마다 그 일에만 쓰는 행동을 더', '행동 묶음: +1 이동'],
     ],
     [/^손 크기: ([+-]?\d+)$/, 'handSize', (found) => ({ by: Number(found[1]) }), ['손 크기', '손 크기: +2']],
     [/^칸: (\S+) ([+-]\d+)$/, 'slot', (found) => ({ slot: found[1], by: Number(found[2]) }), ['슬롯 칸 늘리기', '칸: 조력자 +1']],
@@ -4359,10 +4435,10 @@ MKH.auto = (function () {
       ['시작 때 덱에서 따로 덱 만들기', '시작 따로 덱: 직감 덱 = 덱 사건 Insight 11장'],
     ],
     [
-      /^붙은 카드 내기(?:: (소진))?$/,
+      /^붙은 카드 내기(?:: (소진)( 토큰 1)?)?$/,
       'attachedPlay',
-      (found) => ({ exhaust: Boolean(found[1]) }),
-      ['붙은 카드를 손처럼 내기', '붙은 카드 내기: 소진'],
+      (found) => ({ exhaust: Boolean(found[1]), token: Boolean(found[2]) }),
+      ['붙은 카드를 손처럼 내기(「토큰 1」 = 이 카드 토큰도 1)', '붙은 카드 내기: 소진'],
     ],
     /* 12-17 02:52 고른 능력(붉은 장갑을 낀 남자 「고른 둘의 기본값을 6 으로」 · 살아있는 잉크 「동그라미 친 능력 +1」): 이 카드에 고른 것(item.hypothesis)과
        시트 향상 칸의 「능력 고르기」에 적은 것을 능력으로 읽는다. 「기본」 = 그 능력의 기본값을 그 수로 올림, 「향상 n」 = 그 향상을 열었을 때만, 「나머지」 = 안 고른 능력에. */
@@ -4412,6 +4488,13 @@ MKH.auto = (function () {
       'prey',
       (found) => ({ most: ['높은', '많은'].includes(found[1]), what: found[2] }),
       ['먹잇감(여럿일 때 교전할 조사자)', '먹잇감: 가장 높은 민첩'],
+    ],
+    /* 12-22 「Prey - Bearer only」: 저절로는 그 조사자하고만 교전하고 그쪽으로만 사냥한다(room/state 05_actions preyFits). 띄어 쓴 이름은 _ 로. */
+    [
+      /^먹잇감: (주인|[A-Z]\S+)만$/,
+      'preyOnly',
+      (found) => ({ who: found[1] === '주인' ? '' : found[1].replace(/_/g, ' ') }),
+      ['먹잇감이 정해진 조사자뿐(약점은 주인)', '먹잇감: 주인만'],
     ],
     /* 12-17 07:59: 장소의 「[action]: 능력 판정 (N)」 — 장소 창의 단추가 그 판정을 연다(행동 1). 판정 뒤의 일은 카드 글대로. */
     [
@@ -4560,11 +4643,12 @@ MKH.auto = (function () {
       (found) => ({ effects: parseEffects(found[1]) }),
       ['폭로(뽑으면 바로)', '폭로: 판정 민첩 3; 실패하면 모자란 만큼 피해'],
     ],
-    /* 12-19 망령 「손으로 남은거 검토」: 「(라운드 1회)」 · 「(게임 1회)」 = 조사자마다, 앞에 「모두 」가 붙으면 탁자 하나에(Group limit). */
+    /* 12-19 망령 「손으로 남은거 검토」: 「(라운드 1회)」 · 「(게임 1회)」 = 조사자마다, 앞에 「모두 」가 붙으면 탁자 하나에(Group limit).
+       12-22 10:50 망령 「차례대로 전부」: 차례 · 단계 · 판정마다도, 2회 · 3회도. */
     [
-      /^단추 (.+?)(?: \((모두 )?(라운드|게임) 1회\))?: (.+)$/,
+      /^단추 (.+?)(?: \((모두 )?(라운드|게임|차례|단계|판정) (\d)회\))?: (.+)$/,
       'button',
-      (found) => ({ label: found[1], once: Boolean(found[3]), group: Boolean(found[2]), game: found[3] === '게임', effects: parseEffects(found[4]) }),
+      (found) => ({ label: found[1], group: Boolean(found[2]), span: found[3] || '', times: Number(found[4]) || 0, effects: parseEffects(found[5]) }),
       ['단추', '단추 쓰기: 필요 토큰 > 0; 토큰 -1; 자원 +1'],
     ],
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
@@ -4764,7 +4848,7 @@ MKH.auto = (function () {
     [/^판에 들어옴$/, 'enterBoard', () => ({}), ['조우 덱에서 뽑히면 판에 들어오는 장소', '판에 들어옴']],
     [/^범람 최대 (\d)$/, 'floodCap', (found) => ({ max: Number(found[1]) }), ['이 장소의 범람 한도(0 = 범람 안 함)', '범람 최대 1']],
     [
-      /^연결: (위아래|왼쪽|오른쪽|아래|이웃 칸|앞뒤 열|같은 이름|특성 (.+?)|카드 (\S+))$/,
+      /^연결: (위아래|왼쪽|오른쪽|아래|이웃 칸|앞뒤 열|같은 이름|공개된 곳|특성 (.+?)|카드 (\S+))$/,
       'linkRule',
       (found) => ({
         how: found[2] ? '특성' : found[3] ? '카드' : found[1],
@@ -6070,6 +6154,7 @@ MKH.auto = (function () {
     'handByUnder',
     'whenSearched',
     'gameEnd',
+    'turnGrant',
     'slot',
     'seal',
     'sealFromDrawn',
@@ -6091,6 +6176,7 @@ MKH.auto = (function () {
     'dealSwap',
     'placeTest',
     'prey',
+    'preyOnly',
     'act',
     'reveal',
     'revealChoice',
@@ -6216,6 +6302,7 @@ MKH.auto = (function () {
     handByUnder: '손 크기',
     whenSearched: '덱을 찾을 때',
     gameEnd: '게임이 끝날 때',
+    turnGrant: '묶인 행동',
     condStat: '조건 능력치',
     selfCut: '제 비용 깎기',
     auraStat: '같은 장소 모두 능력치',
@@ -6955,6 +7042,8 @@ MKH.auto = (function () {
     아래: (place, other) => place.col === other.col && other.row === place.row + 1,
     '이웃 칸': (place, other) => Math.abs(place.row - other.row) + Math.abs(place.col - other.col) === 1,
     카드: (place, other, rule) => rule.codes.includes(other.code),
+    /* 꿈 관문(루크 로빈슨): 공개된 장소 모두와 이어진다. */
+    '공개된 곳': (place, other) => Boolean(other.revealed),
     /* 고속 추격전의 길 n: 바로 뒤 · 앞 열의 장소와 이어지고 같은 열끼리는 안 이어진다(규칙서 「Road X」). */
     '앞뒤 열': (place, other) => Math.abs(place.col - other.col) === 1,
     '같은 이름': (place, other) => (MKH.data.card(place.code) || {}).name === (MKH.data.card(other.code) || {}).name,
@@ -7130,6 +7219,10 @@ MKH.auto = (function () {
     return effects('cards', code, 'gameEnd').filter((line) => line.where === where);
   }
 
+  function turnGrants(code) {
+    return effects('cards', code, 'turnGrant');
+  }
+
   function whileHeld(code) {
     return effects('cards', code, 'whileHeld');
   }
@@ -7185,6 +7278,10 @@ MKH.auto = (function () {
 
   function prey(code) {
     return effects('cards', code, 'prey')[0] || null;
+  }
+
+  function preyOnly(code) {
+    return effects('cards', code, 'preyOnly')[0] || null;
   }
 
   function placeTests(code) {
@@ -7711,6 +7808,7 @@ MKH.auto = (function () {
     dealSwap,
     placeTests,
     prey,
+    preyOnly,
     choiceStats,
     startAttach,
     attachedPlay,
@@ -7724,6 +7822,7 @@ MKH.auto = (function () {
     parleyMod,
     whenSearched,
     atGameEnd,
+    turnGrants,
     handByUnder,
     whileHeld,
     playDrawn,

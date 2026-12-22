@@ -17,7 +17,7 @@
     if (board) {
       return { kind: 'place', card: board };
     }
-    const host = item.host && table.enemies.find((one) => one.uid === item.host);
+    const host = item.host && table.enemies.concat(seatList(table).flatMap((seat) => seat.play)).find((one) => one.uid === item.host);
     const on = host ? (host.attached || []).findIndex((one) => one.code === item.code) : -1;
     if (on >= 0) {
       return { kind: 'host', host, index: on, card: host.attached[on] };
@@ -62,13 +62,14 @@
     } else if (effect.dest === 'aside') {
       table.aside.push(item.code);
     }
-    moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) ' + SELF_DEST_WORDS[effect.dest] + '.', item.code, { seat });
+    moveLog(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(item.code) + '」을(를) ' + SELF_DEST_WORDS[effect.dest] + '.', item.code, { seat });
   }
 
   /* 자리에서 카드를 걷는다(어디로 가는지는 부른 쪽이). */
   const LEAVE_SELF = {
     enemy: (table, spot) => {
       rememberSpot(table, spot.card);
+      freeSeals(table, spot.card);
       shedAttached(table, spot.card);
       shedSwarm(table, spot.card);
       table.enemies = table.enemies.filter((one) => one !== spot.card);
@@ -86,6 +87,7 @@
     side: (table, spot) => (table.agendaSide = table.agendaSide.filter((one) => one !== spot.card)),
     thread: (table, spot) => (table[spot.deckName].attached = table[spot.deckName].attached.filter((one) => one !== spot.card)),
     played: (table, spot) => spot.seat.discard.splice(spot.index, 1),
+    held: (table, spot) => spot.seat.hand.splice(spot.index, 1),
     shown: (table, spot) => (table.enc.shown = shownList(table).filter((one, at) => at !== spot.index)),
   };
 

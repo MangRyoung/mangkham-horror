@@ -469,7 +469,7 @@
         .filter((enemy) => enemy.at === place.uid)
         .forEach((enemy) => {
           shedAttached(table, enemy);
-          table.enc.discard.push(enemy.code);
+          throwFoes(table, [enemy]);
         });
       table.enemies = table.enemies.filter((enemy) => enemy.at !== place.uid);
       (place.attach || []).forEach((item) => table.enc.discard.push(item.code || item));

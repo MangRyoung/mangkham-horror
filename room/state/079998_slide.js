@@ -79,62 +79,92 @@
     showCardTo(table, seat, item, code, effect.after === '원하면 맨 밑으로' ? [sink] : []);
   }
 
-  const pileWord = (name) => '더미 「' + name.replace(/_/g, ' ') + '」';
+  /* 12-22 점술 · 비밀의 두루마리: 보는 더미가 시나리오 더미만이 아니라 조우 덱 · 조사자 덱일 때도 같은 길 — 이름 「조우 덱」 · 「덱:<자리>」. */
+  const ENC_STACK = '조우 덱';
+  const SEAT_STACK = '덱:';
 
-  /* 더미의 몇 장을 보고 한 장씩 골라 다시 쌓는다 — 다 고를 때까지 더미는 그대로 둔다. */
+  function stackSeat(table, name) {
+    return name.startsWith(SEAT_STACK) ? table.seats[name.slice(SEAT_STACK.length)] : null;
+  }
+
+  function stackOf(table, name) {
+    const owner = stackSeat(table, name);
+    return name === ENC_STACK ? table.enc.deck : owner ? owner.deck : pileOf(table, name);
+  }
+
+  function pileWord(name, table = null) {
+    const owner = table && stackSeat(table, name);
+    return name === ENC_STACK ? '조우 덱' : owner ? owner.name + '의 덱' : '더미 「' + name.replace(/_/g, ' ') + '」';
+  }
+
+  /* 더미의 몇 장을 보고 한 장씩 골라 다시 쌓는다 — 다 고를 때까지 더미는 그대로 둔다. drop · hand = 버리거나 주인 손으로 보낼 수 있는 장수, sink = 맨 밑으로 보내는 값. */
   function effectPileOrder(table, seat, item, effect) {
-    const pile = pileOf(table, effect.name);
+    const pile = stackOf(table, effect.name);
     const count = effect.count * perInvestigators(table, effect);
     const seen = effect.seen || (effect.from === '밑' ? pile.slice(-count) : pile.slice(0, count));
-    const state = { seen, left: effect.left || seen, up: effect.up || [], gone: effect.gone || [] };
+    const state = Object.assign({ up: [], gone: [], held: [], sunk: [] }, effect.state || { left: seen }, { seen });
     if (!seen.length) {
-      log(table, '알림 — 「' + nameOf(item.code) + '」: ' + pileWord(effect.name) + '이(가) 비었어요.');
+      log(table, '알림 — 「' + nameOf(item.code) + '」: ' + pileWord(effect.name, table) + '이(가) 비었어요.');
       return;
     }
-    if (state.left.length > (effect.drop ? 0 : 1)) {
-      pushDecide(table, seat, item, { left: 1, options: orderChoices(effect, state) });
+    if (!effect.seen && effect.omen && seen.some((code) => effect.omen.traits.some((trait) => hasTraitCode(code, trait)))) {
+      log(table, '「' + nameOf(item.code) + '」: 본 카드 가운데 ' + effect.omen.traits.join(' · ') + ' 카드가 있어요.');
+      runEffects(table, seat, item, effect.omen.effects);
+    }
+    const free = [effect.drop, effect.hand, effect.sink].some(Boolean) || (effect.mix && !effect.seen);
+    if (state.left.length > (free ? 0 : 1)) {
+      pushDecide(table, seat, item, { left: 1, options: orderChoices(table, effect, state) });
       return;
     }
     const order = state.up.concat(state.left);
     if (effect.ends && order.length) {
       const ways = ['위', '밑'].map((to) => ({
-        text: order.length + '장을 더미 맨 ' + to + '(으)로',
-        effects: [Object.assign({}, effect, { ends: false, to, seen, left: [], up: order, gone: state.gone })],
+        text: order.length + '장을 ' + pileWord(effect.name, table) + ' 맨 ' + to + '(으)로',
+        effects: [Object.assign({}, effect, { ends: false, to, seen, state: Object.assign(state, { left: [], up: order }) })],
       }));
       askOne(table, seat, item, ways, '');
       return;
     }
-    putPileOrder(table, pile, effect, Object.assign(state, { order }));
+    putPileOrder(table, seat, item, effect, Object.assign(state, { order }));
   }
 
-  /* 다음 자리에 놓을 카드(버릴 수 있으면 버리기도). */
-  function orderChoices(effect, state) {
-    const rest = (at) => state.left.filter((one, index) => index !== at);
-    const next = (change) => [
-      Object.assign({}, effect, { op: 'pileOrder', seen: state.seen, left: state.left, up: state.up, gone: state.gone }, change),
-    ];
-    return state.left.flatMap((code, at) => {
-      const put = {
-        text: '「' + nameOf(code) + '」 — ' + (state.up.length ? state.up.length + 1 + '번째' : '가장 위에'),
+  /* 다음 자리에 놓을 카드(버리기 · 주인 손 · 맨 밑도 되는 만큼). */
+  function orderChoices(table, effect, state) {
+    const next = (change) => [Object.assign({}, effect, { op: 'pileOrder', seen: state.seen, state: Object.assign({}, state, change) })];
+    const owner = stackSeat(table, effect.name);
+    const ways = [
+      ['up', state.up.length ? state.up.length + 1 + '번째' : '가장 위에', true],
+      ['gone', '버리기', state.gone.length < (effect.drop || 0)],
+      ['held', (owner ? owner.name : '') + '의 손으로', Boolean(owner) && state.held.length < (effect.hand || 0)],
+      ['sunk', '맨 밑으로' + (effect.sinkText ? ' (' + effect.sinkText + ')' : ''), Boolean(effect.sink)],
+    ].filter(([, , open]) => open);
+    const choices = state.left.flatMap((code, at) =>
+      ways.map(([list, words]) => ({
+        text: '「' + nameOf(code) + '」 — ' + words,
         tile: { card: code },
         manual: false,
-        effects: next({ left: rest(at), up: state.up.concat(code) }),
-      };
-      const drop = {
-        text: '「' + nameOf(code) + '」 — 버리기',
-        tile: { card: code },
-        manual: false,
-        effects: next({ left: rest(at), gone: state.gone.concat(code) }),
-      };
-      return effect.drop ? [put, drop] : [put];
-    });
+        effects: next({ left: state.left.filter((one, index) => index !== at), [list]: state[list].concat(code) }),
+      })),
+    );
+    const mix = { text: '모두 덱에 섞기', manual: false, effects: [Object.assign({}, effect, { op: 'pileMix', seen: state.seen })] };
+    return effect.mix && state.left.length === state.seen.length ? choices.concat(mix) : choices;
   }
 
-  function putPileOrder(table, pile, effect, state) {
-    const size = state.seen.length;
+  /* 다 고르는 동안 더미가 그대로인가(다른 사람이 뽑았으면 아무것도 하지 않는다). */
+  function sameStack(table, effect, pile) {
+    const size = effect.seen ? effect.seen.length : effect.count;
     const held = effect.from === '밑' ? pile.slice(-size) : pile.slice(0, size);
-    if (held.slice().sort().join() !== state.seen.slice().sort().join()) {
-      log(table, '알림 — 그 사이에 ' + pileWord(effect.name) + '이(가) 바뀌어 차례를 정하지 않았어요.');
+    const same = !effect.seen || held.slice().sort().join() === effect.seen.slice().sort().join();
+    if (!same) {
+      log(table, '알림 — 그 사이에 ' + pileWord(effect.name, table) + '이(가) 바뀌어 차례를 정하지 않았어요.');
+    }
+    return same;
+  }
+
+  function putPileOrder(table, seat, item, effect, state) {
+    const pile = stackOf(table, effect.name);
+    const size = state.seen.length;
+    if (!sameStack(table, Object.assign({}, effect, { seen: state.seen }), pile)) {
       return;
     }
     pile.splice(effect.from === '밑' ? pile.length - size : 0, size);
@@ -144,17 +174,57 @@
     } else {
       pile.unshift(...state.order);
     }
-    pile.push(...last);
-    table.enc.discard.push(...state.gone);
+    pile.push(...last, ...state.sunk);
+    const owner = stackSeat(table, effect.name);
+    (owner ? owner.discard : table.enc.discard).push(...state.gone);
+    if (owner) {
+      owner.hand.push(...state.held);
+    }
     log(
       table,
-      pileWord(effect.name) +
+      pileWord(effect.name, table) +
         '의 ' +
         size +
         '장을 고른 차례로 돌려놓았어요' +
-        (state.gone.length ? '(' + state.gone.length + '장은 버렸어요)' : '') +
+        orderTail([
+          [state.gone, '버렸어요'],
+          [state.held, '손으로 보냈어요'],
+          [state.sunk, '맨 밑으로 보냈어요'],
+        ]) +
         '.',
     );
+    state.sunk.forEach(() => runEffects(table, seat, item, effect.sink));
+  }
+
+  function orderTail(parts) {
+    const told = parts.filter(([codes]) => codes.length).map(([codes, word]) => codes.length + '장은 ' + word);
+    return told.length ? '(' + told.join(' · ') + ')' : '';
+  }
+
+  function effectPileMix(table, seat, item, effect) {
+    const pile = stackOf(table, effect.name);
+    if (sameStack(table, effect, pile)) {
+      shuffle(pile);
+      log(table, pileWord(effect.name, table) + '을(를) 섞었어요.');
+    }
+  }
+
+  /* 「아무 덱 위 3장 보고 …」: 어느 덱을 볼지(조우 덱 · 서 있는 조사자의 덱), 「위나 밑」이면 어느 쪽인지 고른 뒤 같은 길로. */
+  function effectDeckLook(table, seat, item, effect) {
+    const names = {
+      '아무 덱': () => [ENC_STACK].concat(standingSeats(table).map((other) => SEAT_STACK + other.id)),
+      '내 덱': () => [SEAT_STACK + seat.id],
+      '조우 덱': () => [ENC_STACK],
+    }[effect.which]();
+    const options = names
+      .filter((name) => stackOf(table, name).length)
+      .flatMap((name) =>
+        effect.sides.map((from) => ({
+          text: pileWord(name, table) + ' 맨 ' + from + ' ' + effect.count + '장',
+          effects: [Object.assign({}, effect, { op: 'pileOrder', name, from })],
+        })),
+      );
+    askOne(table, seat, item, options, '볼 덱이 비었어요.');
   }
 
   /* 보급품 「횃불」: 탐사 덱 위 두 장을 보고 재앙을(다시 찾은 사원은 재앙이나 적 하나를) 버린 뒤 섞는다. */
@@ -286,6 +356,8 @@
     facePeek: effectFacePeek,
     pilePeek: effectPilePeek,
     pileOrder: effectPileOrder,
+    pileMix: effectPileMix,
+    deckLook: effectDeckLook,
     pileChoose: effectPileChoose,
     placeSink: effectPlaceSink,
     pileSink: (table, seat, item, effect) => {

@@ -36,7 +36,7 @@
         per: Boolean(found[4]),
         ends: Boolean(found[5]),
         lastDown: Boolean(found[6]),
-        drop: Boolean(found[7]),
+        drop: found[7] ? Number(found[3]) * 4 : 0,
       }),
       ['시나리오 더미에서 몇 장을 보고 원하는 차례로 돌려놓기', '더미 동굴 위 3장 보고 차례 정하기'],
     ],

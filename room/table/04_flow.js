@@ -1065,11 +1065,15 @@
   const SEAT_CARD = 'seat';
 
   /* id 'seat' = 조사자 카드(판정 띠의 조사자 능력 단추 — item 없이 누른다). */
-  function itemOfSeat(seat, id) {
+  function itemOfSeat(seat, id, next = table()) {
     if (id === SEAT_CARD) {
       return null;
     }
     const [zone, uid] = id.split(':');
+    if (zone === 'on') {
+      const [, owner, host, index] = id.split(':');
+      return rules().attachedOn(rules().cardHost(next, owner + ':' + host), Number(index));
+    }
     return zone === 'commit' || zone === 'pile' ? { code: uid } : rules().zoneItem(seat, zone, uid);
   }
 

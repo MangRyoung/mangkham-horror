@@ -35,6 +35,7 @@
     myClass: (table, seat, cond) => myClasses(seat).has(cond.faction),
     freeOfEnemies: (table, seat) => !table.enemies.some((enemy) => enemy.engaged === seat.id),
     clearHere: (table, seat) => !table.enemies.some((enemy) => enemy.at === seat.at),
+    hasRiders: (table, seat, cond, item) => seat.play.some((asset) => asset.rides && asset.rides === item.uid),
     hasTucked: (table, seat, cond, item) => ((zoneItem(seat, 'play', item.uid) || {}).attached || []).length > 0,
     noTokens: (table, seat, cond, item) => !(zoneItem(seat, 'play', item.uid) || {}).tokens,
   });

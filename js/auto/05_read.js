@@ -235,6 +235,8 @@
     아래: (place, other) => place.col === other.col && other.row === place.row + 1,
     '이웃 칸': (place, other) => Math.abs(place.row - other.row) + Math.abs(place.col - other.col) === 1,
     카드: (place, other, rule) => rule.codes.includes(other.code),
+    /* 꿈 관문(루크 로빈슨): 공개된 장소 모두와 이어진다. */
+    '공개된 곳': (place, other) => Boolean(other.revealed),
     /* 고속 추격전의 길 n: 바로 뒤 · 앞 열의 장소와 이어지고 같은 열끼리는 안 이어진다(규칙서 「Road X」). */
     '앞뒤 열': (place, other) => Math.abs(place.col - other.col) === 1,
     '같은 이름': (place, other) => (MKH.data.card(place.code) || {}).name === (MKH.data.card(other.code) || {}).name,
@@ -410,6 +412,10 @@
     return effects('cards', code, 'gameEnd').filter((line) => line.where === where);
   }
 
+  function turnGrants(code) {
+    return effects('cards', code, 'turnGrant');
+  }
+
   function whileHeld(code) {
     return effects('cards', code, 'whileHeld');
   }
@@ -465,6 +471,10 @@
 
   function prey(code) {
     return effects('cards', code, 'prey')[0] || null;
+  }
+
+  function preyOnly(code) {
+    return effects('cards', code, 'preyOnly')[0] || null;
   }
 
   function placeTests(code) {
@@ -991,6 +1001,7 @@
     dealSwap,
     placeTests,
     prey,
+    preyOnly,
     choiceStats,
     startAttach,
     attachedPlay,
@@ -1004,6 +1015,7 @@
     parleyMod,
     whenSearched,
     atGameEnd,
+    turnGrants,
     handByUnder,
     whileHeld,
     playDrawn,

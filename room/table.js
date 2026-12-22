@@ -1324,6 +1324,7 @@ MKH.table = (function () {
         mutationCounter(enemy) +
         (enemy.tag || ui.enemyMods === uid ? view().tagField(enemy) : '') +
         enemyModCounters(enemy) +
+        ((enemy.sealed || []).length ? `<div class="bar"><small>봉인한 토큰</small>${enemy.sealed.map(view().tokenChip).join('')}</div>` : '') +
         `<div class="statechips">${enemyChips(current, enemy)}</div>`,
       primary: [
         ['enemyFight', '전투 판정', { primary: !dead }],
@@ -1336,7 +1337,7 @@ MKH.table = (function () {
         ['enemyEngageOpen', '교전 상대 바꾸기'],
         ['enemyMoveOpen', '다른 장소로'],
         ['enemyRandomMove', '연결된 장소로 무작위 이동'],
-        ['enemyDiscard', '조우 버린 더미로'],
+        ['enemyDiscard', enemy.owner ? '주인의 버린 더미로' : '조우 버린 더미로'],
         ['enemyMoveAny', '옮기기… (따로 두기 · 승점 · 조우 덱 · 위협 영역 …)'],
       ]
         .concat(current.pursuitOn ? [['enemyPursuit', '추격 영역으로 (피해 · 파멸은 남기고 교전만 풀어요)']] : [])
@@ -1713,6 +1714,13 @@ MKH.table = (function () {
     openTargets(action, code, items, { title: '어디에 붙일까요?', hint: '「' + cardOf(code).name + '」을(를) 붙일 카드를 눌러 주세요.' });
   }
 
+  /* 12-22 10:50 망령 「차례대로 전부」: 붙은 카드의 능력 단추(섬세한 조정 · 가늠쇠 · 구슬리기) — 주인이 쓴다. 판정 중에 쓰는 것은 판정 띠에도 뜬다. */
+  function attachedCardButtons(attached) {
+    return table().seats[attached.owner]
+      ? MKH.auto.buttons(attached.code).map((button, index) => ['cardAttachedButton', button.label, { id: String(index), primary: true }])
+      : [];
+  }
+
   /* 붙은 카드를 누르면: 크게 보기 · 버리기 · 주인의 손으로. id = 「대상 id|차례」. */
   function openAttachedCard(id) {
     const [host, index] = id.split('|');
@@ -1731,7 +1739,7 @@ MKH.table = (function () {
       code: attached.code,
       note: '「' + cardOf(found.code).name + '」에 붙어 있어요.',
       /* 12-19 19:26 망령 「부착된 카드를 소진시키는 기능 … 무기 마법 부여 / 섬세한 손질 / 혼령 방패」: 붙은 카드 소진 · 준비(딱지가 흐려진다 — 정비 단계에 저절로 준비). */
-      primary: play.concat([
+      primary: play.concat(attachedCardButtons(attached), [
         ['cardAttachedExhaust', attached.exhausted ? '준비하기' : '소진하기', { primary: !playable }],
         ['cardAttachedDiscard', '떼어서 버리기'],
       ]),
@@ -3710,11 +3718,15 @@ MKH.table = (function () {
   const SEAT_CARD = 'seat';
 
   /* id 'seat' = 조사자 카드(판정 띠의 조사자 능력 단추 — item 없이 누른다). */
-  function itemOfSeat(seat, id) {
+  function itemOfSeat(seat, id, next = table()) {
     if (id === SEAT_CARD) {
       return null;
     }
     const [zone, uid] = id.split(':');
+    if (zone === 'on') {
+      const [, owner, host, index] = id.split(':');
+      return rules().attachedOn(rules().cardHost(next, owner + ':' + host), Number(index));
+    }
     return zone === 'commit' || zone === 'pile' ? { code: uid } : rules().zoneItem(seat, zone, uid);
   }
 
@@ -4904,6 +4916,14 @@ MKH.table = (function () {
     cardAttachedFlip: () => change((next) => rules().flipCardAttached(next, ui.focus.host, ui.focus.attached)),
     attachedFlip: () => change((next) => rules().flipPlaceAttached(next, ui.focus.uid, ui.focus.attached)),
     zoneFlip: () => changeSeat((seat, next) => rules().flipZoneItem(next, seat, ui.focus.zone, ui.focus.uid)),
+    cardAttachedButton: (data) =>
+      thenDecide(() =>
+        change((next) => {
+          const card = rules().attachedOn(rules().cardHost(next, ui.focus.host), ui.focus.attached);
+          rules().pressButton(next, next.seats[card.owner], card, Number(data.id));
+        }),
+      ),
+    seatGrantDrop: (data) => changeSeat((seat, next) => rules().dropGrant(next, seat, Number(data.id))),
     cardAttachedExhaust: () => change((next) => rules().exhaustAttached(next, ui.focus.host, ui.focus.attached)),
     handButton: (data) => pressHandButton(Number(data.id)),
     handAct: (data) => pressHandAct(Number(data.by), Number(data.id || 0)),
@@ -4976,7 +4996,7 @@ MKH.table = (function () {
       thenDecide(() =>
         change((next) => {
           const owner = next.seats[data.seat || next.test.seat];
-          const item = data.id.startsWith('thread:') ? threadCard(next, data.id.slice(7)) : itemOfSeat(owner, data.id);
+          const item = data.id.startsWith('thread:') ? threadCard(next, data.id.slice(7)) : itemOfSeat(owner, data.id, next);
           return rules().pressButton(next, owner, item, Number(data.by));
         }),
       ),

@@ -1664,7 +1664,15 @@ MKH.tableview = (function () {
     );
     return (
       '<div class="actions" title="남은 행동 — 구슬을 누르면 쓰거나 되돌리고, − + 로 수를 줄이거나 늘려요">' +
-      `<button class="ctl" data-do="seatActions" data-by="-1">−</button>${buttons.join('')}<button class="ctl" data-do="seatActions" data-by="1">+</button></div>`
+      `<button class="ctl" data-do="seatActions" data-by="-1">−</button>${buttons.join('')}<button class="ctl" data-do="seatActions" data-by="1">+</button>${(seat.grants || []).map(grantChip).join('')}</div>`
+    );
+  }
+
+  /* 12-22 「추가 행동은 이동에만」(탐사 일지 · 풋내기 형사 …): 남은 행동 가운데 그 일에만 쓰는 것 — 누르면 지운다. */
+  function grantChip(grant, index) {
+    return (
+      `<button class="ctl grantchip" data-do="seatGrantDrop" data-id="${index}" title="남은 행동 가운데 ${escape(grant.name)}에만 쓸 수 있는 것 — 안 쓰면 눌러서 지워요">` +
+      `${escape(grant.name)}만 ${grant.left}</button>`
     );
   }
 

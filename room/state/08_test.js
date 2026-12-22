@@ -470,7 +470,7 @@
     }
     const fixed = table.test && MKH.auto.fixedToken(table.seats[table.test.seat].code, token);
     if (fixed) {
-      return { value: fixed.value };
+      return fixed.fail ? { value: 0, fail: true } : { value: fixed.value };
     }
     if (!MKH.text.ICONS[token]) {
       return { value: Number(token) };
@@ -874,7 +874,7 @@
     if (!result.drawn || result.success) {
       return 0;
     }
-    return Math.max(0, table.test.difficulty - (result.fail ? 0 : result.total));
+    return Math.max(0, table.test.difficulty - (result.fail ? 0 : result.total) + (table.test.shortBy || 0));
   }
 
   /* 판정을 끝낸다: 올린 카드는 버린 더미로, 토큰은 주머니로. */
@@ -1460,6 +1460,8 @@
   }
 
   return {
+    attachedOn,
+    dropGrant,
     moveAskDone,
     agendaDecks,
     trackOf,

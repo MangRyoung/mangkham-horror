@@ -293,6 +293,11 @@
     return whole ? text.slice(1, -1) : text;
   }
 
+  /* 「조건 …; 조건 …; 」 머리말 → 조건들(게임 끝 줄). */
+  function leadConds(text) {
+    return (text.match(/조건 [^;]+/g) || []).map((part) => readTable(IF_CONDS, part.slice(3)));
+  }
+
   function parseEffects(text) {
     return splitOut(text, '; ').flatMap(repeated);
   }
