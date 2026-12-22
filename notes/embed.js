@@ -24,6 +24,7 @@ MKH.notes = (function () {
     'js/richtext.js',
     'js/cardart.js',
     'js/cardedit.js',
+    'js/atlas.js',
     'js/logbook.js',
     'js/campaign.js',
     'js/results.js',

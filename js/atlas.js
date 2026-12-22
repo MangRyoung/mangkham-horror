@@ -1,0 +1,339 @@
+/* 진홍색 열쇠의 세계지도: 지금 있는 곳 · 들른 곳 · 갈 수 있는 곳과 걸리는 시간 · 기밀문서 · 경과한 시간.
+   12-23 02:01 망령 「진홍빛 열쇠 세계지도 탐사랑 게임 진행 북, 그리고 날짜 처리, 그에 관련된 시나리오 처리 되있어?」 · 02:10 「그래 그거 ui도 이쁘게 잘 해놓고」:
+   자료는 data/atlas.json(tools/build_atlas.py), 진행은 기록지의 칸 둘 — run.book['09'].time(경과한 시간) · map({ here, visited, open, dossier, trips }).
+   탁자의 판(room/table/045_atlas.js)과 캠페인 기록지(js/logbook.js)가 같이 쓴다. 누르는 것의 표시는 부르는 쪽이 준다(ways). */
+MKH.atlas = (function () {
+  const { escape, markup } = MKH.text;
+  const CAMP = '09';
+  const FOLDER = 'tskc';
+  /* 기록지에 인쇄된 상태 보고서 — 그 칸에 표시하면 읽는다. 프사이 · 쎄타는 도시에서 적어 둔 칸(안쪽 표시 sr_psi_time · sr_theta_time). */
+  const REPORTS = [
+    ['alpha', 'α', '알파', 7],
+    ['epsilon', 'ε', '입실론', 10],
+    ['beta', 'β', '베타', 15],
+    ['zeta', 'ζ', '제타', 20],
+    ['gamma', 'γ', '감마', 24],
+    ['omega', 'Ω', '오메가', 35],
+    ['theta', 'Θ', '쎄타', 0],
+    ['psi', 'ψ', '프사이', 0],
+  ];
+  const LAST = 35;
+  const list = (value) => (Array.isArray(value) ? value : []);
+  let data = null;
+  let asked = null;
+
+  function load() {
+    asked =
+      asked ||
+      MKH.data.fetchJson('atlas').then(
+        (made) => (data = made),
+        (error) => {
+          asked = null;
+          throw error;
+        },
+      );
+    return asked;
+  }
+
+  const ready = () => data;
+  const place = (id) => (data && data.places[id]) || null;
+
+  /* ── 형편 ── */
+  /* 끝낸 막간 · 시나리오에 남은 안쪽 표시(읽은 상태 보고서 · 적어 둔 칸). */
+  function marksOf(run) {
+    return Object.assign({}, ...Object.values((run && run.log) || {}).map((entry) => entry.marks || {}));
+  }
+
+  function stateOf(run) {
+    const book = ((run && run.book) || {})[CAMP] || {};
+    const map = book.map || {};
+    return {
+      time: Number(book.time) || 0,
+      here: map.here || (data ? data.start : 'london'),
+      visited: list(map.visited),
+      open: list(map.open),
+      dossier: list(map.dossier),
+      trips: list(map.trips),
+      keys: book.keys || {},
+      marks: marksOf(run),
+    };
+  }
+
+  /* 막간 · 결말의 조건이 읽는 표시(js/guidestate.js place · visited · mark). */
+  function guideMarks(book) {
+    const map = (book || {}).map;
+    return map ? { 'map/here': map.here || '', 'map/visited': list(map.visited), 'map/open': list(map.open), 'map/dossier': list(map.dossier) } : {};
+  }
+
+  function reports(state) {
+    return REPORTS.map(([id, sign, name, at]) => ({
+      id,
+      sign,
+      name,
+      at: at || Number(state.marks['hidden/sr_' + id + '_time']) || 0,
+      read: Boolean(state.marks['hidden/read_sr_' + id]),
+    })).filter((report) => report.at);
+  }
+
+  /* 왜 못 멈추나(갈 수 있으면 ''). 붉은 테두리는 허가를 받아야, 들른 곳은 다시 못 멈춘다 — 지나가는 것은 된다. */
+  function barred(state, id) {
+    const spot = place(id);
+    if (id === state.here) {
+      return '지금 있는 곳이에요.';
+    }
+    if (state.visited.includes(id)) {
+      return '이미 들른 곳이에요 — 다시 멈출 수는 없고 지나갈 수는 있어요.';
+    }
+    return spot.kind === 'locked' && !state.open.includes(id) ? '아직 허가받지 못한 곳이에요 — 지나갈 수는 있어요.' : '';
+  }
+
+  /* 숨은 곳(버뮤다 삼각지대)은 열리기 전에는 지도에 없다. */
+  const shown = (state, id) => !place(id).hidden || state.open.includes(id) || state.visited.includes(id) || state.here === id;
+
+  /* 지금 있는 곳에서 모든 곳까지 { id: { cost, from } }. 외전 도시는 멈추지 않고 지나가면 길을 나누지 않으므로(그 길 하나 = 시간 1) 들어갈 때 값이 없고, 거기 멈추면 1이다. */
+  function routes(state) {
+    const found = { [state.here]: { cost: 0, from: '' } };
+    const waiting = [state.here];
+    while (waiting.length) {
+      waiting.sort((a, b) => found[a].cost - found[b].cost);
+      const at = waiting.shift();
+      const passed = at === state.here || place(at).kind !== 'side';
+      place(at)
+        .to.filter((next) => shown(state, next))
+        .forEach((next) => {
+          const cost = found[at].cost + (passed ? 1 : 0);
+          if (!found[next] || cost < found[next].cost) {
+            found[next] = { cost, from: at };
+            waiting.push(next);
+          }
+        });
+    }
+    return found;
+  }
+
+  function wayTo(found, id) {
+    const way = [];
+    for (let at = id; at; at = (found[at] || {}).from) {
+      way.unshift(at);
+    }
+    return way;
+  }
+
+  /* ── 고치기(기록지의 칸) ── */
+  function openMap(run) {
+    run.book = run.book || {};
+    run.book[CAMP] = run.book[CAMP] || {};
+    const book = run.book[CAMP];
+    book.map = Object.assign({ here: data ? data.start : 'london', visited: [], open: [], dossier: [], trips: [] }, book.map);
+    return book.map;
+  }
+
+  const added = (rows, id) => (rows.includes(id) ? rows : rows.concat(id));
+  const without = (rows, id) => rows.filter((one) => one !== id);
+  const flipped = (rows, id) => (rows.includes(id) ? without(rows, id) : added(rows, id));
+
+  function arrive(map, id) {
+    map.trips = map.trips.concat({ from: map.here, to: id });
+    map.here = id;
+    map.visited = added(map.visited, id);
+  }
+
+  /* 막간 · 이동의 줄(kind: map — js/guideeffects.js) 하나를 적는다. */
+  const WRITES = {
+    embark: arrive,
+    unlock_location: (map, id) => (map.open = added(map.open, id)),
+    lock_location: (map, id) => (map.open = without(map.open, id)),
+    unlock_dossier: (map, id) => (map.dossier = added(map.dossier, id)),
+  };
+
+  function write(run, line) {
+    if (WRITES[line.what]) {
+      WRITES[line.what](openMap(run), line.value);
+    }
+  }
+
+  /* 손으로 고치기 — 잘못 적었거나 앱 · 종이로 하던 진행을 옮길 때. */
+  const EDITS = {
+    here: (map, id) => (map.here = id),
+    visited: (map, id) => (map.visited = flipped(map.visited, id)),
+    open: (map, id) => (map.open = flipped(map.open, id)),
+  };
+
+  function edit(run, what, id) {
+    EDITS[what](openMap(run), id);
+  }
+
+  /* ── 경과한 시간 ── 칸 서른다섯. more = 고른 곳까지 가면 더 채워질 칸. */
+  function timeHtml(state, more, stepper) {
+    const signs = {};
+    reports(state).forEach((report) => (signs[report.at] = (signs[report.at] || []).concat(report)));
+    const cells = Array.from({ length: Math.max(LAST, state.time) }, (_, index) => {
+      const at = index + 1;
+      const here = signs[at] || [];
+      const word = here.map((report) => `상태 보고서 ${report.name}${report.read ? ' — 읽음' : ''}`).join(' · ');
+      const kinds = [
+        at <= state.time ? 'on' : at <= state.time + more ? 'soon' : '',
+        here.length ? 'sign' : '',
+        here.some((one) => one.read) ? 'read' : '',
+      ];
+      return `<i class="${kinds.filter(Boolean).join(' ')}"${word ? ` title="${at}칸 · ${word}"` : ''}>${here.map((report) => report.sign).join('')}</i>`;
+    });
+    return `<div class="attime"><b>경과한 시간 <em>${state.time}</em></b>${stepper || ''}<div class="atcells">${cells.join('')}</div></div>`;
+  }
+
+  /* 이번 이동으로 넘어설 상태 보고서들. */
+  const crossing = (state, more) => reports(state).filter((report) => !report.read && report.at > state.time && report.at <= state.time + more);
+
+  /* ── 지도 ── */
+  const RADIUS = 13;
+
+  /* 두 곳 사이의 길 하나. 지도의 두 끝(태평양)을 넘는 길은 양쪽에 한 번씩 그린다. */
+  function roadPath(a, b) {
+    const from = place(a);
+    const to = place(b);
+    const wrap = Math.abs(from.x - to.x) > data.world / 2 ? data.world * (from.x < to.x ? -1 : 1) : 0;
+    const line = (x1, y1, x2, y2) => {
+      const bend = Math.min(46, Math.hypot(x2 - x1, y2 - y1) * 0.09);
+      return `M${x1},${y1}Q${Math.round((x1 + x2) / 2)},${Math.round((y1 + y2) / 2 - bend)} ${x2},${y2}`;
+    };
+    return line(from.x, from.y, to.x + wrap, to.y) + (wrap ? line(from.x - wrap, from.y, to.x, to.y) : '');
+  }
+
+  function roadsHtml(state) {
+    const rows = Object.keys(data.places).flatMap((a) => place(a).to.map((b) => [a, b]));
+    return rows
+      .filter(([a, b]) => a < b && shown(state, a) && shown(state, b))
+      .map(([a, b]) => `<path d="${roadPath(a, b)}"/>`)
+      .join('');
+  }
+
+  const legs = (way) => way.slice(1).map((id, index) => `<path d="${roadPath(way[index], id)}"/>`);
+
+  function pinHtml(state, id, found, picked, pressing) {
+    const spot = place(id);
+    const been = state.visited.includes(id);
+    const here = id === state.here;
+    const open = spot.kind !== 'locked' || state.open.includes(id);
+    const kinds = ['atpin', open ? (spot.kind === 'side' ? 'side' : 'open') : 'shut', been ? 'been' : '', here ? 'here' : '', picked ? 'picked' : ''];
+    const word = here ? '' : been ? '✓' : open && found[id] ? found[id].cost : '';
+    const [x, y, anchor] = spot.low ? [0, 36, 'middle'] : spot.left ? [-RADIUS - 7, 8, 'end'] : [RADIUS + 7, 8, 'start'];
+    const label = `<text class="name" x="${x}" y="${y}" text-anchor="${anchor}">${escape(spot.name)}</text>`;
+    const mark = here ? '<path class="flag" d="M0,-34c9,0 15,6 15,14c0,9 -15,20 -15,20s-15,-11 -15,-20c0,-8 6,-14 15,-14z"/>' : '';
+    return (
+      `<g class="${kinds.filter(Boolean).join(' ')}" transform="translate(${spot.x},${spot.y})" ${pressing(id)}><title>${escape(spot.name)} — ${escape(barred(state, id) || '시간 ' + found[id].cost)}</title>` +
+      `<circle class="hit" r="24"/><circle class="dot" r="${RADIUS}"/>${mark}<text class="cost" y="6">${word}</text>${label}</g>`
+    );
+  }
+
+  function mapHtml(state, found, pick, pressing) {
+    const [x, y, wide, high] = data.view;
+    const words = data.words.map(([text, wx, wy, kind]) => `<text class="${kind}" x="${wx}" y="${wy}">${escape(text)}</text>`).join('');
+    const ids = Object.keys(data.places).filter((id) => shown(state, id));
+    /* 고른 곳 · 지금 있는 곳은 맨 위에 그린다. */
+    ids.sort((a, b) => (a === pick || a === state.here) - (b === pick || b === state.here));
+    const trail = state.trips.flatMap((trip) => (place(trip.from) && place(trip.to) ? legs([trip.from, trip.to]) : []));
+    return (
+      `<div class="atmap"><svg viewBox="${x} ${y} ${wide} ${high}" role="img" aria-label="세계지도"><path class="land" d="${data.land}"/><g class="words">${words}</g>` +
+      `<g class="roads">${roadsHtml(state)}</g><g class="trail">${trail.join('')}</g><g class="way">${pick && found[pick] ? legs(wayTo(found, pick)).join('') : ''}</g>` +
+      ids.map((id) => pinHtml(state, id, found, id === pick, pressing)).join('') +
+      '</svg></div>'
+    );
+  }
+
+  /* 휴대폰 폭에서는 지도가 옆으로 구른다: 다시 그려도 보던 자리로, 고른 곳(지금 있는 곳)이 그 밖이면 가운데로. */
+  let scrolled = 0;
+  function settle(root) {
+    const box = root.querySelector('.atmap');
+    if (!box || box.scrollWidth <= box.clientWidth) {
+      return;
+    }
+    box.scrollLeft = scrolled;
+    const pin = box.querySelector('.atpin.picked') || box.querySelector('.atpin.here');
+    const at = pin ? pin.querySelector('.dot').getBoundingClientRect().left - box.getBoundingClientRect().left : 0;
+    if (at < 0 || at > box.clientWidth - 20) {
+      box.scrollLeft += at - box.clientWidth / 2;
+    }
+    scrolled = box.scrollLeft;
+    box.addEventListener('scroll', () => (scrolled = box.scrollLeft), { passive: true });
+  }
+
+  /* ── 고른 도시 ── */
+  const KIND_WORDS = { side: '외전', locked: '허가 필요' };
+
+  function dossierHtml(state, spot) {
+    const files = spot.dossier.filter((file) => !file.lock || state.dossier.includes(file.lock));
+    return files.map((file) => `<div class="atfile"><b>${escape(file.title)}</b><p>${markup(file.text)}</p></div>`).join('');
+  }
+
+  function routeWord(found, id) {
+    const between = wayTo(found, id).slice(1, -1);
+    return between.length ? between.map((one) => place(one).name).join(' · ') + ' 지나서' : '바로 이어진 길';
+  }
+
+  /* 도시 한 곳의 쪽지. foot = 부르는 쪽의 단추(여행하기 · 손으로 고치기). */
+  function placeHtml(state, found, id, foot = '') {
+    const spot = place(id);
+    const why = barred(state, id);
+    const kind =
+      KIND_WORDS[spot.kind] && !(spot.kind === 'locked' && (id === state.here || state.open.includes(id)))
+        ? `<span class="attag k-${spot.kind}">${KIND_WORDS[spot.kind]}</span>`
+        : '';
+    const line = why || `시간 ${found[id].cost} · ${routeWord(found, id)}`;
+    const files = dossierHtml(state, spot);
+    return (
+      `<section class="atplace"><header><b>${escape(spot.name)}</b>${kind}<small>${escape(spot.region)}</small></header>` +
+      `<p class="atline">${escape(line)}</p>${foot}${files || '<p class="hint">아직 받은 기밀문서가 없어요.</p>'}</section>`
+    );
+  }
+
+  /* 손으로 고치는 단추 셋(지금 있는 곳 · 들른 곳 · 여행 허가). pressing(무엇) = 누르는 표시. */
+  function fixHtml(state, id, pressing) {
+    const mark = (what, label, on) => `<button class="pick${on ? ' on' : ''}" ${pressing(what)}>${label}</button>`;
+    const open = place(id).kind === 'locked' ? mark('open', '여행 허가', state.open.includes(id)) : '';
+    return `<div class="chips atfix">${mark('here', '지금 있는 곳', state.here === id)}${mark('visited', '들른 곳', state.visited.includes(id))}${open}</div>`;
+  }
+
+  /* 갈 수 있는 곳을 걸리는 시간으로 묶어 — 휴대폰에서는 이 목록이 고르는 자리다. */
+  function reachHtml(state, found, pick, pressing) {
+    const ids = Object.keys(data.places).filter((id) => shown(state, id) && !barred(state, id) && found[id]);
+    const costs = Array.from(new Set(ids.map((id) => found[id].cost))).sort((a, b) => a - b);
+    const rows = costs.map((cost) => {
+      const chips = ids
+        .filter((id) => found[id].cost === cost)
+        .map(
+          (id) =>
+            `<button class="pick${id === pick ? ' on' : ''}${place(id).kind === 'side' ? ' side' : ''}" ${pressing(id)}>${escape(place(id).name)}</button>`,
+        );
+      return `<div class="atrow"><b>시간 ${cost}</b><span>${chips.join('')}</span></div>`;
+    });
+    return `<section class="atreach">${rows.join('') || '<p class="hint">갈 수 있는 곳이 없어요.</p>'}</section>`;
+  }
+
+  const heldKeys = (state, names) =>
+    Object.entries(state.keys)
+      .filter(([, holder]) => holder)
+      .map(([id, holder]) => `<span class="atkey"><i>${escape(names[id] || id)}</i>${escape(typeof holder === 'string' ? holder : '')}</span>`)
+      .join('');
+
+  return {
+    CAMP,
+    FOLDER,
+    load,
+    ready,
+    place,
+    stateOf,
+    guideMarks,
+    barred,
+    routes,
+    crossing,
+    write,
+    edit,
+    timeHtml,
+    mapHtml,
+    placeHtml,
+    fixHtml,
+    reachHtml,
+    heldKeys,
+    settle,
+  };
+})();

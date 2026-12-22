@@ -9,7 +9,7 @@
 
 만드는 것:
   data/story/index.json    { refs: { 참조 카드: 캠페인 폴더 }, interludes: { 폴더: [{ id, name, after(앞 시나리오의 참조 카드), prev(그 장면), before }] } }
-  data/story/<폴더>.json   { scenes: { 시나리오 id: { name, refs, setup | resolutions, steps, back? } }, core: { 차례 }, texts: { '칸/항목': [적히는 글] }, titles: { 칸: 이름 }, labels: { 안쪽 표시: 켜는 고르기의 글 }, hiddenSections, partners, keyNames, supplies }
+  data/story/<폴더>.json   { scenes: { 시나리오 id: { name, refs, setup | resolutions, steps, back? } }, core: { 차례 }, texts: { '칸/항목': [적히는 글] }, titles: { 칸: 이름 }, labels: { 안쪽 표시: 켜는 고르기의 글 }, hiddenSections, partners, keyNames, places, supplies }
     setup = 막간의 차례 목록, prep = 시나리오의 준비 차례(캠페인 안내 창), resolutions = [{ id, name, text, steps }], back = 「돌아온 …」 판에서 바뀌는 것(같은 꼴).
 """
 import glob
@@ -20,7 +20,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
-from build_guide import INTERLUDE_WORDS, korean, load, load_po, resolution_name, section_titles, set_names_of, share_words  # noqa: E402
+from build_guide import korean, load, load_po, resolution_name, section_titles, set_names_of, share_words  # noqa: E402
 
 # 사람이 읽는 글이 든 열쇠 → 한국어로. 앱의 꾸밈 · 소리 자료는 싣지 않는다.
 SAID_KEYS = ('text', 'title', 'subtext', 'prompt', 'description', 'confirm_text', 'linked_prompt', 'manual_prompt', 'masculine_text', 'name')
@@ -32,8 +32,10 @@ APP_STEPS = ('app_note', 'explain_token_swap', 'explain_arkhamdb_jenny', 'app_ru
 APP_SAID = re.compile(r'\n?(?:<i>)?(?:\(앱에서는 자동으로 반영됩니다\.\)|참고: 앱에서는 [^<]*|알아두기: 앱은 [^<]*|이 막간이 끝나고 덱을 향상할 때 앱에서 [^<]*|덱이 아컴디비 사이트에 업로드되는 경우[^<]*)(?:</i>)?')
 SKIPPED_STEPS = ('location_setup', 'location_connectors', 'xp_count', 'table')
 CORE = 'core.json'
-# 준비 차례 가운데 탁자가 따로 하는 것: 타로 · 진행 중 단추 · 덱 고치기, 진홍색 열쇠의 이동 시간 · 상황 보고(세계지도 — room/worldmap.js).
+# 준비 차례 가운데 탁자가 따로 하는 것: 타로 · 진행 중 단추 · 덱 고치기, 진홍색 열쇠의 이동 시간 · 상황 보고(세계지도 — js/atlas.js).
 PREP_SKIPPED = ('$check_tarot_reading', '$play_scenario', '$upgrade_decks', '$travel_time', '$check_status_report')
+# 번역이 없는 막간 이름.
+INTERLUDE_WORDS = {'Prologue': '서막', 'Epilogue': '에필로그'}
 # 앱이 이름 없이 형편(모두 후퇴 · 모두 쓰러짐 …)으로 고르는 결말의 이름. investigator_defeat 는 고르는 것이 아니라 쓰러진 조사자가 있으면 먼저 하는 차례다.
 NAMELESS = {
     'no_resolution_resigned': '결말 없음 — 모두 후퇴',
@@ -203,11 +205,13 @@ def flag_labels(scenes, core):
 
 
 def campaign_facts(source, folder, words):
-    """걷는 데 드는 캠페인의 붙박이 자료: 앱 화면에 안 보이는 칸 · 탐사대원 · 진홍색 열쇠의 이름."""
+    """걷는 데 드는 캠페인의 붙박이 자료: 앱 화면에 안 보이는 칸 · 탐사대원 · 진홍색 열쇠의 이름 · 세계지도 도시의 이름."""
     campaign = load(os.path.join(source, folder, 'campaign.json'))
     log = (campaign.get('campaign') or campaign).get('campaign_log') or []
     keys = {one['id']: korean(one.get('name'), words) or one.get('name') for row in log for one in row.get('scarlet_keys') or []}
+    places = (campaign.get('map') or {}).get('locations') or []
     return {
+        'places': {one['id']: {'name': korean(one['name'], words) or one['name']} for one in places},
         'hiddenSections': [row['id'] for row in log if row.get('hidden')],
         'partners': [one['code'] for row in log for one in row.get('partners') or []],
         'keyNames': keys,

@@ -10,6 +10,10 @@ MKH.tablestory = (function () {
   const list = (value) => (Array.isArray(value) ? value : []);
   const NONE = 'none';
   const interludeKey = (id) => '막간:' + id;
+  /* 진행 기록의 열쇠 — 세계지도의 여행은 한 막간(travelling)을 여러 번 걸으니 몇 번째인지까지. */
+  const entryKey = (interlude) => interludeKey(interlude.trip ? '여행 ' + interlude.trip.n : interlude.id);
+  /* 바로 뒤에 이어지는 막간만 — 세계지도의 도시(data.places)는 거기 닿아야 한다. */
+  const linear = (interludes, data) => interludes.filter((item) => !(data.places || {})[item.id] && item.id !== 'travelling');
 
   /* ── 자료 ── 폴더마다 한 번만 받는다. ready = 이미 받은 것(없으면 undefined). */
   const asked = {};
@@ -165,12 +169,13 @@ MKH.tablestory = (function () {
   }
 
   /* asked = { run(진행 문서), data, skip(지금 적는 기록의 열쇠), playing(시나리오를 끝내는 중), base(정산 바탕), xp }. */
-  function contextOf(table, { run, data, skip, playing, base, xp, marks }) {
+  function contextOf(table, { run, data, skip, playing, base, xp, marks, trip }) {
     const camp = MKH.campaign.campaignHere(run, table.scen);
     const past = MKH.campaign.historyOf(run, camp, skip);
     const seats = rules()
       .seatList(table)
       .map((seat) => seatNow(table, playing ? seat : Object.assign({}, seat, { defeated: '' }), base && base[seat.id], skip));
+    const book = ((run && run.book) || {})[camp] || {};
     const played = playedCodes(past.rows, seats);
     const done = (id) => {
       const refs = list((data.scenes[id] || {}).refs);
@@ -186,8 +191,9 @@ MKH.tablestory = (function () {
       seats,
       lead: table.order[0],
       bag: bagNow(table, run, skip, playing),
-      book: ((run && run.book) || {})[camp] || {},
-      marks: Object.assign({}, past.marks, marks),
+      book,
+      trip,
+      marks: Object.assign({}, past.marks, MKH.atlas.guideMarks(book), marks),
       lines: past.lines,
       fresh: past.fresh,
       played,
@@ -593,6 +599,8 @@ MKH.tablestory = (function () {
     resolutionsOf,
     contextOf,
     interludeKey,
+    entryKey,
+    linear,
     outcome,
     nextRef,
     press,

@@ -5445,6 +5445,11 @@ img.gi {
   overflow: auto;
   padding-right: 6px;
 }
+/* 세계지도는 지도와 갈 곳 목록이 한눈에 들게 더 높이 쓴다. */
+.interboard.atlas {
+  max-height: 88vh;
+  scroll-margin-top: 100px;
+}
 .interboard footer {
   margin-top: 8px;
   padding-top: 8px;

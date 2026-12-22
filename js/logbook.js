@@ -11,7 +11,8 @@ MKH.logbook = (function () {
   let sections = {};
 
   async function load() {
-    sections = await MKH.data.fetchJson('logbook').catch(() => ({}));
+    /* 진홍색 열쇠의 세계지도는 없어도 나머지 기록지는 보인다. */
+    [sections] = await Promise.all([MKH.data.fetchJson('logbook').catch(() => ({})), MKH.atlas.load().catch(() => null)]);
   }
 
   function sectionsOf(camp) {
@@ -99,6 +100,7 @@ MKH.logbook = (function () {
     count: writeCount,
     task: (run, camp, line) => (openValue(run, camp, line.sec, {})[line.seat] = line.n),
     person: (run, camp, line) => (openValue(run, camp, line.sec, {})[line.code] = line.value),
+    map: (run, camp, line) => MKH.atlas.write(run, line),
     key: (run, camp, line) => (openValue(run, camp, 'keys', {})[line.id] = line.holderName || ''),
     supply: writeSupply,
   };
@@ -145,6 +147,7 @@ MKH.logbook = (function () {
   }
 
   const EDITS = {
+    map: (run, camp, data) => MKH.atlas.edit(run, data.what, data.id),
     add: (run, camp, data) => addLine(listFor(run, camp, data), String(data.text || '').trim()),
     drop: (run, camp, data) => {
       const list = listFor(run, camp, data);
@@ -194,11 +197,17 @@ MKH.logbook = (function () {
     },
   };
 
-  /* 화면의 한 곳(root)에 한 번만 건다. onEdit(고침) — 고침은 (진행 문서) => 바꾸기, onSplit(캠페인) — 「다른 진행으로 옮기기」.
+  /* 화면의 한 곳(root)에 한 번만 건다. onEdit(고침) — 고침은 (진행 문서) => 바꾸기, onSplit(캠페인) — 「다른 진행으로 옮기기」, redraw — 세계지도에서 도시만 골랐을 때 다시 그리기.
      어떻게 저장할지는 부르는 쪽(탁자 · 세션 노트)이 정한다. */
-  function bind(root, onEdit, onSplit) {
+  function bind(root, onEdit, onSplit, redraw) {
     const send = (data) => onEdit((run) => EDITS[data.book](run, data.camp, data));
     root.addEventListener('click', (event) => {
+      const spot = event.target.closest('[data-atlaspick]');
+      if (spot) {
+        atlasPick = spot.dataset.atlaspick;
+        redraw();
+        return;
+      }
       const split = event.target.closest('button[data-booksplit]');
       const button = event.target.closest('button[data-book]');
       if (split) {
@@ -246,6 +255,7 @@ MKH.logbook = (function () {
         put(run);
         draw();
       },
+      draw,
     );
   }
 
@@ -540,6 +550,38 @@ MKH.logbook = (function () {
     );
   }
 
+  /* ── 진홍색 열쇠의 세계지도 ── 12-23 02:10 망령 「그래 그거 ui도 이쁘게 잘 해놓고」: 기록지의 지도 · 경과한 시간 칸. 여행은 탁자의 「세계지도」에서 하고, 여기서는 보고 손으로 고친다. */
+  const TIME = 'time';
+  let atlasPick = '';
+
+  const hasAtlas = (camp) => camp === MKH.atlas.CAMP && Boolean(MKH.atlas.ready());
+
+  function tripsHtml(state) {
+    const names = state.trips.map((trip) => (MKH.atlas.place(trip.to) || { name: trip.to }).name);
+    return names.length
+      ? `<section class="atkeys"><b>다닌 길</b>${escape([MKH.atlas.place(MKH.atlas.ready().start).name].concat(names).join(' → '))}</section>`
+      : '';
+  }
+
+  function atlasHtml(run, camp) {
+    const atlas = MKH.atlas;
+    const state = atlas.stateOf(run);
+    const found = atlas.routes(state);
+    const id = atlas.place(atlasPick) ? atlasPick : state.here;
+    const pressing = (one) => attributes({ atlaspick: one });
+    const fix = atlas.fixHtml(state, id, (what) => attributes({ book: 'map', camp, sec: 'map', what, id }));
+    return (
+      '<div class="lbatlas">' +
+      boxHtml(
+        '세계지도',
+        atlas.timeHtml(state, 0, stepHtml(state.time, { book: 'count', camp, sec: TIME }, '경과한 시간')) +
+          `<div class="atbody">${atlas.mapHtml(state, found, id === state.here ? '' : id, pressing)}` +
+          `<div class="atside">${atlas.placeHtml(state, found, id, fix)}${atlas.reachHtml(state, found, id, pressing)}${tripsHtml(state)}</div></div>`,
+      ) +
+      '</div>'
+    );
+  }
+
   /* 기록지 한 장. scen = 지금 펴 둔 시나리오(그 캠페인을 보인다), live = 탁자(없으면 끝낸 것만), chip = 토큰 그리는 함수(탁자). */
   function html(run, { scen = '', live = null, chip = null } = {}) {
     const camp = campaign().campaignHere(run, scen);
@@ -549,12 +591,15 @@ MKH.logbook = (function () {
     const rows = live ? all.filter((row) => row.code !== scen) : all;
     const people = peopleOf(rows, live);
     const earned = rows.reduce((sum, { entry }) => sum + (entry.xp || 0), 0);
-    const own = sectionsOf(camp).map((section) => boxHtml(section.title, SECTIONS[section.type](run, camp, section, people)));
+    const map = hasAtlas(camp);
+    const shown = sectionsOf(camp).filter((section) => !map || section.id !== TIME);
+    const own = shown.map((section) => boxHtml(section.title, SECTIONS[section.type](run, camp, section, people)));
     /* 제 칸이 많은 캠페인(헴록 베일의 주민 여덟 …)은 오른쪽 단에 쌓지 않고 아래에 여러 단으로 편다. */
     const beside = own.length > SIDE_SECTIONS ? '' : own.join('');
     return (
       `<div class="logbook"><header class="lbhead"><small>캠페인 기록지 · ${escape(run.name)}</small><h3>${escape(campaign().campaignName(camp))}</h3>` +
       `<p>끝낸 것 ${rows.length} · 얻은 경험치 ${earned}</p></header>` +
+      (map ? atlasHtml(run, camp) : '') +
       `<div class="lbcols"><div>${mainHtml(run, camp, rows, live)}</div>` +
       `<div>${boxHtml('조사자', peopleHtml(rows, people))}${beside}${bagHtml(run, scen, live, chip)}</div></div>` +
       (beside || !own.length ? '' : `<div class="lbmany">${own.join('')}</div>`) +

@@ -656,12 +656,17 @@
 
   /* 기록지에서 고친 것: 이 화면에는 바로 보이고, 잠깐 모았다가 새로 받은 진행 문서에 다시 얹어 올린다(그 사이 다른 사람이 고친 것을 덮지 않게). */
   function editBook(edit) {
-    const id = dialogs().bookPick.run;
+    queueBook(dialogs().bookPick.run, edit);
+    drawBook();
+  }
+
+  const drawBook = () => dialogs().open('logbook', { table: table() });
+
+  function queueBook(id, edit) {
     edit(MKH.store.get('campaigns', id));
     bookEdits.push({ id, edit });
     clearTimeout(bookTimer);
     bookTimer = setTimeout(flushBook, BOOK_SAVE_WAIT);
-    dialogs().open('logbook', { table: table() });
   }
 
   async function flushBook() {
@@ -850,6 +855,7 @@
     dialogs().close();
     const run = liveRun() || dialogs().finishPick.run || (MKH.store.list('campaigns')[0] || {}).id || '';
     change((next) => {
+      delete next.atlas;
       next.interlude = { id, folder, name: item.name, before: item.before, run, answers: {}, done: false };
     });
     sayLine(says().line('막간', '「' + item.name + '」을(를) 판 위에 폈어요 — 다 같이 읽고 골라요.'));
@@ -864,7 +870,7 @@
   function walkInterlude(current, data) {
     const asked = current.interlude;
     const run = MKH.store.get('campaigns', asked.run);
-    const ctx = story().contextOf(current, { run, data, skip: story().interludeKey(asked.id) });
+    const ctx = story().contextOf(current, { run, data, skip: story().entryKey(asked), trip: asked.trip });
     return MKH.guiderun.play(data, asked.id, '', ctx, asked.answers);
   }
 
@@ -910,6 +916,10 @@
     const asked = table().interlude;
     const data = asked && story().ready(asked.folder);
     if (!data) {
+      return;
+    }
+    if (asked.trip) {
+      await writeTrip(asked, walkInterlude(table(), data));
       return;
     }
     const pick = dialogs().finishPick;
@@ -991,7 +1001,9 @@
       done: false,
       interlude: null,
       told: false,
-      interludes: interludes.filter((item) => story().isAfter(item, table(), data)),
+      interludes: story()
+        .linear(interludes, data)
+        .filter((item) => story().isAfter(item, table(), data)),
     });
     pickResolution(table().resolution || '');
     openDialog('finish', { table: table() });
@@ -1067,7 +1079,7 @@
     try {
       await Promise.all([MKH.logbook.load(), MKH.store.load()]);
       const run = structuredClone(MKH.store.get('campaigns', pick.run));
-      const key = pick.interlude ? story().interludeKey(pick.interlude.id) : endingKey(pick);
+      const key = pick.interlude ? story().entryKey(pick.interlude) : endingKey(pick);
       entry.placed = MKH.logbook.record(run, entry.camp, pick.lines || []);
       run.log = Object.assign({}, run.log, { [key]: Object.assign({}, (run.log || {})[key], entry) });
       await MKH.store.putRun(run);

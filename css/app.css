@@ -3801,3 +3801,341 @@ button.danger {
     max-width: 150px;
   }
 }
+
+/* ── 진홍색 열쇠의 세계지도(js/atlas.js — 탁자의 판 · 캠페인 기록지) ── 12-23 02:10 망령 「ui도 이쁘게 잘 해놓고」:
+   해도처럼 짙은 바다 · 누런 땅 · 붉은 실로 이은 여행길. 도시 테두리는 인쇄된 지도의 색 — 금(열림) · 빨강(허가 필요) · 초록(외전). */
+:root,
+:host {
+  --at-sea: light-dark(#cfdcdb, #111b26);
+  --at-sea2: light-dark(#e2e9e2, #1b2a38);
+  --at-land: light-dark(#e6d6ad, #40382a);
+  --at-shore: light-dark(#a08a58, #8a7547);
+  --at-word: light-dark(#7a6840, #a08c5e);
+  --at-road: light-dark(#8d7a50, #7d6d4a);
+  --at-red: light-dark(#b3261e, #e2594b);
+  --at-gold: light-dark(#8a6410, #d9b86a);
+  --at-green: light-dark(#2f7a4a, #6dbb85);
+  --at-paper: light-dark(#fbf5e3, #211c13);
+  --at-ink: light-dark(#2c2416, #f0e6cc);
+}
+.attime {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+  color: var(--at-ink);
+}
+.attime > b {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.attime em {
+  color: var(--at-red);
+  font-size: 18px;
+  font-style: normal;
+}
+/* 수는 바로 앞에 크게 있다. */
+.attime .lbcount b {
+  display: none;
+}
+.atcells {
+  display: grid;
+  grid-template-columns: repeat(35, minmax(0, 1fr));
+  flex: 1 1 420px;
+  gap: 3px;
+}
+.atcells i {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 22px;
+  border: 1px solid var(--at-road);
+  border-radius: 4px;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+}
+.atcells i.sign {
+  border-color: var(--at-red);
+  color: var(--at-red);
+}
+.atcells i.soon {
+  background: repeating-linear-gradient(135deg, transparent 0 3px, var(--at-red) 3px 5px);
+}
+.atcells i.sign.soon {
+  background: none;
+  box-shadow: 0 0 0 2px var(--at-red);
+}
+.atcells i.on {
+  background: var(--at-red);
+  border-color: var(--at-red);
+  color: #fff;
+}
+.atbody {
+  display: grid;
+  gap: 10px;
+}
+.atmap {
+  overflow: auto;
+  border: 1px solid var(--at-shore);
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 50% 40%, var(--at-sea2), var(--at-sea) 75%);
+}
+.atmap svg {
+  display: block;
+  width: 100%;
+  min-width: 900px;
+  user-select: none;
+}
+.atmap .land {
+  fill: var(--at-land);
+  stroke: var(--at-shore);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.atmap .words text {
+  fill: var(--at-word);
+  font:
+    400 19px 'Noto Serif KR',
+    'Nanum Myeongjo',
+    serif;
+  letter-spacing: 5px;
+  text-anchor: middle;
+  opacity: 0.75;
+}
+.atmap .words .sea {
+  font-style: italic;
+  opacity: 0.5;
+}
+.atmap .roads path,
+.atmap .trail path,
+.atmap .way path {
+  fill: none;
+  stroke-linecap: round;
+}
+.atmap .roads path {
+  stroke: var(--at-road);
+  stroke-width: 2;
+  stroke-dasharray: 2 7;
+}
+.atmap .trail path {
+  stroke: var(--at-red);
+  stroke-width: 3;
+  opacity: 0.55;
+}
+.atmap .way path {
+  stroke: var(--at-red);
+  stroke-width: 5;
+  stroke-dasharray: 12 9;
+  animation: atgo 1.2s linear infinite;
+}
+@keyframes atgo {
+  to {
+    stroke-dashoffset: -21;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atmap .way path {
+    animation: none;
+  }
+}
+.atpin {
+  cursor: pointer;
+  --at-pin: var(--at-gold);
+}
+.atpin.shut {
+  --at-pin: var(--at-red);
+}
+.atpin.side {
+  --at-pin: var(--at-green);
+}
+.atpin .hit {
+  fill: transparent;
+}
+.atpin .dot {
+  fill: var(--at-paper);
+  stroke: var(--at-pin);
+  stroke-width: 3.5;
+}
+.atpin.shut .dot {
+  stroke-dasharray: 4 3.5;
+}
+.atpin.been .dot {
+  fill: var(--at-pin);
+}
+.atpin text {
+  fill: var(--at-ink);
+  font-family: inherit;
+}
+.atpin .cost {
+  font-size: 17px;
+  font-weight: 800;
+  text-anchor: middle;
+}
+.atpin.been .cost {
+  fill: var(--at-paper);
+}
+.atpin .name {
+  paint-order: stroke;
+  stroke: var(--at-paper);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  font-size: 22px;
+  font-weight: 700;
+}
+.atpin.shut .name {
+  opacity: 0.72;
+}
+.atpin .flag {
+  fill: var(--at-red);
+  stroke: var(--at-paper);
+  stroke-width: 2.5;
+}
+.atpin:hover .dot,
+.atpin.picked .dot {
+  stroke-width: 6;
+}
+.atpin.picked .name,
+.atpin.here .name {
+  fill: var(--at-red);
+  font-size: 25px;
+}
+.atside {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+.atplace {
+  grid-row: span 2;
+  padding: 10px 14px;
+  border: 1px solid var(--at-shore);
+  border-radius: 8px;
+  background: var(--at-paper);
+  color: var(--at-ink);
+}
+.atplace header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+}
+.atplace header b {
+  color: var(--at-gold);
+  font:
+    700 19px 'Noto Serif KR',
+    'Nanum Myeongjo',
+    serif;
+}
+.atplace header small {
+  opacity: 0.75;
+}
+.attag {
+  padding: 1px 8px;
+  border: 1px solid var(--at-green);
+  border-radius: 99px;
+  color: var(--at-green);
+  font-size: 11px;
+}
+.attag.k-locked {
+  border-color: var(--at-red);
+  color: var(--at-red);
+}
+.atline {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+.atfile {
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--at-gold);
+  background: color-mix(in srgb, var(--at-gold) 9%, transparent);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.atfile b {
+  color: var(--at-gold);
+}
+.atfile p {
+  margin: 2px 0 0;
+}
+.atwarn {
+  margin: 8px 0;
+  color: var(--at-red);
+  font-size: 13px;
+  font-weight: 700;
+}
+/* 기록지는 늘 종이색이라 지도도 밝은 쪽 색으로. */
+.lbatlas {
+  color-scheme: light;
+  margin-bottom: 12px;
+}
+.atextra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.atfix {
+  margin-top: 8px;
+}
+.atreach {
+  display: grid;
+  gap: 5px;
+}
+.atrow {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  align-items: baseline;
+  gap: 6px;
+}
+.atrow > b {
+  color: var(--at-gold);
+  font-size: 13px;
+}
+.atrow > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.atrow .pick {
+  padding: 3px 10px;
+  font-size: 13px;
+}
+.atrow .pick.side:not(.on) {
+  border-color: var(--at-green);
+}
+.atkeys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.atkeys > b {
+  color: var(--at-gold);
+}
+.atkey {
+  padding: 2px 9px;
+  border: 1px solid var(--at-gold);
+  border-radius: 99px;
+}
+.atkey i {
+  margin-right: 6px;
+  color: var(--at-gold);
+  font-style: normal;
+}
+@media (max-width: 700px) {
+  .atcells {
+    grid-template-columns: repeat(18, minmax(0, 1fr));
+    flex-basis: 100%;
+  }
+  .atside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .atplace {
+    grid-row: auto;
+  }
+}

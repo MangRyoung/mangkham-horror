@@ -517,11 +517,17 @@ MKH.tableview = (function () {
   /* 12-09 09:23 망령 (라운드 칸) 「여기 아래 빈칸 많은데 따로 둔 카드랑 기록지 이런 건 저기로 보내버리고」 · 09:24 「승점 더미는 … 따로 둔 더미 옆에다 … 라운드 쪽에」:
      라운드 · 단계 칸의 아래쪽에 두 더미(따로 둔 카드 · 승점 더미)와 자주 여는 단추(기록지 · 조사자 · 끝내기)를 둔다.
      09:27 「글자 안 잘리게 한 줄씩 배치하자. 탁자 메뉴는 오른쪽 위로」: 단추는 한 줄에 하나씩, 탁자 메뉴는 칸 머리 오른쪽. */
+  /* 진홍색 열쇠를 하는 동안만 맨 앞에. */
+  const ATLAS_BUTTON = ['atlasOpen', '세계지도', '지도'];
+
   function menuButtonsHtml() {
-    return REFERENCE_BUTTONS.map(
-      ([action, label, short]) =>
-        `<button class="ghost mini" data-do="${action}" title="${label}"><span class="lfull">${label}</span><span class="lshort">${short}</span></button>`,
-    ).join('');
+    return (MKH.table.onAtlas() ? [ATLAS_BUTTON] : [])
+      .concat(REFERENCE_BUTTONS)
+      .map(
+        ([action, label, short]) =>
+          `<button class="ghost mini" data-do="${action}" title="${label}"><span class="lfull">${label}</span><span class="lshort">${short}</span></button>`,
+      )
+      .join('');
   }
 
   /* 라운드 칸 아래의 두 더미: 따로 둔 카드 · 승점 더미. */

@@ -295,7 +295,7 @@
     MKH.tabledrag.init(frame, onDrop, { allow: (kind, event) => kind !== 'place' || movesPlaces(event), onEnemy: (kind) => ON_ENEMY.includes(kind) });
     MKH.tablepeek.init(frame);
     MKH.cardview.bindArt(MKH.dom.byId('roomDialog'));
-    MKH.logbook.bind(MKH.dom.byId('roomDialog'), editBook, splitBook);
+    MKH.logbook.bind(MKH.dom.byId('roomDialog'), editBook, splitBook, drawBook);
     MKH.dom.byId('roomDialog').addEventListener('cancel', (event) => {
       dialogs().onCancel(event);
       if (!event.defaultPrevented) {
@@ -319,5 +319,5 @@
     }
   }
 
-  return { init, show, act };
+  return { init, show, act, onAtlas };
 })();

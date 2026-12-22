@@ -77,8 +77,12 @@ MKH.guiderun = (function () {
 
   /* 차례가 한 일을 그 자리에 작은 딱지로 — 카드 받기는 고르기가 이미 보여 준다. */
   function act(walk, given, input) {
+    noted(walk, () => effects.run(walk, given, input));
+  }
+
+  function noted(walk, work) {
     const from = walk.lines.length;
-    effects.run(walk, given, input);
+    work();
     const done = walk.lines.slice(from).filter((line) => !line.told);
     done.forEach((line) => (line.told = true));
     if (done.length) {
@@ -483,6 +487,9 @@ MKH.guiderun = (function () {
     walk.stepKey = id;
     tellText(walk, one);
     act(walk, one.effects, input);
+    if (one.type === 'travel_cost') {
+      noted(walk, () => effects.travel(walk));
+    }
     if (one.type === 'branch') {
       branch(walk, one, input || {});
     }

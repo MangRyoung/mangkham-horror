@@ -584,7 +584,7 @@ MKH.table = (function () {
         movePlaces: Boolean(ui.movePlaces),
         matPin: MKH.room && MKH.room.matPin ? MKH.room.matPin() : null,
         seatsFolded: switchOn('seatsFold'),
-        interlude: interludeBoard(current),
+        interlude: interludeBoard(current) || atlasBoard(current),
       }) +
       (seat
         ? view().matHtml(current, seat, { canAct: host().canAct(), canSeeHand: Boolean(seat && canSeeHand(seat)) })
@@ -610,6 +610,7 @@ MKH.table = (function () {
       mat.classList.toggle('showempty', switchOn('emptySlots'));
     }
     placeHand();
+    atlas().settle(root());
     refit(current);
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
     applyPan(root().querySelector('.felt'));

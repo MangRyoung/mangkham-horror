@@ -296,6 +296,7 @@
     },
     referenceOpen: () => openDialog('zoom', { code: table().ref }),
     finishOpen: openFinish,
+    ...ATLAS_ACTIONS,
     interludeList: openInterludeList,
     interludeOpen: (data) => openInterlude(data.id),
     storyAnswer,

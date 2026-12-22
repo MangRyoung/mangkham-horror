@@ -44,6 +44,7 @@ MKH.results = (function () {
       ? bodyHtml(run)
       : '<div class="bar"><h2>결과 기록지</h2></div><p class="hint empty">「시나리오 · 진행」 탭에서 캠페인 진행을 만들거나 웹툴 탁자에서 시나리오를 펴면 여기에 기록지가 생겨요.</p>';
     root().innerHTML = '<section class="card results">' + body + '</section>';
+    MKH.atlas.settle(root());
   }
 
   /* 채팅 · 디스코드에 붙여 넣을 글. */

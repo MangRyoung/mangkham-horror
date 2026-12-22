@@ -443,6 +443,7 @@ MKH.scenario = (function () {
       detailHtml() +
       '</div></div></section>';
     MKH.locmap.fit(root());
+    MKH.atlas.settle(root());
   }
 
   function saveDoc(scenario) {

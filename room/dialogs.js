@@ -371,6 +371,7 @@ MKH.roomdialogs = (function () {
       button('randomOpen', '무작위로 고르기 — 조사자 · 장소 · 적 · 손 카드') +
       button('finishOpen', '시나리오 끝내기 — 진행에 기록') +
       button('interludeList', '막간 진행 — 이야기 · 고르기 · 경험치 · 주머니를 진행에 기록') +
+      (MKH.table.onAtlas() ? button('atlasOpen', '세계지도 — 여행 · 경과한 시간 · 기밀문서') : '') +
       button('logbookOpen', '캠페인 기록지') +
       button('seatAddOpen', '조사자 불러오기 · 다시 받기') +
       button('seatRemoveOpen', '조사자 내리기') +
@@ -662,6 +663,13 @@ MKH.roomdialogs = (function () {
       : '';
   }
 
+  /* 진홍색 열쇠는 시나리오가 끝나면 다음 시나리오가 아니라 세계지도로 — 결말이 다음 시나리오를 정해 준 때(told)와 첫 시나리오 뒤의 막간이 남은 때는 빼고. */
+  const ATLAS_BUTTON = '<button data-do="atlasOpen">세계지도 펴기</button>';
+
+  function atlasNext(told, run) {
+    return !told && !interludeButtons() && MKH.campaign.campaignHere(run) === MKH.atlas.CAMP;
+  }
+
   function finishDoneHtml(table) {
     const run = MKH.store.get('campaigns', finishPick.run) || { name: '' };
     const told = MKH.tablestory.nextRef(finishPick.data, finishPick.lines);
@@ -671,9 +679,11 @@ MKH.roomdialogs = (function () {
       : more
         ? { id: table.scen, name: finishPick.data.scenes[more].name }
         : MKH.roomscene.nextOf(table.scen);
-    const nextButton = next
-      ? `<button data-do="finishNext" data-id="${escape(next.id)}">다음 시나리오 「${escape(next.name)}」 펴기</button>`
-      : '<span class="hint">이 묶음의 마지막 시나리오예요.</span>';
+    const nextButton = atlasNext(told, run)
+      ? ATLAS_BUTTON
+      : next
+        ? `<button data-do="finishNext" data-id="${escape(next.id)}">다음 시나리오 「${escape(next.name)}」 펴기</button>`
+        : '<span class="hint">이 묶음의 마지막 시나리오예요.</span>';
     return frame(
       '시나리오 끝내기',
       `<p>${MKH.text.josa('「' + escape(table.name) + '」을(를)')} 진행 「${escape(run.name)}」에 적었어요.</p>` +
@@ -757,9 +767,90 @@ MKH.roomdialogs = (function () {
     );
   }
 
+  /* ── 진홍색 열쇠의 세계지도(js/atlas.js · room/table/045_atlas.js) ── 12-23 02:10 망령 「ui도 이쁘게 잘 해놓고」: 막간 칸과 같은 자리 · 같은 꼴. */
+  const atlasHead = (buttons) => boardHead('세계지도', '모두에게 보여요 · 누구나 고를 수 있어요', buttons, ' atlas');
+
+  function atlasWaitHtml() {
+    return atlasHead([['atlasClose', '닫기']]) + '<p class="hint">세계지도를 받는 중이에요…</p></section>';
+  }
+
+  function atlasBoardHtml(open, run, data, fixing) {
+    const atlas = MKH.atlas;
+    if (!run) {
+      return atlasHead([['atlasClose', '닫기']]) + `<p class="hint">${NO_RUN_HINT}</p></section>`;
+    }
+    const state = atlas.stateOf(run);
+    const found = atlas.routes(state);
+    const { pick } = open;
+    const going = pick && !atlas.barred(state, pick);
+    const more = going ? found[pick].cost + (open.extra || 0) : 0;
+    const pressing = (id) => `data-do="atlasPick" data-id="${escape(id)}"`;
+    const keys = atlas.heldKeys(state, data.keyNames || {});
+    return (
+      atlasHead([
+        ['atlasFix', fixing ? '손으로 고치기 끝' : '손으로 고치기'],
+        ['logbookOpen', '기록지'],
+        ['atlasClose', '닫기'],
+      ]) +
+      atlas.timeHtml(state, more, fixing ? stepButtons('atlasTime') : '') +
+      `<div class="atbody">${atlas.mapHtml(state, found, pick, pressing)}<div class="atside">` +
+      atlas.placeHtml(state, found, pick || state.here, atlasFoot(state, open, run, data, more, fixing)) +
+      `${atlas.reachHtml(state, found, pick, pressing)}${keys ? `<section class="atkeys"><b>열쇠</b>${keys}</section>` : ''}</div></div></section>`
+    );
+  }
+
+  const stepButtons = (action) =>
+    `<span class="lbcount"><button class="lbstep" data-do="${action}" data-by="-1" aria-label="시간 −">−</button><button class="lbstep" data-do="${action}" data-by="1" aria-label="시간 +">+</button></span>`;
+
+  /* 도시 쪽지의 아래: 고른 곳이면 「여행하기」, 지금 있는 곳이면 거기서 할 일. */
+  function atlasFoot(state, open, run, data, more, fixing) {
+    const id = open.pick || state.here;
+    const here = id === state.here ? atlasHereHtml(id, run, data) : '';
+    const go = open.pick && !MKH.atlas.barred(state, id) ? atlasGoHtml(state, open, more) : '';
+    return here + go + (fixing ? atlasFixHtml(state, id) : '');
+  }
+
+  function atlasGoHtml(state, open, more) {
+    const side = MKH.atlas.place(open.pick).kind === 'side';
+    const extra = side
+      ? `<div class="atextra"><small>외전에 드는 경험치만큼 시간을 더 써요</small><b>+${open.extra || 0}</b>${stepButtons('atlasExtra')}</div>`
+      : '';
+    const reports = MKH.atlas.crossing(state, more).map((report) => `${report.name}(${report.sign})`);
+    const warn = reports.length ? `<p class="atwarn">가는 동안 상태 보고서를 읽게 돼요 — ${escape(reports.join(' · '))}</p>` : '';
+    return `${extra}${warn}<div class="bar"><button data-do="atlasGo">여행하기 — 시간 ${more}</button></div>`;
+  }
+
+  /* 닿은 곳에서 할 일: 막간이면 판 위에 펴기, 시나리오면 펴기 창, 외전 도시면 펴기 창의 찾기. 이미 한 것은 다음 여행을 고르라고. */
+  function atlasHereHtml(id, run, data) {
+    const spot = MKH.atlas.place(id);
+    const been = MKH.atlas.stateOf(run).visited.includes(id);
+    const scene = data.scenes[spot.scene];
+    const log = run.log || {};
+    if (!been) {
+      return '<p class="hint">여기서 출발해요. 지도나 목록에서 갈 곳을 골라 주세요.</p>';
+    }
+    if (!scene) {
+      return `<div class="bar"><button data-do="atlasSide">외전 펴기</button></div>`;
+    }
+    const reference = (scene.refs || [])[0];
+    const done = (log[reference || MKH.tablestory.interludeKey(spot.scene)] || {}).done;
+    if (done) {
+      return '<p class="hint">여기서 할 일은 끝났어요. 다음에 갈 곳을 골라 주세요.</p>';
+    }
+    return reference
+      ? `<div class="bar"><button data-do="finishNext" data-id="${escape(reference)}">시나리오 「${escape(cardOf(reference).name)}」 펴기</button></div>`
+      : `<div class="bar"><button data-do="interludeOpen" data-id="${escape(spot.scene)}">「${escape(scene.name)}」 진행</button></div>`;
+  }
+
+  const atlasFixHtml = (state, id) => MKH.atlas.fixHtml(state, id, (what) => `data-do="atlasMark" data-what="${what}" data-id="${escape(id)}"`);
+
   function interludeHead(name, note, buttons) {
+    return boardHead(/막간|서막|에필로그|여행/.test(name) ? name : '막간 — ' + name, note, buttons);
+  }
+
+  function boardHead(title, note, buttons, kind = '') {
     const keys = buttons.map(([action, label]) => `<button class="ghost mini" data-do="${action}">${label}</button>`).join('');
-    return `<section class="interboard"><header><b>${escape(/막간|서막|에필로그/.test(name) ? name : '막간 — ' + name)}</b><span class="hint">${note}</span><span class="sp"></span>${keys}</header>`;
+    return `<section class="interboard${kind}"><header><b>${escape(title)}</b><span class="hint">${note}</span><span class="sp"></span>${keys}</header>`;
   }
 
   /* 적을 진행: 하나면 이름만, 여럿이면 고르기. */
@@ -782,7 +873,11 @@ MKH.roomdialogs = (function () {
   function interludeDoneHtml(table) {
     const { name, run, before } = table.interlude;
     const next = MKH.data.card((before || [])[0]);
-    const nextButton = next ? `<button data-do="finishNext" data-id="${escape(next.code)}">다음 시나리오 「${escape(next.name)}」 펴기</button>` : '';
+    const nextButton = next
+      ? `<button data-do="finishNext" data-id="${escape(next.code)}">다음 시나리오 「${escape(next.name)}」 펴기</button>`
+      : table.interlude.folder === MKH.atlas.FOLDER
+        ? ATLAS_BUTTON
+        : '';
     return (
       interludeHead(name, '', [['interludeClose', '닫기']]) +
       `<p>진행 「${escape((MKH.store.get('campaigns', run) || { name: '' }).name)}」에 적었어요. 얻은 카드 · 경험치 · 외상은 세션 노트 조사자 시트의 「정산 넣기」로, 혼돈 주머니 변화는 다음 시나리오를 펼 때 들어가요.</p>` +
@@ -887,6 +982,7 @@ MKH.roomdialogs = (function () {
     if (!box().open) {
       box().showModal();
     }
+    MKH.atlas.settle(box());
   }
 
   function close() {
@@ -956,6 +1052,8 @@ MKH.roomdialogs = (function () {
     finishPick,
     setupPlan,
     bookPick,
+    atlasWaitHtml,
+    atlasBoardHtml,
     interludeBoardHtml,
     interludeWaitHtml,
     setupAnswers,

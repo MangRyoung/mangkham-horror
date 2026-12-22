@@ -340,6 +340,20 @@ MKH.guideeffects = (function () {
     embark: (state, value, effect) => state.set('map/here', effect.location),
   };
 
+  /* 세계지도의 이동(진홍색 열쇠 $travel_time): 걸린 시간을 적고 그 도시에 닿는다. ctx.trip 이 없으면(도시의 막간을 그냥 연 것) 할 일이 없다. */
+  function travel(walk) {
+    const { trip } = walk.ctx;
+    if (!trip) {
+      return;
+    }
+    const n = walk.state.count('time') + trip.by;
+    walk.state.set(keyOf('time'), n);
+    add(walk, { kind: 'count', sec: 'time', n });
+    walk.state.set('map/here', trip.to);
+    walk.state.set('map/visited', list(walk.state.mark('map/visited')).concat(trip.to));
+    add(walk, { kind: 'map', what: 'embark', value: trip.to });
+  }
+
   function campaignData(walk, effect) {
     if (PLACES[effect.setting]) {
       PLACES[effect.setting](walk.state, effect.value, effect);
@@ -414,5 +428,5 @@ MKH.guideeffects = (function () {
     });
   }
 
-  return { run, add, changeSupplies, NONE, HIDDEN, known: (effect) => Boolean(DOES[effect.type]) };
+  return { run, add, travel, changeSupplies, NONE, HIDDEN, known: (effect) => Boolean(DOES[effect.type]) };
 })();

@@ -27,6 +27,7 @@ MKH.room = (function () {
     'js/deckstats.js',
     'js/sheetver.js',
     'js/sheetview.js',
+    'js/atlas.js',
     'js/campaign.js',
     'js/logbook.js',
     'js/guidestate.js',
