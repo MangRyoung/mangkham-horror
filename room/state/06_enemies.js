@@ -660,7 +660,12 @@
       shedKeys(table, host);
     }
     const purges = host && MKH.auto.purgesUnder(host.code);
-    const attached = ((host && host.attached) || []).filter((one) => !(purges && one.hidden));
+    const all = (host && host.attached) || [];
+    const stuck = all.filter((one) => isStuck(one.code));
+    const attached = all.filter((one) => !(purges && one.hidden) && !stuck.includes(one));
+    if (stuck.length) {
+      rememberStuck(table, host.code, stuck);
+    }
     attached.forEach((item) => (MKH.auto.hostRules(item.code).includes('떠나면 따로 둠') ? table.aside : attachedPile(table, item)).push(item.code));
     if (attached.length) {
       moveLog(table, '「' + nameOf(host.code) + '」에 붙어 있던 카드 ' + attached.length + '장도 버렸어요.', attached[0].code);
@@ -741,6 +746,10 @@
   /* 12-16 22:27 「조우 덱에서 카드를 찾는 기능이 필요해보여요 지금은 눌렀을 때 뽑는 기능 밖에 없음」: 조우 덱 · 조우 버린 더미에서 카드 한 장을 꺼낸다.
      where 'draw' = 뽑은 것처럼 공개(적은 출현 · 재앙은 폭로 — drawEncounter 와 한 길), 'aside' = 따로 둔 카드로. 덱에서 꺼냈으면 남은 덱을 섞는다(카드 글의 「찾은 뒤 섞는다」). */
   function takeEncounter(table, seat, from, index, where, shuffleAfter = from === 'deck') {
+    if (from === 'pursuit') {
+      takeVoid(table, seat, index);
+      return;
+    }
     const pile = from === 'discard' ? table.enc.discard : table.enc.deck;
     const [code] = pile.splice(index, 1);
     if (!code) {

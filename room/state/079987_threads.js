@@ -301,12 +301,16 @@
       table.agendaSide || [],
       table.places.flatMap((place) => (place.attach || []).map((one, index) => attachedEntry(place, index))),
       threadDecks(table).flatMap((name) => table[name].attached || []),
+      stuckCards(table),
     );
     return pool.filter((one) => codes.includes(one.code));
   }
 
   function effectCardTokens(table, seat, item, effect) {
     const [card] = boardCards(table, effect.codes);
+    if (!card && tokensOnAside(table, effect.codes[0], effect.kind, effect.by)) {
+      return;
+    }
     if (!card) {
       log(table, '알림 — 「' + nameOf(effect.codes[0]) + '」이(가) 판에 없어요. 카드 글대로 해 주세요.');
       return;

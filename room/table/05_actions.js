@@ -276,10 +276,15 @@
         const one = (next.pursuit || [])[Number(data.id)];
         if (one) {
           next.pursuit = next.pursuit.filter((item) => item !== one);
+          rules().shedAttached(next, one);
           next.enc.discard.push(one.code);
           rules().log(next, '추격 영역의 「' + cardOf(one.code).name + '」을(를) 조우 버린 더미로 버렸어요.');
         }
       }),
+    pursuitMove: (data) => {
+      const index = Number(data.id);
+      openMove({ from: 'pursuit', index, code: table().pursuit[index].code });
+    },
     enemyMoveAny: () => {
       const enemy = focusEnemy(table());
       openMove({ from: 'enemy', uid: enemy.uid, code: enemy.code });

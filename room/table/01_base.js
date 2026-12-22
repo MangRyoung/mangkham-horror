@@ -344,6 +344,7 @@ MKH.table = (function () {
       return;
     }
     rules().settleBoard(after);
+    rules().clingBack(after);
     const line = made || quietLine(before, after);
     rules().enemiesEntered(before, after);
     rules().dropLoose(after);

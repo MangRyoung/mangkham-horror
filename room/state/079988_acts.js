@@ -132,7 +132,7 @@
     const far = distancesFrom(table, spotsOfSeats(table));
     const away = (one) => far.get(one.at) || 0;
     const enemy = foes.reduce((best, one) => (away(one) > away(best) ? one : best));
-    enemy.attached = (enemy.attached || []).concat({ code: taken.code, owner: '' });
+    enemy.attached = (enemy.attached || []).concat(Object.assign({ code: taken.code, owner: '' }, takeAsideTokens(table, taken.code)));
     log(table, '「' + nameOf(taken.code) + '」을(를) 「' + nameOf(enemy.code) + '」에 붙였어요.');
   }
 

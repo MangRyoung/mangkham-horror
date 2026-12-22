@@ -4221,6 +4221,12 @@ MKH.auto = (function () {
       () => ({}),
       ['고른 장소에 단서 1(인쇄된 값을 넘지 않게)', '모든 장소 공개된 승점 없는: 그 장소 단서 하나 값까지'],
     ],
+    [
+      /^적에 어디서든 붙이기 (\S+)$/,
+      'attachAnywhere',
+      (found) => ({ codes: found[1].split('|') }),
+      ['판 밖(추격 영역 · 아직 안 나옴)에 있어도 그 적에 붙이기', '적에 어디서든 붙이기 02141'],
+    ],
   );
   /* ── 조각 01_effects_world_zsign.js — 고대 표식 효과와 조사자 능력의 남은 일(실행 room/state 079999_zsign) ── */
   /* 12-22 10:50 망령 「차례대로 전부」: 고대 표식을 뽑아도 수치만 붙던 조사자들(짐 컬버 · 리타 영 · 아미나 지단 · 사일러스 마쉬 …). */
@@ -5141,8 +5147,13 @@ MKH.auto = (function () {
       /^붙은 적: (.+)$/,
       'hostRule',
       (found) => ({ rules: found[1].split(', ') }),
-      ['적에 붙은 동안(공격 안 함 · 이동 안 함 · 라운드 끝 피해 1 · 쓰러지면 자원 · 떠나면 따로 둠)', '붙은 적: 공격 안 함, 떠나면 따로 둠'],
+      [
+        '적에 붙은 동안(공격 안 함 · 이동 안 함 · 라운드 끝 피해 1 · 쓰러지면 자원 · 떠나면 따로 둠 · 안 떨어짐)',
+        '붙은 적: 공격 안 함, 떠나면 따로 둠',
+      ],
     ],
+    /* 12-22 22:18 망령 「공포의 추격자는 쓰러지면 추격 영역으로」. */
+    [/^떠나면 추격 영역으로$/, 'leavePursuit', () => ({}), ['적이 판을 떠나면 버린 더미 대신 추격 영역(공허)으로', '떠나면 추격 영역으로']],
     /* 12-22 10:50 스며 나오는 악몽: 쓰러지면 밑의 뒷면 카드는 버리는 대신 게임에서 뺀다. */
     [/^떠나면 밑 카드 빼기$/, 'purgeUnder', () => ({}), ['적이 판을 떠나면 밑의 뒷면 카드를 게임에서 빼기', '떠나면 밑 카드 빼기']],
     /* 12-22 망령 「남긴것 자동화 해」: 버린 더미에서만 내는 카드(불경한 우상 · 급조 방패 · 한 줄기 희망)는 버린 더미 창에 「여기서 내기」, 쓰러지면 덱에 섞이는 자산. */
@@ -6440,6 +6451,7 @@ MKH.auto = (function () {
     'assistIcons',
     'hostRule',
     'purgeUnder',
+    'leavePursuit',
     'whileCommitted',
     'sealedFirst',
     'eventsToBottom',
@@ -6585,6 +6597,7 @@ MKH.auto = (function () {
     insteadDefeat: '쓰러지는 대신',
     insteadAdvance: '파멸로 넘어가는 대신',
     purgeUnder: '떠나면 밑 카드 빼기',
+    leavePursuit: '떠나면 추격 영역으로',
     insteadDoom: '파멸이 놓이는 대신',
     foeClueDoom: '적 위 단서는 파멸로',
     swarmCount: '무리 수 셈',
@@ -7302,6 +7315,11 @@ MKH.auto = (function () {
   /* 「떠나면 밑 카드 빼기」 줄이 있나. */
   function purgesUnder(code) {
     return effects('cards', code, 'purgeUnder').length > 0;
+  }
+
+  /* 「떠나면 추격 영역으로」 줄이 있나(공포의 추격자 — 카드 글의 「공허」). */
+  function leavesToPursuit(code) {
+    return effects('cards', code, 'leavePursuit').length > 0;
   }
 
   function hostRules(code) {
@@ -8144,6 +8162,7 @@ MKH.auto = (function () {
     flipOnDefeat,
     noDamage,
     hostRules,
+    leavesToPursuit,
     purgesUnder,
     eventsToBottom,
     discardPlay,

@@ -385,6 +385,7 @@
       .toLowerCase();
     const entries = ENC_FIND_FROM[from]
       .flatMap((pile) => current.enc[pile].map((code, index) => ({ pile, index, code })))
+      .concat(rules().voidEntries(current))
       .filter((entry) => encFindFits(entry, find, word));
     return from === 'discard'
       ? entries.reverse()

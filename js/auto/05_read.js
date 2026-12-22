@@ -120,6 +120,11 @@
     return effects('cards', code, 'purgeUnder').length > 0;
   }
 
+  /* 「떠나면 추격 영역으로」 줄이 있나(공포의 추격자 — 카드 글의 「공허」). */
+  function leavesToPursuit(code) {
+    return effects('cards', code, 'leavePursuit').length > 0;
+  }
+
   function hostRules(code) {
     return effects('cards', code, 'hostRule').flatMap((line) => line.rules);
   }
@@ -960,6 +965,7 @@
     flipOnDefeat,
     noDamage,
     hostRules,
+    leavesToPursuit,
     purgesUnder,
     eventsToBottom,
     discardPlay,

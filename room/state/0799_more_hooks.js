@@ -1194,6 +1194,7 @@
     table.enemies = table.enemies.filter((item) => item !== enemy);
     table.pursuit = (table.pursuit || []).concat([Object.assign({}, enemy, { at: '', engaged: '', exhausted: false })]);
     table.pursuitOn = true;
+    clingBack(table);
     moveLog(table, '「' + nameOf(enemy.code) + '」을(를) 추격 영역으로 옮겼어요.', enemy.code);
     return true;
   }

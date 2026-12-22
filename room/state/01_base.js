@@ -365,6 +365,10 @@ MKH.tablestate = (function () {
   function throwFoes(table, enemies) {
     enemies.forEach((enemy) => {
       freeSeals(table, enemy);
+      if (goesToPursuit(enemy.code)) {
+        foeToVoid(table, enemy);
+        return;
+      }
       (ownerOf(table, enemy) || table.enc).discard.push(enemy.code);
     });
   }

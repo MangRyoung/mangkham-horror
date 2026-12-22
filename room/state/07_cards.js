@@ -205,6 +205,13 @@
       table.hollows = (table.hollows || []).filter((entry) => entry !== one);
       return one ? one.code : '';
     },
+    /* 12-22 추격 영역의 적도 어디로든. */
+    pursuit: (table, src) => {
+      const enemy = (table.pursuit || [])[src.index];
+      table.pursuit = (table.pursuit || []).filter((one) => one !== enemy);
+      shedAttached(table, enemy);
+      return enemy ? enemy.code : '';
+    },
     enemy: (table, src) => {
       const enemy = table.enemies.find((item) => item.uid === src.uid);
       if (!enemy) {

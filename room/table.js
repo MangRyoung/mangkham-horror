@@ -345,6 +345,7 @@ MKH.table = (function () {
       return;
     }
     rules().settleBoard(after);
+    rules().clingBack(after);
     const line = made || quietLine(before, after);
     rules().enemiesEntered(before, after);
     rules().dropLoose(after);
@@ -1797,6 +1798,11 @@ MKH.table = (function () {
 
   /* 공허 창: 주인 이름은 알림 줄에, 카드마다 주인 손 · 주인 덱에 섞기 · 게임에서 빼기 · 옮기기. */
   /* 12-20 16:24 추격 영역(판 밖의 적 — 잊힌 시대 요스의 심연 · 헴록 베일 뒤틀린 숲). 수치는 적 카드 그대로, 같으면 사람이 고른다. */
+  function attachedWords(enemy) {
+    const cards = enemy.attached || [];
+    return cards.length ? ' · 붙음 ' + cards.map((card) => cardOf(card.code).name + (card.res ? '(자원 ' + card.res + ')' : '')).join(', ') : '';
+  }
+
   function openPursuit() {
     const list = table().pursuit || [];
     const shown = (enemy, stat, printed) => (printed == null ? '—' : rules().foePrinted(table(), enemy, stat));
@@ -1811,7 +1817,8 @@ MKH.table = (function () {
         shown(enemy, 'evade', card.enemy_evade) +
         ' · 체력 ' +
         shown(enemy, 'health', card.health) +
-        hurt
+        hurt +
+        attachedWords(enemy)
       );
     };
     openPile(
@@ -1821,6 +1828,7 @@ MKH.table = (function () {
         ['pursuitHere', '내 장소에 출현 (나와 교전)'],
         ['pursuitPlace', '장소 골라 출현'],
         ['pursuitDiscard', '조우 버린 더미로'],
+        ['pursuitMove', '옮기기…'],
       ],
       list.length ? list.map(stat).join(' · ') : '추격 영역에 적이 없어요. 적 창의 「추격 영역으로」나 옮기기 → 「추격 영역」으로 놓아요.',
     );
@@ -2477,6 +2485,7 @@ MKH.table = (function () {
       .toLowerCase();
     const entries = ENC_FIND_FROM[from]
       .flatMap((pile) => current.enc[pile].map((code, index) => ({ pile, index, code })))
+      .concat(rules().voidEntries(current))
       .filter((entry) => encFindFits(entry, find, word));
     return from === 'discard'
       ? entries.reverse()
@@ -4388,10 +4397,15 @@ MKH.table = (function () {
         const one = (next.pursuit || [])[Number(data.id)];
         if (one) {
           next.pursuit = next.pursuit.filter((item) => item !== one);
+          rules().shedAttached(next, one);
           next.enc.discard.push(one.code);
           rules().log(next, '추격 영역의 「' + cardOf(one.code).name + '」을(를) 조우 버린 더미로 버렸어요.');
         }
       }),
+    pursuitMove: (data) => {
+      const index = Number(data.id);
+      openMove({ from: 'pursuit', index, code: table().pursuit[index].code });
+    },
     enemyMoveAny: () => {
       const enemy = focusEnemy(table());
       openMove({ from: 'enemy', uid: enemy.uid, code: enemy.code });

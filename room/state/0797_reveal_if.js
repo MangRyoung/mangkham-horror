@@ -184,6 +184,11 @@
   function effectNamedSpawn(table, seat, item, effect) {
     const source = NAMED_SOURCES.find(([, pile]) => pile(table).some((code) => effect.codes.includes(code)));
     const at = effect.atSelf ? (table.places.find((place) => place.code === item.code) || {}).uid || '' : seat.at;
+    const held = voidFoe(table, (code) => effect.codes.includes(code));
+    if (held && at) {
+      fromPursuit(table, held.uid, at, effect.engage ? seat.id : '');
+      return;
+    }
     if (!source || !at) {
       log(table, '알림 — 「' + nameOf(effect.codes[0]) + '」을(를) 조우 덱 · 버린 더미 · 따로 둔 곳에서 못 찾았어요. 카드 글대로 해 주세요.');
       return;

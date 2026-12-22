@@ -271,6 +271,12 @@
       step.victory ? [table.victory] : [],
     );
     const zone = zones.find((cards) => cards.some(fits));
+    const held = voidFoe(table, fits);
+    if (held && place) {
+      fromPursuit(table, held.uid, place.uid);
+      shuffle(table.enc.deck);
+      return;
+    }
     if (!place || !zone) {
       log(table, '알림 — ' + (place ? '찾는 적(' + step.find + ')이 없어요.' : '적이 나올 장소가 판에 없어요.') + ' 손으로 해 주세요.');
       return;
