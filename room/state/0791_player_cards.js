@@ -404,7 +404,7 @@
   }
 
   function effectMoveTo(table, seat, item, effect) {
-    moveSeat(table, seat, effect.uid, false);
+    walkSeat(table, seat, effect.uid);
   }
 
   /* 다이너마이트 폭발: 고른 장소의 적과 조사자 모두에게 피해. */

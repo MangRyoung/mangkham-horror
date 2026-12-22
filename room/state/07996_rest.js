@@ -1360,7 +1360,7 @@
     toAttacker: (table, seat, item) => {
       const enemy = lastAttacker(table, item);
       if (enemy && enemy.at !== seat.at) {
-        moveSeat(table, seat, enemy.at, false);
+        walkSeat(table, seat, enemy.at);
       }
     },
     selfEngage: effectSelfEngage,

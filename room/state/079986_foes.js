@@ -120,8 +120,9 @@
   function effectPlaceCluesBy(table, seat, item, effect) {
     const place = hereOf(table, item) || (seat && placeOf(table, seat.at));
     if (place) {
-      place.clues = Math.max(0, (place.clues || 0) + effect.by);
-      autoLog(table, '「' + nameOf(place.code) + '」 단서 ' + effect.by + ' (지금 ' + place.clues + ').');
+      const by = effect.by * (effect.per ? Math.max(1, table.order.length) : 1);
+      place.clues = Math.max(0, (place.clues || 0) + by);
+      autoLog(table, '「' + nameOf(place.code) + '」 단서 ' + (by > 0 ? '+' : '') + by + ' (지금 ' + place.clues + ').');
     }
   }
 

@@ -759,6 +759,7 @@
     }
     const name = nameOf(place.code);
     civLose(table, place, CIV_SAVED);
+    happen('민간인 구함', { seat: seat.id, place: place.uid });
     autoLog(table, seat.name + ': 「' + name + '」의 민간인 1명을 구했어요(구함 ' + civCounter(table, CIV_SAVED).value + ').');
   }
 

@@ -1305,7 +1305,7 @@
     const here = placeOf(table, seat.at);
     const near = here ? neighbors(table, here) : [];
     if (near.length === 1) {
-      moveSeat(table, seat, near[0].uid, false);
+      walkSeat(table, seat, near[0].uid);
       return;
     }
     if (!near.length) {
@@ -1324,7 +1324,7 @@
       delete table.moveAsk;
     }
     if (table.seats[seatId] && placeUid) {
-      moveSeat(table, table.seats[seatId], placeUid, false);
+      walkSeat(table, table.seats[seatId], placeUid);
     }
   }
 

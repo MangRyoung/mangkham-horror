@@ -111,7 +111,7 @@
   function effectTestPlaceAt(table, seat, item, effect) {
     if (table.test && table.test.kind === 'investigate') {
       if (effect.go && effect.place !== seat.at) {
-        moveSeat(table, seat, effect.place, false);
+        walkSeat(table, seat, effect.place);
       }
       table.test.target = effect.place;
       table.test.difficulty = testDifficulty(table, 'investigate', effect.place);

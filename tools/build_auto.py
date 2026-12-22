@@ -2425,8 +2425,20 @@ def parley_lines(card, text, made):
         manual_button = any(line.startswith('단추 ') for line in manual_card_lines(card['code']))
         if manual_button and (not tested or kind in ('act', 'agenda')):
             continue
-        out += parley_line(card, ability) if tested else action_line(card, ability)
+        lines = parley_line(card, ability) if tested else action_line(card, ability)
+        out += [line for line in lines if not hand_opens_test(card, line)]
     return out
+
+
+# 12-22 망령 「차례대로 전부」(장소 묶음): 손으로 적은 단추가 같은 판정(능력 · 난이도)을 이미 열면 글에서 만든 단추는 만들지 않는다(같은 능력이 두 벌로 떴다).
+TEST_STEP = re.compile(r'판정 (?:의지|지식|힘|민첩) \d+(?!\d)')
+
+
+def hand_opens_test(card, line):
+    found = TEST_STEP.search(line)
+    return bool(found) and any(
+        mine.startswith('단추 ') and re.search(re.escape(found.group()) + r'(?!\d)', mine) for mine in manual_card_lines(card['code'])
+    )
 
 
 # 12-20 망령 「어 뭐 해봐」(전용 단추가 없던 [행동] 조우 카드 529장): 교섭 · 판정이 아닌 [행동] 능력도 같은 틀의 단추 「단추 능력 — …」로.

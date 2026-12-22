@@ -919,7 +919,9 @@
     if (!here.length) {
       return;
     }
-    const mini = here[Math.floor(Math.random() * here.length)];
+    /* 미리 본 은폐 카드(079989 「은폐 보기」)가 있으면 본 적부터, 본 미끼는 맨 나중에. */
+    const pool = ['적', undefined, '미끼'].map((seen) => here.filter((one) => one.seen === seen)).find((group) => group.length);
+    const mini = pool[Math.floor(Math.random() * pool.length)];
     table.minis = table.minis.filter((item) => item !== mini);
     const enemy = mini.uid && table.enemies.find((item) => item.uid === mini.uid);
     const place = placeOf(table, placeUid);

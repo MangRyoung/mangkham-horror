@@ -394,7 +394,7 @@
 
   const effectChaseEnemy = picked((table, seat, enemy) => {
     if (enemy.at !== seat.at) {
-      moveSeat(table, seat, enemy.at, false);
+      walkSeat(table, seat, enemy.at);
     }
     if (seat.at === enemy.at) {
       engageNow(table, seat, enemy);
@@ -671,7 +671,7 @@
 
   function effectWalkTo(table, seat, item, effect) {
     const mine = new Set(table.enemies.filter((enemy) => enemy.engaged === seat.id).map((enemy) => enemy.uid));
-    moveSeat(table, seat, effect.uid, false);
+    walkSeat(table, seat, effect.uid);
     if (effect.quiet) {
       table.enemies.filter((enemy) => enemy.engaged === seat.id && !mine.has(enemy.uid)).forEach((enemy) => (enemy.engaged = ''));
     }
@@ -1146,7 +1146,16 @@
     if (effect.until !== '계속') {
       table.shroudBacks = (table.shroudBacks || []).concat({ uid: place.uid, by, until: effect.until });
     }
-    log(table, '「' + nameOf(place.code) + '」의 장막값 −' + by + (effect.until === '계속' ? '' : ' (' + effect.until + ' 끝까지)') + '.');
+    log(
+      table,
+      '「' +
+        nameOf(place.code) +
+        '」의 장막값 ' +
+        (by > 0 ? '−' : '+') +
+        Math.abs(by) +
+        (effect.until === '계속' ? '' : ' (' + effect.until + ' 끝까지)') +
+        '.',
+    );
   }
 
   function clearShrouds(table, until) {

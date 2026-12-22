@@ -10,6 +10,11 @@
   }
 
   /* 장소에 들어온 조사자에게 거는 일들(구문 「들어오면: …」). 없으면 빈 배열. */
+  /* 장소에 드나드는 문: [{ side('들어' | '나'), open, shut, text, effects }]. */
+  function gates(code) {
+    return effects('cards', code, 'gate');
+  }
+
   function onEnter(code) {
     return effects('cards', code, 'onEnter').flatMap((line) => line.effects);
   }
@@ -842,6 +847,7 @@
     sealsDrawn,
     sealUse,
     buttons,
+    gates,
     onEnter,
     onReveal,
     onFlip,

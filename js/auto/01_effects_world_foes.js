@@ -48,7 +48,12 @@
       (found) => ({ effects: parseLinked(found[1]) }),
       ['은폐 카드가 있는 장소의 조사자마다', '은폐 장소 조사자마다: 이 적의 공격'],
     ],
-    [/^이 장소 단서 ([+-]\d+)$/, 'placeCluesBy', (found) => ({ by: Number(found[1]) }), ['이 카드가 있는 장소의 단서', '이 장소 단서 -1']],
+    [
+      /^이 장소 단서 ([+-]\d+)(인원)?$/,
+      'placeCluesBy',
+      (found) => ({ by: Number(found[1]), per: Boolean(found[2]) }),
+      ['이 카드가 있는 장소의 단서', '이 장소 단서 -1'],
+    ],
     [
       /^여기 자산 모두 소진(?: 특성 (\S+))?$/,
       'assetsSpent',

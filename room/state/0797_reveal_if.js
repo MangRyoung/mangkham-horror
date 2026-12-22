@@ -276,7 +276,7 @@
   /* 범람을 올릴 수 있는 곳: 한도(「범람 최대 n」, 없으면 완전 범람)보다 낮은 장소. */
   function canFlood(place) {
     const cap = MKH.auto.floodCap(place.code);
-    return (place.flood || 0) < (cap === null ? FLOOD_MAX : cap);
+    return !place.noFlood && (place.flood || 0) < (cap === null ? FLOOD_MAX : cap);
   }
 
   /* 차오르는 물 · 물속의 무언가: 내 장소부터 가장 가까운, 범람을 올릴 수 있는 장소 — 같은 거리에 여럿이면 알림. */

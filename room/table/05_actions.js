@@ -495,6 +495,7 @@
     },
     tableCounterName: (data) =>
       change((next) => next.counters[Number(data.id)] && (next.counters[Number(data.id)].name = data.text.trim() || '수치')),
+    memoDrop: (data) => change((next) => rules().dropMemo(next, data.id)),
     tableCounterDrop: (data) => change((next) => (next.counters = next.counters.filter((item, index) => index !== Number(data.id)))),
     pileMenu: (data) => openPileMenu(data.id),
     pileDo: (data) => PILE_DOES[data.id](ui.focus.pile),

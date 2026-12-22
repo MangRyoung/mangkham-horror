@@ -705,7 +705,8 @@
   }
 
   function effectMillWeak(table, seat, item, effect) {
-    const codes = seat.deck.splice(0, numberOf(table, seat, item, effect.count));
+    const count = effect.count === '약점까지' ? seat.deck.findIndex(isWeakness) + 1 : numberOf(table, seat, item, effect.count);
+    const codes = seat.deck.splice(0, count);
     codes.forEach((code) => {
       if (isWeakness(code)) {
         seat.hand.push(code);
@@ -835,7 +836,27 @@
     /* 커튼콜 「공포가 있는 장소와 이어진」. */
     '표시 이어진': (table, place) => neighbors(table, place).some((other) => (other.marks || 0) > 0),
     '여기 빼고': (table, place, seat, item) => place !== hereOf(table, item),
+    '은폐 있는': (table, place) => minisAt(table, place.uid).length > 0,
+    '이어진 곳까지': (table, place, seat, item) => place === baseOf(table, seat, item) || PLACE_TESTS['이어진'](table, place, seat, item),
+    '바로 아래': (table, place, seat, item) => gridStep(table, place, seat, item, 1, 0),
+    '바로 위': (table, place, seat, item) => gridStep(table, place, seat, item, -1, 0),
+    '옆 칸': (table, place, seat, item) => {
+      const here = baseOf(table, seat, item);
+      return Boolean(here) && Math.abs(place.row - here.row) + Math.abs(place.col - here.col) === 1;
+    },
+    '같은 열': (table, place, seat, item) => (baseOf(table, seat, item) || {}).col === place.col,
+    '같은 줄': (table, place, seat, item) => (baseOf(table, seat, item) || {}).row === place.row,
   });
+
+  /* 고르는 기준이 되는 장소: 이 카드의 장소, 없으면 내 장소. */
+  function baseOf(table, seat, item) {
+    return hereOf(table, item) || (seat && placeOf(table, seat.at));
+  }
+
+  function gridStep(table, place, seat, item, down, right) {
+    const here = baseOf(table, seat, item);
+    return Boolean(here) && place.row === here.row + down && place.col === here.col + right;
+  }
 
   function sameRow(table, place, seat) {
     const here = seat && placeOf(table, seat.at);
@@ -945,7 +966,7 @@
       place.attach = (place.attach || []).concat(Object.assign({ code: item.code }, kept));
       moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + nameOf(place.code) + '」에 붙였어요.', item.code, { place });
     }),
-    goPlace: thatPlace((table, seat, place) => moveSeat(table, seat, place.uid, false)),
+    goPlace: thatPlace((table, seat, place) => walkSeat(table, seat, place.uid)),
     thatPlace: thatPlace((table, seat, place, effect) => {
       if (THAT_PLACE[effect.how]) {
         THAT_PLACE[effect.how](table, place);
@@ -1331,15 +1352,16 @@
       const here = placeOf(table, seat.at);
       const next = here && table.places.find((place) => place.col === here.col && place.row === here.row + effect.by);
       if (next) {
-        moveSeat(table, seat, next.uid, false);
+        walkSeat(table, seat, next.uid);
       } else {
         log(table, '알림 — 「' + nameOf(item.code) + '」: 바로 ' + (effect.by > 0 ? '아래' : '위') + ' 칸에 장소가 없어요.');
       }
     },
     sumTest: (table, seat, item, effect) => {
       runEffects(table, seat, item, MKH.auto.parseEffects('판정 ' + effect.skill + ' ' + effect.difficulty));
-      table.test.mod += seatStat(seat, effect.other);
-      log(table, seat.name + ': 두 능력을 더해 판정해요(보정 +' + seatStat(seat, effect.other) + ').');
+      const more = effect.others.reduce((sum, skill) => sum + seatStat(seat, skill), 0);
+      table.test.mod += more;
+      log(table, seat.name + ': 여러 능력을 더해 판정해요(보정 +' + more + ').');
     },
     hauntThat: (table, seat, item) => hauntsAt(table, seat, hereOf(table, item) || placeOf(table, seat.at)),
     decideTimes: (table, seat, item, effect) => {
@@ -1394,8 +1416,19 @@
     차례: (table) => 'r' + table.round + 't' + (table.active || ''),
   };
 
+  function onceInTest(test, key) {
+    if (!test || (test.once || []).includes(key)) {
+      return false;
+    }
+    test.once = (test.once || []).concat(key);
+    return true;
+  }
+
   function onceIn(table, seat, cond, item) {
     const key = item.code + '/' + (item.uid || item.place || item.host || '');
+    if (cond.span === '판정') {
+      return onceInTest(table.test, key);
+    }
     const stamp = ONCE_STAMPS[cond.span](table);
     const used = table.onceUsed || {};
     if (used[key] === stamp) {
@@ -1437,6 +1470,18 @@
     return { 범람됨: flood > 0, '일부 범람': flood === 1, '완전 범람': flood >= 2 }[level];
   }
 
+  /* 판정이 얼마나 갈렸나(이겼으면 넘긴 수, 졌으면 모자란 수): 일어난 일에 적힌 것 → 지금 닫는 판정 → 뒤의 일에 적어 둔 것 → 강제 동안 적어 둔 것. */
+  function gapNow(table, item) {
+    const told = eventOf(table).margin;
+    if (told !== undefined) {
+      return Math.abs(told);
+    }
+    if (table.test && testResult(table)) {
+      return testResult(table).success ? testMargin(table, testResult(table)) : shortfall(table);
+    }
+    return Math.abs((item || {}).margin !== undefined ? item.margin : table.lastMargin || 0);
+  }
+
   Object.assign(IF_CHECKS, {
     onceIn,
     parleyTest: (table) => Boolean(nowTest(table).parley),
@@ -1476,8 +1521,8 @@
       return Boolean(uid) && nowTest(table).target === uid;
     },
     testCardTrait: (table, seat, cond) => Boolean(nowTest(table).source) && traitsFit(nowTest(table).source, cond.traits),
-    marginAt: (table, seat, cond) => {
-      const margin = Math.abs(eventOf(table).margin !== undefined ? eventOf(table).margin : table.lastMargin || 0);
+    marginAt: (table, seat, cond, item) => {
+      const margin = gapNow(table, item);
       return cond.below ? margin <= cond.count : margin >= cond.count;
     },
     testTokens: (table, seat, cond) =>
@@ -1619,6 +1664,7 @@
     '내 장소 파멸': (table, seat) => (placeOf(table, seat.at) || {}).doom || 0,
     '이 장소 단서': (table, seat, item) => (hereOf(table, item) || {}).clues || 0,
     '이 장소 표시': (table, seat, item) => (hereOf(table, item) || {}).marks || 0,
+    '내 장소 표시': (table, seat) => (placeOf(table, seat.at) || {}).marks || 0,
     '모자란 만큼': (table) => (eventOf(table).test ? eventOf(table).count : (table.lastTest || {}).short || 0),
     '남은 행동': (table, seat) => seat.actions || 0,
     '내 열쇠': (table, seat) => (seat.keys || []).length,

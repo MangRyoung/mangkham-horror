@@ -1358,6 +1358,17 @@ img.gi {
   height: 22px;
   opacity: 0.7;
 }
+/* 12-22 카드가 「기억하세요」 한 것. */
+.ctr.memo {
+  padding: 0 2px 0 8px;
+  border-style: dashed;
+  font-size: 12px;
+  gap: 2px;
+}
+.memos {
+  flex-wrap: wrap;
+  gap: 4px;
+}
 .ctradd {
   height: 30px;
   border-style: dashed;

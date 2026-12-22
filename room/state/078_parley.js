@@ -170,7 +170,8 @@
       return;
     }
     const before = spot.card[effect.kind] || 0;
-    const by = effect.by === 'margin' ? item.margin || 0 : effect.by;
+    const each = effect.per ? Math.max(1, table.order.length) : 1;
+    const by = effect.by === 'margin' ? item.margin || 0 : effect.by === null ? null : effect.by * each;
     spot.card[effect.kind] = by === null ? 0 : Math.max(0, before + by);
     log(
       table,

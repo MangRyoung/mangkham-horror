@@ -54,6 +54,20 @@
     forcedCommits(table, seat);
     starCommit(table, seat);
     struckForced(table, seat, kind, targetUid);
+    testHereForced(table, seat, kind, targetUid);
+  }
+
+  /* 12-22 「차례대로 전부」(장소 묶음 — 「이 장소를 조사하려 할 때」 · 「이 장소에서 공격할 때」): 판정하는 조사자가 선 장소의 줄. 난이도를 다시 본다. */
+  const TEST_HERE = { investigate: '조사할 때', fight: '전투할 때', evade: '회피할 때' };
+
+  function testHereForced(table, seat, kind, targetUid) {
+    const place = autoOn(table) && placeOf(table, seat.at);
+    if (place && TEST_HERE[kind] && MKH.auto.forced(place.code, TEST_HERE[kind]).length) {
+      runForced(table, seat, placeItem(place), TEST_HERE[kind]);
+      if (table.test) {
+        table.test.difficulty = testDifficulty(table, kind, targetUid, seat);
+      }
+    }
   }
 
   /* 12-22 「차례대로 전부」(결사단 추종자 「이 적을 공격하려 할 때 파멸 1」): 공격을 시작하자마자 하고 난이도를 다시 본다. */
@@ -1195,6 +1209,7 @@
       return;
     }
     seat.did = [];
+    delete seat.turnClues;
     seatList(table).forEach((one) => dropBans(one, '차례'));
     portalOut(table, seat);
     turnForced(table, seat, '차례 시작');
@@ -1587,6 +1602,7 @@
     flipFaceOf,
     flipEnemy,
     flipPlace,
+    dropMemo,
     runForced,
     flipZoneItem,
     flipPlaceAttached,

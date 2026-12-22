@@ -114,10 +114,66 @@
     if (place.revealed && !was.revealed) {
       made.push(Object.assign({ what: '장소 공개' }, base));
     }
-    if ((place.flood || 0) > (was.flood || 0)) {
-      made.push(Object.assign({ what: '범람' }, base));
+    if ((place.flood || 0) !== (was.flood || 0)) {
+      made.push(Object.assign({ what: (place.flood || 0) > (was.flood || 0) ? '범람' : '범람 빠짐' }, base));
+    }
+    if (place.infested && !was.infested) {
+      made.push(Object.assign({ what: '장소 감염' }, base));
+    }
+    const newly = (place.attach || []).map((one) => one.code || one).slice((was.attach || []).length);
+    if (newly.length) {
+      made.push(Object.assign({ what: '장소 붙음', codes: newly }, base));
     }
     return made;
+  }
+
+  /* 판에서 사라진 적 · 장소. 장소는 거기 있던 조사자 id · 적 uid 를 who 에 — 「자리 잃은 모두 여기로」. */
+  function goneEvents(before, after, doer) {
+    const foes = before.enemies
+      .filter((enemy) => !after.enemies.some((one) => one.uid === enemy.uid))
+      .map((enemy) => ({ what: '적 사라짐', seat: enemy.engaged || doer, place: enemy.at, foe: enemy.code }));
+    const places = before.places
+      .filter((place) => !after.places.some((one) => one.uid === place.uid))
+      .map((place) => ({
+        what: '장소 사라짐',
+        seat: doer,
+        place: place.uid,
+        codes: [place.code],
+        who: seatList(before)
+          .filter((seat) => seat.at === place.uid)
+          .map((seat) => seat.id)
+          .concat(before.enemies.filter((enemy) => enemy.at === place.uid).map((enemy) => enemy.uid)),
+      }));
+    return foes.concat(places);
+  }
+
+  /* 장소의 단서가 줄고 조사자의 단서가 는 만큼 = 발견. 그 차례의 장소별 합은 seat.turnClues(조건 「이번 차례 여기 단서 n 이상」). */
+  function clueEvents(before, after) {
+    const drops = after.places
+      .map((place) => ({ place: place.uid, count: ((before.places.find((one) => one.uid === place.uid) || {}).clues || 0) - (place.clues || 0) }))
+      .filter((drop) => drop.count > 0);
+    return seatList(after).flatMap((seat) => {
+      let gain = seat.clues - (before.seats[seat.id] || seat).clues;
+      return drops.flatMap((drop) => {
+        const count = Math.min(gain, drop.count);
+        gain -= Math.max(0, count);
+        return count > 0 ? [{ what: '단서 발견', seat: seat.id, place: drop.place, count }] : [];
+      });
+    });
+  }
+
+  function vehicleEvents(before, after, doer) {
+    return (after.vehicles || [])
+      .filter((vehicle) => {
+        const was = (before.vehicles || []).find((one) => one.uid === vehicle.uid);
+        return was && was.at !== vehicle.at;
+      })
+      .map((vehicle) => ({
+        what: '탑승물 들어옴',
+        seat: vehicle.driver || (vehicle.riders || [])[0] || doer,
+        place: vehicle.at,
+        codes: [vehicle.code],
+      }));
   }
 
   function threadEvents(before, after, doer) {
@@ -138,6 +194,9 @@
         after.enemies.flatMap((enemy) => enemyEvents(before, enemy, doer)),
         after.places.flatMap((place) => placeEvents(before, place, doer)),
         threadEvents(before, after, doer),
+        goneEvents(before, after, doer),
+        clueEvents(before, after),
+        vehicleEvents(before, after, doer),
       );
   }
 
@@ -229,6 +288,9 @@
       const seat = table.seats[event.seat];
       if (seat && table.active === seat.id && !(seat.did || []).includes(event.what)) {
         seat.did = (seat.did || []).concat(event.what);
+      }
+      if (seat && table.active === seat.id && event.what === '단서 발견') {
+        seat.turnClues = Object.assign({}, seat.turnClues, { [event.place]: ((seat.turnClues || {})[event.place] || 0) + event.count });
       }
     });
   }

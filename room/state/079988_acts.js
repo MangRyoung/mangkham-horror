@@ -101,8 +101,8 @@
       return;
     }
     const spot = step.place ? boardPlaceOf(table, step.place) : placeOf(table, taken.at);
-    const far = spot ? distancesFrom(table, [spot.uid]) : {};
-    const away = (seat) => (spot && far[seat.at] !== undefined ? far[seat.at] : 99);
+    const far = spot ? distancesFrom(table, [spot]) : new Map();
+    const away = (seat) => (far.has(seat.at) ? far.get(seat.at) : 99);
     const pool = standingSeats(table);
     const best = Math.min(...pool.map(away));
     const near = pool.filter((seat) => away(seat) === best);
@@ -128,13 +128,9 @@
     if (!taken) {
       return;
     }
-    const far = distancesFrom(
-      table,
-      standingSeats(table)
-        .map((seat) => seat.at)
-        .filter(Boolean),
-    );
-    const enemy = foes.reduce((best, one) => ((far[one.at] || 0) > (far[best.at] || 0) ? one : best));
+    const far = distancesFrom(table, spotsOfSeats(table));
+    const away = (one) => far.get(one.at) || 0;
+    const enemy = foes.reduce((best, one) => (away(one) > away(best) ? one : best));
     enemy.attached = (enemy.attached || []).concat({ code: taken.code, owner: '' });
     log(table, '「' + nameOf(taken.code) + '」을(를) 「' + nameOf(enemy.code) + '」에 붙였어요.');
   }
@@ -144,7 +140,7 @@
     const goal = boardPlaceOf(table, step.places);
     const from = placesWith(table, step.from).map((place) => place.uid);
     const moved = goal ? standingSeats(table).filter((seat) => from.includes(seat.at)) : [];
-    moved.forEach((seat) => moveSeat(table, seat.id, goal.uid));
+    moved.forEach((seat) => moveSeat(table, seat, goal.uid, false));
     if (!goal) {
       log(table, '알림 — 조사자를 옮길 장소가 판에 없어요. 손으로 옮겨 주세요.');
     }

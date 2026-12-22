@@ -313,7 +313,18 @@ MKH.tableview = (function () {
     const rows = (table.counters || []).map((item, index) =>
       item.manual ? manualCounter(item, index) : counter('tableCounter', item.value, item.name.replace(/_/g, ' '), 0, String(index)),
     );
-    return rows.length ? `<div class="bpanel"><div class="bhead"><b>수치</b></div><div class="bar">${rows.join('')}</div></div>` : '';
+    const memos = (table.memos || []).map(memoHtml);
+    const bar = rows.length ? `<div class="bar">${rows.join('')}</div>` : '';
+    const kept = memos.length ? `<div class="bar memos">${memos.join('')}</div>` : '';
+    return bar || kept ? `<div class="bpanel"><div class="bhead"><b>${bar ? '수치' : '기억해 둔 것'}</b></div>${bar}${kept}</div>` : '';
+  }
+
+  /* 12-22 10:50 망령 「차례대로 전부」(장소 묶음): 카드가 「기억하세요」 한 것. ✕ 로 지운다 — 조건 「기억함 …」이 이 글을 읽는다. */
+  function memoHtml(text) {
+    return (
+      `<span class="ctr memo" title="카드가 기억하라고 한 것">${escape(text)}` +
+      `<button class="ctl ctrx" data-do="memoDrop" data-id="${escape(text)}" aria-label="기억 지우기">✕</button></span>`
+    );
   }
 
   /* 12-20 손으로 더한 수치(탁자 메뉴 「시나리오 수치 더하기」): 이름 칸 · − + · ✕. 시나리오가 둔 수치는 구문이 이름으로 찾으니 이름을 고치지 않는다. */
@@ -585,9 +596,10 @@ MKH.tableview = (function () {
 
   /* 12-17 01:35 은폐: 그 장소의 은폐 카드 수(뒷면이라 적인지 미끼인지는 안 보인다). 누르면 장소 창 — 「은폐 카드 드러내기」. */
   function minisHtml(table, place) {
-    const count = rules().minisAt(table, place.uid).length;
-    return count
-      ? `<span class="tok mini" title="은폐 카드 — 장막값으로 전투 · 회피하거나 조사에 성공하면 드러내요(장소 창)">은폐 ${count}</span>`
+    const minis = rules().minisAt(table, place.uid);
+    const seen = ['적', '미끼'].filter((kind) => minis.some((mini) => mini.seen === kind)).map((kind) => `${kind} ${minis.filter((mini) => mini.seen === kind).length}`);
+    return minis.length
+      ? `<span class="tok mini" title="은폐 카드 — 장막값으로 전투 · 회피하거나 조사에 성공하면 드러내요(장소 창)">은폐 ${minis.length}${seen.length ? ` (본 것 ${seen.join(' · ')})` : ''}</span>`
       : '';
   }
 

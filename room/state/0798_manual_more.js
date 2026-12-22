@@ -829,7 +829,7 @@
       log(table, '알림 — ' + seat.name + ': 「' + nameOf(item.code) + '」 — 옮겨 갈 「' + nameOf(effect.codes[0]) + '」이(가) 판에 없어요.');
       return;
     }
-    moveSeat(table, seat, place.uid, false);
+    walkSeat(table, seat, place.uid);
   }
 
   /* 운명의 언덕 「남은 행동마다 공포 1」. */

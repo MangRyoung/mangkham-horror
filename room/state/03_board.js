@@ -7,7 +7,7 @@
   /* 12-17 08:54: 「범람 최대 n」 장소(완전 범람하지 않는 곳 9 · 범람하지 않는 곳 6)는 그 위로 올리지 않는다. */
   function setFlood(place, level) {
     const cap = MKH.auto.floodCap(place.code);
-    place.flood = Math.max(0, Math.min(cap === null ? FLOOD_MAX : cap, level));
+    place.flood = place.noFlood ? 0 : Math.max(0, Math.min(cap === null ? FLOOD_MAX : cap, level));
   }
 
   /* 장소 범람 · 칸 범람: 적힌 장소(「모두」면 판 전체) 또는 적힌 칸의 장소를 그 단계로(「올리기」면 한 단계 위로). */

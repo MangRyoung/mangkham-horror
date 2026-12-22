@@ -305,8 +305,8 @@
   /* 덱 위 n장을 게임에서 빼고, 그 가운데 약점은 덱에 섞는다(피할 수 없는 종말). */
   function effectDeckPurge(table, seat, item, effect) {
     const top = seat.deck.splice(0, effect.count);
-    const weak = top.filter(isWeakness);
-    seat.deck = shuffle(seat.deck.concat(weak));
+    const weak = effect.all ? [] : top.filter(isWeakness);
+    seat.deck = weak.length || !effect.all ? shuffle(seat.deck.concat(weak)) : seat.deck;
     log(
       table,
       seat.name +

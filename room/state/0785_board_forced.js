@@ -47,6 +47,7 @@
   function effectEncounterTopDiscard(table, seat, item, effect) {
     discardEncounterTop(table, effect.count);
     autoLog(table, '「' + nameOf(item.code) + '」 — 조우 덱 맨 위 ' + effect.count + '장을 버렸어요.');
+    happen('조우 덱 버림', { seat: seat && seat.id, place: seat && seat.at });
   }
 
   /* 「여기 조사자마다( 이어진 곳까지): …」: 이 카드가 있는 장소(와 이어진 장소)의 조사자마다 뒤의 일을 한다. */
@@ -119,7 +120,8 @@
   function effectPlaceDoomAt(table, seat, item, effect) {
     const place = hereOf(table, item);
     if (place) {
-      place.doom = (place.doom || 0) + effect.by;
-      autoLog(table, '「' + nameOf(place.code) + '」에 파멸 +' + effect.by + ' (지금 ' + place.doom + ').');
+      const by = effect.by * (effect.per ? Math.max(1, table.order.length) : 1);
+      place.doom = (place.doom || 0) + by;
+      autoLog(table, '「' + nameOf(place.code) + '」에 파멸 +' + by + ' (지금 ' + place.doom + ').');
     }
   }

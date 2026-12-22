@@ -249,7 +249,7 @@
       log(table, '알림 — 「' + nameOf(item.code) + '」: 거점을 아직 고르지 않았어요.');
       return;
     }
-    moveSeat(table, seat, place.uid, false);
+    walkSeat(table, seat, place.uid);
   }
 
   /* 거점 밖에 있을 때 붙는 능력치(seatStat). */

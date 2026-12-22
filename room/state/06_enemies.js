@@ -31,6 +31,11 @@
       .some((one) => traits.includes(one.replace(/_/g, ' ')));
   }
 
+  function byMarks(table, pick) {
+    const best = pick(...table.places.map((place) => place.marks || 0));
+    return table.places.some((place) => place.marks) ? table.places.filter((place) => (place.marks || 0) === best) : [];
+  }
+
   const SPAWN_PICKS = {
     /* 12-17 02:38 망령 「'텅 빈 장소'의 의미를 잘 못 알고 있어요 — 조사자도 적도 없는 장소」: 빈 장소 = 선 조사자도, 판 위 적도 없는 곳. */
     '빈 장소': (table) => table.places.filter((place) => isEmptyPlace(table, place)),
@@ -51,6 +56,9 @@
       const most = Math.max(0, ...table.places.map((place) => place.clues || 0));
       return most ? table.places.filter((place) => (place.clues || 0) === most) : [];
     },
+    /* 균열처럼 장소에 쌓인 표시 토큰 — 하나도 없으면 후보가 없다(손으로). */
+    '표시 가장 많은 장소': (table) => byMarks(table, Math.max),
+    '표시 가장 적은 장소': (table) => byMarks(table, Math.min),
     /* 먹잇감 — 단서가 가장 많은 조사자(가면 쓴 사냥꾼)와 교전해 나온다. 후보는 그 조사자들이 선 장소. */
     '단서 가장 많은 조사자': (table) => {
       const uids = preyByClues(table).map((seat) => seat.at);
@@ -1022,7 +1030,11 @@
       );
       return;
     }
+    if (asAction && !throughGates(table, seat, placeUid, true)) {
+      return;
+    }
     const from = seat.at;
+    delete seat.pendingMove;
     spendAction(seat, asAction && Boolean(seat.at));
     seat.at = placeUid;
     if (seat.air && (place.flood || 0) < FLOOD_MAX) {

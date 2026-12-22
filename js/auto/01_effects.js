@@ -469,7 +469,7 @@ MKH.auto = (function () {
       ['손이 n장을 넘는 만큼 공포', '공포 손 5장 넘는 만큼'],
     ],
     [
-      /^토큰 공개해 (\S+) 이면: (.+)$/,
+      /^토큰 공개해 (?!.* \/ 아니면: )(\S+) 이면: (.+)$/,
       'tokenPeek',
       (found) => ({ tokens: found[1].split('|'), effects: parseLinked(found[2]) }),
       [
@@ -689,9 +689,9 @@ MKH.auto = (function () {
     [/^올린 카드 모두 공허로$/, 'committedToHollow', () => ({}), ['판정에 올린 약점 아닌 카드를 버리지 않고 공허로', '올린 카드 모두 공허로']],
     [/^손 모두 게임에서 빼기$/, 'handPurge', () => ({}), ['손의 카드를 모두 게임에서 빼기', '손 모두 게임에서 빼기']],
     [
-      /^덱 위 (\d+)장 게임에서 빼기 \(약점 섞기\)$/,
+      /^덱 위 (\d+)장 게임에서 빼기 \((약점 섞기|약점까지)\)$/,
       'deckPurge',
-      (found) => ({ count: Number(found[1]) }),
+      (found) => ({ count: Number(found[1]), all: found[2] === '약점까지' }),
       ['덱 위 n장을 게임에서 빼고, 그중 약점은 덱에 섞기', '덱 위 6장 게임에서 빼기 (약점 섞기)'],
     ],
     [
@@ -876,7 +876,12 @@ MKH.auto = (function () {
     [/^모든 적 피해 -(\d+)$/, 'healAll', (found) => ({ count: Number(found[1]) }), ['판의 모든 적 피해 치유', '모든 적 피해 -1']],
     [/^이 카드 장소 범람 올리기$/, 'floodSelfPlace', () => ({}), ['이 카드(적)가 있는 장소의 범람 한 단계', '이 카드 장소 범람 올리기']],
     [/^이 장소 적마다 피해 -(\d+)$/, 'healHere', (found) => ({ count: Number(found[1]) }), ['이 장소의 적마다 피해 치유', '이 장소 적마다 피해 -2']],
-    [/^이 카드 장소 파멸 \+(\d+)$/, 'placeDoomAt', (found) => ({ by: Number(found[1]) }), ['이 카드(적)가 있는 장소에 파멸', '이 카드 장소 파멸 +1']],
+    [
+      /^이 카드 장소 파멸 \+(\d+)(인원)?$/,
+      'placeDoomAt',
+      (found) => ({ by: Number(found[1]), per: Boolean(found[2]) }),
+      ['이 카드(적)가 있는 장소에 파멸', '이 카드 장소 파멸 +1'],
+    ],
     [
       /^이 카드 장소의 조사자마다 (피해|공포|경보) \+(\d+)$/,
       'hitHere',
@@ -891,9 +896,13 @@ MKH.auto = (function () {
       ['이 자산이 받은 피해 · 공포', '이 카드 피해 +1'],
     ],
     [
-      /^이 카드 (단서|자원|파멸) ([+-]\d+|모두 제거|차이만큼)$/,
+      /^이 카드 (단서|자원|파멸) ([+-]\d+|모두 제거|차이만큼)(인원)?$/,
       'selfToken',
-      (found) => ({ kind: SELF_TOKENS[found[1]], by: SELF_BY[found[2]] === undefined ? Number(found[2]) : SELF_BY[found[2]] }),
+      (found) => ({
+        kind: SELF_TOKENS[found[1]],
+        by: SELF_BY[found[2]] === undefined ? Number(found[2]) : SELF_BY[found[2]],
+        per: Boolean(found[3]),
+      }),
       ['이 카드 위의 단서 · 자원 · 파멸(토큰 은행에서 — 「차이만큼」 = 성공한 차이만큼)', '이 카드 자원 +1'],
     ],
     [
