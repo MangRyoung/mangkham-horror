@@ -8,9 +8,9 @@
 글은 한국어 번역(i18n/ko)으로 바꾸고, 번역이 없는 글은 원문 그대로 둔다(화면이 「원문」이라고 알린다).
 
 만드는 것:
-  data/story/index.json    { refs: { 참조 카드: 캠페인 폴더 }, interludes: { 폴더: [{ id, name, after, before }] } }
+  data/story/index.json    { refs: { 참조 카드: 캠페인 폴더 }, interludes: { 폴더: [{ id, name, after(앞 시나리오의 참조 카드), prev(그 장면), before }] } }
   data/story/<폴더>.json   { scenes: { 시나리오 id: { name, refs, setup | resolutions, steps, back? } }, core: { 차례 }, texts: { '칸/항목': [적히는 글] }, titles: { 칸: 이름 }, labels: { 안쪽 표시: 켜는 고르기의 글 }, hiddenSections, partners, keyNames, supplies }
-    setup = 막간의 차례 목록, resolutions = [{ id, name, text, steps }], back = 「돌아온 …」 판에서 바뀌는 것(같은 꼴).
+    setup = 막간의 차례 목록, prep = 시나리오의 준비 차례(캠페인 안내 창), resolutions = [{ id, name, text, steps }], back = 「돌아온 …」 판에서 바뀌는 것(같은 꼴).
 """
 import glob
 import json
@@ -20,15 +20,20 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
-from build_guide import INTERLUDE_WORDS, korean, load, load_po, resolution_name, section_titles, share_words  # noqa: E402
+from build_guide import INTERLUDE_WORDS, korean, load, load_po, resolution_name, section_titles, set_names_of, share_words  # noqa: E402
 
 # 사람이 읽는 글이 든 열쇠 → 한국어로. 앱의 꾸밈 · 소리 자료는 싣지 않는다.
 SAID_KEYS = ('text', 'title', 'subtext', 'prompt', 'description', 'confirm_text', 'linked_prompt', 'manual_prompt', 'masculine_text', 'name')
 DROPPED_KEYS = ('narration', 'border', 'border_color', 'border_only', 'feminine_text', 'nonbinary_text', 'bullet_type', 'prompt_type', 'show_hidden_choices')
 DUMMY = 'dummy'
 # 탁자에서 할 일이 아닌 차례(배치 그림 · 앱 화면).
+# 앱을 쓰는 법만 적힌 차례와 문장.
+APP_STEPS = ('app_note', 'explain_token_swap', 'explain_arkhamdb_jenny', 'app_rule', 'save_decks_note', '$embark_note')
+APP_SAID = re.compile(r'\n?(?:<i>)?(?:\(앱에서는 자동으로 반영됩니다\.\)|참고: 앱에서는 [^<]*|알아두기: 앱은 [^<]*|이 막간이 끝나고 덱을 향상할 때 앱에서 [^<]*|덱이 아컴디비 사이트에 업로드되는 경우[^<]*)(?:</i>)?')
 SKIPPED_STEPS = ('location_setup', 'location_connectors', 'xp_count', 'table')
 CORE = 'core.json'
+# 준비 차례 가운데 탁자가 따로 하는 것: 타로 · 진행 중 단추 · 덱 고치기, 진홍색 열쇠의 이동 시간 · 상황 보고(세계지도 — room/worldmap.js).
+PREP_SKIPPED = ('$check_tarot_reading', '$play_scenario', '$upgrade_decks', '$travel_time', '$check_status_report')
 # 앱이 이름 없이 형편(모두 후퇴 · 모두 쓰러짐 …)으로 고르는 결말의 이름. investigator_defeat 는 고르는 것이 아니라 쓰러진 조사자가 있으면 먼저 하는 차례다.
 NAMELESS = {
     'no_resolution_resigned': '결말 없음 — 모두 후퇴',
@@ -36,6 +41,18 @@ NAMELESS = {
     'no_resolution_act_1': '결말 없음 — 주요목적 1',
     'no_resolution_act_2': '결말 없음 — 주요목적 2',
 }
+# 참조 카드 한 장으로 여러 번 하는 시나리오(부 · 되풀이 · 저녁과 새벽) — 앱의 장면 id → 참조 카드. 차례는 여기 적힌 대로(room/story.js partsOf).
+PARTS = {
+    '04205': ['heart_of_the_elders_part_1', 'heart_of_the_elders_part_2'],
+    '08501': ['ice_and_death_part_1', 'ice_and_death_part_2', 'ice_and_death_part_3'],
+    '08549': ['fatal_mirage', 'fatal_mirage_2', 'fatal_mirage_3'],
+    '08648': ['the_heart_of_madness_part_1', 'the_heart_of_madness_part_2'],
+    '10704': ['fhv_prologue', 'the_first_evening', 'dawn_of_the_second_day', 'the_second_evening', 'dawn_of_the_final_day', 'the_final_evening'],
+    '88001': ['fortune_and_folly_part_1', 'fortune_and_folly_part_2'],
+}
+PART_OF = {scene: reference for reference, scenes in PARTS.items() for scene in scenes}
+# 조우 세트 번호 → 이름(main 이 채운다).
+SET_NAMES = {}
 VICTORY_COUNTERS = ('Victory display:', 'Experience:', 'Cards in victory display:')
 
 
@@ -47,6 +64,14 @@ def words_of(source, folder):
     return words
 
 
+def plain_tags(text):
+    """앱의 글꼴 · 자리 꾸밈을 우리 화면이 아는 꼴로(작은 대문자 = 굵게, 줄 긋기 = s, 나머지는 걷는다)."""
+    text = re.sub(r'<(/?)(?:minicaps|smallcaps|game|innsmouth)>', r'<\1b>', text)
+    text = re.sub(r'<(/?)strike>', r'<\1s>', text)
+    text = re.sub(r'</?(?:fancy|fancy_u|typewriter|red|center|right)>', '', text)
+    return APP_SAID.sub('', text)
+
+
 def translated(node, words):
     if isinstance(node, list):
         return [translated(item, words) for item in node]
@@ -56,11 +81,14 @@ def translated(node, words):
     for key, value in node.items():
         if key in DROPPED_KEYS or value == DUMMY:
             continue
+        if key == 'encounter_sets' and node.get('type') == key:
+            made[key] = [SET_NAMES.get(code, code) for code in value]
+            continue
         # 승점을 세는 칸은 끝내기 창의 경험치가 이미 센다.
         if key == 'text' and value in VICTORY_COUNTERS and node.get('type') == 'counter':
             made['victory'] = True
         said = key in SAID_KEYS and isinstance(value, str)
-        made[key] = (korean(value, words) or value) if said else translated(value, words)
+        made[key] = plain_tags(korean(value, words) or value) if said else translated(value, words)
     return made
 
 
@@ -86,7 +114,7 @@ def reached(ids, steps, resolutions, core):
         step_id = waiting.pop()
         pool, into = (core, shared) if step_id not in steps else (steps, made)
         step = pool.get(step_id)
-        if not step or step_id in into or step.get('type') in SKIPPED_STEPS:
+        if not step or step_id in into or step_id in APP_STEPS or step.get('type') in SKIPPED_STEPS:
             continue
         into[step_id] = step
         waiting += named_steps(step)
@@ -98,7 +126,7 @@ def resolution_row(resolution, words):
     row = {'id': resolution['id'], 'name': NAMELESS.get(resolution['id']) or resolution_name(resolution), 'steps': [item for item in resolution.get('steps') or [] if isinstance(item, str)]}
     title = korean(resolution.get('title'), words)
     text = korean(resolution.get('text'), words) or resolution.get('text')
-    row.update({key: value for key, value in (('title', title), ('text', text)) if value})
+    row.update({key: plain_tags(value) for key, value in (('title', title), ('text', text)) if value})
     return row
 
 
@@ -122,15 +150,16 @@ class Folder:
         return {step['id']: translated(step, words) for step in scenario.get('steps') or []}
 
     def scene(self, scenario, words, base=None):
-        """시나리오 하나 → { setup | resolutions, steps }. base = 「돌아온」 판이 고치는 본편(차례를 그 위에 얹는다)."""
+        """시나리오 하나 → { setup | resolutions, steps }. setup = 막간의 차례, prep = 시나리오의 준비 차례. base = 「돌아온」 판이 고치는 본편(차례를 그 위에 얹는다)."""
         steps = dict((base or {}).get('all') or {}, **self.pool(scenario, words))
         kind = scenario.get('type') or (base or {}).get('type')
         rows = [resolution_row(item, words) for item in scenario.get('resolutions') or []] or (base or {}).get('resolutions') or []
         setup = (scenario.get('setup') or (base or {}).get('setup') or []) if kind in ('interlude', 'epilogue') else []
-        starts = setup + [item for row in rows for item in row['steps']]
+        prep = [] if setup else [item for item in scenario.get('setup') or (base or {}).get('setup') or [] if item not in PREP_SKIPPED]
+        starts = setup + prep + [item for row in rows for item in row['steps']]
         made, shared = reached(starts, steps, {row['id']: row for row in rows}, self.core)
         self.shared.update(shared)
-        return {'type': kind, 'setup': setup, 'resolutions': rows, 'steps': made, 'all': steps}
+        return {'type': kind, 'setup': setup, 'prep': prep, 'resolutions': rows, 'steps': made, 'all': steps}
 
     def texts(self):
         """조건이 보는 기록지 항목마다 적힐 수 있는 글(한국어 · 번역이 없으면 원문)."""
@@ -200,7 +229,7 @@ def supply_names(node, found):
 
 def kept_scene(scene, name, refs):
     row = {'name': name, 'steps': scene['steps']}
-    row.update({key: value for key, value in (('type', scene['type']), ('refs', refs), ('setup', scene['setup']), ('resolutions', scene['resolutions'])) if value})
+    row.update({key: value for key, value in (('type', scene['type']), ('refs', refs), ('setup', scene['setup']), ('prep', scene['prep']), ('resolutions', scene['resolutions'])) if value})
     return row
 
 
@@ -216,7 +245,8 @@ def references_of(cards):
         if card.get('type_code') == 'scenario':
             references.setdefault(card.get('encounter_code'), []).append(card['code'])
             by_name[(card.get('name_en') or '').lower()] = card.get('encounter_code')
-    return lambda scenario: references.get(scenario['id']) or references.get(by_name.get((scenario.get('scenario_name') or '').lower())) or []
+    named = lambda scenario: references.get(scenario['id']) or references.get(by_name.get((scenario.get('scenario_name') or '').lower())) or []
+    return lambda scenario: [PART_OF[scenario['id']]] if scenario['id'] in PART_OF else [code for code in named(scenario) if code not in PARTS]
 
 
 def build_folder(source, folder, back_folder, refs_of):
@@ -226,7 +256,7 @@ def build_folder(source, folder, back_folder, refs_of):
         words = main.words_at[scenario_id]
         made = main.scene(scenario, words)
         main.scenes[scenario_id] = made
-        if made['setup'] or made['resolutions']:
+        if made['setup'] or made['resolutions'] or made['prep']:
             out[scenario_id] = kept_scene(made, scene_name(scenario, words), refs_of(scenario))
     texts, core = main.texts(), {}
     if back_folder:
@@ -238,7 +268,7 @@ def build_folder(source, folder, back_folder, refs_of):
             made = back.scene(scenario, dict(main.words, **back.words_at[scenario['id']]), base) if base else None
             if made and (made['setup'] or made['resolutions']):
                 row = out[scenario.get('original_id') or scenario['id']]
-                row['back'] = {key: made[key] for key in ('setup', 'resolutions') if made[key]}
+                row['back'] = {key: made[key] for key in ('setup', 'prep', 'resolutions') if made[key]}
                 row['back']['steps'] = {key: step for key, step in made['steps'].items() if row['steps'].get(key) != step}
         for key, rows in back.texts().items():
             texts[key] = texts.get(key, []) + [text for text in rows if text not in texts.get(key, [])]
@@ -265,6 +295,7 @@ def interlude_rows(source, folder, scenes):
                 'id': scenario_id,
                 'name': scene['name'],
                 'after': next((refs[item] for item in reversed(order[:at]) if item in refs), []),
+                'prev': next((item for item in reversed(order[:at]) if item in refs), ''),
                 'before': next((refs[item] for item in order[at + 1 :] if item in refs), []),
             }
         )
@@ -282,6 +313,7 @@ def main():
     share_words(source)
     cards = load(os.path.join(ROOT, 'data', 'encounter.json'))
     refs_of = references_of(cards)
+    SET_NAMES.update(set_names_of(source))
     backs = {}
     for path in sorted(glob.glob(os.path.join(source, 'return_campaigns', '*', 'campaign.json'))):
         backs[load(path).get('original_id')] = os.path.relpath(os.path.dirname(path), source)
@@ -294,6 +326,7 @@ def main():
         made = build_folder(source, folder, backs.get(name), refs_of)
         if not made['scenes']:
             continue
+        made['parts'] = {reference: scenes for reference, scenes in PARTS.items() if scenes[0] in made['scenes']}
         for scene in made['scenes'].values():
             index['refs'].update({reference: name for reference in scene.get('refs') or []})
         rows = interlude_rows(source, folder, made['scenes'])

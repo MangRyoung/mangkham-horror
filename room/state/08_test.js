@@ -1785,6 +1785,7 @@
     enemyBonus,
     foePrinted,
     giveWeakness,
+    takePrep,
     weaknessPool,
     discardEncounterTop,
     settleBoard,

@@ -32,6 +32,7 @@ MKH.guiderun = (function () {
       stepKey: '',
       resolutions: (back && back.resolutions) || base.resolutions || [],
       setup: (back && back.setup) || base.setup || [],
+      prep: (back && back.prep) || base.prep || [],
       step: (id) => (pools.find((pool) => pool[id]) || {})[id],
       push: (node) => walk.nodes.push(node),
       wait: (missing) => {
@@ -67,6 +68,9 @@ MKH.guiderun = (function () {
     }
     if (one.text) {
       walk.push({ kind: one.type === 'story' ? 'story' : 'text', text: one.text });
+    }
+    if (one.encounter_sets) {
+      walk.push({ kind: 'sets', names: one.encounter_sets });
     }
     list(one.bullets).forEach((bullet) => walk.push({ kind: 'bullet', text: bullet.text }));
   }
@@ -107,10 +111,16 @@ MKH.guiderun = (function () {
     desc: choice.description || '',
   });
 
+  /* 탁자를 펴기 전에 이미 고른 답(ctx.said — 글로, 긴 것은 「…」로 줄어 있다)과 같은 선택지. */
+  function alreadySaid(walk, choice) {
+    const text = optionOf(choice).text.replace(/<[^>]+>/g, '');
+    return list(walk.ctx.said).some((said) => (said.endsWith('…') ? text.startsWith(said.slice(0, -1)) : text === said));
+  }
+
   function chooseOne(walk, one, ask, input) {
     const key = walk.keyFor('ask');
     const choices = choicesOf(walk, ask.choices);
-    const picked = choices.find((choice) => choice.id === walk.answers[key]);
+    const picked = choices.find((choice) => choice.id === walk.answers[key]) || choices.find((choice) => alreadySaid(walk, choice));
     walk.push({ kind: 'ask', key, options: choices.map(optionOf), picked: picked ? picked.id : '' });
     if (picked) {
       follow(walk, picked, input);
@@ -453,6 +463,8 @@ MKH.guiderun = (function () {
     upgrade_decks: quiet,
     save_decks: quiet,
     scenario_investigators: quiet,
+    investigator_choice_partner: quiet,
+    random_location: quiet,
   };
 
   /* ── 차례 하나 ── 글 → 효과 → 물음 · 갈림 → 이어지는 차례. */
@@ -486,12 +498,16 @@ MKH.guiderun = (function () {
     }
   }
 
-  /* start = 결말 id(R1 …), 없으면 막간의 차례. 쓰러진 조사자가 있으면 결말에 앞서 하는 차례(PRELUDE)가 먼저다. */
+  /* start = 결말 id(R1 …) · PREP = 시나리오의 준비 차례 · 없으면 막간의 차례. 쓰러진 조사자가 있으면 결말에 앞서 하는 차례(PRELUDE)가 먼저다. */
   const PRELUDE = 'investigator_defeat';
+  const PREP = 'prep';
 
   function play(data, scene, start, ctx, answers) {
     const walk = begin(data, scene, ctx, answers || {});
-    if (start) {
+    if (start === PREP) {
+      /* 저녁 장면(헴록 베일)은 막간 꼴이라 준비 차례가 따로 없다. */
+      walk.steps(walk.prep.length ? walk.prep : walk.setup, {});
+    } else if (start) {
       if (walk.ctx.seats.some((seat) => seat.status === 'defeated')) {
         resolve(walk, PRELUDE);
       }
@@ -502,5 +518,5 @@ MKH.guiderun = (function () {
     return { nodes: walk.nodes, lines: walk.lines, open: walk.open, stopped: walk.stopped, marks: walk.state.over, stuck: walk.left <= 0 };
   }
 
-  return { play, PRELUDE, inputs: Object.keys(INPUTS) };
+  return { play, PRELUDE, PREP, inputs: Object.keys(INPUTS) };
 })();

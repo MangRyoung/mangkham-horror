@@ -445,7 +445,7 @@ MKH.roomdialogs = (function () {
 
   function finishedAnswer(run, ask) {
     const line = MKH.auto.records(setupPick.ref, 'recordDone').find((record) => record.key === ask.key);
-    return line && run && ((run.log || {})[line.ref] || {}).done ? line.answer : '';
+    return line && MKH.campaign.wasDone(run, line.ref) ? line.answer : '';
   }
 
   function recordedAnswer(ask) {
@@ -661,7 +661,12 @@ MKH.roomdialogs = (function () {
   function finishDoneHtml(table) {
     const run = MKH.store.get('campaigns', finishPick.run) || { name: '' };
     const told = MKH.tablestory.nextRef(finishPick.data, finishPick.lines);
-    const next = told ? { id: told, name: cardOf(told).name } : MKH.roomscene.nextOf(table.scen);
+    const more = MKH.tablestory.morePart(finishPick.data, table, run);
+    const next = told
+      ? { id: told, name: cardOf(told).name }
+      : more
+        ? { id: table.scen, name: finishPick.data.scenes[more].name }
+        : MKH.roomscene.nextOf(table.scen);
     const nextButton = next
       ? `<button data-do="finishNext" data-id="${escape(next.id)}">다음 시나리오 「${escape(next.name)}」 펴기</button>`
       : '<span class="hint">이 묶음의 마지막 시나리오예요.</span>';
@@ -682,6 +687,15 @@ MKH.roomdialogs = (function () {
       .join('');
   }
 
+  /* 준비에서 적을 것을 아직 안 적었으면 알린다(캠페인 안내 창의 「진행에 적기」). */
+  function prepLeftHtml(table) {
+    const { data, scene, prep } = finishPick;
+    const words = prep && (table.prep || {}).written !== scene ? MKH.tablestory.summary(prep, table, data) : '';
+    return words
+      ? `<p class="hint prepleft"><b>준비에서 아직 안 적은 것</b> ${words} <button class="ghost mini" data-do="guideOpen">캠페인 안내에서 적기</button></p>`
+      : '';
+  }
+
   function finishHtml({ table }) {
     const runs = MKH.store.list('campaigns');
     if (!runs.length) {
@@ -700,6 +714,8 @@ MKH.roomdialogs = (function () {
       `<p class="hint">「${escape(table.name)}」의 결과를 캠페인 진행에 적어요. 덱 바꾸기는 세션 노트의 조사자 시트에서 해 주세요.</p>` +
       `<small>적을 진행</small>${runChips}` +
       `<div class="bar">${view().counter('finishXp', finishPick.xp, '얻은 경험치')}<span class="hint">승점으로 센 값이에요. 고치면 모두의 경험치가 같이 바뀌어요.</span></div>` +
+      (finishPick.scene ? MKH.tablestory.partsHtml(finishPick.data, table, finishPick.scene) : '') +
+      prepLeftHtml(table) +
       resolutionChips() +
       resolutionWalkHtml(table) +
       '<small>정산 — 조사자마다 (쓰러지면 외상 1 이 들어가 있어요)</small>' +
@@ -803,42 +819,29 @@ MKH.roomdialogs = (function () {
   }
 
   /* 12-15 망령 「캠페인 가이드는 어디서 보지?」: 캠페인 안내 창 — 안내서의 준비 차례를 읽는 차례대로(자료 data/guide — tools/build_guide.py).
-     줄의 종류 → 꾸밈(css g-…), 들여쓰기는 갈림의 깊이. */
-  /* 12-15 망령 「캠페인 안내서 ui 좀 더 다듬고」: 조우 세트는 딱지로, 갈림은 「답 딱지 | 그 아래 할 일」 줄로(답마다 들여 쓴 칸이 아니라 표처럼),
-     번역이 없는 줄은 흐리게 「원문」 딱지를 단다. */
-  function guideLine(node) {
-    if (node.k === 'sets') {
-      const chips = node.s
-        .split(', ')
-        .map((name) => `<span class="gset">${escape(name)}</span>`)
-        .join('');
-      return `<div class="gline g-sets"><small>모을 조우 세트</small>${chips}</div>`;
-    }
-    return MKH.tablestory.lineHtml(node.k, node.s);
+     12-23 01:59 망령 「이런 케이스들 다 검토해」: 전에는 「기록지에 X 가 있으면 …」의 갈래를 모두 늘어놓기만 했다. 이제 막간 · 결말과 같은 엔진으로 이 진행의 기록을 읽어
+     맞는 갈래만 보이고(읽은 것은 알약 — 눌러 뒤집는다), 고르기는 단추로, 준비에서 생긴 일은 「진행에 적기」로 적는다(room/story.js walkPrep). 오리지널 시나리오는 적은 글 그대로(own). */
+  function guideHtml({ table, own, data, scene }) {
+    const story = MKH.tablestory;
+    const walk = own ? { nodes: own, lines: [], open: 0 } : story.walkPrep(table, data, scene);
+    const parts = own ? '' : story.partsHtml(data, table, scene);
+    return frame(table.name + ' — 캠페인 안내', parts + story.nodesHtml(walk, table, data) + (own ? '' : prepFootHtml(table, walk, data, scene)));
   }
 
-  /* 줄들을 깊이대로 묶어 그린다: 답(opt) 아래로 그보다 깊은 줄이 이어지는 동안은 그 답의 칸 안에. */
-  function guideBlock(nodes) {
-    const parts = [];
-    let index = 0;
-    while (index < nodes.length) {
-      const node = nodes[index];
-      let end = index + 1;
-      while (node.k === 'opt' && end < nodes.length && nodes[end].d > node.d) {
-        end += 1;
-      }
-      parts.push(
-        node.k === 'opt'
-          ? `<div class="gcase"><span class="gopt">${escape(node.s)}</span><div class="gbody">${guideBlock(nodes.slice(index + 1, end))}</div></div>`
-          : guideLine(node),
-      );
-      index = end;
+  /* 준비에서 적을 것(카드 · 외상 · 기록지 …)이 있을 때만 — 적으면 진행 기록에 「준비 — 시나리오」로 남고, 카드 · 외상은 이 탁자의 조사자에게도 바로. */
+  function prepFootHtml(table, walk, data, scene) {
+    const run = MKH.store.get('campaigns', table.run);
+    const words = MKH.tablestory.summary(walk, table, data);
+    if ((table.prep || {}).written === scene) {
+      return `<p class="hint">준비에서 생긴 일은 진행 「${escape(run ? run.name : '')}」에 적었어요.</p>`;
     }
-    return parts.join('');
-  }
-
-  function guideHtml({ title, nodes }) {
-    return frame(title + ' — 캠페인 안내', `<div class="guide">${guideBlock(nodes)}</div>`);
+    if (!run || !words) {
+      return '';
+    }
+    return (
+      `<div class="prepfoot"><p class="hint"><b>적힐 것</b> ${words}</p>` +
+      '<button data-do="prepWrite" title="진행 기록에 적고, 카드 · 외상은 이 탁자의 조사자에게도 바로 넣어요">진행에 적기</button></div>'
+    );
   }
 
   const KINDS = {
@@ -915,7 +918,7 @@ MKH.roomdialogs = (function () {
 
   /* 탁자가 바뀌었을 때: 탁자를 그대로 보여 주던 창(주머니 · 메뉴)만 새 탁자로 다시 그린다. 나머지는 연 쪽이 다시 연다. */
   function refresh(table) {
-    if (current && table && ['bag', 'menu', 'finish', 'log'].includes(current.kind)) {
+    if (current && table && ['bag', 'menu', 'finish', 'log', 'guide'].includes(current.kind)) {
       current.args.table = table;
       draw();
     }

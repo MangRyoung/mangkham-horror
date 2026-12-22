@@ -133,7 +133,7 @@ MKH.text = (function () {
   /* 12-09 16시 조우 카드 본문 검토: 분기 사이의 가로줄(<hr>)과 영어 원문의 이야기 글(<blockquote>)이 글자 그대로 보였다 — 줄 바꿈째 태그로 살린다. */
   function markup(raw) {
     return escape(raw)
-      .replace(/&lt;(\/?)(b|i|em|strong|u|cite)&gt;/g, '<$1$2>')
+      .replace(/&lt;(\/?)(b|i|em|strong|u|s|cite)&gt;/g, '<$1$2>')
       .replace(/&lt;br\s*\/?&gt;/g, '<br>')
       .replace(/\n?&lt;hr\s*\/?&gt;\n?/g, '<hr class="ctext-hr">')
       .replace(/\n?&lt;(\/?)blockquote&gt;\n?/g, '<$1blockquote>')

@@ -35,6 +35,8 @@
     setupGo,
     tableMenu: () => openDialog('menu', { table: table() }),
     guideOpen: () => openGuide(false),
+    partPick,
+    prepWrite,
     chatDock: () => MKH.room.toggleChatDock(),
     motionCycle: () => {
       MKH.app.status('움직임: ' + MKH.tablefx.cycleMotion());

@@ -1055,6 +1055,13 @@ def write_guides(guides):
     print('캠페인 안내', len(index), '시나리오', len(guides), '묶음')
 
 
+def set_names_of(source):
+    """조우 세트 번호 → 한국어 이름. 앱에 번역이 없는 세트(시나리오와 이름이 같은 세트가 거의 다)는 우리 카드 자료의 이름으로."""
+    words = load_po(os.path.join(source, 'i18n', 'ko', 'encounter_sets.po'))
+    ours = {loose(item['name_en']): item['name'] for item in load(os.path.join(ROOT, 'data', 'meta.json'))['encounters'].values() if item.get('name_en')}
+    return {item['code']: korean(item['name'], words) or ours.get(loose(item['name'])) or item['name'] for item in load(os.path.join(source, 'encounter_sets.json'))}
+
+
 def main():
     source = sys.argv[1]
     share_words(source)
@@ -1065,13 +1072,7 @@ def main():
             references.setdefault(card.get('encounter_code'), []).append(card['code'])
             by_name[(card.get('name_en') or '').lower()] = card.get('encounter_code')
     out, campaign_entries, questions, guides, bags, bag_missed, ids_to_refs = {}, {}, {}, {}, {}, {}, {}
-    set_words = load_po(os.path.join(source, 'i18n', 'ko', 'encounter_sets.po'))
-    # 앱에 번역이 없는 조우 세트 이름(시나리오와 이름이 같은 세트가 거의 다)은 우리 카드 자료의 한국어 이름으로.
-    our_sets = {loose(item['name_en']): item['name'] for item in load(os.path.join(ROOT, 'data', 'meta.json'))['encounters'].values() if item.get('name_en')}
-    set_names = {
-        item['code']: korean(item['name'], set_words) or our_sets.get(loose(item['name'])) or item['name']
-        for item in load(os.path.join(source, 'encounter_sets.json'))
-    }
+    set_names = set_names_of(source)
     scenes = load(os.path.join(ROOT, 'data', 'sced.json'))['scen']
     write_places(source, cards, scenes, references, by_name)
     names = {card['code']: card.get('name') for card in cards + load(os.path.join(ROOT, 'data', 'player.json')) if HANGUL.search(card.get('name') or '')}

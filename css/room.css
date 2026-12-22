@@ -4495,11 +4495,6 @@ img.gi {
 .gline.g-bullet::before {
   content: '· ';
 }
-.gline.g-ask {
-  margin-top: 4px;
-  color: var(--gold);
-  font-weight: 700;
-}
 .gline.g-en {
   color: var(--sub);
   font-size: 13px;
@@ -4514,34 +4509,6 @@ img.gi {
   font-style: normal;
   vertical-align: 1px;
 }
-.gcase {
-  display: grid;
-  grid-template-columns: minmax(44px, max-content) minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-}
-.gcase + .gcase {
-  margin-top: -4px;
-}
-.gopt {
-  padding: 1px 10px;
-  border: 1px solid var(--gold-dim);
-  border-radius: 999px;
-  color: var(--gold);
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-  white-space: nowrap;
-}
-.gbody {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 /* ── 넓은 화면 배치(12-15 망령 「맵 + 플레이 영역 + 핸드가 한 화면에 들어올 정도로 전체 UI 크기를 좀 대량으로 압축」 · 예시 그림) ──
    왼쪽 띠 = 가끔 보는 것(주요사건 · 주요목적 · 참조 · 라운드 · 조우 덱 · 주머니 — 따로 스크롤), 가운데 = 맵 → 현황 띠 → 플레이 영역(보드 칸),
    손 줄 = 채팅 칸의 입력칸 위(.hand-side — room/embed.js placeHand), 못 놓으면 가운데 아래에 붙는다.
@@ -5492,6 +5459,24 @@ img.gi {
 /* ── 안내대로 걷기(room/story.js — 막간 칸 · 끝내기 창) ── 물음 · 받는 사람은 양피지 위의 쪽지처럼, 고르기 전에는 금빛 테두리로 눈에 띄게. */
 .guide.story {
   max-width: none;
+}
+.stparts {
+  margin-bottom: 10px;
+}
+.prepfoot {
+  position: sticky;
+  bottom: -1px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--gold-dim);
+  background: #1b1916;
+}
+.prepfoot p {
+  flex: 1;
+  margin: 0;
 }
 .interread .guide.story {
   max-width: 980px;

@@ -8,8 +8,11 @@ MKH.guideeffects = (function () {
   const MULTI = ['any', 'choice'];
   const NONE = 'none';
 
+  /* 받을 사람이 이 자리에 없는 줄(그 조사자만 받는 덤 …)은 적지 않는다. */
   function add(walk, line) {
-    walk.lines.push(line);
+    if (!line.seats || line.seats.length) {
+      walk.lines.push(line);
+    }
     return line;
   }
 

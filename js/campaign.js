@@ -45,9 +45,13 @@ MKH.campaign = (function () {
     return [run].concat(run.past || []).flatMap((part) => Object.entries(part.log || {}));
   }
 
+  /* 이 진행에서 끝낸 시나리오인가 — 여러 번 하는 시나리오(1부 · 2부 …)는 「참조 카드~장면」 열쇠로 적힌다(room/story.js recordKey). */
+  function wasDone(run, code) {
+    return Object.entries((run && run.log) || {}).some(([key, entry]) => entry.done && (key === code || key.startsWith(code + '~')));
+  }
+
   function isDone(code) {
-    const run = current();
-    return Boolean(run && run.log[code] && run.log[code].done);
+    return wasDone(current(), code);
   }
 
   function partyHtml(run) {
@@ -568,6 +572,7 @@ MKH.campaign = (function () {
     pendingSettles,
     usedLimits,
     isDone,
+    wasDone,
     settleKey,
     onClick,
     onInput,

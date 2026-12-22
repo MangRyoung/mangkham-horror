@@ -325,6 +325,35 @@ MKH.tablestate = (function () {
       );
   }
 
+  /* 12-23 캠페인 안내 창의 「진행에 적기」: 준비에서 생긴 일(진행 기록의 정산 줄 { 자리: { cards, drop, physical, mental } })을 이 탁자의 조사자에게도 —
+     얻은 카드는 덱에 섞고, 덱에서 빼는 카드는 어디에 있든 거두고, 외상은 피해 · 공포로. 시트에는 세션 노트의 「정산 넣기」가 넣는다. */
+  function takePrep(table, rows) {
+    seatList(table)
+      .filter((seat) => rows[seat.id])
+      .forEach((seat) => {
+        const { cards = [], drop = [], physical = 0, mental = 0 } = rows[seat.id];
+        const kept = (list) => list.filter((code) => !drop.includes(code));
+        seat.deck = kept(seat.deck);
+        seat.hand = kept(seat.hand);
+        seat.discard = kept(seat.discard);
+        if (cards.length) {
+          seat.deck = shuffle(seat.deck.concat(cards));
+          ownCards(seat, cards);
+        }
+        seat.damage = Math.max(0, seat.damage + physical);
+        seat.horror = Math.max(0, seat.horror + mental);
+        const words = [
+          drop.length ? '덱에서 뺌 ' + drop.map(nameOf).join(', ') : '',
+          cards.length ? '덱에 섞음 ' + cards.map(nameOf).join(', ') : '',
+          physical ? '피해 ' + physical : '',
+          mental ? '공포 ' + mental : '',
+        ].filter(Boolean);
+        if (words.length) {
+          log(table, seat.name + ': 준비에서 — ' + words.join(' · ') + '.');
+        }
+      });
+  }
+
   function giveWeakness(table, seat, trait, to) {
     const pool = weaknessPool(seat, trait);
     if (!pool.length) {
@@ -31698,6 +31727,7 @@ MKH.tablestate = (function () {
     enemyBonus,
     foePrinted,
     giveWeakness,
+    takePrep,
     weaknessPool,
     discardEncounterTop,
     settleBoard,

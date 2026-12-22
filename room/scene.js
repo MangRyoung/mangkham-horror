@@ -122,8 +122,8 @@ MKH.roomscene = (function () {
     const setup = String(doc.setup || '')
       .split('\n')
       .filter((line) => line.trim())
-      .map((line) => ({ d: 0, k: 'text', s: line.trim() }));
-    return (doc.intro ? [{ d: 0, k: 'story', s: doc.intro }] : []).concat(setup.length ? [{ d: 0, k: 'title', s: '게임 준비' }] : [], setup);
+      .map((line) => ({ kind: 'text', text: line.trim() }));
+    return (doc.intro ? [{ kind: 'story', text: doc.intro }] : []).concat(setup.length ? [{ kind: 'title', text: '게임 준비' }] : [], setup);
   }
 
   /* 끝내기 창의 결말 목록: 글(story)과 줄(js/guideeffects.js 와 같은 꼴 — 기록지 · 모두의 보너스 경험치 · 외상). 오리지널이 아니면 null. */
@@ -226,7 +226,8 @@ MKH.roomscene = (function () {
     const made = Object.assign({}, answers);
     questions(referenceCode, edition).forEach((ask) => {
       const rest = ask.answers.filter((answer) => answer !== RANDOM_ANSWER);
-      if ((made[ask.key] || ask.answers[0]) === RANDOM_ANSWER) {
+      made[ask.key] = made[ask.key] || ask.answers[0];
+      if (made[ask.key] === RANDOM_ANSWER) {
         made[ask.key] = rest[Math.floor(Math.random() * rest.length)];
       }
     });

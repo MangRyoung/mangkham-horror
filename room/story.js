@@ -34,7 +34,56 @@ MKH.tablestory = (function () {
     return { folder, interludes: index.interludes[folder] || [] };
   }
 
-  const sceneOf = (data, reference) => Object.keys(data.scenes).find((id) => list(data.scenes[id].refs).includes(reference)) || '';
+  /* 한 참조 카드로 여러 번 하는 시나리오(1부 · 2부, 되풀이하는 치명적인 신기루, 헴록 베일의 저녁과 새벽)의 장면들 — 하나뿐이면 빈 목록.
+     진행 기록의 열쇠도 장면마다 따로다(recordKey) — 전에는 다시 하면 앞의 기록을 덮었다. */
+  const partsOf = (data, reference) => list((data.parts || {})[reference]);
+  const recordKey = (data, reference, scene) => (partsOf(data, reference).length ? reference + '~' + scene : reference);
+
+  /* 이 탁자가 하는 장면: 사람이 고른 것(table.part) → 아직 안 끝낸 첫 장면. */
+  function sceneOf(data, table, run) {
+    const parts = partsOf(data, table.ref);
+    if (!parts.length) {
+      return Object.keys(data.scenes).find((id) => list(data.scenes[id].refs).includes(table.ref)) || '';
+    }
+    const log = (run && run.log) || {};
+    const left = parts.filter((id) => !(log[recordKey(data, table.ref, id)] || {}).done);
+    return parts.includes(table.part) ? table.part : left[0] || parts[parts.length - 1];
+  }
+
+  /* 같은 참조 카드로 이어서 할 장면이 남았나(1부를 끝냈으면 2부). */
+  function morePart(data, table, run) {
+    const log = (run && run.log) || {};
+    const parts = partsOf(data, table.ref);
+    return parts.slice(parts.indexOf(table.part) + 1).find((id) => !(log[recordKey(data, table.ref, id)] || {}).done) || '';
+  }
+
+  /* 막간 item 이 이 탁자의 장면 바로 뒤의 것인가. */
+  const isAfter = (item, table, data) => item.after.includes(table.ref) && (!partsOf(data, table.ref).length || item.prev === table.part);
+
+  /* 장면 고르기 딱지(캠페인 안내 창 · 끝내기 창). 이름이 다 같으면 몇 번째인지로. */
+  function partsHtml(data, table, scene) {
+    const parts = partsOf(data, table.ref);
+    const names = parts.map((id) => data.scenes[id].name);
+    const same = new Set(names).size === 1;
+    const chips = parts.map(
+      (id, index) =>
+        `<button class="pick${id === scene ? ' on' : ''}" data-do="partPick" data-id="${escape(id)}">${escape(same ? index + 1 + '번째' : names[index])}</button>`,
+    );
+    return chips.length ? `<div class="chips stparts"><small>지금 하는 것</small>${chips.join('')}</div>` : '';
+  }
+
+  /* ── 시나리오의 준비 걷기(캠페인 안내 창) ── 답은 탁자에(table.prep = { answers, written }) — 누가 골라도 모두에게 같다. */
+  const prepKey = (scene) => '막간:prep:' + scene;
+  /* 혼돈 주머니는 탁자가 펼 때 이미 넣었고(세팅 구문), 다음 시나리오 · 지도 표시는 적을 것이 아니다. */
+  const PREP_WRITES = ['xp', 'trauma', 'card', 'drop', 'log', 'strike', 'count', 'task', 'person', 'key', 'supply'];
+
+  function walkPrep(table, data, scene) {
+    const run = MKH.store.get('campaigns', table.run);
+    const ctx = contextOf(table, { run, data, skip: prepKey(scene) });
+    ctx.said = Object.values(table.answers || {});
+    const walk = MKH.guiderun.play(data, scene, MKH.guiderun.PREP, ctx, (table.prep || {}).answers);
+    return Object.assign(walk, { writes: walk.lines.filter((line) => PREP_WRITES.includes(line.kind)) });
+  }
 
   /* 끝내기 창에서 고를 결말들 [{ id, name }] — 「돌아온」 판이 고친 것이 있으면 그것. 쓰러진 조사자의 차례(guiderun PRELUDE)는 고르는 것이 아니다. */
   function resolutionsOf(data, scene, back) {
@@ -47,10 +96,10 @@ MKH.tablestory = (function () {
 
   /* ── 지금 형편 ── */
   /* 조사자 하나: 시트 + 아직 시트에 안 넣은 정산 + 이번 시나리오의 정산 바탕(base — 쓰러진 트라우마 · 얻은 약점). */
-  function seatNow(table, seat, base) {
+  function seatNow(table, seat, base, skip) {
     const sheet = MKH.store.get('sheets', seat.id) || {};
-    const waiting = MKH.campaign.pendingSettles(Object.assign({}, sheet, { id: seat.id })).map((item) => item.row);
-    const rows = waiting.concat(base || []);
+    const waiting = MKH.campaign.pendingSettles(Object.assign({}, sheet, { id: seat.id })).filter((item) => !skip || !item.key.endsWith(':' + skip));
+    const rows = waiting.map((item) => item.row).concat(base || []);
     const sum = (field) => rows.reduce((total, row) => total + (row[field] || 0), sheet[field] || 0);
     const dropped = rows.flatMap((row) => list(row.drop));
     const own = Object.keys(sheet.deck || {}).filter((code) => sheet.deck[code] > 0);
@@ -113,16 +162,17 @@ MKH.tablestory = (function () {
   }
 
   /* asked = { run(진행 문서), data, skip(지금 적는 기록의 열쇠), playing(시나리오를 끝내는 중), base(정산 바탕), xp }. */
-  function contextOf(table, { run, data, skip, playing, base, xp }) {
+  function contextOf(table, { run, data, skip, playing, base, xp, marks }) {
     const camp = MKH.campaign.campaignHere(run, table.scen);
     const past = MKH.campaign.historyOf(run, camp, skip);
     const seats = rules()
       .seatList(table)
-      .map((seat) => seatNow(table, playing ? seat : Object.assign({}, seat, { defeated: '' }), base && base[seat.id]));
+      .map((seat) => seatNow(table, playing ? seat : Object.assign({}, seat, { defeated: '' }), base && base[seat.id], skip));
     const played = playedCodes(past.rows, seats);
     const done = (id) => {
       const refs = list((data.scenes[id] || {}).refs);
-      return past.rows.some((row) => row.code === interludeKey(id) || refs.includes(row.code));
+      const later = refs.some((code) => partsOf(data, code).indexOf(id) > 0);
+      return past.rows.some((row) => row.code === interludeKey(id) || row.code.endsWith('~' + id) || (!later && refs.includes(row.code)));
     };
     return {
       folder: data.folder,
@@ -134,7 +184,7 @@ MKH.tablestory = (function () {
       lead: table.order[0],
       bag: bagNow(table, run, skip, playing),
       book: ((run && run.book) || {})[camp] || {},
-      marks: past.marks,
+      marks: Object.assign({}, past.marks, marks),
       lines: past.lines,
       fresh: past.fresh,
       played,
@@ -452,8 +502,16 @@ MKH.tablestory = (function () {
     skip: (line, ctx) => ['건너뜀', ctx.sceneName(line.scenario)],
   };
 
+  /* 같은 토큰을 여러 번 넣고 뺀 줄은 하나로. */
+  function mergedBag(lines) {
+    const sums = {};
+    lines.filter((line) => line.kind === 'bag').forEach((line) => (sums[line.token] = (sums[line.token] || 0) + line.by));
+    const bag = Object.keys(sums).filter((token) => sums[token]);
+    return lines.filter((line) => line.kind !== 'bag').concat(bag.map((token) => ({ kind: 'bag', token, by: sums[token] })));
+  }
+
   function didHtml(node, ctx) {
-    const pills = node.lines
+    const pills = mergedBag(node.lines)
       .filter((line) => DID_WORDS[line.kind])
       .map((line) => {
         const [head, tail] = DID_WORDS[line.kind](line, ctx);
@@ -468,6 +526,8 @@ MKH.tablestory = (function () {
     text: (node) => lineHtml('text', node.text),
     story: (node) => lineHtml('story', node.text),
     bullet: (node) => lineHtml('bullet', node.text),
+    sets: (node) =>
+      `<div class="gline g-sets"><small>모을 조우 세트</small>${node.names.map((name) => `<span class="gset">${escape(name)}</span>`).join('')}</div>`,
     facts: factsHtml,
     ask: askHtml,
     give: giveHtml,
@@ -484,7 +544,7 @@ MKH.tablestory = (function () {
   };
 
   /* 그릴 때 이름을 찾는 것들. */
-  function wordsOf(table, data) {
+  function wordsOf(table, data = { scenes: {} }) {
     const seatName = (id) => (table.seats[id] || { name: '조사자' }).name;
     const scene = (id) => data.scenes[id] || {};
     return {
@@ -497,7 +557,7 @@ MKH.tablestory = (function () {
     };
   }
 
-  /* walk = MKH.guiderun.play 의 결과. fold = 이야기 글을 접는다(할 일 · 물음만). */
+  /* walk = MKH.guiderun.play 의 결과(오리지널 시나리오의 안내는 줄만 — data 없음). fold = 이야기 글을 접는다(할 일 · 물음만). */
   function nodesHtml(walk, table, data, fold = false) {
     const ctx = wordsOf(table, data);
     const nodes = fold ? walk.nodes.filter((node) => node.kind !== 'story') : walk.nodes;
@@ -510,7 +570,7 @@ MKH.tablestory = (function () {
   /* 적힐 것 한 줄 — 기록지 줄은 몇 줄인지만(글은 위의 흐름에 이미 있다). */
   function summary(walk, table, data) {
     const ctx = wordsOf(table, data);
-    const shown = walk.lines.filter((line) => DID_WORDS[line.kind] && line.kind !== 'map');
+    const shown = (walk.writes || walk.lines).filter((line) => DID_WORDS[line.kind] && line.kind !== 'map');
     const logs = shown.filter((line) => line.kind === 'log').length;
     const words = shown.filter((line) => line.kind !== 'log').map((line) => DID_WORDS[line.kind](line, ctx).filter(Boolean).join(' '));
     return (logs ? [`기록지 ${logs}줄`] : []).concat(words).join(' · ');
@@ -521,6 +581,12 @@ MKH.tablestory = (function () {
     ready,
     placeOf,
     sceneOf,
+    recordKey,
+    morePart,
+    isAfter,
+    partsHtml,
+    prepKey,
+    walkPrep,
     resolutionsOf,
     contextOf,
     interludeKey,
