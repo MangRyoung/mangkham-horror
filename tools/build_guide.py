@@ -75,6 +75,15 @@ def share_words(source):
         for text, made in load_po(path).items():
             if HANGUL.search(made) and loose(text):
                 SHARED.setdefault(loose(text), made)
+    share_ours()
+
+
+# 12-23 08:30 (망령 「… 미번역 영문이에요」): 앱에 한국어 번역이 없는 안내 · 막간 글은 우리가 옮긴 것(tools/story_manual.json — 영어 원문 → 한국어)으로 채운다.
+def share_ours():
+    path = os.path.join(ROOT, 'tools', 'story_manual.json')
+    if os.path.exists(path):
+        for text, made in load(path).items():
+            SHARED.setdefault(loose(text), made)
 
 
 def korean(text, words):
