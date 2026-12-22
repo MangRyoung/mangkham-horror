@@ -295,12 +295,13 @@
   NEEDS.needTestKind = (table, card, effect) => Boolean(table.test && table.test.kind === effect.kind);
   NEED_WORDS.needTestKind = '그 판정이 열려 있을 때만 써요';
 
-  /* 판에 있는 그 카드들(적 · 장소에 놓인 카드 · 조사자 영역 · 주요사건 옆). */
+  /* 판에 있는 그 카드들(적 · 장소에 놓인 카드 · 조사자 영역 · 주요사건 옆 · 주요사건/목적에 붙은 것). */
   function boardCards(table, codes) {
     const pool = table.enemies.concat(
       zoneItems(table),
       table.agendaSide || [],
       table.places.flatMap((place) => (place.attach || []).map((one, index) => attachedEntry(place, index))),
+      threadDecks(table).flatMap((name) => table[name].attached || []),
     );
     return pool.filter((one) => codes.includes(one.code));
   }

@@ -57,9 +57,13 @@
     });
   }
 
-  /* 「감염된 곳」 · 「단서 없는 곳」의 적 · 「장소 특성 X」에 있는 적에만. */
+  /* 「감염된 곳」 · 「단서 없는 곳」의 적 · 「경보 n 이상인 곳」(그 경보의 조사자가 있는 장소) · 「장소 특성 X」에 있는 적에만. */
   function foeSpotFits(table, enemy, spot) {
     const place = placeOf(table, enemy.at);
+    const alarm = spot.match(/^경보 (\d+) 이상인 곳$/);
+    if (alarm) {
+      return Boolean(place) && standingSeats(table).some((seat) => seat.at === place.uid && (seat.alarm || 0) >= Number(alarm[1]));
+    }
     const known = { '감염된 곳': (one) => Boolean(one.infested), '단서 없는 곳': (one) => !one.clues };
     return Boolean(place) && (known[spot] ? known[spot](place) : hasTrait(place, spot.replace(/_/g, ' ')));
   }
@@ -127,7 +131,9 @@
   function alwaysForPlace(table, place, seat = null) {
     const reaches = ({ source, line }) =>
       line.who === '장소'
-        ? (!line.trait || hasTrait(place, line.trait)) && (!line.codes.length || codeFits(line.codes, place))
+        ? (!line.marked || (place.marks || 0) > 0) &&
+          (!line.trait || hasTrait(place, line.trait)) &&
+          (!line.codes.length || codeFits(line.codes, place))
         : line.who === '여기 장막' && source.at === place.uid;
     return alwaysNow(table).filter((entry) => reaches(entry) && alwaysHolds(table, entry, seat));
   }

@@ -153,6 +153,10 @@
       const item = rules().zoneItem(seat, ui.focus.zone, ui.focus.uid);
       openMove({ from: 'zone', seat: seat.id, zone: ui.focus.zone, uid: item.uid, code: item.code });
     },
+    sideMove: () => {
+      const item = (table().agendaSide || []).find((entry) => entry.uid === ui.focus.side);
+      openMove({ from: 'side', uid: item.uid, code: item.code });
+    },
     placePileAroundOpen: () => {
       ui.aroundPlace = focusPlace(table()).uid;
       choose(
@@ -956,15 +960,21 @@
     enemyRes: (data) => change((next) => (focusEnemy(next).res = step(focusEnemy(next).res || 0, data.by))),
     attachedButton: (data) => {
       const place = rules().placeOf(table(), ui.focus.uid);
-      const item = place && (place.attach || [])[ui.focus.attached];
-      if (item) {
+      if (place && (place.attach || [])[ui.focus.attached]) {
         thenDecide(() =>
-          changeActor((seat, next) => rules().pressButton(next, seat, { code: item.code || item, place: place.uid }, Number(data.id))),
+          changeActor((seat, next) => rules().pressButton(next, seat, rules().laidCard(focusPlace(next), ui.focus.attached), Number(data.id))),
         );
       }
     },
     attachedClue: (data) => change((next) => attachedCount(next, 'clues', data.by)),
     attachedRes: (data) => change((next) => attachedCount(next, 'res', data.by)),
+    attachedDamage: (data) => change((next) => attachedCount(next, 'damage', data.by)),
+    attachedHorror: (data) => change((next) => attachedCount(next, 'horror', data.by)),
+    attachedExhaust: () =>
+      change((next) => {
+        const card = rules().laidCard(focusPlace(next), ui.focus.attached);
+        card.exhausted = !card.exhausted;
+      }),
     placeButtonTarget: (data) =>
       thenDecide(() => changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), ui.pendingButton, data.id))),
     placeAround: (data) => change((next) => (focusPlace(next).around = step(focusPlace(next).around || 0, data.by))),

@@ -1727,6 +1727,7 @@
     shownToCard,
     detachCard,
     exhaustAttached,
+    laidCard,
     cardHost,
     isPermanent,
     discardEnemy,

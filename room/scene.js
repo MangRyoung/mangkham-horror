@@ -227,6 +227,20 @@ MKH.roomscene = (function () {
     return MKH.auto.questions(referenceCode).concat(extra);
   }
 
+  /* 12-22 10:50 망령 「차례대로 전부」(시간을 넘나드는 계략 — 계략 · 모의 카드 셋 가운데 무작위 하나): 답이 「무작위」면 펴는 순간 나머지 답에서 하나를 뽑는다. */
+  const RANDOM_ANSWER = '무작위';
+
+  function rolled(referenceCode, edition, answers) {
+    const made = Object.assign({}, answers);
+    questions(referenceCode, edition).forEach((ask) => {
+      const rest = ask.answers.filter((answer) => answer !== RANDOM_ANSWER);
+      if ((made[ask.key] || ask.answers[0]) === RANDOM_ANSWER) {
+        made[ask.key] = rest[Math.floor(Math.random() * rest.length)];
+      }
+    });
+    return made;
+  }
+
   function isPileStep(step) {
     return step.op.startsWith('pile');
   }
@@ -274,7 +288,8 @@ MKH.roomscene = (function () {
   }
 
   /* 고른 시나리오: { id, name, reference(참조 카드), scene, steps(세팅 구문), buttons(진행 단추) }. edition = 'return' 이면 「돌아온」 판, answers = 펴기 전 질문에 고른 답. */
-  function pick(id, edition, answers) {
+  function pick(id, edition, chosen) {
+    const answers = rolled(id, edition, chosen);
     const doc = customDocs().find((item) => item.id === id);
     if (doc) {
       return customPick(doc);
@@ -282,5 +297,5 @@ MKH.roomscene = (function () {
     return edition === 'return' && hasReturn(id) ? returnPick(MKH.data.card(id), answers) : officialPick(MKH.data.card(id), answers);
   }
 
-  return { choices, pick, hasReturn, questions, nextOf, customGuide, customResolutions };
+  return { choices, pick, hasReturn, questions, rolled, nextOf, customGuide, customResolutions };
 })();

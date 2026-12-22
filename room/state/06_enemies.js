@@ -392,6 +392,12 @@
     const rule = patrolRule(table, enemy);
     const goals = patrolGoals(table, enemy, rule);
     const here = placeOf(table, enemy.at);
+    /* 12-22 한탕과 허탕: 카지노의 장소는 고리로 돈다(「세팅: 도는 길 …」). */
+    const next = rule.goal.startsWith('시계') && ringNext(table, enemy, rule.goal.includes('반대'));
+    if (next) {
+      patrolStep(table, enemy, next);
+      return;
+    }
     if (!goals || !here) {
       const way = rule.goal.startsWith('시계') ? rule.goal + '으로 한 칸' : '카드에 적힌 곳 쪽으로';
       log(table, '알림 — 순찰 「' + nameOf(enemy.code) + '」: ' + way + ' 손으로 옮겨 주세요.');
@@ -406,8 +412,12 @@
       log(table, '알림 — 순찰 「' + nameOf(enemy.code) + '」: 갈 길이 ' + (steps.length ? '여럿이에요' : '없어요') + '. 손으로 옮겨 주세요.');
       return;
     }
-    enemy.at = steps[0].uid;
-    autoLog(table, '순찰 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(steps[0].code) + '」(으)로 이동했어요.');
+    patrolStep(table, enemy, steps[0]);
+  }
+
+  function patrolStep(table, enemy, place) {
+    enemy.at = place.uid;
+    autoLog(table, '순찰 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(place.code) + '」(으)로 이동했어요.');
     engageIfAlone(table, enemy, null);
   }
 
@@ -639,6 +649,7 @@
       .flatMap((seat) => seat.play.concat(seat.threat))
       .concat(table.enemies)
       .flatMap((host) => host.attached || [])
+      .concat(table.places.flatMap((place) => place.attach || []).filter((entry) => typeof entry === 'object'))
       .forEach((attached) => delete attached.exhausted);
   }
 
@@ -1045,7 +1056,7 @@
   /* 그 특성(영어 — 카드의 traits_en)을 가진 판 위 장소마다 표시 토큰 n. */
   function stepMarkTrait(table, step) {
     const hasTrait = (code) => ((MKH.data.card(code) || {}).traits_en || '').split('.').some((trait) => trait.trim() === step.trait);
-    table.places.filter((place) => hasTrait(place.code)).forEach((place) => (place.marks = (place.marks || 0) + step.count));
+    table.places.filter((place) => hasTrait(place.code)).forEach((place) => (place.marks = Math.max(0, (place.marks || 0) + step.count)));
   }
 
   /* 일 앞의 조건(js/auto.js STEP_GUARDS)마다 판정 하나. 조건이 없는 일은 늘 한다.

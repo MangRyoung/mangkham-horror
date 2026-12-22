@@ -22,6 +22,15 @@
     if (on >= 0) {
       return { kind: 'host', host, index: on, card: host.attached[on] };
     }
+    /* 12-22 고귀한 유산(셋을 다 이루면 승점 더미로): 주요사건 옆의 카드 · 주요사건/목적에 붙은 카드도 「이 카드」다. */
+    const side = item.uid && (table.agendaSide || []).find((one) => one.uid === item.uid);
+    if (side) {
+      return { kind: 'side', card: side };
+    }
+    const hung = item.uid && threadAttached(table, item.uid);
+    if (hung) {
+      return { kind: 'thread', deckName: hung.deckName, card: hung.item };
+    }
     const owner = seatList(table).find((seat) => zoneItem(seat, 'play', item.uid) || zoneItem(seat, 'threat', item.uid));
     return owner ? { kind: 'seat', seat: owner, card: zoneItem(owner, 'play', item.uid) || zoneItem(owner, 'threat', item.uid) } : null;
   }
@@ -74,6 +83,8 @@
       table.enemies.filter((enemy) => enemy.at === spot.card.uid).forEach((enemy) => (enemy.at = ''));
     },
     seat: (table, spot) => removeFromZones(spot.seat, spot.card),
+    side: (table, spot) => (table.agendaSide = table.agendaSide.filter((one) => one !== spot.card)),
+    thread: (table, spot) => (table[spot.deckName].attached = table[spot.deckName].attached.filter((one) => one !== spot.card)),
     played: (table, spot) => spot.seat.discard.splice(spot.index, 1),
     shown: (table, spot) => (table.enc.shown = shownList(table).filter((one, at) => at !== spot.index)),
   };

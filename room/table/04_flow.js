@@ -478,14 +478,15 @@
     const pick = dialogs().setupPick;
     /* 12-17 04:08 「[난이도=…]」 조건(타오르는 혼돈의 여왕 등 난이도별 캠페인 토큰)은 펴는 난이도를 답으로. */
     const level = (rules().DIFFICULTIES.find(([key]) => key === pick.difficulty) || [])[1];
-    const chosen = MKH.roomscene.pick(pick.ref, pick.edition, Object.assign({ 난이도: level }, dialogs().setupAnswers()));
+    const answers = MKH.roomscene.rolled(pick.ref, pick.edition, dialogs().setupAnswers());
+    const chosen = MKH.roomscene.pick(pick.ref, pick.edition, Object.assign({ 난이도: level }, answers));
     const sheets = MKH.store.list('sheets').filter((sheet) => (pick.sheets || []).includes(sheet.id));
     const made = rules().setup(
       Object.assign(chosen, { sheets, run: MKH.store.get('campaigns', pick.run), difficulty: pick.difficulty, manualBag: pick.manualBag }),
     );
     made.opened = Date.now();
     made.run = pick.run || '';
-    made.answers = dialogs().setupAnswers();
+    made.answers = answers;
     ui.openedHere = made.opened;
     host().write(table(), made);
     host().putSpeakers(sheets);
@@ -1038,6 +1039,13 @@
 
   /* 장소에 붙은 카드 위의 단서 · 자원(교섭 카드 — 콘스탄스 듀메인 · 마리아 드실바 …). 번호로만 놓인 카드는 { code } 로 바꿔 얹는다. */
   function attachedCount(next, kind, by) {
+    const loose = ui.focus.side
+      ? (next.agendaSide || []).find((item) => item.uid === ui.focus.side)
+      : ui.focus.threadCard && (rules().threadAttached(next, ui.focus.threadCard) || {}).item;
+    if (loose) {
+      loose[kind] = step(loose[kind] || 0, by);
+      return;
+    }
     const place = focusPlace(next);
     const index = ui.focus.attached;
     if (!place || !(place.attach || [])[index]) {

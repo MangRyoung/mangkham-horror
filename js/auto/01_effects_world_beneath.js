@@ -65,10 +65,29 @@
       ['고른 자산을(내가 조종하는 그 카드를 모두) 승점 더미로', '고른 자산 승점 더미로'],
     ],
     [
-      /^(여기|아무) 자산 골라 (납치|피해|공포) 특성 (\S+)$/,
+      /^(여기|아무) 자산 (골라|모두) (납치|피해|공포|소진|준비|단서|데려오기)(?: ([+-]?\d+))? (특성|카드) (\S+)$/,
       'laidAsset',
-      (found) => ({ here: found[1] === '여기', how: found[2], traits: found[3].split('|') }),
-      ['이 카드 장소의(판의 아무) 자산 — 조종하는 것 · 장소에 놓인 것 — 하나를 골라', '여기 자산 골라 납치 특성 Ally|Witness'],
+      (found) => ({
+        here: found[1] === '여기',
+        all: found[2] === '모두',
+        how: found[3],
+        by: Number(found[4] || 1),
+        traits: found[5] === '특성' ? found[6].split('|') : [],
+        codes: found[5] === '카드' ? found[6].split('|') : [],
+      }),
+      ['이 카드 장소의(판의 아무) 자산 — 조종하는 것 · 장소에 놓인 것 — 하나를 골라(또는 모두)', '여기 자산 골라 납치 특성 Ally|Witness'],
+    ],
+    [
+      /^납치된 자산 골라 여기 놓기( 소진)? 특성 (\S+)$/,
+      'rescueHere',
+      (found) => ({ spent: Boolean(found[1]), traits: found[2].split('|') }),
+      ['「납치된 카드」 더미의 자산 하나를 이 장소에', '납치된 자산 골라 여기 놓기 소진 특성 Scientist'],
+    ],
+    [
+      /^떠난 곳 자산 데려오기 특성 (\S+)$/,
+      'bringLaid',
+      (found) => ({ traits: found[1].split('|') }),
+      ['(「강제 이동 뒤」에) 떠난 장소에 놓인 그 특성 자산을 몇이든 함께', '떠난 곳 자산 데려오기 특성 Scientist'],
     ],
     [
       /^내 덱 위 (\d+)장 납치$/,
@@ -114,4 +133,15 @@
   MORE_IF_CONDS.push(
     [/^방금 카드 이야기$/, () => ({ kind: 'eventStory', want: true })],
     [/^고른 적 밑 카드 있음$/, () => ({ kind: 'pickedOver', want: true })],
+    [
+      /^자산 모임 (\S+(?: \+ \S+)*?)( 준비됨)?(?: @ (\S+))?$/,
+      (found) => ({
+        kind: 'assetsMet',
+        groups: found[1].split(' + ').map((part) => part.split('|')),
+        ready: Boolean(found[2]),
+        spots: found[3] ? found[3].split('|') : [],
+        want: true,
+      }),
+    ],
+    [/^자산 단서 있음 (\S+)$/, (found) => ({ kind: 'laidClues', codes: found[1].split('|'), want: true })],
   );

@@ -606,7 +606,7 @@ MKH.tableview = (function () {
       `<div class="toks">${tokens}</div>` +
       `<div class="standees${here.length > 2 ? ' crowd' : ''}">${here.map((seat) => standeeHtml(table, seat)).join('')}</div>` +
       `<div class="foes" data-drag="enemy" style="--step:${foeStep(foes.length)}px">${foes.map((enemy) => enemyHtml(table, enemy)).join('')}</div>` +
-      `<div class="attached" data-drag="attached">${(place.attach || []).map((item, index) => cardHtml(item.code || item, { action: 'attachedOpen', id: place.uid + ':' + index })).join('')}</div>`
+      `<div class="attached" data-drag="attached">${(place.attach || []).map((item, index) => cardHtml(item.code || item, { action: 'attachedOpen', id: place.uid + ':' + index, tilt: Boolean(item.exhausted) })).join('')}</div>`
     );
   }
 

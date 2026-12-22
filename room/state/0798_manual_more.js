@@ -326,9 +326,15 @@
   }
 
   function stepEveryoneTakes(table, step) {
-    standingSeats(table).forEach((seat) => (seat[step.field] = (seat[step.field] || 0) + step.by));
-    const words = { damage: '피해', horror: '공포', alarm: '경보' };
-    autoLog(table, '모든 조사자가 ' + words[step.field] + ' ' + step.by + '을(를) ' + (step.field === 'alarm' ? '올렸어요.' : '받았어요.'));
+    const seats = step.fallen
+      ? seatList(table).filter((seat) => DEFEAT_KINDS.includes(seat.defeated) || seat.defeated === 'card')
+      : standingSeats(table);
+    if (step.field === 'alarm') {
+      seats.forEach((seat) => raiseAlarm(table, seat, step.by));
+      return;
+    }
+    seats.forEach((seat) => (seat[step.field] = (seat[step.field] || 0) + step.by));
+    autoLog(table, '모든 조사자가 ' + (step.field === 'damage' ? '피해 ' : '공포 ') + step.by + '을(를) 받았어요.');
   }
 
   /* ── 12-20 주요사건 · 목적 뒷면 채우기(카드 번호 순서대로)에서 늘어난 세팅 일 ── */
@@ -362,7 +368,7 @@
     if (code && picks && picks.length > 1) {
       takeAsideCode(table, kept);
       const enemy = { uid: nextUid(table), code, damage: spawnDamage(table, step), exhausted: Boolean(step.exhausted), at: '', engaged: '' };
-      table.enemies.push(askSpawn(table, enemy, picks, ASIDE_PICKS[step.places[0]].name));
+      table.enemies.push(askSpawn(table, enemy, picks, (ASIDE_PICKS[step.places[0]] || { name: '적힌 곳' }).name));
       return;
     }
     if (!code || !place) {
@@ -1084,10 +1090,13 @@
   }
 
   function stepDiscardTraitShuffle(table, step) {
-    const taken = table.enc.discard.filter((code) => hasTraitCode(code, step.trait));
+    const taken = table.enc.discard.filter((code) => (step.codes ? step.codes.includes(code) : hasTraitCode(code, step.trait)));
     table.enc.discard = table.enc.discard.filter((code) => !taken.includes(code));
     table.enc.deck = shuffle(table.enc.deck.concat(taken));
-    autoLog(table, '조우 버린 더미에서 ' + step.trait + ' 카드 ' + taken.length + '장을 조우 덱에 섞었어요.');
+    autoLog(
+      table,
+      '조우 버린 더미에서 ' + (step.trait || '「' + nameOf((step.codes || [''])[0]) + '」') + ' 카드 ' + taken.length + '장을 조우 덱에 섞었어요.',
+    );
   }
 
   function effectDigDraw(table, seat) {

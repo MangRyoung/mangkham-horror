@@ -454,6 +454,11 @@
       .filter((line) => line.kind === 'always');
   }
 
+  /* 12-22 한탕과 허탕 「타짜」: 게임 아이콘을 바꾸는 자산({ count } — 없으면 null). */
+  function dealSwap(code) {
+    return effects('cards', code, 'dealSwap')[0] || null;
+  }
+
   function swarmWord(code) {
     return (effects('cards', code, 'swarmCount')[0] || {}).word || '';
   }
@@ -818,10 +823,12 @@
      주요목적이 넘어갈 때 놓는 장소 · 범람 단계 · 지역 이동처럼 TTS 도우미가 진행 중에 해 주던 일을 이 단추로 적는다. */
   const WHOLE_STEP_HEADS = ['알림: ', '시작 적: '];
 
-  /* 일 앞의 조건 「[…] 」 표(실행은 room/state.js stepApplies 의 STEP_GUARDS). 줄마다 조건은 하나.
+  /* 일 앞의 조건 「[…] 」 표(실행은 room/state.js stepApplies 의 STEP_GUARDS). 조건은 겹쳐 적을 수 있다(모두 맞을 때).
      12-13 망령 「남은 일 해」(엑셀시어 주요목적 84004 뒷면 「단서 자산이 플레이 중이면 …」): 「[플레이 중 <카드>|<카드>] 」 — 조사자 누구든 그 카드를 플레이 영역에 두고 있을 때만.
      12-17 05:16 지하 세계의 포식자 주요사건 3 「주요목적 1이면 … / 2나 3이면 …」: 「[주요목적 1|2] 」 — 지금 주요목적이 그 장일 때만(1부터). */
   const STEP_GUARDS = [
+    /* 12-22 한탕과 허탕(혼자면 역할 자산 둘) · 광기의 미궁. */
+    [/^\[(\d)인이하\] (.+)$/, (found) => ({ maxPlayers: Number(found[1]) })],
     [/^\[(\d)인이상\] (.+)$/, (found) => ({ minPlayers: Number(found[1]) })],
     [/^\[플레이 중 (\S+)\] (.+)$/, (found) => ({ inPlay: found[1].split('|') })],
     /* 12-20 피의 제단 주요목적 3 「네크로노미콘(올라우스 웜미우스 번역본)이 플레이 중이면 R2, 아니면 R3」. */
@@ -834,15 +841,19 @@
     [/^\[따로 둠 (\S+)\] (.+)$/, (found) => ({ asideHas: found[1].split('|') })],
     /* 12-19 22:55 시험방 제보(도박장 주요목적 1b 「주요사건 1이면 …」 · 과외 활동 「실험체가 판에 있으면 / 없으면」). */
     [/^\[주요사건 ([\d|]+)\] (.+)$/, (found) => ({ agendaAt: found[1].split('|').map(Number) })],
+    /* 12-22 시간을 넘나드는 계략 뒷면 「그 모의가 판에 있으면」 — 주요사건 옆에 놓인 이야기 카드. */
+    [/^\[옆에 (\S+)\] (.+)$/, (found) => ({ besideHas: found[1].split('|') })],
     [/^\[판에 없음 (\S+)\] (.+)$/, (found) => ({ offBoard: found[1].split('|') })],
     [/^\[판에 (\S+)\] (.+)$/, (found) => ({ onBoard: found[1].split('|') })],
   ];
 
   function sceneStep(text) {
     const guard = STEP_GUARDS.map(([pattern, read]) => [text.match(pattern), read]).find(([found]) => found);
-    const body = guard ? guard[0][guard[0].length - 1] : text;
-    const step = parsePlain(WHOLE_STEP_HEADS.some((head) => body.startsWith(head)) ? body : '세팅: ' + body);
-    return guard ? Object.assign(step, { line: text }, guard[1](guard[0])) : step;
+    if (guard) {
+      /* 조건은 겹쳐 적을 수 있다: 「[옆에 X] [판에 Y] 일」 = 둘 다 맞을 때. */
+      return Object.assign(sceneStep(guard[0][guard[0].length - 1]), { line: text }, guard[1](guard[0]));
+    }
+    return parsePlain(WHOLE_STEP_HEADS.some((head) => text.startsWith(head)) ? text : '세팅: ' + text);
   }
 
   /* 단추가 하는 일의 글 → 세팅 동작들(모르는 꼴은 kind 가 'unknown'). */
@@ -862,6 +873,11 @@
   function count(text, investigators) {
     const found = String(text).match(/^인원([+-]\d+)?$/);
     const atLeast = String(text).match(/^(\d+)인이상$/);
+    /* 「12-3인원」 = 12 에서 조사자마다 3씩 뺀 수(불안한 동맹의 에드윈 베넷). */
+    const lessEach = String(text).match(/^(\d+)-(\d+)인원$/);
+    if (lessEach) {
+      return Math.max(0, Number(lessEach[1]) - Number(lessEach[2]) * investigators);
+    }
     if (atLeast) {
       return investigators >= Number(atLeast[1]) ? 1 : 0;
     }
@@ -972,6 +988,7 @@
     enemyMods,
     always,
     swarmWord,
+    dealSwap,
     placeTests,
     prey,
     choiceStats,

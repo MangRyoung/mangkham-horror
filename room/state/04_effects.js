@@ -531,11 +531,11 @@
       detachCard(table, 'enemy:' + spot.host.uid, spot.index);
       return;
     }
-    if (item.thread) {
+    if (item.thread || (spot && spot.kind === 'thread')) {
       leaveThread(table, item.uid, 'discard');
       return;
     }
-    if (item.side) {
+    if (item.side || (spot && spot.kind === 'side')) {
       leaveAgendaSide(table, item.uid, '');
       return;
     }
@@ -602,7 +602,15 @@
   /* 12-19 교섭 단추: 판정을 끝낼 때 「이 카드」를 다시 찾을 수 있게 누른 카드의 자리(uid · 장소)도 적어 둔다(078_parley selfSpot). */
   /* 12-22: 고른 대상(table.target)도 — 「성공하면 적 쓰러뜨리기」가 판정을 열 때 고른 그 적에게. */
   function laterEntry(table, seat, item, effect) {
-    return { seat: seat.id, code: item.code, uid: item.uid || '', place: item.place || '', target: table.target || '', effects: effect.effects };
+    return {
+      seat: seat.id,
+      code: item.code,
+      uid: item.uid || '',
+      place: item.place || '',
+      host: item.host || '',
+      target: table.target || '',
+      effects: effect.effects,
+    };
   }
   function successDoEffects(table) {
     laterEffects(table, table.test.successDo);
@@ -1202,7 +1210,7 @@
 
   /* 12-17 09:34 경보 수치(달의 어두운 면 · 카지노): 조사자마다 seat.alarm. */
   function raiseAlarm(table, seat, by) {
-    seat.alarm = Math.max(0, (seat.alarm || 0) + by);
+    seat.alarm = Math.min(table.alarmMost || Infinity, Math.max(table.alarmLeast || 0, (seat.alarm || 0) + by));
     autoLog(table, seat.name + ': 경보 ' + (by > 0 ? '+' : '') + by + ' → ' + seat.alarm + '.');
   }
 

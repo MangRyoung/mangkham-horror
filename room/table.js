@@ -933,10 +933,8 @@ MKH.table = (function () {
         (owner ? ' — ' + owner.name + '의 카드' : '') +
         '. 판에서 조사자 매트 · 승점 더미 · 다른 장소로 끌어 놓아도 돼요.',
       body:
-        cardButtonsUse(code, 'clues') || cardButtonsUse(code, 'res') || item.clues || item.res
-          ? view().counter('attachedClue', item.clues || 0, '단서', 0, '', 'clue') +
-            view().counter('attachedRes', item.res || 0, '자원', 0, '', 'resource')
-          : '',
+        (cardButtonsUse(code, 'clues') || cardButtonsUse(code, 'res') || item.clues || item.res ? countersOf(item) : '') +
+        (cardOf(code).type_code === 'asset' ? laidHurts(cardOf(code), item) : ''),
       primary: attachedTests(code)
         .concat(attachedButtons(place, code))
         .concat(
@@ -950,11 +948,27 @@ MKH.table = (function () {
         .concat([
           ['attachedMoveOpen', '다른 장소로'],
           ['attachedToCardOpen', '판의 적 · 자산에 붙이기…'],
+          ['attachedExhaust', item.exhausted ? '준비하기' : '소진하기'],
           ['attachedVictory', '승점 더미로'],
           ['attachedDiscard', owner ? owner.name + '의 버린 더미로' : '조우 버린 더미로'],
         ])
         .concat(manualActOffer(code), item.veiled ? [['attachedFlip', '뒤집어 정체 보기']] : faceOffer(code, 'attachedFlip')),
     });
+  }
+
+  /* 판의 카드(장소에 붙은 카드 · 주요사건 옆 · 주요사건/목적에 붙은 카드) 위의 단서 · 자원 칸. */
+  function countersOf(item) {
+    return (
+      view().counter('attachedClue', item.clues || 0, '단서', 0, '', 'clue') + view().counter('attachedRes', item.res || 0, '자원', 0, '', 'resource')
+    );
+  }
+
+  /* 12-22 장소에 놓인 이야기 자산(시간을 넘나드는 계략의 과학자들 …): 체력 · 정신력이 있으면 받은 피해 · 공포 칸. */
+  function laidHurts(card, item) {
+    return (
+      (card.health > 0 ? view().counter('attachedDamage', item.damage || 0, '피해', card.health) : '') +
+      (card.sanity > 0 ? view().counter('attachedHorror', item.horror || 0, '공포', card.sanity) : '')
+    );
   }
 
   /* 12-19 22:55 시험방 제보 「장소 및 조우 카드의 행동 격발 기능 다수 누락」 · 망령 「수동 처리는 다 할 수 있어야」:
@@ -1017,6 +1031,7 @@ MKH.table = (function () {
       title: cardOf(item.code).name,
       code: item.code,
       note: '주요사건 옆에 놓인 카드. 라운드 끝에 버리는 카드는 탁자가 버려요(자동 처리가 켜져 있을 때).',
+      body: countersOf(item),
       /* 12-20 민간인을 구하라(주요사건 옆 이야기 카드): 그 카드의 능력 단추도 여기서. */
       primary: MKH.auto
         .buttons(item.code)
@@ -1025,7 +1040,10 @@ MKH.table = (function () {
       secondary: rules()
         .seatList(table())
         .map((seat) => ['sideThreat', seat.name + '의 위협 영역으로', { id: seat.id }])
-        .concat([['zoom', '크게 보기', { id: item.code }]]),
+        .concat([
+          ['sideMove', '옮기기… (승점 더미 · 게임에서 빼기 · 장소 …)'],
+          ['zoom', '크게 보기', { id: item.code }],
+        ]),
     });
   }
 
@@ -1041,6 +1059,7 @@ MKH.table = (function () {
       title: cardOf(found.item.code).name,
       code: found.item.code,
       note: rules().threadWord(found.deckName) + '에 붙은 카드. 그 장이 넘어가면 탁자가 버려요.',
+      body: countersOf(found.item),
       primary: [['threadAttachedDo', '버리기', { primary: true, id: 'discard' }]],
       secondary: [['threadAttachedDo', other[1], { id: other[0] }]]
         .concat(
@@ -3104,14 +3123,15 @@ MKH.table = (function () {
     const pick = dialogs().setupPick;
     /* 12-17 04:08 「[난이도=…]」 조건(타오르는 혼돈의 여왕 등 난이도별 캠페인 토큰)은 펴는 난이도를 답으로. */
     const level = (rules().DIFFICULTIES.find(([key]) => key === pick.difficulty) || [])[1];
-    const chosen = MKH.roomscene.pick(pick.ref, pick.edition, Object.assign({ 난이도: level }, dialogs().setupAnswers()));
+    const answers = MKH.roomscene.rolled(pick.ref, pick.edition, dialogs().setupAnswers());
+    const chosen = MKH.roomscene.pick(pick.ref, pick.edition, Object.assign({ 난이도: level }, answers));
     const sheets = MKH.store.list('sheets').filter((sheet) => (pick.sheets || []).includes(sheet.id));
     const made = rules().setup(
       Object.assign(chosen, { sheets, run: MKH.store.get('campaigns', pick.run), difficulty: pick.difficulty, manualBag: pick.manualBag }),
     );
     made.opened = Date.now();
     made.run = pick.run || '';
-    made.answers = dialogs().setupAnswers();
+    made.answers = answers;
     ui.openedHere = made.opened;
     host().write(table(), made);
     host().putSpeakers(sheets);
@@ -3664,6 +3684,13 @@ MKH.table = (function () {
 
   /* 장소에 붙은 카드 위의 단서 · 자원(교섭 카드 — 콘스탄스 듀메인 · 마리아 드실바 …). 번호로만 놓인 카드는 { code } 로 바꿔 얹는다. */
   function attachedCount(next, kind, by) {
+    const loose = ui.focus.side
+      ? (next.agendaSide || []).find((item) => item.uid === ui.focus.side)
+      : ui.focus.threadCard && (rules().threadAttached(next, ui.focus.threadCard) || {}).item;
+    if (loose) {
+      loose[kind] = step(loose[kind] || 0, by);
+      return;
+    }
     const place = focusPlace(next);
     const index = ui.focus.attached;
     if (!place || !(place.attach || [])[index]) {
@@ -3981,6 +4008,10 @@ MKH.table = (function () {
       const seat = shownSeat(table());
       const item = rules().zoneItem(seat, ui.focus.zone, ui.focus.uid);
       openMove({ from: 'zone', seat: seat.id, zone: ui.focus.zone, uid: item.uid, code: item.code });
+    },
+    sideMove: () => {
+      const item = (table().agendaSide || []).find((entry) => entry.uid === ui.focus.side);
+      openMove({ from: 'side', uid: item.uid, code: item.code });
     },
     placePileAroundOpen: () => {
       ui.aroundPlace = focusPlace(table()).uid;
@@ -4785,15 +4816,21 @@ MKH.table = (function () {
     enemyRes: (data) => change((next) => (focusEnemy(next).res = step(focusEnemy(next).res || 0, data.by))),
     attachedButton: (data) => {
       const place = rules().placeOf(table(), ui.focus.uid);
-      const item = place && (place.attach || [])[ui.focus.attached];
-      if (item) {
+      if (place && (place.attach || [])[ui.focus.attached]) {
         thenDecide(() =>
-          changeActor((seat, next) => rules().pressButton(next, seat, { code: item.code || item, place: place.uid }, Number(data.id))),
+          changeActor((seat, next) => rules().pressButton(next, seat, rules().laidCard(focusPlace(next), ui.focus.attached), Number(data.id))),
         );
       }
     },
     attachedClue: (data) => change((next) => attachedCount(next, 'clues', data.by)),
     attachedRes: (data) => change((next) => attachedCount(next, 'res', data.by)),
+    attachedDamage: (data) => change((next) => attachedCount(next, 'damage', data.by)),
+    attachedHorror: (data) => change((next) => attachedCount(next, 'horror', data.by)),
+    attachedExhaust: () =>
+      change((next) => {
+        const card = rules().laidCard(focusPlace(next), ui.focus.attached);
+        card.exhausted = !card.exhausted;
+      }),
     placeButtonTarget: (data) =>
       thenDecide(() => changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), ui.pendingButton, data.id))),
     placeAround: (data) => change((next) => (focusPlace(next).around = step(focusPlace(next).around || 0, data.by))),
@@ -5120,6 +5157,9 @@ MKH.table = (function () {
     'enemyRes',
     'attachedClue',
     'attachedRes',
+    'attachedDamage',
+    'attachedHorror',
+    'attachedExhaust',
     'enemyDoom',
     'enemyMutation',
     'enemyMod',

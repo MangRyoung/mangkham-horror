@@ -229,6 +229,10 @@
       }
       return item ? item.code : '';
     },
+    side: (table, src) => {
+      table.agendaSide = (table.agendaSide || []).filter((one) => one.uid !== src.uid);
+      return src.code;
+    },
     place: (table, src) => {
       const place = placeOf(table, src.uid);
       return place ? liftPlace(table, place).code : '';

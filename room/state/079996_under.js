@@ -312,9 +312,10 @@
   }
 
   /* 조종하는 자산과 장소에 놓인 이야기 자산(목격자)을 함께 후보로. */
-  function laidAssetSpots(table, item, effect) {
-    const here = effect.here && hereOf(table, item);
-    const fits = (code) => typeOf(code) === 'asset' && traitsFit(code, effect.traits);
+  function laidAssetSpots(table, seat, item, effect) {
+    const here = effect.here && (hereOf(table, item) || placeOf(table, (seat || {}).at));
+    const named = effect.codes || [];
+    const fits = (code) => typeOf(code) === 'asset' && (named.length ? named.includes(code) : traitsFit(code, effect.traits));
     const near = (uid) => !effect.here || (here && here.uid === uid);
     const held = standingSeats(table)
       .filter((one) => near(one.at))
@@ -331,15 +332,17 @@
   }
 
   function effectLaidAsset(table, seat, item, effect) {
+    const doing = (at) => ({ op: 'laidAssetDo', at, how: effect.how, by: effect.by });
+    const spots = laidAssetSpots(table, seat, item, effect);
+    if (effect.all) {
+      spots.forEach((at) => effectLaidAssetDo(table, seat, item, doing(at)));
+      return;
+    }
     askOne(
       table,
       seat,
       item,
-      laidAssetSpots(table, item, effect).map((at) => ({
-        text: '「' + nameOf(at.code) + '」',
-        tile: { card: at.code, owner: at.owner },
-        effects: [{ op: 'laidAssetDo', at, how: effect.how }],
-      })),
+      spots.map((at) => ({ text: '「' + nameOf(at.code) + '」', tile: { card: at.code, owner: at.owner }, effects: [doing(at)] })),
       '고를 자산이 없어요.',
     );
   }
@@ -357,16 +360,108 @@
       }
       return;
     }
-    const take = how === '피해' ? 'damage' : 'horror';
     const place = at.place && placeOf(table, at.place);
-    const index = laidIndex(place, at.code);
-    if (index >= 0 && typeof place.attach[index] === 'string') {
-      place.attach[index] = { code: at.code };
+    const asset = place ? laidCard(place, laidIndex(place, at.code)) : zoneItem(table.seats[at.owner], 'play', at.uid);
+    if (!asset) {
+      return;
     }
-    const asset = place ? place.attach[index] : zoneItem(table.seats[at.owner], 'play', at.uid);
-    if (asset) {
-      hurtAsset(table, table.seats[at.owner] || seat, asset, { take, by: 1 });
+    if (['소진', '준비'].includes(how)) {
+      asset.exhausted = how === '소진';
+      log(table, '「' + nameOf(at.code) + '」을(를) ' + how + '했어요.');
+      return;
     }
+    if (how === '단서') {
+      asset.clues = Math.max(0, (asset.clues || 0) + effect.by);
+      log(table, '「' + nameOf(at.code) + '」의 단서 ' + asset.clues + '개.');
+      return;
+    }
+    if (how === '데려오기') {
+      callLaid(table, seat, place, asset);
+      return;
+    }
+    hurtAsset(table, table.seats[at.owner] || seat, asset, { take: how === '피해' ? 'damage' : 'horror', by: effect.by });
+  }
+
+  /* 12-22 불안한 동맹 「에드윈 베넷을 준비시키고 내 장소로」: 장소에 놓인 자산을 내 장소로 옮긴다. */
+  function callLaid(table, seat, from, asset) {
+    const to = placeOf(table, seat.at);
+    asset.exhausted = false;
+    if (!from || !to || from === to) {
+      return;
+    }
+    from.attach.splice(from.attach.indexOf(asset), 1);
+    to.attach = (to.attach || []).concat(Object.assign(asset, { place: to.uid }));
+    moveLog(table, '「' + nameOf(asset.code) + '」을(를) 「' + nameOf(to.code) + '」(으)로 옮겼어요.', asset.code, { seat });
+  }
+
+  /* 「A 와 B 가 이 장소에 있으면」(고귀한 유산): 묶음마다 그중 한 장이 내 장소에. 적힌 장소가 있으면 내가 그 장소에 있을 때만. */
+  IF_CHECKS.assetsMet = (table, seat, cond) => {
+    const here = placeOf(table, seat.at);
+    if (!here || (cond.spots.length && !cond.spots.includes(here.code))) {
+      return false;
+    }
+    const spots = laidAssetSpots(table, seat, {}, { here: true, codes: cond.groups.flat() });
+    const ready = (at) => !(at.place ? laidCard(here, laidIndex(here, at.code)) : zoneItem(table.seats[at.owner], 'play', at.uid)).exhausted;
+    return cond.groups.every((group) => spots.some((at) => group.includes(at.code) && (!cond.ready || ready(at))));
+  };
+
+  IF_CHECKS.laidClues = (table, seat, cond) =>
+    table.places.some((place) => (place.attach || []).some((entry) => cond.codes.includes(entry.code) && (entry.clues || 0) > 0));
+
+  /* 장소에 놓인 카드 한 장(소진 · 피해를 적어 둘 수 있게 늘 객체로, 어느 장소인지도). */
+  function laidCard(place, index) {
+    return place && (place.attach || [])[index] ? Object.assign(attachedEntry(place, index), { place: place.uid }) : null;
+  }
+
+  /* 12-22 시간을 넘나드는 계략 「납치된 [과학자] 자산을 구해 틴달로스에 소진된 채」. */
+  function effectRescueHere(table, seat, item, effect) {
+    const taken = Array.from(new Set(pileOf(table, ABDUCTED))).filter((code) => traitsFit(code, effect.traits));
+    askOne(
+      table,
+      seat,
+      item,
+      taken.map((code) => ({ text: '「' + nameOf(code) + '」', tile: { card: code }, effects: [{ op: 'rescueLay', code, spent: effect.spent }] })),
+      '구할 카드가 「납치된 카드」 더미에 없어요.',
+    );
+  }
+
+  function effectRescueLay(table, seat, item, effect) {
+    const pile = pileOf(table, ABDUCTED);
+    const place = hereOf(table, item) || placeOf(table, seat.at);
+    if (place && pile.includes(effect.code)) {
+      pile.splice(pile.indexOf(effect.code), 1);
+      place.attach = (place.attach || []).concat({ code: effect.code, exhausted: effect.spent, place: place.uid });
+      moveLog(table, seat.name + ': 「' + nameOf(effect.code) + '」을(를) 구해 「' + nameOf(place.code) + '」에 놓았어요.', effect.code, { seat });
+    }
+  }
+
+  /* 「내가 이동하면 그 장소의 [과학자] 자산을 몇이든 함께」: 떠난 장소에 놓인 자산을 지금 내 장소로. */
+  function effectBringLaid(table, seat, item, effect) {
+    const from = placeOf(table, eventOf(table).from);
+    const codes = ((from || {}).attach || []).map((entry) => entry.code || entry).filter((code) => traitsFit(code, effect.traits));
+    if (!codes.length) {
+      return;
+    }
+    const bring = (list) => ({ op: 'bringThese', from: from.uid, codes: list });
+    const options = codes.map((code) => ({ text: '「' + nameOf(code) + '」만', tile: { card: code }, effects: [bring([code])] }));
+    const all = codes.length > 1 ? [{ text: '모두 함께', effects: [bring(codes)] }] : [];
+    askOne(table, seat, item, all.concat(options, { text: '두고 가기', effects: [{ op: 'ignoreNote', why: '두고 갔어요' }] }), '');
+  }
+
+  function effectBringThese(table, seat, item, effect) {
+    const from = placeOf(table, effect.from);
+    const to = placeOf(table, seat.at);
+    if (!from || !to) {
+      return;
+    }
+    effect.codes.forEach((code) => {
+      const card = laidCard(from, laidIndex(from, code));
+      if (card) {
+        from.attach.splice(from.attach.indexOf(card), 1);
+        to.attach = (to.attach || []).concat(Object.assign(card, { place: to.uid }));
+        moveLog(table, '「' + nameOf(code) + '」이(가) ' + seat.name + '과(와) 함께 「' + nameOf(to.code) + '」(으)로 갔어요.', code, { seat });
+      }
+    });
   }
 
   /* 「이야기 자산이 쓰러지려 하면 대신 납치」하는 장이 나와 있으면 버리지 않고 그 장에 맡긴다. */
@@ -477,6 +572,10 @@
     assetWin: effectAssetWin,
     laidAsset: effectLaidAsset,
     laidAssetDo: effectLaidAssetDo,
+    rescueHere: effectRescueHere,
+    rescueLay: effectRescueLay,
+    bringLaid: effectBringLaid,
+    bringThese: effectBringThese,
     foeUnder: effectFoeUnder,
     underToFoe: effectUnderToFoe,
     foeOntoFoe: effectFoeOntoFoe,
