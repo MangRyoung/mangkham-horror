@@ -643,6 +643,9 @@
       body: view().upgradesHtml(seat, card.code) + view().tabooNote(card.code),
       note:
         (MKH.auto.discardPlayOnly(card.code) ? '손에서는 못 내는 카드예요(버린 더미 창의 「여기서 내기」로). ' : '') +
+        (card.type_code === 'asset' && ![card.code, ''].includes(rules().heldBlock(seat, '자산 내기 막기'))
+          ? '손에 「' + cardOf(rules().heldBlock(seat, '자산 내기 막기')).name + '」이(가) 있어 자산을 낼 수 없어요. '
+          : '') +
         (cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : ''),
       primary: handActButtons(card, cost).concat(
         [

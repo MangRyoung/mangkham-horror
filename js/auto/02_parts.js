@@ -263,7 +263,25 @@
   /* 구문 표: [꼴(정규식), 종류, 읽은 값을 만드는 함수, 본보기 [이름, 줄]]. 새 구문은 여기에 줄을 더한다 — 다른 곳에서 줄을 따로 뜯어 읽지 않는다.
      본보기는 카드에 적을 수 있는 구문에만 단다(커스텀 카드 편집기가 그 줄을 단추로 보여 준다 — cardGuide). EFFECTS 의 넷째 칸도 같은 본보기. */
   /* 고대 표식 「X = <셈>( <대상>)( ×n)」: 셈 이름은 room/state ELDER_COUNTS 의 열쇠(띄어쓰기가 든 이름이 있어 아는 이름부터 맞춘다). */
-  const ELDER_COUNT_NAMES = ['내 장소 단서', '내 장소 적', '소진된 적', '특성 자산', '판정 토큰', '손 카드', '주머니', '공포', '피해', '자원'];
+  /* 12-22 「손에 있는 동안: …」: 막는 것(blocks) · 손 크기(hand) · 능력치(stat). */
+  function heldRule(text) {
+    const [, word, by] = text.match(/^(.+?) ?([+-]\d+)?$/);
+    return { blocks: by ? '' : word, stat: STAT_KEYS[word] || '', hand: word === '손 크기' ? Number(by) : 0, by: Number(by || 0) };
+  }
+
+  const ELDER_COUNT_NAMES = [
+    '내 장소 단서',
+    '내 장소 적',
+    '소진된 적',
+    '특성 자산',
+    '판정 토큰',
+    '손 카드',
+    '주머니',
+    '덱 위 비용',
+    '공포',
+    '피해',
+    '자원',
+  ];
 
   function elderCountOf(found) {
     const body = found[1];

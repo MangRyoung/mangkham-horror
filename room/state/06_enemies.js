@@ -326,9 +326,12 @@
   /* 신화 단계: 조사자 모두가 차례로 조우 카드를 한 장씩 뽑는다(뽑은 카드를 나란히 보여 준다). */
   function drawEncounterForAll(table) {
     const blocked = currentThreadCodes(table).find((code) => MKH.auto.noMythosDraw(code));
-    if (table.skipDraw && table.skipDraw.round === table.round) {
-      log(table, '「' + nameOf(table.skipDraw.code) + '」 — 이번 신화 단계의 조우 카드 뽑기를 건너뛰어요.');
-      delete table.skipDraw;
+    const skip = table.skipDraw;
+    if (skip && (skip.round === table.round || (skip.next && skip.round + 1 === table.round))) {
+      log(table, '「' + nameOf(skip.code) + '」 — 이번 신화 단계의 조우 카드 뽑기를 건너뛰어요.');
+      if (!skip.next || skip.round !== table.round) {
+        delete table.skipDraw;
+      }
       return [];
     }
     if (blocked) {

@@ -848,7 +848,7 @@ MKH.auto = (function () {
     [/^이 적 피해 (-?\d+)$/, 'selfHit', (found) => ({ count: Number(found[1]) }), ['이 적에게 피해(- 면 치유)', '이 적 피해 1']],
     /* 12-19 망령 「강제 「라운드 · 단계 끝 / 들어오면」 약 120장」: 강제의 조건 · 이 카드가 있는 장소의 조사자마다(room/state 0785_board_forced.js). */
     [
-      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|행동 없음|행동 있음|중독됨|여기 특성|여기 열쇠 없음|여기 탑승물 있음|토큰|조사 중|회피 중|전투 또는 회피 중|판정 차이 이상|판정 차이 이하|실패 차이 이상|내 열쇠 없음|내 열쇠 있음|적 단계|내 장소 범람|내 공허 이상)(?: (.+))?$/,
+      /^조건 (이 적 준비됨|여기 조사자 있음|여기 조사자 없음|여기 단서 있음|여기 단서 없음|내 장소 완전 범람|손 없음|행동 없음|행동 있음|중독됨|여기 특성|여기 열쇠 없음|여기 탑승물 있음|토큰|조사 중|회피 중|전투 또는 회피 중|판정 차이 이상|판정 차이 이하|실패 차이 이상|내 열쇠 없음|내 열쇠 있음|적 단계|내 장소 범람|내 공허 이상|여기 준비된 적 있음)(?: (.+))?$/,
       'forcedIf',
       (found) => ({ when: found[1], arg: found[2] || '' }),
       ['조건이 안 맞으면 뒤의 일을 하지 않기(강제)', '조건 이 적 준비됨'],
@@ -1274,9 +1274,9 @@ MKH.auto = (function () {
       ['라운드 동안 그 능력 대신 쓸 수 있는 능력(높은 쪽을 셈)', '라운드 끝까지 힘 민첩 대신 지식'],
     ],
     [
-      /^차례 끝까지 (조사|전투|회피) \+(\d+)$/,
+      /^차례 끝까지 (조사|전투|회피|교섭) \+(\d+)$/,
       'turnKind',
-      (found) => ({ kind: ACT_KINDS[found[1]], by: Number(found[2]) }),
+      (found) => ({ kind: ACT_KINDS[found[1]] || 'parley', by: Number(found[2]) }),
       ['차례 끝까지 그 판정에 보정', '차례 끝까지 조사 +3'],
     ],
     [
@@ -1437,7 +1437,7 @@ MKH.auto = (function () {
       ['장소를 골라 이동(멈출 수 있음)', '이동 고르기 이어진 곳 교전 안 함 ×3까지'],
     ],
     [
-      /^골라 들이기 (손|버린 더미|모두의 버린 더미|덱|덱 위 \d+장|덱과 버린 더미) (\S+)(?: 비용 (그대로|-\d+|-X|-차이|X))?(?: (차례 끝에 손으로|라운드 끝에 버리기|라운드 끝에 덱에 섞기))?$/,
+      /^골라 들이기 (손|버린 더미|모두의 버린 더미|덱|덱 위 \d+장|덱과 버린 더미) (\S+)(?: 비용 (그대로|-\d+|-X|-차이|X))?(?: (차례 끝에 손으로|라운드 끝에 버리기|라운드 끝에 덱에 섞기|이 카드에 얹기))?$/,
       'putPick',
       (found) => ({ from: found[1], traits: found[2] === '아무거나' ? [] : found[2].split('|'), cost: found[3] || '', after: found[4] || '' }),
       ['자산을 골라 바로 플레이 영역에(비용을 적으면 그만큼 냄)', '골라 들이기 손 Item 차례 끝에 손으로'],
@@ -1594,9 +1594,15 @@ MKH.auto = (function () {
       ['조우 덱 위 카드 중 하나를 골라 뽑고 나머지는 버리기', '조우 덱 위 3장에서 골라 뽑기'],
     ],
     [
-      /^덱 위 (\d+)장에서 골라 뽑기 (\d+)장( 2배)?$/,
+      /^덱 위 (\d+)장에서 골라 뽑기 (\d+)장( 2배)?( 남은 것 밑으로)?(?: (사건|기술|자산|카드) (\S+))?$/,
       'topPick',
-      (found) => ({ count: Number(found[1]), left: Number(found[2]) * (found[3] ? 2 : 1) }),
+      (found) => ({
+        count: Number(found[1]),
+        left: Number(found[2]) * (found[3] ? 2 : 1),
+        bury: Boolean(found[4]),
+        type: found[5] ? ATTACH_TYPES[found[5]] : '',
+        traits: found[6] && found[6] !== '아무거나' ? found[6].split('|') : [],
+      }),
       ['덱 위 n장 중 골라 손으로(덱은 섞음)', '덱 위 6장에서 골라 뽑기 2장'],
     ],
     [
@@ -1649,6 +1655,238 @@ MKH.auto = (function () {
     [/^셈 (.+) 이상 (\d+)$/, (found) => ({ kind: 'countAtLeast', want: true, word: found[1], count: Number(found[2]) })],
     [/^무시한 토큰과 같음$/, () => ({ kind: 'tokenTwin', want: true })],
   ];
+  /* ── 조각 01_effects_rest.js — 일의 표에 더하는 줄: 여러 장 한꺼번에 · 조사자 밑 카드 · 뽑은 조우 카드 무르기 · 단계 · 정산 ── */
+  /* 12-22 09:59 망령 「더 자동화 해 남은 것도」: 줄이 하나도 없던 카드(약점 폭로 · 조사자 본인 능력 · 반응)들이 함께 쓰는 일.
+     실행은 room/state 07996_rest. 자산을 세고 고르는 꼬리말은 「 특성 X」 · 「 상처 있는」 두 가지. */
+  const assetFilter = (trait, hurt) => ({ traits: trait ? trait.split('|') : [], hurt: Boolean(hurt) });
+
+  const GAME_END_KEYS = { '외상 육체': 'physical', '외상 정신': 'mental', 경험치: 'xp' };
+
+  EFFECTS.push(
+    [
+      /^버린 더미 게임에서 빼기( 약점 빼고)?$/,
+      'purgeDiscard',
+      (found) => ({ keepWeak: Boolean(found[1]) }),
+      ['내 버린 더미를 게임에서 빼기', '버린 더미 게임에서 빼기'],
+    ],
+    [
+      /^자산 모두 (버리기|덱에 섞기|준비)(?: 특성 (\S+))?( 상처 있는)?$/,
+      'assetsAll',
+      (found) => Object.assign({ how: found[1] }, assetFilter(found[2], found[3])),
+      ['내 자산을 모두(특성 · 피해나 공포가 있는 것만)', '자산 모두 버리기 상처 있는'],
+    ],
+    [/^고른 적 준비$/, 'pickedReady', () => ({}), ['고른 적 준비', '적마다 1칸: 고른 적 준비']],
+    [
+      /^고른 적 다음 피해 \+(\d+)$/,
+      'pickedOpen',
+      (found) => ({ by: Number(found[1]) }),
+      ['이번 차례 그 적이 다음에 받는 피해를 더', '고른 적 다음 피해 +1'],
+    ],
+    [/^고른 적 자원 ([+-]\d+)$/, 'pickedRes', (found) => ({ by: Number(found[1]) }), ['고른 적 위의 자원(현상금 …)', '고른 적 자원 +1']],
+    [/^고른 적 조우 덱에 섞기$/, 'pickedToDeck', () => ({}), ['고른 적을 조우 덱에 섞기', '고른 적 조우 덱에 섞기']],
+    [/^고른 자산 뒤집기$/, 'assetFlip', () => ({}), ['고른 자산을 다른 면으로', '자산 고르기 특성 Broken: 고른 자산 뒤집기']],
+    [/^고른 자산 토큰 자원으로$/, 'assetCash', () => ({}), ['고른 자산의 토큰을 모두 내 자원으로', '자산 고르기: 고른 자산 토큰 자원으로']],
+    [/^내 (\S+) 버리기$/, 'dropMine', (found) => ({ codes: found[1].split('|') }), ['내 플레이 영역의 그 번호 카드 버리기', '내 06032|06033 버리기']],
+    [
+      /^같은 카드 (\d+)장 따로 두기$/,
+      'setAsideCopies',
+      (found) => ({ count: Number(found[1]) }),
+      ['플레이 중인 이 카드 n장을 따로 둠', '같은 카드 3장 따로 두기'],
+    ],
+    [/^필요 같은 카드 (\d+)장$/, 'needCopies', (found) => ({ count: Number(found[1]) }), ['이 카드가 n장 플레이 중일 때만', '필요 같은 카드 3장']],
+    [/^손의 같은 카드 버리기$/, 'burnCopy', () => ({}), ['손에 있는 이 카드의 다른 한 장 버리기(없으면 못 누름)', '손의 같은 카드 버리기']],
+    [
+      /^이 카드 결속 (\S+)와 바꾸기$/,
+      'swapBonded',
+      (found) => ({ code: found[1] }),
+      ['따로 둔 결속 카드와 자리를 바꿈', '이 카드 결속 06276와 바꾸기'],
+    ],
+    [
+      /^결속에서 (\S+) 무작위 들이고 나머지 덱에 섞기$/,
+      'bondedDeal',
+      (found) => ({ codes: found[1].split('|') }),
+      ['결속 카드 중 무작위 하나를 들이고 나머지는 덱에', '결속에서 06031|06032|06033 무작위 들이고 나머지 덱에 섞기'],
+    ],
+    [
+      /^버린 더미에서 골라 이 카드 밑에 (사건|기술|자산|카드) (\S+)$/,
+      'attachDiscarded',
+      (found) => ({ type: ATTACH_TYPES[found[1]], traits: found[2] === '아무거나' ? [] : found[2].split('|') }),
+      ['방금 버린 카드를 골라 이 카드에 붙임', '버린 더미에서 골라 이 카드 밑에 사건 아무거나'],
+    ],
+    [
+      /^손 모두 버리기 특성 (\S+)$/,
+      'handToss',
+      (found) => ({ traits: found[1].split('|') }),
+      ['손의 그 특성 카드 모두 버리기', '손 모두 버리기 특성 Ally'],
+    ],
+    [
+      /^자산마다(?: 특성 (\S+))?: (.+)$/,
+      'eachAsset',
+      (found) => Object.assign({ options: splitOut(found[2], ' | ').map((text) => failOption(text)) }, assetFilter(found[1], '')),
+      ['내 자산 하나마다 고르기(고른 자산 …)', '자산마다 특성 Ally: 「소진」 고른 자산 소진 | 「피해」 고른 자산 피해 +1'],
+    ],
+    [
+      /^고른 자산 (피해|공포) ([+-]\d+)$/,
+      'assetHurt',
+      (found) => ({ take: TAKE_KEYS[found[1]], by: Number(found[2]) }),
+      ['고른 자산에 피해 · 공포(빼면 치유)', '고른 자산 공포 -1'],
+    ],
+    [/^고른 자산 건네기$/, 'assetGive', () => ({}), ['고른 자산을 같은 장소의 다른 조사자에게', '고른 자산 건네기']],
+    [
+      /^고른 자산 (이 카드|[0-9a-z]+)( 밑에|에 얹기)$/,
+      'assetOnto',
+      (found) => ({ host: found[1] === '이 카드' ? '' : found[1], under: found[2] === ' 밑에' }),
+      ['고른 자산을 카드 밑에 넣거나, 얹어서(플레이 중인 채 칸을 안 씀)', '고른 자산 이 카드에 얹기'],
+    ],
+    [/^얹은 자산 (덱 밑으로|버리기|내리기)$/, 'ridersOff', (found) => ({ how: found[1] }), ['이 카드에 얹은 자산을', '얹은 자산 덱 밑으로']],
+    [
+      /^컬렉션 카드 (\S+) (버린 더미로|덱 밑으로|덱에 섞기|손으로)$/,
+      'collectCard',
+      (found) => ({ code: found[1], to: found[2] }),
+      ['컬렉션에서 카드를 가져오기(끝내기 창의 얻은 카드로)', '컬렉션 카드 04038 버린 더미로'],
+    ],
+    [/^이 카드 시트에서 빼기$/, 'retireSelf', () => ({}), ['이 카드를 게임에서 빼고 시트에서도 빼라고 알림', '이 카드 시트에서 빼기']],
+    [
+      /^버린 더미의 (\S+) (손으로|덱에 섞기)( 모두)?$/,
+      'codeFromDiscard',
+      (found) => ({ code: found[1], to: found[2], all: Boolean(found[3]) }),
+      ['내 버린 더미의 그 카드를', '버린 더미의 09012 덱에 섞기'],
+    ],
+    [
+      /^공격 (피해|공포)만 무르기(?: 최대 (\d+))?$/,
+      'cancelAttackPart',
+      (found) => ({ take: TAKE_KEYS[found[1]], max: Number(found[2] || 0) }),
+      ['방금 받은 공격의 피해나 공포만 취소', '공격 피해만 무르기'],
+    ],
+    [
+      /^고른 적 피해 = (.+?)( \+(\d+))?$/,
+      'hurtPickedBy',
+      (found) => ({ count: found[1], more: Number(found[3] || 0) }),
+      ['고른 적에게 센 수만큼 피해(셈은 「…만큼」과 같음)', '고른 적 피해 = 공격 피해'],
+    ],
+    [
+      /^다른 적 고르기 (여기|교전|[12]칸|아무 곳): (.+)$/,
+      'withOtherEnemy',
+      (found) => ({ reach: found[1], effects: parseLinked(found[2]) }),
+      ['방금 공격한 적 · 판정한 적이 아닌 적을 골라', '다른 적 고르기 여기: 고른 적 피해 = 공격 피해'],
+    ],
+    [
+      /^뽑은 조우 카드 무르기 (버리기|덱에 섞기|덱 위로|게임에서 빼기|이 카드에 붙이기)$/,
+      'recallDrawn',
+      (found) => ({ to: found[1] }),
+      ['방금 뽑은 조우 카드(적도)를 무르고', '뽑은 조우 카드 무르기 덱에 섞기'],
+    ],
+    [/^난이도 두 배$/, 'doubleDifficulty', () => ({}), ['이 판정의 난이도를 두 배로', '난이도 두 배']],
+    [/^판정 효과 한 번 더$/, 'outcomeAgain', () => ({}), ['성공한 판정의 결과를 한 번 더', '판정 효과 한 번 더']],
+    [/^이 판정 교섭$/, 'parleyNow', () => ({}), ['이 판정은 교섭(교섭 보정 카드가 붙음)', '이 판정 교섭']],
+    [/^필요 교섭 판정$/, 'needParley', () => ({}), ['교섭 판정 중일 때만', '필요 교섭 판정']],
+    [
+      /^밑에 넣기 (손|버린 더미)(?: (사건|기술|자산|카드))?( 약점 빼고)?(?: (\d+)장까지)?$/,
+      'tuckUnder',
+      (found) => ({ from: found[1], type: ATTACH_TYPES[found[2] || '카드'] || '', notWeak: Boolean(found[3]), left: Number(found[4] || 1) }),
+      ['조사자 카드 밑에 놓을 카드 고르기', '밑에 넣기 손 사건 5장까지'],
+    ],
+    [
+      /^밑 카드 골라 (손으로|버리기|판정에 올리기)(?: (\d+)장까지)?$/,
+      'underPick',
+      (found) => ({ to: found[1], left: Number(found[2] || 1) }),
+      ['조사자 카드 밑의 카드를 골라', '밑 카드 골라 손으로'],
+    ],
+    [
+      /^밑 카드 무작위 (손으로|버리기|게임에서 빼기|뽑기)$/,
+      'underRandom',
+      (found) => ({ to: found[1] }),
+      ['밑의 카드 하나를 무작위로', '밑 카드 무작위 게임에서 빼기'],
+    ],
+    [/^밑 카드 모두 버리기$/, 'underClear', () => ({}), ['밑의 카드를 모두 버리기', '밑 카드 모두 버리기']],
+    [/^이 카드 조사자 밑에$/, 'selfUnder', () => ({}), ['이 카드를 조사자 카드 밑에', '이 카드 조사자 밑에']],
+    [
+      /^골라 복사해 내기 (모두의 버린 더미|밑 카드) (\S+)$/,
+      'copyPlay',
+      (found) => ({ from: found[1], traits: found[2] === '모두' ? [] : found[2].split('|') }),
+      ['사건을 골라 똑같이 내기(비용은 냄 · 끝나면 게임에서 빼기)', '골라 복사해 내기 모두의 버린 더미 Insight'],
+    ],
+    [/^방금 낸 사건 다시$/, 'replayEvent', () => ({}), ['마지막에 낸 사건을 다시 손에 들고 내기(비용은 냄)', '방금 낸 사건 다시']],
+    [/^이번 단계 건너뛰기$/, 'skipPhase', () => ({}), ['지금 단계의 남은 일을 하지 않고 다음 단계로', '이번 단계 건너뛰기']],
+    [/^지난 단계 다시$/, 'repeatPhase', () => ({}), ['방금 끝난 단계로 되돌아가 한 번 더', '지난 단계 다시']],
+    [
+      /^조사자 바꾸기 (\S+)$/,
+      'swapSelf',
+      (found) => ({ codes: found[1].split('|') }),
+      ['조사자 카드를 그 카드로(여럿이면 고름) — 쓰러지는 대신', '조사자 바꾸기 10016a|10016b'],
+    ],
+    [/^이 카드 뒤집기$/, 'flipSelf', () => ({}), ['이 카드를 다른 면으로', '이 카드 뒤집기']],
+    [
+      /^결속에서 (\S+) 들이기(?: 토큰 (\S.*))?$/,
+      'bondedIn',
+      (found) => ({ codes: found[1].split('|'), count: found[2] || '' }),
+      ['따로 둔 결속 카드를 플레이 영역에(토큰은 셈만큼)', '결속에서 06022 들이기'],
+    ],
+    [/^이 카드 덱 위로$/, 'selfToDeckTop', () => ({}), ['이 카드를 내 덱 맨 위에', '이 카드 덱 위로']],
+    [
+      /^재앙 골라 버리기 (어디든|여기)(?: 특성 (\S+))?$/,
+      'treacheryPick',
+      (found) => ({ here: found[1] === '여기', traits: found[2] ? found[2].split('|') : [] }),
+      ['판의 재앙(약점 · 정예에 붙은 것 빼고)을 골라 버리기', '재앙 골라 버리기 여기 특성 Terror'],
+    ],
+    [/^쓰러뜨린 적 승점 더미로$/, 'buryDefeated', () => ({}), ['방금 쓰러뜨린 적을 승점 더미에', '쓰러뜨린 적 승점 더미로']],
+    [/^위협 영역 모두 버리기$/, 'clearThreat', () => ({}), ['내 위협 영역의 카드를 모두 버리기', '위협 영역 모두 버리기']],
+    [
+      /^버린 더미 기술 판정에 올리기(?: (이 카드))?$/,
+      'commitFromDiscard',
+      (found) => ({ self: Boolean(found[1]) }),
+      ['버린 더미의 기술을 이 판정에(끝나면 덱에 섞기)', '버린 더미 기술 판정에 올리기'],
+    ],
+    [/^덱에서 이 카드 (손으로|버리기|플레이 영역에)$/, 'fromDeck', (found) => ({ to: found[1] }), ['찾다가 나온 이 카드를', '덱에서 이 카드 버리기']],
+    [
+      /^덱 버려 기술 올리기 (\S+)( 버리지 않고 섞기)?$/,
+      'digSkill',
+      (found) => ({ faction: found[1], shuffle: Boolean(found[2]) }),
+      ['그 직업 기술이 나올 때까지 덱을 넘겨 판정에', '덱 버려 기술 올리기 rogue'],
+    ],
+    [/^정산 경험치 ([+-]\d+)$/, 'tallyXp', (found) => ({ by: Number(found[1]) }), ['끝내기 창의 경험치에 더하기', '정산 경험치 +1']],
+    [/^교전 안 됨 라운드$/, 'hideFromFoes', () => ({}), ['라운드 끝까지 적이 나와 교전하지 못함', '교전 안 됨 라운드']],
+    [/^여기 적 멈춤 라운드$/, 'calmHere', () => ({}), ['내 장소의 정예 아닌 적은 라운드 끝까지 나와 교전하지 못함', '여기 적 멈춤 라운드']],
+    [/^장소 골라 적 거두기 라운드$/, 'vortex', () => ({}), ['고른 장소의 정예 아닌 적을 라운드 끝까지 판 밖에', '장소 골라 적 거두기 라운드']],
+    [/^조우 덱 인원장 나눠 뽑기$/, 'dealDraws', () => ({}), ['조우 덱 위 인원장을 조사자들에게 나눠 뽑기', '조우 덱 인원장 나눠 뽑기']],
+    [
+      /^이번 신화 조우 모두 내가$/,
+      'drawAllMine',
+      () => ({}),
+      ['이번 신화 단계의 조우 카드를 모두 내가 · 다음 라운드는 건너뜀', '이번 신화 조우 모두 내가'],
+    ],
+    [/^버린 더미에서$/, 'fromDiscard', () => ({}), ['버린 더미에 있을 때 매트 · 판정 띠에 뜨는 단추', '버린 더미에서']],
+    [/^덱 위에서$/, 'fromDeckTop', () => ({}), ['덱 맨 위에 있을 때 매트에 뜨는 단추', '덱 위에서']],
+    [
+      /^덱 위 카드 내기(?: 비용 -(\d+))?$/,
+      'playTop',
+      (found) => ({ by: Number(found[1] || 0) }),
+      ['덱 맨 위 카드를 손에 들고 내기', '덱 위 카드 내기 비용 -1'],
+    ],
+    [
+      /^덱 위 카드 없애기 같은 카드도$/,
+      'purgeTop',
+      () => ({}),
+      ['덱 맨 위 카드(약점이 아니면)와 같은 카드를 모두 게임에서 빼기', '덱 위 카드 없애기 같은 카드도'],
+    ],
+    [/^역할 버리고 바꾸기$/, 'roleCrisis', () => ({}), ['지금 역할의 카드를 버리고 덱 위 카드의 직업으로', '역할 버리고 바꾸기']],
+    [/^역할 고르기$/, 'roleAsk', () => ({}), ['조사자의 역할(직업) 고르기', '역할 고르기']],
+    [/^재앙 이 카드에 붙이기$/, 'keepTreachery', () => ({}), ['방금 처리한 재앙을 이 카드에 붙이기', '재앙 이 카드에 붙이기']],
+    [
+      /^단서 자산에 (\S+)$/,
+      'clueToAsset',
+      (found) => ({ traits: found[1].split('|') }),
+      ['내 단서 1을 단서 없는 그 특성 자산에', '단서 자산에 Science|Tool'],
+    ],
+    [/^고른 자산 단서 ([+-]\d+)$/, 'assetClue', (found) => ({ by: Number(found[1]) }), ['고른 자산 위 단서', '고른 자산 단서 -1']],
+  );
+
+  MORE_IF_CONDS.push(
+    [/^내 역할 (\S+)$/, (found) => ({ kind: 'myRole', want: true, role: found[1] })],
+    [/^고른 적 사냥꾼$/, () => ({ kind: 'pickedHunter', want: true })],
+    [/^뽑은 조우 카드 재앙$/, () => ({ kind: 'drewTreachery', want: true })],
+    [/^플레이 중 (\S+)$/, (found) => ({ kind: 'inMyPlay', want: true, codes: found[1].split('|') })],
+  );
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [
@@ -1914,7 +2152,25 @@ MKH.auto = (function () {
   /* 구문 표: [꼴(정규식), 종류, 읽은 값을 만드는 함수, 본보기 [이름, 줄]]. 새 구문은 여기에 줄을 더한다 — 다른 곳에서 줄을 따로 뜯어 읽지 않는다.
      본보기는 카드에 적을 수 있는 구문에만 단다(커스텀 카드 편집기가 그 줄을 단추로 보여 준다 — cardGuide). EFFECTS 의 넷째 칸도 같은 본보기. */
   /* 고대 표식 「X = <셈>( <대상>)( ×n)」: 셈 이름은 room/state ELDER_COUNTS 의 열쇠(띄어쓰기가 든 이름이 있어 아는 이름부터 맞춘다). */
-  const ELDER_COUNT_NAMES = ['내 장소 단서', '내 장소 적', '소진된 적', '특성 자산', '판정 토큰', '손 카드', '주머니', '공포', '피해', '자원'];
+  /* 12-22 「손에 있는 동안: …」: 막는 것(blocks) · 손 크기(hand) · 능력치(stat). */
+  function heldRule(text) {
+    const [, word, by] = text.match(/^(.+?) ?([+-]\d+)?$/);
+    return { blocks: by ? '' : word, stat: STAT_KEYS[word] || '', hand: word === '손 크기' ? Number(by) : 0, by: Number(by || 0) };
+  }
+
+  const ELDER_COUNT_NAMES = [
+    '내 장소 단서',
+    '내 장소 적',
+    '소진된 적',
+    '특성 자산',
+    '판정 토큰',
+    '손 카드',
+    '주머니',
+    '덱 위 비용',
+    '공포',
+    '피해',
+    '자원',
+  ];
 
   function elderCountOf(found) {
     const body = found[1];
@@ -1960,6 +2216,53 @@ MKH.auto = (function () {
       'elderSuccess',
       (found) => ({ effects: parseEffects(found[1]) }),
       ['고대 표식 — 판정에 성공하면 하는 일', '고대 표식 성공하면: 자원 +2'],
+    ],
+    /* 12-22 09:59 망령 「더 자동화 해 남은 것도」 — 조사자 본인 능력: 정비 때 더 받기 · 손 갈기(제니 · 패트리스), 들어오는 토큰 더하기(아카치), 교섭 때만 붙는 수,
+       덱 맨 위 공개(노먼) · 잠금, 덱을 찾다가 나왔을 때(연구), 게임이 끝날 때의 정산. 실행은 room/state 07996_rest. */
+    [
+      /^정비 (자원|카드|새 손): \+?(\d+)$/,
+      'upkeepRule',
+      (found) => ({ rule: found[1], by: Number(found[2]) }),
+      ['정비 때 더 얻는 자원 · 카드(새 손 = 약점 빼고 버리고 그 장수까지 뽑기)', '정비 자원: +1'],
+    ],
+    [
+      /^들어오는 토큰: (\S+) \+(\d+)$/,
+      'usesBonus',
+      (found) => ({ uses: found[1], by: Number(found[2]) }),
+      ['내 자산이 그 토큰을 더 얹고 들어옴', '들어오는 토큰: 충전 +1'],
+    ],
+    [
+      /^교섭 (난이도|보정): ([+-]\d+)$/,
+      'parleyMod',
+      (found) => ({ part: found[1], by: Number(found[2]) }),
+      ['내 교섭 판정에만 붙는 수', '교섭 난이도: -2'],
+    ],
+    [
+      /^손에 있는 동안: (올리기 막기|자산 내기 막기|손 크기 -\d+|(?:의지|지식|힘|민첩) [+-]\d+)$/,
+      'whileHeld',
+      (found) => heldRule(found[1]),
+      ['손에 들고 있는 동안 걸리는 것(약점)', '손에 있는 동안: 의지 -2'],
+    ],
+    [
+      /^토큰값 늘: (\S+) = ([+-]?\d+)$/,
+      'fixedToken',
+      (found) => ({ token: found[1], value: Number(found[2]) }),
+      ['내 판정에서 그 토큰의 값', '토큰값 늘: skull = 0'],
+    ],
+    [/^덱 위 공개$/, 'openTop', () => ({}), ['내 덱 맨 위를 펴 둠(약점이 드러나면 뽑음)', '덱 위 공개']],
+    [/^덱 잠금$/, 'deckLock', () => ({}), ['이 카드가 덱 맨 위에 있으면 뽑거나 찾지 못함', '덱 잠금']],
+    [/^손 크기 = 밑 카드 최대 (\d+)$/, 'handByUnder', (found) => ({ max: Number(found[1]) }), ['손 크기가 밑 카드 장수', '손 크기 = 밑 카드 최대 5']],
+    [
+      /^찾을 때( 취소)?: (.+)$/,
+      'whenSearched',
+      (found) => ({ cancels: Boolean(found[1]), effects: parseEffects(found[2]) }),
+      ['내 덱을 찾는 카드 가운데 이 카드가 있을 때(취소 = 그 찾기를 무름)', '찾을 때: 덱에서 이 카드 손으로'],
+    ],
+    [
+      /^게임 끝 (손|판): (외상 육체|외상 정신|경험치) ([+-]\d+)$/,
+      'gameEnd',
+      (found) => ({ where: found[1], key: GAME_END_KEYS[found[2]], by: Number(found[3]) }),
+      ['게임이 끝날 때 손 · 판에 있으면 끝내기 창에', '게임 끝 손: 외상 정신 +1'],
     ],
     [/^손 크기: ([+-]?\d+)$/, 'handSize', (found) => ({ by: Number(found[1]) }), ['손 크기', '손 크기: +2']],
     [/^칸: (\S+) ([+-]\d+)$/, 'slot', (found) => ({ slot: found[1], by: Number(found[2]) }), ['슬롯 칸 늘리기', '칸: 조력자 +1']],
@@ -2184,7 +2487,7 @@ MKH.auto = (function () {
     /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 위협 영역 · 플레이 영역 · 장소에 붙은 카드의 강제 효과 — 그 때가 오면 탁자가 한다(room/state.js runForced).
        때는 차례 끝(그 카드를 가진 조사자) · 라운드 끝(정비 단계를 마칠 때) · 조사 성공 뒤(부착된 장소를 조사에 성공했을 때). */
     [
-      /^강제 (차례 끝 여기|손 차례 끝|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|마지막 단서|들어올 때|교전하면|조사 시작|조사 끝|적 시작|적 끝|공격할 때|출현 뒤|떠날 때|차례 시작 여기|토큰 공개|탐사할 때|탐사 뒤|쓰러뜨리면|공격 뒤|회피당하면): (.+)$/,
+      /^강제 (차례 끝 여기|손 차례 끝|차례 끝|라운드 시작|신화 끝|라운드 끝|조사 성공 뒤|조사 실패|마지막 단서|들어올 때|교전하면|조사 시작|조사 끝|적 시작|적 끝|공격할 때|출현 뒤|떠날 때|차례 시작 여기|차례 시작|토큰 공개|탐사할 때|탐사 뒤|쓰러뜨리면|공격 뒤|회피당하면): (.+)$/,
       'forced',
       (found) => ({ when: found[1], effects: parseEffects(found[2]) }),
       ['강제 효과(차례 끝 · 라운드 끝 · 부착된 장소 조사 성공 뒤)', '강제 차례 끝: 판정 의지 3; 성공하면 이 카드 버리기'],
@@ -3196,6 +3499,16 @@ MKH.auto = (function () {
     'elderReveal',
     'elderSuccess',
     'handSize',
+    'upkeepRule',
+    'fixedToken',
+    'whileHeld',
+    'usesBonus',
+    'parleyMod',
+    'openTop',
+    'deckLock',
+    'handByUnder',
+    'whenSearched',
+    'gameEnd',
     'slot',
     'seal',
     'sealFromDrawn',
@@ -3313,6 +3626,16 @@ MKH.auto = (function () {
     elderReveal: '고대 표식 — 뽑자마자',
     elderSuccess: '고대 표식 — 성공하면',
     handSize: '손 크기',
+    upkeepRule: '정비 때 더',
+    fixedToken: '토큰값',
+    whileHeld: '손에 있는 동안',
+    usesBonus: '들어오는 토큰',
+    parleyMod: '교섭 판정',
+    openTop: '덱 위 공개',
+    deckLock: '덱 잠금',
+    handByUnder: '손 크기',
+    whenSearched: '덱을 찾을 때',
+    gameEnd: '게임이 끝날 때',
     condStat: '조건 능력치',
     selfCut: '제 비용 깎기',
     auraStat: '같은 장소 모두 능력치',
@@ -3657,7 +3980,11 @@ MKH.auto = (function () {
      [묶음 이름, 구문 종류들, 표] — 표가 EFFECTS 면 단추 줄 안에 「; 」로 잇는 일. */
   const INVESTIGATOR_GROUPS = [
     ['고대 표식', ['elderSign', 'elderCount', 'elderWin', 'elderReveal', 'elderSuccess'], 'lines'],
-    ['늘 붙는 것', ['stat', 'extraActions', 'slot', 'handSize', 'startResources', 'redraw'], 'lines'],
+    [
+      '늘 붙는 것',
+      ['stat', 'condStat', 'extraActions', 'slot', 'handSize', 'startResources', 'redraw', 'upkeepRule', 'usesBonus', 'parleyMod', 'openTop'],
+      'lines',
+    ],
     [
       '단추',
       [],
@@ -4122,6 +4449,41 @@ MKH.auto = (function () {
   }
 
   /* 플레이 · 위협 영역에 있는 동안 손 크기 한도에 더하는 수(구문 「손 크기: +2」). */
+  /* 12-22 조사자 본인 능력 · 덱을 찾을 때 · 게임이 끝날 때(실행 room/state 07996_rest). */
+  function upkeepRules(code) {
+    return effects('cards', code, 'upkeepRule').map((line) => ({ kind: line.rule, by: line.by }));
+  }
+
+  function usesBonus(code) {
+    return effects('cards', code, 'usesBonus').map((line) => ({ kind: line.uses, by: line.by }));
+  }
+
+  function parleyMod(code, part) {
+    return effects('cards', code, 'parleyMod')
+      .filter((line) => line.part === part)
+      .reduce((sum, line) => sum + line.by, 0);
+  }
+
+  function whenSearched(code) {
+    return effects('cards', code, 'whenSearched');
+  }
+
+  function atGameEnd(code, where) {
+    return effects('cards', code, 'gameEnd').filter((line) => line.where === where);
+  }
+
+  function whileHeld(code) {
+    return effects('cards', code, 'whileHeld');
+  }
+
+  function fixedToken(code, token) {
+    return effects('cards', code, 'fixedToken').find((line) => line.token === token);
+  }
+
+  function handByUnder(code) {
+    return effects('cards', code, 'handByUnder').reduce((max, line) => Math.max(max, line.max), 0);
+  }
+
   function handSize(code) {
     return effects('cards', code, 'handSize').reduce((sum, line) => sum + line.by, 0);
   }
@@ -4621,6 +4983,14 @@ MKH.auto = (function () {
     attachShroud,
     attachShroudSet,
     handSize,
+    upkeepRules,
+    usesBonus,
+    parleyMod,
+    whenSearched,
+    atGameEnd,
+    handByUnder,
+    whileHeld,
+    fixedToken,
     forced,
     acts,
     reveal,

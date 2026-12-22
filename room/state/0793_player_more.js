@@ -91,7 +91,7 @@
     if (drawn) {
       return lastTokens(table).filter((token) => tokenIn(drawn[1].split(','), token)).length;
     }
-    return null;
+    return tailedCount(table, seat, word);
   }
 
   function effectTimes(table, seat, item, effect) {
@@ -217,7 +217,10 @@
 
   function effectTurnKind(table, seat, item, effect) {
     seat.turnKinds = Object.assign({}, seat.turnKinds, { [effect.kind]: ((seat.turnKinds || {})[effect.kind] || 0) + effect.by });
-    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 차례가 끝날 때까지 ' + TEST_KINDS[effect.kind][0] + '에 +' + effect.by + '.');
+    log(
+      table,
+      seat.name + ': 「' + nameOf(item.code) + '」 — 차례가 끝날 때까지 ' + (TEST_KINDS[effect.kind] || ['교섭'])[0] + '에 +' + effect.by + '.',
+    );
   }
 
   /* 판정에 쓰는 능력값: 정해 둔 값(실험 · 재력 과시) · 대신 쓰는 능력(정신력에 달린 문제) · 차례 보정(순찰)까지. */
@@ -263,6 +266,8 @@
       target: test.target,
       difficulty: test.difficulty,
       failed: result.drawn && !result.success,
+      amount: testAmount(table),
+      short: shortfall(table),
       tokens: table.drawn.concat(table.sideTokens || []),
       kept,
     };
@@ -726,7 +731,9 @@
       table,
       seat.name + ': 「' + nameOf(effect.code) + '」을(를) 플레이 영역에 들였어요' + (effect.cost ? '(자원 ' + effect.cost + ')' : '') + '.',
     );
-    if (effect.after) {
+    if (effect.after === '이 카드에 얹기') {
+      card.rides = item.uid;
+    } else if (effect.after) {
       seat.putBacks = (seat.putBacks || []).concat({ uid: card.uid, after: effect.after });
       log(table, '「' + nameOf(effect.code) + '」 — ' + effect.after + '.');
     }
@@ -901,11 +908,25 @@
   }
 
   /* ── 자산 고르기(재충전 · 심야 근무 …) ── */
+  /* 12-22 망령 「더 자동화 해 남은 것도」: 고른 자산에 할 일을 할 수 없는 자산은 고르기 창에 띄우지 않는다(토큰 빼기 = 토큰 있는 것 · 버리기 = 영구 아닌 것 …). */
+  const ASSET_SUITS = {
+    assetTokens: (asset, effect) => (asset.tokens || 0) > 0 || (effect.by > 0 && MKH.auto.startingUses(asset.code, 1) > 0),
+    assetCash: (asset) => (asset.tokens || 0) > 0,
+    assetGive: (asset) => !(MKH.data.card(asset.code) || {}).permanent,
+    assetOnto: (asset, effect) => !effect.under || !(MKH.data.card(asset.code) || {}).permanent,
+    assetDo: (asset, effect) => (effect.what === '준비' ? asset.exhausted : !(MKH.data.card(asset.code) || {}).permanent),
+  };
+
+  function assetSuits(asset, effects) {
+    return effects.every((effect) => !ASSET_SUITS[effect.op] || ASSET_SUITS[effect.op](asset, effect));
+  }
+
   function effectWithAsset(table, seat, item, effect) {
     const owners = effect.here ? seatsNear(table, seat, '같은 장소') : [seat];
     const options = owners.flatMap((owner) =>
       owner.play
         .filter((asset) => asset.uid !== item.uid && (MKH.data.card(asset.code) || {}).type_code === 'asset' && traitsFit(asset.code, effect.traits))
+        .filter((asset) => assetSuits(asset, effect.effects))
         .map((asset) => ({
           text: '「' + nameOf(asset.code) + '」',
           tile: { card: asset.code, owner: owner.id },
@@ -1234,13 +1255,23 @@
   /* 매혹적인 발견: 덱 위 n장 중 몇 장을 하나씩 골라 손으로, 다 고르면 덱을 섞는다. */
   function effectTopPick(table, seat, item, effect) {
     const codes = effect.codes || seat.deck.slice(0, effect.count);
-    const done = [{ op: 'deckShuffled' }];
+    const fits = (code) => (!effect.type || (MKH.data.card(code) || {}).type_code === effect.type) && traitsFit(code, effect.traits || []);
+    const done = effect.bury ? [] : [{ op: 'deckShuffled' }];
     const options = codes.map((code, at) => {
+      if (!fits(code)) {
+        return null;
+      }
       const rest = codes.filter((one, index) => index !== at);
       const next = effect.left > 1 && rest.length ? [Object.assign({}, effect, { codes: rest, left: effect.left - 1 })] : done;
       return { text: '「' + nameOf(code) + '」', tile: { card: code, owner: seat.id }, effects: [{ op: 'deckTake', code }].concat(next) };
     });
-    askOne(table, seat, item, options, '덱이 비었어요.');
+    const found = options.filter(Boolean);
+    if (!found.length) {
+      log(table, seat.name + ': 덱 위 ' + codes.length + '장에 맞는 카드가 없어요' + (effect.bury ? '.' : ' — 덱을 섞었어요.'));
+      seat.deck = effect.bury ? seat.deck : shuffle(seat.deck);
+      return;
+    }
+    askOne(table, seat, item, found, '');
   }
 
   function effectDeckTake(table, seat, item, effect) {
@@ -1316,6 +1347,7 @@
   function clearRoundEffects(table) {
     clearMarks(table, '라운드');
     clearShrouds(table, '라운드');
+    roundCalmEnds(table);
     attachedRoundEnd(table);
     seatList(table).forEach((seat) => {
       delete seat.baseSets;

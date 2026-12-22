@@ -326,6 +326,41 @@
   }
 
   /* 플레이 · 위협 영역에 있는 동안 손 크기 한도에 더하는 수(구문 「손 크기: +2」). */
+  /* 12-22 조사자 본인 능력 · 덱을 찾을 때 · 게임이 끝날 때(실행 room/state 07996_rest). */
+  function upkeepRules(code) {
+    return effects('cards', code, 'upkeepRule').map((line) => ({ kind: line.rule, by: line.by }));
+  }
+
+  function usesBonus(code) {
+    return effects('cards', code, 'usesBonus').map((line) => ({ kind: line.uses, by: line.by }));
+  }
+
+  function parleyMod(code, part) {
+    return effects('cards', code, 'parleyMod')
+      .filter((line) => line.part === part)
+      .reduce((sum, line) => sum + line.by, 0);
+  }
+
+  function whenSearched(code) {
+    return effects('cards', code, 'whenSearched');
+  }
+
+  function atGameEnd(code, where) {
+    return effects('cards', code, 'gameEnd').filter((line) => line.where === where);
+  }
+
+  function whileHeld(code) {
+    return effects('cards', code, 'whileHeld');
+  }
+
+  function fixedToken(code, token) {
+    return effects('cards', code, 'fixedToken').find((line) => line.token === token);
+  }
+
+  function handByUnder(code) {
+    return effects('cards', code, 'handByUnder').reduce((max, line) => Math.max(max, line.max), 0);
+  }
+
   function handSize(code) {
     return effects('cards', code, 'handSize').reduce((sum, line) => sum + line.by, 0);
   }
@@ -825,6 +860,14 @@
     attachShroud,
     attachShroudSet,
     handSize,
+    upkeepRules,
+    usesBonus,
+    parleyMod,
+    whenSearched,
+    atGameEnd,
+    handByUnder,
+    whileHeld,
+    fixedToken,
     forced,
     acts,
     reveal,

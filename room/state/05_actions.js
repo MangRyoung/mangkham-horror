@@ -403,7 +403,8 @@
           other.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid, owner: other, here: true })),
         ),
       )
-      .concat(committedSources(table));
+      .concat(committedSources(table))
+      .concat(Array.from(new Set(pileButtons(seat).map((one) => one.code))).map((code) => ({ code, id: 'pile:' + code, owner: seat })));
     return sources.flatMap((item) =>
       MKH.auto
         .buttons(item.code)
@@ -521,8 +522,8 @@
       seat.done = false;
       seat.play.forEach((item) => (item.exhausted = false));
       seat.pressed = [];
-      drawCard(table, seat);
-      seat.resources += seat.noUpkeepResource ? 0 : 1;
+      upkeepCards(table, seat);
+      seat.resources += seat.noUpkeepResource ? 0 : upkeepResources(seat);
     });
     readyEnemies(table);
     table.pressed = [];
@@ -536,7 +537,12 @@
 
   /* 손 크기 한도: 기본 8 + 플레이 · 위협 영역 카드의 구문 「손 크기: +2」(12-14 전체 검토 — 구문은 있는데 세지 않아 한도가 늘 8 이었다). */
   function handLimit(seat) {
-    return [{ code: seat.code }].concat(seat.play, seat.threat).reduce((sum, item) => sum + MKH.auto.handSize(item.code), HAND_LIMIT);
+    const byUnder = MKH.auto.handByUnder(seat.code);
+    const base = byUnder ? Math.min(byUnder, underOf(seat).length) : HAND_LIMIT;
+    return (
+      [{ code: seat.code }].concat(seat.play, seat.threat).reduce((sum, item) => sum + MKH.auto.handSize(item.code), base) +
+      heldSum(seat, (rule) => rule.hand, 'hand')
+    );
   }
 
   /* 다음 단계로. 정비에서 넘어가면 라운드가 오르고, 신화 단계에 들어서면 파멸 1 을 놓는다. */
@@ -551,21 +557,24 @@
       }
       delete seat.mulligan;
     });
-    if (table.phase === 0) {
+    const skipped = Boolean(table.phaseSkipped);
+    if (table.phase === 0 && !skipped) {
       mythosEndForced(table);
     }
-    if (table.phase === INVESTIGATION_PHASE) {
+    if (table.phase === INVESTIGATION_PHASE && !skipped) {
       seatPhaseForced(table, '조사 끝');
       boardForced(table, '조사 끝', { seats: false });
     }
-    if (table.phase === ENEMY_PHASE) {
+    if (table.phase === ENEMY_PHASE && !skipped) {
       boardForced(table, '적 끝');
       threadForced(table, '적 끝');
       mineCartsMove(table);
     }
     if (table.phase === 3) {
-      upkeep(table);
-      returnLoans(table);
+      if (!skipped) {
+        upkeep(table);
+        returnLoans(table);
+      }
       roundEndForced(table);
       clearTimedEffects(table, '라운드');
       table.round += 1;
@@ -741,6 +750,10 @@
         '」' +
         (card.type_code === 'location' ? ' — 장소예요. 따로 둔 카드에서 판에 놓아 주세요.' : ''),
     );
+    if (seat) {
+      /* 12-22 방금 뽑은 조우 카드(재앙 · 적) — 「그 카드를 무르고 …」가 거둔다. */
+      table.lastDrawn = { seat: seat.id, code, uid: card.type_code === 'enemy' && !secret ? table.enemies[table.enemies.length - 1].uid : '' };
+    }
     if (card.type_code === 'treachery' && seat) {
       table.lastReveal = { seat: seat.id, code };
     }
@@ -921,7 +934,7 @@
     if (!autoOn(table) || skip || enemy.exhausted || table.seats[enemy.engaged] || !enemy.at) {
       return;
     }
-    const here = standingSeats(table).filter((seat) => seat.at === enemy.at);
+    const here = standingSeats(table).filter((seat) => seat.at === enemy.at && !hiddenFrom(table, enemy, seat));
     const target = here.length === 1 ? here[0] : here.find((seat) => seat === prefer) || preyPick(enemy, here);
     if (target) {
       enemy.engaged = target.id;

@@ -686,6 +686,10 @@
 
   /* 덱이 비면 버린 더미를 섞어 덱으로 만들고 공포 1(규칙). asAction 이면 행동 1. */
   function drawCard(table, seat, asAction) {
+    if (deckLock(seat)) {
+      log(table, '알림 — ' + seat.name + ': 덱 맨 위의 「' + nameOf(deckLock(seat)) + '」 때문에 카드를 뽑지 못해요.');
+      return;
+    }
     spendAction(seat, asAction);
     if (!seat.deck.length && seat.discard.length) {
       seat.deck = shuffle(seat.discard.splice(0));
@@ -706,7 +710,7 @@
   function revealWeakness(table, seat, code) {
     const card = MKH.data.card(code) || {};
     /* 12-22 딜레마(09106 …)는 약점이 아닌 사건이지만 뽑으면 바로 해야 한다 — 「폭로:」 줄이 있는 사건도. */
-    const effects = (card.type_code === 'treachery' && card.subtype_code) || card.type_code === 'event' ? MKH.auto.reveal(code) : [];
+    const effects = (/^(treachery|asset)$/.test(card.type_code) && card.subtype_code) || card.type_code === 'event' ? MKH.auto.reveal(code) : [];
     if (!effects.length || !autoOn(table)) {
       /* 12-16 「조사자 약점 상당수가 폭로 효과 처리가 안 된 것 같습니다」: 읽지 못한 약점은 말없이 손에 남았다 — 무엇을 해야 하는지 알린다. */
       if (card.type_code === 'treachery' && card.subtype_code) {
@@ -762,6 +766,9 @@
       log(table, seat.name + ': 「' + card.name + '」을(를) 추방했어요 — 다음 시나리오 전에 경험치로 다시 사야 덱에 돌아와요.');
     } else {
       seat.discard.push(code);
+    }
+    if (card.type_code === 'event') {
+      seat.lastEvent = code;
     }
     log(table, seat.name + ': 「' + card.name + '」을(를) 냈어요' + (pay ? '(자원 ' + pay + ').' : '.'));
     const effects = MKH.auto.onPlay(code);

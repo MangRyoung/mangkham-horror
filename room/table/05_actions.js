@@ -1092,6 +1092,7 @@
     },
     cardActTarget: (data) => runAct(ui.pendingAct, data.id),
     seatButton: (data) => thenDecide(() => pressSeatButton(Number(data.id))),
+    pileButton: (data) => thenDecide(() => changeSeat((seat, next) => rules().pressButton(next, seat, { code: data.id }, Number(data.by)))),
     seatButtonTarget: (data) => thenDecide(() => changeSeat((seat, next) => rules().pressButton(next, seat, null, ui.pendingButton, data.id))),
     tokenRedraw: (data) => change((next) => rules().redrawToken(next, data.id)),
     cardRelease: (data) => changeSeat((seat, next) => rules().releaseToken(next, seat, focusItem(next), Number(data.id))),

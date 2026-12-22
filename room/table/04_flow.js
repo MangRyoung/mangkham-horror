@@ -542,7 +542,14 @@
         const physical = body + ((seat.trauma || {}).physical || 0);
         const mental = mind + ((seat.trauma || {}).mental || 0);
         /* 12-17 05:40: 게임 중에 받은 기본 약점(seat.gained)은 정산 칸의 얻은 카드로 — 시트의 「정산 넣기」가 덱에 넣는다. */
-        seats[seat.id] = { xp, physical, mental, cards: (seat.gained || []).slice() };
+        /* 12-22 「게임이 끝날 때 손에 있으면 외상 · 경험치 -2」 · 「경험치 1을 더 얻는다」. */
+        const tally = rules().endTally(table(), seat);
+        seats[seat.id] = {
+          xp: Math.max(0, xp + tally.xp),
+          physical: physical + tally.physical,
+          mental: mental + tally.mental,
+          cards: (seat.gained || []).slice(),
+        };
       });
     return seats;
   }
@@ -1029,7 +1036,7 @@
       return null;
     }
     const [zone, uid] = id.split(':');
-    return zone === 'commit' ? { code: uid } : rules().zoneItem(seat, zone, uid);
+    return zone === 'commit' || zone === 'pile' ? { code: uid } : rules().zoneItem(seat, zone, uid);
   }
 
   /* 플레이 · 위협 영역의 카드 하나. id = '영역:uid' (카드 위 단추와 동작 창이 같은 꼴로 알린다). */

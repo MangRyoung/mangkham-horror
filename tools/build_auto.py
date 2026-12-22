@@ -3563,6 +3563,11 @@ def replace_acts(kept, lines):
     # 글에서 만든 「단추 능력」은 손으로 단추를 적은 카드에서는 걷는다(같은 능력이 두 번 뜨지 않게 — 주의 돌리기 · 골절삭 톱).
     if any(line.startswith('단추 ') for line in lines):
         kept[:] = [line for line in kept if line in lines or not line.startswith(PLAYER_HEAD)]
+    # 12-22 망령 「더 자동화 해 남은 것도」(유인 두 번 회피): 손으로 「내면:」을 적은 카드는 글에서 만든 「내면:」을 걷고, 「손으로 해 주세요」 참고 줄도 손 줄이 대신한다.
+    if any(line.startswith('내면:') for line in lines):
+        kept[:] = [line for line in kept if line in lines or not line.startswith('내면:')]
+    if heads or any(line.startswith(('내면:', '올리면:')) for line in lines):
+        kept[:] = [line for line in kept if line in lines or line not in (EVENT_NOTE, BONUS_NOTE)]
     if heads:
         # 비용을 못 읽어 「비용은 손으로」라고 둔 줄은 손으로 적은 같은 종류의 줄이 대신한다(브라우닝 자동소총 · 수갑).
         heads |= {head.split()[0] + ' ' + head.split()[1] + ' (' + COST_BY_HAND + ')' for head in heads}

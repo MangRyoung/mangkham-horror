@@ -258,7 +258,7 @@
   }
 
   /* 「판정한 적 회피」(기절 타격): 공격 판정에 성공했으면 그 적을 소진하고 교전을 푼다. */
-  function effectEvadeTested(table, seat) {
+  function effectEvadeTested(table) {
     const test = table.test;
     const enemy = test && test.kind === 'fight' && table.enemies.find((other) => other.uid === test.target);
     if (enemy && table.enemies.includes(enemy)) {
@@ -326,6 +326,7 @@
     '판정 토큰': (table, seat, arg) => table.drawn.filter((token) => token === arg).length,
     '손 카드': (table, seat) => seat.hand.length,
     주머니: (table, seat, arg) => table.bag.filter((token) => token === arg).length,
+    '덱 위 비용': (table, seat) => Number((MKH.data.card(seat.deck[0]) || {}).cost) || 0,
     공포: (table, seat) => seat.horror,
     피해: (table, seat) => seat.damage,
     자원: (table, seat) => seat.resources,
@@ -395,6 +396,10 @@
     if (token === 'auto_fail') {
       return { value: 0, fail: true };
     }
+    const fixed = table.test && MKH.auto.fixedToken(table.seats[table.test.seat].code, token);
+    if (fixed) {
+      return { value: fixed.value };
+    }
     if (!MKH.text.ICONS[token]) {
       return { value: Number(token) };
     }
@@ -457,7 +462,8 @@
         locusMod(seat, key) +
         cardStatBonus(seat, key, testKind) +
         condStatBonus(seat, key, testKind, handOut) +
-        chosenBonus(seat, key),
+        chosenBonus(seat, key) +
+        heldSum(seat, (rule) => rule.stat === key, 'by'),
     );
   }
 
@@ -585,6 +591,10 @@
 
   function commitBlocked(table, seat, code) {
     const test = table.test;
+    const held = heldBlock(seat, '올리기 막기');
+    if (held) {
+      return '손에 「' + nameOf(held) + '」이(가) 없을 때만';
+    }
     return MKH.auto
       .commitRules(code)
       .map((cond) => COMMIT_CHECKS[cond.kind](table, seat, test, cond))
@@ -945,7 +955,12 @@
         .filter((item) => soakAllows(table, seat, item, kind))
         .reduce((sum, item) => sum + Math.max(0, soakLimit(item, kind) - (item[kind] || 0)), 0);
     const survives = seat.damage - room('damage') < seatStat(seat, 'health') && seat.horror - room('horror') < seatStat(seat, 'sanity');
-    if (!survives) {
+    if (!survives && swapsWhenDown(seat)) {
+      if (!seat.atRisk) {
+        seat.atRisk = true;
+        log(table, '알림 — ' + seat.name + ': 쓰러지는 대신 조사자 카드를 바꿀 수 있어요. 매트의 조사자 단추를 눌러 주세요.');
+      }
+    } else if (!survives) {
       delete seat.atRisk;
       defeatSeat(table, seat, body, mind);
     } else if (!seat.atRisk) {
@@ -1136,6 +1151,7 @@
       return;
     }
     portalOut(table, seat);
+    turnForced(table, seat, '차례 시작');
     turnBeginsHere(table, seat);
     delete seat.air;
     const place = placeOf(table, seat.at);
@@ -1200,7 +1216,7 @@
         .filter((enemy) => enemy.at === here.uid)
         .forEach((enemy) => runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '차례 끝 여기'));
     }
-    seat.play.concat(seat.threat).forEach((item) => {
+    [{ code: seat.code }].concat(seat.play, seat.threat).forEach((item) => {
       if (autoOn(table) && MKH.auto.forced(item.code, '차례 끝').length) {
         runForced(table, seat, item, '차례 끝');
       } else if (TURN_END_FORCED.some((mark) => mark.test(plainText(item.code)))) {
@@ -1567,6 +1583,13 @@
     applyOutcome,
     endTest,
     enemyAttacks,
+    searchFound,
+    searchWatched,
+    heldBlock,
+    topShown,
+    endTally,
+    pileButtons,
+    ROLES,
     enemyAttackNow,
     enemyTargets,
     endTurn,

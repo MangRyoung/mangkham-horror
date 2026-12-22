@@ -1375,7 +1375,7 @@ MKH.tableview = (function () {
       `<span class="scbars">${miniBarHtml('hp', 'damage', '피해', seat.damage, rules().seatStat(seat, 'health'))}${miniBarHtml('san', 'horror', '공포', seat.horror, rules().seatStat(seat, 'sanity'))}</span>` +
       `<span class="scstats">${miniStatHtml('res', 'resource', '자원', seat.resources)}${miniStatHtml('clu', 'clue', '단서', seat.clues)}` +
       `<span class="ministat act"><small>행동</small><span class="mpips">${actionPips.join('')}</span></span>` +
-      `<span class="ministat cards"><small>손</small><b>${seat.hand.length}</b><small>덱</small><b>${seat.deck.length}</b>${sideCountsHtml(seat)}</span></span></button>`
+      `<span class="ministat cards"><small>손</small><b>${seat.hand.length}</b><small>덱</small><b>${seat.deck.length}</b>${sideCountsHtml(seat)}${topCardHtml(seat)}</span></span></button>`
     );
   }
 
@@ -1383,12 +1383,31 @@ MKH.tableview = (function () {
   function sideCountsHtml(seat) {
     return (
       Object.entries(seat.sideDecks || {})
-        .map(([name, codes]) => `<small>${escape(name)}</small><b>${codes.length}</b>`)
+        .map(
+          ([name, codes]) =>
+            `<small>${escape(name)}</small><b title="${escape(name === '밑 카드' ? codes.map((code) => cardOf(code).name).join(' · ') : name)}">${codes.length}</b>`,
+        )
         .join('') +
       ((seat.keys || []).length ? `<small>열쇠</small><b title="${escape(seat.keys.join(' · '))}">${seat.keys.length}</b>` : '') +
       (seat.beneath ? `<small>밑</small><b title="${escape(cardOf(seat.beneath).name)}">1</b>` : '') +
+      (seat.role ? `<small>역할</small><b>${escape(rules().ROLES[seat.role])}</b>` : '') +
       phaseBoostHtml(seat)
     );
+  }
+
+  /* 넓은 화면의 현황판은 좁아서 이 딱지를 숨긴다 — 역할 · 밑 카드 · 열쇠는 매트 머리에도 적는다(덱 위는 덱 더미가 그림으로). */
+  function seatMarksHtml(seat) {
+    const marks = sideCountsHtml(seat);
+    return marks ? `<span class="ministat seatmarks">${marks}</span>` : '';
+  }
+
+  /* 12-22 노먼 위더스: 덱 맨 위를 펴 두는 조사자는 그 카드 이름을 조사자 칸에(누구나 본다). */
+  function opensTop(seat) {
+    return MKH.auto.has(seat.code, 'openTop') && seat.deck.length > 0;
+  }
+
+  function topCardHtml(seat) {
+    return opensTop(seat) ? `<small>덱 위</small><b data-code="${escape(seat.deck[0])}">${escape(cardOf(seat.deck[0]).name)}</b>` : '';
   }
 
   /* 12-19 백과사전: 이번 단계 동안 붙은 능력치. */
@@ -1492,7 +1511,8 @@ MKH.tableview = (function () {
     seat.play
       .filter((item) => !isPermanentItem(item))
       .forEach((item) => {
-        const slots = slotsOf(cardOf(item.code));
+        /* 12-22 다른 카드에 얹은 자산(도서관 이용권 …)은 칸을 차지하지 않는다. */
+        const slots = item.rides && seat.play.some((host) => host.uid === item.rides) ? [] : slotsOf(cardOf(item.code));
         slots.forEach(([name, times]) => used.set(name, (used.get(name) || 0) + times));
         const home = slots.length && boxes.has(slots[0][0]) ? slots[0][0] : NO_SLOT;
         boxes.get(home).push(item);
@@ -1634,7 +1654,7 @@ MKH.tableview = (function () {
     return (
       `<header class="mathead">${permanentsHtml(seat)}<div class="matmain"><button class="whois" data-do="zoom" data-id="${escape(seat.code)}" title="조사자 카드 보기">${faceHtml(seat, 'big')}` +
       `<span class="matname"><b>${escape(seat.name)}</b><small>${escape(card.name)}${card.subname ? ' · ' + escape(card.subname) : ''}</small></span></button>` +
-      `<span class="headbtns"><button class="ghost mini onepagebtn" data-do="seatOnePage" data-id="${escape(seat.id)}" title="조사자 카드 · 덱을 한눈에">한 장 보기</button>` +
+      `<span class="headbtns"><button class="ghost mini onepagebtn" data-do="seatOnePage" data-id="${escape(seat.id)}" title="조사자 카드 · 덱을 한눈에">한 장 보기</button>${seatMarksHtml(seat)}` +
       (rules().soakItems(seat, table).length
         ? '<button class="ghost mini onepagebtn" data-do="soakOpen" title="조력자 · 방호구가 피해 · 공포를 대신 받아요">피해 나누기</button>'
         : '') +
@@ -1706,9 +1726,16 @@ MKH.tableview = (function () {
         (button, index) =>
           `<button class="act card" data-do="seatButton" data-id="${index}" title="조사자 카드의 단추">${escape(button.label)}</button>`,
       );
+    /* 12-22 버린 더미 · 덱 맨 위에 있을 때 쓰는 카드(한 줄기 희망 · 종말의 전조). */
+    const piled = rules()
+      .pileButtons(seat)
+      .map(
+        ({ code, index, label }) =>
+          `<button class="act card" data-do="pileButton" data-id="${escape(code)}" data-by="${index}" title="${escape(cardOf(code).name)}">${escape(label)}</button>`,
+      );
     /* 12-20 16:14 조사자끼리 자원 · 단서 넘기기(여럿이 앉았을 때만). */
     const give = others ? '<button class="act" data-do="giveOpen" title="카드 효과로 다른 조사자에게 자원 · 단서를 넘겨요">넘겨주기</button>' : '';
-    return `<div class="matacts">${buttons.concat(own).join('')}${give}${fall}<span class="sp"></span>${startButton}<button class="ghost mini moodbtn" data-do="moodToggle" title="표정 · 감정 표현 줄을 펴고 접어요">표정</button><button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
+    return `<div class="matacts">${buttons.concat(own, piled).join('')}${give}${fall}<span class="sp"></span>${startButton}<button class="ghost mini moodbtn" data-do="moodToggle" title="표정 · 감정 표현 줄을 펴고 접어요">표정</button><button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
   }
 
   /* 표정 · 감정 줄: 이 조사자의 표정(스탠딩)을 바꾸고, 대사 없이 감정 연출을 낸다 — 판 양옆 대사창에 뜬다.
@@ -1803,10 +1830,17 @@ MKH.tableview = (function () {
     );
   }
 
+  /* 12-22 노먼 위더스: 덱 맨 위를 펴 두는 조사자는 덱 더미가 그 카드 그림으로(위에 남은 장수). */
+  function deckPileHtml(seat) {
+    return opensTop(seat)
+      ? cardHtml(seat.deck[0], { action: 'deckMenu', badge: `<span class="foehp">${seat.deck.length}</span>` })
+      : backHtml('덱', seat.deck.length, 'deckMenu');
+  }
+
   function handBodyHtml(table, seat, top, { canAct, canSeeHand }) {
     return (
       commitDropHtml(table, seat, canAct) +
-      `<div class="handrow" data-drop="hand"><div class="pilebox"${canAct ? ' data-drag="deck"' : ''} data-drop="deck" title="누르면 덱 메뉴(맨 위 n장 버리기도) · 손으로 끌어 놓으면 1장 뽑기 · 버린 더미로 끌어 놓으면 맨 위 1장 버리기 · 손이나 버린 더미의 카드를 여기 놓으면 덱 맨 위로">${backHtml('덱', seat.deck.length, 'deckMenu')}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox discardbox" data-drop="discard"${canAct ? ' data-drag="discard"' : ''} title="버린 더미 — 누르면 살펴보기 · 카드를 끌어 놓으면 버리기 · 맨 위 카드를 손이나 덱으로 끌어 가기">` +
+      `<div class="handrow" data-drop="hand"><div class="pilebox"${canAct ? ' data-drag="deck"' : ''} data-drop="deck" title="누르면 덱 메뉴(맨 위 n장 버리기도) · 손으로 끌어 놓으면 1장 뽑기 · 버린 더미로 끌어 놓으면 맨 위 1장 버리기 · 손이나 버린 더미의 카드를 여기 놓으면 덱 맨 위로">${deckPileHtml(seat)}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox discardbox" data-drop="discard"${canAct ? ' data-drag="discard"' : ''} title="버린 더미 — 누르면 살펴보기 · 카드를 끌어 놓으면 버리기 · 맨 위 카드를 손이나 덱으로 끌어 가기">` +
       (top
         ? cardHtml(top, { action: 'discardMenu', badge: `<span class="foehp">${seat.discard.length}</span>` })
         : '<div class="tcard ghostcard"><small>버린 더미</small></div>') +

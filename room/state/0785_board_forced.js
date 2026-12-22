@@ -33,6 +33,8 @@
     '이 적 준비됨': (table, item) => Boolean(itemEnemy(table, item)) && !itemEnemy(table, item).exhausted,
     '여기 조사자 있음': (table, item) => Boolean(hereOf(table, item)) && standingSeats(table).some((seat) => seat.at === hereOf(table, item).uid),
     '여기 조사자 없음': (table, item) => !hereOf(table, item) || !standingSeats(table).some((seat) => seat.at === hereOf(table, item).uid),
+    '여기 준비된 적 있음': (table, item) =>
+      Boolean(hereOf(table, item)) && table.enemies.some((enemy) => enemy.at === hereOf(table, item).uid && !enemy.exhausted),
     '여기 단서 있음': (table, item) => Boolean(hereOf(table, item)) && hereOf(table, item).clues > 0,
     '여기 단서 없음': (table, item) => Boolean(hereOf(table, item)) && !hereOf(table, item).clues,
     /* 12-19 「계속」: 차례를 끝내는 조사자가 완전 범람한 곳에(인스머스 주요사건) · 이 카드가 그 특성 장소에(호텔 손님). */

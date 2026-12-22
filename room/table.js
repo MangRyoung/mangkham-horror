@@ -351,6 +351,7 @@ MKH.table = (function () {
     rules().threadHurtForced(before, after);
     rules().checkDefeats(after);
     rules().checkObjective(after);
+    rules().topShown(after);
     rules().trackUndo(before, after);
     stampWrite(before, after);
     if (!undoing) {
@@ -1473,6 +1474,9 @@ MKH.table = (function () {
       body: view().upgradesHtml(seat, card.code) + view().tabooNote(card.code),
       note:
         (MKH.auto.discardPlayOnly(card.code) ? '손에서는 못 내는 카드예요(버린 더미 창의 「여기서 내기」로). ' : '') +
+        (card.type_code === 'asset' && ![card.code, ''].includes(rules().heldBlock(seat, '자산 내기 막기'))
+          ? '손에 「' + cardOf(rules().heldBlock(seat, '자산 내기 막기')).name + '」이(가) 있어 자산을 낼 수 없어요. '
+          : '') +
         (cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : ''),
       primary: handActButtons(card, cost).concat(
         [
@@ -2082,6 +2086,16 @@ MKH.table = (function () {
   }
 
   function openSearch(code, count, seatId = shownSeat(table()).id) {
+    let goesOn = true;
+    if (rules().searchWatched(table(), seatId, count)) {
+      change((next) => {
+        goesOn = rules().searchFound(next, seatId, count);
+      });
+    }
+    if (!goesOn) {
+      dialogs().close();
+      return;
+    }
     const seat = table().seats[seatId];
     ui.searchSeat = seatId;
     ui.searchCode = code;
@@ -3115,7 +3129,14 @@ MKH.table = (function () {
         const physical = body + ((seat.trauma || {}).physical || 0);
         const mental = mind + ((seat.trauma || {}).mental || 0);
         /* 12-17 05:40: 게임 중에 받은 기본 약점(seat.gained)은 정산 칸의 얻은 카드로 — 시트의 「정산 넣기」가 덱에 넣는다. */
-        seats[seat.id] = { xp, physical, mental, cards: (seat.gained || []).slice() };
+        /* 12-22 「게임이 끝날 때 손에 있으면 외상 · 경험치 -2」 · 「경험치 1을 더 얻는다」. */
+        const tally = rules().endTally(table(), seat);
+        seats[seat.id] = {
+          xp: Math.max(0, xp + tally.xp),
+          physical: physical + tally.physical,
+          mental: mental + tally.mental,
+          cards: (seat.gained || []).slice(),
+        };
       });
     return seats;
   }
@@ -3602,7 +3623,7 @@ MKH.table = (function () {
       return null;
     }
     const [zone, uid] = id.split(':');
-    return zone === 'commit' ? { code: uid } : rules().zoneItem(seat, zone, uid);
+    return zone === 'commit' || zone === 'pile' ? { code: uid } : rules().zoneItem(seat, zone, uid);
   }
 
   /* 플레이 · 위협 영역의 카드 하나. id = '영역:uid' (카드 위 단추와 동작 창이 같은 꼴로 알린다). */
@@ -4819,6 +4840,7 @@ MKH.table = (function () {
     },
     cardActTarget: (data) => runAct(ui.pendingAct, data.id),
     seatButton: (data) => thenDecide(() => pressSeatButton(Number(data.id))),
+    pileButton: (data) => thenDecide(() => changeSeat((seat, next) => rules().pressButton(next, seat, { code: data.id }, Number(data.by)))),
     seatButtonTarget: (data) => thenDecide(() => changeSeat((seat, next) => rules().pressButton(next, seat, null, ui.pendingButton, data.id))),
     tokenRedraw: (data) => change((next) => rules().redrawToken(next, data.id)),
     cardRelease: (data) => changeSeat((seat, next) => rules().releaseToken(next, seat, focusItem(next), Number(data.id))),

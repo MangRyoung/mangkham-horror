@@ -290,6 +290,16 @@
   }
 
   function openSearch(code, count, seatId = shownSeat(table()).id) {
+    let goesOn = true;
+    if (rules().searchWatched(table(), seatId, count)) {
+      change((next) => {
+        goesOn = rules().searchFound(next, seatId, count);
+      });
+    }
+    if (!goesOn) {
+      dialogs().close();
+      return;
+    }
     const seat = table().seats[seatId];
     ui.searchSeat = seatId;
     ui.searchCode = code;

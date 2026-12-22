@@ -64,7 +64,8 @@
 
   /* 「손 n장만 남기기」 — 손이 n장이 될 때까지 골라 버린다(판 위 띠의 고르기). */
   function effectHandKeep(table, seat, item, effect) {
-    const over = seat ? seat.hand.length - effect.keep : 0;
+    /* 폭로 중인 약점 자신은 아직 손에 있지만 손으로 세지 않는다(12-22 기억상실). */
+    const over = seat ? seat.hand.length - (item.fromHand ? 1 : 0) - effect.keep : 0;
     if (over > 0) {
       effectPick(table, seat, item, { scope: '', from: 'hand', count: over, trait: '', swarm: '', discard: true });
     }
@@ -1096,7 +1097,11 @@
   }
 
   /* 카드 줄 「받는 피해 최대 n( 공격만)」(털갈이하는 혼종 조류 · 혼종 말 · 혼종 가재 낮): 한 번에 받는 피해를 줄인다. attack = 판정 공격인지. */
-  function cappedDamage(table, enemy, amount, attack) {
+  function cappedDamage(table, enemy, given, attack) {
+    const amount = given + (given > 0 ? enemy.nextHurt || 0 : 0);
+    if (given > 0) {
+      delete enemy.nextHurt;
+    }
     const cap = autoOn(table) && MKH.auto.damageCap(enemy.code);
     if (!cap || (cap.attackOnly && !attack) || amount <= cap.most) {
       return amount;

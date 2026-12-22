@@ -70,7 +70,7 @@
   }
 
   function effectSelfToDeck(table, seat, item) {
-    const code = pullSelf(table, seat, item);
+    const code = pullAny(table, seat, item);
     delete seat.replayed;
     if (code) {
       seat.deck = shuffle(seat.deck.concat(code));

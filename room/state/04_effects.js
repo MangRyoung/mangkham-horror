@@ -2203,6 +2203,7 @@
       return;
     }
     holder[list].push(key);
+    const testBefore = table.test;
     answerAsk(seat, card, button);
     log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '.');
     table.target = target;
@@ -2213,6 +2214,9 @@
       button.effects.filter((effect) => !NEEDS[effect.op]),
     );
     delete table.target;
+    if (table.test !== testBefore && button.label.startsWith('교섭')) {
+      markParley(table);
+    }
     return true;
   }
 

@@ -350,6 +350,7 @@ MKH.table = (function () {
     rules().threadHurtForced(before, after);
     rules().checkDefeats(after);
     rules().checkObjective(after);
+    rules().topShown(after);
     rules().trackUndo(before, after);
     stampWrite(before, after);
     if (!undoing) {
