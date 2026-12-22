@@ -121,11 +121,19 @@ MKH.guiderun = (function () {
     return list(walk.ctx.said).some((said) => (said.endsWith('…') ? text.startsWith(said.slice(0, -1)) : text === said));
   }
 
+  /* 12-23 아침 막간을 훑다가 찾음: 안내 자료는 「… 있습니까?」를 선택지 하나로만 적는다(앱에서는 켜고 끄는 칸) — 약 100자리에서 「아니요」를 고를 수 없어
+     거기서 막혔다. 선택지가 하나뿐인 물음은 그 글을 물음으로 올리고 예 · 아니요로 묻는다. */
+  const NAY = { id: 'no', text: '아니요' };
+
   function chooseOne(walk, one, ask, input) {
     const key = walk.keyFor('ask');
-    const choices = choicesOf(walk, ask.choices);
-    const picked = choices.find((choice) => choice.id === walk.answers[key]) || choices.find((choice) => alreadySaid(walk, choice));
-    walk.push({ kind: 'ask', key, options: choices.map(optionOf), picked: picked ? picked.id : '' });
+    const lone = list(ask.choices).length === 1;
+    const shown = choicesOf(walk, ask.choices);
+    const choices = lone && shown.length ? shown.concat(NAY) : shown;
+    const picked = choices.find((choice) => choice.id === walk.answers[key]) || shown.find((choice) => alreadySaid(walk, choice));
+    const words =
+      lone && shown.length ? { title: optionOf(shown[0]).text, options: [{ id: shown[0].id, text: '예', desc: optionOf(shown[0]).desc }, NAY] } : {};
+    walk.push(Object.assign({ kind: 'ask', key, options: choices.map(optionOf), picked: picked ? picked.id : '' }, words));
     if (picked) {
       follow(walk, picked, input);
       return;
