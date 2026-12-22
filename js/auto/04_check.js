@@ -684,7 +684,6 @@
     return { lines: SYNTAX.filter((row) => row[3] && !CARD_KINDS.includes(row[1])).map((row) => row[3]), effects: [] };
   }
 
-  /* 줄 하나가 카드 구문으로 읽히는지: { ok, note(무엇으로 읽혔는지 · 왜 안 되는지) }. forScenario = 시나리오 참조 카드(시나리오 구문도 읽는다). */
   /* 12-23 망령 「사건 말고 이벤트로 해둬」 · 「기술도 능력으로 바꾸죠」: 카드 종류 이름을 카드 글대로 바꿨다 — 전에 커스텀 카드에 적어 둔 옛 이름의 줄도 그대로 읽는다(「주요사건」 · 더미 이름 · 「사건 장소」는 그대로). */
   const EVENT_JOSA = { 으로: '로', 이면: '면', 을: '를', 은: '는', 과: '와' };
 
@@ -694,6 +693,7 @@
       .replace(/기술(?=[ :;}|만]|$)/g, '능력');
   }
 
+  /* 줄 하나가 카드 구문으로 읽히는지: { ok, note(무엇으로 읽혔는지 · 왜 안 되는지) }. forScenario = 시나리오 참조 카드(시나리오 구문도 읽는다). */
   function check(line, forScenario) {
     if (line.includes(PLACEHOLDER)) {
       return { ok: false, note: PLACEHOLDER + ' 자리에 카드를 넣어 주세요(아래 카드 딱지를 눌러요).' };
