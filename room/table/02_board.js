@@ -325,8 +325,30 @@
     });
   }
 
+  /* 12-23 검은 옥좌 앞에의 텅 빈 공간: 덮인 카드가 무엇인지는 알리지 않는다. 나이트건트를 조종하는 조사자만 들어갈 수 있다. */
+  function openGap(place) {
+    ui.focus = { reopen: () => openPlace(place.uid), uid: place.uid };
+    const owner = table().seats[place.owner];
+    const seat = shownSeat(table());
+    openDialog('sheet', {
+      title: MKH.data.placeName(place),
+      code: place.code,
+      note: '이 자리에 장소를 놓으면 저절로 치워지고, 덮인 카드는 ' + (owner ? owner.name : '주인') + '의 덱에 섞여요.',
+      primary: seat && rules().mayEnterVoid(seat, place) ? [['placeMove', '여기로 이동', { primary: true }]] : [],
+      secondary: [
+        ['gapAway', '치우기 (덮인 카드는 덱에 섞어요)'],
+        ['placeShift', '다른 칸으로 옮기기'],
+        ['placeMoreOpen', '손으로 더… (자리 맞바꾸기 …)'],
+      ],
+    });
+  }
+
   function openPlace(uid) {
     const place = rules().placeOf(table(), uid);
+    if (rules().isGap(place)) {
+      openGap(place);
+      return;
+    }
     if (rules().isSky(place)) {
       openSky(place);
       return;

@@ -40,7 +40,20 @@ MKH.data = (function () {
 
   /* 12-23 흑요석 협곡의 개활지: 조우 카드를 덮어 장소처럼 놓은 것 — 자료에는 없는 카드라 탁자에서만 쓴다(카드 DB 목록에는 안 나온다). */
   const OPEN_SKY = 'opensky';
+  /* 12-23 검은 옥좌 앞에의 텅 빈 공간: 조사자 덱 맨 위 카드를 덮어 놓은 자리(장소가 아님 — 거리를 셀 때만 장소로). */
+  const EMPTY_SPACE = 'emptyspace';
   const TABLE_CARDS = [
+    {
+      code: EMPTY_SPACE,
+      name: '텅 빈 공간',
+      type_code: 'location',
+      faction_code: 'mythos',
+      traits: '우주.',
+      traits_en: 'EmptySpace.',
+      text: '덮어 놓은 조사자 덱의 카드. 장소가 아니라서 조사자도 적도 들어갈 수 없습니다(카드가 허락할 때만). 거리를 셀 때는 장소로 칩니다. 이 자리에 장소가 놓이면 덮인 카드는 주인의 덱에 섞습니다.',
+      quantity: 9,
+      ko_text: true,
+    },
     {
       code: OPEN_SKY,
       name: '개활지',
@@ -593,6 +606,7 @@ MKH.data = (function () {
 
   return {
     OPEN_SKY,
+    EMPTY_SPACE,
     state,
     fetchJson,
     loadBase,

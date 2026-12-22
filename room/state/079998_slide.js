@@ -17,15 +17,20 @@
     if (!place) {
       return;
     }
-    if (effect.row !== undefined) {
-      Object.assign(place, { row: effect.row, col: effect.col });
+    if (effect.down !== undefined) {
+      const left = [place.row, place.col];
+      Object.assign(place, { row: place.row + effect.down, col: place.col + effect.right });
       log(table, '「' + placeWord(place) + '」을(를) ' + effect.word + '으로 한 칸 밀었어요.');
+      if (table.cosmos) {
+        keepGaps(table);
+        layGap(table, ...left);
+      }
       return;
     }
-    const taken = new Set(table.places.map((one) => one.row + ',' + one.col));
+    const taken = new Set(table.places.filter((one) => !isGap(one)).map((one) => one.row + ',' + one.col));
     const options = SLIDE_WAYS.filter(([word]) => !effect.way || effect.way.includes(word))
-      .map(([word, down, right]) => ({ word: word === '위' || word === '아래' ? word + '쪽' : word, row: place.row + down, col: place.col + right }))
-      .filter((cell) => !taken.has(cell.row + ',' + cell.col))
+      .map(([word, down, right]) => ({ word: word === '위' || word === '아래' ? word + '쪽' : word, down, right }))
+      .filter((cell) => !taken.has(place.row + cell.down + ',' + (place.col + cell.right)))
       .map((cell) => ({
         text: '「' + placeWord(place) + '」 — ' + cell.word + '으로 한 칸',
         effects: [Object.assign({}, effect, cell, { op: 'slidePlace' })],

@@ -237,6 +237,9 @@
   /* 그 적이 들어갈 수 없는 장소인가 — 적의 「못 들어감 특성 X」와 장소의 「적 못 들어감」. */
   function foeShutOut(table, enemy, place) {
     const shut = foeParts(table, enemy, '못 들어감').some(({ part }) => wayFits(table, part, place) !== part.not);
+    if (isGap(place) && !foeRule(table, enemy, '빈 공간 들어감')) {
+      return true;
+    }
     return shut || (Boolean(enemy) && placeRule(table, place, '적 못 들어감', enemy));
   }
 

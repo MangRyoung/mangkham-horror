@@ -25,6 +25,9 @@
 
   /* 「지금 주요사건」에 파멸 n — 덱이 둘이면 어느 쪽인지 물을 몫으로 쌓아 둔다. */
   function doomToAgenda(table, count) {
+    if (doomToFoe(table, count)) {
+      return;
+    }
     if (table.sharedDoom && count > 0) {
       table.doomAsk = (table.doomAsk || 0) + count;
       return;

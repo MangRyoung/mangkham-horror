@@ -832,10 +832,20 @@ img.gi {
 }
 .strays {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 6px;
+  padding: 7px 9px 9px;
+  border: 1px solid rgba(217, 92, 78, 0.5);
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(48, 20, 22, 0.92), rgba(18, 9, 11, 0.92));
   --cw: 64px;
+}
+.strays > small {
+  flex: 1 0 100%;
+  color: #f0b9ab;
+  font-weight: 600;
 }
 .slot {
   position: absolute;
@@ -849,6 +859,17 @@ img.gi {
 }
 .slot:hover {
   background: rgba(233, 223, 198, 0.3);
+}
+/* 치를 것이 있는 칸(우주 장소 — 「자원 2 잃기」). */
+.slot small {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.slot.priced {
+  border-color: #e0a08a;
+  background: rgba(176, 74, 50, 0.24);
+  color: #f3cdbf;
 }
 /* 칸 고르기 중엔 판을 한 칸 오른쪽 아래로 밀어 위 · 왼쪽 바깥 칸(-1)도 보이게(room/table.js drawSlots). 교전 선은 잰 자리 그대로. */
 .mapbox.picking > :not(.engagelines) {
@@ -6852,6 +6873,17 @@ img.gi {
     radial-gradient(ellipse 70% 26% at 30% 30%, rgba(220, 240, 240, 0.22), transparent 72%),
     radial-gradient(ellipse 80% 22% at 70% 62%, rgba(200, 230, 226, 0.18), transparent 72%), linear-gradient(180deg, #2c4a57, #17303b 58%, #0f222b);
   box-shadow: inset 0 0 26px rgba(120, 190, 190, 0.22);
+}
+/* 검은 옥좌 앞에의 텅 빈 공간: 별 없는 어둠 — 장소 카드보다 물러나 보이게 테두리는 점선. */
+[data-code='emptyspace'] .pcard {
+  border: 1px dashed rgba(150, 140, 190, 0.5);
+  background: radial-gradient(ellipse 60% 46% at 50% 46%, #17132b, #0b0916 62%, #06050d);
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.8);
+}
+[data-code='emptyspace'] .pcname {
+  color: rgba(214, 206, 240, 0.72);
+  letter-spacing: 0.06em;
+  text-align: center;
 }
 [data-code='opensky'] .pcname {
   color: #d6ecec;

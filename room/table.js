@@ -345,6 +345,7 @@ MKH.table = (function () {
       return;
     }
     rules().keepSky(after);
+    rules().keepSpace(after);
     rules().keepAbyss(after);
     rules().settleBoard(after);
     rules().clingBack(after);
@@ -1542,8 +1543,30 @@ MKH.table = (function () {
     });
   }
 
+  /* 12-23 검은 옥좌 앞에의 텅 빈 공간: 덮인 카드가 무엇인지는 알리지 않는다. 나이트건트를 조종하는 조사자만 들어갈 수 있다. */
+  function openGap(place) {
+    ui.focus = { reopen: () => openPlace(place.uid), uid: place.uid };
+    const owner = table().seats[place.owner];
+    const seat = shownSeat(table());
+    openDialog('sheet', {
+      title: MKH.data.placeName(place),
+      code: place.code,
+      note: '이 자리에 장소를 놓으면 저절로 치워지고, 덮인 카드는 ' + (owner ? owner.name : '주인') + '의 덱에 섞여요.',
+      primary: seat && rules().mayEnterVoid(seat, place) ? [['placeMove', '여기로 이동', { primary: true }]] : [],
+      secondary: [
+        ['gapAway', '치우기 (덮인 카드는 덱에 섞어요)'],
+        ['placeShift', '다른 칸으로 옮기기'],
+        ['placeMoreOpen', '손으로 더… (자리 맞바꾸기 …)'],
+      ],
+    });
+  }
+
   function openPlace(uid) {
     const place = rules().placeOf(table(), uid);
+    if (rules().isGap(place)) {
+      openGap(place);
+      return;
+    }
     if (rules().isSky(place)) {
       openSky(place);
       return;
@@ -3772,6 +3795,23 @@ MKH.table = (function () {
   const SKIP_REF = '|skip';
 
   /* 12-19 결정 창: 선택지마다 단추 — 할 수 없는 것은 흐리게(누르면 탁자가 까닭을 기록에). 고르는 것은 그 조사자다. */
+  /* 12-23 검은 옥좌 앞에: 놓을 칸을 고르는 결정은 창이 아니라 판 위의 그 칸을 바로 누른다(치를 것은 칸에 적힌다). */
+  function pickDecideCell(id, seat, entry, choices) {
+    const spots = choices.map((choice) => {
+      const base = rules().placeOf(table(), choice.cell.place) || { row: 0, col: 0 };
+      return { ref: choice.ref, cell: [base.row + choice.cell.down, base.col + choice.cell.right, choice.cell.note] };
+    });
+    pickSlot(
+      MKH.text.josa(seat.name + ': 「' + cardOf(entry.code).name + '」을(를) 놓을 칸을 누르세요.'),
+      null,
+      spots.map((spot) => spot.cell),
+    );
+    ui.pick.at = (row, col) => {
+      const spot = spots.find((one) => one.cell[0] === row && one.cell[1] === col);
+      pickDecide({ id: id + '|' + spot.ref });
+    };
+  }
+
   function openDecide(id) {
     const entry = (table().decides || []).find((one) => one.id === id);
     if (!entry) {
@@ -3785,6 +3825,10 @@ MKH.table = (function () {
     const pick = entry.pick;
     const what = !pick ? '하나' : pickWhat(pick);
     const choices = rules().decideChoices(table(), entry);
+    if (choices.some((choice) => choice.cell)) {
+      pickDecideCell(id, seat, entry, choices);
+      return;
+    }
     /* 12-22: 카드 · 적 · 장소를 고르는 결정은 그림 타일로(12-10 망령 「고르기 창은 이미지를 띄워 주는 식」). */
     if (choices.some((choice) => choice.tile)) {
       openTargets(
@@ -5627,6 +5671,10 @@ MKH.table = (function () {
       const uid = ui.focus.uid;
       pickSlot('옮길 칸을 골라 주세요.', (next, row, col) => Object.assign(rules().placeOf(next, uid), { row, col }) && undefined);
     },
+    gapAway: () => {
+      dialogs().close();
+      change((next) => rules().gapAway(next, focusPlace(next)));
+    },
     skyAway: () => {
       dialogs().close();
       change((next) => rules().skyLeave(next, [focusPlace(next)]));
@@ -5759,8 +5807,12 @@ MKH.table = (function () {
     },
     placeUnderDraw: () => changeActor((seat, next) => rules().drawUnder(next, seat, focusPlace(next))),
     slot: (data) => {
-      const done = ui.pick.done;
+      const { done, at } = ui.pick;
       ui.pick = null;
+      if (at) {
+        at(Number(data.row), Number(data.col));
+        return;
+      }
       change((next) => done(next, Number(data.row), Number(data.col)));
     },
     cancelPick: () => {

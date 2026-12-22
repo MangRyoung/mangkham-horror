@@ -239,6 +239,24 @@
     return effects('cards', code, 'wind')[0] || null;
   }
 
+  /* 검은 옥좌 앞에: 우주 덱에서 뽑은 장소를 놓을 자리들 · 놓은 뒤 이동 대신 할 수 있는 일. */
+  function cosmosWays(code) {
+    return effects('cards', code, 'cosmosWays').flatMap((line) => line.ways);
+  }
+
+  function cosmosInstead(code) {
+    return effects('cards', code, 'cosmosInstead')[0] || null;
+  }
+
+  /* 주요사건이 넘어갈 때 남는 파멸: 그 주요사건의 글(적 · 장소 · 모두) · 적 제 글. */
+  function doomKept(code) {
+    return effects('cards', code, 'doomKept').map((line) => line.on);
+  }
+
+  function doomStays(code) {
+    return effects('cards', code, 'doomStays').length > 0;
+  }
+
   function staysPut(code) {
     return effects('cards', code, 'staysPut').length > 0;
   }
@@ -1077,6 +1095,10 @@
     hollowCap,
     oceanToll,
     windOf,
+    cosmosWays,
+    cosmosInstead,
+    doomKept,
+    doomStays,
     staysPut,
     noBoardEngaged,
     noMythosDraw,

@@ -36,6 +36,9 @@
 
   /* 「주요사건에 파멸이 놓이려 하면, 대신 …」(크툴루가 깨어난 뒤의 장들). 했으면 true. */
   function insteadOfDoom(table, count, byCard) {
+    if (doomToFoe(table, count)) {
+      return true;
+    }
     const code = table.agenda.codes[table.agenda.at];
     const effects = count > 0 && autoOn(table) && code ? MKH.auto.insteadDoom(code, byCard) : null;
     if (effects) {
@@ -226,7 +229,7 @@
   function effectPilePick(table, seat, item, effect) {
     const pile = (table.piles || []).find((one) => one.name === effect.name);
     const seen = pile ? (effect.bottom ? pile.codes.slice(-effect.count) : pile.codes.slice(0, effect.count)) : [];
-    const fits = seen.filter((code) => effect.use === 'draw' || (code !== SKY && (MKH.data.card(code) || {}).type_code === 'location'));
+    const fits = seen.filter((code) => effect.use === 'draw' || (!isVoid({ code }) && (MKH.data.card(code) || {}).type_code === 'location'));
     const take = (code) => [Object.assign({}, effect, { op: 'pileTake', code, count: seen.length })];
     log(
       table,
@@ -278,6 +281,10 @@
         runEffects(table, seat, item, MKH.auto.parseEffects('더미 ' + effect.name + ' 위 ' + rest.length + '장 보고 차례 정하기'));
       }
       placeOnSky(table, seat, effect.code);
+      return;
+    }
+    if (MKH.auto.cosmosWays(effect.code).length) {
+      layCosmos(table, seat, item, pile, effect.code);
       return;
     }
     exploreFound(table, seat, placeOf(table, seat.at), effect.code);

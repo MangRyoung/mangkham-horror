@@ -65,13 +65,13 @@
       return table.places.filter((place) => uids.includes(place.uid));
     },
     /* 「가장 뒤쪽 장소」 · 「먹잇감과 교전」처럼 기준이 갈리는 출현 — 판의 장소 가운데 사람이 고른다(12-17 01:22 망령 「나와있는 장소 중 한 군데 배치하는 배치 기능」). */
-    손으로: (table) => (table.places.length === 1 ? table.places : []),
+    손으로: (table) => (realPlaces(table).length === 1 ? realPlaces(table) : []),
     특성: (table, seat, trait) => table.places.filter((place) => hasTrait(place, trait)),
     '빈 특성': (table, seat, trait) => SPAWN_PICKS['빈 장소'](table).filter((place) => hasTrait(place, trait)),
   };
 
   function isEmptyPlace(table, place) {
-    return !standingSeats(table).some((seat) => seat.at === place.uid) && !table.enemies.some((enemy) => enemy.at === place.uid);
+    return !isVoid(place) && !standingSeats(table).some((seat) => seat.at === place.uid) && !table.enemies.some((enemy) => enemy.at === place.uid);
   }
 
   function preyByClues(table) {
@@ -91,7 +91,7 @@
       autoLog(table, '「' + nameOf(code) + '」 — 단서가 가장 많은 ' + prey[0].name + '과(와) 교전한 채 출현했어요.');
       return enemy;
     }
-    const found = SPAWN_PICKS[pick.pick](table, seat, pick.trait);
+    const found = SPAWN_PICKS[pick.pick](table, seat, pick.trait).filter((place) => pick.trait || !isVoid(place));
     if (found.length === 1) {
       enemy.at = found[0].uid;
       autoLog(
@@ -102,7 +102,7 @@
       return enemy;
     }
     const how = pick.pick === '손으로' ? '카드의 출현 글대로' : pick.pick + (found.length ? '' : ' — 맞는 곳이 없어 모든 장소에서');
-    return askSpawn(table, enemy, found.length ? found : table.places, how);
+    return askSpawn(table, enemy, found.length ? found : realPlaces(table), how);
   }
 
   function spawnsAt(table, enemy, seat, place) {
@@ -129,7 +129,7 @@
       return askSpawn(
         table,
         enemy,
-        found.length ? found : table.places,
+        found.length ? found : realPlaces(table),
         '카드의 출현 글대로' + (found.length ? '' : ' — 맞는 곳이 없어 모든 장소에서'),
       );
     },
@@ -171,7 +171,7 @@
     }
     shown.held = true;
     autoLog(table, name + '버려요.');
-    return true;
+    return enemy.gone !== '버리기';
   }
 
   /* 출현 장소를 사람이 고르게 둔다: 적은 판 밖(at 비움)에서 기다리고 판 위 띠에 「출현 장소 고르기」(view.js spawnAskHtml). */
@@ -270,8 +270,13 @@
       .map((deck) => deck.codes[deck.at]);
   }
 
+  /* 주요사건 덱이 없어진 뒤에도(검은 옥좌 앞에) 마지막 장의 「이웃한 장소끼리 이어짐」은 이어 간다. */
+  function linkingThreads(table) {
+    return currentThreadCodes(table).concat(table.noAgenda ? table.noAgenda.link : []);
+  }
+
   function boardLinked(table, place, other) {
-    return currentThreadCodes(table).some((code) => {
+    return linkingThreads(table).some((code) => {
       const link = MKH.auto.boardLink(code);
       return Boolean(link) && BOARD_LINKS[link.how](place, other, link);
     });
@@ -342,7 +347,12 @@
       return;
     }
     enemy.at = steps[0].uid;
-    autoLog(table, '사냥꾼 「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(steps[0].code) + '」(으)로 이동했어요.');
+    autoLog(table, '사냥꾼 「' + nameOf(enemy.code) + '」이(가) 「' + placeWord(steps[0]) + '」(으)로 이동했어요.');
+    /* 무념무상의 무희: 사냥꾼으로 텅 빈 공간에 들어갔으면 한 번 더(라운드에 한 번). */
+    if (isGap(steps[0]) && enemy.leapt !== table.round) {
+      enemy.leapt = table.round;
+      hunterMoves(table, enemy, goals);
+    }
   }
 
   function huntersMove(table) {
@@ -1223,7 +1233,7 @@
       seat.air.breathed = true;
     }
     table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.at = placeUid));
-    if (!place.revealed) {
+    if (!place.revealed && !isVoid(place)) {
       toggleReveal(table, place);
     }
     log(table, seat.name + ': 「' + placeWord(place) + '」(으)로 이동했어요.');

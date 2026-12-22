@@ -3138,7 +3138,7 @@ MKH.auto = (function () {
     [/^음수 토큰 두 배$/, () => ({ rule: '음수 두 배' })],
     [/^열쇠 토큰 두 배$/, () => ({ rule: '열쇠 두 배' })],
     /* 적 · 장소에 붙는 규칙. */
-    [/^(이동 안 함|교전 안 함|교섭 안 됨|조사로만 단서|복수로 침)$/, (found) => ({ rule: found[1] })],
+    [/^(이동 안 함|빈 공간 들어감|교전 안 함|교섭 안 됨|조사로만 단서|복수로 침)$/, (found) => ({ rule: found[1] })],
     [/^적 못 들어감(?: 특성 (\S+))?$/, (found) => ({ rule: '적 못 들어감', trait: found[1] || '' })],
     [/^못 들어감 범람 안 된 곳$/, () => ({ rule: '못 들어감', not: false, by: '마른 곳', words: [] })],
     [/^못 들어감 (아님 )?(특성|카드) (\S+)$/, (found) => ({ rule: '못 들어감', not: Boolean(found[1]), by: found[2], words: found[3].split('|') })],
@@ -4520,6 +4520,8 @@ MKH.auto = (function () {
       ['둘 가운데 하나가 나올 때까지 조우 덱을 버리고 그 카드를 뽑기', '조우 덱 버려 특성 Vehicle 또는 카드 07099 뽑기'],
     ],
   );
+  /* ── 조각 01_effects_world_zyspace.js — 검은 옥좌 앞에: 고른 칸에 우주 장소 놓기(실행 room/state 079999_zzspace) ── */
+  MORE_IF_CONDS.push([/^플레이 중 아님 (\S+)$/, (found) => ({ kind: 'inMyPlay', want: false, codes: found[1].split('|') })]);
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [
@@ -5218,7 +5220,7 @@ MKH.auto = (function () {
       ['출현 — 후보 중에서(하나면 저절로)', '출현 고르기: 빈 장소'],
     ],
     [
-      new RegExp('^출현 고르기: 곳 (' + PLACE_RULES + ')(?: / 없으면 (급증|섞고 급증|추격))?$'),
+      new RegExp('^출현 고르기: 곳 (' + PLACE_RULES + ')(?: / 없으면 (급증|섞고 급증|추격|버리기))?$'),
       'spawnPick',
       (found) => ({ pick: '곳', trait: '', rules: placeRules(found[1]), none: found[2] || '' }),
       ['출현 — 고르는 말로(앞의 것에 맞는 곳이 없으면 다음)', '출현 고르기: 곳 가까운 특성 Arkham 단서 있는'],
@@ -7240,12 +7242,94 @@ MKH.auto = (function () {
       ['바람 카드 — 「지금 바람 불기」가 하는 일(판에 화살표로 보임)', '바람: 줄 밀기 2|4 오른쪽'],
     ],
   );
+  /* ── 조각 03_syntax_space.js — 검은 옥좌 앞에: 텅 빈 공간 · 우주 장소의 자리 · 주요목적마다 판 새로 짜기(실행 room/state 079999_zzspace) ── */
+  /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」. */
+  const cellList = (text) => text.split(' ').map((cell) => cell.split(',').map(Number));
+
+  /* 우주 장소를 놓을 자리 하나: 어느 장소 옆의 어느 쪽인지, 치를 것, 빈 공간 위에만 놓는지. */
+  const COSMOS_WAY = /^(여기|맨 위|맨 아래|맨 왼쪽|공개된 곳) (위|아래|왼쪽|오른쪽|사방|(\d\S*) 쪽)( 빈 공간만)?(?: 대가 (.+))?$/;
+
+  function cosmosWay(text) {
+    const found = COSMOS_WAY.exec(text) || [];
+    return {
+      from: found[1],
+      way: found[3] ? '쪽' : found[2],
+      code: found[3] || '',
+      gapOnly: Boolean(found[4]),
+      price: found[5] || '',
+    };
+  }
+
+  SYNTAX.push(
+    [
+      /^세팅: 텅 빈 공간 놓기 ((?:-?\d+,-?\d+ ?)+)$/,
+      'step',
+      (found) => ({ op: 'gapsLaid', cells: cellList(found[1].trim()) }),
+      ['차례인(없으면 대표) 조사자 덱 맨 위 카드를 덮어 그 칸마다 텅 빈 공간으로', '세팅: 텅 빈 공간 놓기 0,0 0,1'],
+    ],
+    [
+      /^세팅: 우주 판 새로 짜기 (\S+)만 남기고 (\S+) 빼기: (\S+) 더하기 더미 (\S+) 위 (\d+)장 @ ([-\d, ]+) 빈 ([-\d, ]+)$/,
+      'step',
+      (found) => ({
+        op: 'cosmosRelaid',
+        keep: found[1],
+        drop: found[2],
+        add: found[3],
+        pile: found[4],
+        count: Number(found[5]),
+        cells: cellList(found[6]),
+        gaps: cellList(found[7]),
+      }),
+      [
+        '남길 장소에서 떨어진 칸들(줄,칸)에 섞어 놓기 — 다른 장소의 조사자는 사망, 적은 조우 덱 맨 위 5장에',
+        '세팅: 우주 판 새로 짜기 05333만 남기고 05332 빼기: 05334 더하기 더미 우주 위 2장 @ -2,1 0,2 2,1 빈 -1,0 0,1',
+      ],
+    ],
+    [
+      /^세팅: 주요사건 없이 파멸은 (\S+) 연결은 (\S+) 판 파멸 (\d+)이면 (R\d+)$/,
+      'step',
+      (found) => ({ op: 'agendaGone', foe: found[1], link: found[2], limit: Number(found[3]), end: found[4] }),
+      [
+        '주요사건 덱이 없어진 뒤: 놓일 파멸은 그 적에게, 판의 파멸도 그 적의 것으로 셈',
+        '세팅: 주요사건 없이 파멸은 05346 연결은 05328 판 파멸 10이면 R1',
+      ],
+    ],
+    [
+      /^세팅: 장소 없이 적 놓기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'foeApart', codes: found[1].split('|') }),
+      ['판에 있지만 어느 장소에도 있지 않은 적(주요사건 옆)', '세팅: 장소 없이 적 놓기 05346'],
+    ],
+    [
+      /^우주 자리: (.+)$/,
+      'cosmosWays',
+      (found) => ({ ways: found[1].split(' | ').map(cosmosWay) }),
+      ['우주 덱에서 뽑아 놓을 때의 자리(판 위에서 칸을 누름)', '우주 자리: 여기 오른쪽 | 여기 사방 대가 자원 -2'],
+    ],
+    [
+      /^우주 이동 대신: (.+)$/,
+      'cosmosInstead',
+      (found) => ({ text: found[1], effects: parseLinked(found[1]) }),
+      ['놓은 뒤 그 장소로 이동하는 대신 고를 수 있는 일', '우주 이동 대신: 이름 적 파멸 +1 05346'],
+    ],
+    [
+      /^넘길 때 파멸 남김: (적|장소|모두)$/,
+      'doomKept',
+      (found) => ({ on: found[1] }),
+      ['이 주요사건이 넘어갈 때 치우지 않는 파멸', '넘길 때 파멸 남김: 적'],
+    ],
+    [/^파멸 남김$/, 'doomStays', () => ({}), ['주요사건이 넘어가도 이 적의 파멸은 남음', '파멸 남김']],
+  );
   /* ── 조각 04_check.js — 줄 종류 · 추천기 · 본보기 · 구문 확인 ── */
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
     'wind',
     'staysPut',
+    'cosmosWays',
+    'cosmosInstead',
+    'doomKept',
+    'doomStays',
     'gate',
     'payBlock',
     'insteadDefeat',
@@ -7484,6 +7568,10 @@ MKH.auto = (function () {
     sharedLimit: '단추들이 한도를 함께 쓰기',
     guard: '다른 조사자 피해 대신 받기',
     doomCarry: '넘길 때 파멸 이어 가기',
+    doomKept: '넘길 때 치우지 않는 파멸',
+    doomStays: '주요사건이 넘어가도 파멸이 남음',
+    cosmosWays: '우주 덱에서 놓을 자리',
+    cosmosInstead: '놓은 뒤 이동 대신 고를 일',
     stageBefore: '앞 장: ',
     flipBranch: '뒷면 — 기록지를 보고 답하기',
     air: '숨이 막힘(완전 범람)',
@@ -8390,6 +8478,24 @@ MKH.auto = (function () {
     return effects('cards', code, 'wind')[0] || null;
   }
 
+  /* 검은 옥좌 앞에: 우주 덱에서 뽑은 장소를 놓을 자리들 · 놓은 뒤 이동 대신 할 수 있는 일. */
+  function cosmosWays(code) {
+    return effects('cards', code, 'cosmosWays').flatMap((line) => line.ways);
+  }
+
+  function cosmosInstead(code) {
+    return effects('cards', code, 'cosmosInstead')[0] || null;
+  }
+
+  /* 주요사건이 넘어갈 때 남는 파멸: 그 주요사건의 글(적 · 장소 · 모두) · 적 제 글. */
+  function doomKept(code) {
+    return effects('cards', code, 'doomKept').map((line) => line.on);
+  }
+
+  function doomStays(code) {
+    return effects('cards', code, 'doomStays').length > 0;
+  }
+
   function staysPut(code) {
     return effects('cards', code, 'staysPut').length > 0;
   }
@@ -9228,6 +9334,10 @@ MKH.auto = (function () {
     hollowCap,
     oceanToll,
     windOf,
+    cosmosWays,
+    cosmosInstead,
+    doomKept,
+    doomStays,
     staysPut,
     noBoardEngaged,
     noMythosDraw,

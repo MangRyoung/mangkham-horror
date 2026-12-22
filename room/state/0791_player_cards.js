@@ -26,7 +26,7 @@
       '장막 낮은 곳': () => table.places.filter((place) => here && printedShroud(place) < printedShroud(here)),
       '다른 곳': () => table.places.filter((place) => place !== here),
     };
-    return reaches[reach]().filter((place) => place.revealed || place === here);
+    return reaches[reach]().filter((place) => !isVoid(place) && (place.revealed || place === here));
   }
 
   function isElite(enemy) {

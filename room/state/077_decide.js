@@ -119,6 +119,7 @@
         text: option.manual ? '다른 선택지 — 손으로' : MKH.auto.optionWords(option.text, nameOf),
         ref: String(at),
         tile: option.tile,
+        cell: option.cell,
         ok: (entry.again || !entry.chosen.includes(at)) && canDecide(table, seat, item, option),
       })),
     );

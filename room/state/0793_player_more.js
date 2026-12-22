@@ -693,7 +693,12 @@
   }
 
   /* ── 이동 ── */
+  /* 조사자가 들어갈 수 있는 곳만(텅 빈 공간 · 개활지는 카드가 허락할 때만). */
   function walkPlaces(table, seat, effect) {
+    return walkReach(table, seat, effect).filter((place) => !isVoid(place) || mayEnterVoid(seat, place));
+  }
+
+  function walkReach(table, seat, effect) {
     const here = placeOf(table, seat.at);
     if (/^\d칸$/.test(effect.reach)) {
       const far = here ? distancesFrom(table, [here]) : new Map();

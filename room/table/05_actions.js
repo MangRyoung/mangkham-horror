@@ -800,6 +800,10 @@
       const uid = ui.focus.uid;
       pickSlot('옮길 칸을 골라 주세요.', (next, row, col) => Object.assign(rules().placeOf(next, uid), { row, col }) && undefined);
     },
+    gapAway: () => {
+      dialogs().close();
+      change((next) => rules().gapAway(next, focusPlace(next)));
+    },
     skyAway: () => {
       dialogs().close();
       change((next) => rules().skyLeave(next, [focusPlace(next)]));
@@ -932,8 +936,12 @@
     },
     placeUnderDraw: () => changeActor((seat, next) => rules().drawUnder(next, seat, focusPlace(next))),
     slot: (data) => {
-      const done = ui.pick.done;
+      const { done, at } = ui.pick;
       ui.pick = null;
+      if (at) {
+        at(Number(data.row), Number(data.col));
+        return;
+      }
       change((next) => done(next, Number(data.row), Number(data.col)));
     },
     cancelPick: () => {

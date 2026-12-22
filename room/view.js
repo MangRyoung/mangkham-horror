@@ -631,8 +631,13 @@ MKH.tableview = (function () {
     const stuck = (enemy.attached || []).length
       ? `<span class="foeatt" data-do="cardAttachedOpen" data-id="enemy:${escape(enemy.uid)}|0" title="붙은 카드: ${escape(enemy.attached.map((item) => cardOf(item.code).name).join(', '))} — 눌러서 토큰 놓기 · 떼기">붙음 ${enemy.attached.length}${stuckWords ? ' · ' + escape(stuckWords) : ''}</span>`
       : '';
+    /* 체력이 없고 피해도 안 받는 적(아자토스)에는 체력 딱지를 달지 않는다 — 파멸 딱지를 가렸다. */
+    const hurtable = health || enemy.damage || !MKH.auto.has(enemy.code, 'noDamage');
     const badge =
-      `<span class="foehp">${enemy.damage}/${health || '?'}</span>` + tokens + stuck + (engaged && !enemy.at ? faceHtml(engaged, 'tiny') : '');
+      (hurtable ? `<span class="foehp">${enemy.damage}/${health || '?'}</span>` : '') +
+      tokens +
+      stuck +
+      (engaged && !enemy.at ? faceHtml(engaged, 'tiny') : '');
     /* 12-13 망령 「거대한 적은 카드도 크게 나와?」: 거대(Massive) 적은 판 위 카드를 크게(css .tcard.massive) — 모든 조사자와 교전하는 적이라 눈에 띄게. */
     return cardHtml(enemy.code, {
       action: 'enemy',
@@ -779,7 +784,7 @@ MKH.tableview = (function () {
   /* 장소를 놓거나 옮길 때 고르는 빈 칸들: 지금 판을 한 칸씩 넓힌 범위의 빈 자리.
      12-19 22:55 시험방 제보 「기존에 배치된 장소의 왼쪽에 공간이 없어서 … 대칭으로 배치가 안 됨」: 위 · 왼쪽으로도 한 칸(-1) — 놓으면 change() 의 settleBoard 가 판을 민다. */
   function freeCells(table) {
-    const taken = new Set(table.places.filter((place) => place.code !== MKH.data.OPEN_SKY).map((place) => place.row + ',' + place.col));
+    const taken = new Set(table.places.filter((place) => !rules().isVoid(place)).map((place) => place.row + ',' + place.col));
     const rows = Math.max(0, ...table.places.map((place) => place.row + 1));
     const columns = Math.max(0, ...table.places.map((place) => place.col + 1));
     const first = table.places.length ? -1 : 0;
@@ -796,10 +801,10 @@ MKH.tableview = (function () {
 
   function slotsHtml(table, only = null) {
     const { width, height } = MKH.locmap.CELL;
-    return (only ? only.map(([row, col]) => ({ row, col })) : freeCells(table))
+    return (only ? only.map(([row, col, note]) => ({ row, col, note })) : freeCells(table))
       .map(
         (cell) =>
-          `<button class="slot" data-do="slot" data-row="${cell.row}" data-col="${cell.col}" style="left:${cell.col * width}px;top:${cell.row * height}px">여기에</button>`,
+          `<button class="slot${cell.note ? ' priced' : ''}" data-do="slot" data-row="${cell.row}" data-col="${cell.col}" style="left:${cell.col * width}px;top:${cell.row * height}px">여기에${cell.note ? `<small>${escape(cell.note)}</small>` : ''}</button>`,
       )
       .join('');
   }
@@ -821,7 +826,15 @@ MKH.tableview = (function () {
     const head =
       `<div class="cornerhead"><b>조사자 현황판</b><span class="sp"></span>` +
       `<button class="ghost mini" data-do="seatsCollapse" title="${folded ? '펴기' : '접기'}">${folded ? '▾' : '▴'}</button></div>`;
-    return `<div class="bcorners"><div class="bcorner left${folded ? ' folded' : ''}">${head}${folded ? '' : seatsHtml(table, extra.shownId)}</div></div>`;
+    return `<div class="bcorners"><div class="bcorner left${folded ? ' folded' : ''}">${head}${folded ? '' : seatsHtml(table, extra.shownId)}${straysHtml(table)}</div></div>`;
+  }
+
+  /* 12-23 아자토스 · 출현을 기다리는 적: 판 아래에 두면 확대 단추 · 더미에 덮여, 조사자 현황판 밑에 둔다(현황판을 접어도 보인다). */
+  function straysHtml(table) {
+    const strays = table.enemies.filter((enemy) => !enemy.at);
+    return strays.length
+      ? `<div class="strays" data-drag="enemy"><small>장소에 없는 적</small>${strays.map((enemy) => enemyHtml(table, enemy)).join('')}</div>`
+      : '';
   }
 
   /* 12-21 16:40 망령 「이런 류들 여기다가 쑤셔 박지 말고 그냥 보드 왼쪽 아래나 오른쪽 아래에 둬」: 시나리오 더미 · 따로 둔 카드 · 승점 더미 알약은 맵 위 띠가 아니라 맵 칸 오른쪽 아래(css .boardpiles — 좁은 화면은 맵 위 한 줄). */
@@ -847,16 +860,12 @@ MKH.tableview = (function () {
         attrs: placeAttrs(place) + (only ? (only.includes(place.uid) ? ' data-pick="1"' : ' data-nopick="1"') : ''),
       }),
     );
-    const strays = table.enemies.filter((enemy) => !enemy.at);
-    const stray = strays.length
-      ? `<div class="strays" data-drag="enemy"><small>판 밖의 적</small>${strays.map((enemy) => enemyHtml(table, enemy)).join('')}</div>`
-      : '';
     const outside = pickingPlace && !only ? '<button class="ghost mini" data-do="pickOutside">판 밖에 두기</button>' : '';
     const hint = picking
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + forkAskHtml(table) + spawnAskHtml(table) + giveAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places, { cells: cellMinis(table).map((mini) => mini.cell), over: cellMinisHtml(table, extra.pickMini) + windMarksHtml(table) }) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + forkAskHtml(table) + spawnAskHtml(table) + giveAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places, { cells: cellMinis(table).map((mini) => mini.cell), over: cellMinisHtml(table, extra.pickMini) + windMarksHtml(table) }) || '<div class="felt"><div class="mapbox"></div></div>'}${extra.test || ''}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:

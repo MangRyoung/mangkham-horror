@@ -1050,7 +1050,7 @@
 
   /* 고르는 말 하나에 맞는 장소들 — 거르고, 「[…] 많은」으로 좁히고, 고르는 법(가까운 · 먼 …)으로 좁힌다. */
   function placesByRule(table, seat, item, rule) {
-    const fits = table.places.filter((place) => placeFits(table, place, seat, item, rule));
+    const fits = (asksVoid(rule) ? table.places : realPlaces(table)).filter((place) => placeFits(table, place, seat, item, rule));
     const pool = rule.words
       .filter((word) => /\] (많은|적은)$/.test(word))
       .reduce((left, word) => (left.length ? topPlaces(left, (place) => bracketCount(table, place, item, word), word.endsWith('적은')) : left), fits);
@@ -1826,7 +1826,10 @@
     [/^모자란 자원 (\d+)$/, (table, seat, found) => Math.max(0, Number(found[1]) - seat.resources)],
     [/^단서 (\d+) 이상 조사자$/, (table, seat, found) => standingSeats(table).filter((one) => one.clues >= Number(found[1])).length],
     [/^위협 (\S+)$/, (table, seat, found) => seat.threat.filter((one) => found[1].split('|').includes(one.code)).length],
-    [/^이름 적 파멸 (\S+)$/, (table, seat, found) => foeDoom(table, (enemy) => found[1].split('|').includes(enemy.code))],
+    [
+      /^이름 적 파멸 (\S+)$/,
+      (table, seat, found) => allDoomOn(table, found[1]) || foeDoom(table, (enemy) => found[1].split('|').includes(enemy.code)),
+    ],
     [/^특성 적 파멸 (\S+)$/, (table, seat, found) => foeDoom(table, (enemy) => traitsFit(enemy.code, found[1].split('|')))],
     [
       /^내 장소 붙은 특성 (\S+)$/,

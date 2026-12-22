@@ -683,8 +683,14 @@
       .reduce((sum, item) => sum + countedDoom(table, item), 0);
   }
 
-  function clearBoardDoom(table) {
-    table.places.concat(table.enemies, zoneItems(table), cardsOnCards(table)).forEach((item) => item.doom && (item.doom = 0));
+  /* 12-23 검은 옥좌 앞에 정비: 「이 주요사건이 넘어갈 때 적(장소)의 파멸은 치우지 않습니다」(광란의 밀림 · 아자토스 · 나합 …)까지 모두 치우고 있었다 —
+     넘길 때(byFlip)는 그 글대로 남긴다. 판의 파멸을 없애는 카드 효과는 전처럼 모두. */
+  function clearBoardDoom(table, byFlip = false) {
+    const kept = byFlip ? MKH.auto.doomKept(table.agenda.codes[table.agenda.at]) : [];
+    const keeps = (what) => kept.includes('모두') || kept.includes(what);
+    const foes = table.enemies.filter((enemy) => !keeps('적') && !(byFlip && MKH.auto.doomStays(enemy.code)));
+    const others = keeps('모두') ? [] : zoneItems(table).concat(cardsOnCards(table));
+    (keeps('장소') ? [] : table.places).concat(foes, others).forEach((item) => item.doom && (item.doom = 0));
   }
 
   /* 12-19: 카드에 인쇄되지 않은 한도(구문 「파멸 한도: n」 — 외부 신들의 전쟁 「그룹마다 6」)가 먼저. */
@@ -740,7 +746,7 @@
       const cleared = totalDoom(table, deckName);
       const board = !table.tracks || table.sharedDoom;
       if (board) {
-        clearBoardDoom(table);
+        clearBoardDoom(table, true);
       }
       advance(table, deckName);
       autoLog(
