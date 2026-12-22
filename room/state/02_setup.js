@@ -399,6 +399,18 @@
     return Boolean(one.name_en) && one.name_en === other.name_en;
   }
 
+  /* 그 번호의 카드가 아직 이 게임 안에 있나(판 · 따로 둔 카드 · 더미 · 조우 덱 · 버린 더미 · 승점 더미). */
+  function stillInGame(table, code) {
+    const lists = [table.aside, table.victory, table.enc.deck, table.enc.discard].concat((table.piles || []).map((pile) => pile.codes));
+    return table.places.some((place) => place.code === code) || lists.some((list) => (list || []).includes(code));
+  }
+
+  /* 12-22 22:14 망령 제보 「전시장(제한 구역)에 들어가야 진행되는데 전시장(메두사 전시실)에 들어갔을 때도 터져서」: 이름이 같고 부제가 다른 장소가 한 판에 같이 놓이는
+     시나리오가 있다. 적힌 번호의 카드가 게임 안에 있으면 그 카드만, 다른 판으로 바뀌어 없을 때만 같은 이름의 장소로 본다. 구문이 번호로 가리키는 장소는 모두 이것으로 견준다. */
+  function standsFor(table, place, code) {
+    return place.code === code || (sameLocation(place.code, code) && !stillInGame(table, code));
+  }
+
   /* 12-10 망령 「다른 시나리오도 테스트」: 163개를 펴 보니 시작 장소가 적히지 않은 시나리오가 많았다 —
      판에 장소가 하나뿐이면 거기가 시작 장소다(규칙상 조사자는 판 위의 장소에서 시작한다). 아무도 서 있지 않을 때만. */
   function startAtOnlyPlace(table) {
@@ -423,7 +435,7 @@
   /* 「81010|81013」 = 판에 있는 쪽(무작위로 놓인 지역의 늪 — 루가루의 저주). */
   function stepSeatsTo(table, step) {
     const codes = step.code.split('|');
-    const namesakes = table.places.filter((item) => codes.some((code) => sameLocation(item.code, code)));
+    const namesakes = table.places.filter((item) => codes.some((code) => standsFor(table, item, code)));
     const place = table.places.find((item) => codes.includes(item.code)) || (namesakes.length === 1 ? namesakes[0] : null);
     if (!place) {
       log(table, '알림 — 조사자들이 설 장소 「' + nameOf(codes[0]) + '」이(가) 아직 판에 없어요. 그 장소를 놓은 뒤 조사자를 거기에 세워 주세요.');

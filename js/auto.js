@@ -4047,6 +4047,181 @@ MKH.auto = (function () {
   function iconSpoilsOf(text) {
     return Array.from(text.matchAll(/(\S+) (\{.+?\})(?= |$)/g)).map((found) => ({ skill: SKILL_KEYS[found[1]], effects: parseLinked(found[2]) }));
   }
+  /* ── 조각 01_effects_world_zmore.js — 「직접 처리해 주세요」로 남아 있던 한 장짜리 일(실행 room/state 079999_zmore) ── */
+  /* 12-22 21:35 망령 「자동화 할 수 있으면 해두고」: 손 조작만 있던 알림을 자동으로 바꾸며 모자란 일을 더했다. */
+  const FATE_NAMES = { 사망: 'killed', 광기: 'insane' };
+
+  EFFECTS.push(
+    [
+      /^덱 위 뒷면 적으로 전투 (\d+) 체력 (\d+) 회피 (\d+) 피해 (\d+) 공포 (\d+)( 교전 풀리면 버림)?$/,
+      'deckTopFoe',
+      (found) => ({
+        mods: { fight: Number(found[1]), health: Number(found[2]), evade: Number(found[3]), damage: Number(found[4]), horror: Number(found[5]) },
+        loose: Boolean(found[6]),
+      }),
+      ['내 덱 맨 위 카드를 뒷면으로, 나와 교전한 그 수치의 적으로', '덱 위 뒷면 적으로 전투 1 체력 1 회피 1 피해 1 공포 0'],
+    ],
+    [
+      /^(사망|광기)$/,
+      'seatFate',
+      (found) => ({ fate: FATE_NAMES[found[1]] }),
+      ['이 조사자는 사망(광기) — 끝내기 창의 정산 줄에 미리 적힘', '쓰러짐 그리고 사망'],
+    ],
+    [
+      new RegExp('^(이|고른) 적 그림자 속으로(?: 은폐 (\\d+))? @ (' + PLACE_RULES + ')$'),
+      'foeHideAt',
+      (found) => ({ who: found[1], count: Number(found[2]) || 0, rules: placeRules(found[3]) }),
+      ['적을 다시 숨기고 은폐 카드를 맞는 장소들에 고르게(은폐 n = 그 수로)', '이 적 그림자 속으로 @ 모든 특성 아닌 Central'],
+    ],
+    [
+      new RegExp('^(여기|판의) 은폐 카드 고르게 나누기 (' + PLACE_RULES + ')$'),
+      'minisSpread',
+      (found) => ({ here: found[1] === '여기', rules: placeRules(found[2]) }),
+      ['은폐 카드를 섞어 맞는 장소들에 고르게', '판의 은폐 카드 고르게 나누기 모든 여기 빼고'],
+    ],
+    [
+      new RegExp('^열쇠 하나 여기로 (' + PLACE_RULES + ')$'),
+      'keyHither',
+      (found) => ({ rules: placeRules(found[1]) }),
+      ['맞는 장소의 열쇠 하나를 골라 이 장소로', '열쇠 하나 여기로 모든 같은 줄 여기 빼고'],
+    ],
+    [/^두 장소 열쇠 맞바꾸기$/, 'keysCross', () => ({}), ['열쇠가 있는 장소 둘을 골라 열쇠를 서로 바꾸기', '두 장소 열쇠 맞바꾸기']],
+    [
+      /^열쇠 (\S+) 하나 다른 열쇠와 바꾸기$/,
+      'keyTrade',
+      (found) => ({ keys: found[1].split(',') }),
+      ['판의 그 열쇠 하나를 골라 다른(따로 둔) 열쇠와 자리 바꾸기', '열쇠 skull,cultist 하나 다른 열쇠와 바꾸기'],
+    ],
+    [
+      /^(내|모두의) 열쇠 (\S+) 주요목적에$/,
+      'keysToAct',
+      (found) => ({ all: found[1] === '모두의', keys: found[2].split(',') }),
+      ['가진 그 열쇠들을 지금 주요목적 위에', '내 열쇠 검정,빨강 주요목적에'],
+    ],
+    [
+      /^손의 적 골라 (\S+)(?: (조사|전투|회피))?: (.+)$/,
+      'handFoePick',
+      (found) => ({ codes: found[1].split('|'), kind: found[2] || '', text: found[3] }),
+      [
+        '손에 숨긴 그 적 하나를 골라 — 뒤의 「전투값 · 회피값 · 체력값 · 그카드」를 그 적의 것으로, 판정을 열면 그 종류로 쳐요',
+        '손의 적 골라 06306|06307: 판정 의지 전투값 그리고 성공하면 손의 그카드 승점 더미로',
+      ],
+    ],
+    [/^손의 (\S+) 승점 더미로$/, 'handWin', (found) => ({ codes: found[1].split('|') }), ['손의 그 카드를 승점 더미로', '손의 06306 승점 더미로']],
+    [/^손의 숨김 카드 건네기$/, 'handPass', () => ({}), ['손의 숨김 카드 하나를 같은 장소의 다른 조사자 손으로', '손의 숨김 카드 건네기']],
+    [
+      new RegExp('^다른 조사자 골라 (' + PLACE_RULES + '): (.+?)(?: / 없으면: (.+))?$'),
+      'seatFrom',
+      (found) => ({ rules: placeRules(found[1]), effects: parseLinked(found[2]), none: found[3] ? parseLinked(found[3]) : [] }),
+      ['맞는 장소에 있는 다른 조사자 하나를 골라 그 조사자에게', '다른 조사자 골라 모든 카드 05060 내 장소 빼고: 카드 뽑기 1'],
+    ],
+    [
+      /^승점 더미 (적|재앙|카드) 골라( 복수 있는)?( 정예 빼고)?(?: 특성 (\S+))? (조우 버린 더미로|게임에서 빼기|따로 두기|조우 덱에 섞기)$/,
+      'victoryPick',
+      (found) => ({ type: found[1], vengeance: Boolean(found[2]), plain: Boolean(found[3]), trait: found[4] || '', to: found[5] }),
+      ['승점 더미에서 맞는 카드 하나를 골라 옮기기', '승점 더미 카드 골라 복수 있는 정예 빼고 조우 버린 더미로'],
+    ],
+    [
+      /^손 원하는 만큼 버리고 덱에 섞어 하나 더 뽑기(?: 지금 (\d+))?$/,
+      'handCycle',
+      (found) => ({ count: Number(found[1]) || 0 }),
+      ['손에서 몇 장이든 버린 뒤 버린 더미를 덱에 섞고 버린 수 +1 장 뽑기', '손 원하는 만큼 버리고 덱에 섞어 하나 더 뽑기'],
+    ],
+    [
+      /^그 장소와 길 잇기( 라운드)?$/,
+      'roadThere',
+      (found) => ({ round: Boolean(found[1]) }),
+      ['내 장소와 고른 장소 사이에 길(라운드 = 라운드가 끝나면 끊음)', '골라 장소 여기 빼고: 그 장소와 길 잇기'],
+    ],
+    [/^길 끊는다 (\S+) (\S+)$/, 'roadCut', (found) => ({ ends: [found[1], found[2]] }), ['(라운드 끝에) 놓았던 길을 끊기', '길 끊는다 p1 p2']],
+    [
+      /^주요사건 파멸 1 다른 주요사건으로$/,
+      'doomCross',
+      () => ({}),
+      ['주요사건 덱 하나의 파멸 1을 다른 주요사건 덱으로(고르기)', '주요사건 파멸 1 다른 주요사건으로'],
+    ],
+    [
+      /^이 판정 (쌓인 만큼 쉽게|이번 차례 쉽게 1)$/,
+      'testEase',
+      (found) => ({ add: found[1] !== '쌓인 만큼 쉽게' }),
+      ['실패할 때마다 이 차례 동안 쉬워지는 판정(쌓기 · 쓰기)', '이 판정 쌓인 만큼 쉽게'],
+    ],
+    [
+      /^여기 탑승물 다음 라운드까지 못 떠남$/,
+      'vehicleStick',
+      () => ({}),
+      ['이 장소의 탑승물이 다음 라운드 끝까지 떠나지 못함', '여기 탑승물 다음 라운드까지 못 떠남'],
+    ],
+    [
+      new RegExp('^(이|고른) 적 한 걸음 @ (' + PLACE_RULES + ')$'),
+      'foeStepRule',
+      (found) => ({ who: found[1], rules: placeRules(found[2]) }),
+      ['적이 맞는 장소 쪽으로 한 걸음', '이 적 한 걸음 @ 가까운 특성 Mist-Pylon'],
+    ],
+    [
+      /^칸 비우며 자산 손으로 몸 (\d) 손 (\d)$/,
+      'slotsBack',
+      (found) => ({ need: { Body: Number(found[1]), Hand: Number(found[2]) } }),
+      ['그 칸이 모자라게 되는 자산을 주인 손으로(남길 것을 골라야 하면 알림)', '칸 비우며 자산 손으로 몸 1 손 2'],
+    ],
+    [/^고른 자산 매혹$/, 'assetCharm', () => ({}), ['고른 자산을 뒤집어 내 장소에(조종을 잃고 피해 · 공포를 비움)', '고른 자산 매혹']],
+    [
+      /^매혹된 카드 (하나|내 장소 하나|모두) 풀기$/,
+      'charmBreak',
+      (found) => ({ how: found[1] }),
+      ['매혹되어 뒤집힌 카드를 다시 앞면으로(장소에 놓인 채)', '매혹된 카드 하나 풀기'],
+    ],
+    [
+      /^맨 위 장소를 맨 아래로$/,
+      'topPlaceDown',
+      () => ({}),
+      ['맨 위 장소의 조사자 · 적을 아래로 옮기고, 그 장소를 덮어 맨 아래로', '맨 위 장소를 맨 아래로'],
+    ],
+    [
+      /^장소 자리 섞기 (덮인|공개된|모두)$/,
+      'mixPlaces',
+      (found) => ({ kind: { 덮인: 'hidden', 공개된: 'shown', 모두: 'all' }[found[1]] }),
+      ['장소 카드들의 자리를 무작위로', '장소 자리 섞기 덮인'],
+    ],
+    [
+      /^이 카드 장소로 놓기 장막 (\d+) 단서 (\d+) @ (\S+)$/,
+      'selfAsPlace',
+      (found) => ({ shroud: Number(found[1]), clues: Number(found[2]), beside: found[3].split('|') }),
+      ['이 재앙을 그 장소 옆에 장소로 놓고(길도 이음) 그리로 이동', '이 카드 장소로 놓기 장막 3 단서 1 @ 04333'],
+    ],
+    [
+      /^라운드 끝에 고른 적: (.+)$/,
+      'foeAtRoundEnd',
+      (found) => ({ text: found[1] }),
+      ['라운드가 끝날 때 지금 고른 적에게 할 일(판에 있으면)', '라운드 끝에 고른 적: 고른 적 단서 -1'],
+    ],
+    [
+      /^그때 적 (\S+): (.+)$/,
+      'foeByUid',
+      (found) => ({ uid: found[1], effects: parseLinked(found[2]) }),
+      ['(라운드 끝에) 적어 둔 그 적에게', '그때 적 e1: 고른 적 단서 -1'],
+    ],
+    [
+      /^회피 대신 피해 (차례까지|끝)$/,
+      'evadeHurt',
+      (found) => ({ on: found[1] === '차례까지' }),
+      ['차례 끝까지 적을 회피하면 소진 · 교전 풀기 대신 피해 1을 고를 수 있음', '회피 대신 피해 차례까지'],
+    ],
+    [
+      /^새 장소와 길 잇기: (.+)$/,
+      'roadNew',
+      (found) => ({ effects: parseLinked('판 일: ' + found[1]) }),
+      ['세팅 일로 새로 놓인 장소를 이 장소와 잇기', '새 장소와 길 잇기: 더미 미지의_장소에서 1장 05136 옆에 놓기'],
+    ],
+    [/^쓰러뜨린 적 조우 덱에 섞기$/, 'fallenToDeck', () => ({}), ['방금 쓰러뜨린 적을 버리는 대신 조우 덱에', '쓰러뜨린 적 조우 덱에 섞기']],
+    [/^카드 소진 (\S+)$/, 'codeExhaust', (found) => ({ codes: found[1].split('|') }), ['판에 있는 그 카드를 소진(누가 조종하든)', '카드 소진 84028']],
+    [
+      /^그 장소 단서 하나 값까지$/,
+      'clueUpToValue',
+      () => ({}),
+      ['고른 장소에 단서 1(인쇄된 값을 넘지 않게)', '모든 장소 공개된 승점 없는: 그 장소 단서 하나 값까지'],
+    ],
+  );
   /* ── 조각 01_effects_world_zsign.js — 고대 표식 효과와 조사자 능력의 남은 일(실행 room/state 079999_zsign) ── */
   /* 12-22 10:50 망령 「차례대로 전부」: 고대 표식을 뽑아도 수치만 붙던 조사자들(짐 컬버 · 리타 영 · 아미나 지단 · 사일러스 마쉬 …). */
   EFFECTS.push(
@@ -5329,7 +5504,7 @@ MKH.auto = (function () {
         goal: '조건',
         name: '',
         roundEnd: Boolean(found[1]),
-        conds: found[2].split(' & ').map((word) => readTable(IF_CONDS, word)),
+        conds: found[2].split(/ & |; 조건 /).map((word) => readTable(IF_CONDS, word)),
         resolution: found[3] || '',
       }),
       ['그 조건이 모두 맞으면 넘김(결말을 적으면 결말로)', '목표 라운드 끝: 조건 셈 승점 더미 특성 Cthulhu 이상 3'],
@@ -5689,6 +5864,9 @@ MKH.auto = (function () {
       }),
     ],
     [/^세팅: 모두 쓰러짐$/, 'step', () => ({ op: 'allDefeated' })],
+    /* 12-22 21:35 망령 「자동화 할 수 있으면 해두고」(실행 room/state 079999_zmore). */
+    [/^세팅: 모두 (사망|광기)$/, 'step', (found) => ({ op: 'allFate', fate: FATE_NAMES[found[1]] })],
+    [/^세팅: 주요목적 덱에 넣고 넘기기 (\S+)$/, 'step', (found) => ({ op: 'actAppend', codes: found[1].split('|') })],
     /* 12-21 망령 「할 수 있는거 해봐. 특히 123」: 뒷면의 「남은 조사자는 쓰러지고 육체적 외상 1」 — 쓰러뜨리며 외상을 자리에 적어 두면(seat.trauma) 끝내기 창 정산 칸에 미리 들어간다.
        「모두 외상 …」 = 후퇴한 조사자까지 모두(쓰러뜨리지 않는다). 「기록지 적기 <글>」 = 끝내기 창이 진행 기록(logged)에 같이 적는다. */
     [

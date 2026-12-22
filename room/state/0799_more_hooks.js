@@ -1061,6 +1061,7 @@
   function evadedForced(table, seat, enemy) {
     if (autoOn(table) && seat && table.enemies.includes(enemy)) {
       runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '회피당하면');
+      offerEvadeHurt(table, seat, enemy);
     }
     if (seat && enemy) {
       happen('적 회피', { seat: seat.id, place: seat.at, enemy: enemy.uid, foe: enemy.code });

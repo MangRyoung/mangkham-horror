@@ -936,7 +936,7 @@
   }
 
   function storyMoveAll(table, ctx, found) {
-    const target = table.places.find((place) => place.code === found[1] || sameLocation(place.code, found[1]));
+    const target = table.places.find((place) => standsFor(table, place, found[1]));
     if (!target || !ctx.place) {
       log(table, '알림 — 「' + nameOf(found[1]) + '」이(가) 판에 없어요. 조사자 · 적을 손으로 옮겨 주세요.');
       return;
@@ -1287,7 +1287,7 @@
 
   /* 「특성 적 한 걸음 Ghoul → 01115」: 그 특성의 교전 안 한 적마다 그 장소 쪽으로 한 걸음 — 첫 걸음이 하나로 정해질 때만(갈리면 알림). */
   function effectTraitStep(table, seat, item, effect) {
-    const goals = table.places.filter((place) => effect.toward.some((code) => place.code === code || sameLocation(place.code, code)));
+    const goals = table.places.filter((place) => effect.toward.some((code) => standsFor(table, place, code)));
     if (!goals.length) {
       log(table, '알림 — 「' + nameOf(item.code) + '」: 적이 갈 「' + nameOf(effect.toward[0]) + '」이(가) 판에 없어요.');
       return;
@@ -1309,9 +1309,7 @@
 
   /* 「파멸 적마다 Ghoul @ 01112|01115」: 그 장소들에 있는 그 특성 적마다 지금 주요사건에 파멸 1. */
   function effectDoomPerEnemy(table, seat, item, effect) {
-    const places = table.places
-      .filter((place) => effect.at.some((code) => place.code === code || sameLocation(place.code, code)))
-      .map((place) => place.uid);
+    const places = table.places.filter((place) => effect.at.some((code) => standsFor(table, place, code))).map((place) => place.uid);
     const count = table.enemies.filter((enemy) => places.includes(enemy.at) && hasTraitCode(enemy.code, effect.trait)).length;
     if (count && !insteadOfDoom(table, count, true)) {
       table.agenda.doom += count;

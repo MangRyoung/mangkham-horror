@@ -573,6 +573,10 @@
           mental: mental + tally.mental,
           cards: (seat.gained || []).slice(),
         };
+        /* 12-22 21:35: 카드 · 뒷면이 「사망」 · 「광기」라고 한 조사자는 그 칸을 미리. */
+        if (seat.fate) {
+          seats[seat.id].fate = seat.fate;
+        }
       });
     return seats;
   }

@@ -856,7 +856,7 @@
         goal: '조건',
         name: '',
         roundEnd: Boolean(found[1]),
-        conds: found[2].split(' & ').map((word) => readTable(IF_CONDS, word)),
+        conds: found[2].split(/ & |; 조건 /).map((word) => readTable(IF_CONDS, word)),
         resolution: found[3] || '',
       }),
       ['그 조건이 모두 맞으면 넘김(결말을 적으면 결말로)', '목표 라운드 끝: 조건 셈 승점 더미 특성 Cthulhu 이상 3'],
@@ -1216,6 +1216,9 @@
       }),
     ],
     [/^세팅: 모두 쓰러짐$/, 'step', () => ({ op: 'allDefeated' })],
+    /* 12-22 21:35 망령 「자동화 할 수 있으면 해두고」(실행 room/state 079999_zmore). */
+    [/^세팅: 모두 (사망|광기)$/, 'step', (found) => ({ op: 'allFate', fate: FATE_NAMES[found[1]] })],
+    [/^세팅: 주요목적 덱에 넣고 넘기기 (\S+)$/, 'step', (found) => ({ op: 'actAppend', codes: found[1].split('|') })],
     /* 12-21 망령 「할 수 있는거 해봐. 특히 123」: 뒷면의 「남은 조사자는 쓰러지고 육체적 외상 1」 — 쓰러뜨리며 외상을 자리에 적어 두면(seat.trauma) 끝내기 창 정산 칸에 미리 들어간다.
        「모두 외상 …」 = 후퇴한 조사자까지 모두(쓰러뜨리지 않는다). 「기록지 적기 <글>」 = 끝내기 창이 진행 기록(logged)에 같이 적는다. */
     [

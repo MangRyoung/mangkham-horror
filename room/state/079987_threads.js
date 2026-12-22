@@ -66,9 +66,8 @@
     return Boolean(seat) && (!goal.roundEnd || Boolean(event.roundEnd)) && goal.conds.every((cond) => condMet(table, seat, cond, item));
   }
 
-  const spotFits = (place, spot) =>
-    Boolean(place) &&
-    spot.words.some((word) => (spot.how === '특성' ? hasTrait(place, word) : sameLocation(place.code, word) || place.code === word));
+  const spotFits = (table, place, spot) =>
+    Boolean(place) && spot.words.some((word) => (spot.how === '특성' ? hasTrait(place, word) : standsFor(table, place, word)));
   const emptied = (place) => place.revealed && !place.clues;
   const allClueCount = (table) => sumBy(standingSeats(table), (seat) => seat.clues);
   const SEAT_HAS = { 단서: 'clues', 자원: 'resources', 피해: 'damage', 공포: 'horror' };
@@ -103,18 +102,18 @@
   Object.assign(IF_CHECKS, {
     turned: turnedOn,
     onFoe: (table, seat, cond) => table.enemies.some((enemy) => (enemy.attached || []).some((one) => cond.codes.includes(one.code))),
-    cardStands: (table, seat, cond) => cardPlaces(table, cond.codes).some((place) => spotFits(place, cond.spot)),
+    cardStands: (table, seat, cond) => cardPlaces(table, cond.codes).some((place) => spotFits(table, place, cond.spot)),
     isRevealed: (table, seat, cond) => table.places.some((place) => place.revealed && cond.codes.includes(place.code)),
     foeHeld: (table, seat, cond) => table.enemies.some((enemy) => enemy.engaged && cond.codes.includes(enemy.code)),
     noPlaces: (table) => !table.places.length,
     allResigned: (table) => OBJECTIVE_MET['모두 후퇴'](table),
     actPaid: (table) => actNeed(table) > 0 && (table.act.clues || 0) >= actNeed(table),
     someoneHolds: (table, seat, cond) => seatList(table).some((one) => one.play.some((card) => cond.codes.includes(card.code))),
-    someoneAt: (table, seat, cond) => standingSeats(table).some((one) => spotFits(placeOf(table, one.at), cond.spot)),
+    someoneAt: (table, seat, cond) => standingSeats(table).some((one) => spotFits(table, placeOf(table, one.at), cond.spot)),
     everyoneAt: (table, seat, cond) =>
-      standingSeats(table).length > 0 && standingSeats(table).every((one) => spotFits(placeOf(table, one.at), cond.spot)),
-    leadAt: (table, seat, cond) => Boolean(standingSeats(table)[0]) && spotFits(placeOf(table, standingSeats(table)[0].at), cond.spot),
-    meAt: (table, seat, cond) => Boolean(seat && seat.at) && spotFits(placeOf(table, seat.at), cond.spot),
+      standingSeats(table).length > 0 && standingSeats(table).every((one) => spotFits(table, placeOf(table, one.at), cond.spot)),
+    leadAt: (table, seat, cond) => Boolean(standingSeats(table)[0]) && spotFits(table, placeOf(table, standingSeats(table)[0].at), cond.spot),
+    meAt: (table, seat, cond) => Boolean(seat && seat.at) && spotFits(table, placeOf(table, seat.at), cond.spot),
     allTogether: (table) => standingSeats(table).length > 0 && new Set(standingSeats(table).map((one) => one.at)).size === 1,
     allDown: (table) => seatList(table).length > 0 && seatList(table).every((one) => one.defeated && one.defeated !== 'resign'),
     allGone: (table) => seatList(table).length > 0 && seatList(table).every((one) => one.defeated),

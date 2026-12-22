@@ -998,11 +998,17 @@
     assetOnto: (asset, effect) => !effect.under || !(MKH.data.card(asset.code) || {}).permanent,
     assetHurt: (asset, effect) => (effect.by > 0 ? soakLimit(asset, effect.take) > 0 : (asset[effect.take] || 0) > 0),
     assetClue: (asset, effect) => effect.by > 0 || (asset.clues || 0) > 0,
-    assetDo: (asset, effect) => (effect.what === '준비' ? asset.exhausted : !(MKH.data.card(asset.code) || {}).permanent),
+    assetDo: (asset, effect) => {
+      const only = { 준비: asset.exhausted, 소진: !asset.exhausted };
+      return effect.what in only ? only[effect.what] : !(MKH.data.card(asset.code) || {}).permanent;
+    },
   };
 
+  /* 71010 무도회장: 「소진합니다. 그런 다음 치유합니다」 — 소진할 수 있으면 치유할 것이 없어도 고를 수 있다. */
   function assetSuits(asset, effects) {
-    return effects.every((effect) => !ASSET_SUITS[effect.op] || ASSET_SUITS[effect.op](asset, effect));
+    const exhausts = effects.some((effect) => effect.op === 'assetDo' && effect.what === '소진');
+    const mustSuit = exhausts ? effects.filter((effect) => effect.op !== 'assetHurt' || effect.by > 0) : effects;
+    return mustSuit.every((effect) => !ASSET_SUITS[effect.op] || ASSET_SUITS[effect.op](asset, effect));
   }
 
   function withAssetOptions(table, seat, item, effect) {
@@ -1255,6 +1261,8 @@
     delete seat.grants;
     delete seat.farFight;
     delete seat.noTokens;
+    delete seat.ease;
+    delete seat.evadeHurt;
     putBacksDue(table, seat, '차례 끝');
   }
 

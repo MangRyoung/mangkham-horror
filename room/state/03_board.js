@@ -249,6 +249,10 @@
     if (!vehicle || !place) {
       return;
     }
+    if (!byHand && vehicleStuck(table, vehicle)) {
+      log(table, '알림 — 「' + nameOf(vehicle.code) + '」은(는) 아직 이 장소를 떠날 수 없어요.');
+      return;
+    }
     const move = vehicleRule(vehicle).move;
     if (!byHand) {
       const why = !move
@@ -494,7 +498,7 @@
       autoLog(table, '「' + nameOf(enemy.code) + '」 위에 열쇠(' + step.key + ')를 놓았어요.');
       return;
     }
-    const place = table.places.find((item) => item.code === step.code) || table.places.find((item) => sameLocation(item.code, step.code));
+    const place = table.places.find((item) => standsFor(table, item, step.code));
     if (!place) {
       log(table, '알림 — 열쇠(' + step.key + ')를 놓을 「' + nameOf(step.code) + '」이(가) 판에 없어요. 손으로 놓아 주세요.');
       return;

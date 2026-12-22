@@ -972,8 +972,7 @@
   function stepPilesRandomNear(table, step) {
     const choices = step.piles.flatMap(([name, anchor]) => pileOf(table, name).map((code) => ({ name, anchor, code })));
     const pick = shuffle(choices)[0];
-    const anchor =
-      pick && (table.places.find((item) => item.code === pick.anchor) || table.places.find((item) => sameLocation(item.code, pick.anchor)));
+    const anchor = pick && table.places.find((item) => standsFor(table, item, pick.anchor));
     const cell = anchor && cellsNear(table, anchor)[0];
     if (!cell) {
       log(table, '알림 — 따로 둔 장소를 놓을 빈 칸이 없어요. 손으로 놓아 주세요.');
@@ -1076,7 +1075,7 @@
 
   /* 더미에서 n장을 그 장소 옆 빈 칸(위 · 아래 · 바깥쪽 옆 · 안쪽 옆 차례)에 공개 전 면으로 놓는다. 빈 칸이 모자라면 남은 카드는 더미에 둔다. */
   function stepPileNear(table, step) {
-    const place = table.places.find((item) => item.code === step.code) || table.places.find((item) => sameLocation(item.code, step.code));
+    const place = table.places.find((item) => standsFor(table, item, step.code));
     if (!place) {
       return;
     }

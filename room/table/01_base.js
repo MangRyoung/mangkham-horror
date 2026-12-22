@@ -346,6 +346,7 @@ MKH.table = (function () {
     rules().settleBoard(after);
     const line = made || quietLine(before, after);
     rules().enemiesEntered(before, after);
+    rules().dropLoose(after);
     rules().playerDoomPlaced(before, after);
     rules().engagedForced(before, after);
     rules().threadHurtForced(before, after);

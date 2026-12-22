@@ -1811,6 +1811,7 @@
     searchWatched,
     heldBlock,
     topShown,
+    dropLoose,
     endTally,
     endNotes,
     pileButtons,

@@ -137,7 +137,7 @@
       const edge = table.places.filter((one) => one.col === col);
       return edge.length === 1 ? edge[0] : null;
     }
-    const place = table.places.find((one) => codeFits(codes, one) || codes.some((code) => sameLocation(one.code, code)));
+    const place = table.places.find((one) => codeFits(codes, one) || codes.some((code) => standsFor(table, one, code)));
     /* 12-20 꿈속의 카르코사 「창백한 가면을 쓴 남자가 있는 장소에 하스터 출현」: 장소가 아니라 판의 적 번호면 그 적이 있는 장소. */
     const foe = place
       ? null

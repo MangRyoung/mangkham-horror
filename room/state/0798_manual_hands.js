@@ -362,10 +362,6 @@
     }
   }
 
-  Object.assign(CARD_EFFECTS, {
-    deckTopFoe: (table, seat, item, effect) => deckTopAsFoe(table, seat, effect.mods),
-  });
-
   /* 판의 뒷면 적은 그 카드의 강제 효과를 하지 않는다. */
   function facedownAt(table, item) {
     const enemy = item.uid && table.enemies.find((one) => one.uid === item.uid);
