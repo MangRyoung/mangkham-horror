@@ -5504,6 +5504,7 @@ MKH.tablestate = (function () {
     }
     if (table.phase === INVESTIGATION_PHASE && !skipped) {
       seatPhaseForced(table, '조사 끝');
+      seatList(table).forEach((seat) => searchEndDue(table, seat));
       boardForced(table, '조사 끝', { seats: false });
       threadForced(table, '조사 끝');
     }
@@ -10329,7 +10330,7 @@ MKH.tablestate = (function () {
     '피해 공포 중 적은 쪽': (table, seat) => Math.min(seat.damage, seat.horror),
     '내 카드 직업': (table, seat) => myClasses(seat).size,
     '주머니 짝': (table) => Math.min(countOf(table, null, null, '주머니 bless'), countOf(table, null, null, '주머니 curse')),
-    '비전 칸': (table, seat) => ARCANE_SLOTS + slotBonus(seat, '비전'),
+    '비전 칸': (table, seat) => ARCANE_SLOTS + slotBonus(seat, '마법'),
     '찬 비전 칸': (table, seat) => arcaneFilled(seat),
     '받은 공격': (table, seat) => (table.lastAttack && table.lastAttack.seat === seat.id ? table.lastAttack.damage + table.lastAttack.horror : 0),
     '붙은 카드': (table, seat, item) => ((zoneItem(seat, 'play', item.uid) || {}).attached || []).length,
@@ -16201,10 +16202,20 @@ MKH.tablestate = (function () {
     seatList(table).forEach((one) => {
       const scopes = event.place && one.at === event.place ? ['어디든 ', '여기 '] : ['어디든 '];
       one.play.concat(one.threat).forEach((item) => scopes.forEach((scope) => list.push([scope, item, one])));
+      wornCards(one).forEach((item) => list.push(['어디든 ', item, one]));
     });
     placeListeners(table, event, add);
     enemyListeners(table, event, add);
     return list;
+  }
+
+  /* 자산에 붙은 카드(「부착: 자산」)만 — 카드 밑에 놓인 카드는 듣지 않는다(악덕과 악행 — 12-22). */
+  function wornCards(seat) {
+    return seat.play.flatMap((item) =>
+      (item.attached || [])
+        .filter((entry) => MKH.auto.attachTarget(entry.code) === '자산')
+        .map((entry) => ({ code: entry.code, uid: '', host: item.uid, owner: entry.owner })),
+    );
   }
 
   function placeListeners(table, event, add) {
@@ -25908,9 +25919,9 @@ MKH.tablestate = (function () {
     }
   }
 
-  /* 결박의 단지: 밑의 적마다 비전 칸 하나. */
+  /* 결박의 단지: 밑의 적마다 마법 칸 하나. */
   function underSlots(seat, name) {
-    const hosts = name === '비전' ? seat.play.filter((item) => MKH.auto.hasCardRule(item.code, '밑의 카드마다 비전 칸')) : [];
+    const hosts = name === '마법' ? seat.play.filter((item) => MKH.auto.hasCardRule(item.code, '밑의 카드마다 마법 칸')) : [];
     return hosts.reduce((sum, host) => sum + (host.attached || []).length, 0);
   }
 
@@ -26002,7 +26013,23 @@ MKH.tablestate = (function () {
     }
   }
 
+  /* 12-22 망령 「자동화 할 수 있으면 해두고」 — 궁극적 희생: 「다시 하는 조사 단계가 끝나면 쓰러지고 외상」. 라운드 끝 일(roundEnd)과 같은 꼴로 적어 두었다가 한다. */
+  function effectAtSearchEnd(table, seat, item, effect) {
+    seat.searchEnd = (seat.searchEnd || []).concat({ code: item.code, text: effect.text });
+    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 조사 단계가 끝날 때 할 일을 적어 두었어요(' + effect.text + ').');
+  }
+
+  function searchEndDue(table, seat) {
+    const due = seat.searchEnd || [];
+    delete seat.searchEnd;
+    due.forEach((one) => {
+      autoLog(table, seat.name + ': 「' + nameOf(one.code) + '」 — 조사 단계가 끝날 때의 일.');
+      runEffects(table, seat, { code: one.code, uid: '' }, MKH.auto.parseSteps(one.text));
+    });
+  }
+
   Object.assign(CARD_EFFECTS, {
+    atSearchEnd: effectAtSearchEnd,
     testPlaceSelf: effectTestPlaceSelf,
     walkToSelf: effectWalkToSelf,
     discoverAtSelf: effectDiscoverAtSelf,

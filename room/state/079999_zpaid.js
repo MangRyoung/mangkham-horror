@@ -63,9 +63,9 @@
     }
   }
 
-  /* 결박의 단지: 밑의 적마다 비전 칸 하나. */
+  /* 결박의 단지: 밑의 적마다 마법 칸 하나. */
   function underSlots(seat, name) {
-    const hosts = name === '비전' ? seat.play.filter((item) => MKH.auto.hasCardRule(item.code, '밑의 카드마다 비전 칸')) : [];
+    const hosts = name === '마법' ? seat.play.filter((item) => MKH.auto.hasCardRule(item.code, '밑의 카드마다 마법 칸')) : [];
     return hosts.reduce((sum, host) => sum + (host.attached || []).length, 0);
   }
 
@@ -157,7 +157,23 @@
     }
   }
 
+  /* 12-22 망령 「자동화 할 수 있으면 해두고」 — 궁극적 희생: 「다시 하는 조사 단계가 끝나면 쓰러지고 외상」. 라운드 끝 일(roundEnd)과 같은 꼴로 적어 두었다가 한다. */
+  function effectAtSearchEnd(table, seat, item, effect) {
+    seat.searchEnd = (seat.searchEnd || []).concat({ code: item.code, text: effect.text });
+    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 조사 단계가 끝날 때 할 일을 적어 두었어요(' + effect.text + ').');
+  }
+
+  function searchEndDue(table, seat) {
+    const due = seat.searchEnd || [];
+    delete seat.searchEnd;
+    due.forEach((one) => {
+      autoLog(table, seat.name + ': 「' + nameOf(one.code) + '」 — 조사 단계가 끝날 때의 일.');
+      runEffects(table, seat, { code: one.code, uid: '' }, MKH.auto.parseSteps(one.text));
+    });
+  }
+
   Object.assign(CARD_EFFECTS, {
+    atSearchEnd: effectAtSearchEnd,
     testPlaceSelf: effectTestPlaceSelf,
     walkToSelf: effectWalkToSelf,
     discoverAtSelf: effectDiscoverAtSelf,

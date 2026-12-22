@@ -227,10 +227,20 @@
     seatList(table).forEach((one) => {
       const scopes = event.place && one.at === event.place ? ['어디든 ', '여기 '] : ['어디든 '];
       one.play.concat(one.threat).forEach((item) => scopes.forEach((scope) => list.push([scope, item, one])));
+      wornCards(one).forEach((item) => list.push(['어디든 ', item, one]));
     });
     placeListeners(table, event, add);
     enemyListeners(table, event, add);
     return list;
+  }
+
+  /* 자산에 붙은 카드(「부착: 자산」)만 — 카드 밑에 놓인 카드는 듣지 않는다(악덕과 악행 — 12-22). */
+  function wornCards(seat) {
+    return seat.play.flatMap((item) =>
+      (item.attached || [])
+        .filter((entry) => MKH.auto.attachTarget(entry.code) === '자산')
+        .map((entry) => ({ code: entry.code, uid: '', host: item.uid, owner: entry.owner })),
+    );
   }
 
   function placeListeners(table, event, add) {

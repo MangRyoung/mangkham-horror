@@ -590,6 +590,7 @@
     }
     if (table.phase === INVESTIGATION_PHASE && !skipped) {
       seatPhaseForced(table, '조사 끝');
+      seatList(table).forEach((seat) => searchEndDue(table, seat));
       boardForced(table, '조사 끝', { seats: false });
       threadForced(table, '조사 끝');
     }

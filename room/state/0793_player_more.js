@@ -55,7 +55,7 @@
     '피해 공포 중 적은 쪽': (table, seat) => Math.min(seat.damage, seat.horror),
     '내 카드 직업': (table, seat) => myClasses(seat).size,
     '주머니 짝': (table) => Math.min(countOf(table, null, null, '주머니 bless'), countOf(table, null, null, '주머니 curse')),
-    '비전 칸': (table, seat) => ARCANE_SLOTS + slotBonus(seat, '비전'),
+    '비전 칸': (table, seat) => ARCANE_SLOTS + slotBonus(seat, '마법'),
     '찬 비전 칸': (table, seat) => arcaneFilled(seat),
     '받은 공격': (table, seat) => (table.lastAttack && table.lastAttack.seat === seat.id ? table.lastAttack.damage + table.lastAttack.horror : 0),
     '붙은 카드': (table, seat, item) => ((zoneItem(seat, 'play', item.uid) || {}).attached || []).length,
