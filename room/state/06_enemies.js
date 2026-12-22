@@ -994,7 +994,7 @@
       log(table, '알림 — ' + seat.name + '은(는) 「' + nameOf(riding.code) + '」에 타 있어 스스로 움직이지 못해요. 내리거나 탑승물을 옮겨 주세요.');
       return;
     }
-    if (asAction && !oceanTollPaid(table, seat, place)) {
+    if (asAction && (actBanned(table, seat, '이동') || !oceanTollPaid(table, seat, place))) {
       return;
     }
     if (asAction && seat.at && barrierBetween(table, seat.at, placeUid)) {
@@ -1153,9 +1153,13 @@
 
   function defeatEnemy(table, uid) {
     const index = table.enemies.findIndex((enemy) => enemy.uid === uid);
+    if (index < 0 || defeatInstead(table, table.enemies[index])) {
+      return;
+    }
     const [enemy] = table.enemies.splice(index, 1);
     rememberSpot(table, enemy);
     table.lastDefeated = enemy.code;
+    defeatHappened(table, enemy);
     attachedDefeat(table, enemy);
     shedAttached(table, enemy);
     shedSwarm(table, enemy);

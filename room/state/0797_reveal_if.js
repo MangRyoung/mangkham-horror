@@ -51,11 +51,14 @@
 
   /* 폭로 줄에 판정이 있나(「만약」의 갈래 안까지) — 다른 판정이 열려 있으면 폭로를 미룬다(revealShown). */
   function hasTestEffect(effects) {
-    return effects.some((effect) => effect.op === 'test' || (effect.op === 'ifThen' && hasTestEffect(effect.then.concat(effect.otherwise))));
+    return effects.some(
+      (effect) => effect.op === 'test' || effect.op === 'lowTest' || (effect.op === 'ifThen' && hasTestEffect(effect.then.concat(effect.otherwise))),
+    );
   }
 
   /* 「판정 … X = <셈>」: 판에서 센 난이도. 셀 수 없으면(대상 적이 같은 거리에 여럿이고 값이 다르면) null — 판정 띠에서 손으로. */
   const DIFFICULTY_CHECKS = {
+    word: (table, seat, count, item) => countOf(table, seat, item, count.word),
     doom: (table) => totalDoom(table),
     places: (table, seat, count) => {
       const found = table.places.filter((place) => hasTrait(place, count.trait)).length;
@@ -90,8 +93,8 @@
     return ((stat === 'fight' ? card.enemy_fight : card.enemy_evade) || 0) + enemyBonus(table, enemy)[stat];
   }
 
-  function countedDifficulty(table, seat, count) {
-    return DIFFICULTY_CHECKS[count.kind] ? DIFFICULTY_CHECKS[count.kind](table, seat, count) : null;
+  function countedDifficulty(table, seat, count, item) {
+    return DIFFICULTY_CHECKS[count.kind] ? DIFFICULTY_CHECKS[count.kind](table, seat, count, item) : null;
   }
 
   /* 「급증」: 이 카드를 버리고 한 장 더(조건 폭로의 「THIS gains surge」). */

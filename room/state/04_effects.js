@@ -109,7 +109,7 @@
   function effectTest(table, seat, item, effect) {
     startTest(table, seat, effect.skill, '');
     /* 12-19 「판정 … X = <셈>」(끔찍한 자장가 · 그림자 · 광대한 공간 …): 판에서 센 수를 난이도로 — 못 세면 X 그대로(손으로). */
-    const counted = effect.count ? countedDifficulty(table, seat, effect.count) : null;
+    const counted = effect.count ? countedDifficulty(table, seat, effect.count, item) : null;
     const base = counted !== null ? counted : effect.difficulty === null ? PLAIN_DIFFICULTY : effect.difficulty;
     table.test.difficulty = base + (effect.perSwarm ? swarmInPlay(table) : 0);
     table.test.source = item.code;
@@ -505,6 +505,14 @@
     }
     if (spot && spot.kind === 'seat' && spot.card !== item) {
       effectDiscardSelf(table, spot.seat, spot.card);
+      return;
+    }
+    if (spot && spot.kind === 'host') {
+      detachCard(table, 'enemy:' + spot.host.uid, spot.index);
+      return;
+    }
+    if (item.thread) {
+      leaveThread(table, item.uid, 'discard');
       return;
     }
     if (item.side) {
@@ -2054,7 +2062,10 @@
       if (effect.op === 'forcedIf' && !FORCED_IF[effect.when](table, item, seat, effect.arg)) {
         return false;
       }
-      const next = SEAT_SWITCHES[effect.op] ? SEAT_SWITCHES[effect.op](table, seat) : doer;
+      if (effect.op === 'forcedCond' && !condMet(table, seat, effect.cond, item)) {
+        return false;
+      }
+      const next = SEAT_SWITCHES[effect.op] ? SEAT_SWITCHES[effect.op](table, seat, item, effect) : doer;
       if (next !== doer && next) {
         log(table, '「' + nameOf(item.code) + '」 — 뒤의 일은 ' + next.name + '에게.');
       }

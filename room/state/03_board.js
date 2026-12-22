@@ -679,6 +679,9 @@
 
   /* 행동으로 자원 1개. */
   function gainResource(table, seat) {
+    if (actBanned(table, seat, '자원')) {
+      return;
+    }
     spendAction(seat, true);
     seat.resources += 1;
     log(table, seat.name + ': 자원 1개를 얻었어요(행동 1).');
@@ -688,6 +691,9 @@
   function drawCard(table, seat, asAction) {
     if (deckLock(seat)) {
       log(table, '알림 — ' + seat.name + ': 덱 맨 위의 「' + nameOf(deckLock(seat)) + '」 때문에 카드를 뽑지 못해요.');
+      return;
+    }
+    if (asAction && actBanned(table, seat, '뽑기')) {
       return;
     }
     spendAction(seat, asAction);
@@ -704,6 +710,7 @@
       revealWeakness(table, seat, code);
       noteDrawn(table, seat, code);
       offerDrawn(table, seat, code);
+      happen('카드 뽑음', { seat: seat.id, place: seat.at, codes: [code] });
     }
   }
 
@@ -781,6 +788,7 @@
       delete table.target;
     }
     settleAfterPlay(table, seat, code);
+    happen('카드 냄', { seat: seat.id, place: seat.at, codes: [code] });
   }
 
   function discardFromHand(table, seat, handIndex) {

@@ -290,11 +290,12 @@
 
   function effectPhaseAll(table, seat, item, effect) {
     standingSeats(table).forEach((one) => {
-      one.phaseMods = Object.assign({}, one.phaseMods);
-      effect.mods.forEach(([skill, by]) => (one.phaseMods[skill] = (one.phaseMods[skill] || 0) + by));
+      const key = effect.span === '라운드' ? 'roundMods' : 'phaseMods';
+      one[key] = Object.assign({}, one[key]);
+      effect.mods.forEach(([skill, by]) => (one[key][skill] = (one[key][skill] || 0) + by));
     });
     const words = effect.mods.map(([skill, by]) => MKH.text.ICONS[skill] + ' ' + (by > 0 ? '+' : '−') + Math.abs(by)).join(' · ');
-    log(table, '「' + nameOf(item.code) + '」 — 이번 단계 동안 조사자 모두 ' + words + '.');
+    log(table, '「' + nameOf(item.code) + '」 — 이번 ' + effect.span + ' 동안 조사자 모두 ' + words + '.');
   }
 
   function seatsNear(table, seat, reach) {
@@ -477,8 +478,11 @@
 
   /* 이 적 하나의 키워드: 붙은 표시(냉담 · 글 없음)를 먼저 본다. */
   function foeKeyword(table, enemy, word) {
-    if (word === KEYWORD_ALOOF && marksOf(enemy, '냉담')) {
+    if (marksOf(enemy, word)) {
       return true;
+    }
+    if (marksOf(enemy, word + ' 없음')) {
+      return false;
     }
     return !marksOf(enemy, '글 없음') && enemyKeyword(table, enemy.code, word);
   }

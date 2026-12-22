@@ -1011,6 +1011,7 @@
     attachedFlip: () => change((next) => rules().flipPlaceAttached(next, ui.focus.uid, ui.focus.attached)),
     zoneFlip: () => changeSeat((seat, next) => rules().flipZoneItem(next, seat, ui.focus.zone, ui.focus.uid)),
     cardAttachedExhaust: () => change((next) => rules().exhaustAttached(next, ui.focus.host, ui.focus.attached)),
+    handButton: (data) => pressHandButton(Number(data.id)),
     handAct: (data) => pressHandAct(Number(data.by), Number(data.id || 0)),
     handActTarget: (data) => runHandAct(ui.pendingAct, data.id),
     handDiscard: () => changeSeat((seat, next) => rules().discardFromHand(next, seat, ui.focus.index)),

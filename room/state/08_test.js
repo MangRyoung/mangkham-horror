@@ -49,6 +49,7 @@
       seat.actions -= 1;
     }
     log(table, seat.name + ': ' + label + '을(를) 시작했어요' + (usesAction ? '(행동 1)' : '') + '.');
+    warnBanned(table, seat, label);
     takeNextTest(table, seat);
     takeTokenRules(table, seat);
     forcedCommits(table, seat);
@@ -855,7 +856,9 @@
     }
     returnTokens(table);
     const { drawAfter, thenDo } = table.test;
+    const ended = table.test;
     delete table.test;
+    testHappened(table, ended, result);
     drawAfterTest(table, drawAfter);
     laterEffects(table, thenDo);
   }
@@ -890,12 +893,21 @@
     );
   }
 
+  /* 12-22 망령 「차례대로 전부」: 적의 때 맞춘 강제는 그 적에 붙은 카드의 것도(어둠의 명령 · 제 몫을 다하라 「공격할 때」). */
+  function enemyForced(table, seat, enemy, when) {
+    const cards = (enemy.attached || []).map((entry) => ({ code: entry.code, uid: '', host: enemy.uid, owner: entry.owner }));
+    [{ code: enemy.code, uid: enemy.uid }].concat(cards).forEach((item) => runForced(table, seat, item, when));
+  }
+
   /* 적 하나가 조사자 하나를 공격한다: 그 적의 피해 · 공포를 준다. 소진은 부르는 쪽이 정한다(적 단계의 공격만 소진). */
   /* 12-19: 공격할 때의 강제(「강제 공격할 때: 변이 +1」 — 끔찍한 쇼고스)를 먼저 하고, 피해는 변이까지 센 값(enemyStrike). */
   function enemyHits(table, enemy, seat) {
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
     if (attackBarred(table, enemy, seat)) {
-      autoLog(table, '「' + card.name + '」은(는) ' + seat.name + '을(를) 공격하지 못해요(「' + nameOf(seat.noAttacks.code) + '」).');
+      autoLog(
+        table,
+        '「' + card.name + '」은(는) ' + seat.name + '을(를) 공격하지 못해요' + (seat.noAttacks ? '(「' + nameOf(seat.noAttacks.code) + '」).' : '.'),
+      );
       return;
     }
     if (attachedRule(enemy, '공격 안 함')) {
@@ -903,7 +915,7 @@
       return;
     }
     if (autoOn(table)) {
-      runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '공격할 때');
+      enemyForced(table, seat, enemy, '공격할 때');
     }
     const strike = Object.assign({}, enemyStrike(table, enemy));
     /* 12-20 「이 공격 피해 +n」(공격할 때의 강제가 적어 둔 것) — 이 공격 한 번만. */
@@ -922,8 +934,9 @@
     log(table, '「' + card.name + '」이(가) ' + seat.name + '을(를) 공격: 피해 ' + strike.damage + ' · 공포 ' + strike.horror + '.');
     /* 12-20 망령 「계속 해」(적 강제): 「이 적이 공격한 뒤」(어린 늑대 혼종 치유 · 순례자 시종 파멸 · 매복하는 그림자 …). */
     if (autoOn(table)) {
-      runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '공격 뒤');
+      enemyForced(table, seat, enemy, '공격 뒤');
     }
+    happen('맞음', { seat: seat.id, place: seat.at, enemy: enemy.uid, foe: enemy.code, count: strike.damage + strike.horror });
   }
 
   /* 12-09 「회합」 2인 시험: 브라니티가 피해 8/8 · 공포 7/6 이 됐는데 아무 표시가 없었다 — 체력이나 정신력이 다하면 쓰러짐으로 적고 알린다.
@@ -1151,6 +1164,8 @@
     if (!seat) {
       return;
     }
+    seat.did = [];
+    seatList(table).forEach((one) => dropBans(one, '차례'));
     portalOut(table, seat);
     turnForced(table, seat, '차례 시작');
     turnBeginsHere(table, seat);
@@ -1197,7 +1212,11 @@
       if (alreadyOnce) {
         return;
       }
-      if (effects.some((effect) => effect.op === 'unknown') || (opensTest && (table.test || !seat))) {
+      if (opensTest && table.test && seat && autoOn(table)) {
+        queueTest(table, seat, item, effects);
+        return;
+      }
+      if (effects.some((effect) => effect.op === 'unknown') || (opensTest && !seat)) {
         log(table, '알림 — 「' + nameOf(item.code) + '」의 강제 효과(' + when + ')를 손으로 해 주세요(카드를 눌러 글을 봐요).');
         return;
       }
@@ -1327,6 +1346,8 @@
     stepMineCart,
     setFacing,
     engagedForced,
+    happenings,
+    clearHappened,
     vehicleOf,
     vehicleByUid,
     vehicleRule,

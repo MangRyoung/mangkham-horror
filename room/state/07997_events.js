@@ -1,0 +1,361 @@
+  /* ── 조각 07997_events.js — 「…한 뒤」를 알아채는 때: 조작 앞뒤의 탁자를 견줘 생긴 일을 찾고 그 줄을 단 카드를 부른다 ── */
+  /* 12-22 10:50 망령 「차례대로 전부」(시나리오 · 적 쪽 남은 자동화): 「네가 이동한 뒤 · 피해를 받은 뒤 · 이 장소에서 판정에 실패한 뒤 · 이 적이 피해를 받은 뒤 …」.
+     동작마다 끼워 넣지 않고 한 조작이 끝나면(table.js change) 앞뒤를 견준다 — 손으로 고친 값도 같은 길. 견줘서 모르는 것(판정 · 카드 내기 · 쓰러뜨림)만
+     그 자리에서 happen 으로 적는다. 한 조작에서 한 카드의 같은 줄은 한 번만 한다(서로 부르며 도는 일을 막는다). */
+  const EVENT_ROUNDS = 4;
+  let happened = [];
+
+  function clearHappened() {
+    happened = [];
+  }
+
+  /* what = 사건 이름(구문 「강제 <사건> 뒤」), detail = { seat, enemy, place, count, codes, margin … }. */
+  function happen(what, detail) {
+    happened.push(Object.assign({ what }, detail));
+  }
+
+  const SEAT_GAINS = [
+    ['피해', 'damage'],
+    ['공포', 'horror'],
+    ['단서', 'clues'],
+    ['자원', 'resources'],
+  ];
+
+  function seatEvents(before, after, seat) {
+    const was = before.seats[seat.id];
+    if (!was) {
+      return [];
+    }
+    const place = seat.at;
+    const made = SEAT_GAINS.filter(([, key]) => (seat[key] || 0) > (was[key] || 0)).map(([what, key]) => ({
+      what,
+      seat: seat.id,
+      place,
+      count: seat[key] - (was[key] || 0),
+    }));
+    const hurt = made.filter((event) => ['피해', '공포'].includes(event.what));
+    if (hurt.length) {
+      made.push({ what: '상처', seat: seat.id, place, count: hurt.reduce((sum, event) => sum + event.count, 0) });
+    }
+    if (was.at && place && was.at !== place) {
+      made.push({ what: '떠남', seat: seat.id, place: was.at, from: was.at, to: place });
+      made.push({ what: '이동', seat: seat.id, place, from: was.at, to: place });
+    }
+    seat.threat
+      .filter((item) => !zoneItem(was, 'threat', item.uid))
+      .forEach((item) => made.push({ what: '위협 들어옴', seat: seat.id, place, codes: [item.code], skip: item.uid }));
+    was.play.concat(was.threat).forEach((item) => {
+      if (!zoneItem(seat, 'play', item.uid) && !zoneItem(seat, 'threat', item.uid) && !heldElsewhere(after, item)) {
+        made.push({ what: '판 떠남', seat: seat.id, place, items: [{ code: item.code, uid: item.uid, gone: true }] });
+      }
+    });
+    if (seat.defeated && !was.defeated) {
+      made.push({ what: seat.defeated === 'resign' ? '후퇴' : '쓰러짐', seat: seat.id, place });
+    }
+    return made;
+  }
+
+  /* 다른 조사자의 영역이나 장소로 옮겨 간 카드는 판을 떠난 것이 아니다. */
+  function heldElsewhere(table, item) {
+    return (
+      seatList(table).some((seat) => zoneItem(seat, 'play', item.uid) || zoneItem(seat, 'threat', item.uid)) ||
+      table.places.some((place) => (place.attach || []).some((entry) => (entry.code || entry) === item.code)) ||
+      table.enemies.some((enemy) => (enemy.attached || []).some((entry) => entry.code === item.code))
+    );
+  }
+
+  /* 적에게 생긴 일. 조사자는 한 사람을 정한다 — 교전한 사람, 아니면 판정한 · 차례인 사람(doer). */
+  function enemyEvents(before, enemy, doer) {
+    const was = before.enemies.find((one) => one.uid === enemy.uid);
+    if (!was) {
+      return [{ what: '적 나옴', enemy: enemy.uid, place: enemy.at, seat: enemy.engaged || doer }];
+    }
+    const base = { enemy: enemy.uid, place: enemy.at, seat: enemy.engaged || doer };
+    const made = [];
+    if (enemy.damage > was.damage) {
+      made.push(Object.assign({ what: '적 피해', count: enemy.damage - was.damage }, base, { seat: doer || enemy.engaged }));
+    }
+    if ((enemy.doom || 0) > (was.doom || 0)) {
+      made.push(Object.assign({ what: '적 파멸', count: enemy.doom - (was.doom || 0) }, base));
+    }
+    if (enemy.at && was.at && enemy.at !== was.at) {
+      made.push(Object.assign({ what: '적 떠남' }, base, { place: was.at, from: was.at }));
+      made.push(Object.assign({ what: '적 들어옴', from: was.at }, base));
+    }
+    if (enemy.exhausted !== was.exhausted) {
+      made.push(Object.assign({ what: enemy.exhausted ? '적 소진' : '적 준비' }, base));
+    }
+    if (enemy.engaged && enemy.engaged !== was.engaged) {
+      made.push(Object.assign({ what: '적 교전' }, base));
+    }
+    return made;
+  }
+
+  function placeEvents(before, place, doer) {
+    const was = before.places.find((one) => one.uid === place.uid);
+    if (!was) {
+      return [{ what: '장소 나옴', seat: doer, place: place.uid }];
+    }
+    const made = [];
+    const base = { seat: doer, place: place.uid };
+    if (was.clues > 0 && !place.clues) {
+      made.push(Object.assign({ what: '장소 단서 없음' }, base));
+    }
+    if ((place.doom || 0) > (was.doom || 0)) {
+      made.push(Object.assign({ what: '장소 파멸', count: place.doom - (was.doom || 0) }, base));
+    }
+    if (place.revealed && !was.revealed) {
+      made.push(Object.assign({ what: '장소 공개' }, base));
+    }
+    if ((place.flood || 0) > (was.flood || 0)) {
+      made.push(Object.assign({ what: '범람' }, base));
+    }
+    return made;
+  }
+
+  function threadEvents(before, after, doer) {
+    return threadDecks(after).flatMap((name) => {
+      const [was, now] = [before[name], after[name]];
+      if (!was || was.at !== now.at || (now.doom || 0) <= (was.doom || 0)) {
+        return [];
+      }
+      return [{ what: '장 파멸', seat: doer, count: now.doom - (was.doom || 0), code: now.codes[now.at], total: now.doom }];
+    });
+  }
+
+  function boardEvents(before, after) {
+    const doer = (before.test && before.test.seat) || after.active || after.order[0];
+    return seatList(after)
+      .flatMap((seat) => seatEvents(before, after, seat))
+      .concat(
+        after.enemies.flatMap((enemy) => enemyEvents(before, enemy, doer)),
+        after.places.flatMap((place) => placeEvents(before, place, doer)),
+        threadEvents(before, after, doer),
+      );
+  }
+
+  /* 사건 하나가 부르는 카드: [앞말, 카드 자리, 받는 조사자]. 앞말 없음 = 그 조사자의 카드 · 지금 주요사건 · 목적과 그 옆, 「여기」 = 그 장소와 거기 있는 것,
+     「이 적」 · 「이 장소」 · 「이 장」 = 그 자신, 「어디든」 = 판의 장소 · 적 모두. */
+  function eventListeners(table, event) {
+    const seat = table.seats[event.seat] || null;
+    const list = [];
+    const add = (scope, item) => item && list.push([scope, item, seat]);
+    if (event.items) {
+      event.items.forEach((item) => add('이 카드 ', item));
+      return list;
+    }
+    if (seat) {
+      [{ code: seat.code }].concat(seat.play, seat.threat).forEach((item) => item.uid !== event.skip && add('', item));
+      seat.hand.forEach((code) => add('손 ', { code }));
+    }
+    threadDecks(table).forEach((name) => {
+      const deck = table[name];
+      const code = !deck.done && (deck.codes || [])[deck.at];
+      add('', code && { code });
+      add('이 ', event.code && event.code === code && { code });
+      (deck.attached || []).forEach((item) => add('', { code: item.code, uid: item.uid, side: true, thread: name }));
+    });
+    (table.agendaSide || []).forEach((item) => add('', { code: item.code, uid: item.uid, side: true }));
+    seatList(table).forEach((one) => one.play.concat(one.threat).forEach((item) => list.push(['어디든 ', item, one])));
+    placeListeners(table, event, add);
+    enemyListeners(table, event, add);
+    return list;
+  }
+
+  function placeListeners(table, event, add) {
+    table.places.forEach((place) => {
+      const items = [{ code: place.code, place: place.uid }].concat(
+        (place.attach || []).map((entry) => ({ code: entry.code || entry, place: place.uid })),
+        table.enemies.filter((enemy) => enemy.at === place.uid).map((enemy) => ({ code: enemy.code, uid: enemy.uid })),
+      );
+      items.forEach((item) => {
+        add('어디든 ', item);
+        if (place.uid === event.place) {
+          add('여기 ', item);
+          if (item.code === place.code && !item.uid && !event.enemy) {
+            add('이 ', item);
+          }
+        }
+      });
+    });
+  }
+
+  function enemyListeners(table, event, add) {
+    const enemy = event.enemy && table.enemies.find((one) => one.uid === event.enemy);
+    if (enemy) {
+      add('이 ', { code: enemy.code, uid: enemy.uid });
+      (enemy.attached || []).forEach((entry) => add('이 ', { code: entry.code, uid: '', host: enemy.uid, owner: entry.owner }));
+    }
+  }
+
+  /* 한 사건을 알리고, 그 줄을 단 카드의 일을 한다. 하는 동안 table.event 는 그 사건, 「고른 적」은 그 사건의 적. */
+  function fireEvent(table, event, done) {
+    const saved = { target: table.target, margin: table.lastMargin };
+    eventListeners(table, event).forEach(([scope, item, seat]) => {
+      const when = scope + event.what + ' 뒤';
+      const key = [when, seat ? seat.id : '', item.code, item.uid || item.place || item.host || ''].join('/');
+      if (done.has(key) || !MKH.auto.forced(item.code, when).length) {
+        return;
+      }
+      done.add(key);
+      table.event = event;
+      table.target = event.enemy || '';
+      if (event.margin !== undefined) {
+        table.lastMargin = event.margin;
+      }
+      runForced(table, seat, item, when);
+    });
+    delete table.event;
+    ['target', 'margin'].forEach((key) => {
+      const field = key === 'target' ? 'target' : 'lastMargin';
+      if (saved[key] === undefined) {
+        delete table[field];
+      } else {
+        table[field] = saved[key];
+      }
+    });
+  }
+
+  /* 이번 차례에 한 것(「이번 차례에 이동하지 않았으면」) — 차례를 시작할 때 비운다(startTurnNotes). */
+  function noteDeeds(table, events) {
+    events.forEach((event) => {
+      const seat = table.seats[event.seat];
+      if (seat && table.active === seat.id && !(seat.did || []).includes(event.what)) {
+        seat.did = (seat.did || []).concat(event.what);
+      }
+    });
+  }
+
+  /* 쓰러진 적(판에서 빠진 뒤라 카드 번호 foe 로) · 그 적에 붙어 있던 카드. 받는 조사자는 판정한 · 교전했던 · 차례인 사람. */
+  function defeatHappened(table, enemy) {
+    const seat = (table.test && table.test.seat) || enemy.engaged || table.active || table.order[0];
+    happen('적 쓰러짐', { seat, place: enemy.at, foe: enemy.code, count: enemy.doom || 0 });
+    const items = (enemy.attached || []).map((one) => ({ code: one.code, place: enemy.at, owner: one.owner }));
+    if (items.length) {
+      happen('붙은 적 쓰러짐', { seat, place: enemy.at, foe: enemy.code, items });
+    }
+  }
+
+  /* 「쓰러지는 대신 …」: 앞의 조건이 맞으면 그 일을 하고 판에 남는다. */
+  function defeatInstead(table, enemy) {
+    const seat = table.seats[(table.test && table.test.seat) || enemy.engaged || table.active] || seatList(table)[0];
+    const item = { code: enemy.code, uid: enemy.uid };
+    const fits = (effects) =>
+      effects.filter((effect) => effect.op === 'forcedCond').every((effect) => condMet(table, seat, effect.cond, item)) &&
+      effects.filter((effect) => effect.op === 'forcedIf').every((effect) => FORCED_IF[effect.when](table, item, seat, effect.arg));
+    const line = autoOn(table) && MKH.auto.insteadDefeat(enemy.code).find(fits);
+    if (!line) {
+      return false;
+    }
+    autoLog(table, '「' + nameOf(enemy.code) + '」 — 쓰러지는 대신 카드대로 했어요.');
+    runEffects(
+      table,
+      seat,
+      item,
+      line.filter((effect) => !['forcedCond', 'forcedIf'].includes(effect.op)),
+    );
+    return true;
+  }
+
+  /* 「이 적은 (나를) 공격하지 못한다」 표시. */
+  function foeCalmed(enemy, seat) {
+    return marksOf(enemy, '공격 안 함') || Boolean(seat && marksOf(enemy, '공격 안 함:' + seat.id));
+  }
+
+  function happenings(before, after) {
+    if (!before || !before.seats || !before.places) {
+      return;
+    }
+    const done = new Set();
+    let last = before;
+    for (let round = 0; round < EVENT_ROUNDS; round += 1) {
+      const events = happened.splice(0).concat(boardEvents(last, after));
+      if (!events.length) {
+        break;
+      }
+      last = structuredClone(after);
+      noteDeeds(after, events);
+      if (autoOn(after)) {
+        events.forEach((event) => fireEvent(after, event, done));
+      }
+    }
+    clearHappened();
+    nextQueuedTest(after);
+  }
+
+  /* 판정에 성공 · 실패한 뒤(endTest 끝 — 판정은 이미 닫혔다). 「이 적 판정 성공」은 그 적을 겨눈 전투 · 회피. */
+  function testHappened(table, test, result) {
+    if (!result.drawn) {
+      return;
+    }
+    const place = (table.seats[test.seat] || {}).at || '';
+    const enemy = ['fight', 'evade'].includes(test.kind) ? test.target : '';
+    const margin = result.success ? result.total - test.difficulty : test.difficulty - result.total;
+    happen(result.success ? '판정 성공' : '판정 실패', {
+      seat: test.seat,
+      place,
+      enemy,
+      test: { kind: test.kind, skill: test.skill, target: test.target, source: test.source || '' },
+      tokens: ((table.lastTest || {}).tokens || []).slice(),
+      codes: (test.endCards || []).slice(),
+      margin: Number.isFinite(margin) ? Math.max(0, margin) : 0,
+      count: Number.isFinite(margin) ? Math.max(0, margin) : 0,
+    });
+  }
+
+  /* ── 차례를 기다리는 판정: 판정이 열려 있을 때 또 판정을 여는 일은 줄을 세워, 지금 판정이 끝나면 이어서 연다 ── */
+  function queueTest(table, seat, item, effects) {
+    table.testQueue = (table.testQueue || []).concat({
+      seat: seat.id,
+      item: { code: item.code, uid: item.uid || '', place: item.place || '', host: item.host || '' },
+      target: table.target || '',
+      effects,
+    });
+  }
+
+  function nextQueuedTest(table) {
+    while (!table.test && (table.testQueue || []).length) {
+      const [entry, ...rest] = table.testQueue;
+      table.testQueue = rest;
+      const seat = table.seats[entry.seat];
+      if (seat && !seat.defeated) {
+        autoLog(table, seat.name + ': 「' + nameOf(entry.item.code) + '」의 판정 차례예요.');
+        table.target = entry.target;
+        runEffects(table, seat, entry.item, entry.effects);
+        delete table.target;
+      }
+    }
+  }
+
+  function effectEachTest(table, seat, item, effect) {
+    const fits = (one) => {
+      const place = placeOf(table, one.at);
+      const [, kind, word] = /^장소 (특성|카드) (\S+)$/.exec(effect.where) || [];
+      const beside = /^적 곁 (\S+)$/.exec(effect.where);
+      if (effect.notMe && one === seat) {
+        return false;
+      }
+      if (effect.where === '여기') {
+        return Boolean(place) && place === hereOf(table, item);
+      }
+      if (effect.where === '이어진 곳까지') {
+        const here = hereOf(table, item);
+        return Boolean(here && place) && (here === place || neighbors(table, here).includes(place));
+      }
+      if (beside) {
+        return nearFoeWord(table, one, beside[1]);
+      }
+      if (effect.where === '범람 장소') {
+        return Boolean(place) && (place.flood || 0) > 0;
+      }
+      if (effect.where === '내 장소') {
+        return Boolean(seat) && one.at === seat.at;
+      }
+      return !kind || (Boolean(place) && (kind === '특성' ? traitsFit(place.code, word.split('|')) : word.split('|').includes(place.code)));
+    };
+    standingSeats(table)
+      .filter(fits)
+      .forEach((one) => queueTest(table, one, item, effect.effects));
+    nextQueuedTest(table);
+  }
+

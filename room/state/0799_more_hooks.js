@@ -1056,6 +1056,9 @@
     if (autoOn(table) && seat && table.enemies.includes(enemy)) {
       runForced(table, seat, { code: enemy.code, uid: enemy.uid }, '회피당하면');
     }
+    if (seat && enemy) {
+      happen('적 회피', { seat: seat.id, place: seat.at, enemy: enemy.uid, foe: enemy.code });
+    }
   }
 
   /* 12-20 망령 「남은 것도 계속」(적 강제): 「이 공격은 피해 · 공포 +n」 — 「강제 공격할 때」가 적어 두면 enemyHits 가 이 공격에 더하고 지운다. */

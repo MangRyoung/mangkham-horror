@@ -714,6 +714,7 @@
     if (!table.enc.deck.length) {
       table.enc.deck = shuffle(table.enc.discard.splice(0));
       autoLog(table, '조우 덱이 비어 조우 버린 더미를 섞어 새 조우 덱으로 했어요.');
+      happen('조우 덱 바닥', { seat: seat ? seat.id : table.order[0], place: seat ? seat.at : '' });
     }
     const code = table.enc.deck.shift();
     if (!code) {
@@ -752,6 +753,7 @@
     );
     if (seat) {
       noteDrawn(table, seat, code);
+      happen('조우 카드 뽑음', { seat: seat.id, place: seat.at, codes: [code] });
       /* 12-22 방금 뽑은 조우 카드(재앙 · 적) — 「그 카드를 무르고 …」가 거둔다. */
       table.lastDrawn = { seat: seat.id, code, uid: card.type_code === 'enemy' && !secret ? table.enemies[table.enemies.length - 1].uid : '' };
     }

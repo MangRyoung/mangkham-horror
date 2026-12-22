@@ -339,6 +339,7 @@ MKH.table = (function () {
     const after = structuredClone(before);
     rules().takeMoves();
     rules().takeNotes();
+    rules().clearHappened();
     const made = tryEdit(edit, after);
     if (made === FAILED) {
       return;
@@ -349,6 +350,9 @@ MKH.table = (function () {
     rules().playerDoomPlaced(before, after);
     rules().engagedForced(before, after);
     rules().threadHurtForced(before, after);
+    if (!undoing) {
+      rules().happenings(before, after);
+    }
     rules().checkDefeats(after);
     rules().checkObjective(after);
     rules().topShown(after);
@@ -1415,6 +1419,26 @@ MKH.table = (function () {
     ]);
   }
 
+  /* 12-22 숨김 재앙 · 손에 든 적(카르코사 · 꿈을 먹는 자)의 「[행동] 손에서 버리기」: 조우 카드면 손 카드 창에도 그 카드의 단추가 뜬다. */
+  function heldButtons(seat, card) {
+    if (!['treachery', 'enemy'].includes(card.type_code)) {
+      return [];
+    }
+    return rules()
+      .cardButtonsFor(seat, { code: card.code })
+      .map(({ button, index }) => ['handButton', button.label, { primary: true, id: String(index) }]);
+  }
+
+  function pressHandButton(index) {
+    const code = shownSeat(table()).hand[ui.focus.index];
+    thenDecide(() => {
+      changeSeat((seat, next) => {
+        rules().pressButton(next, seat, { code }, index);
+      });
+      dialogs().close();
+    });
+  }
+
   function pressHandAct(pay, actIndex) {
     const seat = shownSeat(table());
     const act = MKH.auto.acts(seat.hand[ui.focus.index])[actIndex];
@@ -1479,6 +1503,7 @@ MKH.table = (function () {
           : '') +
         (cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : ''),
       primary: handActButtons(card, cost).concat(
+        heldButtons(seat, card),
         [
           [
             'handPlay',
@@ -3051,6 +3076,7 @@ MKH.table = (function () {
     );
     made.opened = Date.now();
     made.run = pick.run || '';
+    made.answers = dialogs().setupAnswers();
     ui.openedHere = made.opened;
     host().write(table(), made);
     host().putSpeakers(sheets);
@@ -4759,6 +4785,7 @@ MKH.table = (function () {
     attachedFlip: () => change((next) => rules().flipPlaceAttached(next, ui.focus.uid, ui.focus.attached)),
     zoneFlip: () => changeSeat((seat, next) => rules().flipZoneItem(next, seat, ui.focus.zone, ui.focus.uid)),
     cardAttachedExhaust: () => change((next) => rules().exhaustAttached(next, ui.focus.host, ui.focus.attached)),
+    handButton: (data) => pressHandButton(Number(data.id)),
     handAct: (data) => pressHandAct(Number(data.by), Number(data.id || 0)),
     handActTarget: (data) => runHandAct(ui.pendingAct, data.id),
     handDiscard: () => changeSeat((seat, next) => rules().discardFromHand(next, seat, ui.focus.index)),

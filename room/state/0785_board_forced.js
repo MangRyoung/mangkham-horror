@@ -25,7 +25,7 @@
     if (item.place) {
       return placeOf(table, item.place);
     }
-    const enemy = itemEnemy(table, item);
+    const enemy = selfHost(table, item);
     return enemy ? placeOf(table, enemy.at) : null;
   }
 

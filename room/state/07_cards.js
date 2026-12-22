@@ -539,6 +539,7 @@
       return;
     }
     if (deck.at < deck.codes.length - 1) {
+      happen('장 떠남', { items: (deck.attached || []).map((one) => ({ code: one.code, thread: deckName })), seat: table.active || table.order[0] });
       shedThreadAttached(table, deckName);
       deck.at += 1;
       /* 12-17 08:43: 「넘길 때 파멸 이어 가기」 주요사건(잊혀진 섬 · 09502 …)은 파멸을 다음 장으로 옮긴다. */
@@ -778,6 +779,9 @@
     symbolHit(table, token);
     runTokenDos(table, '공개', [token]);
     placeTokenForced(table, token);
+    if (table.test && table.seats[table.test.seat]) {
+      happen('토큰 공개', { seat: table.test.seat, place: table.seats[table.test.seat].at, tokens: [token], enemy: table.test.target });
+    }
     if (token === 'elder_sign') {
       runElder(table, '공개');
     }

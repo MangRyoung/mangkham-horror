@@ -40,6 +40,8 @@
         chosen: [],
       },
       item.margin === undefined ? {} : { margin: item.margin },
+      item.host ? { host: item.host } : {},
+      table.event ? { event: table.event } : {},
       entry,
     );
     table.decides = (table.decides || []).concat(made);
@@ -93,7 +95,7 @@
         text: option.manual ? '다른 선택지 — 손으로' : option.text,
         ref: String(at),
         tile: option.tile,
-        ok: !entry.chosen.includes(at) && canDecide(table, seat, item, option),
+        ok: (entry.again || !entry.chosen.includes(at)) && canDecide(table, seat, item, option),
       })),
     );
   }
@@ -106,9 +108,13 @@
     }
     /* 12-22: 고른 적 · 자산(table.target)도 이어서 — 「적 고르기 …: 결정: …」. */
     table.target = entry.target || '';
+    if (entry.event) {
+      table.event = entry.event;
+    }
     const choose = (item) => (entry.pick ? choosePick(table, entry, seat, ref) : chooseOption(table, entry, seat, item, Number(ref)));
     const done = withLiveItem(table, entry, entry.margin, choose);
     delete table.target;
+    delete table.event;
     if (done) {
       entry.left -= 1;
       const more = entry.left > 0 && decideChoices(table, entry).some((choice) => choice.ok);
@@ -124,7 +130,7 @@
       log(table, seat.name + ': 「' + nameOf(entry.code) + '」 — 지금 판정을 끝낸 뒤에 골라 주세요.');
       return false;
     }
-    if (!option || entry.chosen.includes(index) || !canDecide(table, seat, item, option)) {
+    if (!option || (entry.chosen.includes(index) && !entry.again) || !canDecide(table, seat, item, option)) {
       log(table, seat.name + ': 「' + nameOf(entry.code) + '」 — 그 선택지는 지금 고를 수 없어요.');
       return false;
     }

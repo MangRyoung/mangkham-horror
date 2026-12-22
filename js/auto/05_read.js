@@ -453,6 +453,11 @@
     return effects('cards', code, 'haunted').map((line) => line.effects);
   }
 
+  /* 이 적이 쓰러지는 대신 하는 일들(구문 「쓰러지는 대신: …」). */
+  function insteadDefeat(code) {
+    return effects('cards', code, 'insteadDefeat').map((line) => line.effects);
+  }
+
   function forced(code, when) {
     return effects('cards', code, 'forced')
       .filter((line) => line.when === when)
@@ -874,6 +879,8 @@
     playDrawn,
     fixedToken,
     forced,
+    insteadDefeat,
+    parseEffects,
     acts,
     reveal,
     revealChoices,

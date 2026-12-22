@@ -584,6 +584,26 @@
     ]);
   }
 
+  /* 12-22 숨김 재앙 · 손에 든 적(카르코사 · 꿈을 먹는 자)의 「[행동] 손에서 버리기」: 조우 카드면 손 카드 창에도 그 카드의 단추가 뜬다. */
+  function heldButtons(seat, card) {
+    if (!['treachery', 'enemy'].includes(card.type_code)) {
+      return [];
+    }
+    return rules()
+      .cardButtonsFor(seat, { code: card.code })
+      .map(({ button, index }) => ['handButton', button.label, { primary: true, id: String(index) }]);
+  }
+
+  function pressHandButton(index) {
+    const code = shownSeat(table()).hand[ui.focus.index];
+    thenDecide(() => {
+      changeSeat((seat, next) => {
+        rules().pressButton(next, seat, { code }, index);
+      });
+      dialogs().close();
+    });
+  }
+
   function pressHandAct(pay, actIndex) {
     const seat = shownSeat(table());
     const act = MKH.auto.acts(seat.hand[ui.focus.index])[actIndex];
@@ -648,6 +668,7 @@
           : '') +
         (cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : ''),
       primary: handActButtons(card, cost).concat(
+        heldButtons(seat, card),
         [
           [
             'handPlay',

@@ -338,6 +338,7 @@ MKH.table = (function () {
     const after = structuredClone(before);
     rules().takeMoves();
     rules().takeNotes();
+    rules().clearHappened();
     const made = tryEdit(edit, after);
     if (made === FAILED) {
       return;
@@ -348,6 +349,9 @@ MKH.table = (function () {
     rules().playerDoomPlaced(before, after);
     rules().engagedForced(before, after);
     rules().threadHurtForced(before, after);
+    if (!undoing) {
+      rules().happenings(before, after);
+    }
     rules().checkDefeats(after);
     rules().checkObjective(after);
     rules().topShown(after);

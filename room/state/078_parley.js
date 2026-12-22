@@ -17,6 +17,11 @@
     if (board) {
       return { kind: 'place', card: board };
     }
+    const host = item.host && table.enemies.find((one) => one.uid === item.host);
+    const on = host ? (host.attached || []).findIndex((one) => one.code === item.code) : -1;
+    if (on >= 0) {
+      return { kind: 'host', host, index: on, card: host.attached[on] };
+    }
     const owner = seatList(table).find((seat) => zoneItem(seat, 'play', item.uid) || zoneItem(seat, 'threat', item.uid));
     return owner ? { kind: 'seat', seat: owner, card: zoneItem(owner, 'play', item.uid) || zoneItem(owner, 'threat', item.uid) } : null;
   }
@@ -60,6 +65,7 @@
       table.enemies = table.enemies.filter((one) => one !== spot.card);
     },
     attached: (table, spot) => spot.place.attach.splice(spot.index, 1),
+    host: (table, spot) => spot.host.attached.splice(spot.index, 1),
     place: (table, spot) => {
       table.places = table.places.filter((one) => one !== spot.card);
       seatList(table)
@@ -115,8 +121,8 @@
 
   function selfEnemy(table, item) {
     const spot = selfSpot(table, item);
-    if (spot && spot.kind === 'enemy') {
-      return spot.card;
+    if (spot && ['enemy', 'host'].includes(spot.kind)) {
+      return spot.kind === 'enemy' ? spot.card : spot.host;
     }
     lostSelf(table, item);
     return null;

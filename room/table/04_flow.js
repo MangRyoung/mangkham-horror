@@ -464,6 +464,7 @@
     );
     made.opened = Date.now();
     made.run = pick.run || '';
+    made.answers = dialogs().setupAnswers();
     ui.openedHere = made.opened;
     host().write(table(), made);
     host().putSpeakers(sheets);

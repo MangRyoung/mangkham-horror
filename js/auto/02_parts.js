@@ -161,6 +161,7 @@
   ].concat(MORE_IF_CONDS);
   const DIFFICULTY_COUNTS = [
     [/^판 파멸$/, () => ({ kind: 'doom' })],
+    [/^셈 (.+)$/, (found) => ({ kind: 'word', word: found[1] })],
     [/^특성 장소 수 (.+?)(?: 최대 (\d+))?$/, (found) => ({ kind: 'places', trait: found[1], max: Number(found[2] || 0) })],
     [/^특성 적 (전투|회피) 최고 (.+)$/, (found) => ({ kind: 'topEnemy', stat: found[1] === '전투' ? 'fight' : 'evade', trait: found[2] })],
     [/^가까운 특성 적 (전투|회피) (.+)$/, (found) => ({ kind: 'nearEnemy', stat: found[1] === '전투' ? 'fight' : 'evade', trait: found[2] })],
