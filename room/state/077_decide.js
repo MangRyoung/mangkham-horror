@@ -116,7 +116,7 @@
     }
     return withLiveItem(table, entry, entry.margin, (item) =>
       entry.options.map((option, at) => ({
-        text: option.manual ? '다른 선택지 — 손으로' : option.text,
+        text: option.manual ? '다른 선택지 — 손으로' : MKH.auto.optionWords(option.text, nameOf),
         ref: String(at),
         tile: option.tile,
         ok: (entry.again || !entry.chosen.includes(at)) && canDecide(table, seat, item, option),
@@ -162,7 +162,11 @@
     entry.chosen.push(index);
     log(
       table,
-      seat.name + ': 「' + nameOf(entry.code) + '」 결정 — ' + (option.manual ? '다른 선택지(카드 글대로 손으로 해 주세요).' : option.text + '.'),
+      seat.name +
+        ': 「' +
+        nameOf(entry.code) +
+        '」 결정 — ' +
+        (option.manual ? '다른 선택지(카드 글대로 손으로 해 주세요).' : MKH.auto.optionWords(option.text, nameOf) + '.'),
     );
     runEffects(table, seat, item, option.effects);
     return true;

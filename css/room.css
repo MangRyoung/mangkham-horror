@@ -6797,3 +6797,40 @@ img.gi {
     font-size: 12px;
   }
 }
+
+/* 12-23 흑요석 협곡: 개활지 칸(덮어 놓은 조우 카드)과 다음 바람에 밀릴 줄의 화살표(room/view.js windMarksHtml). */
+[data-code='opensky'] .pcard {
+  border: 1px solid rgba(140, 190, 196, 0.45);
+  background:
+    radial-gradient(ellipse 70% 26% at 30% 30%, rgba(220, 240, 240, 0.22), transparent 72%),
+    radial-gradient(ellipse 80% 22% at 70% 62%, rgba(200, 230, 226, 0.18), transparent 72%), linear-gradient(180deg, #2c4a57, #17303b 58%, #0f222b);
+  box-shadow: inset 0 0 26px rgba(120, 190, 190, 0.22);
+}
+[data-code='opensky'] .pcname {
+  color: #d6ecec;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+.windmark {
+  position: absolute;
+  z-index: 3;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  background: rgba(16, 38, 44, 0.92);
+  box-shadow:
+    0 0 0 1px rgba(150, 214, 206, 0.75),
+    0 0 12px rgba(120, 220, 200, 0.45);
+}
+.windmark::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: solid #c8f2e8;
+  border-width: 0 0 3px 3px;
+  transform: translateX(2px) rotate(45deg);
+}
+.windmark.right::before {
+  transform: translateX(-2px) rotate(-135deg);
+}

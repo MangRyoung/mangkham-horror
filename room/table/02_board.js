@@ -310,8 +310,27 @@
     return MKH.auto.buttons(code).map((button, index) => ['threadButton', '능력 — ' + button.label, { id: deckName + '|' + index, primary: true }]);
   }
 
+  /* 12-23 흑요석 협곡의 개활지: 들어가거나 조사할 수 없으니 손으로 옮기고 치우는 단추만. */
+  function openSky(place) {
+    ui.focus = { reopen: () => openPlace(place.uid), uid: place.uid };
+    openDialog('sheet', {
+      title: cardOf(place.code).name,
+      code: place.code,
+      note: '다른 장소를 이 자리에 놓거나 옮기면 저절로 정상 더미 맨 위로 가요.',
+      primary: [['skyAway', '정상 더미 맨 위로 치우기 (빈자리는 맨 밑에서 채워요)', { primary: true }]],
+      secondary: [
+        ['placeShift', '다른 칸으로 옮기기'],
+        ['placeMoreOpen', '손으로 더… (자리 맞바꾸기 …)'],
+      ],
+    });
+  }
+
   function openPlace(uid) {
     const place = rules().placeOf(table(), uid);
+    if (rules().isSky(place)) {
+      openSky(place);
+      return;
+    }
     const card = cardOf(place.code);
     const under = (place.under || []).length;
     ui.focus = { reopen: () => openPlace(uid), uid };

@@ -226,7 +226,7 @@
   function effectPilePick(table, seat, item, effect) {
     const pile = (table.piles || []).find((one) => one.name === effect.name);
     const seen = pile ? (effect.bottom ? pile.codes.slice(-effect.count) : pile.codes.slice(0, effect.count)) : [];
-    const fits = seen.filter((code) => effect.use === 'draw' || (MKH.data.card(code) || {}).type_code === 'location');
+    const fits = seen.filter((code) => effect.use === 'draw' || (code !== SKY && (MKH.data.card(code) || {}).type_code === 'location'));
     const take = (code) => [Object.assign({}, effect, { op: 'pileTake', code, count: seen.length })];
     log(
       table,
@@ -271,6 +271,13 @@
     }
     if (effect.use === 'draw') {
       drawThisFor(table, seat, effect.code);
+      return;
+    }
+    if (table.sky) {
+      if (rest.length > 1) {
+        runEffects(table, seat, item, MKH.auto.parseEffects('더미 ' + effect.name + ' 위 ' + rest.length + '장 보고 차례 정하기'));
+      }
+      placeOnSky(table, seat, effect.code);
       return;
     }
     exploreFound(table, seat, placeOf(table, seat.at), effect.code);

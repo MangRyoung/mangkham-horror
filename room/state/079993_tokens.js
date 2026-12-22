@@ -302,9 +302,9 @@
       const here = placeOf(table, seat.at);
       return here ? table.places.filter((place) => place.row === here.row && place.col > here.col).length : 0;
     },
-    '내 장소 옆 빈 칸': (table, seat) => {
+    '내 장소 옆 개활지': (table, seat) => {
       const here = placeOf(table, seat.at);
-      return here ? 4 - table.places.filter((place) => Math.abs(place.row - here.row) + Math.abs(place.col - here.col) === 1).length : 0;
+      return here ? table.places.filter((place) => isSky(place) && Math.abs(place.row - here.row) + Math.abs(place.col - here.col) === 1).length : 0;
     },
   });
 

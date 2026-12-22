@@ -826,6 +826,7 @@
       .filter((seat) => goneUids.includes(seat.at))
       .forEach((seat) => (seat.at = ''));
     table.places = table.places.filter((place) => !gone.includes(place));
+    gone.forEach((place) => shedPlace(table, place));
     pileOf(table, step.name).push(...gone.map((place) => place.code));
     shufflePile(table, step.name);
   }

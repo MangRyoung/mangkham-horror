@@ -46,7 +46,7 @@
         ': 「' +
         nameOf(item.code) +
         '」 — ' +
-        (option.manual ? '다른 선택지를 골랐어요(카드 글대로 손으로 해 주세요).' : option.text + '.'),
+        (option.manual ? '다른 선택지를 골랐어요(카드 글대로 손으로 해 주세요).' : MKH.auto.optionWords(option.text, nameOf) + '.'),
     );
     const takers = option.all ? standingSeats(table) : [seat];
     takers.forEach((taker) => runEffects(table, taker, { code: item.code, shown: index }, option.effects));

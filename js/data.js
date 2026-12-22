@@ -38,6 +38,22 @@ MKH.data = (function () {
     return response.json();
   }
 
+  /* 12-23 흑요석 협곡의 개활지: 조우 카드를 덮어 장소처럼 놓은 것 — 자료에는 없는 카드라 탁자에서만 쓴다(카드 DB 목록에는 안 나온다). */
+  const OPEN_SKY = 'opensky';
+  const TABLE_CARDS = [
+    {
+      code: OPEN_SKY,
+      name: '개활지',
+      type_code: 'location',
+      faction_code: 'mythos',
+      traits: '하늘.',
+      traits_en: 'OpenSky.',
+      text: '덮어 놓은 조우 카드. 거리와 이웃을 셀 때 장소로 칩니다. 조사자는 들어갈 수 없고, 조사하거나 단서를 놓을 수 없습니다. 판을 떠나면 정상 더미 맨 위로 갑니다.',
+      quantity: 14,
+      ko_text: true,
+    },
+  ];
+
   function index(cards) {
     cards.forEach((card) => state.byCode.set(card.code, card));
     backOwners = null;
@@ -125,7 +141,7 @@ MKH.data = (function () {
       state.encounter.forEach((card) => applyKoreanNames(card, kotext[card.code]));
       state.englishText = state.encounter.filter((card) => card.ko_text === false).length;
       state.encounter.forEach(tidyNames);
-      index(state.encounter);
+      index(state.encounter.concat(TABLE_CARDS));
     }
     return state.encounter;
   }
@@ -553,6 +569,7 @@ MKH.data = (function () {
   }
 
   return {
+    OPEN_SKY,
     state,
     fetchJson,
     loadBase,

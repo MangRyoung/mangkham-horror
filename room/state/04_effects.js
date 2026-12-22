@@ -237,7 +237,7 @@
         ': 「' +
         nameOf(code) +
         '」 — ' +
-        (option.manual ? '다른 선택지를 골랐어요(카드 글대로 손으로 해 주세요).' : option.text.replace(/\b\d{5}[a-z]?\b/g, nameOf) + '.'),
+        (option.manual ? '다른 선택지를 골랐어요(카드 글대로 손으로 해 주세요).' : MKH.auto.optionWords(option.text, nameOf) + '.'),
     );
     withLiveItem(table, { seat: seat.id, code }, undefined, (item) => runEffects(table, seat, item, option.effects));
     return true;

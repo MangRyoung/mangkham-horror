@@ -476,7 +476,10 @@
   }
 
   /* 카드 타일 밑의 작은 글: 「단도」 (손 · 비용 1) → 손 · 비용 1. */
-  function tileNote(text) {
+  function tileNote({ text, tile }) {
+    if (tile && tile.card && text === cardOf(tile.card).name) {
+      return '';
+    }
     return text
       .replace(/^「[^」]*」\s*/, '')
       .replace(/^\((.*)\)$/, '$1')
@@ -507,7 +510,7 @@
         entry.code,
         choices
           .filter((choice) => choice.ok)
-          .map((choice) => Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice.text) }, choice.tile || { plain: choice.text }))
+          .map((choice) => Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice) }, choice.tile || { plain: choice.text }))
           .concat({ id: id + SKIP_REF, plain: '건너뛰기 (손으로)' }),
         {
           title: entry.engage ? '교전할 조사자 고르기' : '고르기',
@@ -1258,7 +1261,9 @@
   /* 고르는 폭로의 선택지 단추 하나. 단서를 내는 선택지인데 가진 단서가 모자라면 그렇다고 적고 흐리게(눌러도 못 고른다 — state.js chooseReveal). */
   function choiceButton(option, at, seat) {
     const short = rules().cannotPay(seat, option);
-    const label = option.manual ? '다른 선택지 — 손으로' : option.text + (short ? ' (낼 것이 모자라요)' : '');
+    const label = option.manual
+      ? '다른 선택지 — 손으로'
+      : MKH.auto.optionWords(option.text, (code) => cardOf(code).name) + (short ? ' (낼 것이 모자라요)' : '');
     return ['shownChoose', label, { id: String(at), primary: !option.manual && !short }];
   }
 

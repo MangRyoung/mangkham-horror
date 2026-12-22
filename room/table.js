@@ -344,6 +344,7 @@ MKH.table = (function () {
     if (made === FAILED) {
       return;
     }
+    rules().keepSky(after);
     rules().settleBoard(after);
     rules().clingBack(after);
     const line = made || quietLine(before, after);
@@ -1501,8 +1502,27 @@ MKH.table = (function () {
     return MKH.auto.buttons(code).map((button, index) => ['threadButton', '능력 — ' + button.label, { id: deckName + '|' + index, primary: true }]);
   }
 
+  /* 12-23 흑요석 협곡의 개활지: 들어가거나 조사할 수 없으니 손으로 옮기고 치우는 단추만. */
+  function openSky(place) {
+    ui.focus = { reopen: () => openPlace(place.uid), uid: place.uid };
+    openDialog('sheet', {
+      title: cardOf(place.code).name,
+      code: place.code,
+      note: '다른 장소를 이 자리에 놓거나 옮기면 저절로 정상 더미 맨 위로 가요.',
+      primary: [['skyAway', '정상 더미 맨 위로 치우기 (빈자리는 맨 밑에서 채워요)', { primary: true }]],
+      secondary: [
+        ['placeShift', '다른 칸으로 옮기기'],
+        ['placeMoreOpen', '손으로 더… (자리 맞바꾸기 …)'],
+      ],
+    });
+  }
+
   function openPlace(uid) {
     const place = rules().placeOf(table(), uid);
+    if (rules().isSky(place)) {
+      openSky(place);
+      return;
+    }
     const card = cardOf(place.code);
     const under = (place.under || []).length;
     ui.focus = { reopen: () => openPlace(uid), uid };
@@ -3712,7 +3732,10 @@ MKH.table = (function () {
   }
 
   /* 카드 타일 밑의 작은 글: 「단도」 (손 · 비용 1) → 손 · 비용 1. */
-  function tileNote(text) {
+  function tileNote({ text, tile }) {
+    if (tile && tile.card && text === cardOf(tile.card).name) {
+      return '';
+    }
     return text
       .replace(/^「[^」]*」\s*/, '')
       .replace(/^\((.*)\)$/, '$1')
@@ -3743,7 +3766,7 @@ MKH.table = (function () {
         entry.code,
         choices
           .filter((choice) => choice.ok)
-          .map((choice) => Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice.text) }, choice.tile || { plain: choice.text }))
+          .map((choice) => Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice) }, choice.tile || { plain: choice.text }))
           .concat({ id: id + SKIP_REF, plain: '건너뛰기 (손으로)' }),
         {
           title: entry.engage ? '교전할 조사자 고르기' : '고르기',
@@ -4494,7 +4517,9 @@ MKH.table = (function () {
   /* 고르는 폭로의 선택지 단추 하나. 단서를 내는 선택지인데 가진 단서가 모자라면 그렇다고 적고 흐리게(눌러도 못 고른다 — state.js chooseReveal). */
   function choiceButton(option, at, seat) {
     const short = rules().cannotPay(seat, option);
-    const label = option.manual ? '다른 선택지 — 손으로' : option.text + (short ? ' (낼 것이 모자라요)' : '');
+    const label = option.manual
+      ? '다른 선택지 — 손으로'
+      : MKH.auto.optionWords(option.text, (code) => cardOf(code).name) + (short ? ' (낼 것이 모자라요)' : '');
     return ['shownChoose', label, { id: String(at), primary: !option.manual && !short }];
   }
 
@@ -5555,6 +5580,10 @@ MKH.table = (function () {
     placeShift: () => {
       const uid = ui.focus.uid;
       pickSlot('옮길 칸을 골라 주세요.', (next, row, col) => Object.assign(rules().placeOf(next, uid), { row, col }) && undefined);
+    },
+    skyAway: () => {
+      dialogs().close();
+      change((next) => rules().skyLeave(next, [focusPlace(next)]));
     },
     placeRemove: () => change((next) => rules().removePlace(next, focusPlace(next))),
     placeDetach: () => change((next) => rules().detachPlace(next, focusPlace(next))),

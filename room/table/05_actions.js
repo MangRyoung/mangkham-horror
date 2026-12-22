@@ -800,6 +800,10 @@
       const uid = ui.focus.uid;
       pickSlot('옮길 칸을 골라 주세요.', (next, row, col) => Object.assign(rules().placeOf(next, uid), { row, col }) && undefined);
     },
+    skyAway: () => {
+      dialogs().close();
+      change((next) => rules().skyLeave(next, [focusPlace(next)]));
+    },
     placeRemove: () => change((next) => rules().removePlace(next, focusPlace(next))),
     placeDetach: () => change((next) => rules().detachPlace(next, focusPlace(next))),
     placeResign: () => changeActor((seat, next) => rules().resignSeat(next, seat)),

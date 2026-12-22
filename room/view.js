@@ -716,6 +716,25 @@ MKH.tableview = (function () {
       .join('');
   }
 
+  /* 12-23 흑요석 협곡: 다음 바람에 밀릴 가로줄 — 칸 사이마다 밀리는 쪽 화살표(지금 주요사건 옆의 동풍 · 서풍 카드에서 읽는다). */
+  function windMarksHtml(table) {
+    const now = rules().windNow(table);
+    if (!now) {
+      return '';
+    }
+    const { width, height } = MKH.locmap.CELL;
+    const right = now.wind.way === '오른쪽';
+    return rules()
+      .skyRows(table)
+      .filter((cells, at) => now.wind.rows.includes(at + 1))
+      .flatMap((cells) => cells.map(([row, col]) => [row, right ? col + 1 : col]))
+      .map(
+        ([row, edge]) =>
+          `<i class="windmark${right ? ' right' : ''}" style="left:${edge * width}px;top:${(row + 0.5) * height}px" title="${escape(cardOf(now.item.code).name)} — 이 줄이 ${now.wind.way}으로 밀려요"></i>`,
+      )
+      .join('');
+  }
+
   const cellMinis = (table) => (table.minis || []).filter((mini) => mini.cell);
 
   function miniCardHtml(table, mini, pickMini) {
@@ -739,7 +758,7 @@ MKH.tableview = (function () {
   /* 장소를 놓거나 옮길 때 고르는 빈 칸들: 지금 판을 한 칸씩 넓힌 범위의 빈 자리.
      12-19 22:55 시험방 제보 「기존에 배치된 장소의 왼쪽에 공간이 없어서 … 대칭으로 배치가 안 됨」: 위 · 왼쪽으로도 한 칸(-1) — 놓으면 change() 의 settleBoard 가 판을 민다. */
   function freeCells(table) {
-    const taken = new Set(table.places.map((place) => place.row + ',' + place.col));
+    const taken = new Set(table.places.filter((place) => place.code !== MKH.data.OPEN_SKY).map((place) => place.row + ',' + place.col));
     const rows = Math.max(0, ...table.places.map((place) => place.row + 1));
     const columns = Math.max(0, ...table.places.map((place) => place.col + 1));
     const first = table.places.length ? -1 : 0;
@@ -815,7 +834,7 @@ MKH.tableview = (function () {
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + forkAskHtml(table) + spawnAskHtml(table) + giveAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places, { cells: cellMinis(table).map((mini) => mini.cell), over: cellMinisHtml(table, extra.pickMini) }) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + forkAskHtml(table) + spawnAskHtml(table) + giveAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places, { cells: cellMinis(table).map((mini) => mini.cell), over: cellMinisHtml(table, extra.pickMini) + windMarksHtml(table) }) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:
@@ -999,7 +1018,7 @@ MKH.tableview = (function () {
       : rule.options
           .map(
             (option, at) =>
-              `<button data-do="failChoose" data-id="${at}"${left && !rules().failChosen(table, at) ? '' : ' disabled'}>${escape(option.manual ? '다른 선택지 — 손으로' : option.text.replace(/\b\d{5}[a-z]?\b/g, (code) => cardOf(code).name))}</button>`,
+              `<button data-do="failChoose" data-id="${at}"${left && !rules().failChosen(table, at) ? '' : ' disabled'}>${escape(option.manual ? '다른 선택지 — 손으로' : MKH.auto.optionWords(option.text, (code) => cardOf(code).name))}</button>`,
           )
           .join('');
     return `<span class="hint">${escape(cardOf(pending.code).name)} — ${left ? '하나 고르기' + (rule.each ? ' (남은 ' + left + '번)' : '') : '다 골랐어요'}</span>${buttons}`;

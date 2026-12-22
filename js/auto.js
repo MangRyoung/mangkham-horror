@@ -4391,6 +4391,29 @@ MKH.auto = (function () {
     [/^이번 라운드 공격받음$/, () => ({ kind: 'struckNow', want: true })],
     [/^라운드 시작한 곳에서 (\d)칸 이상$/, (found) => ({ kind: 'farFromStart', want: true, count: Number(found[1]) })],
   );
+  /* ── 조각 01_effects_world_zsky.js — 흑요석 협곡의 바람 · 개활지로 옮기는 일(실행 room/state 0772_sky) ── */
+  EFFECTS.push(
+    [
+      /^줄 밀기 (\S+) (왼쪽|오른쪽)$/,
+      'rowSlide',
+      (found) => ({ rows: found[1].split('|').map(Number), way: found[2] }),
+      ['개활지 판의 그 가로줄들을 한 칸 밀기', '줄 밀기 2|4 오른쪽'],
+    ],
+    [
+      /^토큰 (\d+)개 보고 하나라도 (\S+): (.+)$/,
+      'tokenAny',
+      (found) => ({ count: Number(found[1]), tokens: tokenWords(found[2]), effects: parseLinked(found[3]) }),
+      ['주머니에서 토큰을 보고, 그 토큰이 하나라도 있으면', '토큰 3개 보고 하나라도 나쁜기호: 줄 밀기 2|4 오른쪽'],
+    ],
+    [/^지금 바람 불기$/, 'windBlow', () => ({}), ['주요사건 옆 바람 카드의 일을 토큰 없이', '지금 바람 불기']],
+    [
+      /^이 장소 개활지(로 밀기|와 맞바꾸기 (\d+)칸)$/,
+      'toSky',
+      (found) => ({ swap: Boolean(found[2]), reach: Number(found[2] || 1) }),
+      ['이 장소를 가까운 개활지 자리로', '이 장소 개활지로 밀기'],
+    ],
+    [/^이 장소 정상 더미 위로$/, 'skyDrop', () => ({}), ['이 장소를 정상 더미 맨 위로 버리기', '이 장소 정상 더미 위로']],
+  );
   /* ── 조각 01_effects_world_zwound.js — 치유(한 대상 · 도합) · 피해와 공포 옮기기(실행 room/state 0795_wounds) ── */
   /* 12-23 00:30 망령 「도합 회복시키는 건지, 아니면 그냥 대상을 회복시키는 건지 구분하고 한 번만 누르게」 · 00:31 「ui 창 하나에서 해결 할 수 있게」:
      「골라 치유 … n」 = 대상 하나를 한 번 골라 n 모두(원문 「from an investigator or Ally asset」), 「나눠 치유 … n」 = 여럿에게 도합 n(원문 「from among」 — 창 하나에서 나눔),
@@ -7037,10 +7060,49 @@ MKH.auto = (function () {
       ['그 카드가 덱에 있는 조사자에게 플레이 영역에 둘지 묻기', '세팅: 덱에 있으면 물어 내기 09762 칸 없이'],
     ],
   );
+  /* ── 조각 03_syntax_sky.js — 흑요석 협곡의 개활지 · 바람(실행 room/state 0772_sky) ── */
+  /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」. */
+  SYNTAX.push(
+    [
+      /^세팅: 개활지 카드 (\d+)$/,
+      'step',
+      (found) => ({ op: 'skySpare', count: Number(found[1]) }),
+      ['개활지로 쓰려고 따로 둔 조우 카드 장수', '세팅: 개활지 카드 14'],
+    ],
+    [
+      /^세팅: 개활지 판 (\S+) (-?\d+),(-?\d+) (\d+)줄 (\d+)칸: (\S+)$/,
+      'step',
+      (found) => ({
+        op: 'skyGrid',
+        pile: found[1],
+        row: Number(found[2]),
+        col: Number(found[3]),
+        rows: Number(found[4]),
+        cols: Number(found[5]),
+        cells: found[6].split('|').map((cell) => cell.split(',').map(Number)),
+      }),
+      ['왼쪽 위 칸부터 그 크기의 판 — 적힌 칸은 개활지, 나머지 빈칸은 더미 맨 밑에서', '세팅: 개활지 판 정상 3,1 3줄 4칸: 3,2|4,1|4,3|5,2'],
+    ],
+    [
+      /^세팅: 더미 (\S+) 위 (\d+)장에 남은 개활지와 섞기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'skyRest', pile: found[1], count: Number(found[2]), codes: found[3].split('|') }),
+      ['적힌 장소와 남은 개활지를 모두 더미 맨 위 몇 장에 섞기', '세팅: 더미 정상 위 5장에 남은 개활지와 섞기 11660|11652'],
+    ],
+    [/^밀리지 않음$/, 'staysPut', () => ({}), ['가로줄이 밀려도 그 자리에 남는 장소', '밀리지 않음']],
+    [
+      /^바람: (줄 밀기 (\S+) (왼쪽|오른쪽).*)$/,
+      'wind',
+      (found) => ({ effects: parseLinked(found[1]), rows: found[2].split('|').map(Number), way: found[3] }),
+      ['바람 카드 — 「지금 바람 불기」가 하는 일(판에 화살표로 보임)', '바람: 줄 밀기 2|4 오른쪽'],
+    ],
+  );
   /* ── 조각 04_check.js — 줄 종류 · 추천기 · 본보기 · 구문 확인 ── */
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
+    'wind',
+    'staysPut',
     'gate',
     'payBlock',
     'insteadDefeat',
@@ -7868,6 +7930,82 @@ MKH.auto = (function () {
       .reduce((sum, effect) => sum + effect.by, 0);
   }
 
+  /* ── 조각 04_words.js — 구문을 단추 글로: 「단서 -1 그리고 이동 마저」 → 「단서 1개 내고 이동」 ── */
+  /* 12-23 망령 「ui 등은 개선해두고」: 라벨 「…」 을 안 적은 선택지는 구문 글자가 단추에 그대로 떠 있었다(79자리). 고르는 자리의 글만 바꾸고 구문은 그대로 둔다.
+     표에 없는 일은 적힌 대로 — 새 꼴은 여기에 줄을 더한다. 왼쪽은 한 일 전체의 꼴. */
+  const OPTION_WORDS = [
+    [/^(피해|공포) \+(\S+)$/, '$1 $2 받기'],
+    [/^(피해|공포) -(\S+)$/, '$1 $2 치유'],
+    [/^자원 \+(\S+)$/, '자원 $1 얻기'],
+    [/^자원 -(\S+)$/, '자원 $1 잃기'],
+    [/^단서 -(\S+)$/, '단서 $1개 잃기'],
+    [/^단서 \+(\S+)$/, '단서 $1개 얻기'],
+    [/^행동 -(\S+)$/, '행동 $1 쓰기'],
+    [/^행동 \+(\S+)$/, '행동 $1 더 하기'],
+    [/^카드 뽑기 (\S+)$/, '카드 $1장 뽑기'],
+    [/^조우 카드 뽑기 (\S+)$/, '조우 카드 $1장 뽑기'],
+    [/^손 무작위 버리기 (\S+)$/, '손에서 무작위로 $1장 버리기'],
+    [/^손 (\S+)장 골라 (.+)$/, '손 카드 $1장 골라 $2'],
+    [/^자산 골라 (.+)$/, '자산 하나 골라 $1'],
+    [/^자산 특성 Item 골라 (.+)$/, '물품 자산 하나 골라 $1'],
+    [/^자산 특성 Weapon\|Clothing 골라 (.+)$/, '무기나 의복 자산 하나 골라 $1'],
+    [/^덱 버리기 (\d+)$/, '덱 위 $1장 버리기'],
+    [/^단서 발견 (\S+)$/, '단서 $1개 발견'],
+    [/^단서 놓기 (\S+)$/, '단서 $1개 이 장소에 놓기'],
+    [/^파멸 \+(\S+)$/, '주요사건에 파멸 $1 놓기'],
+    [/^파멸 -(\S+)$/, '주요사건에서 파멸 $1 덜기'],
+    [/^파멸 \+(\S+) 넘길 수 있음$/, '주요사건에 파멸 $1 놓기 (넘어갈 수 있음)'],
+    [/^내 장소 파멸 \+(\S+)$/, '내 장소에 파멸 $1 놓기'],
+    [/^세력 파멸 \+(\S+)$/, '이 세력 주요사건에 파멸 $1 놓기'],
+    [/^이 카드 (파멸|단서|자원) \+(\S+)$/, '이 카드에 $1 $2 놓기'],
+    [/^이 카드 (파멸|단서|자원) -(\S+)$/, '이 카드에서 $1 $2 덜기'],
+    [/^고른 자산 (파멸|토큰) \+(\S+)$/, '그 자산에 $1 $2 놓기'],
+    [/^고른 자산 (파멸|토큰) -(\S+)$/, '그 자산에서 $1 $2 덜기'],
+    [/^고른 자산 (버리기|준비)$/, '그 자산 $1'],
+    [/^이름 적 파멸 \+(\S+) (.+)$/, '$2에 파멸 $1 놓기'],
+    [/^이름 적의 공격 (.+)$/, '$1의 공격 받기'],
+    [/^이 적의 공격$/, '이 적의 공격 받기'],
+    [/^경보 \+(\S+)$/, '경보 $1 올리기'],
+    [/^둘레 단서 -(\S+) (.+)$/, '$2 둘레의 단서 $1개 없애기'],
+    [/^위협 영역에$/, '위협 영역에 놓기'],
+    [/^테켈리리 섞기 (\S+)$/, '테켈리리 $1장 덱에 섞기'],
+    [/^판정 (의지|지식|힘|민첩) X = .+$/, '$1 판정 (X)'],
+    [/^판정 (의지|지식|힘|민첩) (\S+)$/, '$1 판정 ($2)'],
+    [/^주머니 \+bless/, '주머니에 축복 넣기'],
+    [/^주머니 -curse/, '주머니에서 저주 빼기'],
+    [/^주머니 \+blood/, '주머니에 피 넣기'],
+    [/^이동 마저$/, '이동'],
+    [/^이동 그만$/, '이동하지 않기'],
+    [/^급증$/, '급증 (조우 카드 1장 더)'],
+    [/^무시: (.+)$/, '$1'],
+  ];
+
+  /* 「필요 손 3」 · 「알림 …」 · 「실패하면 …」 같은 줄은 단추에 적지 않는다 — 카드 글이 창에 같이 있다. */
+  const OPTION_SILENT = /^(?:필요 |알림 |실패하면 |성공하면 |조건 )/;
+
+  function stepWords(step) {
+    const found = OPTION_WORDS.find(([shape]) => shape.test(step));
+    return found ? step.replace(found[0], found[1]) : step;
+  }
+
+  /* 고르는 단추에 보일 글. 카드 번호는 nameOf 로 이름을, 앞의 「모두: 」 · 「대표: 」 는 그대로 둔다. 묶음이 겹친 긴 일은 손대지 않는다. */
+  function optionWords(text, nameOf) {
+    const named = unwrapped(text).replace(/\b\d{5}[a-z]?\b/g, (code) => '「' + nameOf(code) + '」');
+    if (/[{}]| \/ 아니면/.test(named)) {
+      return named.replace(/[{}]/g, '');
+    }
+    const [, head, rest] = /^((?:모두|대표): )?(.*)$/.exec(named);
+    const steps = rest.split(/ 그리고 |; /);
+    const shown = steps.filter((step) => !OPTION_SILENT.test(step));
+    return (
+      (head || '') +
+      (shown.length ? shown : steps)
+        .map(stepWords)
+        .join(' · ')
+        .replace(/(자원|단서) (\S+) 잃기 · /, '$1 $2 쓰고 ')
+    );
+  }
+
   /* ── 조각 05_read.js — 카드 · 시나리오 구문을 읽어 주는 함수들 ── */
   /* 혼돈 토큰을 봉인하는 카드: { tokens(봉인할 수 있는 것, null 이면 아무거나), except(안 되는 것), max(0 이면 제한 없음) }. 아니면 null. */
   function seal(code) {
@@ -8102,6 +8240,15 @@ MKH.auto = (function () {
 
   function boardLink(code) {
     return effects('cards', code, 'boardLink')[0] || null;
+  }
+
+  /* 12-23 흑요석 협곡: 동풍 · 서풍 카드가 미는 줄과 그 일 { effects, rows, way } · 줄이 밀려도 남는 장소. */
+  function windOf(code) {
+    return effects('cards', code, 'wind')[0] || null;
+  }
+
+  function staysPut(code) {
+    return effects('cards', code, 'staysPut').length > 0;
   }
 
   function movesWith(code) {
@@ -8934,6 +9081,8 @@ MKH.auto = (function () {
     civiliansSwap,
     hollowCap,
     oceanToll,
+    windOf,
+    staysPut,
     noBoardEngaged,
     noMythosDraw,
     plainToPursuit,
@@ -8998,6 +9147,7 @@ MKH.auto = (function () {
     mutationExtra,
     finds,
     findLabel,
+    optionWords,
     spawnPick,
     spawnDoom,
     spawnDoomMore,

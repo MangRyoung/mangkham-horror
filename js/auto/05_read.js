@@ -234,6 +234,15 @@
     return effects('cards', code, 'boardLink')[0] || null;
   }
 
+  /* 12-23 흑요석 협곡: 동풍 · 서풍 카드가 미는 줄과 그 일 { effects, rows, way } · 줄이 밀려도 남는 장소. */
+  function windOf(code) {
+    return effects('cards', code, 'wind')[0] || null;
+  }
+
+  function staysPut(code) {
+    return effects('cards', code, 'staysPut').length > 0;
+  }
+
   function movesWith(code) {
     return effects('cards', code, 'movesWith').flatMap((line) => line.codes);
   }
@@ -1064,6 +1073,8 @@
     civiliansSwap,
     hollowCap,
     oceanToll,
+    windOf,
+    staysPut,
     noBoardEngaged,
     noMythosDraw,
     plainToPursuit,
@@ -1128,6 +1139,7 @@
     mutationExtra,
     finds,
     findLabel,
+    optionWords,
     spawnPick,
     spawnDoom,
     spawnDoomMore,
