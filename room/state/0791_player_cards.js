@@ -23,6 +23,7 @@
       '2칸': () =>
         here ? Array.from(new Set([here].concat(neighbors(table, here).flatMap((place) => [place].concat(neighbors(table, place)))))) : [],
       '아무 곳': () => table.places,
+      '장막 낮은 곳': () => table.places.filter((place) => here && printedShroud(place) < printedShroud(here)),
       '다른 곳': () => table.places.filter((place) => place !== here),
     };
     return reaches[reach]().filter((place) => place.revealed || place === here);
@@ -34,12 +35,21 @@
 
   /* ── 단서 · 카드 · 자원 ── */
   /* 「찾았다!」(2레벨) · 답을 찾아서: 단서를 n개, 놓인 장소를 하나씩 골라 발견한다. */
+  /* 「한 장소에서 단서 2」(연관성을 찾다 · 첩보 보고서)는 고른 장소에서 모두, 아니면 하나씩 다시 고른다. */
+  function discoverSteps(place, effect) {
+    const once = { op: 'discoverAt', uid: place.uid };
+    if (effect.one) {
+      return Array.from({ length: Math.min(effect.count, place.clues) }, () => once);
+    }
+    return [once].concat(effect.count > 1 ? Object.assign({}, effect, { count: effect.count - 1 }) : []);
+  }
+
   function effectDiscoverPick(table, seat, item, effect) {
     const places = herePlaces(table, seat, effect.reach).filter((place) => place.clues > 0);
     const options = places.map((place) => ({
-      text: '「' + nameOf(place.code) + '」의 단서 1',
+      text: '「' + nameOf(place.code) + '」의 단서 ' + (effect.one ? Math.min(effect.count, place.clues) : 1),
       tile: { place: place.uid },
-      effects: [{ op: 'discoverAt', uid: place.uid }].concat(effect.count > 1 ? Object.assign({}, effect, { count: effect.count - 1 }) : []),
+      effects: discoverSteps(place, effect),
     }));
     askOne(table, seat, item, options, '발견할 단서가 없어요.');
   }

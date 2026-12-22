@@ -452,16 +452,20 @@
     if (effect.what === '전투 0') {
       mark.mods.fight = -testDifficulty(table, 'fight', enemy.uid);
     }
-    Array.from(effect.what.matchAll(/(전투|회피|피해|공포) -(\d+|차이)/g)).forEach(([, word, count]) => {
+    Array.from(effect.what.matchAll(/(전투|회피|체력|피해|공포) -(\d+|차이)/g)).forEach(([, word, count]) => {
       mark.mods[MARK_KEYS[word]] = -(count === '차이' ? wonBy(table, item) : Number(count));
     });
+    /* 체력은 1 밑으로 내려가지 않는다(약화). */
+    if (mark.mods.health) {
+      mark.mods.health = Math.max(mark.mods.health, Math.min(0, 1 - enemyHealth(table, enemyCard(enemy), enemy)));
+    }
     enemy.marks = (enemy.marks || []).concat(mark);
     log(table, '「' + nameOf(enemy.code) + '」 — ' + effect.until + '까지 ' + effect.what.replace('차이', String(wonBy(table, item))) + '.');
     if (effect.what === '냉담') {
       enemy.engaged = '';
     }
   });
-  const MARK_KEYS = { 전투: 'fight', 회피: 'evade', 피해: 'damage', 공포: 'horror' };
+  const MARK_KEYS = { 전투: 'fight', 회피: 'evade', 체력: 'health', 피해: 'damage', 공포: 'horror' };
 
   function marksOf(enemy, what) {
     return (enemy.marks || []).some((mark) => mark.what === what);

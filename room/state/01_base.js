@@ -258,6 +258,7 @@ MKH.tablestate = (function () {
   /* 플레이 영역에 들인다 — 카드의 「강제 들어올 때: …」(은코시 마바티 · 붉은 장갑을 낀 남자의 고르기 창)를 같이 한다(12-17 02:52). */
   function putInPlay(table, seat, item) {
     moreUses(seat, item);
+    enterExtras(table, seat, item);
     seat.play.push(item);
     if (autoOn(table)) {
       runForced(table, seat, item, '들어올 때');

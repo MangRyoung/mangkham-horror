@@ -690,7 +690,7 @@
     const tokenSum = tokens.reduce((sum, item) => sum + item.value, 0);
     const total = Math.max(0, base + icons + test.mod + tokenSum);
     const wins = Boolean(test.autoSuccess) || commitRulesNow(table).some((rule) => rule.wins);
-    const fail = Boolean(test.autoFail) || tokens.some((item) => item.fail);
+    const fail = Boolean(test.autoFail) || tokens.some((item) => item.fail) || table.drawn.some((token) => (test.failTokens || []).includes(token));
     return {
       base,
       fromCards: cardStatBonus(seat, test.skill, test.kind) + condStatBonus(seat, test.skill, test.kind, handOut),
@@ -766,7 +766,7 @@
     const word = STRIKE_BACK[test.kind];
     const enemy = table.enemies.find((item) => item.uid === test.target);
     const text = enemy ? String((MKH.data.card(enemy.code) || {}).text || '') : '';
-    return word && text.includes(word) && !marksOf(enemy, '글 없음') ? word : '';
+    return word && enemy && (test.strikes || (text.includes(word) && !marksOf(enemy, '글 없음'))) ? word : '';
   }
 
   /* 실패했을 때 모자란 만큼 받는 것: 마무리 이름 → [자리 칸, 이름]. */
@@ -1208,6 +1208,7 @@
 
   /* 차례 끝: 구문이 있는 카드는 탁자가 하고, 구문 없이 글에만 「차례 끝에」 강제가 있는 카드는 알린다. */
   function turnEndForced(table, seat) {
+    turnEndDue(table, seat);
     const here = placeOf(table, seat.at);
     if (here && autoOn(table)) {
       runForced(table, seat, { code: here.code, place: here.uid }, '차례 끝 여기');
