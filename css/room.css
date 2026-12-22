@@ -2021,6 +2021,70 @@ img.gi {
   margin-bottom: 6px;
 }
 
+/* 펴기 창: 고른 시나리오 한 줄 · 이름과 고르는 것이 나란한 줄 · 물음 줄(물음 왼쪽, 답 오른쪽) */
+.scenpicked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid rgba(226, 184, 102, 0.55);
+  border-radius: 10px;
+  background: rgba(226, 184, 102, 0.1);
+}
+.scenpicked small,
+.scenpicked b {
+  display: block;
+}
+.scenpicked b {
+  font-size: 18px;
+}
+.setrow {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: start;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.setrow > small {
+  padding-top: 7px;
+}
+.setrow .hint {
+  margin: 4px 0 0;
+}
+.askrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 6px 0;
+}
+.askrow > small {
+  flex: 1 1 260px;
+}
+.askrow > .chips,
+.setrow .chips {
+  margin: 0;
+}
+.setrow .chips + .chips,
+.setrow .runask + .chips {
+  margin-top: 6px;
+}
+
+@media (max-width: 760px) {
+  .setrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setrow > small {
+    padding-top: 0;
+  }
+  .askrow > small {
+    flex-basis: 190px;
+  }
+}
+
 @media (max-width: 760px) {
   .mkh-room {
     --cw: 72px;
@@ -4445,6 +4509,7 @@ img.gi {
 /* 펴기 전 질문: 진행 기록에서 읽어 먼저 골라 둔 답 표시 */
 .recorded {
   margin-left: 6px;
+  white-space: nowrap;
   color: var(--gold, #d8b36a);
   font-weight: 600;
 }

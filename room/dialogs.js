@@ -14,6 +14,7 @@ MKH.roomdialogs = (function () {
   /* 시나리오 펴기 창에서 고르는 중인 값. */
   const setupPick = {
     query: '',
+    browse: false,
     ref: '',
     edition: 'base',
     answers: {},
@@ -407,6 +408,30 @@ MKH.roomdialogs = (function () {
     return groups.join('') || '<p class="hint">찾는 시나리오가 없어요.</p>';
   }
 
+  /* 12-23 03:42 망령 「ui 등은 개선해두고」: 고른 뒤에는 긴 목록을 접고 고른 시나리오 한 줄만 — 「다른 시나리오」를 누르면 다시 목록. */
+  function pickedScenario() {
+    return setupPick.browse ? null : MKH.roomscene.choices().find((choice) => choice.id === setupPick.ref);
+  }
+
+  function scenarioPickHtml() {
+    const picked = pickedScenario();
+    if (picked) {
+      return (
+        `<div class="scenpicked"><div><small>${escape(picked.group)}</small><b>${escape(picked.label || picked.name)}</b></div>` +
+        '<button class="ghost mini" data-do="setupBrowse">다른 시나리오</button></div>'
+      );
+    }
+    return (
+      `<input id="setupQuery" placeholder="시나리오 이름으로 찾기" value="${escape(setupPick.query)}" aria-label="시나리오 찾기">` +
+      `<div class="scenlist">${scenarioListHtml()}</div>`
+    );
+  }
+
+  /* 펴기 창의 한 줄: 왼쪽 이름 · 오른쪽 고르는 것(좁은 화면은 위아래). */
+  function setupRow(label, body) {
+    return `<div class="setrow"><small>${label}</small><div>${body}</div></div>`;
+  }
+
   function sheetPicksHtml() {
     const sheets = MKH.store.list('sheets');
     if (!setupPick.sheets) {
@@ -469,6 +494,13 @@ MKH.roomdialogs = (function () {
   const PART_ASK = '부';
   const nextPart = (run, ask) => (ask.key === PART_ASK && run ? ask.answers[MKH.campaign.partsDone(run, setupPick.ref)] || '' : '');
 
+  /* 「기록 판단 …」: 캠페인 안내의 갈림을 진행에서 따진 답(room/judged.js). 「돌아온」 판에만 있는 물음은 그 판의 줄에서. */
+  function judgedAnswer(run, ask) {
+    const line = MKH.roomscene.records(setupPick.ref, setupPick.edition, 'recordJudge').find((record) => record.key === ask.key);
+    const answer = line ? MKH.tablejudge.answerOf(line, setupPick, run) : '';
+    return ask.answers.includes(answer) ? answer : '';
+  }
+
   function recordedAnswer(ask) {
     const run = setupPlan().keeps;
     const logged = MKH.campaign.loggedLines(run, setupPick.ref);
@@ -476,7 +508,9 @@ MKH.roomdialogs = (function () {
     const tied = MKH.auto.records(setupPick.ref).find((record) => record.key === ask.key && ask.answers.includes(record.answer) && has(record.text));
     const found = LOG_ASK.exec(ask.text);
     const written = tied ? tied.answer : found && ask.answers.includes(YES) && has(found[1]) ? YES : '';
-    return written || recordedCount(run, logged, ask) || markedAnswer(run, ask) || finishedAnswer(run, ask) || nextPart(run, ask);
+    return (
+      written || recordedCount(run, logged, ask) || markedAnswer(run, ask) || finishedAnswer(run, ask) || nextPart(run, ask) || judgedAnswer(run, ask)
+    );
   }
 
   /* 펴기에 넘길 답: 누른 답 → 진행 기록에서 읽은 답 → (없으면 구문 쪽에서 첫 답). */
@@ -491,6 +525,9 @@ MKH.roomdialogs = (function () {
     return answers;
   }
 
+  /* 안내 자료의 「X 항목이 있습니까?」는 손으로 적은 물음과 같은 말로. */
+  const askWords = (text) => text.replace(/^(.+) 항목이 있습니까\?$/, '기록지에 「$1」이(가) 있나요?').replace(/^.*$/, MKH.text.josa);
+
   /* 구문 DB 의 「질문 …」 줄: 기록지를 봐야 하는 갈림을 펴기 전에 묻는다. 안 고르면 첫 답. */
   function questionsHtml() {
     const answers = setupAnswers();
@@ -498,11 +535,12 @@ MKH.roomdialogs = (function () {
       const on = (answers[ask.key] || ask.answers[0]) === answer;
       return `<button class="pick${on ? ' on' : ''}" data-do="setupAnswer" data-id="${escape(ask.key)}" data-by="${index}">${escape(answer)}</button>`;
     };
+    const read = (ask) => (!setupPick.answers[ask.key] && recordedAnswer(ask) ? ' <b class="recorded">기록에서 읽음</b>' : '');
     return MKH.roomscene
       .questions(setupPick.ref, setupPick.edition)
       .map(
         (ask) =>
-          `<small>${escape(ask.text)}${!setupPick.answers[ask.key] && recordedAnswer(ask) ? ' <b class="recorded">진행 기록에 적혀 있어요</b>' : ''}</small><div class="chips">${ask.answers.map((answer, index) => answerHtml(ask, answer, index)).join('')}</div>`,
+          `<div class="askrow"><small>${escape(askWords(ask.text))}${read(ask)}</small><div class="chips">${ask.answers.map((answer, index) => answerHtml(ask, answer, index)).join('')}</div></div>`,
       )
       .join('');
   }
@@ -587,7 +625,7 @@ MKH.roomdialogs = (function () {
           run.id + '|' + how,
         )
       : '';
-    return `<small>캠페인 진행 (기록 · 혼돈 주머니)</small>${chips}${ask}${words[how] && setupPick.ref ? `<p class="hint">${escape(words[how])}</p>` : ''}`;
+    return `${chips}${ask}${words[how] && setupPick.ref ? `<p class="hint">${escape(words[how])}</p>` : ''}`;
   }
 
   /* ── 서막에서 이어받기(room/state 0769_carry.js) ── 이 탁자가 서막이고 고른 시나리오가 그날 낮이면. */
@@ -647,19 +685,25 @@ MKH.roomdialogs = (function () {
     );
   }
 
+  /* 물음을 진행에서 따지는 데 드는 캠페인 안내를 받는다 — 받으면 창을 한 번 더 그린다. */
+  function needGuide() {
+    if (MKH.roomscene.records(setupPick.ref, setupPick.edition, 'recordJudge').length) {
+      MKH.tablejudge.need(setupPick.ref, () => current && current.kind === 'setup' && draw()).catch(() => {});
+    }
+  }
+
   function setupHtml() {
+    needGuide();
     const body =
-      `<input id="setupQuery" placeholder="시나리오 이름으로 찾기" value="${escape(setupPick.query)}" aria-label="시나리오 찾기">` +
-      `<div class="scenlist">${scenarioListHtml()}</div>` +
-      (MKH.roomscene.hasReturn(setupPick.ref) ? '<small>판</small>' + MKH.ui.chips('setup-edition', EDITIONS, setupPick.edition) : '') +
+      scenarioPickHtml() +
+      (MKH.roomscene.hasReturn(setupPick.ref) ? setupRow('판', MKH.ui.chips('setup-edition', EDITIONS, setupPick.edition)) : '') +
       questionsHtml() +
       carryHtml() +
-      '<small>난이도</small>' +
-      MKH.ui.chips('setup-difficulty', rules().DIFFICULTIES, setupPick.difficulty) +
-      setupRunHtml() +
-      setupBagHtml() +
-      `<small>앉힐 조사자</small><div class="chips">${sheetPicksHtml()}</div>` +
-      `<div class="bar"><span class="sp"></span><button data-do="setupGo"${setupPick.ref ? '' : ' disabled'}>탁자 펴기</button></div>`;
+      setupRow('난이도', MKH.ui.chips('setup-difficulty', rules().DIFFICULTIES, setupPick.difficulty)) +
+      setupRow('캠페인 진행', setupRunHtml()) +
+      setupRow('혼돈 주머니', setupBagHtml()) +
+      setupRow('앉힐 조사자', `<div class="chips">${sheetPicksHtml()}</div>`) +
+      `<div class="bar setupgo"><span class="sp"></span><button data-do="setupGo"${setupPick.ref ? '' : ' disabled'}>탁자 펴기</button></div>`;
     return frame('시나리오 펴기', body);
   }
 

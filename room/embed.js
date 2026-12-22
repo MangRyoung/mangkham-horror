@@ -42,6 +42,7 @@ MKH.room = (function () {
     'room/log.js',
     'room/view.js',
     'room/story.js',
+    'room/judged.js',
     'room/sound.js',
     'room/fx.js',
     'room/peek.js',

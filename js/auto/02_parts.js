@@ -357,6 +357,19 @@
     '자원',
   ];
 
+  /* 「기록 판단」의 확인: 「<갈림>#<값>+<갈림>#<값>」 → [{ what, want }], 「<답>=…|<답>=…」 → [{ answer, checks }]. 답 없이 갈림 하나면 예 · 아니요. */
+  function judgeChecks(text) {
+    return text.split('+').map((one) => ({ what: one.split('#')[0], want: one.split('#')[1] }));
+  }
+
+  function judgeRows(text) {
+    const rows = text.includes('=') ? text.split('|') : ['예', '아니요'].map((answer) => answer + '=' + text + '#' + answer);
+    return rows.map((row) => {
+      const at = row.lastIndexOf('=');
+      return { answer: row.slice(0, at), checks: judgeChecks(row.slice(at + 1)) };
+    });
+  }
+
   function elderCountOf(found) {
     const body = found[1];
     const name = ELDER_COUNT_NAMES.find((word) => body === word || body.startsWith(word + ' '));

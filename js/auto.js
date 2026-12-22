@@ -4817,6 +4817,19 @@ MKH.auto = (function () {
     '자원',
   ];
 
+  /* 「기록 판단」의 확인: 「<갈림>#<값>+<갈림>#<값>」 → [{ what, want }], 「<답>=…|<답>=…」 → [{ answer, checks }]. 답 없이 갈림 하나면 예 · 아니요. */
+  function judgeChecks(text) {
+    return text.split('+').map((one) => ({ what: one.split('#')[0], want: one.split('#')[1] }));
+  }
+
+  function judgeRows(text) {
+    const rows = text.includes('=') ? text.split('|') : ['예', '아니요'].map((answer) => answer + '=' + text + '#' + answer);
+    return rows.map((row) => {
+      const at = row.lastIndexOf('=');
+      return { answer: row.slice(0, at), checks: judgeChecks(row.slice(at + 1)) };
+    });
+  }
+
   function elderCountOf(found) {
     const body = found[1];
     const name = ELDER_COUNT_NAMES.find((word) => body === word || body.startsWith(word + ' '));
@@ -6616,6 +6629,14 @@ MKH.auto = (function () {
       'recordMark',
       (found) => ({ key: found[1], mark: found[2], answers: found[3].split('|') }),
       ['진행이 세는 안쪽 수(헴록 베일의 날짜 …)의 차례에 맞는 답을 먼저 골라 둠', '기록 표시 시점: hidden/day = 1일 낮|1일 밤|2일 낮'],
+    ],
+    /* 12-23 05:10 기록에 따라 갈리는 준비: 캠페인 안내의 갈림(차례 id)이나 「칸/이름」을 진행에서 물어본 값으로 답을 고른다(room/judged.js).
+       「기록 판단 준비1: check_x」 = 예 · 아니요 그대로, 「… <답>=<갈림>#<값>+<갈림>#<값>|<답>=…」 = 모두 맞는 첫 답(값: 예 · 아니요 · 2 · 0~5 · 그밖). 「조사자#2」 = 앉힐 조사자 수. */
+    [
+      /^기록 판단 (\S+?): (.+)$/,
+      'recordJudge',
+      (found) => ({ key: found[1], rows: judgeRows(found[2]) }),
+      ['캠페인 안내의 갈림을 진행 기록으로 따져 맞는 답을 먼저 골라 둠', '기록 판단 준비1: check_sebastien_moreau'],
     ],
     [
       /^서막: (이어 주기|이어받기)(?: (\S+?)=(.+))?$/,

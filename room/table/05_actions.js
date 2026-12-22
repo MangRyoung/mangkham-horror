@@ -20,7 +20,11 @@
     },
     setupOpen: () => openSetup(),
     setupRef: (data) => {
-      Object.assign(dialogs().setupPick, { ref: data.id, answers: {}, run: '', how: '' });
+      Object.assign(dialogs().setupPick, { ref: data.id, answers: {}, run: '', how: '', query: '', browse: false });
+      openDialog('setup');
+    },
+    setupBrowse: () => {
+      dialogs().setupPick.browse = true;
       openDialog('setup');
     },
     setupAnswer: (data) => {

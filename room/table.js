@@ -4765,7 +4765,11 @@ MKH.table = (function () {
     },
     setupOpen: () => openSetup(),
     setupRef: (data) => {
-      Object.assign(dialogs().setupPick, { ref: data.id, answers: {}, run: '', how: '' });
+      Object.assign(dialogs().setupPick, { ref: data.id, answers: {}, run: '', how: '', query: '', browse: false });
+      openDialog('setup');
+    },
+    setupBrowse: () => {
+      dialogs().setupPick.browse = true;
       openDialog('setup');
     },
     setupAnswer: (data) => {
@@ -6196,7 +6200,7 @@ MKH.table = (function () {
   }
 
   /* 탁자가 없을 때도 되는 동작(펴기 창). */
-  const SETUP_ACTIONS = ['setupOpen', 'setupRef', 'setupAnswer', 'setupSheet', 'setupGo', 'dialogClose'];
+  const SETUP_ACTIONS = ['setupOpen', 'setupRef', 'setupBrowse', 'setupAnswer', 'setupSheet', 'setupGo', 'dialogClose'];
 
   /* 12-09 10:06 망령 「창 굳이 닫기 아니더라도 그냥 다른 빈 곳 클릭하면 닫히게」: 창 바깥(어두운 곳)을 누르면 닫는다.
      창 안에서 누른 채 바깥으로 끌고 나와 뗀 것(글 고르기)은 닫지 않게, 누르기 시작한 곳도 바깥이었는지 본다. */

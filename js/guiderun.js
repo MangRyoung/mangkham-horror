@@ -531,5 +531,33 @@ MKH.guiderun = (function () {
     return { nodes: walk.nodes, lines: walk.lines, open: walk.open, stopped: walk.stopped, marks: walk.state.over, stuck: walk.left <= 0 };
   }
 
-  return { play, PRELUDE, PREP, inputs: Object.keys(INPUTS) };
+  /* 갈림 하나만 물어본다(펴기 전 물음 — room/judged.js): 차례 id 의 조건, 「칸/이름」이면 거기 적혀 있나.
+     맞는 갈래의 값(예 · 아니요 · 수 · 글, 나머지 갈래면 「그밖」)을 돌려준다. 모르는 안쪽 표시(전에 끝낸 진행)면 ''. */
+  const YES = '예';
+  const NO = '아니요';
+  const OTHER = '그밖';
+
+  function hiddenUnknown(walk, cond) {
+    const inner = list(cond.conditions).concat(cond.opA || [], cond.opB || []);
+    return inner.some((one) => hiddenUnknown(walk, one)) || Boolean(cond.section && walk.state.unknown(cond.section, cond.id));
+  }
+
+  function valueOf(cond, option) {
+    if (option && option !== cond.default_option) {
+      const { boolCondition, numCondition, condition } = option;
+      return boolCondition === undefined ? (numCondition === undefined ? condition : numCondition) : boolCondition ? YES : NO;
+    }
+    return !option && list(cond.options).some((one) => one.boolCondition) ? NO : OTHER;
+  }
+
+  function probe(data, scene, what, ctx) {
+    const walk = begin(data, scene, ctx, {});
+    if (what.includes('/')) {
+      return walk.state.flag(...what.split('/')) ? YES : NO;
+    }
+    const cond = (walk.step(what) || {}).condition;
+    return !cond || hiddenUnknown(walk, cond) ? '' : valueOf(cond, (judge(walk, cond)[0] || {}).option);
+  }
+
+  return { play, probe, PRELUDE, PREP, inputs: Object.keys(INPUTS) };
 })();

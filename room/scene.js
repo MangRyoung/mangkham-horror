@@ -219,6 +219,12 @@ MKH.roomscene = (function () {
     return MKH.auto.questions(referenceCode).concat(extra);
   }
 
+  /* 물음의 답을 진행에서 읽는 줄(기록 판단 …) — 「돌아온」 판이면 그 판의 것까지. */
+  function records(referenceCode, edition, kind) {
+    const extra = edition === 'return' && hasReturn(referenceCode) ? MKH.auto.records(RETURN_KEY + referenceCode, kind) : [];
+    return MKH.auto.records(referenceCode, kind).concat(extra);
+  }
+
   /* 12-22 10:50 망령 「차례대로 전부」(시간을 넘나드는 계략 — 계략 · 모의 카드 셋 가운데 무작위 하나): 답이 「무작위」면 펴는 순간 나머지 답에서 하나를 뽑는다. */
   const RANDOM_ANSWER = '무작위';
 
@@ -297,5 +303,5 @@ MKH.roomscene = (function () {
     return edition === 'return' && hasReturn(id) ? returnPick(MKH.data.card(id), answers) : officialPick(MKH.data.card(id), answers);
   }
 
-  return { choices, pick, hasReturn, questions, rolled, nextOf, customGuide, customResolutions };
+  return { choices, pick, hasReturn, questions, records, rolled, nextOf, customGuide, customResolutions };
 })();
