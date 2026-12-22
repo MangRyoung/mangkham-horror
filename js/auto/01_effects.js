@@ -373,9 +373,13 @@ MKH.auto = (function () {
     /* 12-19 망령 「남은 추가 작업 계속 진행」: 「If …, A. Otherwise, B.」 폭로 — 조건이 맞으면 앞 일들, 아니면 「 / 아니면: 」 뒤의 일들(일은 「 그리고 」로 잇는다).
        조건은 표 IF_CONDS, 판단은 room/state 0797_reveal_if.js IF_CHECKS. */
     [
-      /^만약 (.+?): (.+?)(?: \/ 아니면: (.+))?$/,
+      /^만약 (.+?): (.+)$/,
       'ifThen',
-      (found) => ({ cond: readTable(IF_CONDS, found[1]), then: parseLinked(found[2]), otherwise: found[3] ? parseLinked(found[3]) : [] }),
+      (found) => {
+        /* 12-22: 갈래 안에 또 「{ 만약 … / 아니면: … }」이 있어도 바깥의 「아니면」만 가른다. */
+        const [then, otherwise] = splitOut(found[2], ' / 아니면: ');
+        return { cond: readTable(IF_CONDS, found[1]), then: parseLinked(then), otherwise: otherwise ? parseLinked(otherwise) : [] };
+      },
       ['조건이 맞으면 앞 일들, 아니면 뒤 일들', '만약 특성 적 없음 Cultist: 급증 / 아니면: 판정 의지 3 그리고 실패하면 공포 +2'],
     ],
     [/^급증$/, 'surgeNow', () => ({}), ['급증(한 장 더 뽑기)', '급증']],
@@ -567,14 +571,15 @@ MKH.auto = (function () {
       ['같은 장소 다른 조사자의 자원을 모두 가져오기(라운드 끝에 내 자원을 모두 돌려줌)', '자원 빌리기'],
     ],
     [
-      /^다음 카드 비용 -(\d+) (자산|사건|카드)(?: ([A-Za-z|]+))?( 행동 없이)?(?: (\d+)장)?$/,
+      /^다음 카드 비용 -(\d+) (자산|사건|카드)(?: ([A-Za-z|]+))?(?: 직업 ([a-z]+))?( 행동 없이)?(?: (\d+)장)?$/,
       'nextCut',
       (found) => ({
         by: Number(found[1]),
         type: ATTACH_TYPES[found[2]],
         traits: found[3] ? found[3].split('|') : [],
-        free: Boolean(found[4]),
-        count: Number(found[5] || 1),
+        faction: found[4] || '',
+        free: Boolean(found[5]),
+        count: Number(found[6] || 1),
       }),
       /* 12-19 19:26 망령 「만사에 대비하라 … 플레이 할 때마다 1자원 추가 + 행동 한 번씩 보충」: 「행동 없이 n장」 = n장까지 행동을 쓰지 않고 내기(단계가 바뀌면 남은 몫은 사라진다). */
       ['다음에 내는 그 카드(종류 · 영어 특성)의 비용 깎기(「행동 없이 n장」 = n장까지 행동 없이)', '다음 카드 비용 -1 자산 행동 없이 3장'],
@@ -646,7 +651,7 @@ MKH.auto = (function () {
     [
       /^결정(?: (같은 장소 조사자마다|같은 장소 한 사람|조사자마다))?: (.+)$/,
       'decide',
-      (found) => ({ scope: found[1] || '', options: found[2].split(' | ').map((text) => failOption(text)) }),
+      (found) => ({ scope: found[1] || '', options: splitOut(found[2], ' | ').map((text) => failOption(text)) }),
       ['하나 고르기(판 위 띠 「결정」)', '결정: 세력 파멸 +1 | 단서 놓기 1 | 공포 +2'],
     ],
     [
@@ -1010,7 +1015,7 @@ MKH.auto = (function () {
       ['고른 적 쓰러뜨리기(적 골라 판정 뒤)', '고른 적 쓰러뜨리기'],
     ],
     [
-      /^적 골라 판정 (의지|지식|힘|민첩) ((?:전투값|회피값|공포값|피해값|남은 체력|\d+)(?: \+ (?:전투값|회피값|공포값|피해값|남은 체력|\d+))*)( 정예 빼고)?( 소진된)?(?: 특성 (\S+))?$/,
+      /^적 골라 판정 (의지|지식|힘|민첩) ((?:전투값|회피값|공포값|피해값|남은 체력|체력|낮은 값|\d+)(?: \+ (?:전투값|회피값|공포값|피해값|남은 체력|체력|낮은 값|\d+))*)( 정예 빼고)?( 소진된)?(?: 특성 (\S+))?$/,
       'enemyTest',
       (found) => ({
         target: 'enemy',

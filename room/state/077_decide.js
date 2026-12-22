@@ -30,7 +30,16 @@
     table.decideN = (table.decideN || 0) + 1;
     /* 12-20 요스의 하강로 「각자 이 장소에 파멸 또는 조우 카드 2장」: 장소 카드의 결정은 그 장소(item.place)도 적어 「이 카드」가 장소를 찾게. */
     const made = Object.assign(
-      { id: 'd' + table.decideN, seat: seat.id, code: item.code, uid: item.uid || '', place: item.place || '', chosen: [] },
+      {
+        id: 'd' + table.decideN,
+        seat: seat.id,
+        code: item.code,
+        uid: item.uid || '',
+        place: item.place || '',
+        target: table.target || '',
+        chosen: [],
+      },
+      item.margin === undefined ? {} : { margin: item.margin },
       entry,
     );
     table.decides = (table.decides || []).concat(made);
@@ -76,16 +85,17 @@
   /* 띠 · 창에 보일 선택지: [{ text, ref, ok }]. 손에서 고르는 것은 카드 번호(ref), 자산은 uid. */
   function decideChoices(table, entry) {
     const seat = table.seats[entry.seat];
-    const item = { code: entry.code, uid: entry.uid, place: entry.place || '' };
     if (entry.pick) {
       return pickChoices(table, seat, entry.pick).map((choice) => Object.assign({ ok: true }, choice));
     }
-    return entry.options.map((option, at) => ({
-      text: option.manual ? '다른 선택지 — 손으로' : option.text,
-      ref: String(at),
-      tile: option.tile,
-      ok: !entry.chosen.includes(at) && canDecide(table, seat, item, option),
-    }));
+    return withLiveItem(table, entry, entry.margin, (item) =>
+      entry.options.map((option, at) => ({
+        text: option.manual ? '다른 선택지 — 손으로' : option.text,
+        ref: String(at),
+        tile: option.tile,
+        ok: !entry.chosen.includes(at) && canDecide(table, seat, item, option),
+      })),
+    );
   }
 
   function chooseDecide(table, id, ref) {
@@ -94,8 +104,11 @@
     if (!seat) {
       return false;
     }
-    const item = { code: entry.code, uid: entry.uid, place: entry.place || '' };
-    const done = entry.pick ? choosePick(table, entry, seat, ref) : chooseOption(table, entry, seat, item, Number(ref));
+    /* 12-22: 고른 적 · 자산(table.target)도 이어서 — 「적 고르기 …: 결정: …」. */
+    table.target = entry.target || '';
+    const choose = (item) => (entry.pick ? choosePick(table, entry, seat, ref) : chooseOption(table, entry, seat, item, Number(ref)));
+    const done = withLiveItem(table, entry, entry.margin, choose);
+    delete table.target;
     if (done) {
       entry.left -= 1;
       const more = entry.left > 0 && decideChoices(table, entry).some((choice) => choice.ok);
@@ -255,7 +268,7 @@
       return seat.discard.splice(seat.discard.lastIndexOf(ref), 1)[0];
     }
     if (pick.from === 'hand' || (pick.from === 'handAsset' && !seat.play.some((one) => one.uid === ref))) {
-      return takeFromHand(table, seat, ref);
+      return pickFromHand(table, seat, ref);
     }
     const [item] = seat.play.splice(
       seat.play.findIndex((one) => one.uid === ref),
@@ -266,7 +279,7 @@
   }
 
   /* 손에서 그 카드 한 장(판정에 올린 사본은 건드리지 않고) — 뒤의 올린 카드 자리는 한 칸씩 당긴다. */
-  function takeFromHand(table, seat, code) {
+  function pickFromHand(table, seat, code) {
     const at = seat.hand.findIndex((one, index) => one === code && !committedAt(table, seat, index));
     if (at < 0) {
       return seat.hand.splice(seat.hand.indexOf(code), 1)[0];

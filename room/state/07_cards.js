@@ -766,7 +766,13 @@
     if (!table.bag.length) {
       return '';
     }
-    const [token] = table.bag.splice(Math.floor(Math.random() * table.bag.length), 1);
+    const token = sealedToken(table) || grabToken(table);
+    resolveToken(table, token);
+    return token;
+  }
+
+  /* 12-22: 나온 토큰 하나를 판정에 적용한다(뽑은 것 · 여럿 가운데 고른 것 · 카드가 그 토큰으로 친 것 모두). */
+  function resolveToken(table, token) {
     table.drawn.push(token);
     log(table, '혼돈 토큰: ' + (MKH.text.ICONS[token] || token));
     symbolHit(table, token);
@@ -776,7 +782,6 @@
       runElder(table, '공개');
     }
     revealAnother(table, token);
-    return token;
   }
 
   /* 12-15 망령 「'다른 토큰을 공개합니다' 기능이 제대로 자동화가 안 돼서 회합 어려움에서 추종자 뽑자마자 바로 성공 떠버리고」:
@@ -810,13 +815,17 @@
   }
 
   function returnTokens(table) {
+    clearSideTokens(table);
     table.bag.push(...table.drawn.filter((token) => !SINGLE_USE_TOKENS.includes(token)));
     table.drawn = [];
   }
 
   /* 12-09 09:20 망령 「여기서 토큰을 골라 취소하거나 그것만 선택할 수 있는 기능도」: 뽑은 토큰 하나를 무르거나(주머니로), 그것만 남기고 나머지를 무른다. */
   function dropDrawn(table, index, keepOnly) {
-    const back = table.drawn.filter((token, at) => (keepOnly ? at !== index : at === index));
+    const back = realTokens(
+      table,
+      table.drawn.filter((token, at) => (keepOnly ? at !== index : at === index)),
+    );
     table.drawn = table.drawn.filter((token, at) => (keepOnly ? at === index : at !== index));
     table.bag.push(...back.filter((token) => !SINGLE_USE_TOKENS.includes(token)));
   }

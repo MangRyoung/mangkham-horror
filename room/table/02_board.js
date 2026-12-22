@@ -603,11 +603,13 @@
 
   function runHandAct(pay, targetUid) {
     const code = shownSeat(table()).hand[ui.focus.index];
-    changeSeat((seat, next) => {
-      rules().playAct(next, seat, ui.focus.index, pay, targetUid, ui.focus.act || 0);
-      return says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
+    thenDecide(() => {
+      changeSeat((seat, next) => {
+        rules().playAct(next, seat, ui.focus.index, pay, targetUid, ui.focus.act || 0);
+        return says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
+      });
+      dialogs().close();
     });
-    dialogs().close();
   }
 
   function openHandCard(index, commitToo = false) {
@@ -639,7 +641,9 @@
       code: seat.hand[index],
       stats: card.cost == null ? [] : [['비용', cost]],
       body: view().upgradesHtml(seat, card.code) + view().tabooNote(card.code),
-      note: cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : '',
+      note:
+        (MKH.auto.discardPlayOnly(card.code) ? '손에서는 못 내는 카드예요(버린 더미 창의 「여기서 내기」로). ' : '') +
+        (cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : ''),
       primary: handActButtons(card, cost).concat(
         [
           [

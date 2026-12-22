@@ -966,7 +966,7 @@
     }
     let code = '';
     if (where === 'hand') {
-      code = seat.hand.includes(ref) ? takeFromHand(table, seat, ref) : '';
+      code = seat.hand.includes(ref) ? pickFromHand(table, seat, ref) : '';
     } else {
       const item = seat.play.find((one) => one.uid === ref);
       if (item) {

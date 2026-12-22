@@ -926,7 +926,7 @@
     enemySwarmAdd: () => change((next) => rules().addSwarmCards(next, focusEnemy(next), 1)),
     enemySwarmDrop: () => change((next) => rules().dropSwarmCard(next, focusEnemy(next))),
     placeButton: (data) => pressPlaceButton(Number(data.id)),
-    enemyButton: (data) => changeActor((seat, next) => rules().pressButton(next, seat, focusEnemy(next), Number(data.id))),
+    enemyButton: (data) => thenDecide(() => changeActor((seat, next) => rules().pressButton(next, seat, focusEnemy(next), Number(data.id)))),
     enemyRes: (data) => change((next) => (focusEnemy(next).res = step(focusEnemy(next).res || 0, data.by))),
     attachedButton: (data) => {
       const place = rules().placeOf(table(), ui.focus.uid);
@@ -937,7 +937,8 @@
     },
     attachedClue: (data) => change((next) => attachedCount(next, 'clues', data.by)),
     attachedRes: (data) => change((next) => attachedCount(next, 'res', data.by)),
-    placeButtonTarget: (data) => changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), ui.pendingButton, data.id)),
+    placeButtonTarget: (data) =>
+      thenDecide(() => changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), ui.pendingButton, data.id))),
     placeAround: (data) => change((next) => (focusPlace(next).around = step(focusPlace(next).around || 0, data.by))),
     threadButton: (data) => {
       const [deckName, index] = data.id.split('|');
@@ -1077,10 +1078,12 @@
     cardAct: (data) => pressAct(Number(data.id)),
     /* 판정 띠의 카드 단추: 같은 장소의 다른 조사자 카드(구문 「같은 장소 누구나」 — 은코시 마바티)면 data.seat 가 그 주인. */
     bandButton: (data) =>
-      change((next) => {
-        const owner = next.seats[data.seat || next.test.seat];
-        return rules().pressButton(next, owner, itemOfSeat(owner, data.id), Number(data.by));
-      }),
+      thenDecide(() =>
+        change((next) => {
+          const owner = next.seats[data.seat || next.test.seat];
+          return rules().pressButton(next, owner, itemOfSeat(owner, data.id), Number(data.by));
+        }),
+      ),
     undoAuto: () => change((next) => says().line('되돌림', '자동 처리 — ' + rules().undoAuto(next).join(' / '))),
     undoDismiss: () => change((next) => rules().dismissUndo(next)),
     autoToggle: () => {
@@ -1206,9 +1209,23 @@
           ['discardToDeck', '덱 위로'],
           ['discardToBottom', '덱 밑으로'],
           ['discardMove', '옮기기…'],
-        ],
+        ].concat(seat.discard.some((code) => MKH.auto.discardPlay(code)) ? [['discardPlayHere', '여기서 내기 (버린 더미에서 내는 카드)']] : []),
         foot: seat.discard.length ? '<button data-do="discardShuffleIn">모두 덱에 넣고 섞기</button>' : '',
       });
+    },
+    /* 12-22 불경한 우상 · 급조 방패 · 한 줄기 희망: 버린 더미에서만 내는 카드 — 손에 들고 바로 내기 창을 연다. */
+    discardPlayHere: (data) => {
+      const code = shownSeat(table()).discard[Number(data.id)];
+      if (!MKH.auto.discardPlay(code)) {
+        MKH.app.status('버린 더미에서 낼 수 있는 카드가 아니에요.');
+        return;
+      }
+      dialogs().close();
+      changeSeat((seat, next) => {
+        seat.replayed = code;
+        return rules().takeFromPile(next, seat, 'discard', Number(data.id));
+      });
+      openHandCard(shownSeat(table()).hand.lastIndexOf(code));
     },
     discardShuffleIn: () => changeSeat((seat, next) => rules().shuffleDeck(next, seat, true)),
     discardToDeck: (data) => changeSeat((seat, next) => rules().toDeck(next, seat, 'discard', Number(data.id), false)),

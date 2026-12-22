@@ -580,12 +580,12 @@
     laterEffects(table, table.test.successDo);
   }
   function laterEffects(table, entries) {
-    const margin = testMargin(table, testResult(table));
+    const margin = table.test ? testMargin(table, testResult(table)) : undefined;
     (entries || []).forEach((entry) => {
       const seat = table.seats[entry.seat];
       if (seat) {
         table.target = entry.target;
-        runEffects(table, seat, { code: entry.code, uid: entry.uid, place: entry.place, margin }, entry.effects);
+        withLiveItem(table, entry, margin, (item) => runEffects(table, seat, item, entry.effects));
         delete table.target;
       }
     });
@@ -678,7 +678,7 @@
      적은 uid, 치유는 「자리:damage」 · 「자리:horror」. */
   /* 12-17 09:34 피해를 받지 않는 적: 그 적의 「피해 안 받음」, 또는 지금 주요사건 · 목적의 「적 피해 막기: <특성|카드>」. */
   function enemyImmune(table, enemy) {
-    if (MKH.auto.noDamage(enemy.code)) {
+    if (MKH.auto.noDamage(enemy.code) || marksOf(enemy, '피해 안 받음')) {
       return true;
     }
     return currentThreadCodes(table).some((code) =>
@@ -1352,7 +1352,7 @@
 
   /* 고무적인 연설 · 찰스 로스 · 척 퍼거스: 다음에 내는 그 카드(종류 · 영어 특성)의 비용을 깎는다(seat.nextCuts — 손 카드 창이 깎은 값을 보여 주고, 내면 하나를 쓴다). */
   function effectNextCut(table, seat, item, effect) {
-    const cut = { by: effect.by, type: effect.type, traits: effect.traits, from: item.code, free: effect.free };
+    const cut = { by: effect.by, type: effect.type, traits: effect.traits, faction: effect.faction || '', from: item.code, free: effect.free };
     seat.nextCuts = (seat.nextCuts || []).concat(Array.from({ length: effect.count || 1 }, () => Object.assign({}, cut)));
     log(
       table,
@@ -1370,6 +1370,9 @@
 
   function cutFits(cut, code) {
     const card = MKH.data.card(code) || {};
+    if ((cut.code && cut.code !== code) || (cut.faction && ![card.faction_code, card.faction2_code, card.faction3_code].includes(cut.faction))) {
+      return false;
+    }
     return (!cut.type || card.type_code === cut.type) && (!cut.traits.length || cut.traits.some((trait) => hasTraitCode(code, trait)));
   }
 

@@ -358,6 +358,14 @@
     return pick.hollow ? '공허로 따로 둘 카드' : pick.discard ? '버릴 카드' : '게임에서 뺄 카드';
   }
 
+  /* 카드 타일 밑의 작은 글: 「단도」 (손 · 비용 1) → 손 · 비용 1. */
+  function tileNote(text) {
+    return text
+      .replace(/^「[^」]*」\s*/, '')
+      .replace(/^\((.*)\)$/, '$1')
+      .trim();
+  }
+
   /* 12-19 결정 창: 선택지마다 단추 — 할 수 없는 것은 흐리게(누르면 탁자가 까닭을 기록에). 고르는 것은 그 조사자다. */
   function openDecide(id) {
     const entry = (table().decides || []).find((one) => one.id === id);
@@ -373,7 +381,9 @@
       openTargets(
         'decidePick',
         entry.code,
-        choices.filter((choice) => choice.ok).map((choice) => Object.assign({ id: id + '|' + choice.ref }, choice.tile || { plain: choice.text })),
+        choices
+          .filter((choice) => choice.ok)
+          .map((choice) => Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice.text) }, choice.tile || { plain: choice.text })),
         { title: '고르기', hint: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.') },
       );
       return;
@@ -1019,7 +1029,7 @@
       return null;
     }
     const [zone, uid] = id.split(':');
-    return rules().zoneItem(seat, zone, uid);
+    return zone === 'commit' ? { code: uid } : rules().zoneItem(seat, zone, uid);
   }
 
   /* 플레이 · 위협 영역의 카드 하나. id = '영역:uid' (카드 위 단추와 동작 창이 같은 꼴로 알린다). */

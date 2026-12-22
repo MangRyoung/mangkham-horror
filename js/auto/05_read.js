@@ -101,6 +101,34 @@
     return effects('cards', code, 'assistIcons').flatMap((line) => line.icons);
   }
 
+  function hostRules(code) {
+    return effects('cards', code, 'hostRule').flatMap((line) => line.rules);
+  }
+
+  function whileCommitted(code) {
+    return effects('cards', code, 'whileCommitted');
+  }
+
+  function sealedFirst(code) {
+    return effects('cards', code, 'sealedFirst').length > 0;
+  }
+
+  function discardPlay(code) {
+    return effects('cards', code, 'discardPlay').length > 0;
+  }
+
+  function discardPlayOnly(code) {
+    return effects('cards', code, 'discardPlay').some((effect) => effect.only);
+  }
+
+  function defeatShuffle(code) {
+    return effects('cards', code, 'defeatShuffle').length > 0;
+  }
+
+  function eventsToBottom(code) {
+    return effects('cards', code, 'eventsToBottom').length > 0;
+  }
+
   function noDamage(code) {
     return effects('cards', code, 'noDamage').length > 0;
   }
@@ -328,6 +356,12 @@
 
   function enemyMods(code) {
     return effects('cards', code, 'enemyMod').filter((line) => !line.bad);
+  }
+
+  /* 해골 만능 열쇠: 부착된 장소의 장막값을 그 수로(없으면 null). */
+  function attachShroudSet(code) {
+    const line = effects('cards', code, 'attachShroud').find((one) => one.set !== undefined);
+    return line ? line.set : null;
   }
 
   function attachShroud(code) {
@@ -740,6 +774,13 @@
     vehicleToll,
     flipOnDefeat,
     noDamage,
+    hostRules,
+    eventsToBottom,
+    discardPlay,
+    discardPlayOnly,
+    defeatShuffle,
+    whileCommitted,
+    sealedFirst,
     damageCap,
     assistIcons,
     enemyFlipLines,
@@ -782,6 +823,7 @@
     sideDecks,
     extraActions,
     attachShroud,
+    attachShroudSet,
     handSize,
     forced,
     acts,
@@ -824,6 +866,7 @@
     tokenEach,
     questions,
     records,
+    parseSteps: parseLinked,
     setupSteps,
     sceneSteps,
     sceneButtons,

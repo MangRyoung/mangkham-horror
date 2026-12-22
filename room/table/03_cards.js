@@ -474,8 +474,10 @@
   }
 
   function runAct(index, targetUid) {
-    changeSeat((seat, next) => rules().pressAct(next, seat, focusItem(next), index, targetUid));
-    dialogs().close();
+    thenDecide(() => {
+      changeSeat((seat, next) => rules().pressAct(next, seat, focusItem(next), index, targetUid));
+      dialogs().close();
+    });
   }
 
   /* ── 카드 옮기기(12-17 06:57 망령 「조작 자유도도 대폭 개선하고. 수동처리 하려면 이거저거 할 수 있어야지」) ──

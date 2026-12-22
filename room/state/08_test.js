@@ -19,7 +19,10 @@
       const place = placeOf(table, targetUid);
       const attached = place ? (place.attach || []).reduce((sum, code) => sum + MKH.auto.attachShroud(code), 0) : 0;
       /* 12-21 손 보정(장소 창 「장막값 보정」 — 손전등 · 「이 장소의 장막값 -n」 효과를 손으로): 0 밑으로는 안 내려간다. */
-      return place ? Math.max(0, ((MKH.data.card(place.code) || {}).shroud || 0) + attached + (place.shroudBy || 0)) : 0;
+      /* 해골 만능 열쇠: 「장막값: =1」이 붙어 있으면 인쇄된 값 대신. */
+      const set = place ? (place.attach || []).map((code) => MKH.auto.attachShroudSet(code.code || code)).find((value) => value !== null) : undefined;
+      const printed = set !== undefined ? set : (MKH.data.card((place || {}).code) || {}).shroud || 0;
+      return place ? Math.max(0, printed + attached + (place.shroudBy || 0)) : 0;
     }
     const enemy = table.enemies.find((item) => item.uid === targetUid);
     if (!enemy) {
@@ -47,6 +50,7 @@
     }
     log(table, seat.name + ': ' + label + '을(를) 시작했어요' + (usesAction ? '(행동 1)' : '') + '.');
     takeNextTest(table, seat);
+    takeTokenRules(table, seat);
     forcedCommits(table, seat);
   }
 
@@ -192,8 +196,13 @@
       .reduce((sum, part) => sum + (part.extra[kind] || 0), 0);
   }
 
+  /* 성공한 차이(카드가 바꾼 만큼 더하고 0 밑으로는 안 간다 — 「차이 0 으로 성공」은 0). */
+  function passedBy(table, result) {
+    return table.test.zeroMargin ? 0 : Math.max(0, result.total - table.test.difficulty + (table.test.marginBy || 0));
+  }
+
   function testMargin(table, result) {
-    return result.drawn && result.success && !table.test.autoSuccess ? result.total - table.test.difficulty : -1;
+    return result.drawn && result.success && !table.test.autoSuccess ? passedBy(table, result) : -1;
   }
 
   /* 성공했을 때 넣을 양(피해 · 단서): 손으로 정한 양(test.amount — 기본 1) + 지금 올려 둔 카드의 추가분(그 판정 종류에 맞는 것만). */
@@ -380,6 +389,9 @@
   /* 토큰 하나의 보정값. { value, fail(자동 실패), unknown(숫자를 모름 — 손으로 보정) }
      숫자는 구문 DB 에서 먼저 찾고, 없으면(커스텀 조사자 · 오리지널 시나리오) 카드 글에서 읽는다. */
   function tokenValue(table, token) {
+    if (tokenMuted(table, token)) {
+      return { value: mutedWorth(table, token) };
+    }
     if (token === 'auto_fail') {
       return { value: 0, fail: true };
     }
@@ -435,7 +447,7 @@
 
   /* 보정 · 카드를 더한 지금 수치(0 아래로는 안 내려간다). */
   function seatStat(seat, key, testKind = '', handOut = 0) {
-    const printed = (MKH.data.card(seat.code) || {})[SEAT_STATS[key]] || 0;
+    const printed = setBase(seat, key, (MKH.data.card(seat.code) || {})[SEAT_STATS[key]] || 0);
     const base = Math.max(printed, chosenBase(seat, key));
     return Math.max(
       0,
@@ -600,15 +612,31 @@
     '난이도 차이': (table, seat, test) => Math.max(0, test.difficulty - ((MKH.data.card(seat.code) || {})[SEAT_STATS[test.skill]] || 0)),
   };
 
+  /* 12-22 망령 「남긴것 자동화 해」(빈틈없는 무장 · 백발백중 · 기민한 사고 · 수적 우위 · 확신): 카드에 따라 갈리는 셈 — 「판정한 카드 <영어 특성|…>」은 지금 판정을 연 카드. */
+  Object.assign(ICON_COUNTS, {
+    '내 카드 직업': (table, seat) => myClasses(seat).size,
+    '조우 카드 판정': (table, seat, test) => ((MKH.data.card(test.source) || {}).faction_code === 'mythos' ? 1 : 0),
+    '더 나온 토큰': (table) => Math.max(0, table.drawn.length - 1),
+    '버린 더미 같은 카드': (table, seat, test, code) => seat.discard.filter((one) => nameOf(one) === nameOf(code)).length,
+  });
+  const SOURCE_COUNT = '판정한 카드 ';
+
+  function iconCount(table, seat, test, count, code) {
+    if (count.startsWith(SOURCE_COUNT)) {
+      return test.source && traitsFit(test.source, count.slice(SOURCE_COUNT.length).split('|')) ? 1 : 0;
+    }
+    return ICON_COUNTS[count] ? ICON_COUNTS[count](table, seat, test, code) : NaN;
+  }
+
   /* 조건 하나가 몇 번 맞나(0 이면 안 붙음). */
   const ICON_TIMES = {
     test: (table, seat, test, cond) => (cond.tests.includes(test.kind) && (!cond.basic || !test.source) ? 1 : 0),
-    at: (table, seat, test, cond) => {
-      const value = ICON_COUNTS[cond.count] ? ICON_COUNTS[cond.count](table, seat, test) : NaN;
+    at: (table, seat, test, cond, code) => {
+      const value = iconCount(table, seat, test, cond.count, code);
       return (cond.more ? value >= cond.value : value <= cond.value) ? 1 : 0;
     },
-    per: (table, seat, test, cond) => {
-      const value = ICON_COUNTS[cond.count] ? ICON_COUNTS[cond.count](table, seat, test) : 0;
+    per: (table, seat, test, cond, code) => {
+      const value = iconCount(table, seat, test, cond.count, code) || 0;
       const times = cond.up ? Math.ceil(value / cond.unit) : Math.floor(value / cond.unit);
       return cond.max ? Math.min(cond.max, times) : times;
     },
@@ -618,7 +646,7 @@
     const seat = owner || table.seats[test.seat];
     const counts = MKH.auto.iconRules(code).map((rule) => {
       const fits = rule.icons.filter((icon) => icon === 'wild' || icon === test.skill).length;
-      const times = ICON_TIMES[rule.cond.kind](table, seat, test, rule.cond);
+      const times = ICON_TIMES[rule.cond.kind](table, seat, test, rule.cond, code);
       return { at: rule.cond.kind === 'at', value: (rule.minus ? -1 : 1) * fits * times };
     });
     const best = counts.filter((count) => count.at).reduce((most, count) => Math.max(most, count.value), 0);
@@ -639,16 +667,19 @@
     }
     const seat = table.seats[test.seat];
     const handOut = test.committed.length;
-    const base = seatStat(seat, test.skill, test.kind, handOut) + auraBonus(table, seat, test.skill);
+    const base = testBase(table, seat, test, handOut);
+    /* 자원으로 하는 판정(재력 과시)은 능력 판정이 아니라 만능 아이콘만 센다. */
+    const iconSkill = test.baseSet && test.baseSet.pure ? '' : test.skill;
     const icons = committedCards(table).reduce(
       (sum, [owner, code]) =>
-        sum + iconsOf(code, test.skill) + assistBonus(owner, code, test) + ruleIcons(table, owner, code, test) + spentIconsOf(test, code),
+        sum + iconsOf(code, iconSkill) + assistBonus(owner, code, test) + ruleIcons(table, owner, code, test) + spentIconsOf(test, code),
       0,
     );
     const tokens = table.drawn.map((token) => tokenValue(table, token));
     const tokenSum = tokens.reduce((sum, item) => sum + item.value, 0);
     const total = Math.max(0, base + icons + test.mod + tokenSum);
-    const fail = tokens.some((item) => item.fail);
+    const wins = Boolean(test.autoSuccess) || commitRulesNow(table).some((rule) => rule.wins);
+    const fail = Boolean(test.autoFail) || tokens.some((item) => item.fail);
     return {
       base,
       fromCards: cardStatBonus(seat, test.skill, test.kind) + condStatBonus(seat, test.skill, test.kind, handOut),
@@ -657,8 +688,8 @@
       total,
       fail,
       unknown: tokens.some((item) => item.unknown),
-      drawn: tokens.length > 0 || Boolean(test.autoSuccess),
-      success: Boolean(test.autoSuccess) || elderWins(table) || (!fail && total >= test.difficulty),
+      drawn: tokens.length > 0 || wins || Boolean(test.noToken),
+      success: wins || elderWins(table) || (!fail && total >= test.difficulty),
     };
   }
 
@@ -677,6 +708,7 @@
       seat.clues += found;
       noteLog(table, seat.name + ': 단서 ' + found + '개를 발견했어요.');
       /* 12-17 08:54: 「이 장소의 마지막 단서를 발견한 뒤」 강제(카르코사 폐허 · 어둑한 거리 …). */
+      test.lastClue = !place.clues;
       if (!place.clues && autoOn(table)) {
         runForced(table, seat, { code: place.code, place: place.uid }, '마지막 단서');
       }
@@ -723,7 +755,7 @@
     const word = STRIKE_BACK[test.kind];
     const enemy = table.enemies.find((item) => item.uid === test.target);
     const text = enemy ? String((MKH.data.card(enemy.code) || {}).text || '') : '';
-    return word && text.includes(word) ? word : '';
+    return word && text.includes(word) && !marksOf(enemy, '글 없음') ? word : '';
   }
 
   /* 실패했을 때 모자란 만큼 받는 것: 마무리 이름 → [자리 칸, 이름]. */
@@ -760,7 +792,9 @@
     const seat = table.seats[table.test.seat];
     const result = testResult(table);
     const cards = committedCards(table);
+    rememberTest(table, result);
     table.test.endResult = result;
+    table.test.endCards = cards;
     const toSwarm = swarmTargets(table, seat);
     table.test.committed
       .slice()
@@ -781,9 +815,10 @@
     (table.test.assist || [])
       .filter((item) => !item.beneath)
       .forEach((item) => table.seats[item.seat] && table.seats[item.seat].discard.push(item.code));
+    keepCommitted(table, result);
     if (result.drawn && result.success && autoOn(table)) {
       commitSuccessEffects(table, cards, testMargin(table, result));
-      if (table.drawn.includes('elder_sign')) {
+      if (table.drawn.includes('elder_sign') && !tokenMuted(table, 'elder_sign')) {
         runElder(table, '성공');
       }
       discardOnSuccess(table);
@@ -792,7 +827,7 @@
       investigatedForced(table);
       delete table.lastMargin;
     }
-    if (result.drawn && !result.success && autoOn(table)) {
+    if (result.drawn && !result.success && autoOn(table) && !commitRulesNow(table).some((rule) => rule.noFail)) {
       commitFailEffects(table, cards);
       laterEffects(table, table.test.failDo);
       table.lastMargin = -shortfall(table);
@@ -804,10 +839,14 @@
     if (attacked && result.drawn && !attacked.exhausted) {
       flee(table, attacked);
     }
+    if (table.test.kind === 'fight') {
+      clearMarks(table, '다음 공격');
+    }
     returnTokens(table);
-    const drawAfter = table.test.drawAfter;
+    const { drawAfter, thenDo } = table.test;
     delete table.test;
     drawAfterTest(table, drawAfter);
+    laterEffects(table, thenDo);
   }
 
   /* 판정에 성공했으니 「성공하면 이 카드 버리기」로 걸어 둔 카드를 버린다(그 사이 영역을 떠났으면 그대로). */
@@ -846,6 +885,10 @@
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
     if (attackBarred(table, enemy, seat)) {
       autoLog(table, '「' + card.name + '」은(는) ' + seat.name + '을(를) 공격하지 못해요(「' + nameOf(seat.noAttacks.code) + '」).');
+      return;
+    }
+    if (attachedRule(enemy, '공격 안 함')) {
+      autoLog(table, '「' + card.name + '」은(는) 붙은 카드 때문에 공격하지 못해요.');
       return;
     }
     if (autoOn(table)) {
@@ -1225,6 +1268,7 @@
       airAtTurnEnd(table, seat);
       turnEndForced(table, seat);
       returnHandBack(table, seat);
+      clearTurnEffects(table, seat);
       const next = standingSeats(table).find((item) => !item.done);
       table.active = next ? next.id : table.active;
       if (next) {

@@ -118,6 +118,7 @@
   - 동기화는 웹툴 방의 기존 쓰기 줄 · 방 신호뿐. 실시간 통로 · 폴링을 새로 만들지 않는다. GM 전용 동작을 두지 않는다(12-09 망령 「다 같이 하는 거라 GM 이란 개념이 잘 없지」).
   - 팀 번역은 `js/teamtr.js` 한 벌을 세션 노트 쪽 · 웹툴 쪽 보관소가 같이 쓴다.
   - **화면 점검 · 카드 구문 채우기**(12-22 망령 「1번 2번 해보고」): 노트북 폭에서는 보드 칸이 좁아지고(`css/room.css` `--board-min`), 휴대폰 묶음은 같은 파일 끝. 여러 플레이어 카드가 함께 쓰는 일은 `room/state/0791_player_cards.js`(고를 것이 여럿이면 `askOne` → 판 위 띠 「결정」, 그림 타일로 `table/04_flow.js` `openDecide` · 내자마자 바로 열기 `thenDecide`). 손으로 적은 `행동 …:` 줄은 글에서 만든 같은 행동 줄과 「손으로 해 주세요」 참고 줄을 대신한다(`build_auto.py` `replace_acts`). `--manual` 은 손 줄을 **지우지는** 않으니, 적은 줄을 고쳤으면 `git show HEAD:data/auto.json` 으로 되돌린 뒤 다시 얹는다.
+  - **남은 카드 구문**(12-22 망령 「남긴것 자동화 해」 — 530장): 새 일은 `js/auto/01_effects_more.js`, 실행은 `room/state/0792_tokens.js`(혼돈 토큰 다시 뽑기 · 바꾸기 · 옆에 두기) · `0793_player_more.js`(비용 깎아 내기 · 적/카드/장소 고르기 · 수 고르기 · 라운드 끝에 일 · 버린 더미) · `07995_after_test.js`(판정 뒤의 일). 묶음은 `{ … }`, 묶음 안의 일은 `그리고`, 결정 선택지 앞 `「라벨」`, 하지 않는 선택지는 `「안 함」 무시: 없음`. 행동 줄 뒤에 붙이는 것: `연 뒤 {…}`(판정을 연 바로 뒤) · `성공하면 …` · `실패하면 …` · `끝나면 {…}`, `대상 이어진 곳까지|만`. 판정을 열어야 걸 수 있는 일은 표 `AFTER_TEST_OPENS`(05_actions)에 — 빠지면 말없이 안 걸린다. 판정이 닫힌 뒤 새 판정을 여는 일은 `table.test.thenDo`(`이어 조사하기`). 판정 뒤의 「이 카드」는 `withLiveItem` 이 영역의 진짜 카드로 바꿔 준다. 고를 것이 생기는 동작은 `table/04_flow.js` `thenDecide` 로 감싸 창을 바로 연다(카드 타일의 작은 글은 선택지 글의 괄호 안 — `tileNote`). 같은 이름의 함수를 두 조각에 두지 않는다(12-20 `takeFromHand` 사고 — 약점 붙이기가 멈췄다; 점검 4에 `no-redeclare`).
 - 붙는 자리는 shadow root 다. 그래서:
   - `document.getElementById` · `document.querySelector` 를 쓰지 않는다 → `MKH.dom.byId` 또는 그 탭의 `root()`.
   - 늦춰 부르는 처리(`debounce`)에 이벤트를 넘기지 않는다(끝난 이벤트의 `target` 이 빈다) → 글 칸을 넘긴다.
@@ -139,5 +140,5 @@
 1. 바뀐 js 마다 `node --check`
 2. `npx prettier@3 --check .`
 3. `sh tools/bump.sh` (판 번호: index.html 의 `?v=` · `mkh-version` 과 `version.json`)
-4. 같은 이름 열쇠 검사: `npx eslint@9 --no-config-lookup --ignore-pattern 'room/state/' --ignore-pattern 'room/table/' --ignore-pattern 'js/auto/' --rule '{"no-dupe-keys":"error"}' room js notes` 에 「Duplicate key」 없음.
+4. 같은 이름 열쇠 검사: `npx eslint@9 --no-config-lookup --ignore-pattern 'room/state/' --ignore-pattern 'room/table/' --ignore-pattern 'js/auto/' --rule '{"no-dupe-keys":"error","no-redeclare":"error"}' room js notes` 에 「Duplicate key」 · 「already defined」 없음.
 5. push → 라이브(https://mangryoung.github.io/mangkham-horror/)에서 데스크톱 · 모바일 둘 다 확인, 콘솔 오류 없음.

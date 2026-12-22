@@ -705,7 +705,8 @@
      판정이 열려 있을 때 판정을 여는 폭로는 손에 둔 채 알린다(손으로). */
   function revealWeakness(table, seat, code) {
     const card = MKH.data.card(code) || {};
-    const effects = card.type_code === 'treachery' && card.subtype_code ? MKH.auto.reveal(code) : [];
+    /* 12-22 딜레마(09106 …)는 약점이 아닌 사건이지만 뽑으면 바로 해야 한다 — 「폭로:」 줄이 있는 사건도. */
+    const effects = (card.type_code === 'treachery' && card.subtype_code) || card.type_code === 'event' ? MKH.auto.reveal(code) : [];
     if (!effects.length || !autoOn(table)) {
       /* 12-16 「조사자 약점 상당수가 폭로 효과 처리가 안 된 것 같습니다」: 읽지 못한 약점은 말없이 손에 남았다 — 무엇을 해야 하는지 알린다. */
       if (card.type_code === 'treachery' && card.subtype_code) {
@@ -717,7 +718,7 @@
       log(table, '알림 — ' + seat.name + ': 약점 「' + card.name + '」을(를) 뽑았어요. 지금 판정을 끝낸 뒤 카드대로 처리해 주세요.');
       return;
     }
-    autoLog(table, seat.name + ': 약점 「' + card.name + '」 폭로.');
+    autoLog(table, seat.name + ': ' + (card.type_code === 'event' ? '딜레마' : '약점') + ' 「' + card.name + '」 폭로.');
     tekeliAgain(table, seat, code, effects);
     runEffects(table, seat, { code, fromHand: true }, effects);
     if (seat.hand.includes(code)) {
@@ -743,6 +744,7 @@
     if (nextCutFor(seat, code) || free) {
       useNextCut(table, seat, code);
     }
+    markFirstCuts(table, seat, code);
     if (seat.costCut && seat.costCut.code === code) {
       delete seat.costCut;
       delete seat.sideTaken;
@@ -769,6 +771,7 @@
       runEffects(table, seat, { code }, effects);
       delete table.target;
     }
+    settleAfterPlay(table, seat, code);
   }
 
   function discardFromHand(table, seat, handIndex) {
@@ -807,6 +810,12 @@
     const [item] = seat[zone].splice(index, 1);
     table.bag.push(...(item.sealed || []));
     shedAttached(table, item);
+    if (!toHand && soakFull(item) && MKH.auto.defeatShuffle(item.code)) {
+      seat.deck.push(item.code);
+      shuffle(seat.deck);
+      moveLog(table, seat.name + ': 쓰러진 「' + nameOf(item.code) + '」을(를) 덱에 섞었어요.', item.code, { seat });
+      return;
+    }
     (toHand ? seat.hand : discardPileOf(table, seat, item.code)).push(item.code);
     moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) ' + (toHand ? '손으로 되돌렸어요.' : '버렸어요.'), item.code, { seat });
   }

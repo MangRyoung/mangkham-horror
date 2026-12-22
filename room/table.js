@@ -1433,11 +1433,13 @@ MKH.table = (function () {
 
   function runHandAct(pay, targetUid) {
     const code = shownSeat(table()).hand[ui.focus.index];
-    changeSeat((seat, next) => {
-      rules().playAct(next, seat, ui.focus.index, pay, targetUid, ui.focus.act || 0);
-      return says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
+    thenDecide(() => {
+      changeSeat((seat, next) => {
+        rules().playAct(next, seat, ui.focus.index, pay, targetUid, ui.focus.act || 0);
+        return says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
+      });
+      dialogs().close();
     });
-    dialogs().close();
   }
 
   function openHandCard(index, commitToo = false) {
@@ -1469,7 +1471,9 @@ MKH.table = (function () {
       code: seat.hand[index],
       stats: card.cost == null ? [] : [['비용', cost]],
       body: view().upgradesHtml(seat, card.code) + view().tabooNote(card.code),
-      note: cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : '',
+      note:
+        (MKH.auto.discardPlayOnly(card.code) ? '손에서는 못 내는 카드예요(버린 더미 창의 「여기서 내기」로). ' : '') +
+        (cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : ''),
       primary: handActButtons(card, cost).concat(
         [
           [
@@ -2262,8 +2266,10 @@ MKH.table = (function () {
   }
 
   function runAct(index, targetUid) {
-    changeSeat((seat, next) => rules().pressAct(next, seat, focusItem(next), index, targetUid));
-    dialogs().close();
+    thenDecide(() => {
+      changeSeat((seat, next) => rules().pressAct(next, seat, focusItem(next), index, targetUid));
+      dialogs().close();
+    });
   }
 
   /* ── 카드 옮기기(12-17 06:57 망령 「조작 자유도도 대폭 개선하고. 수동처리 하려면 이거저거 할 수 있어야지」) ──
@@ -2925,6 +2931,14 @@ MKH.table = (function () {
     return pick.hollow ? '공허로 따로 둘 카드' : pick.discard ? '버릴 카드' : '게임에서 뺄 카드';
   }
 
+  /* 카드 타일 밑의 작은 글: 「단도」 (손 · 비용 1) → 손 · 비용 1. */
+  function tileNote(text) {
+    return text
+      .replace(/^「[^」]*」\s*/, '')
+      .replace(/^\((.*)\)$/, '$1')
+      .trim();
+  }
+
   /* 12-19 결정 창: 선택지마다 단추 — 할 수 없는 것은 흐리게(누르면 탁자가 까닭을 기록에). 고르는 것은 그 조사자다. */
   function openDecide(id) {
     const entry = (table().decides || []).find((one) => one.id === id);
@@ -2940,7 +2954,9 @@ MKH.table = (function () {
       openTargets(
         'decidePick',
         entry.code,
-        choices.filter((choice) => choice.ok).map((choice) => Object.assign({ id: id + '|' + choice.ref }, choice.tile || { plain: choice.text })),
+        choices
+          .filter((choice) => choice.ok)
+          .map((choice) => Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice.text) }, choice.tile || { plain: choice.text })),
         { title: '고르기', hint: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.') },
       );
       return;
@@ -3586,7 +3602,7 @@ MKH.table = (function () {
       return null;
     }
     const [zone, uid] = id.split(':');
-    return rules().zoneItem(seat, zone, uid);
+    return zone === 'commit' ? { code: uid } : rules().zoneItem(seat, zone, uid);
   }
 
   /* 플레이 · 위협 영역의 카드 하나. id = '영역:uid' (카드 위 단추와 동작 창이 같은 꼴로 알린다). */
@@ -4637,7 +4653,7 @@ MKH.table = (function () {
     enemySwarmAdd: () => change((next) => rules().addSwarmCards(next, focusEnemy(next), 1)),
     enemySwarmDrop: () => change((next) => rules().dropSwarmCard(next, focusEnemy(next))),
     placeButton: (data) => pressPlaceButton(Number(data.id)),
-    enemyButton: (data) => changeActor((seat, next) => rules().pressButton(next, seat, focusEnemy(next), Number(data.id))),
+    enemyButton: (data) => thenDecide(() => changeActor((seat, next) => rules().pressButton(next, seat, focusEnemy(next), Number(data.id)))),
     enemyRes: (data) => change((next) => (focusEnemy(next).res = step(focusEnemy(next).res || 0, data.by))),
     attachedButton: (data) => {
       const place = rules().placeOf(table(), ui.focus.uid);
@@ -4648,7 +4664,8 @@ MKH.table = (function () {
     },
     attachedClue: (data) => change((next) => attachedCount(next, 'clues', data.by)),
     attachedRes: (data) => change((next) => attachedCount(next, 'res', data.by)),
-    placeButtonTarget: (data) => changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), ui.pendingButton, data.id)),
+    placeButtonTarget: (data) =>
+      thenDecide(() => changeActor((seat, next) => rules().pressButton(next, seat, focusPlace(next), ui.pendingButton, data.id))),
     placeAround: (data) => change((next) => (focusPlace(next).around = step(focusPlace(next).around || 0, data.by))),
     threadButton: (data) => {
       const [deckName, index] = data.id.split('|');
@@ -4788,10 +4805,12 @@ MKH.table = (function () {
     cardAct: (data) => pressAct(Number(data.id)),
     /* 판정 띠의 카드 단추: 같은 장소의 다른 조사자 카드(구문 「같은 장소 누구나」 — 은코시 마바티)면 data.seat 가 그 주인. */
     bandButton: (data) =>
-      change((next) => {
-        const owner = next.seats[data.seat || next.test.seat];
-        return rules().pressButton(next, owner, itemOfSeat(owner, data.id), Number(data.by));
-      }),
+      thenDecide(() =>
+        change((next) => {
+          const owner = next.seats[data.seat || next.test.seat];
+          return rules().pressButton(next, owner, itemOfSeat(owner, data.id), Number(data.by));
+        }),
+      ),
     undoAuto: () => change((next) => says().line('되돌림', '자동 처리 — ' + rules().undoAuto(next).join(' / '))),
     undoDismiss: () => change((next) => rules().dismissUndo(next)),
     autoToggle: () => {
@@ -4917,9 +4936,23 @@ MKH.table = (function () {
           ['discardToDeck', '덱 위로'],
           ['discardToBottom', '덱 밑으로'],
           ['discardMove', '옮기기…'],
-        ],
+        ].concat(seat.discard.some((code) => MKH.auto.discardPlay(code)) ? [['discardPlayHere', '여기서 내기 (버린 더미에서 내는 카드)']] : []),
         foot: seat.discard.length ? '<button data-do="discardShuffleIn">모두 덱에 넣고 섞기</button>' : '',
       });
+    },
+    /* 12-22 불경한 우상 · 급조 방패 · 한 줄기 희망: 버린 더미에서만 내는 카드 — 손에 들고 바로 내기 창을 연다. */
+    discardPlayHere: (data) => {
+      const code = shownSeat(table()).discard[Number(data.id)];
+      if (!MKH.auto.discardPlay(code)) {
+        MKH.app.status('버린 더미에서 낼 수 있는 카드가 아니에요.');
+        return;
+      }
+      dialogs().close();
+      changeSeat((seat, next) => {
+        seat.replayed = code;
+        return rules().takeFromPile(next, seat, 'discard', Number(data.id));
+      });
+      openHandCard(shownSeat(table()).hand.lastIndexOf(code));
     },
     discardShuffleIn: () => changeSeat((seat, next) => rules().shuffleDeck(next, seat, true)),
     discardToDeck: (data) => changeSeat((seat, next) => rules().toDeck(next, seat, 'discard', Number(data.id), false)),

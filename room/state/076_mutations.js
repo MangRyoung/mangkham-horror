@@ -105,7 +105,8 @@
     if (!seat || !autoOn(table)) {
       return;
     }
-    tokenDoRules(table, when, tokens).forEach((rule) => {
+    const live = tokens.filter((token) => !tokenMuted(table, token));
+    tokenDoRules(table, when, live).forEach((rule) => {
       autoLog(
         table,
         seat.name + ': ' + (MKH.text.ICONS[rule.token] || rule.token) + ' 토큰 — ' + (when === '실패' ? '판정에 실패해 ' : '') + '참조 카드의 일.',

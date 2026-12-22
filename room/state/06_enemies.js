@@ -269,7 +269,8 @@
       .map((seat) => seat.at)
       .filter(Boolean);
     table.enemies
-      .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && enemyKeyword(table, enemy.code, KEYWORD_HUNTER))
+      .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && foeKeyword(table, enemy, KEYWORD_HUNTER))
+      .filter((enemy) => !attachedRule(enemy, '이동 안 함'))
       .forEach((enemy) => {
         hunterMoves(table, enemy, goals);
         engageIfAlone(table, enemy, null);
@@ -325,6 +326,11 @@
   /* 신화 단계: 조사자 모두가 차례로 조우 카드를 한 장씩 뽑는다(뽑은 카드를 나란히 보여 준다). */
   function drawEncounterForAll(table) {
     const blocked = currentThreadCodes(table).find((code) => MKH.auto.noMythosDraw(code));
+    if (table.skipDraw && table.skipDraw.round === table.round) {
+      log(table, '「' + nameOf(table.skipDraw.code) + '」 — 이번 신화 단계의 조우 카드 뽑기를 건너뛰어요.');
+      delete table.skipDraw;
+      return [];
+    }
     if (blocked) {
       log(table, '알림 — 「' + nameOf(blocked) + '」: 신화 단계에 조우 카드를 뽑지 않아요.');
       return [];
@@ -545,7 +551,7 @@
       shedKeys(table, host);
     }
     const attached = (host && host.attached) || [];
-    attached.forEach((item) => attachedPile(table, item).push(item.code));
+    attached.forEach((item) => (MKH.auto.hostRules(item.code).includes('떠나면 따로 둠') ? table.aside : attachedPile(table, item)).push(item.code));
     if (attached.length) {
       moveLog(table, '「' + nameOf(host.code) + '」에 붙어 있던 카드 ' + attached.length + '장도 버렸어요.', attached[0].code);
     }
@@ -1091,7 +1097,7 @@
     });
     seatList(table).forEach((seat) => (seat.threat || []).forEach((item) => add(item.code || item, '')));
     /* 12-20 손으로 건 보정(적 창 「수치 보정」). */
-    Object.keys(sum).forEach((key) => (sum[key] += (enemy.mods || {})[key] || 0));
+    Object.keys(sum).forEach((key) => (sum[key] += ((enemy.mods || {})[key] || 0) + markBonus(enemy, key)));
     return sum;
   }
 
@@ -1146,6 +1152,8 @@
     const index = table.enemies.findIndex((enemy) => enemy.uid === uid);
     const [enemy] = table.enemies.splice(index, 1);
     rememberSpot(table, enemy);
+    table.lastDefeated = enemy.code;
+    attachedDefeat(table, enemy);
     shedAttached(table, enemy);
     shedSwarm(table, enemy);
     const card = MKH.data.card(enemy.code) || { name: enemy.code };

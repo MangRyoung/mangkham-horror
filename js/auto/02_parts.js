@@ -13,6 +13,8 @@
     [/^늘 하는 결과 없음$/, () => ({ noOutcome: true })],
     [/^자동 성공$/, () => ({ autoSuccess: true })],
     [/^난이도 (손으로|가장 높은 장막)$/, (found) => ({ difficulty: found[1] })],
+    /* 12-22 미끼 던지기 · 오닉스 오망성: 이어진 장소의 적도(「만」이면 그 적만) 고를 수 있는 전투 · 회피. */
+    [/^대상 이어진 곳(까지|만)$/, (found) => ({ reach: found[1] })],
     /* 12-19 아르카트의 칼날: 이 카드의 토큰(자원) 1개마다 +1, 성공하면 토큰을 최대 n 덜어 그만큼 피해를 더. */
     [/^보정 토큰마다 \+1$/, () => ({ perToken: true })],
     [/^성공하면 토큰 최대 (\d+) 덜어 추가 피해$/, (found) => ({ tokenExtra: Number(found[1]) })],
@@ -30,6 +32,8 @@
     [/^실패하면 /, 'fail'],
     [/^올릴 때 /, 'onCommit'],
     [/^성공하면 /, 'success'],
+    /* 12-22 「판정이 끝나면」(기기묘묘 · 비의적 수단): 성공이든 실패든. */
+    [/^끝나면 /, 'after'],
   ];
 
   /* 「아이콘: …」의 조건 글 → { kind: 'test' | 'at' | 'per' | 'equal', … }. 못 읽으면 null(그 줄은 아이콘을 안 더한다). */
@@ -64,7 +68,8 @@
       return;
     }
     const [head, list] = COMMIT_WHEN.find(([pattern]) => pattern.test(part)) || [/^/, 'success'];
-    into[list].push(parseEffect(part.replace(head, '')));
+    const effect = parseEffect(part.replace(head, ''));
+    (list === 'after' ? ['success', 'fail'] : [list]).forEach((name) => into[name].push(effect));
   }
 
   /* 「예: 결말 R2; 알림 …」 → { label, does } (일이 없는 답은 does 가 빈 글). */
@@ -115,6 +120,7 @@
       autoSuccess: false,
       noOutcome: false,
       difficulty: '',
+      reach: '',
       perToken: false,
       tokenExtra: 0,
       effects: [],
@@ -152,7 +158,7 @@
     [/^같은 장소 특성 적 있음 (.+)$/, (found) => ({ kind: 'hereTraitEnemy', want: true, trait: found[1] })],
     [/^범람 올릴 장소 있음$/, () => ({ kind: 'floodable', want: true })],
     [/^주요사건 ([\d|]+)$/, (found) => ({ kind: 'agendaStage', want: true, stages: found[1].split('|').map(Number) })],
-  ];
+  ].concat(MORE_IF_CONDS);
   const DIFFICULTY_COUNTS = [
     [/^판 파멸$/, () => ({ kind: 'doom' })],
     [/^특성 장소 수 (.+?)(?: 최대 (\d+))?$/, (found) => ({ kind: 'places', trait: found[1], max: Number(found[2] || 0) })],
@@ -189,6 +195,9 @@
 
   /* 「<일> ×n」은 그 일을 n번. */
   function repeated(text) {
+    if (unwrapped(text) !== text) {
+      return parseLinked(text);
+    }
     const found = text.match(/^(.+) ×(\d+)$/);
     return found ? Array.from({ length: Number(found[2]) }, () => parseEffect(found[1])) : [parseEffect(text)];
   }
@@ -215,16 +224,40 @@
   function failOption(text) {
     const labeled = /^「([^」]+)」 (.+)$/.exec(text);
     const does = labeled ? labeled[2] : text;
-    return Object.assign(parseOption(does.split(' 그리고 ').join('; ')), { text: labeled ? labeled[1] : text });
+    return Object.assign(parseOption(splitOut(unwrapped(does), ' 그리고 ').join('; ')), { text: labeled ? labeled[1] : text });
+  }
+
+  /* 12-22 망령 「남긴것 자동화 해」(저주의 타래 · 자취를 쫓아서): 고르는 일 안에 또 고르는 일이 들 때 { … } 로 묶는다 — 묶인 안의 구분 글자는 가르지 않는다. */
+  function splitOut(text, mark) {
+    const parts = [''];
+    let depth = 0;
+    for (let at = 0; at < text.length; at += 1) {
+      if (!depth && text.startsWith(mark, at)) {
+        parts.push('');
+        at += mark.length - 1;
+      } else {
+        depth += { '{': 1, '}': -1 }[text[at]] || 0;
+        parts[parts.length - 1] += text[at];
+      }
+    }
+    return parts;
+  }
+
+  /* 통째로 묶인 글이면 바깥 { } 를 벗긴다. */
+  function unwrapped(text) {
+    const whole = text.startsWith('{') && text.endsWith('}') && splitOut(text.slice(1), '}').indexOf('') === 1;
+    return whole ? text.slice(1, -1) : text;
   }
 
   function parseEffects(text) {
-    return text.split('; ').flatMap(repeated);
+    return splitOut(text, '; ').flatMap(repeated);
   }
 
   /* 「성공하면 · 실패하면」 뒤의 일들 — 「 그리고 」로 이은 것. */
   function parseLinked(text) {
-    return text.split(' 그리고 ').flatMap(repeated);
+    const inner = unwrapped(text);
+    /* { 결정: A 그리고 B | C } 는 묶인 통째가 한 일(선택지 안의 「 그리고 」는 그 선택지의 것). */
+    return inner !== text && /^(결정|만약)/.test(inner) ? repeated(inner) : splitOut(inner, ' 그리고 ').flatMap(repeated);
   }
 
   /* 구문 표: [꼴(정규식), 종류, 읽은 값을 만드는 함수, 본보기 [이름, 줄]]. 새 구문은 여기에 줄을 더한다 — 다른 곳에서 줄을 따로 뜯어 읽지 않는다.

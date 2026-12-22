@@ -46,7 +46,9 @@
     if (!table.tracks) {
       table.agenda.doom += 1;
       log(table, '신화 단계: 주요사건에 파멸 1 을 놓았어요. 조사자마다 조우 카드를 뽑아 주세요.');
-      tellDoomFull(table, 'agenda', true);
+      if (!table.holdAgenda) {
+        tellDoomFull(table, 'agenda', true);
+      }
       return;
     }
     const placed = table.tracks.map((track) => track.name + ' ' + placeDoom(table, track.deck, 1));
@@ -259,12 +261,21 @@
   /* ── 늘 비용 깎기(명민한 거래 수완 · 아컴 동부 · 골동품 상점 · 포부르 마리니): 플레이 영역의 카드, 또는 지금 장소(「여기」)의 줄. ── */
   function standingCut(table, seat, code) {
     const here = placeOf(table, seat.at);
-    const mine = seatCodes(seat).flatMap((owned) => MKH.auto.standingCuts(owned).filter((cut) => !cut.here));
+    const mine = seatCodes(seat).flatMap((owned) =>
+      MKH.auto.standingCuts(owned).filter((cut) => !cut.here && !(cut.once && (seat.firstCuts || {})[owned] === table.round)),
+    );
     const place = here ? MKH.auto.standingCuts(here.code).filter((cut) => cut.here) : [];
     return mine
       .concat(place)
       .filter((cut) => cutFits(cut, code))
       .reduce((sum, cut) => sum + cut.by, selfCut(table, seat, code));
+  }
+
+  /* 의례복: 라운드의 첫 그 카드에만 깎는다 — 쓴 라운드를 적어 둔다(seat.firstCuts). playCard 가 낼 때마다 부른다. */
+  function markFirstCuts(table, seat, code) {
+    seatCodes(seat)
+      .filter((owned) => MKH.auto.standingCuts(owned).some((cut) => cut.once && cutFits(cut, code)))
+      .forEach((owned) => (seat.firstCuts = Object.assign({}, seat.firstCuts, { [owned]: table.round })));
   }
 
   /* 폭넓은 연구 · 스틱스의 눈: 그 수만큼 제 비용을 깎는다(낼 카드는 아직 손에 있다). */

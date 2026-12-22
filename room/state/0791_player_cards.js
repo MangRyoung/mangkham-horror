@@ -266,6 +266,8 @@
     전투값: (table, enemy) => testDifficulty(table, 'fight', enemy.uid),
     회피값: (table, enemy) => testDifficulty(table, 'evade', enemy.uid),
     '남은 체력': (table, enemy) => Math.max(0, enemyHealth(table, MKH.data.card(enemy.code) || {}, enemy) - (enemy.damage || 0)),
+    체력: (table, enemy) => printedHealth(table, enemy.code),
+    '낮은 값': (table, enemy) => Math.min(testDifficulty(table, 'fight', enemy.uid), testDifficulty(table, 'evade', enemy.uid)),
     공포값: (table, enemy) => (MKH.data.card(enemy.code) || {}).enemy_horror || 0,
     피해값: (table, enemy) => (MKH.data.card(enemy.code) || {}).enemy_damage || 0,
   };
@@ -509,6 +511,12 @@
 
   /* 그 때(「단계」 · 「라운드」)가 끝나면 걸어 둔 것을 지운다. */
   function clearTimedEffects(table, until) {
+    if (until === '라운드') {
+      clearRoundEffects(table);
+    } else {
+      clearMarks(table, until);
+      delete table.holdAgenda;
+    }
     seatList(table).forEach((seat) => {
       delete seat.nextTest;
       if (until === '라운드') {
@@ -611,6 +619,31 @@
       .flatMap((owner) => owner.play.flatMap((item) => MKH.auto.auraStats(item.code)))
       .filter((line) => line.stat === skill)
       .reduce((sum, line) => sum + line.by, 0);
+  }
+
+  /* 반구형 지도 · 다코타 거로펄로: 탁자를 봐야 셀 수 있는 조건(이어진 장소 · 내 장소의 그 특성 적) — 리타 챈들러처럼 판정 때 더한다. */
+  const PLACE_COUNTS = [
+    [
+      /^이어진 장소$/,
+      (table, seat) => {
+        const here = placeOf(table, seat.at);
+        return here ? neighbors(table, here).length : 0;
+      },
+    ],
+    [
+      /^내 장소 특성 적 (\S+)$/,
+      (table, seat, found) => table.enemies.filter((enemy) => seat.at && enemy.at === seat.at && traitsFit(enemy.code, found[1].split('|'))).length,
+    ],
+  ];
+
+  function placeStatBonus(table, seat, skill) {
+    return seat.play
+      .flatMap((item) => MKH.auto.condStats(item.code))
+      .filter((line) => line.cond && line.stats.includes(skill))
+      .reduce((sum, line) => {
+        const [pattern, count] = PLACE_COUNTS.find(([one]) => one.test(line.cond.count)) || [];
+        return sum + (pattern ? line.by * condTimes(line.cond, count(table, seat, line.cond.count.match(pattern))) : 0);
+      }, 0);
   }
 
   function condStatBonus(seat, key, testKind, handOut) {

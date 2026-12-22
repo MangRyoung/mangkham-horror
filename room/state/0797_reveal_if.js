@@ -25,13 +25,26 @@
     agendaStage: (table, seat, cond) => cond.stages.includes((MKH.data.card(table.agenda.codes[table.agenda.at]) || {}).stage),
   };
 
+  /* 12-22 망령 「남긴것 자동화 해」: 조사자 카드의 「만약 …」. */
+  Object.assign(IF_CHECKS, {
+    testKind: (table, seat, cond) => Boolean(table.test) && table.test.kind === cond.test,
+    drawnToken: (table, seat, cond) => lastTokens(table).some((token) => tokenIn(cond.tokens, token)),
+    pickedElite: (table) => Boolean(targetEnemy(table)) && isElite(targetEnemy(table)),
+    pickedDoom: (table) => ((targetEnemy(table) || {}).doom || 0) > 0,
+    myClass: (table, seat, cond) => myClasses(seat).has(cond.faction),
+    freeOfEnemies: (table, seat) => !table.enemies.some((enemy) => enemy.engaged === seat.id),
+    clearHere: (table, seat) => !table.enemies.some((enemy) => enemy.at === seat.at),
+    hasTucked: (table, seat, cond, item) => ((zoneItem(seat, 'play', item.uid) || {}).attached || []).length > 0,
+    noTokens: (table, seat, cond, item) => !(zoneItem(seat, 'play', item.uid) || {}).tokens,
+  });
+
   function effectIfThen(table, seat, item, effect) {
     const check = IF_CHECKS[effect.cond.kind];
     if (!check || !seat) {
       log(table, '알림 — 「' + nameOf(item.code) + '」: 조건 「' + effect.cond.text + '」을(를) 탁자가 못 봐요. 카드 글대로 손으로 해 주세요.');
       return;
     }
-    const yes = check(table, seat, effect.cond) === effect.cond.want;
+    const yes = check(table, seat, effect.cond, item) === effect.cond.want;
     autoLog(table, '「' + nameOf(item.code) + '」 — 「' + effect.cond.text + '」' + (yes ? ' 맞아요.' : ' 아니에요.'));
     runEffects(table, seat, item, yes ? effect.then : effect.otherwise);
   }

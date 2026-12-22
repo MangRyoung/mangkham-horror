@@ -1111,7 +1111,7 @@ MKH.tableview = (function () {
     const seat = table.seats[item.owner];
     return (
       `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}"><span class="targetart" data-code="${escape(item.card)}">${MKH.locmap.sprite(item.card)}</span>` +
-      `<b>${escape(cardOf(item.card).name)}</b><small>${seat ? escape(seat.name) + '의 자산' : ''}</small></button>`
+      `<b>${escape(cardOf(item.card).name)}</b><small>${escape(item.note || (seat ? seat.name + '의 자산' : ''))}</small></button>`
     );
   }
 

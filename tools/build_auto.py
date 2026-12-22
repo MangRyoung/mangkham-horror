@@ -1247,6 +1247,7 @@ EVENT_TEST = re.compile(r'^<b>(Fight|Investigate|Evade)\.</b> ?(.*)$')
 EVENT_ADD = re.compile(r'^Add your \[(\w+)\](?: value)? to your skill value for this (?:attack|evasion attempt|investigation)\.$')
 EVENT_LATER = re.compile(r'^(If |Then, |After |This action does not provoke)')
 EVENT_PLAIN = re.compile(r'^(Fast\.|Play only during your turn\.|Myriad\.)$')
+BONUS_NOTE = '참고: 조건이 붙은 보정 · 덤 피해는 조건이 맞으면 판정 띠에서 고쳐 주세요'
 EVENT_NOTE = '참고: 판정을 연 뒤의 효과(성공하면 … · 그런 다음 …)는 카드를 보고 손으로 해 주세요'
 
 
@@ -2744,7 +2745,7 @@ def lines_from_text(card):
         # 플레이어 카드의 「라운드 끝에 버린다」(콜트 주머니 권총 · 미끼 — 붙은 동안), 12-19 차례 끝 · 손에 든 채 차례 끝.
         out += [line for line in forced_lines(own_name(card, text)) if line.startswith(PLAYER_FORCED)]
     if conditional:
-        out.append('참고: 조건이 붙은 보정 · 덤 피해는 조건이 맞으면 판정 띠에서 고쳐 주세요')
+        out.append(BONUS_NOTE)
     if by_hand and EVENT_NOTE not in out:
         out.append(EVENT_NOTE)
     return out
@@ -3556,8 +3557,16 @@ ACT_LINE = re.compile(r'^행동 [^:]+(?=:)')
 
 def replace_acts(kept, lines):
     heads = {ACT_LINE.match(line).group() for line in lines if ACT_LINE.match(line)}
+    # 12-22 일진광풍 · 「여기로 와 보시지!」: 손으로 「내면:」만 적은 카드는 글에서 만든 행동 줄을 모두 걷는다(내면 하는 일이 판정까지 연다).
+    if not heads and any(line.startswith('내면:') for line in lines):
+        heads = {ACT_LINE.match(line).group() for line in kept if ACT_LINE.match(line)}
+    # 글에서 만든 「단추 능력」은 손으로 단추를 적은 카드에서는 걷는다(같은 능력이 두 번 뜨지 않게 — 주의 돌리기 · 골절삭 톱).
+    if any(line.startswith('단추 ') for line in lines):
+        kept[:] = [line for line in kept if line in lines or not line.startswith(PLAYER_HEAD)]
     if heads:
-        kept[:] = [line for line in kept if line in lines or not (line == EVENT_NOTE or (ACT_LINE.match(line) and ACT_LINE.match(line).group() in heads))]
+        # 비용을 못 읽어 「비용은 손으로」라고 둔 줄은 손으로 적은 같은 종류의 줄이 대신한다(브라우닝 자동소총 · 수갑).
+        heads |= {head.split()[0] + ' ' + head.split()[1] + ' (' + COST_BY_HAND + ')' for head in heads}
+        kept[:] = [line for line in kept if line in lines or not (line in (EVENT_NOTE, BONUS_NOTE) or (ACT_LINE.match(line) and ACT_LINE.match(line).group() in heads))]
 
 
 _manual_reveals = set()

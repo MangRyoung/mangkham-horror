@@ -374,9 +374,13 @@ MKH.auto = (function () {
     /* 12-19 망령 「남은 추가 작업 계속 진행」: 「If …, A. Otherwise, B.」 폭로 — 조건이 맞으면 앞 일들, 아니면 「 / 아니면: 」 뒤의 일들(일은 「 그리고 」로 잇는다).
        조건은 표 IF_CONDS, 판단은 room/state 0797_reveal_if.js IF_CHECKS. */
     [
-      /^만약 (.+?): (.+?)(?: \/ 아니면: (.+))?$/,
+      /^만약 (.+?): (.+)$/,
       'ifThen',
-      (found) => ({ cond: readTable(IF_CONDS, found[1]), then: parseLinked(found[2]), otherwise: found[3] ? parseLinked(found[3]) : [] }),
+      (found) => {
+        /* 12-22: 갈래 안에 또 「{ 만약 … / 아니면: … }」이 있어도 바깥의 「아니면」만 가른다. */
+        const [then, otherwise] = splitOut(found[2], ' / 아니면: ');
+        return { cond: readTable(IF_CONDS, found[1]), then: parseLinked(then), otherwise: otherwise ? parseLinked(otherwise) : [] };
+      },
       ['조건이 맞으면 앞 일들, 아니면 뒤 일들', '만약 특성 적 없음 Cultist: 급증 / 아니면: 판정 의지 3 그리고 실패하면 공포 +2'],
     ],
     [/^급증$/, 'surgeNow', () => ({}), ['급증(한 장 더 뽑기)', '급증']],
@@ -568,14 +572,15 @@ MKH.auto = (function () {
       ['같은 장소 다른 조사자의 자원을 모두 가져오기(라운드 끝에 내 자원을 모두 돌려줌)', '자원 빌리기'],
     ],
     [
-      /^다음 카드 비용 -(\d+) (자산|사건|카드)(?: ([A-Za-z|]+))?( 행동 없이)?(?: (\d+)장)?$/,
+      /^다음 카드 비용 -(\d+) (자산|사건|카드)(?: ([A-Za-z|]+))?(?: 직업 ([a-z]+))?( 행동 없이)?(?: (\d+)장)?$/,
       'nextCut',
       (found) => ({
         by: Number(found[1]),
         type: ATTACH_TYPES[found[2]],
         traits: found[3] ? found[3].split('|') : [],
-        free: Boolean(found[4]),
-        count: Number(found[5] || 1),
+        faction: found[4] || '',
+        free: Boolean(found[5]),
+        count: Number(found[6] || 1),
       }),
       /* 12-19 19:26 망령 「만사에 대비하라 … 플레이 할 때마다 1자원 추가 + 행동 한 번씩 보충」: 「행동 없이 n장」 = n장까지 행동을 쓰지 않고 내기(단계가 바뀌면 남은 몫은 사라진다). */
       ['다음에 내는 그 카드(종류 · 영어 특성)의 비용 깎기(「행동 없이 n장」 = n장까지 행동 없이)', '다음 카드 비용 -1 자산 행동 없이 3장'],
@@ -647,7 +652,7 @@ MKH.auto = (function () {
     [
       /^결정(?: (같은 장소 조사자마다|같은 장소 한 사람|조사자마다))?: (.+)$/,
       'decide',
-      (found) => ({ scope: found[1] || '', options: found[2].split(' | ').map((text) => failOption(text)) }),
+      (found) => ({ scope: found[1] || '', options: splitOut(found[2], ' | ').map((text) => failOption(text)) }),
       ['하나 고르기(판 위 띠 「결정」)', '결정: 세력 파멸 +1 | 단서 놓기 1 | 공포 +2'],
     ],
     [
@@ -1011,7 +1016,7 @@ MKH.auto = (function () {
       ['고른 적 쓰러뜨리기(적 골라 판정 뒤)', '고른 적 쓰러뜨리기'],
     ],
     [
-      /^적 골라 판정 (의지|지식|힘|민첩) ((?:전투값|회피값|공포값|피해값|남은 체력|\d+)(?: \+ (?:전투값|회피값|공포값|피해값|남은 체력|\d+))*)( 정예 빼고)?( 소진된)?(?: 특성 (\S+))?$/,
+      /^적 골라 판정 (의지|지식|힘|민첩) ((?:전투값|회피값|공포값|피해값|남은 체력|체력|낮은 값|\d+)(?: \+ (?:전투값|회피값|공포값|피해값|남은 체력|체력|낮은 값|\d+))*)( 정예 빼고)?( 소진된)?(?: 특성 (\S+))?$/,
       'enemyTest',
       (found) => ({
         target: 'enemy',
@@ -1138,6 +1143,512 @@ MKH.auto = (function () {
   const ACT_KINDS = { 조사: 'investigate', 전투: 'fight', 회피: 'evade' };
   const TAKE_KEYS = { 피해: 'damage', 공포: 'horror' };
 
+  /* ── 조각 01_effects_more.js — 일의 표에 더하는 줄: 토큰 고르기 · 바꾸기, 셈만큼, 적 고르기, 골라 내기 ── */
+  /* 12-22 망령 「남긴것 자동화 해」: 한 장짜리로 남겼던 조사자 카드들. 토큰 목록은 「,」로 잇고(skull,cultist) 묶음 이름 「기호」(숫자가 아닌 것) ·
+     「나쁜기호」(해골 · 추종자 · 석판 · 고대의 것 · 자동 실패) · 「숫자」도 쓴다. 실행은 room/state 0792_tokens · 0793_player_more. */
+  const tokenWords = (text) => (text ? text.split(',') : []);
+
+  /* 「토큰 n개 공개: 하나마다 bless → 공포 -1 / 있으면 curse → …」의 갈래들. */
+  function peekClause(text) {
+    const found = text.match(/^(하나마다|있으면|없으면) (\S+) → (.+)$/);
+    return found
+      ? { how: found[1], tokens: tokenWords(found[2]), effects: parseLinked(found[3]) }
+      : { how: '', tokens: [], effects: [parseEffect(text)] };
+  }
+
+  function skillsOf(text) {
+    return text.split(' ').map((word) => STAT_KEYS[word]);
+  }
+
+  EFFECTS.push(
+    [
+      /^필요 뽑은 토큰(?: (말고 )?(\S+))?(?: (\d+)개)?$/,
+      'needDrawn',
+      (found) => ({ except: Boolean(found[1]), tokens: tokenWords(found[2]), count: Number(found[3] || 1) }),
+      ['내 판정에서 그 토큰(「말고」 = 그 밖의 토큰)이 나왔을 때만(판정 띠에 뜸)', '필요 뽑은 토큰 말고 auto_fail'],
+    ],
+    [/^필요 토큰 뽑기 전$/, 'needUndrawn', () => ({}), ['내 판정에서 아직 토큰을 안 뽑았을 때만(판정 띠에 뜸)', '필요 토큰 뽑기 전']],
+    [
+      /^토큰 다시 뽑기(?: 말고 (\S+))?(?: 나오면 (\S+): (.+))?$/,
+      'tokenRedo',
+      (found) => ({ except: tokenWords(found[1]), then: tokenWords(found[2]), effects: found[3] ? parseLinked(found[3]) : [] }),
+      ['뽑은 토큰 하나를 골라 무르고 새로 뽑기(새 토큰이 그것이면 뒤의 일)', '토큰 다시 뽑기 말고 auto_fail 나오면 auto_fail: 이 카드 게임에서 빼기'],
+    ],
+    [
+      /^토큰 (?:(\d+)개|난이도 초과만큼 더|기호까지) 공개해 (\d+)개 고르기( 나쁜기호 먼저)?$/,
+      'tokenChoose',
+      (found) => ({
+        count: Number(found[1] || 0),
+        over: /난이도/.test(found[0]),
+        until: /기호까지/.test(found[0]),
+        keep: Number(found[2]),
+        badFirst: Boolean(found[3]),
+      }),
+      ['뽑는 대신 여러 개를 공개해 그중에서 골라 적용(나머지는 무시)', '토큰 3개 공개해 2개 고르기'],
+    ],
+    [
+      /^토큰 무르기(?: (\S+))?$/,
+      'tokenCancel',
+      (found) => ({ tokens: tokenWords(found[1]) }),
+      ['뽑은 토큰 하나를 취소(새로 뽑지 않음)', '토큰 무르기 skull,cultist,tablet,elder_thing'],
+    ],
+    [
+      /^토큰 (\S+)을 (\S+)으로( 돌려놓기)?$/,
+      'tokenSwap',
+      (found) => ({ tokens: tokenWords(found[1]), to: found[2], back: Boolean(found[3]) }),
+      ['뽑은 토큰 하나를 다른 토큰으로 치기(원래 토큰은 판정 뒤 주머니로)', '토큰 bless,curse을 elder_sign으로'],
+    ],
+    [/^토큰 대신 (\S+)$/, 'tokenPretend', (found) => ({ to: found[1] }), ['토큰을 뽑지 않고 그 토큰이 나온 것으로', '토큰 대신 elder_sign']],
+    [/^토큰 하나 더 공개$/, 'tokenMore', () => ({}), ['지금 판정에 토큰을 하나 더 공개', '토큰 하나 더 공개']],
+    [/^한 장 더 뒤집어 공개$/, 'tokenMoreFlip', () => ({}), ['하나 더 공개해 − 를 + 로(해골이면 자동 실패)', '한 장 더 뒤집어 공개']],
+    [/^이 판정 자동 성공( 차이 0)?$/, 'testWins', (found) => ({ zero: Boolean(found[1]) }), ['지금 판정을 자동 성공으로', '이 판정 자동 성공']],
+    [/^이 판정 토큰 안 뽑기$/, 'testNoToken', () => ({}), ['지금 판정에서 토큰을 뽑지 않음', '이 판정 토큰 안 뽑기']],
+    [
+      /^(다음 판정|차례 끝까지) 토큰 안 뽑기$/,
+      'laterNoToken',
+      (found) => ({ until: found[1] }),
+      ['다음 판정(차례 끝까지의 판정)에 토큰을 뽑지 않음', '다음 판정 토큰 안 뽑기'],
+    ],
+    [
+      /^(이 판정|다음 전투) 토큰값 (\S+) = ([+-]?\d+)$/,
+      'tokenWorth',
+      (found) => ({ later: found[1] === '다음 전투', tokens: tokenWords(found[2]), value: Number(found[3]) }),
+      ['그 토큰들의 보정값을 그 수로(효과도 무시)', '이 판정 토큰값 bless,curse = 1'],
+    ],
+    [
+      /^토큰 (?:(\d+)개|(\S+)까지) 공개: (.+)$/,
+      'tokenShow',
+      (found) => ({ count: Number(found[1] || 0), until: tokenWords(found[2]), clauses: found[3].split(' / ').map((text) => peekClause(text)) }),
+      ['판정 밖에서 토큰을 공개해 보기(주머니에 그대로)', '토큰 5개 공개: 있으면 bless,elder_sign → 폭로 취소'],
+    ],
+    [
+      /^토큰 하나씩 공개 기호까지: (.+)$/,
+      'tokenPush',
+      (found) => ({ seen: [], effects: parseLinked(found[1]) }),
+      ['멈출 때까지 하나씩 공개 — 나쁜 기호가 나오면 끝, 멈추면 하나마다 그 일', '토큰 하나씩 공개 기호까지: 카드 뽑기 1'],
+    ],
+    [/^토큰 하나씩 공개 21$/, 'tokenJack', () => ({ seen: [] }), ['21 아니면 버스트', '토큰 하나씩 공개 21']],
+    [/^무작위 토큰 봉인$/, 'sealRandom', () => ({}), ['주머니에서 무작위로 하나를 이 카드에 봉인', '무작위 토큰 봉인']],
+    [
+      /^((?:(?! 그리고 )[^:{])+?)만큼(?: 최대 (\d+))?: (.+)$/,
+      'times',
+      (found) => ({ count: found[1], max: Number(found[2] || 0), effects: parseLinked(found[3]) }),
+      [
+        '그 셈만큼 뒤의 일을 되풀이(셈: 성공 차이 · 판정 차이 · 난이도 초과 · 장막 · 주머니 bless · 뽑은 curse · 고른 적 공포 …)',
+        '성공 차이만큼 최대 5: 주머니 +bless',
+      ],
+    ],
+    [
+      /^(자원|공포|피해|단서) X 내고 (\d+)~(\d+): (.+)$/,
+      'payX',
+      (found) => ({ pay: found[1], from: Number(found[2]), to: Number(found[3]), text: found[4] }),
+      ['몇을 낼지 골라 그만큼 내고, 뒤의 일의 X 를 그 수로', '자원 X 내고 1~3: 판정 보정 +X'],
+    ],
+    [
+      /^수 X 고르기 (\d+)~(\d+) (.+?): (.+)$/,
+      'askX',
+      (found) => ({ from: Number(found[1]), to: Number(found[2]), what: found[3], text: found[4] }),
+      ['탁자가 못 세는 수를 사람이 골라 뒤의 일의 X 로', '수 X 고르기 1~5 이번 차례에 한 행동: 자원 +X'],
+    ],
+    [
+      /^같은 카드 (\d+)장 올림이면 (.+)$/,
+      'ifCopies',
+      (found) => ({ count: Number(found[1]), effects: parseLinked(found[2]) }),
+      ['같은 카드를 그만큼 올렸을 때 한 번', '같은 카드 3장 올림이면 이 판정 자동 성공'],
+    ],
+    [
+      /^기본값 ((?:의지|지식|힘|민첩)(?: (?:의지|지식|힘|민첩))*|판정 능력) = (\d+|자원 절반) (판정|차례|라운드)$/,
+      'baseSet',
+      (found) => ({
+        skills: found[1] === '판정 능력' ? [] : skillsOf(found[1]),
+        value: Number(found[2]) || 0,
+        half: found[2] === '자원 절반',
+        until: found[3],
+      }),
+      ['능력의 기본값을 그 수로(자원 절반 = 자원 판정 — 능력 아이콘은 안 셈)', '기본값 의지 지식 = 5 차례'],
+    ],
+    [
+      /^라운드 끝까지 ((?:의지|지식|힘|민첩)(?: (?:의지|지식|힘|민첩))*) 대신 (의지|지식|힘|민첩)$/,
+      'useInstead',
+      (found) => ({ skills: skillsOf(found[1]), to: SKILL_KEYS[found[2]] }),
+      ['라운드 동안 그 능력 대신 쓸 수 있는 능력(높은 쪽을 셈)', '라운드 끝까지 힘 민첩 대신 지식'],
+    ],
+    [
+      /^차례 끝까지 (조사|전투|회피) \+(\d+)$/,
+      'turnKind',
+      (found) => ({ kind: ACT_KINDS[found[1]], by: Number(found[2]) }),
+      ['차례 끝까지 그 판정에 보정', '차례 끝까지 조사 +3'],
+    ],
+    [
+      /^다음 판정 \+차이 최대 (\d+)$/,
+      'nextByMargin',
+      (found) => ({ max: Number(found[1]) }),
+      ['성공한 차이만큼 이번 단계의 다음 판정에', '다음 판정 +차이 최대 3'],
+    ],
+    [/^난이도 -(\d+)$/, 'easier', (found) => ({ by: Number(found[1]) }), ['지금 판정의 난이도 내리기', '난이도 -2']],
+    [/^마지막 판정 다시(?: \+(\d+))?$/, 'retest', (found) => ({ by: Number(found[1] || 0) }), ['방금 끝낸 판정을 다시 시도', '마지막 판정 다시 +2']],
+    [/^성공 차이 ([+-]\d+)$/, 'marginBy', (found) => ({ by: Number(found[1]) }), ['성공한 차이를 그만큼 바꾸기(0 밑으로는 안 감)', '성공 차이 +1']],
+    [
+      /^적 고르기 (여기|교전|[12]칸|2칸 공개|다른 곳|아무 곳)( 정예 빼고)?(?: 특성 (\S+))?: (.+)$/,
+      'withEnemy',
+      (found) => ({ reach: found[1], notElite: Boolean(found[2]), trait: found[3] || '', effects: parseLinked(found[4]) }),
+      ['그 거리 안의 적을 하나 골라 「고른 적 …」 일들을', '적 고르기 2칸 정예 빼고: 고른 적 불러오기 그리고 고른 적 전투 판정'],
+    ],
+    [/^고른 적 불러오기$/, 'pullEnemy', () => ({}), ['고른 적을 내 장소로 옮겨 교전', '고른 적 불러오기']],
+    [/^고른 적에게 가서 교전$/, 'chaseEnemy', () => ({}), ['고른 적의 장소로 옮겨 교전', '고른 적에게 가서 교전']],
+    [/^고른 적과 자리 바꾸기$/, 'swapEnemy', () => ({}), ['고른 적과 장소를 바꿈', '고른 적과 자리 바꾸기']],
+    [
+      /^고른 적 쪽으로 (\d+)칸( 들어간 곳마다 단서)?$/,
+      'towardEnemy',
+      (found) => ({ steps: Number(found[1]), clue: Boolean(found[2]) }),
+      ['고른 적 쪽 가장 짧은 길로 이동', '고른 적 쪽으로 2칸'],
+    ],
+    [
+      /^고른 적 피해 (\d+)(?: 정예 (\d+))?$/,
+      'hurtPicked',
+      (found) => ({ count: Number(found[1]), elite: Number(found[2] || 0) }),
+      ['고른 적에게 피해', '고른 적 피해 2'],
+    ],
+    [/^고른 적 파멸 ([+-]\d+)$/, 'doomPicked', (found) => ({ by: Number(found[1]) }), ['고른 적의 파멸', '고른 적 파멸 -1']],
+    [
+      /^고른 적 소진( 다음 정비에 준비 안 함)?$/,
+      'tapPicked',
+      (found) => ({ stay: Boolean(found[1]) }),
+      ['고른 적을 소진(교전은 그대로 — 준비 안 함은 정예 빼고)', '고른 적 소진'],
+    ],
+    [
+      /^고른 적 (전투|회피) 판정(?: 능력 (의지|지식|힘|민첩))?$/,
+      'testPicked',
+      (found) => ({ kind: ACT_KINDS[found[1]], skill: found[2] ? SKILL_KEYS[found[2]] : '' }),
+      ['고른 적에게 그 판정(행동을 더 쓰지 않음)', '고른 적 전투 판정'],
+    ],
+    [
+      /^고른 적 (이어진|아무) 장소로$/,
+      'nudgePicked',
+      (found) => ({ anywhere: found[1] === '아무' }),
+      ['고른 적(정예 빼고)을 이어진 장소나 아무 장소로(고르기)', '고른 적 아무 장소로'],
+    ],
+    /* 12-22 망령 「남긴것 자동화 해」: 「판정을 연 뒤의 효과」 참고 줄만 있던 전투 · 조사 · 회피 카드 — 연 뒤(보정) · 끝나면(성공이든 실패든). */
+    [
+      /^연 뒤 (.+)$/,
+      'openDo',
+      (found) => ({ effects: parseLinked(found[1]) }),
+      ['행동 줄이 판정을 열자마자 하는 일', '연 뒤 {만약 고른 적 소진: 판정 보정 +2}'],
+    ],
+    [
+      /^끝나면 (.+)$/,
+      'afterDo',
+      (found) => ({ effects: parseLinked(found[1]) }),
+      ['판정이 끝나면(성공이든 실패든)', '끝나면 만약 뽑은 토큰 skull: 이 카드 버리기'],
+    ],
+    [
+      /^판정한 적 피해 차이 (\d+)~(\d+)$/,
+      'hitByMargin',
+      (found) => ({ from: Number(found[1]), to: Number(found[2]) }),
+      ['판정한 적에게 성공한 차이만큼 피해(적어도 · 많아야)', '판정한 적 피해 차이 1~5'],
+    ],
+    [
+      /^이 카드 (판정한 적|내 장소)에 붙이기$/,
+      'selfAttach',
+      (found) => ({ to: found[1] }),
+      ['이 카드를 판정한 적이나 내 장소에 붙이기', '이 카드 판정한 적에 붙이기'],
+    ],
+    [
+      /^이 판정 능력 (의지|지식|힘|민첩)$/,
+      'testSkill',
+      (found) => ({ skill: STAT_KEYS[found[1]] }),
+      ['지금 판정의 능력을 바꾸기', '연 뒤 {결정: 이 판정 능력 의지 | 이 판정 능력 민첩}'],
+    ],
+    [
+      /^조사할 장소 고르기 (이어진 곳|2칸|공개된 곳)( 가서)?$/,
+      'testPlace',
+      (found) => ({ reach: found[1], go: Boolean(found[2]) }),
+      ['다른 공개된 장소를 그곳에 있는 것처럼 조사(난이도 · 단서도 그 장소 — 「가서」면 옮긴 뒤)', '연 뒤 조사할 장소 고르기 공개된 곳'],
+    ],
+    [
+      /^셈 X (.+?): (.+)$/,
+      'countX',
+      (found) => ({ count: found[1], text: found[2] }),
+      ['탁자가 센 수를 뒤의 일의 X 로(셈은 「…만큼」과 같음)', '셈 X 내 장소 적: 토큰 1+X개 공개해 1개 고르기'],
+    ],
+    [
+      /^물건 버리고 X = 비용: (.+?)(?: \/ 판에 있었으면: (.+))?$/,
+      'tossItem',
+      (found) => ({ text: found[1], fromPlay: found[2] || '' }),
+      ['손 · 플레이 영역의 손 칸 물건(Item)을 골라 버리고 그 비용을 X 로', '물건 버리고 X = 비용: 판정 보정 +X / 판에 있었으면: 성공하면 자원 +X'],
+    ],
+    [/^이어 조사하기$/, 'chainTest', () => ({}), ['내 장소와 이어진 장소를 장막이 낮은 차례로 한 번씩, 실패할 때까지 조사', '이어 조사하기']],
+    [/^모든 장소 단서 1씩$/, 'clueEach', () => ({}), ['공개된 장소마다 단서 1 발견', '성공하면 모든 장소 단서 1씩']],
+    [
+      /^다른 적마다 피해 (\d+)$/,
+      'hitOthers',
+      (found) => ({ count: Number(found[1]) }),
+      ['내 장소의 다른 적(판정한 적 빼고) 모두 피해', '성공하면 다른 적마다 피해 1'],
+    ],
+    [/^손 모두 덱에 섞고 그만큼 뽑기$/, 'handRenew', () => ({}), ['손을 모두 덱에 섞고 같은 장수를 뽑기', '손 모두 덱에 섞고 그만큼 뽑기']],
+    [/^이 카드 덱에 섞기$/, 'selfToDeck', () => ({}), ['이 카드를 내 덱에 넣고 섞기', '이 카드 덱에 섞기']],
+    [
+      /^고른 적 (냉담|글 없음|피해 안 받음|전투 0|(?:(?:전투|회피|피해|공포) -(?:\d+|차이)(?: |$))+) ?(차례|단계|라운드|다음 공격)까지$/,
+      'markPicked',
+      (found) => ({ what: found[1].trim(), until: found[2] }),
+      ['고른 적에 그때까지 붙는 것(냉담 · 글 없음 · 수치)', '고른 적 전투 -2 회피 -2 차례까지'],
+    ],
+    [/^고른 적 교전 풀기$/, 'freePicked', () => ({}), ['고른 적의 교전 풀기', '고른 적 교전 풀기']],
+    [
+      /^고른 적에 결속 (\S+) (무작위 )?붙이기$/,
+      'bondPicked',
+      (found) => ({ trait: found[1], random: Boolean(found[2]) }),
+      ['따로 둔 그 특성의 결속 카드를 고른 적에', '고른 적에 결속 Rot 무작위 붙이기'],
+    ],
+    [
+      /^내 (피해|공포|상처) (\d+)(?: 정예 (\d+))? (고른|판정한) 적에게$/,
+      'passHurt',
+      (found) => ({ from: found[1], count: Number(found[2]), elite: Number(found[3] || found[2]), tested: found[4] === '판정한' }),
+      ['내 피해(공포 · 둘 다)를 그 적에게 피해로 옮기기', '내 피해 1 판정한 적에게'],
+    ],
+    [
+      /^피해 나누기 (\d+)( 이어진 곳까지)?$/,
+      'splitHits',
+      (found) => ({ count: Number(found[1]), near: Boolean(found[2]) }),
+      ['같은 장소의 적에게 피해를 1씩 골라 나누기', '피해 나누기 3'],
+    ],
+    [
+      /^다른 교전 적 모두 (회피|교전 풀기)$/,
+      'othersOff',
+      (found) => ({ evade: found[1] === '회피' }),
+      ['판정한 적 말고 나와 교전한 적 모두', '다른 교전 적 모두 회피'],
+    ],
+    [
+      /^조우 덱( 위 \d+장)?( 버린 더미도)?에서 적 골라 (교전|소진 교전|뽑기)( 정예 빼고)?(?: 그리고 (.+))?$/,
+      'huntDeck',
+      (found) => ({
+        top: Number((found[1] || '').replace(/\D/g, '')),
+        discard: Boolean(found[2]),
+        how: found[3],
+        notElite: Boolean(found[4]),
+        effects: found[5] ? parseLinked(found[5]) : [],
+      }),
+      ['조우 덱에서 적을 골라 나와 교전시키거나 뽑기(덱은 섞음)', '조우 덱 위 9장에서 적 골라 교전 정예 빼고'],
+    ],
+    [
+      /^이동 고르기 (이어진 곳|[23]칸|공개된 곳|공개 안 된 곳)( 공개된 곳만)?( 교전 안 함)?(?: ×(\d+|차이)까지)?$/,
+      'walkPick',
+      (found) => ({ reach: found[1], open: Boolean(found[2]), quiet: Boolean(found[3]), left: Number(found[4]) || 1, margin: found[4] === '차이' }),
+      ['장소를 골라 이동(멈출 수 있음)', '이동 고르기 이어진 곳 교전 안 함 ×3까지'],
+    ],
+    [
+      /^골라 들이기 (손|버린 더미|모두의 버린 더미|덱|덱 위 \d+장|덱과 버린 더미) (\S+)(?: 비용 (그대로|-\d+|-X|-차이|X))?(?: (차례 끝에 손으로|라운드 끝에 버리기|라운드 끝에 덱에 섞기))?$/,
+      'putPick',
+      (found) => ({ from: found[1], traits: found[2] === '아무거나' ? [] : found[2].split('|'), cost: found[3] || '', after: found[4] || '' }),
+      ['자산을 골라 바로 플레이 영역에(비용을 적으면 그만큼 냄)', '골라 들이기 손 Item 차례 끝에 손으로'],
+    ],
+    [
+      /^골라 손에 들고 내기 (버린 더미|버린 더미 맨 위|덱|덱 위 \d+장) (자산|사건|카드) (\S+)(?: 비용 -(\d+))?(?: 낸 뒤 (덱 밑으로|게임에서 빼기|덱에 섞기))?( 행동 들여)?$/,
+      'fetchPlay',
+      (found) => ({
+        from: found[1],
+        type: ATTACH_TYPES[found[2]],
+        traits: found[3] === '아무거나' ? [] : found[3].split('|'),
+        by: Number(found[4] || 0),
+        after: found[5] || '',
+        paid: Boolean(found[6]),
+      }),
+      [
+        '골라 손에 들면 행동 없이 깎은 비용으로 낼 수 있음(손 카드 창에서)',
+        '골라 손에 들고 내기 버린 더미 사건 Spell|Insight 비용 -1 낸 뒤 게임에서 빼기',
+      ],
+    ],
+    [
+      /^자산 골라 손으로 (\S+)$/,
+      'assetBack',
+      (found) => ({ traits: found[1] === '아무거나' ? [] : found[1].split('|') }),
+      ['내 자산을 골라 손으로', '자산 골라 손으로 Item'],
+    ],
+    [
+      /^올린 카드 (하나|모두) 돌려받기$/,
+      'commitBack',
+      (found) => ({ all: found[1] === '모두' }),
+      ['판정에 올린 (다른) 카드를 버리지 않고 손으로', '올린 카드 하나 돌려받기'],
+    ],
+    [
+      /^손 카드 이 카드 밑에( 약점 빼고)?$/,
+      'tuckHand',
+      (found) => ({ safe: Boolean(found[1]) }),
+      ['손 카드 하나를 이 카드 밑에', '손 카드 이 카드 밑에 약점 빼고'],
+    ],
+    [
+      /^손에서 덱으로 골라 섞은 뒤 (.+)$/,
+      'handToDeckPick',
+      (found) => ({ effects: parseLinked(found[1]) }),
+      ['손에서 약점 아닌 카드를 몇이든 골라 덱에 섞고 나서 그 일', '손에서 덱으로 골라 섞은 뒤 손 8까지 채우기'],
+    ],
+    [
+      /^손 (\d+)장까지 골라 버리고 하나마다 (.+)$/,
+      'burnHand',
+      (found) => ({ count: Number(found[1]), effects: parseLinked(found[2]) }),
+      ['손 카드를 몇 장까지 버리고 버린 만큼 그 일', '손 2장까지 골라 버리고 하나마다 자원 +1'],
+    ],
+    [/^덱 위와 손 바꾸기$/, 'swapTop', () => ({}), ['덱 맨 위 카드와 손 카드를 바꾸기', '덱 위와 손 바꾸기']],
+    [/^덱 위 카드 판정에 올리기$/, 'commitTop', () => ({}), ['덱 맨 위 카드를 지금 판정에 올리기', '덱 위 카드 판정에 올리기']],
+    [
+      /^붙은 카드 골라 (판정에 올리기|뽑기)$/,
+      'useTucked',
+      (found) => ({ draw: found[1] === '뽑기' }),
+      ['이 카드 밑(붙은) 카드를 골라 쓰기', '붙은 카드 골라 판정에 올리기'],
+    ],
+    [
+      /^내 카드 파멸 -(\d+) 어디든$/,
+      'doomAway',
+      (found) => ({ count: Number(found[1]) }),
+      ['판의 카드(적 · 장소 · 조사자 카드 · 주요사건)를 골라 파멸 빼기', '내 카드 파멸 -1 어디든'],
+    ],
+    [/^주요사건 안 넘어감 단계까지$/, 'holdAgenda', () => ({}), ['이번 단계 동안 파멸이 차도 주요사건을 넘기지 않음', '주요사건 안 넘어감 단계까지']],
+    [
+      /^내 장소 장막 -(\d+|차이) (차례|라운드|계속)$/,
+      'shroudDown',
+      (found) => ({ by: Number(found[1]) || 0, margin: found[1] === '차이', until: found[2] }),
+      ['내 장소의 장막값을 그때까지 내리기', '내 장소 장막 -1 차례'],
+    ],
+    [
+      /^외상 (육체|정신) (\d+)$/,
+      'trauma',
+      (found) => ({ kind: found[1] === '육체' ? 'physical' : 'mental', count: Number(found[2]) }),
+      ['외상(시나리오 끝 정산에 저절로 적힘)', '외상 육체 1'],
+    ],
+    [/^쓰러짐$/, 'fallNow', () => ({}), ['이 조사자가 쓰러짐', '쓰러짐']],
+    [
+      /^교전 적 모두 쓰러뜨리기 정예 빼고$/,
+      'slayEngaged',
+      () => ({}),
+      ['나와 교전한 정예 아닌 적 모두 쓰러뜨리기', '교전 적 모두 쓰러뜨리기 정예 빼고'],
+    ],
+    [
+      /^모든 조사자 ((?:(?:의지|지식|힘|민첩) [+-]\d+ ?)+)단계까지$/,
+      'phaseAll',
+      (found) => ({ mods: Array.from(found[1].matchAll(/(의지|지식|힘|민첩) ([+-]\d+)/g), (one) => [SKILL_KEYS[one[1]], Number(one[2])]) }),
+      ['이번 단계 동안 조사자 모두의 능력치', '모든 조사자 의지 +1 힘 -1 단계까지'],
+    ],
+    [
+      /^(같은 장소 |1칸 )?(조사자마다|한 조사자)에게 (.+)$/,
+      'toSeat',
+      (found) => ({ reach: (found[1] || '').trim(), all: found[2] === '조사자마다', effects: parseLinked(found[3]) }),
+      ['조사자마다 · 한 조사자를 골라 그 일을', '한 조사자에게 카드 뽑기 3'],
+    ],
+  );
+
+  EFFECTS.push(
+    [
+      /^이 판정에 걸기 (\d+)번$/,
+      'hang',
+      (found) => ({ count: Number(found[1]) }),
+      ['이 카드의 단추를 이 판정의 띠에 몇 번까지 띄움(낸 사건 — 삼세판)', '이 판정에 걸기 2번'],
+    ],
+    [/^걸어 둔 몫 쓰기$/, 'hangUse', () => ({}), ['이 판정에 건 횟수를 하나 씀', '걸어 둔 몫 쓰기']],
+    [
+      /^판정한 카드 토큰 -(\d+)$/,
+      'sourceSpend',
+      (found) => ({ count: Number(found[1]) }),
+      ['지금 판정을 연 카드(무기)의 토큰을 씀', '판정한 카드 토큰 -1'],
+    ],
+    [
+      /^판정한 적으로: (.+)$/,
+      'withTested',
+      (found) => ({ effects: parseLinked(found[1]) }),
+      ['지금 판정의 적을 고른 적으로 두고 뒤의 일을', '판정한 적으로: 고른 적 피해 1'],
+    ],
+    [/^판정 결과 넣지 않기$/, 'noOutcome', () => ({}), ['판정의 보통 결과(피해 · 회피 · 단서)를 넣지 않음', '판정 결과 넣지 않기']],
+    [/^판정 결과 ([+-]\d+)$/, 'amountBy', (found) => ({ by: Number(found[1]) }), ['성공했을 때 넣을 양(피해 · 단서)을 더하기', '판정 결과 +1']],
+    [
+      /^이 올린 카드 판정 뒤 (손으로|게임에서 빼기|덱에 섞기)( 성공하면)?$/,
+      'commitLater',
+      (found) => ({ to: found[1], onSuccess: Boolean(found[2]) }),
+      ['올린 이 카드를 버리는 대신', '이 올린 카드 판정 뒤 손으로'],
+    ],
+    [
+      /^자산 고르기( 같은 장소)?(?: 특성 (\S+))?: (.+)$/,
+      'withAsset',
+      (found) => ({ here: Boolean(found[1]), traits: found[2] ? found[2].split('|') : [], effects: parseLinked(found[3]) }),
+      ['내(같은 장소 조사자의) 자산을 하나 골라 「고른 자산 …」 일들을', '자산 고르기 같은 장소 특성 Spell|Relic: 고른 자산 토큰 +3'],
+    ],
+    [/^고른 자산 토큰 ([+-]\d+)$/, 'assetTokens', (found) => ({ by: Number(found[1]) }), ['고른 자산의 토큰', '고른 자산 토큰 +3']],
+    [/^고른 자산 (버리기|손으로|준비|소진)$/, 'assetDo', (found) => ({ what: found[1] }), ['고른 자산을 버리기 · 준비 · 소진', '고른 자산 버리기']],
+    [/^라운드 끝에 일: (.+)$/, 'atRoundEnd', (found) => ({ text: found[1] }), ['이번 라운드가 끝날 때 하는 일', '라운드 끝에 일: 카드 뽑기 1']],
+    [/^다음 차례 행동 ([+-]\d+)$/, 'actionBonus', (found) => ({ count: Number(found[1]) }), ['다음 차례에 행동 더', '다음 차례 행동 +1']],
+    [/^고른 자산 파멸 \+(\d+)$/, 'assetDoom', (found) => ({ by: Number(found[1]) }), ['고른 자산에 파멸', '고른 자산 파멸 +1']],
+    [
+      /^적마다 (여기|1칸): (.+)$/,
+      'eachEnemy',
+      (found) => ({ reach: found[1], effects: parseLinked(found[2]) }),
+      ['그 거리 안의 적마다 「고른 적 …」 일들을', '적마다 1칸: 고른 적 피해 1'],
+    ],
+    [
+      /^적 모두 한 걸음( 정예 빼고)?$/,
+      'foesStep',
+      (found) => ({ notElite: Boolean(found[1]) }),
+      ['교전 안 한 적마다 가장 가까운 조사자 쪽으로 한 걸음', '적 모두 한 걸음 정예 빼고'],
+    ],
+    [
+      /^조우 덱 위 (\d+)장에서 골라 뽑기$/,
+      'encTopPick',
+      (found) => ({ count: Number(found[1]) }),
+      ['조우 덱 위 카드 중 하나를 골라 뽑고 나머지는 버리기', '조우 덱 위 3장에서 골라 뽑기'],
+    ],
+    [
+      /^덱 위 (\d+)장에서 골라 뽑기 (\d+)장( 2배)?$/,
+      'topPick',
+      (found) => ({ count: Number(found[1]), left: Number(found[2]) * (found[3] ? 2 : 1) }),
+      ['덱 위 n장 중 골라 손으로(덱은 섞음)', '덱 위 6장에서 골라 뽑기 2장'],
+    ],
+    [
+      /^모두의 덱 위 (\d+)장씩 세 더미$/,
+      'threePiles',
+      (found) => ({ rounds: Number(found[1]) }),
+      ['조사자마다 덱 위 카드를 한 장씩 모은 더미 중 하나를 골라 각자 뽑기(나머지는 게임에서 빼고 약점은 덱에)', '모두의 덱 위 3장씩 세 더미'],
+    ],
+    [/^단서 옮겨 오기 (\d+)$/, 'clueHere', (found) => ({ count: Number(found[1]) }), ['다른 장소의 단서를 내 장소로', '단서 옮겨 오기 1']],
+    [/^이번 신화 조우 없음$/, 'skipDraw', () => ({}), ['이번 라운드 신화 단계의 조우 카드 뽑기를 건너뜀', '이번 신화 조우 없음']],
+    [
+      /^버린 더미 자산 빼고 비용만큼 자원 (\S+)$/,
+      'scrapAsset',
+      (found) => ({ traits: found[1].split('|') }),
+      ['버린 더미의 자산을 골라 게임에서 빼고 인쇄 비용만큼 자원', '버린 더미 자산 빼고 비용만큼 자원 Item'],
+    ],
+    [/^고른 적 버리기$/, 'discardPicked', () => ({}), ['고른 적을 조우 버린 더미로', '고른 적 버리기']],
+    [
+      /^결속 (\S+) 모두 이 카드에 붙이기$/,
+      'bondedHere',
+      (found) => ({ code: found[1] }),
+      ['따로 둔 그 결속 카드를 모두 이 카드에', '결속 06331 모두 이 카드에 붙이기'],
+    ],
+    [/^붙은 카드 하나 덱에 섞기$/, 'attachedToDeck', () => ({}), ['이 카드에 붙은 카드 하나를 내 덱에', '붙은 카드 하나 덱에 섞기']],
+  );
+
+  /* 「만약 …」의 조건도 여럿이 함께 쓰는 것만. */
+  const MORE_IF_CONDS = [
+    [/^판정 (전투|조사|회피)$/, (found) => ({ kind: 'testKind', want: true, test: ACT_KINDS[found[1]] })],
+    [/^뽑은 토큰 (\S+)$/, (found) => ({ kind: 'drawnToken', want: true, tokens: tokenWords(found[1]) })],
+    [/^고른 적 정예$/, () => ({ kind: 'pickedElite', want: true })],
+    [/^고른 적 파멸 있음$/, () => ({ kind: 'pickedDoom', want: true })],
+    [/^내 카드 직업 (\S+)$/, (found) => ({ kind: 'myClass', want: true, faction: found[1] })],
+    [/^교전 적 없음$/, () => ({ kind: 'freeOfEnemies', want: true })],
+    [/^내 장소 적 없음$/, () => ({ kind: 'clearHere', want: true })],
+    [/^붙은 카드 있음$/, () => ({ kind: 'hasTucked', want: true })],
+    [/^이 카드 토큰 없음$/, () => ({ kind: 'noTokens', want: true })],
+    [/^(쓰러뜨림|마지막 단서)$/, (found) => ({ kind: found[1] === '쓰러뜨림' ? 'beaten' : 'lastClue', want: true })],
+    [/^차이 (\d+)( 이상| 미만)?$/, (found) => ({ kind: 'wonBy', want: true, count: Number(found[1]), how: (found[2] || '').trim() })],
+    [/^실패 차이 (\d+)$/, (found) => ({ kind: 'lostBy', want: true, count: Number(found[1]) })],
+    [/^난이도 (\d+)$/, (found) => ({ kind: 'difficultyIs', want: true, count: Number(found[1]) })],
+    [/^고른 적 소진$/, () => ({ kind: 'pickedSpent', want: true })],
+    [/^고른 적 교전 (나|남|안 함)$/, (found) => ({ kind: 'pickedHeld', want: true, by: found[1] })],
+    [/^고른 적만 교전$/, () => ({ kind: 'pickedOnly', want: true })],
+    [/^내 장소 소진된 적 있음$/, () => ({ kind: 'spentHere', want: true })],
+    [/^단서 (\d+) 이상$/, (found) => ({ kind: 'cluesAtLeast', want: true, count: Number(found[1]) })],
+    [/^버린 더미에서 냄$/, () => ({ kind: 'replayed', want: true })],
+    [/^올린 카드 있음$/, () => ({ kind: 'anyCommitted', want: true })],
+    [/^이 카드 준비됨$/, () => ({ kind: 'selfReady', want: true })],
+    [/^셈 (.+) 이상 (\d+)$/, (found) => ({ kind: 'countAtLeast', want: true, word: found[1], count: Number(found[2]) })],
+    [/^무시한 토큰과 같음$/, () => ({ kind: 'tokenTwin', want: true })],
+  ];
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [
@@ -1153,6 +1664,8 @@ MKH.auto = (function () {
     [/^늘 하는 결과 없음$/, () => ({ noOutcome: true })],
     [/^자동 성공$/, () => ({ autoSuccess: true })],
     [/^난이도 (손으로|가장 높은 장막)$/, (found) => ({ difficulty: found[1] })],
+    /* 12-22 미끼 던지기 · 오닉스 오망성: 이어진 장소의 적도(「만」이면 그 적만) 고를 수 있는 전투 · 회피. */
+    [/^대상 이어진 곳(까지|만)$/, (found) => ({ reach: found[1] })],
     /* 12-19 아르카트의 칼날: 이 카드의 토큰(자원) 1개마다 +1, 성공하면 토큰을 최대 n 덜어 그만큼 피해를 더. */
     [/^보정 토큰마다 \+1$/, () => ({ perToken: true })],
     [/^성공하면 토큰 최대 (\d+) 덜어 추가 피해$/, (found) => ({ tokenExtra: Number(found[1]) })],
@@ -1170,6 +1683,8 @@ MKH.auto = (function () {
     [/^실패하면 /, 'fail'],
     [/^올릴 때 /, 'onCommit'],
     [/^성공하면 /, 'success'],
+    /* 12-22 「판정이 끝나면」(기기묘묘 · 비의적 수단): 성공이든 실패든. */
+    [/^끝나면 /, 'after'],
   ];
 
   /* 「아이콘: …」의 조건 글 → { kind: 'test' | 'at' | 'per' | 'equal', … }. 못 읽으면 null(그 줄은 아이콘을 안 더한다). */
@@ -1204,7 +1719,8 @@ MKH.auto = (function () {
       return;
     }
     const [head, list] = COMMIT_WHEN.find(([pattern]) => pattern.test(part)) || [/^/, 'success'];
-    into[list].push(parseEffect(part.replace(head, '')));
+    const effect = parseEffect(part.replace(head, ''));
+    (list === 'after' ? ['success', 'fail'] : [list]).forEach((name) => into[name].push(effect));
   }
 
   /* 「예: 결말 R2; 알림 …」 → { label, does } (일이 없는 답은 does 가 빈 글). */
@@ -1255,6 +1771,7 @@ MKH.auto = (function () {
       autoSuccess: false,
       noOutcome: false,
       difficulty: '',
+      reach: '',
       perToken: false,
       tokenExtra: 0,
       effects: [],
@@ -1292,7 +1809,7 @@ MKH.auto = (function () {
     [/^같은 장소 특성 적 있음 (.+)$/, (found) => ({ kind: 'hereTraitEnemy', want: true, trait: found[1] })],
     [/^범람 올릴 장소 있음$/, () => ({ kind: 'floodable', want: true })],
     [/^주요사건 ([\d|]+)$/, (found) => ({ kind: 'agendaStage', want: true, stages: found[1].split('|').map(Number) })],
-  ];
+  ].concat(MORE_IF_CONDS);
   const DIFFICULTY_COUNTS = [
     [/^판 파멸$/, () => ({ kind: 'doom' })],
     [/^특성 장소 수 (.+?)(?: 최대 (\d+))?$/, (found) => ({ kind: 'places', trait: found[1], max: Number(found[2] || 0) })],
@@ -1329,6 +1846,9 @@ MKH.auto = (function () {
 
   /* 「<일> ×n」은 그 일을 n번. */
   function repeated(text) {
+    if (unwrapped(text) !== text) {
+      return parseLinked(text);
+    }
     const found = text.match(/^(.+) ×(\d+)$/);
     return found ? Array.from({ length: Number(found[2]) }, () => parseEffect(found[1])) : [parseEffect(text)];
   }
@@ -1355,16 +1875,40 @@ MKH.auto = (function () {
   function failOption(text) {
     const labeled = /^「([^」]+)」 (.+)$/.exec(text);
     const does = labeled ? labeled[2] : text;
-    return Object.assign(parseOption(does.split(' 그리고 ').join('; ')), { text: labeled ? labeled[1] : text });
+    return Object.assign(parseOption(splitOut(unwrapped(does), ' 그리고 ').join('; ')), { text: labeled ? labeled[1] : text });
+  }
+
+  /* 12-22 망령 「남긴것 자동화 해」(저주의 타래 · 자취를 쫓아서): 고르는 일 안에 또 고르는 일이 들 때 { … } 로 묶는다 — 묶인 안의 구분 글자는 가르지 않는다. */
+  function splitOut(text, mark) {
+    const parts = [''];
+    let depth = 0;
+    for (let at = 0; at < text.length; at += 1) {
+      if (!depth && text.startsWith(mark, at)) {
+        parts.push('');
+        at += mark.length - 1;
+      } else {
+        depth += { '{': 1, '}': -1 }[text[at]] || 0;
+        parts[parts.length - 1] += text[at];
+      }
+    }
+    return parts;
+  }
+
+  /* 통째로 묶인 글이면 바깥 { } 를 벗긴다. */
+  function unwrapped(text) {
+    const whole = text.startsWith('{') && text.endsWith('}') && splitOut(text.slice(1), '}').indexOf('') === 1;
+    return whole ? text.slice(1, -1) : text;
   }
 
   function parseEffects(text) {
-    return text.split('; ').flatMap(repeated);
+    return splitOut(text, '; ').flatMap(repeated);
   }
 
   /* 「성공하면 · 실패하면」 뒤의 일들 — 「 그리고 」로 이은 것. */
   function parseLinked(text) {
-    return text.split(' 그리고 ').flatMap(repeated);
+    const inner = unwrapped(text);
+    /* { 결정: A 그리고 B | C } 는 묶인 통째가 한 일(선택지 안의 「 그리고 」는 그 선택지의 것). */
+    return inner !== text && /^(결정|만약)/.test(inner) ? repeated(inner) : splitOut(inner, ' 그리고 ').flatMap(repeated);
   }
 
   /* 구문 표: [꼴(정규식), 종류, 읽은 값을 만드는 함수, 본보기 [이름, 줄]]. 새 구문은 여기에 줄을 더한다 — 다른 곳에서 줄을 따로 뜯어 읽지 않는다.
@@ -1513,7 +2057,12 @@ MKH.auto = (function () {
       (found) => ({ skill: SKILL_KEYS[found[1]], difficulty: Number(found[2]), label: found[1], success: found[3] ? parseEffects(found[3]) : null }),
       ['장소의 능력 판정 단추', '장소 판정: 의지 3'],
     ],
-    [/^부착된 장소 장막값: \+(\d+)$/, 'attachShroud', (found) => ({ by: Number(found[1]) }), ['부착된 장소의 장막값', '부착된 장소 장막값: +2']],
+    [
+      /^부착된 장소 장막값: ([+=])(\d+)$/,
+      'attachShroud',
+      (found) => (found[1] === '=' ? { by: 0, set: Number(found[2]) } : { by: Number(found[2]) }),
+      ['부착된 장소의 장막값', '부착된 장소 장막값: +2'],
+    ],
     /* 12-09 23:00 망령 「무기/주문 공격」: 카드의 [행동] 능력 — 누르면 비용을 치르고 그 꾸밈대로 조사 · 전투 · 회피 판정을 연다. */
     [
       /^행동 (.+?): (.+)$/,
@@ -1575,6 +2124,25 @@ MKH.auto = (function () {
       ['나타날 때 이 적에 단서(인원 = 조사자마다)', '출현 단서: 1 인원'],
     ],
     [/^출현: (.+)$/, 'spawn', (found) => ({ place: found[1] }), ['출현 장소(장소 이름)', '출현: 다락방']],
+    /* 12-22 「이 판정에 올린 동안」: 수단 정당화 · 회의론 · 저항 · 비가 오나 눈이 오나. */
+    [
+      /^올린 동안: (?:(자동 성공)(?: 같은 카드 (\d+)장)?|토큰값 (\S+) = (-?\d+)|(실패 효과 없음))$/,
+      'whileCommitted',
+      (found) => ({
+        wins: Boolean(found[1]),
+        copies: Number(found[2] || 1),
+        tokens: found[3] ? found[3].split(',') : [],
+        value: Number(found[4] || 0),
+        noFail: Boolean(found[5]),
+      }),
+      ['판정에 올려 둔 동안(자동 성공 · 그 토큰의 값 · 실패 효과 없음)', '올린 동안: 토큰값 bless,curse = 1'],
+    ],
+    [
+      /^봉인 먼저 뽑기$/,
+      'sealedFirst',
+      () => ({}),
+      ['토큰을 뽑을 때 이 카드에 봉인한 토큰이 먼저 나오고 이 카드는 버림(불길한 예감)', '봉인 먼저 뽑기'],
+    ],
     [/^올리면: (.+)$/, 'commit', (found) => ({ commit: parseCommit(found[1]) }), ['판정에 올렸을 때', '올리면: 성공하면 카드 뽑기 1']],
     [/^내면: (.+)$/, 'onPlay', (found) => ({ effects: parseEffects(found[1]) }), ['손에서 냈을 때', '내면: 자원 +3']],
     /* 12-14 망령 「계속 할거 해」: 「둘(셋) 중 하나를 고른다」 재앙 — 선택지를 ` | ` 로 나눠 적는다. 읽힌 선택지는 공개 카드 창의 단추가 되고,
@@ -1682,6 +2250,22 @@ MKH.auto = (function () {
       (found) => ({ near: Boolean(found[1]), needClues: Boolean(found[2]), effects: parseEffects(found[3]) }),
       ['적-장소 면으로 뒤집힐 때 그 장소의 조사자마다', '뒤집히면: 이 장소 적의 공격'],
     ],
+    /* 12-22 망령 「남긴것 자동화 해」: 적에 붙은 카드의 규칙(심연의 부패 …) · 낸 사건의 갈 곳(웬디의 부적). */
+    [
+      /^붙은 적: (.+)$/,
+      'hostRule',
+      (found) => ({ rules: found[1].split(', ') }),
+      ['적에 붙은 동안(공격 안 함 · 이동 안 함 · 라운드 끝 피해 1 · 쓰러지면 자원 · 떠나면 따로 둠)', '붙은 적: 공격 안 함, 떠나면 따로 둠'],
+    ],
+    /* 12-22 망령 「남긴것 자동화 해」: 버린 더미에서만 내는 카드(불경한 우상 · 급조 방패 · 한 줄기 희망)는 버린 더미 창에 「여기서 내기」, 쓰러지면 덱에 섞이는 자산. */
+    [
+      /^버린 더미에서(만|도) 내기$/,
+      'discardPlay',
+      (found) => ({ only: found[1] === '만' }),
+      ['버린 더미에서만(손에서는 못 냄) · 버린 더미에서도 내는 카드', '버린 더미에서도 내기'],
+    ],
+    [/^쓰러지면 덱에 섞기$/, 'defeatShuffle', () => ({}), ['피해나 공포가 차서 버릴 때 덱에 섞기', '쓰러지면 덱에 섞기']],
+    [/^낸 사건은 덱 밑으로$/, 'eventsToBottom', () => ({}), ['플레이 중인 동안 낸 사건은 버리는 대신 덱 맨 밑으로', '낸 사건은 덱 밑으로']],
     [/^피해 안 받음$/, 'noDamage', () => ({}), ['이 적은 피해를 받지 않음(카드 효과로만)', '피해 안 받음']],
     /* 12-20 망령 「남은 것도 계속」(적 강제): 「피해를 받을 때 그 양을 1로 줄인다」(털갈이하는 혼종 조류 · 혼종 말 · 혼종 가재 낮 — 공격만). */
     [
@@ -1888,9 +2472,15 @@ MKH.auto = (function () {
     /* 12-19 명민한 거래 수완 · 아컴 동부 · 골동품 상점 · 포부르 마리니: 플레이 영역에 있는 동안(장소면 그 장소에 있는 동안) 내는 그 카드의 비용 깎기,
        남의 플레이 영역에 내기(같은 장소 조사자 — 손 카드 창 단추). 정신분석: 덱 검색 대신 치유 · 검색 뒤 치유 · 같은 장소 모두 차례로. */
     [
-      /^(여기 )?비용 깎기: -(\d+) (자산|사건|카드)(?: ([A-Za-z|]+))?$/,
+      /^(여기 )?비용 깎기: -(\d+) (자산|사건|카드)(?: ([A-Za-z|]+))?( 라운드 첫)?$/,
       'standingCut',
-      (found) => ({ here: Boolean(found[1]), by: Number(found[2]), type: ATTACH_TYPES[found[3]], traits: found[4] ? found[4].split('|') : [] }),
+      (found) => ({
+        here: Boolean(found[1]),
+        by: Number(found[2]),
+        type: ATTACH_TYPES[found[3]],
+        traits: found[4] ? found[4].split('|') : [],
+        once: Boolean(found[5]),
+      }),
       ['늘 그 카드의 비용 깎기(여기 = 이 장소에 있는 동안)', '비용 깎기: -1 자산 Item'],
     ],
     /* 12-22 망령 「1번 2번 해보고」: 제 비용을 스스로 깎는 카드(폭넓은 연구 · 스틱스의 눈)와, 같은 장소 조사자 모두에게 붙는 능력치(리타 챈들러). */
@@ -2546,6 +3136,12 @@ MKH.auto = (function () {
     'auraStat',
     'onFlipEnemy',
     'assistIcons',
+    'hostRule',
+    'whileCommitted',
+    'sealedFirst',
+    'eventsToBottom',
+    'discardPlay',
+    'defeatShuffle',
     'noDamage',
     'damageCap',
     'shieldEnemies',
@@ -2665,6 +3261,12 @@ MKH.auto = (function () {
     iconRule: '조건 아이콘',
     onFlipEnemy: '적-장소로 뒤집히면',
     assistIcons: '남의 판정 아이콘',
+    hostRule: '붙은 적의 규칙',
+    whileCommitted: '올린 동안',
+    sealedFirst: '봉인 먼저 뽑기',
+    eventsToBottom: '낸 사건은 덱 밑으로',
+    discardPlay: '버린 더미에서 내기',
+    defeatShuffle: '쓰러지면 덱에 섞기',
     noDamage: '피해 안 받음',
     damageCap: '받는 피해 최대',
     shieldEnemies: '적 피해 막기',
@@ -3295,6 +3897,34 @@ MKH.auto = (function () {
     return effects('cards', code, 'assistIcons').flatMap((line) => line.icons);
   }
 
+  function hostRules(code) {
+    return effects('cards', code, 'hostRule').flatMap((line) => line.rules);
+  }
+
+  function whileCommitted(code) {
+    return effects('cards', code, 'whileCommitted');
+  }
+
+  function sealedFirst(code) {
+    return effects('cards', code, 'sealedFirst').length > 0;
+  }
+
+  function discardPlay(code) {
+    return effects('cards', code, 'discardPlay').length > 0;
+  }
+
+  function discardPlayOnly(code) {
+    return effects('cards', code, 'discardPlay').some((effect) => effect.only);
+  }
+
+  function defeatShuffle(code) {
+    return effects('cards', code, 'defeatShuffle').length > 0;
+  }
+
+  function eventsToBottom(code) {
+    return effects('cards', code, 'eventsToBottom').length > 0;
+  }
+
   function noDamage(code) {
     return effects('cards', code, 'noDamage').length > 0;
   }
@@ -3522,6 +4152,12 @@ MKH.auto = (function () {
 
   function enemyMods(code) {
     return effects('cards', code, 'enemyMod').filter((line) => !line.bad);
+  }
+
+  /* 해골 만능 열쇠: 부착된 장소의 장막값을 그 수로(없으면 null). */
+  function attachShroudSet(code) {
+    const line = effects('cards', code, 'attachShroud').find((one) => one.set !== undefined);
+    return line ? line.set : null;
   }
 
   function attachShroud(code) {
@@ -3934,6 +4570,13 @@ MKH.auto = (function () {
     vehicleToll,
     flipOnDefeat,
     noDamage,
+    hostRules,
+    eventsToBottom,
+    discardPlay,
+    discardPlayOnly,
+    defeatShuffle,
+    whileCommitted,
+    sealedFirst,
     damageCap,
     assistIcons,
     enemyFlipLines,
@@ -3976,6 +4619,7 @@ MKH.auto = (function () {
     sideDecks,
     extraActions,
     attachShroud,
+    attachShroudSet,
     handSize,
     forced,
     acts,
@@ -4018,6 +4662,7 @@ MKH.auto = (function () {
     tokenEach,
     questions,
     records,
+    parseSteps: parseLinked,
     setupSteps,
     sceneSteps,
     sceneButtons,

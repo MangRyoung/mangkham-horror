@@ -63,8 +63,16 @@
       return seat.at ? [seat.at] : [];
     }
     const engaged = table.enemies.filter((enemy) => enemy.engaged === seat.id);
-    const here = engaged.length ? engaged : table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at);
-    return here.map((enemy) => enemy.uid);
+    const here = engaged.length && !act.reach ? engaged : table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at);
+    return enemiesByReach(table, seat, act.reach, here).map((enemy) => enemy.uid);
+  }
+
+  function enemiesByReach(table, seat, reach, here) {
+    if (!reach) {
+      return here;
+    }
+    const near = neighbors(table, placeOf(table, seat.at)).map((place) => place.uid);
+    return (reach === '만' ? [] : here).concat(table.enemies.filter((enemy) => near.includes(enemy.at)));
   }
 
   function pressAct(table, seat, item, index, targetUid) {
@@ -80,7 +88,7 @@
   }
 
   /* 12-22 망령 「1번 2번 해보고」: 판정을 연 뒤에 걸어 두는 일(「성공하면 … · 실패하면 …」)과 그 앞에 하는 일(자원 · 토큰)을 나눈다. */
-  const AFTER_TEST_OPENS = ['successDo', 'failDo'];
+  const AFTER_TEST_OPENS = ['successDo', 'successDiscard', 'failDo', 'afterDo', 'openDo'];
 
   function actSteps(act, after) {
     return act.effects.filter((effect) => !NEEDS[effect.op] && AFTER_TEST_OPENS.includes(effect.op) === after);
@@ -138,7 +146,7 @@
   /* 판정 중에 기호 토큰이 나오면 받는 것(구문 「기호면 공포 +1」 — 쭈그러뜨리기). */
   function symbolHit(table, token) {
     const test = table.test;
-    if (!autoOn(table) || !test || !test.onSymbol || !SYMBOL_TOKENS.includes(token)) {
+    if (!autoOn(table) || !test || !test.onSymbol || !SYMBOL_TOKENS.includes(token) || tokenMuted(table, token)) {
       return;
     }
     const seat = table.seats[test.seat];
@@ -152,6 +160,11 @@
   /* 판정에 실패했을 때 카드가 주는 것(구문 「실패하면 …」)을 받는다 — 한 번만. */
   function takeFailEffects(table) {
     const test = table.test;
+    if (commitRulesNow(table).some((rule) => rule.noFail)) {
+      log(table, '올린 카드가 실패 효과를 모두 취소해요.');
+      test.failTaken = true;
+      return;
+    }
     const seat = table.seats[test.seat];
     const short = shortfall(table);
     (test.onFail || []).forEach((rule) => {
@@ -170,6 +183,7 @@
     const side = ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front';
     const seat = table.test ? table.seats[table.test.seat] : null;
     return (table.drawn || [])
+      .filter((token) => !tokenMuted(table, token))
       .flatMap((token) => MKH.auto.tokenFails(table.ref, side, token))
       .filter((rule) => !rule.dropClues || (seat && seat.clues > 0));
   }
@@ -300,7 +314,7 @@
   /* 판정 띠에 띄울 단추인가: 그 능력으로 판정 중일 때 쓰는 단추(재능), 또는 「때 …」가 지금 판정과 맞는 반응 단추.
      12-10 01:20 망령 「계속 해」로 뽑은 뒤 반응 단추를 모두 띄웠다가, 01:40 「692 노트 읽고 계속」으로 맞는 자리에만 —
      언제 터지는지 못 읽은 반응(「때」 없음)은 판정 띠에 띄우지 않고 카드 위 단추로만 둔다. */
-  const TEST_NEEDS = ['needTest', 'needMyTest'];
+  const TEST_NEEDS = ['needTest', 'needMyTest', 'needDrawn', 'needUndrawn'];
 
   function forThisTest(table, item, button, seat) {
     const talent = button.effects.some((effect) => TEST_NEEDS.includes(effect.op) && NEEDS[effect.op](table, item, effect, seat));
@@ -344,10 +358,10 @@
       return table.drawn.some((token) => tokens.includes(token));
     }
     const [afterDraw, check] = WHEN_TESTS[effect.when];
-    if (afterDraw && !table.drawn.length) {
+    const result = testResult(table);
+    if (afterDraw && !result.drawn) {
       return false;
     }
-    const result = testResult(table);
     return check(table, result) && marginFits(table, result, effect.margin);
   }
 
@@ -358,13 +372,22 @@
     }
     /* 「판정 실패 차이 2+」는 모자란 만큼(자동 실패는 합 0)으로 본다(12-17 실험적 가설). */
     const failed = !result.success;
-    const by = failed ? table.test.difficulty - (result.fail ? 0 : result.total) : result.total - table.test.difficulty;
+    const by = failed ? table.test.difficulty - (result.fail ? 0 : result.total) : passedBy(table, result);
     return margin.min !== undefined ? by >= margin.min : margin.exact.includes(by);
   }
 
   /* 판정하는 조사자와 같은 장소에 선 다른 조사자들(구문 「같은 장소 누구나」 단추의 주인 후보). */
   function neighborsHere(table, seat) {
     return seat.at ? standingSeats(table).filter((other) => other.id !== seat.id && other.at === seat.at) : [];
+  }
+
+  /* 12-22 망령 「남긴것 자동화 해」: 올린 기술 카드의 능력(분석 · 철완 「토큰이 나온 뒤 … 다시 뽑기」)도 판정 띠에 — 카드마다 한 줄, id 'commit:번호'. */
+  function committedSources(table) {
+    const seen = new Set();
+    return committedCards(table)
+      .filter(([owner, code]) => owner && !seen.has(code) && seen.add(code))
+      .concat((table.test.hung || []).filter((one) => one.left > 0).map((one) => [table.seats[table.test.seat], one.code]))
+      .map(([owner, code]) => ({ code, id: 'commit:' + code, owner }));
   }
 
   function testButtons(table) {
@@ -379,7 +402,8 @@
         neighborsHere(table, seat).flatMap((other) =>
           other.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid, owner: other, here: true })),
         ),
-      );
+      )
+      .concat(committedSources(table));
     return sources.flatMap((item) =>
       MKH.auto
         .buttons(item.code)
@@ -417,10 +441,7 @@
   function redrawToken(table, code) {
     const rule = MKH.auto.redraw(code);
     const index = table.drawn.findLastIndex((token) => redrawable(rule, token));
-    const [token] = table.drawn.splice(index, 1);
-    if (!SINGLE_USE_TOKENS.includes(token)) {
-      table.bag.push(token);
-    }
+    const token = takeDrawn(table, index, false);
     log(table, '「' + nameOf(code) + '」: 토큰 ' + (MKH.text.ICONS[token] || token) + '을(를) 무르고 다시 뽑아요.');
     drawToken(table);
   }
@@ -896,7 +917,7 @@
   /* 규칙: 준비됐고 교전하지 않은 적은 같은 장소의 조사자와 교전한다(냉담 · 거대는 아니다). 조사자가 하나면 그 조사자와, 여럿이면 prefer(뽑은 조사자)가 거기 있을 때만 —
      아니면 먹잇감을 따져야 하므로 알리기만 한다(12-09 23:52 망령 「좀 확실한 것만」). */
   function engageIfAlone(table, enemy, prefer) {
-    const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => enemyKeyword(table, enemy.code, word));
+    const skip = [KEYWORD_ALOOF, KEYWORD_MASSIVE].some((word) => foeKeyword(table, enemy, word));
     if (!autoOn(table) || skip || enemy.exhausted || table.seats[enemy.engaged] || !enemy.at) {
       return;
     }
