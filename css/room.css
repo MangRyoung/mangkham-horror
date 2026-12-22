@@ -4286,8 +4286,14 @@ img.gi {
   text-align: center;
   white-space: nowrap;
 }
-.rboard .pickhint {
-  padding-right: 230px;
+/* 12-23 좁은 화면: 판에서 고르라는 줄이 현황판에 밀려 판과 같이 안 보였다 — 판으로 넘겨도 위에 붙어 따라온다. */
+@media (max-width: 1199px) {
+  .rboard .pickhint {
+    position: sticky;
+    top: 0;
+    z-index: 9;
+    background: #3a3120;
+  }
 }
 
 /* ── 12-13 거대한 적(room/view.js enemyHtml — 키워드 「거대」): 판 위 카드를 크게(80px — 보통 62), 금빛 테 + 「거대」 딱지 ── */
@@ -6625,4 +6631,104 @@ img.gi {
 .carrytiles .carrytile.on {
   border-color: var(--gold) !important;
   background: color-mix(in srgb, var(--gold) 16%, transparent) !important;
+}
+
+/* 12-23 「그림자 속 장소」(바깥세계): 장소 둘레 빈 칸의 은폐 카드(room/view.js cellMinisHtml)와 맵 구석의 덮인 장소 셋. */
+.minicell {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.mkh-room .minicard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 62px;
+  height: 84px;
+  padding: 4px !important;
+  border: 1px solid rgba(217, 92, 78, 0.75) !important;
+  border-radius: 7px !important;
+  background: radial-gradient(circle at 50% 42%, #5a1c1c, #1d0a0c 78%) !important;
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 3px rgba(0, 0, 0, 0.28);
+  color: #f3d9c4 !important;
+  pointer-events: auto;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+.mkh-room .minicard:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 7px 14px rgba(0, 0, 0, 0.6),
+    0 0 12px rgba(217, 92, 78, 0.5);
+}
+.minicard b {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+  word-break: keep-all;
+}
+.minicard:not(.open):not(.seen) b {
+  font-size: 30px;
+  line-height: 1;
+  opacity: 0.8;
+}
+.mkh-room .minicard small {
+  color: inherit !important;
+  font-size: 11px;
+  opacity: 0.8;
+}
+.mkh-room .minicard.open {
+  border-color: var(--gold) !important;
+  background: linear-gradient(180deg, #f1e4c6, #d9c49a) !important;
+  color: #3a2410 !important;
+}
+.mkh-room .minicard.aim {
+  border-color: #ffe08a !important;
+  box-shadow: 0 0 16px rgba(255, 214, 110, 0.85);
+}
+/* 옮길 빈 칸을 고르는 동안은 칸의 「여기에」가 읽히게 물러난다. */
+.mkh-room .mapbox.picking .minicard {
+  opacity: 0.25;
+  pointer-events: none;
+}
+.mapbox.picking .minicard b {
+  visibility: hidden;
+}
+.mkh-room .minicard.dim {
+  opacity: 0.35;
+}
+/* 그림자 속 세 장소는 판을 덜 가리게 한 칸에 모은다. */
+.phasepiles.shade > small {
+  display: none;
+}
+@media (min-width: 1200px) {
+  .boardpiles .shade .piles {
+    gap: 0;
+    border: 1px solid rgba(217, 92, 78, 0.65);
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(58, 22, 22, 0.94), rgba(22, 10, 11, 0.94));
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  }
+  .boardpiles .shade .tcard.pile .cardback {
+    gap: 5px;
+    padding: 4px 7px 4px 4px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .boardpiles .shade .tcard.pile .pcname {
+    font-size: 12px;
+  }
 }

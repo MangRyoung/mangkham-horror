@@ -689,13 +689,51 @@ MKH.tableview = (function () {
 
   /* 12-17 01:35 은폐: 그 장소의 은폐 카드 수(뒷면이라 적인지 미끼인지는 안 보인다). 누르면 장소 창 — 「은폐 카드 드러내기」. */
   function minisHtml(table, place) {
-    const minis = rules().minisAt(table, place.uid);
+    const minis = rules()
+      .minisAt(table, place.uid)
+      .filter((mini) => !mini.cell);
     const seen = ['적', '미끼']
       .filter((kind) => minis.some((mini) => mini.seen === kind))
       .map((kind) => `${kind} ${minis.filter((mini) => mini.seen === kind).length}`);
     return minis.length
       ? `<span class="tok mini" title="은폐 카드 — 장막값으로 전투 · 회피하거나 조사에 성공하면 드러내요(장소 창)">은폐 ${minis.length}${seen.length ? ` (본 것 ${seen.join(' · ')})` : ''}</span>`
       : '';
+  }
+
+  /* 12-23 「그림자 속 장소」(바깥세계): 장소 둘레 빈 칸의 은폐 카드 — 덮인 것은 뒷면, 본 것 · 드러난 것은 이름을 적는다. pickMini(고르는 중인 카드 id 들)가 있으면 그것만 빛난다. */
+  function cellMinisHtml(table, pickMini) {
+    const { width, height } = MKH.locmap.CELL;
+    const cells = new Map();
+    cellMinis(table).forEach((mini) => {
+      const key = mini.cell.join();
+      cells.set(key, (cells.get(key) || []).concat(mini));
+    });
+    return Array.from(cells.values())
+      .map((minis) => {
+        const [row, col] = minis[0].cell;
+        return `<div class="minicell" style="left:${col * width}px;top:${row * height}px;width:${width}px;height:${height}px">${minis.map((mini) => miniCardHtml(table, mini, pickMini)).join('')}</div>`;
+      })
+      .join('');
+  }
+
+  const cellMinis = (table) => (table.minis || []).filter((mini) => mini.cell);
+
+  function miniCardHtml(table, mini, pickMini) {
+    const known = mini.open || mini.seen;
+    const name = known ? rules().miniName(table, mini) : '은폐 카드';
+    const state = mini.open ? '드러남' : mini.seen ? '본 것' : '';
+    const picked = pickMini ? (pickMini.includes(mini.id) ? ' aim' : ' dim') : '';
+    return (
+      `<button class="minicard ghost${mini.open ? ' open' : ''}${mini.seen ? ' seen' : ''}${picked}" data-do="miniOpen" data-id="${escape(mini.id)}" title="${escape(name)}">` +
+      `<b>${known ? escape(name.replace(/^「잔재의 도시」 /, '')) : '?'}</b>${state ? `<small>${state}</small>` : ''}</button>`
+    );
+  }
+
+  /* 그림자 속에 놓인 세 장소(왼쪽 · 가운데 · 오른쪽) — 맵 구석 더미 옆. 덮여 있어 이름은 안 보인다. */
+  function shadeHtml(table) {
+    const spots = (table.shade || {}).spots || [];
+    const cards = spots.map((code, index) => backHtml(rules().UMBRA_SPOTS[index], code ? '?' : '–', 'shadeOpen', String(index)));
+    return cards.length ? `<div class="phasepiles shade"><small>그림자 속</small><div class="piles">${cards.join('')}</div></div>` : '';
   }
 
   /* 장소를 놓거나 옮길 때 고르는 빈 칸들: 지금 판을 한 칸씩 넓힌 범위의 빈 자리.
@@ -716,9 +754,9 @@ MKH.tableview = (function () {
     return cells;
   }
 
-  function slotsHtml(table) {
+  function slotsHtml(table, only = null) {
     const { width, height } = MKH.locmap.CELL;
-    return freeCells(table)
+    return (only ? only.map(([row, col]) => ({ row, col })) : freeCells(table))
       .map(
         (cell) =>
           `<button class="slot" data-do="slot" data-row="${cell.row}" data-col="${cell.col}" style="left:${cell.col * width}px;top:${cell.row * height}px">여기에</button>`,
@@ -750,7 +788,7 @@ MKH.tableview = (function () {
   /* 16:57 망령 「시나리오 단추도 저기 부근으로 옮겨도 되지 않을까? 왼쪽 창 드래그 안 생기게」: 넓은 화면에서는 시나리오 단추도 더미 옆(맵 칸 아래) —
      왼쪽 띠의 같은 칸은 css 가 숨긴다(.rtop .bpanel.scene). 좁은 화면은 전처럼 띠에. */
   function boardPilesHtml(table) {
-    return `<div class="phpiles boardpiles">${boardHelpersHtml(table)}${pilesHtml(table)}${sidePilesHtml(table)}</div>`;
+    return `<div class="phpiles boardpiles">${boardHelpersHtml(table)}${shadeHtml(table)}${pilesHtml(table)}${sidePilesHtml(table)}</div>`;
   }
 
   function boardHelpersHtml(table) {
@@ -777,7 +815,7 @@ MKH.tableview = (function () {
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + forkAskHtml(table) + spawnAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + forkAskHtml(table) + spawnAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places, { cells: cellMinis(table).map((mini) => mini.cell), over: cellMinisHtml(table, extra.pickMini) }) || '<div class="felt"><div class="mapbox"></div></div>'}${stray}${extra.test || ''}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:

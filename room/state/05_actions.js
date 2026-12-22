@@ -1018,8 +1018,14 @@
   /* cell 이 있으면 그 칸의 은폐 카드(장소 둘레에 놓는 시나리오 — 0770_umbra). 미리 본 은폐 카드가 있으면 본 적부터, 본 미끼는 맨 나중에. */
   function exposeMini(table, placeUid, seat, cell) {
     const mini = pickToExpose(table, placeUid, cell);
+    if (mini) {
+      revealMini(table, placeUid, seat, mini);
+    }
+  }
+
+  function revealMini(table, placeUid, seat, mini) {
     const place = placeOf(table, placeUid);
-    if (!mini || exposeInUmbra(table, place, seat, mini)) {
+    if (exposeInUmbra(table, place, seat, mini)) {
       return;
     }
     table.minis = table.minis.filter((item) => item !== mini);

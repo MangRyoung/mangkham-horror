@@ -27,6 +27,7 @@ MKH.table = (function () {
     drawnPick: -1,
     pay: {},
     placePick: null,
+    miniPick: null,
     /* 이 화면에서 이미 띄운 고르기 창(자리|카드|라운드) — 다시 그릴 때마다 띄우지 않게. */
     asked: new Set(),
     /* 이 화면의 조작이 방금 만든 고르기 창 — 카드 주인이 자리에 없어도 누른 사람에게 띄운다. */
@@ -514,7 +515,7 @@ MKH.table = (function () {
     map.classList.toggle('picking', Boolean(edge));
     map.style.setProperty('--pick-x', edge * width + 'px');
     map.style.setProperty('--pick-y', edge * height + 'px');
-    map.insertAdjacentHTML('beforeend', view().slotsHtml(current));
+    map.insertAdjacentHTML('beforeend', view().slotsHtml(current, ui.pick.cells));
   }
 
   /* 09:31 망령 「교전은 … 서로 교전 선으로 묶어줘」: 판 위에서 교전 중인 적과 그 조사자의 말을 붉은 선으로 잇는다.
@@ -572,7 +573,8 @@ MKH.table = (function () {
       view().phaseHtml(current, { open: ui.bagOpen, folded: switchOn('bagFold') }) +
       view().topHtml(current) +
       view().autoHtml(current) +
-      view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick), {
+      view().boardHtml(current, (ui.pick || ui.placePick || ui.miniPick || { hint: '' }).hint, Boolean(ui.placePick), {
+        pickMini: ui.miniPick ? ui.miniPick.ids : null,
         pickOnly: ui.placePick ? ui.placePick.only : null,
         shownId: seat ? seat.id : '',
         test: view().testHtml(
@@ -893,7 +895,8 @@ MKH.table = (function () {
   /* ── 장소 창 「손으로 더…」 ── 자주 안 쓰는 것은 이 한 단추에(장소 창의 줄 수를 늘리지 않는다). */
   function placeMoreItems(place) {
     const current = table();
-    const minis = rules().minisAt(current, place.uid).length;
+    /* 그림자 속 장소에서는 판 위의 은폐 카드를 눌러 하나씩 다룬다(026_umbra.js openMini). */
+    const minis = current.shade ? 0 : rules().minisAt(current, place.uid).length;
     const hiding = (current.minis || []).length || current.enemies.some((enemy) => enemy.shadow);
     return [
       current.places.length > 1 ? ['swap', '다른 장소와 자리 맞바꾸기 (조사자 · 적 · 토큰은 제 장소를 따라가요)'] : null,
@@ -1099,6 +1102,93 @@ MKH.table = (function () {
     ui.sideDeck = { seat: seat.id, name };
     openPile(seat.name + ' — ' + name, seat.sideDecks[name], [['sideDeckMove', '옮기기…']]);
   }
+  /* ── 조각 026_umbra.js — 「그림자 속 장소」의 창: 판 위 빈 칸의 은폐 카드 · 그림자 속 세 장소(규칙은 room/state/0770_umbra.js) ── */
+  /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」: 드러내기는 저절로 이어지고, 보기 · 옮기기 · 바꾸기 · 치우기는 카드 글이 시킬 때 손으로. */
+
+  function miniItems(mini) {
+    const others = (table().minis || []).filter((one) => one.cell && one !== mini).length;
+    return [
+      mini.open ? null : ['expose', '드러내기 — 장막값 판정에 성공했을 때'],
+      mini.open || mini.seen ? null : ['peek', '드러내지 않고 보기'],
+      ['move', '다른 빈 칸으로 옮기기…'],
+      others ? ['swap', '다른 은폐 카드와 자리 바꾸기…'] : null,
+      ['drop', '치우기'],
+    ].filter(Boolean);
+  }
+
+  function openMini(id) {
+    const mini = rules().miniById(table(), id);
+    ui.miniId = id;
+    choose(
+      mini.open || mini.seen ? '은폐 카드 — ' + rules().miniName(table(), mini) : '은폐 카드',
+      'miniDo',
+      miniItems(mini),
+      '이웃한 장소 모두에 있는 것으로 쳐요. 조사 · 전투 · 회피를 그 장소의 장막값으로 판정해 성공하면 드러내요.',
+    );
+  }
+
+  const MINI_DOES = {
+    expose: (id) => thenDecide(() => change((next) => rules().exposeById(next, actor(next), id))),
+    peek: (id) => change((next) => rules().peekCell(next, actor(next), id)),
+    move: (id) =>
+      pickSlot(
+        '은폐 카드를 옮길 빈 칸을 눌러 주세요.',
+        (next, row, col) => rules().moveMiniTo(next, id, [row, col]),
+        rules().umbraCells(table(), table().places),
+      ),
+    swap: (id) => pickMini('자리를 바꿀 은폐 카드를 눌러 주세요.', cellMiniIds(id), (next, other) => rules().swapCells(next, id, other)),
+    drop: (id) => change((next) => rules().dropMini(next, id)),
+  };
+
+  function cellMiniIds(except) {
+    return table()
+      .minis.filter((mini) => mini.cell && mini.id !== except)
+      .map((mini) => mini.id);
+  }
+
+  /* 장소 창 「은폐 카드 드러내기」: 그림자 속 장소에서는 둘레의 어느 카드인지 판에서 고른다. */
+  function exposeHere() {
+    const uid = ui.focus.uid;
+    if (!table().shade) {
+      change((next) => rules().exposeMini(next, uid, actor(next)));
+      return;
+    }
+    const ids = rules()
+      .minisAt(table(), uid)
+      .filter((mini) => !mini.open)
+      .map((mini) => mini.id);
+    pickMini('드러낼 은폐 카드를 판에서 눌러 주세요 — 빛나는 카드가 이 장소의 둘레예요.', ids, (next, id) =>
+      rules().exposeById(next, actor(next), id),
+    );
+  }
+
+  /* 그림자 속 장소 하나: 앞면 보기 · 자리 바꾸기(석상의 광야 · 외계의 경계지). */
+  function openShade(index) {
+    const words = rules().UMBRA_SPOTS;
+    const filled = table().shade.spots[index];
+    ui.shadeSpot = index;
+    choose(
+      '그림자 속 장소 — ' + words[index],
+      'shadeDo',
+      [filled ? ['peek', '앞면 보기 (채팅에 이름이 남아요)'] : null]
+        .concat(words.map((word, at) => (at === index ? null : ['swap' + at, word + ' 장소와 자리 바꾸기'])))
+        .filter(Boolean),
+      '덮인 채 놓인 장소예요. 둘레에서 「' + words[index] + '」 은폐 카드를 드러내면 그 칸에 놓이고, 더미 맨 위 1장이 이 자리를 채워요.',
+    );
+  }
+
+  function shadeDo(what) {
+    const spot = ui.shadeSpot;
+    if (what !== 'peek') {
+      dialogs().close();
+      change((next) => rules().swapSpots(next, spot, Number(what.slice(4))));
+      return;
+    }
+    const code = table().shade.spots[spot];
+    change((next) => rules().peekSpot(next, actor(next), spot));
+    openDialog('zoom', { code });
+  }
+
   /* ── 조각 02_board.js — 파멸 · 장소 창 · 적 창 · 손 카드 내기 · 붙이기 · 시장 ── */
   /* 파멸을 올리고 내린다 — 올려서 한도에 닿으면 알린다(넘기는 것은 신화 단계의 파멸 확인 — state.js tellDoomFull, 12-19 19:26 망령). */
   function doomChange(next, holder, by, deckName = 'agenda') {
@@ -3166,7 +3256,12 @@ MKH.table = (function () {
     ui.placePick = { hint, done, only };
     dialogs().close();
     show();
-    root().querySelector('.rboard').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    lookAtBoard();
+  }
+
+  /* 고르기를 시작하면 맵이 보이게 — 휴대폰에서는 현황판 아래에 있어 넘겨야 보였다. */
+  function lookAtBoard() {
+    root().querySelector('.felt').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   function finishPlacePick(placeUid) {
@@ -3179,10 +3274,37 @@ MKH.table = (function () {
     change((next) => done(next, placeUid));
   }
 
-  function pickSlot(hint, done) {
-    ui.pick = { hint, done };
+  function pickSlot(hint, done, cells = null) {
+    ui.pick = { hint, done, cells };
     dialogs().close();
     show();
+    keepSight();
+    lookAtBoard();
+  }
+
+  /* 칸 고르기 중엔 판이 한 칸 오른쪽 아래로 밀려 그려진다(drawSlots) — 좁은 화면에서 보던 자리가 그대로 보이게 그만큼 넘긴다. */
+  function keepSight() {
+    const felt = root().querySelector('.felt');
+    const zoom = Number(felt.querySelector('.mapbox').style.zoom) || 1;
+    if (table().places.length) {
+      felt.scrollBy(MKH.locmap.CELL.width * zoom, MKH.locmap.CELL.height * zoom);
+    }
+  }
+
+  /* 판 위(빈 칸)의 은폐 카드 고르기 — 그림자 속 장소. done(next, 고른 카드 id). */
+  function pickMini(hint, ids, done) {
+    ui.miniPick = { hint, ids, done };
+    dialogs().close();
+    show();
+    lookAtBoard();
+  }
+
+  function finishMiniPick(id) {
+    const { ids, done } = ui.miniPick;
+    if (ids.includes(id)) {
+      ui.miniPick = null;
+      thenDecide(() => change((next) => done(next, id)));
+    }
   }
 
   /* 12-09 시트의 초상 · 스탠딩 · 표정을 바꿔도 이미 앉은 조사자는 옛 그림 그대로였다(「다시 펴기」는 덱과 손까지 새로 편다) —
@@ -4793,6 +4915,13 @@ MKH.table = (function () {
       change((next) => rules().mixPlaces(next, data.id));
     },
     miniMoveKind: (data) => pickMiniPlace(data.id === '안 봄' ? '' : data.id),
+    miniOpen: (data) => (ui.miniPick ? finishMiniPick(data.id) : openMini(data.id)),
+    miniDo: (data) => {
+      dialogs().close();
+      MINI_DOES[data.id](ui.miniId);
+    },
+    shadeOpen: (data) => openShade(Number(data.id)),
+    shadeDo: (data) => shadeDo(data.id),
     enemyHide: () => change((next) => rules().hideFoe(next, ui.focus.uid, actor(next))),
     keysOpen: openKeys,
     keyPick: (data) => pickKey(data.id),
@@ -5405,7 +5534,7 @@ MKH.table = (function () {
     placeShroud: (data) => change((next) => (focusPlace(next).shroudBy = step(focusPlace(next).shroudBy || 0, data.by, -9))),
     agendaLimitBy: (data) => change((next) => (next[data.id].limitBy = step(next[data.id].limitBy || 0, data.by, -9))),
     threadRes: (data) => change((next) => (next[data.id].res = step(next[data.id].res || 0, data.by))),
-    placeExpose: () => change((next) => rules().exposeMini(next, ui.focus.uid, actor(next))),
+    placeExpose: exposeHere,
     placeDoom: (data) => change((next) => doomChange(next, focusPlace(next), data.by)),
     placeShift: () => {
       const uid = ui.focus.uid;
@@ -5545,6 +5674,7 @@ MKH.table = (function () {
     cancelPick: () => {
       ui.pick = null;
       ui.placePick = null;
+      ui.miniPick = null;
       show();
     },
     enemy: (data) => openEnemy(data.id),

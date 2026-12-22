@@ -15,7 +15,8 @@
   /* ── 장소 창 「손으로 더…」 ── 자주 안 쓰는 것은 이 한 단추에(장소 창의 줄 수를 늘리지 않는다). */
   function placeMoreItems(place) {
     const current = table();
-    const minis = rules().minisAt(current, place.uid).length;
+    /* 그림자 속 장소에서는 판 위의 은폐 카드를 눌러 하나씩 다룬다(026_umbra.js openMini). */
+    const minis = current.shade ? 0 : rules().minisAt(current, place.uid).length;
     const hiding = (current.minis || []).length || current.enemies.some((enemy) => enemy.shadow);
     return [
       current.places.length > 1 ? ['swap', '다른 장소와 자리 맞바꾸기 (조사자 · 적 · 토큰은 제 장소를 따라가요)'] : null,

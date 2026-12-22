@@ -162,13 +162,14 @@ MKH.locmap = (function () {
     return '<svg class="roads" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">' + paths.join('') + '</svg>';
   }
 
-  /* places: [{ code, row, col, revealed, inner(카드 위에 얹을 HTML), attrs(칸에 붙일 속성 글) }] */
-  function board(places) {
+  /* places: [{ code, row, col, revealed, inner(카드 위에 얹을 HTML), attrs(칸에 붙일 속성 글) }]
+     cells: 장소가 없어도 판에 들어와야 할 칸 [[줄, 칸]], over: 판 위에 얹을 HTML(탁자의 은폐 카드 — 그림자 속 장소). */
+  function board(places, { cells = [], over = '' } = {}) {
     if (!places.length) {
       return '';
     }
-    const columns = Math.max(...places.map((place) => place.col)) + 1;
-    const rows = Math.max(...places.map((place) => place.row)) + 1;
+    const columns = Math.max(...places.map((place) => place.col), ...cells.map(([, col]) => col)) + 1;
+    const rows = Math.max(...places.map((place) => place.row), ...cells.map(([row]) => row)) + 1;
     const width = columns * CELL.width;
     const height = rows * CELL.height;
     const cards = places.map((place) => {
@@ -198,6 +199,7 @@ MKH.locmap = (function () {
       'px">' +
       linesSvg(places, width, height) +
       cards.join('') +
+      over +
       '</div></div>'
     );
   }

@@ -6118,8 +6118,14 @@ MKH.tablestate = (function () {
   /* cell 이 있으면 그 칸의 은폐 카드(장소 둘레에 놓는 시나리오 — 0770_umbra). 미리 본 은폐 카드가 있으면 본 적부터, 본 미끼는 맨 나중에. */
   function exposeMini(table, placeUid, seat, cell) {
     const mini = pickToExpose(table, placeUid, cell);
+    if (mini) {
+      revealMini(table, placeUid, seat, mini);
+    }
+  }
+
+  function revealMini(table, placeUid, seat, mini) {
     const place = placeOf(table, placeUid);
-    if (!mini || exposeInUmbra(table, place, seat, mini)) {
+    if (exposeInUmbra(table, place, seat, mini)) {
       return;
     }
     table.minis = table.minis.filter((item) => item !== mini);
@@ -9449,8 +9455,13 @@ MKH.tablestate = (function () {
     파멸: (table) => table.agenda.doom || 0,
   };
 
-  function decoyCount(table, word) {
-    return DECOY_COUNTS[word] ? DECOY_COUNTS[word](table) : MKH.auto.count(word || '0', table.order.length);
+  /* 「미끼 1」 · 「미끼 2인원」(조사자마다 둘) · 「미끼 파멸」. */
+  function decoyCount(table, word = '0') {
+    const each = word.match(/^(\d+)인원$/);
+    if (each) {
+      return Number(each[1]) * table.order.length;
+    }
+    return DECOY_COUNTS[word] ? DECOY_COUNTS[word](table) : MKH.auto.count(word, table.order.length);
   }
 
   function stepUmbra(table, step) {
@@ -9574,7 +9585,7 @@ MKH.tablestate = (function () {
       enemy.damage += rule.count;
       autoLog(table, '「' + nameOf(enemy.code) + '」이(가) 피해 ' + rule.count + '을(를) 받았어요. 은폐 카드를 모두 덮어 섞었어요.');
       shuffleMinis(table, table.minis);
-      if (enemy.damage >= enemyHealth(table, enemy)) {
+      if (enemy.damage >= enemyHealth(table, enemyCard(enemy), enemy)) {
         defeatEnemy(table, enemy.uid);
       }
     },
@@ -9631,6 +9642,16 @@ MKH.tablestate = (function () {
 
   /* ── 손으로: 은폐 카드 보기 · 옮기기 · 자리 바꾸기, 그림자 속 장소 바꾸기(석상의 광야 · 외계의 경계지) ── */
   const miniById = (table, id) => (table.minis || []).find((mini) => mini.id === id);
+
+  /* 판에서 고른 은폐 카드를 드러낸다 — 그 조사자가 이웃해 있으면 그 장소에서, 아니면 이웃한 장소에서. */
+  function exposeById(table, seat, id) {
+    const mini = miniById(table, id);
+    const near = table.places.filter((place) => miniTouches(table, mini, place.uid));
+    const from = near.find((place) => place.uid === seat.at) || near[0];
+    if (from && !mini.open) {
+      revealMini(table, from.uid, seat, mini);
+    }
+  }
 
   function peekCell(table, seat, id) {
     const mini = miniById(table, id);
@@ -32315,6 +32336,7 @@ MKH.tablestate = (function () {
     umbraCells,
     UMBRA_SPOTS,
     peekCell,
+    exposeById,
     moveMiniTo,
     swapCells,
     dropMini,

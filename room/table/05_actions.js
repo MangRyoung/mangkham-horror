@@ -170,6 +170,13 @@
       change((next) => rules().mixPlaces(next, data.id));
     },
     miniMoveKind: (data) => pickMiniPlace(data.id === '안 봄' ? '' : data.id),
+    miniOpen: (data) => (ui.miniPick ? finishMiniPick(data.id) : openMini(data.id)),
+    miniDo: (data) => {
+      dialogs().close();
+      MINI_DOES[data.id](ui.miniId);
+    },
+    shadeOpen: (data) => openShade(Number(data.id)),
+    shadeDo: (data) => shadeDo(data.id),
     enemyHide: () => change((next) => rules().hideFoe(next, ui.focus.uid, actor(next))),
     keysOpen: openKeys,
     keyPick: (data) => pickKey(data.id),
@@ -782,7 +789,7 @@
     placeShroud: (data) => change((next) => (focusPlace(next).shroudBy = step(focusPlace(next).shroudBy || 0, data.by, -9))),
     agendaLimitBy: (data) => change((next) => (next[data.id].limitBy = step(next[data.id].limitBy || 0, data.by, -9))),
     threadRes: (data) => change((next) => (next[data.id].res = step(next[data.id].res || 0, data.by))),
-    placeExpose: () => change((next) => rules().exposeMini(next, ui.focus.uid, actor(next))),
+    placeExpose: exposeHere,
     placeDoom: (data) => change((next) => doomChange(next, focusPlace(next), data.by)),
     placeShift: () => {
       const uid = ui.focus.uid;
@@ -922,6 +929,7 @@
     cancelPick: () => {
       ui.pick = null;
       ui.placePick = null;
+      ui.miniPick = null;
       show();
     },
     enemy: (data) => openEnemy(data.id),

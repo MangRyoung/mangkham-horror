@@ -708,6 +708,18 @@
   }
 
   /* 줄 하나가 카드 구문으로 읽히는지: { ok, note(무엇으로 읽혔는지 · 왜 안 되는지) }. forScenario = 시나리오 참조 카드(시나리오 구문도 읽는다). */
+  /* 12-23 넘기면 · 공개하면 · 진행 단추 줄의 뒷부분(세팅 일)은 읽히는지 보지 않아 틀린 일도 통과했다 — 여기서 같이 본다. */
+  const DOES_KINDS = ['onFlip', 'onReveal', 'sceneButton'];
+
+  function unknownSteps(parsed) {
+    const texts = parsed.kind === 'flipBranch' ? parsed.options.map((option) => option.does) : DOES_KINDS.includes(parsed.kind) ? [parsed.does] : [];
+    return texts
+      .filter(Boolean)
+      .flatMap(sceneSteps)
+      .filter((step) => step.kind !== 'step')
+      .map((step) => step.line);
+  }
+
   function check(line, forScenario) {
     if (line.includes(PLACEHOLDER)) {
       return { ok: false, note: PLACEHOLDER + ' 자리에 카드를 넣어 주세요(아래 카드 딱지를 눌러요).' };
@@ -716,6 +728,10 @@
     if (parsed.kind === 'unknown') {
       return { ok: false, note: '모르는 구문이에요.' };
     }
+    const lostSteps = unknownSteps(parsed);
+    if (lostSteps.length) {
+      return { ok: false, note: '모르는 일: ' + lostSteps.join(' / ') };
+    }
     if (forScenario) {
       return { ok: true, note: KIND_WORDS[parsed.kind] || '시나리오 구문' };
     }
@@ -723,10 +739,7 @@
       return { ok: false, note: '시나리오 구문이라 카드에서는 읽지 않아요.' };
     }
     if (parsed.kind === 'flipBranch') {
-      const wrong = parsed.options.flatMap((option) => (option.does ? sceneSteps(option.does) : [])).filter((step) => step.kind !== 'step');
-      return wrong.length
-        ? { ok: false, note: '모르는 일: ' + wrong.map((step) => step.line).join(' / ') }
-        : { ok: true, note: KIND_WORDS.flipBranch };
+      return { ok: true, note: KIND_WORDS.flipBranch };
     }
     if (parsed.kind === 'always') {
       const bad = parsed.parts.filter((part) => part.bad).map((part) => part.bad);

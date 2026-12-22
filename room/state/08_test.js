@@ -1597,6 +1597,7 @@
     umbraCells,
     UMBRA_SPOTS,
     peekCell,
+    exposeById,
     moveMiniTo,
     swapCells,
     dropMini,

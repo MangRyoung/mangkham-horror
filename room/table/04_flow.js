@@ -21,7 +21,12 @@
     ui.placePick = { hint, done, only };
     dialogs().close();
     show();
-    root().querySelector('.rboard').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    lookAtBoard();
+  }
+
+  /* 고르기를 시작하면 맵이 보이게 — 휴대폰에서는 현황판 아래에 있어 넘겨야 보였다. */
+  function lookAtBoard() {
+    root().querySelector('.felt').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   function finishPlacePick(placeUid) {
@@ -34,10 +39,37 @@
     change((next) => done(next, placeUid));
   }
 
-  function pickSlot(hint, done) {
-    ui.pick = { hint, done };
+  function pickSlot(hint, done, cells = null) {
+    ui.pick = { hint, done, cells };
     dialogs().close();
     show();
+    keepSight();
+    lookAtBoard();
+  }
+
+  /* 칸 고르기 중엔 판이 한 칸 오른쪽 아래로 밀려 그려진다(drawSlots) — 좁은 화면에서 보던 자리가 그대로 보이게 그만큼 넘긴다. */
+  function keepSight() {
+    const felt = root().querySelector('.felt');
+    const zoom = Number(felt.querySelector('.mapbox').style.zoom) || 1;
+    if (table().places.length) {
+      felt.scrollBy(MKH.locmap.CELL.width * zoom, MKH.locmap.CELL.height * zoom);
+    }
+  }
+
+  /* 판 위(빈 칸)의 은폐 카드 고르기 — 그림자 속 장소. done(next, 고른 카드 id). */
+  function pickMini(hint, ids, done) {
+    ui.miniPick = { hint, ids, done };
+    dialogs().close();
+    show();
+    lookAtBoard();
+  }
+
+  function finishMiniPick(id) {
+    const { ids, done } = ui.miniPick;
+    if (ids.includes(id)) {
+      ui.miniPick = null;
+      thenDecide(() => change((next) => done(next, id)));
+    }
   }
 
   /* 12-09 시트의 초상 · 스탠딩 · 표정을 바꿔도 이미 앉은 조사자는 옛 그림 그대로였다(「다시 펴기」는 덱과 손까지 새로 편다) —

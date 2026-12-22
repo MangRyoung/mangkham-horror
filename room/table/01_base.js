@@ -26,6 +26,7 @@ MKH.table = (function () {
     drawnPick: -1,
     pay: {},
     placePick: null,
+    miniPick: null,
     /* 이 화면에서 이미 띄운 고르기 창(자리|카드|라운드) — 다시 그릴 때마다 띄우지 않게. */
     asked: new Set(),
     /* 이 화면의 조작이 방금 만든 고르기 창 — 카드 주인이 자리에 없어도 누른 사람에게 띄운다. */
@@ -513,7 +514,7 @@ MKH.table = (function () {
     map.classList.toggle('picking', Boolean(edge));
     map.style.setProperty('--pick-x', edge * width + 'px');
     map.style.setProperty('--pick-y', edge * height + 'px');
-    map.insertAdjacentHTML('beforeend', view().slotsHtml(current));
+    map.insertAdjacentHTML('beforeend', view().slotsHtml(current, ui.pick.cells));
   }
 
   /* 09:31 망령 「교전은 … 서로 교전 선으로 묶어줘」: 판 위에서 교전 중인 적과 그 조사자의 말을 붉은 선으로 잇는다.
@@ -571,7 +572,8 @@ MKH.table = (function () {
       view().phaseHtml(current, { open: ui.bagOpen, folded: switchOn('bagFold') }) +
       view().topHtml(current) +
       view().autoHtml(current) +
-      view().boardHtml(current, ui.pick ? ui.pick.hint : ui.placePick ? ui.placePick.hint : '', Boolean(ui.placePick), {
+      view().boardHtml(current, (ui.pick || ui.placePick || ui.miniPick || { hint: '' }).hint, Boolean(ui.placePick), {
+        pickMini: ui.miniPick ? ui.miniPick.ids : null,
         pickOnly: ui.placePick ? ui.placePick.only : null,
         shownId: seat ? seat.id : '',
         test: view().testHtml(

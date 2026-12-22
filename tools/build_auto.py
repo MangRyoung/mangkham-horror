@@ -1022,11 +1022,23 @@ KEYWORD_SENTENCE = re.compile(r'^(?:[A-Z][a-z]+(?: \d)?|Patrol \([^)]*\))$')
 SPAWN_TRAIT_LINE = re.compile(r'^<b>Spawn</b> - Nearest \[\[([A-Za-z\' -]+)\]\] location\.$')
 
 
+# 12-23 탑의 적(09715 「Massive. Cannot make …」)이 거대로 안 읽히던 것: 줄 전체가 키워드여야만 읽어 「Hunter. Prey (…). Retaliate.」 · 「Aloof. Cannot be damaged.」 같은
+# 적 27장이 사냥꾼 · 냉담 · 거대를 잃었다 — 줄 앞에서부터 키워드 꼴인 데까지 읽는다. 「(Night) Retaliate」처럼 때가 붙은 키워드는 늘 있는 것이 아니라 건너뛴다.
+LEADING_KEYWORD = re.compile(r'^[A-Z][a-z]+(?: (?:\d|X))?(?: \[per_investigator\])?(?: \(.*\))?$')
+
+
 def keyword_words(line):
     parts = [part.rstrip('.') for part in re.split(r'(?<=\.)\s+', line.strip()) if part]
-    if not parts or not all(KEYWORD_SENTENCE.match(part) for part in parts):
-        return []
-    return ['키워드: ' + KEYWORDS[part] for part in parts if part in KEYWORDS]
+    out = []
+    for part in parts:
+        plain = re.sub(r'</?[bi]>', '', part)
+        if plain.startswith(('(Night', '(Day', 'Prey –', 'Prey -')):
+            continue
+        if not (KEYWORD_SENTENCE.match(plain) or LEADING_KEYWORD.match(plain)):
+            break
+        if plain in KEYWORDS:
+            out.append('키워드: ' + KEYWORDS[plain])
+    return out
 
 
 # 12-17 01:08 망령 「적의 출현 키워드랑 폭로 키워드는 하나도 반영을 안 한 듯? … 적들 전체적으로 검토」: 고르는 출현(빈 장소 · 그 특성의 장소 · 가장 먼 곳 · 이어진 곳 ·
