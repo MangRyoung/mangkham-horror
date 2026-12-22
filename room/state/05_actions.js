@@ -101,8 +101,12 @@
   /* 행동 능력의 꾸밈대로 판정을 연다(startTest 가 행동 1 을 쓴다). 「능력 더하기 민첩」은 그 능력치만큼 보정에 더한다. */
   function openActTest(table, seat, code, act, targetUid, item = null) {
     const actions = seat.actions;
+    const calm = seat.farFight === '보복 없이';
     delete seat.farFight;
     startTest(table, seat, act.kind, targetUid);
+    if (calm && act.kind === 'fight') {
+      table.test.noStrikes = true;
+    }
     if (act.skill && !table.test.skillSet) {
       table.test.skill = act.skill;
     }

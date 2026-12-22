@@ -765,7 +765,17 @@
     const options = pool.map(({ code, owner, pile }) => ({
       text: '「' + nameOf(code) + '」' + (effect.cost ? ' (자원 ' + putCost(seat, code, effect.cost, wonBy(table, item)) + ')' : ''),
       tile: { card: code, owner: owner.id },
-      effects: [{ op: 'putTake', code, owner: owner.id, pile, cost: putCost(seat, code, effect.cost, wonBy(table, item)), after: effect.after }],
+      effects: [
+        {
+          op: 'putTake',
+          code,
+          owner: owner.id,
+          pile,
+          cost: putCost(seat, code, effect.cost, wonBy(table, item)),
+          after: effect.after,
+          then: effect.then,
+        },
+      ],
     }));
     if (/^덱/.test(effect.from) && !options.length) {
       shuffle(seat.deck);
@@ -796,6 +806,7 @@
       seat.putBacks = (seat.putBacks || []).concat({ uid: card.uid, after: effect.after });
       log(table, '「' + nameOf(effect.code) + '」 — ' + effect.after + '.');
     }
+    runEffects(table, seat, card, effect.then || []);
   }
 
   /* 교묘한 술책 · 거울상 · 우연한 만남: 때가 되면 아직 플레이 중인 그 자산을 손 · 덱 · 버린 더미로. */
@@ -1223,6 +1234,7 @@
   /* 「차례 끝까지」로 걸어 둔 것을 거둔다(endTurn). */
   function clearTurnEffects(table, seat) {
     clearMarks(table, '차례');
+    clearBlanks(table, '차례');
     clearShrouds(table, '차례');
     seat.baseSets = (seat.baseSets || []).filter((one) => one.until !== '차례');
     delete seat.turnKinds;
@@ -1422,6 +1434,7 @@
 
   function clearRoundEffects(table) {
     clearMarks(table, '라운드');
+    clearBlanks(table, '라운드');
     clearShrouds(table, '라운드');
     roundCalmEnds(table);
     attachedRoundEnd(table);

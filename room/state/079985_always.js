@@ -3,17 +3,20 @@
   function alwaysSources(table) {
     const spots = table.places.flatMap((place) =>
       (place.revealed ? [{ code: place.code, place: place.uid, at: place.uid }] : []).concat(
-        (place.attach || []).map((entry) => ({ code: entry.code || entry, place: place.uid, at: place.uid })),
+        (place.attach || []).filter((entry) => !entry.blank).map((entry) => ({ code: entry.code || entry, place: place.uid, at: place.uid })),
       ),
     );
     const foes = table.enemies.map((enemy) => ({ code: enemy.code, uid: enemy.uid, at: enemy.at, enemy }));
     const hosted = table.enemies.flatMap((enemy) =>
-      (enemy.attached || []).map((card) => ({ code: card.code, host: enemy.uid, uid: card.uid, at: enemy.at, enemy })),
+      (enemy.attached || []).filter((card) => !card.blank).map((card) => ({ code: card.code, host: enemy.uid, uid: card.uid, at: enemy.at, enemy })),
     );
     const threads = currentThreadCodes(table).map((code) => ({ code, at: '', thread: true }));
-    const sides = (table.agendaSide || []).map((one) => ({ code: one.code, uid: one.uid, at: '' }));
+    const sides = (table.agendaSide || []).filter((one) => !one.blank).map((one) => ({ code: one.code, uid: one.uid, at: '' }));
     const zones = seatList(table).flatMap((seat) =>
-      seat.play.concat(seat.threat).map((item) => Object.assign({}, item, { at: seat.at, holder: seat })),
+      seat.play
+        .concat(seat.threat)
+        .filter((item) => !item.blank)
+        .map((item) => Object.assign({}, item, { at: seat.at, holder: seat })),
     );
     return foes.concat(hosted, spots, threads, sides, zones);
   }

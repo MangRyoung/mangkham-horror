@@ -207,7 +207,7 @@
       (!filter.types.length || filter.types.includes(card.type_code)) &&
       (!filter.traits.length || filter.traits.some((trait) => hasTraitCode(code, trait))) &&
       (!filter.faction || [card.faction_code, card.faction2_code, card.faction3_code].includes(filter.faction)) &&
-      (filter.level === null || (card.xp || 0) === filter.level) &&
+      (filter.level === null || ((card.xp || 0) >= filter.level && (card.xp || 0) <= filter.topLevel)) &&
       !(filter.other && filter.self === code)
     );
   }

@@ -261,7 +261,7 @@
       return;
     }
     const to = table.seats[seatId];
-    to[dest].push(item);
+    to[dest].push(lendItem(item, from, to));
     moveLog(
       table,
       from.name +

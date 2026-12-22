@@ -167,8 +167,8 @@
 
   Object.assign(CARD_EFFECTS, {
     grantActs: (table, seat, item, effect) => grantActs(table, seat, item.code, effect),
-    farFight: (table, seat, item) => {
-      seat.farFight = true;
+    farFight: (table, seat, item, effect) => {
+      seat.farFight = effect.calm ? '보복 없이' : true;
       log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 다음 전투는 이어진 장소의 적도 고를 수 있어요.');
     },
     twinPurge: effectTwinPurge,

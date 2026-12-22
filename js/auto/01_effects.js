@@ -962,7 +962,7 @@ MKH.auto = (function () {
     [/^실패하면 (.+)$/, 'failDo', (found) => ({ effects: parseLinked(found[1]) }), ['단추가 연 판정에 실패하면', '실패하면 이 적의 공격']],
     /* 12-22 망령 「1번 2번 해보고」(구문이 없던 조사자 덱 카드 — 하는 일은 room/state 0791_player_cards.js). */
     [
-      /^버린 더미에서 손으로 (\d+)장(?: (사건|기술|자산|자산\|사건))?(?: 직업 (\S+))?(?: 레벨 (\d+))?( 다른 카드)?(?: ([A-Z][A-Za-z_|]*))?$/,
+      /^버린 더미에서 손으로 (\d+)장(?: (사건|기술|자산|자산\|사건))?(?: 직업 (\S+))?(?: 레벨 (\d+)(?:~(\d+))?)?( 다른 카드)?(?: ([A-Z][A-Za-z_|]*))?$/,
       'pick',
       (found) => ({
         from: 'discard',
@@ -972,8 +972,9 @@ MKH.auto = (function () {
           types: found[2] ? found[2].split('|').map((word) => ATTACH_TYPES[word]) : [],
           faction: found[3] || '',
           level: found[4] === undefined ? null : Number(found[4]),
-          other: Boolean(found[5]),
-          traits: found[6] ? found[6].split('|') : [],
+          topLevel: Number(found[5] || found[4]) || 0,
+          other: Boolean(found[6]),
+          traits: found[7] ? found[7].split('|') : [],
         },
       }),
       ['버린 더미에서 골라 손으로(종류 · 직업 · 레벨 · 영어 특성)', '버린 더미에서 손으로 1장 자산 Item'],

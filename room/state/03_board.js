@@ -855,6 +855,17 @@
     return (MKH.data.card(code) || {}).faction_code === 'mythos' ? table.enc.discard : seat.discard;
   }
 
+  /* 12-22 남의 플레이 영역에 낸(건넨) 조사자 카드는 주인(item.home)이 있다 — 판을 떠나면 주인의 버린 더미 · 손 · 덱으로 간다. */
+  function lendItem(item, from, to) {
+    const home = item.home || from.id;
+    if (home === to.id || (MKH.data.card(item.code) || {}).faction_code === 'mythos') {
+      delete item.home;
+    } else {
+      item.home = home;
+    }
+    return item;
+  }
+
   /* 플레이 영역 · 위협 영역의 카드를 버린 더미(toHand 면 손)로. */
   /* 12-15 15:54 망령 「영속 카드를 누르면 손에 들거나 버리거나 낼 수 있는 버그」: 영구(Permanent) 카드는 플레이 영역을 떠나지 않는다 —
      손으로 · 버리기 · 장소에 부착을 막고 까닭을 「탁자」 줄로 알린다(화면은 단추 · 끌기를 아예 안 단다 — table.js openZoneCard · view.js boardCardHtml). */
@@ -873,16 +884,17 @@
       return;
     }
     const [item] = seat[zone].splice(index, 1);
+    const home = table.seats[item.home] || seat;
     table.bag.push(...(item.sealed || []));
     shedAttached(table, item);
     if (!toHand && soakFull(item) && MKH.auto.defeatShuffle(item.code)) {
-      seat.deck.push(item.code);
-      shuffle(seat.deck);
+      home.deck.push(item.code);
+      shuffle(home.deck);
       moveLog(table, seat.name + ': 쓰러진 「' + nameOf(item.code) + '」을(를) 덱에 섞었어요.', item.code, { seat });
       return;
     }
-    (toHand ? seat.hand : discardPileOf(table, seat, item.code)).push(item.code);
-    moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) ' + (toHand ? '손으로 되돌렸어요.' : '버렸어요.'), item.code, { seat });
+    (toHand ? home.hand : discardPileOf(table, home, item.code)).push(item.code);
+    moveLog(table, home.name + ': 「' + nameOf(item.code) + '」을(를) ' + (toHand ? '손으로 되돌렸어요.' : '버렸어요.'), item.code, { seat });
   }
 
   /* ── 봉인(구문 「봉인: …」): 주머니의 토큰을 카드 위에 올려 둔다. 카드가 플레이 영역을 떠나면 주머니로 돌아간다. ── */

@@ -2,19 +2,20 @@
   /* 12-22 10:50 망령 「차례대로 전부」(조사자 카드 다시 훑기): 점술 · 비밀의 두루마리 · 앨리사 그레이엄 …, 「추가 행동은 이동에만」(탐사 일지 …). */
   EFFECTS.push(
     [
-      /^(아무 덱|내 덱|조우 덱) (위|밑|위나 밑) (\d+)장 보고 차례 정하기( 위나 밑으로)?(?: 버리기 (\d+)까지)?(?: 손으로 (\d+)까지)?( 섞어도 됨)?(?: 밑으로 보내면 (\{.+?\}))?(?: 본 특성 (\S+)면 (.+))?$/,
+      /^(아무 덱|내 덱|조우 덱) (위|밑|위나 밑) (\d+)(인원)?장 보고 차례 정하기( 위나 밑으로)?(?: 버리기 (\d+)까지)?(?: 손으로 (\d+)까지)?( 섞어도 됨)?(?: 밑으로 보내면 (\{.+?\}))?(?: 본 특성 (\S+)면 (.+))?$/,
       'deckLook',
       (found) => ({
         which: found[1],
         sides: found[2].split('나 '),
         count: Number(found[3]),
-        ends: Boolean(found[4]),
-        drop: Number(found[5]) || 0,
-        hand: Number(found[6]) || 0,
-        mix: Boolean(found[7]),
-        sink: found[8] ? parseLinked(found[8]) : null,
-        sinkText: found[8] ? unwrapped(found[8]) : '',
-        omen: found[9] ? { traits: found[9].split('|'), effects: parseLinked(found[10]) } : null,
+        per: Boolean(found[4]),
+        ends: Boolean(found[5]),
+        drop: Number(found[6]) || 0,
+        hand: Number(found[7]) || 0,
+        mix: Boolean(found[8]),
+        sink: found[9] ? parseLinked(found[9]) : null,
+        sinkText: found[9] ? unwrapped(found[9]) : '',
+        omen: found[10] ? { traits: found[10].split('|'), effects: parseLinked(found[11]) } : null,
       }),
       ['덱을 골라 몇 장을 보고 원하는 차례로(버리기 · 주인 손 · 맨 밑도)', '아무 덱 위 3장 보고 차례 정하기'],
     ],
@@ -30,7 +31,12 @@
       () => ({}),
       ['손의 약점 아닌 카드를 이 판정에 — 아이콘을 모두 만능으로', '손 카드 골라 만능으로 올리기'],
     ],
-    [/^다음 전투 이어진 곳까지$/, 'farFight', () => ({}), ['이번 차례 다음 카드 전투는 이어진 장소의 적도 고를 수 있음', '다음 전투 이어진 곳까지']],
+    [
+      /^다음 전투 이어진 곳까지( 보복 없이)?$/,
+      'farFight',
+      (found) => ({ calm: Boolean(found[1]) }),
+      ['이번 차례 다음 카드 전투는 이어진 장소의 적도 고를 수 있음', '다음 전투 이어진 곳까지'],
+    ],
     [
       new RegExp('^묶인 행동 \\+(\\d+) (' + GRANT_WORDS + ')$'),
       'grantActs',

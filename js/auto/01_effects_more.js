@@ -298,9 +298,15 @@
       ['장소를 골라 이동(멈출 수 있음)', '이동 고르기 이어진 곳 교전 안 함 ×3까지'],
     ],
     [
-      /^골라 들이기 (손|버린 더미|모두의 버린 더미|덱|덱 위 \d+장|덱과 버린 더미) (\S+)(?: 비용 (그대로|-\d+|-X|-차이|X))?(?: (차례 끝에 손으로|라운드 끝에 버리기|라운드 끝에 덱에 섞기|이 카드에 얹기))?$/,
+      /^골라 들이기 (손|버린 더미|모두의 버린 더미|덱|덱 위 \d+장|덱과 버린 더미) (\S+)(?: 비용 (그대로|-\d+|-X|-차이|X))?(?: (차례 끝에 손으로|라운드 끝에 버리기|라운드 끝에 덱에 섞기|이 카드에 얹기))?(?:: (\{.+\}))?$/,
       'putPick',
-      (found) => ({ from: found[1], traits: found[2] === '아무거나' ? [] : found[2].split('|'), cost: found[3] || '', after: found[4] || '' }),
+      (found) => ({
+        from: found[1],
+        traits: found[2] === '아무거나' ? [] : found[2].split('|'),
+        cost: found[3] || '',
+        after: found[4] || '',
+        then: found[5] ? parseLinked(found[5]) : [],
+      }),
       ['자산을 골라 바로 플레이 영역에(비용을 적으면 그만큼 냄)', '골라 들이기 손 Item 차례 끝에 손으로'],
     ],
     [
@@ -507,7 +513,7 @@
     [/^내 카드 직업 (\S+)$/, (found) => ({ kind: 'myClass', want: true, faction: found[1] })],
     [/^교전 적 없음$/, () => ({ kind: 'freeOfEnemies', want: true })],
     [/^내 장소 적 없음$/, () => ({ kind: 'clearHere', want: true })],
-    [/^얹은 자산 있음$/, () => ({ kind: 'hasRiders' })],
+    [/^얹은 자산 있음$/, () => ({ kind: 'hasRiders', want: true })],
     [/^붙은 카드 있음$/, () => ({ kind: 'hasTucked', want: true })],
     [/^이 카드 토큰 없음$/, () => ({ kind: 'noTokens', want: true })],
     [/^(쓰러뜨림|마지막 단서)$/, (found) => ({ kind: found[1] === '쓰러뜨림' ? 'beaten' : 'lastClue', want: true })],

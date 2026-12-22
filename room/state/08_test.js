@@ -17,10 +17,15 @@
   function testDifficulty(table, kind, targetUid, seat) {
     if (kind === 'investigate') {
       const place = placeOf(table, targetUid);
-      const attached = place ? (place.attach || []).reduce((sum, code) => sum + MKH.auto.attachShroud(code), 0) : 0;
+      const attached = place ? (place.attach || []).reduce((sum, code) => sum + (code.blank ? 0 : MKH.auto.attachShroud(code.code || code)), 0) : 0;
       /* 12-21 손 보정(장소 창 「장막값 보정」 — 손전등 · 「이 장소의 장막값 -n」 효과를 손으로): 0 밑으로는 안 내려간다. */
       /* 해골 만능 열쇠: 「장막값: =1」이 붙어 있으면 인쇄된 값 대신. */
-      const set = place ? (place.attach || []).map((code) => MKH.auto.attachShroudSet(code.code || code)).find((value) => value !== null) : undefined;
+      const set = place
+        ? (place.attach || [])
+            .filter((code) => !code.blank)
+            .map((code) => MKH.auto.attachShroudSet(code.code || code))
+            .find((value) => value !== null)
+        : undefined;
       const printed = set !== undefined ? set : place ? placePrinted(table, place) : 0;
       return place ? Math.max(0, printed + attached + (place.shroudBy || 0) - shadeOver(table, place) + alwaysShroud(table, place, seat)) : 0;
     }
@@ -517,8 +522,8 @@
      testKind 를 주면 「조사 중」 같은 그 판정에서만 붙는 줄도 센다. */
   function seatCodes(seat) {
     return [seat.code].concat(
-      seat.play.map((item) => item.code),
-      (seat.threat || []).map((item) => item.code),
+      seat.play.filter((item) => !item.blank).map((item) => item.code),
+      (seat.threat || []).filter((item) => !item.blank).map((item) => item.code),
     );
   }
 
@@ -862,7 +867,7 @@
     const test = table.test;
     const word = STRIKE_BACK[test.kind];
     const enemy = table.enemies.find((item) => item.uid === test.target);
-    return word && enemy && (test.strikes || foeStrikes(table, enemy, word)) ? word : '';
+    return word && enemy && !test.noStrikes && (test.strikes || foeStrikes(table, enemy, word)) ? word : '';
   }
 
   /* 실패했을 때 모자란 만큼 받는 것: 마무리 이름 → [자리 칸, 이름]. */
@@ -873,6 +878,9 @@
     const result = testResult(table);
     if (!result.drawn || result.success) {
       return 0;
+    }
+    if (table.test.shortFixed !== undefined) {
+      return table.test.shortFixed;
     }
     return Math.max(0, table.test.difficulty - (result.fail ? 0 : result.total) + (table.test.shortBy || 0));
   }
@@ -1014,6 +1022,11 @@
   /* 적 하나가 조사자 하나를 공격한다: 그 적의 피해 · 공포를 준다. 소진은 부르는 쪽이 정한다(적 단계의 공격만 소진). */
   /* 12-19: 공격할 때의 강제(「강제 공격할 때: 변이 +1」 — 끔찍한 쇼고스)를 먼저 하고, 피해는 변이까지 센 값(enemyStrike). */
   function enemyHits(table, enemy, seat) {
+    const guard = guardFor(table, seat);
+    if (guard) {
+      guardTakes(table, enemy, guard);
+      return;
+    }
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
     if (attackBarred(table, enemy, seat)) {
       autoLog(
@@ -1336,6 +1349,9 @@
   /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 카드 하나의 그 때 강제 효과(구문 「강제 <때>: …」)를 한다.
      확실할 때만 — 앞의 조건이 안 맞으면 말없이 지나가고, 모르는 일이 든 줄, 판정을 여는데 다른 판정이 열려 있거나 판정할 조사자가 없는 줄은 알림만 남긴다. */
   function runForced(table, seat, item, when) {
+    if (isBlank(table, item)) {
+      return;
+    }
     MKH.auto.forced(item.code, when).forEach((effects) => {
       const opensTest = hasTestEffect(effects);
       const alreadyOnce = effects.every((effect) => effect.op === 'discardOneCopy') && (table.roundOnce || []).includes(item.code);

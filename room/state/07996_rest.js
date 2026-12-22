@@ -684,17 +684,29 @@
       tell(table, item, '판정 중일 때만 돼요.');
       return;
     }
-    const pool = effect.self ? [item.code] : Array.from(new Set(seat.discard.filter((code) => (MKH.data.card(code) || {}).type_code === 'skill')));
-    const options = pool
-      .filter((code) => seat.discard.includes(code) && !commitBlocked(table, seat, code))
-      .map((code) => ({ text: '「' + nameOf(code) + '」', tile: { card: code, owner: seat.id }, effects: [{ op: 'commitDiscarded', code }] }));
+    const fits = (code) => {
+      const card = MKH.data.card(code) || {};
+      const factions = [card.faction_code, card.faction2_code, card.faction3_code];
+      return card.type_code === 'skill' && !commitBlocked(table, seat, code) && (!effect.faction || factions.includes(effect.faction));
+    };
+    const owners = effect.others ? seatList(table).filter((other) => other.id !== seat.id) : [seat];
+    const options = owners.flatMap((owner) =>
+      Array.from(new Set(owner.discard))
+        .filter((code) => (effect.self ? code === item.code && !commitBlocked(table, seat, code) : fits(code)))
+        .map((code) => ({
+          text: '「' + nameOf(code) + '」',
+          tile: { card: code, owner: owner.id },
+          effects: [{ op: 'commitDiscarded', code, owner: owner.id, to: effect.to }],
+        })),
+    );
     askOne(table, seat, item, options, '버린 더미에 올릴 기술이 없어요.');
   }
 
   function effectCommitDiscarded(table, seat, item, effect) {
-    seat.discard.splice(seat.discard.lastIndexOf(effect.code), 1);
-    assistWith(table, seat, effect.code, false);
-    table.test.keep = (table.test.keep || []).concat({ seat: seat.id, code: effect.code, to: '덱에 섞기' });
+    const owner = table.seats[effect.owner];
+    owner.discard.splice(owner.discard.lastIndexOf(effect.code), 1);
+    assistWith(table, owner, effect.code, false);
+    table.test.keep = (table.test.keep || []).concat({ seat: owner.id, code: effect.code, to: effect.to });
     commitNowEffects(table, seat, effect.code);
   }
 
@@ -708,8 +720,9 @@
     delete table.phaseSkipped;
   }
 
-  function effectRepeatPhase(table) {
-    const before = (table.phase + PHASES.length - 1) % PHASES.length;
+  /* 「조사 단계 다시」(궁극적 희생)는 아직 조사 단계일 때 내도 그 단계를 처음부터. */
+  function effectRepeatPhase(table, seat, item, effect) {
+    const before = effect.phase === '조사' ? INVESTIGATION_PHASE : (table.phase + PHASES.length - 1) % PHASES.length;
     table.phase = before;
     if (before === PHASES.length - 1) {
       table.round -= 1;
@@ -931,7 +944,7 @@
   /* 라운드 끝까지 교전하지 못하는 조사자(그림자 속으로) · 그 장소의 정예 아닌 적(세크메트의 두건). */
   function hiddenFrom(table, enemy, seat) {
     const calm = (table.calm || []).some((one) => one.uid === enemy.uid && one.seat === seat.id);
-    return Boolean(seat.hiddenRound) || calm;
+    return Boolean(seat.hiddenRound) || calm || marksOf(enemy, CALM_MARK + seat.id);
   }
 
   function effectCalmHere(table, seat) {

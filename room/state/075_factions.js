@@ -303,7 +303,7 @@
   /* 그 카드를 남의 플레이 영역에 낼 수 있으면 같은 장소의 다른 조사자들, 아니면 빈 목록. */
   function othersToPlayFor(table, seat, code) {
     const lets = seatCodes(seat).flatMap((owned) => MKH.auto.playsForOther(owned));
-    if (!lets.some((rule) => cutFits(rule, code))) {
+    if (!MKH.auto.forOthers(code) && !lets.some((rule) => cutFits(rule, code))) {
       return [];
     }
     return standingSeats(table).filter((other) => other.id !== seat.id && other.at && other.at === seat.at);
@@ -318,7 +318,7 @@
       return;
     }
     const [item] = seat.play.splice(before, 1);
-    other.play.push(item);
+    other.play.push(lendItem(item, seat, other));
     log(table, '「' + nameOf(item.code) + '」을(를) ' + other.name + '의 플레이 영역에 냈어요.');
   }
 

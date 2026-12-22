@@ -87,6 +87,10 @@
     return effects('cards', code, 'playForOther');
   }
 
+  function forOthers(code) {
+    return effects('cards', code, 'forOthers').length > 0;
+  }
+
   function doomEcho(code) {
     return effects('cards', code, 'doomEcho').length > 0;
   }
@@ -905,6 +909,7 @@
     locusStats,
     standingCuts,
     playsForOther,
+    forOthers,
     searchRule,
     doomEcho,
     spentIcons,

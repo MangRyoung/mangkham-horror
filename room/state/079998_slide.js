@@ -210,7 +210,9 @@
   }
 
   /* 「아무 덱 위 3장 보고 …」: 어느 덱을 볼지(조우 덱 · 서 있는 조사자의 덱), 「위나 밑」이면 어느 쪽인지 고른 뒤 같은 길로. */
-  function effectDeckLook(table, seat, item, effect) {
+  function effectDeckLook(table, seat, item, given) {
+    const many = perInvestigators(table, given);
+    const effect = Object.assign({}, given, { count: given.count * many, drop: given.drop * many, per: false });
     const names = {
       '아무 덱': () => [ENC_STACK].concat(standingSeats(table).map((other) => SEAT_STACK + other.id)),
       '내 덱': () => [SEAT_STACK + seat.id],
