@@ -329,7 +329,7 @@
     }
     const dealt = cappedDamage(table, enemy, count, false);
     enemy.damage += dealt;
-    log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + dealt + '.');
+    log(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(enemy.code) + '」에게 피해 ' + dealt + '.');
     defeatIfDead(table, enemy);
   }
 

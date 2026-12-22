@@ -1503,6 +1503,7 @@
     }
     if (place) {
       place.keys = (place.keys || []).concat(host.keys);
+      table.fallenKeys = { place: place.uid, foe: host.code, keys: host.keys.slice() };
       log(table, '「' + nameOf(host.code) + '」 위의 열쇠 ' + host.keys.length + '개를 「' + nameOf(place.code) + '」에 남겼어요.');
     } else {
       log(table, '알림 — 「' + nameOf(host.code) + '」 위의 열쇠(' + host.keys.join(' · ') + ')를 둘 장소가 없어요. 손으로 놓아 주세요.');

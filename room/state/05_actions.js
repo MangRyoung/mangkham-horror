@@ -741,6 +741,13 @@
   /* 12-14 망령 「테스트 플레이 진행하면서 이상한 점 없는지」: 폭로로 곧장 위협 영역에 간 재앙은 공개한 줄에서 빠져 채팅에 「조우」 줄이 안 남았다 —
      뽑은 카드들([{ code, seat }] — 급증으로 더 뽑은 것까지)을 돌려주어 채팅은 그것으로 적는다. */
   function drawEncounter(table, seat, keepShown) {
+    /* 12-22 「죗값」: 혼령계 장소의 조사자는 둘째 조우 덱에서 뽑는다(079999_yonder). */
+    if (usesSecond(table, seat)) {
+      return inSecond(table, () => drawEncounter(table, seat, keepShown));
+    }
+    if (secondDeck(table) && !secondDeck(table).swapped) {
+      secondDeck(table).last = false;
+    }
     if (!table.enc.deck.length) {
       table.enc.deck = shuffle(table.enc.discard.splice(0));
       autoLog(table, '조우 덱이 비어 조우 버린 더미를 섞어 새 조우 덱으로 했어요.');

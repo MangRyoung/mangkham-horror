@@ -129,7 +129,8 @@
       table.event = entry.event;
     }
     const choose = (item) => (entry.pick ? choosePick(table, entry, seat, ref) : chooseOption(table, entry, seat, item, Number(ref)));
-    const done = withLiveItem(table, entry, entry.margin, choose);
+    const settle = () => withLiveItem(table, entry, entry.margin, choose);
+    const done = entry.second ? inSecond(table, settle) : settle();
     delete table.target;
     delete table.event;
     if (done) {

@@ -174,7 +174,7 @@
     '표시 장소': (table) => table.places.filter((place) => place.marks > 0).length,
     '적 단서 합': (table) => sumBy(table.enemies, (enemy) => enemy.clues || 0),
     '모두 단서': allClueCount,
-    '쓰러뜨린 적 단서': (table) => (table.event && table.event.clues) || 0,
+    '쓰러뜨린 적 단서': (table) => (table.event ? table.event.clues : table.fallenClues) || 0,
     '승점 더미 장수': (table) => table.victory.length,
     '공개된 장소': (table) => table.places.filter((place) => place.revealed).length,
   });

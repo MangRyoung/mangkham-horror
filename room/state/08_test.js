@@ -1356,6 +1356,11 @@
   }
 
   /* 차례 끝: 구문이 있는 카드는 탁자가 하고, 구문 없이 글에만 「차례 끝에」 강제가 있는 카드는 알린다. */
+  /* 자산에 붙은 카드의 때 맞춘 강제(독기 서린 고통) — item.uid 는 그 자산(「붙은 자산 …」이 찾는다). */
+  function attachedAssetForced(table, seat, when) {
+    seat.play.slice().forEach((asset) => (asset.attached || []).forEach((one) => runForced(table, seat, { code: one.code, uid: asset.uid }, when)));
+  }
+
   function turnEndForced(table, seat) {
     turnEndDue(table, seat);
     const here = placeOf(table, seat.at);
@@ -1378,6 +1383,9 @@
         log(table, '알림 — ' + seat.name + ': 「' + nameOf(item.code) + '」의 「강제 - 차례 끝에」를 처리해 주세요(카드를 눌러 글을 봐요).');
       }
     });
+    if (autoOn(table)) {
+      attachedAssetForced(table, seat, '차례 끝');
+    }
     /* 12-19 「계속」: 손에 든 채 차례를 끝내면 드러내는 카드(양자 역설 · 무모함 …)와 지금 주요사건 · 목적의 「차례 끝」(인스머스 「완전 범람한 곳이면」). */
     if (autoOn(table)) {
       seat.hand.slice().forEach((code) => runForced(table, seat, { code }, '손 차례 끝'));

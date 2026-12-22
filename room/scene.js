@@ -245,13 +245,20 @@ MKH.roomscene = (function () {
     return step.op.startsWith('pile');
   }
 
+  /* 「돌아온」 상자가 바꿔 쓰는 조우 세트(세팅: 조우 세트 바꿔 쓰기)를 본편 줄에 적용. */
+  function withReturnSets(step, swaps) {
+    return step.sets && swaps.size ? Object.assign({}, step, { sets: step.sets.map((set) => swaps.get(set) || set) }) : step;
+  }
+
   /* 「돌아온」 판의 세팅: 본편 줄(「돌아온」 판본을 보탠 것)을 먼저 하고, 「돌아온」 열쇠의 줄을 이어서 한다.
      「돌아온」 상자의 더미 줄은 본편이 더미를 쓰는 시나리오에서만 — 본편 더미에 없는 카드가 얹히고, 얹힌 더미는 다시 섞는다. */
   function returnSteps(reference, scene, answers) {
-    const base = MKH.auto.setupSteps(reference.code, answers);
+    const own = MKH.auto.setupSteps(RETURN_KEY + reference.code, answers);
+    const swaps = new Map(own.filter((step) => step.op === 'swapSets').flatMap((step) => step.swaps));
+    const base = MKH.auto.setupSteps(reference.code, answers).map((step) => withReturnSets(step, swaps));
     const fixedBottom = base.filter((step) => step.op === 'pileBottom').map((step) => step.name);
     const usesPiles = base.some(isPileStep);
-    const returned = MKH.auto.setupSteps(RETURN_KEY + reference.code, answers).filter((step) => usesPiles || !isPileStep(step));
+    const returned = own.filter((step) => step.op !== 'swapSets' && (usesPiles || !isPileStep(step)));
     const mixed = returned.flatMap((step) =>
       step.op === 'pile' && !fixedBottom.includes(step.name) ? [step, { op: 'pileShuffle', name: step.name }] : [step],
     );

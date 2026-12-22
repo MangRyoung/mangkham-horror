@@ -16,6 +16,7 @@
     '파멸 있는': (table, enemy) => (enemy.doom || 0) > 0,
     '피해 있는': (table, enemy) => enemy.damage > 0,
     '단서 있는': (table, enemy) => (enemy.clues || 0) > 0,
+    '자원 없는': (table, enemy) => !enemy.res,
     '전투 차이 이하': (table, enemy, item) => enemyValue(table, enemy, 'fight') <= wonBy(table, item),
     '이 카드 없는': (table, enemy, item) => !(enemy.attached || []).some((one) => nameOf(one.code) === nameOf(item.code)),
     사냥꾼: (table, enemy) => foeKeyword(table, enemy, KEYWORD_HUNTER),
@@ -147,7 +148,16 @@
       return goals[word]();
     }
     if (word.startsWith('적:')) {
-      return table.enemies.filter((one) => one !== enemy && one.at && hasTraitCode(one.code, word.slice(2))).map((one) => one.at);
+      const [, trait, blank] = word.split(':');
+      return table.enemies
+        .filter((one) => one !== enemy && one.at && hasTraitCode(one.code, trait) && (blank !== '자원없는' || !one.res))
+        .map((one) => one.at);
+    }
+    if (word.startsWith('카드:')) {
+      return homesOf(table, word.slice(3).split('|')).map((home) => home.place);
+    }
+    if (word === '표시:있는') {
+      return table.places.filter((place) => place.marks > 0).map((place) => place.uid);
     }
     const codes = word.split('|');
     return table.places
@@ -865,6 +875,10 @@
 
   Object.assign(PLACE_TESTS, {
     '표시 있는': (table, place) => (place.marks || 0) > 0,
+    '신기루 남은': (table, place) => {
+      const mirage = MKH.auto.mirage(place.code);
+      return Boolean(mirage) && mirageShown(table, mirage) < mirage.codes.length;
+    },
     '표시 없는': (table, place) => !place.marks,
     '열쇠 있는': (table, place) => (place.keys || []).length > 0,
     범람된: (table, place) => (place.flood || 0) > 0,

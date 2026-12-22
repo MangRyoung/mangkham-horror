@@ -893,6 +893,32 @@
       'step',
       (found) => ({ op: 'pile', name: found[1], codes: found[2].split('|'), ordered: Boolean(found[3]) }),
     ],
+    /* 12-22 「돌아온」 상자는 본편의 조우 세트 몇을 제 세트로 바꿔 쓴다(scene.js returnSteps 가 본편 줄의 세트 이름을 바꿔 읽는다). */
+    [
+      /^세팅: 조우 세트 바꿔 쓰기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'swapSets', swaps: found[1].split('|').map((pair) => pair.split('>')) }),
+      [
+        '「돌아온」 판에서 본편 줄의 조우 세트를 바꿔 읽기',
+        '세팅: 조우 세트 바꿔 쓰기 city_of_sins>city_of_the_damned|ancient_evils>impending_evils',
+      ],
+    ],
+    /* 12-22 「죗값」의 혼령계 조우 덱: 조우 덱에서 그 특성의 카드를 모두 빼 둘째 조우 덱으로(room/state 079999_yonder). */
+    [
+      /^세팅: 둘째 조우 덱 (\S+) 특성 (\S+) 세트 (\S+)$/,
+      'step',
+      (found) => ({ op: 'secondDeck', name: found[1], trait: found[2], sets: found[3].split('|') }),
+      [
+        '그 특성의 조우 카드(조우 덱 · 따로 둔 카드의 그 세트)로 둘째 조우 덱 — 그 특성 장소의 조사자가 뽑는 덱',
+        '세팅: 둘째 조우 덱 혼령계_조우_덱 특성 Spectral 세트 trapped_spirits|realm_of_death',
+      ],
+    ],
+    [
+      /^세팅: 둘째 조우 덱 다시 섞기(?: 세트 (\S+))?$/,
+      'step',
+      (found) => ({ op: 'secondMix', sets: found[1] ? found[1].split('|') : [] }),
+      ['둘째 조우 덱에 그 버린 더미와 따로 둔 세트를 섞기', '세팅: 둘째 조우 덱 다시 섞기 세트 the_watcher'],
+    ],
     [
       /^세팅: 더미 (\S+) 밑 (\d+)장과 섞기: (\S+)$/,
       'step',
@@ -1366,9 +1392,9 @@
     ],
     /* 12-22 아컴에 닥친 파멸 2부 뒷면: 승점 더미의 적을 (분노하지 않은) 적힌 면으로 그 적 · 장소 곁에 · 가장 가까운 완전 범람 장소를 폐허로. */
     [
-      /^세팅: 승점 더미에서 적 출현 (\S+) @ (\S+)$/,
+      /^세팅: 승점 더미에서 적 출현 (\S+) @ (\S+)( 소진)?$/,
       'step',
-      (found) => ({ op: 'victorySpawn', codes: found[1].split('|'), places: found[2].split('|') }),
+      (found) => ({ op: 'victorySpawn', codes: found[1].split('|'), places: found[2].split('|'), tired: Boolean(found[3]) }),
       ['승점 더미의 그 적들을(다른 면이어도) 적힌 면으로 되돌려 놓기', '세팅: 승점 더미에서 적 출현 11702|11703|11704 @ 11701'],
     ],
     [

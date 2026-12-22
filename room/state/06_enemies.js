@@ -1293,6 +1293,7 @@
     const [enemy] = table.enemies.splice(index, 1);
     rememberSpot(table, enemy);
     table.lastDefeated = enemy.code;
+    table.fallenClues = enemy.clues || 0;
     defeatHappened(table, enemy);
     attachedDefeat(table, enemy);
     shedAttached(table, enemy);

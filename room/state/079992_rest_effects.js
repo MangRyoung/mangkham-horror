@@ -329,6 +329,7 @@
   }
 
   function sweepPiles(table) {
+    sweepSecond(table);
     (table.piles || [])
       .filter((pile) => (pile.own || []).length)
       .forEach((pile) => {
@@ -346,7 +347,7 @@
         return;
       }
       table.victory.splice(at, 1);
-      table.enemies.push({ uid: nextUid(table), code, damage: 0, exhausted: false, at: place ? place.uid : '', engaged: '' });
+      table.enemies.push({ uid: nextUid(table), code, damage: 0, exhausted: Boolean(step.tired), at: place ? place.uid : '', engaged: '' });
       log(table, '승점 더미의 「' + nameOf(code) + '」을(를) 판에 되돌려 놓았어요.');
     });
   }

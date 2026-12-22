@@ -55,8 +55,10 @@
       '조우 덱 위 ' + codes.length + '장을 ' + (effect.drop ? '버렸어요' : '공개하고 섞었어요') + ' — ' + codes.map(nameOf).join(', ') + '.',
     );
     table.peeked = codes;
+    table.peekedGone = effect.drop;
     runEffects(table, seat, item, effect.effects);
     delete table.peeked;
+    delete table.peekedGone;
   }
 
   function effectPeekDraw(table, seat, item, effect) {
@@ -67,14 +69,19 @@
         table,
         seat,
         item,
-        foes.map((code) => ({ text: '「' + nameOf(code) + '」 뽑기', tile: { card: code }, effects: [{ op: 'drawCode', code }] })),
+        foes.map((code) => ({
+          text: '「' + nameOf(code) + '」 뽑기',
+          tile: { card: code },
+          effects: [{ op: 'drawCode', code, gone: table.peekedGone }],
+        })),
         '뽑을 적이 없어요.',
       );
     }
   }
 
   function effectDrawCode(table, seat, item, effect) {
-    const zone = [table.enc.deck, table.enc.discard].find((cards) => cards.includes(effect.code));
+    const zones = [table.enc.deck, table.enc.discard];
+    const zone = (effect.gone ? zones.reverse() : zones).find((cards) => cards.includes(effect.code));
     if (zone) {
       zone.splice(zone.indexOf(effect.code), 1);
       table.enc.deck = shuffle(table.enc.deck);
@@ -230,7 +237,10 @@
 
   /* 골짜기 등불 · 창백한 등불: 조종하는 조사자에게서 떼어 다른 면으로 — 이어진 장소(여럿이면 고르기)나 그 적에. */
   function effectHeldFlipOff(table, seat, item, effect) {
-    const holder = seatList(table).find((one) => one.play.some((card) => effect.codes.includes(card.code)));
+    const holder = (effect.mine ? [seat] : seatList(table)).find((one) => one.play.some((card) => effect.codes.includes(card.code)));
+    if (effect.mine && !holder) {
+      return;
+    }
     const card = holder && holder.play.find((one) => effect.codes.includes(one.code));
     const foe = effect.foe.length ? table.enemies.find((enemy) => effect.foe.includes(enemy.code)) : null;
     if (!card || (effect.foe.length && !foe)) {
@@ -249,7 +259,7 @@
       table,
       seat,
       item,
-      (here ? neighbors(table, here) : []).map((place) => ({
+      (here ? (effect.mine ? [here] : neighbors(table, here)) : []).map((place) => ({
         text: '「' + nameOf(place.code) + '」에 놓기',
         tile: { place: place.uid },
         effects: [{ op: 'heldFlipAt', holder: holder.id, uid: card.uid, place: place.uid }],
