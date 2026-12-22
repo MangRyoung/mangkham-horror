@@ -6769,7 +6769,12 @@ img.gi {
     max-width: 210px;
   }
   .rboard.slim:not(.testing) > .boardpiles .tcard.pile .cardback {
+    justify-content: flex-start;
+    width: 100%;
     height: 40px;
+  }
+  .rboard.slim:not(.testing) > .boardpiles .victorydrop > * {
+    flex: 1;
   }
   .rboard.slim.testing > .boardpiles {
     bottom: 66px;
@@ -6944,6 +6949,44 @@ img.gi {
 }
 .mkh-room .minicard.dim {
   opacity: 0.35;
+}
+/* 12-23 08:45: 시나리오 더미가 많으면(「모든 것을 삼킨 덩어리」 아홉) 한 줄로 늘어서 왼쪽 띠를 덮고 화면 밖으로 나갔다 — 칸 안에서 접고, 일곱부터는 작게. */
+@media (max-width: 1199px) {
+  .rboard .boardpiles .phasepiles,
+  .rboard .boardpiles .phasepiles .piles {
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+@media (min-width: 1200px) {
+  .rboard:not(.slim) > .boardpiles .phasepiles,
+  .rboard:not(.slim) > .boardpiles .piles {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .boardpiles .piles:has(> :nth-child(7)) {
+    gap: 4px;
+  }
+  .rboard > .boardpiles .piles:has(> :nth-child(7)) .tcard.pile .cardback {
+    gap: 5px;
+    height: 32px;
+    padding: 2px 8px 2px 3px;
+    border-radius: 8px;
+  }
+  .boardpiles .piles:has(> :nth-child(7)) .tcard.pile .cardback::before,
+  .boardpiles .piles:has(> :nth-child(7)) .tcard.pile .cardback b {
+    width: 19px;
+    font-size: 13px;
+  }
+  .boardpiles .piles:has(> :nth-child(7)) .tcard.pile .cardback::before {
+    height: 26px;
+  }
+  .boardpiles .piles:has(> :nth-child(7)) .tcard.pile .pcname {
+    font-size: 11.5px;
+  }
 }
 /* 그림자 속 세 장소는 판을 덜 가리게 한 칸에 모은다. */
 .phasepiles.shade > small {

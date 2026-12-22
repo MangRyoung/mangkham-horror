@@ -77,8 +77,13 @@ MKH.roomscene = (function () {
     const merged = new Set(Object.values(MKH.data.state.sced ? MKH.data.state.sced.scen : {}).flatMap((scene) => scene.aside));
     const scenarios = MKH.data.state.encounter.filter((card) => card.type_code === 'scenario');
     scenarios.forEach((card) => (madeReturnScene(card) || { aside: [] }).aside.forEach((code) => merged.add(code)));
-    const official = scenarios.filter((card) => !(isReturn(card.code) && merged.has(card.code))).map(officialChoice);
+    const official = scenarios.filter((card) => !(isReturn(card.code) && (merged.has(card.code) || emptyScene(card)))).map(officialChoice);
     return custom.concat(official.map((choice) => tellApart(choice, official)));
+  }
+
+  /* 12-23 08:55: 준비 줄도 배치 자료도 없는 「돌아온」 참조 카드(고대 문명의 심장부 2부 — 1부와 한 시나리오로 편다)가 목록에 따로 떠, 고르면 빈 판이 펴졌다. */
+  function emptyScene(card) {
+    return !hasScene(card) && !MKH.auto.setupSteps(card.code).length;
   }
 
   /* 12-14 (전부 검토 — 묶음마다 다음 시나리오 줄 세워 보기): 외전 · 평행 세계 · 돌아온… 은 이어지는 캠페인이 아닌데 목록의 다음 것을 「다음 시나리오」로 내밀었다.
