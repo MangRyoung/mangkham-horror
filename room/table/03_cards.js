@@ -600,6 +600,7 @@
     ['hollow', '조사자의 공허로 (비플레이)', 'seat'],
     ['spawn', '적으로 판에 출현', 'place', 'enemy'],
     ['attach', '장소에 부착', 'place'],
+    ['under', '장소 밑에 뒷면으로', 'place'],
     ['vehicle', '판에 탑승물로 놓기', 'place', 'asset'],
     ['board', '판에 장소로 놓기', 'cell', 'location'],
     ['replace', '판의 장소와 바꾸기 (조사자 · 적 · 토큰은 그대로)', 'place', 'location'],

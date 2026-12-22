@@ -2124,7 +2124,7 @@ MKH.auto = (function () {
     ],
     [
       new RegExp(
-        '^(가까운|먼|골라|파멸 많은|피해 많은|전투 높은|회피 높은|체력 많은|체력 적은|무작위) 적(?: (여기|내 장소|이어진 곳까지|이어진 곳))?' +
+        '^(가까운|먼|골라|파멸 많은|밑 카드 많은|피해 많은|전투 높은|회피 높은|체력 많은|체력 적은|무작위) 적(?: (여기|내 장소|이어진 곳까지|이어진 곳))?' +
           FOE_TAIL +
           ': (.+?)(?: / 없으면: (.+))?$',
       ),
@@ -2591,6 +2591,123 @@ MKH.auto = (function () {
     [/^뒷면 이야기$/, 'backStory', () => ({}), ['이 카드를 뒤집어 모두의 화면에 뒷면 창(뒷면의 「이야기: …」 일은 그 창의 단추로)', '뒷면 이야기']],
     [/^고른 적 이동 안 함 라운드$/, 'pickedRooted', () => ({}), ['고른 적은 이번 라운드 동안 움직이지 않음', '고른 적 이동 안 함 라운드']],
   );
+  /* ── 조각 01_effects_world_beneath.js — 장소 밑에 까는 카드(나누기 · 뽑기 · 구하기 · 납치) ── */
+  /* 12-22 10:50 망령 「차례대로 전부」(장소 밑에 카드를 까는 시나리오): 밑에 놓을 카드는 「A + B」로 잇는다 —
+     조우 덱 n(인원) · 더미 X( n) · 조사자 <번호> 덱 특성 X · 따로 둔 특성 X · <카드>|<카드>. 자리는 장소 번호 · 모두( 빼고 <번호>) · 특성 X. */
+  const UNDER_SOURCES = [
+    [/^조우 덱 (\d+)(인원)?$/, (found) => ({ from: 'enc', count: Number(found[1]), per: Boolean(found[2]) })],
+    [/^더미 (\S+)(?: (\d+))?$/, (found) => ({ from: 'pile', name: found[1], count: Number(found[2]) || Infinity })],
+    [/^조사자 (\S+) 덱 특성 (\S+)$/, (found) => ({ from: 'seat', codes: found[1].split('|'), trait: found[2] })],
+    [/^따로 둔 특성 (\S+)$/, (found) => ({ from: 'aside', trait: found[1] })],
+    [/^(\w+(?:\|\w+)*)$/, (found) => ({ from: 'codes', codes: found[1].split('|') })],
+  ];
+
+  function underSources(text) {
+    return text.split(' + ').map((part) => {
+      const row = UNDER_SOURCES.find(([pattern]) => pattern.test(part));
+      return row ? row[1](part.match(row[0])) : { from: 'codes', codes: [] };
+    });
+  }
+
+  function underSpots(text) {
+    const found = text.match(/^(?:모두(?: 빼고 (\S+))?|특성 (\S+)|(\S+))$/);
+    const list = (part) => (part ? part.split('|') : []);
+    return { all: text.startsWith('모두'), except: list(found[1]), trait: found[2] || '', codes: text.startsWith('모두') ? [] : list(found[3]) };
+  }
+
+  EFFECTS.push(
+    [
+      /^(?:그|이) 장소 밑에 섞기 (.+)$/,
+      'underMix',
+      (found) => ({ sources: underSources(found[1]) }),
+      ['고른(이 카드가 있는) 장소 밑에 그 카드들을 섞어 뒷면으로', '그 장소 밑에 섞기 조우 덱 2 + 10566'],
+    ],
+    [/^내 장소 밑 카드 모두 뽑기$/, 'underDrawAll', () => ({}), ['내 장소 밑의 카드를 한 장씩 모두 뽑기', '내 장소 밑 카드 모두 뽑기']],
+    [/^내 장소 밑 카드 승점 더미로$/, 'underWin', () => ({}), ['내 장소 밑의 맨 위 카드를 승점 더미로', '내 장소 밑 카드 승점 더미로']],
+    [
+      /^내 장소 밑 카드 보기( 밑으로 고르기)?$/,
+      'underPeek',
+      (found) => ({ sink: Boolean(found[1]) }),
+      ['내 장소 밑의 맨 위 카드를 보기(그 더미 맨 밑으로 보낼지 고르기)', '내 장소 밑 카드 보기 밑으로 고르기'],
+    ],
+    [/^장소 골라 밑 카드 보기$/, 'underPeekAny', () => ({}), ['밑에 카드가 있는 장소 하나를 골라 맨 위 카드를 보기', '장소 골라 밑 카드 보기']],
+    [
+      /^내 장소 밑 카드 (\d+)장 무작위 (\S+) 밑으로$/,
+      'underPass',
+      (found) => ({ count: Number(found[1]), codes: found[2].split('|') }),
+      ['내 장소 밑의 카드를 무작위로 그 장소 밑으로', '내 장소 밑 카드 1장 무작위 73050 밑으로'],
+    ],
+    [
+      /^내 장소 밑 조사자 카드 덱에 섞기$/,
+      'underToDeck',
+      () => ({}),
+      ['내 장소 밑의 조사자 카드 하나를 내 덱에 섞기', '내 장소 밑 조사자 카드 덱에 섞기'],
+    ],
+    [/^내 장소 밑 적 나와 교전$/, 'underFoe', () => ({}), ['내 장소 밑의 맨 위 카드를 뒤집어 나와 교전한 채로 판에', '내 장소 밑 적 나와 교전']],
+    [
+      /^내 장소 밑 카드 (\d+)장 구하기$/,
+      'underRescue',
+      (found) => ({ count: Number(found[1]) }),
+      ['밑의 카드를 무작위로 구하기(조사자 카드는 주인 손 · 조우 카드는 뽑기 · 이야기 자산은 승점 더미)', '내 장소 밑 카드 1장 구하기'],
+    ],
+    [/^(고른|방금) 자산 납치$/, 'abductAsset', (found) => ({ event: found[1] === '방금' }), ['그 자산을 「납치된 카드」 더미로', '고른 자산 납치']],
+    [
+      /^(고른 자산|내 자산 모두)(?: 카드 (\S+))? 승점 더미로$/,
+      'assetWin',
+      (found) => ({ all: found[1] === '내 자산 모두', codes: found[2] ? found[2].split('|') : [] }),
+      ['고른 자산을(내가 조종하는 그 카드를 모두) 승점 더미로', '고른 자산 승점 더미로'],
+    ],
+    [
+      /^(여기|아무) 자산 골라 (납치|피해|공포) 특성 (\S+)$/,
+      'laidAsset',
+      (found) => ({ here: found[1] === '여기', how: found[2], traits: found[3].split('|') }),
+      ['이 카드 장소의(판의 아무) 자산 — 조종하는 것 · 장소에 놓인 것 — 하나를 골라', '여기 자산 골라 납치 특성 Ally|Witness'],
+    ],
+    [
+      /^내 덱 위 (\d+)장 납치$/,
+      'abductTop',
+      (found) => ({ count: Number(found[1]) }),
+      ['내 덱 맨 위 카드를 「납치된 카드」 더미로', '내 덱 위 1장 납치'],
+    ],
+    [
+      /^고른 적 장소 밑으로(?: 조우 덱 (\d+)장과)?$/,
+      'foeUnder',
+      (found) => ({ count: Number(found[1]) || 0 }),
+      ['고른 적을 뒤집어(토큰 · 붙은 카드는 버리고) 그 장소 밑에', '고른 적 장소 밑으로 조우 덱 1장과'],
+    ],
+    [
+      /^고른 적에 그 장소 밑 카드 (\d+)장 붙이기$/,
+      'underToFoe',
+      (found) => ({ count: Number(found[1]) }),
+      ['고른 적이 있는 장소 밑의 카드를 무작위로 뒷면인 채 그 적에', '고른 적에 그 장소 밑 카드 1장 붙이기'],
+    ],
+    [
+      /^고른 적 이름 적 (\S+)에 붙이기$/,
+      'foeOntoFoe',
+      (found) => ({ codes: found[1].split('|') }),
+      ['고른 적을 뒤집어 판의 그 적에 붙이기', '고른 적 이름 적 73053b에 붙이기'],
+    ],
+    [
+      /^고른 적 밑 카드 무작위 출현$/,
+      'foeUnderSpawn',
+      () => ({}),
+      ['고른 적 밑(붙은) 뒷면 카드 하나를 무작위로 그 적의 장소에 출현', '고른 적 밑 카드 무작위 출현'],
+    ],
+    [
+      /^이 적 밑 카드 (모두|\d+장) 게임에서 빼기$/,
+      'foeUnderPurge',
+      (found) => ({ count: found[1] === '모두' ? Infinity : Number(found[1].slice(0, -1)) }),
+      ['이 적 밑(붙은) 뒷면 카드를 게임에서 빼기', '이 적 밑 카드 모두 게임에서 빼기'],
+    ],
+  );
+
+  /* 자산이 한도에 닿았을 때 지금 주요사건 · 목적이 듣는 때(「이야기 자산이 쓰러지려 하면 대신 …」). */
+  WORLD_EVENTS.push('자산 쓰러짐', '구해짐');
+
+  MORE_IF_CONDS.push(
+    [/^방금 카드 이야기$/, () => ({ kind: 'eventStory', want: true })],
+    [/^고른 적 밑 카드 있음$/, () => ({ kind: 'pickedOver', want: true })],
+  );
   /* ── 조각 01_effects_world_foes.js — 일의 표에 더하는 줄: 적의 강제 능력이 하는 일(쓰러뜨리기 · 열쇠 · 은폐 · 무리 · 방벽) ── */
   /* 12-22 10:50 망령 「차례대로 전부」(적 묶음): 「이 적」은 줄을 단 적, 「고른 적」은 앞의 일이 고른 적이나 그 사건의 적. 실행은 room/state 079986_foes. */
   const foeNone = (text) => (text ? parseLinked(text) : []);
@@ -3046,9 +3163,9 @@ MKH.auto = (function () {
       ['내 덱에서 그 특성 약점을 골라 뽑고 덱을 섞기', '덱에서 약점 찾아 뽑기 Madness'],
     ],
     [
-      /^따로 둔 조우 카드 뽑기 (\S+)$/,
+      /^따로 둔 조우 카드 뽑기 (\S+)( 있으면)?$/,
       'drawAside',
-      (found) => ({ codes: found[1].split('|') }),
+      (found) => ({ codes: found[1].split('|'), quiet: Boolean(found[2]) }),
       ['따로 둔 그 카드를 조우 카드처럼 뽑기', '따로 둔 조우 카드 뽑기 11606'],
     ],
     [/^내 장소 적-장소 면으로$/, 'myPlaceTurns', () => ({}), ['내 장소를 적-장소 면으로 뒤집기', '내 장소 적-장소 면으로']],
@@ -4245,6 +4362,8 @@ MKH.auto = (function () {
       (found) => ({ rules: found[1].split(', ') }),
       ['적에 붙은 동안(공격 안 함 · 이동 안 함 · 라운드 끝 피해 1 · 쓰러지면 자원 · 떠나면 따로 둠)', '붙은 적: 공격 안 함, 떠나면 따로 둠'],
     ],
+    /* 12-22 10:50 스며 나오는 악몽: 쓰러지면 밑의 뒷면 카드는 버리는 대신 게임에서 뺀다. */
+    [/^떠나면 밑 카드 빼기$/, 'purgeUnder', () => ({}), ['적이 판을 떠나면 밑의 뒷면 카드를 게임에서 빼기', '떠나면 밑 카드 빼기']],
     /* 12-22 망령 「남긴것 자동화 해」: 버린 더미에서만 내는 카드(불경한 우상 · 급조 방패 · 한 줄기 희망)는 버린 더미 창에 「여기서 내기」, 쓰러지면 덱에 섞이는 자산. */
     [
       /^버린 더미에서(만|도) 내기$/,
@@ -4780,6 +4899,13 @@ MKH.auto = (function () {
       }),
     ],
     [/^세팅: 판 치우기$/, 'step', () => ({ op: 'clearBoard' })],
+    /* 12-22 (조우 덱이 자기 세트만으로 펴지던 시나리오 여섯 — SCED 자료가 없는 대의를 위하여 · 피의 강 …): 안내서가 모으라는 조우 세트의 적 · 재앙을 조우 덱에. */
+    [
+      /^세팅: 조우 세트 (따로 )?더하기 (\S+?)(?: (\d)인이상)?$/,
+      'step',
+      (found) => ({ op: 'addSets', aside: Boolean(found[1]), sets: found[2].split('|'), least: Number(found[3]) || 1 }),
+      ['그 조우 세트의 적 · 재앙을 모두 조우 덱에 섞기(따로 둔 카드로)', '세팅: 조우 세트 더하기 ancient_evils|locked_doors'],
+    ],
     [/^세팅: 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purge', codes: found[1].split('|') })],
     [/^세팅: 조사자 단서 비우기$/, 'step', () => ({ op: 'seatCluesClear' })],
     /* 12-17 01:11 주요사건 · 목적 뒷면 「(→R1)」: 그 결말을 적어 둔다(끝내기 창이 미리 고른다 — 탁자는 시나리오를 끝내지 않는다). */
@@ -5068,6 +5194,28 @@ MKH.auto = (function () {
       ['진행 기록(기록지)에 이 글이 적혀 있으면 그 답을 먼저 골라 둠', '기록 길=숲: 조사자들이 숲길로 들어섰다'],
     ],
     [/^세팅: 장소 빼기 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropPlaces', count: Number(found[1]), codes: found[2].split('|') })],
+    /* 12-22 10:50 망령 「차례대로 전부」: 장소 밑에 까는 시나리오(실행 room/state 079996_under.js). */
+    [
+      /^세팅: 장소 밑에 나누기 (.+?) @ (모두(?: 빼고 \S+)?|특성 \S+|\S+)(?: 남으면 (\S+))?( 고르게)?$/,
+      'step',
+      (found) => ({
+        op: 'dealUnder',
+        sources: underSources(found[1]),
+        spots: underSpots(found[2]),
+        rest: found[3] ? underSpots(found[3]) : null,
+        even: Boolean(found[4]),
+      }),
+      ['그 카드들을 섞어 장소마다 한 장씩 밑에 뒷면으로(장소가 하나면 한 더미로)', '세팅: 장소 밑에 나누기 조우 덱 2 + 13024 @ 특성 Lair'],
+    ],
+    [/^세팅: 장소 밑 카드 모두 공개$/, 'step', () => ({ op: 'unveilUnder' })],
+    [/^세팅: 장소 밑 카드 모두 따로 두기 @ (모두|\S+)$/, 'step', (found) => ({ op: 'asideUnder', spots: underSpots(found[1]) })],
+    [
+      /^세팅: 따로 둔 카드 모두 (대표|돌아가며) 뽑기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'drawAsideAll', lead: found[1] === '대표', traits: found[2].split('|') }),
+      ['따로 둔 그 특성 카드를 다 떨어질 때까지 뽑기', '세팅: 따로 둔 카드 모두 돌아가며 뽑기 Civilian'],
+    ],
+    [/^세팅: 조사자마다 덱 위 카드 납치$/, 'step', () => ({ op: 'abductTops' })],
     [
       /^세팅: 장소 밑에 조우 덱 (\d+)(?: \+ (\S+))? @ (\S+)$/,
       'step',
@@ -5346,6 +5494,7 @@ MKH.auto = (function () {
     'onFlipEnemy',
     'assistIcons',
     'hostRule',
+    'purgeUnder',
     'whileCommitted',
     'sealedFirst',
     'eventsToBottom',
@@ -5485,6 +5634,7 @@ MKH.auto = (function () {
     always: '판에 있는 동안 늘',
     insteadDefeat: '쓰러지는 대신',
     insteadAdvance: '파멸로 넘어가는 대신',
+    purgeUnder: '떠나면 밑 카드 빼기',
     insteadDoom: '파멸이 놓이는 대신',
     foeClueDoom: '적 위 단서는 파멸로',
     swarmCount: '무리 수 셈',
@@ -6170,6 +6320,11 @@ MKH.auto = (function () {
 
   function assistIcons(code) {
     return effects('cards', code, 'assistIcons').flatMap((line) => line.icons);
+  }
+
+  /* 「떠나면 밑 카드 빼기」 줄이 있나. */
+  function purgesUnder(code) {
+    return effects('cards', code, 'purgeUnder').length > 0;
   }
 
   function hostRules(code) {
@@ -6882,6 +7037,7 @@ MKH.auto = (function () {
     [/^\[목적 덱 ([\d|]+)\] (.+)$/, (found) => ({ actDecks: found[1].split('|').map(Number) })],
     [/^\[주요목적 ([\d|]+)\] (.+)$/, (found) => ({ actAt: found[1].split('|').map(Number) })],
     /* 12-19 외부 신들의 전쟁 「이 장이 그 단계(1b · 2b)로 처음 넘어간 주요사건이면」 · 「따로 둔 ○○이 있으면」. */
+    [/^\[특성 적 없음 (\S+)\] (.+)$/, (found) => ({ noTraitFoe: found[1] })],
     [/^\[처음 넘김\] (.+)$/, () => ({ firstFlip: true })],
     [/^\[따로 둠 (\S+)\] (.+)$/, (found) => ({ asideHas: found[1].split('|') })],
     /* 12-19 22:55 시험방 제보(도박장 주요목적 1b 「주요사건 1이면 …」 · 과외 활동 「실험체가 판에 있으면 / 없으면」). */
@@ -6973,6 +7129,7 @@ MKH.auto = (function () {
     flipOnDefeat,
     noDamage,
     hostRules,
+    purgesUnder,
     eventsToBottom,
     discardPlay,
     discardPlayOnly,

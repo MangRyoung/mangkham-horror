@@ -361,6 +361,12 @@
       engageIfAlone(table, enemy);
       return '「' + nameOf(place.code) + '」(적으로 출현)';
     },
+    /* 12-22 10:50 장소 밑에 뒷면으로(장소 밑에 카드를 까는 시나리오 — 079996_under). */
+    under: (table, code, placeUid) => {
+      const place = placeOf(table, placeUid);
+      place.under = (place.under || []).concat(code);
+      return '「' + nameOf(place.code) + '」 밑(뒷면)';
+    },
     vehicle: (table, code, placeUid) => {
       putVehicle(table, code, placeUid);
       return '「' + nameOf(placeOf(table, placeUid).code) + '」(탑승물로)';

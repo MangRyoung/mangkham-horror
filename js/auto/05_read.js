@@ -106,6 +106,11 @@
     return effects('cards', code, 'assistIcons').flatMap((line) => line.icons);
   }
 
+  /* 「떠나면 밑 카드 빼기」 줄이 있나. */
+  function purgesUnder(code) {
+    return effects('cards', code, 'purgeUnder').length > 0;
+  }
+
   function hostRules(code) {
     return effects('cards', code, 'hostRule').flatMap((line) => line.rules);
   }
@@ -816,6 +821,7 @@
     [/^\[목적 덱 ([\d|]+)\] (.+)$/, (found) => ({ actDecks: found[1].split('|').map(Number) })],
     [/^\[주요목적 ([\d|]+)\] (.+)$/, (found) => ({ actAt: found[1].split('|').map(Number) })],
     /* 12-19 외부 신들의 전쟁 「이 장이 그 단계(1b · 2b)로 처음 넘어간 주요사건이면」 · 「따로 둔 ○○이 있으면」. */
+    [/^\[특성 적 없음 (\S+)\] (.+)$/, (found) => ({ noTraitFoe: found[1] })],
     [/^\[처음 넘김\] (.+)$/, () => ({ firstFlip: true })],
     [/^\[따로 둠 (\S+)\] (.+)$/, (found) => ({ asideHas: found[1].split('|') })],
     /* 12-19 22:55 시험방 제보(도박장 주요목적 1b 「주요사건 1이면 …」 · 과외 활동 「실험체가 판에 있으면 / 없으면」). */
@@ -907,6 +913,7 @@
     flipOnDefeat,
     noDamage,
     hostRules,
+    purgesUnder,
     eventsToBottom,
     discardPlay,
     discardPlayOnly,

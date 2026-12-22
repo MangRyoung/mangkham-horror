@@ -99,6 +99,7 @@
     },
     골라: (table, seat, pool) => pool,
     무작위: (table, seat, pool) => shuffle(pool.slice()).slice(0, 1),
+    '밑 카드 많은': (table, seat, pool) => topEnemies(pool, (enemy) => hiddenOn(enemy).length),
     '파멸 많은': (table, seat, pool) => topEnemies(pool, (enemy) => enemy.doom || 0),
     '피해 많은': (table, seat, pool) => topEnemies(pool, (enemy) => enemy.damage),
     '전투 높은': (table, seat, pool) => topEnemies(pool, (enemy) => enemyValue(table, enemy, 'fight')),
@@ -144,6 +145,9 @@
     };
     if (goals[word]) {
       return goals[word]();
+    }
+    if (word.startsWith('적:')) {
+      return table.enemies.filter((one) => one !== enemy && one.at && hasTraitCode(one.code, word.slice(2))).map((one) => one.at);
     }
     const codes = word.split('|');
     return table.places

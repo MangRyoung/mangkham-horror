@@ -641,7 +641,8 @@
     if (host) {
       shedKeys(table, host);
     }
-    const attached = (host && host.attached) || [];
+    const purges = host && MKH.auto.purgesUnder(host.code);
+    const attached = ((host && host.attached) || []).filter((one) => !(purges && one.hidden));
     attached.forEach((item) => (MKH.auto.hostRules(item.code).includes('떠나면 따로 둠') ? table.aside : attachedPile(table, item)).push(item.code));
     if (attached.length) {
       moveLog(table, '「' + nameOf(host.code) + '」에 붙어 있던 카드 ' + attached.length + '장도 버렸어요.', attached[0].code);

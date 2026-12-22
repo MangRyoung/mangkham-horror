@@ -75,8 +75,10 @@ MKH.roomscene = (function () {
   function choices() {
     const custom = customDocs().map((doc) => ({ id: doc.id, name: doc.name, group: CUSTOM_GROUP, search: { name: doc.name } }));
     const merged = new Set(Object.values(MKH.data.state.sced ? MKH.data.state.sced.scen : {}).flatMap((scene) => scene.aside));
-    const official = MKH.data.state.encounter
-      .filter((card) => card.type_code === 'scenario' && !(isReturn(card.code) && merged.has(card.code)))
+    const scenarios = MKH.data.state.encounter.filter((card) => card.type_code === 'scenario');
+    scenarios.forEach((card) => ((madeReturnScene(card) || { aside: [] }).aside.forEach((code) => merged.add(code))));
+    const official = scenarios
+      .filter((card) => !(isReturn(card.code) && merged.has(card.code)))
       .map(officialChoice);
     return custom.concat(official.map((choice) => tellApart(choice, official)));
   }
@@ -163,8 +165,26 @@ MKH.roomscene = (function () {
     return RETURN_BOXES.includes(String(code).slice(0, 2));
   }
 
+  /* 12-22 (돌아온 대의를 위하여 — SCED 배치 자료가 본편 · 돌아온 판 모두 없어 고를 수 없었다): 구문 줄은 있는데 배치 자료가 없는 「돌아온」 판은
+     본편 구성에 그 상자의 카드를 따로 둔 카드로 얹어 짠다. */
   function returnScene(referenceCode) {
-    return MKH.data.sceneOf(RETURN_KEY + referenceCode);
+    return MKH.data.sceneOf(RETURN_KEY + referenceCode) || madeReturnScene(MKH.data.card(referenceCode));
+  }
+
+  function madeReturnScene(reference) {
+    const twin =
+      reference &&
+      MKH.auto.setupSteps(RETURN_KEY + reference.code).length > 0 &&
+      MKH.data.state.encounter.find((card) => card.type_code === 'scenario' && isReturn(card.code) && card.name_en === 'Return to ' + reference.name_en);
+    if (!twin) {
+      return null;
+    }
+    const base = sceneFromCards(ownCards(reference), []);
+    return Object.assign(base, { aside: base.aside.concat(ownCards(twin).map((card) => card.code)) });
+  }
+
+  function ownCards(reference) {
+    return MKH.data.state.encounter.filter((card) => card.encounter_code === reference.encounter_code && !card.hidden);
   }
 
   function hasReturn(referenceCode) {
@@ -245,7 +265,7 @@ MKH.roomscene = (function () {
   }
 
   function officialPick(reference, answers) {
-    const own = MKH.data.state.encounter.filter((card) => card.encounter_code === reference.encounter_code && !card.hidden);
+    const own = ownCards(reference);
     const shared = setCards((MKH.store.get('scenarios', reference.code) || {}).sets || []);
     const scene = hasScene(reference) ? MKH.data.sceneOf(reference.code) : sceneFromCards(own, shared);
     const steps = MKH.auto.setupSteps(reference.code, answers);

@@ -45,6 +45,7 @@
     deckBottom: stepDeckBottom,
     clearBoard: stepClearBoard,
     purge: stepPurge,
+    addSets: stepAddSets,
     seatCluesClear: (table) => seatList(table).forEach((seat) => (seat.clues = 0)),
     resolution: (table, step) => {
       table.resolution = '결말 ' + step.at;

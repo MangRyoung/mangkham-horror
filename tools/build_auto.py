@@ -3692,6 +3692,15 @@ def is_place_cell(token, cards):
     return token not in GRID_SKIP_TOKENS and card.get('type_code') == 'location'
 
 
+def split_by_layout(grid, bare, by_name):
+    """같은 이름의 카드를 배치 그림마다 나눠 쓰면(겹치는 장이 없으면) 이 그림이 쓰는 장들 — 나눠 쓰지 않으면 빈 목록."""
+    twins = next((set(codes) for codes in by_name.values() if bare in codes), set())
+    drawn = [{cell[2].replace('_back', '') for cell in cells} & twins for cells in (grid.get('layouts') or {}).values()]
+    drawn = [codes for index, codes in enumerate(drawn) if codes and codes not in drawn[:index]]
+    apart = len(drawn) > 1 and sum(len(codes) for codes in drawn) == len(set().union(*drawn))
+    return sorted(next(codes for codes in drawn if bare in codes)) if apart else []
+
+
 def grid_lines(reference, grid, lines, scene, cards, exact=False):
     piles = {found.group(1): found.group(2).split('|') for found in map(PILE_LINE.match, lines) if found}
     reference_card = cards.get(reference) or {}
@@ -3712,6 +3721,10 @@ def grid_lines(reference, grid, lines, scene, cards, exact=False):
     def group_of(token):
         # 「06179_back」= 공개 전 면(위층 문)이 같은 카드 가운데 무작위(천 가지 무시무시한 형체 — 서재 · 침실 · 다락방).
         bare = token[: -len('_back')] if token.endswith('_back') else token
+        # 배치 그림마다 같은 이름의 다른 카드를 쓰면(피의 강 — 새벽 13020 / 황혼 13021) 그 그림이 쓰는 카드만.
+        mine = split_by_layout(grid, bare, by_name) if exact and bare in cards else []
+        if mine:
+            return mine
         if bare != token and bare in cards and cards[bare].get('back_name'):
             return by_back.get(cards[bare]['back_name']) or [bare]
         # 배치 그림이 여럿(판본마다)이면 그림이 적은 면이 그 판본의 면이다(춤추는 광기 「카페 루나」 09600a / 09600b) — 그 카드 그대로.
@@ -3808,6 +3821,25 @@ def hoist_piles(out):
                 lines.insert(first, line)
                 moved += 1
     print('더미 만드는 줄을 앞으로', moved)
+
+
+# 안내 자료에서 저절로 만든 알림 가운데 손으로 적은 세팅 줄이 이미 하는 것(대의를 위하여 · 춤추는 광기)은 걷는다 — auto_manual.json 의 scenDrop { 시나리오: [알림 속 글] }.
+def drop_settled_notes(out):
+    here = os.path.dirname(os.path.abspath(__file__))
+    for reference, words in load(os.path.join(here, 'auto_manual.json')).get('scenDrop', {}).items():
+        lines = out['scen'].get(reference, [])
+        lines[:] = [line for line in lines if '알림: ' not in line or not any(word in line for word in words)]
+
+
+# 시작 장소를 놓는 줄이 「조사자 이동」보다 뒤에 있으면(손으로 적은 배치 — 피의 강) 이동 줄을 마지막 「장소 놓기」 줄 뒤로 내린다.
+def seat_after_places(out):
+    for lines in out['scen'].values():
+        for line in [line for line in lines if re.match(r'^세팅: 조사자 이동 \d\S*$', line)]:
+            code, start = line.split()[-1], lines.index(line)
+            laid = [index for index, other in enumerate(lines) if '세팅: 장소 놓기 ' in other and code in re.split(r'[ |]', other)]
+            if laid and min(laid) > start:
+                last = max(index for index, other in enumerate(lines) if '세팅: 장소 놓기 ' in other)
+                lines.insert(last, lines.pop(start))
 
 
 # 12-17 04:34 망령 「해」(가이드가 시작 장소를 정해 두었는데도 판 위에서 고르라고 묻던 시나리오): 캠페인 안내(data/guide — 한국어 · 영어)의
@@ -3920,7 +3952,7 @@ def merge_bags(out):
     added = 0
     for reference, lines in made.items():
         have = out['scen'].setdefault(reference, [])
-        have[:] = [line for line in have if line not in (before.get(reference) or []) and not line.startswith('질문 선택') and not line.startswith('[선택')]
+        have[:] = [line for line in have if line not in (before.get(reference) or []) and not line.startswith('질문 선택')]
         expanded = expand_bag_lines(reference, lines, have, grids.get(reference) or {}, scenes.get(reference) or {}, cards)
         if not any(not line.startswith('질문 ') for line in expanded):
             continue
@@ -3980,6 +4012,8 @@ def main():
     merge_text_lines(out)
     merge_guide_starts(out)
     hoist_piles(out)
+    seat_after_places(out)
+    drop_settled_notes(out)
     with open(target, 'w', encoding='utf-8') as handle:
         json.dump(out, handle, ensure_ascii=False, separators=(',', ':'))
     print('cards', len(out['cards']), 'scen', len(out['scen']), 'assets', len(out['assets']), 'chaos', len(out['assets']['chaos']))

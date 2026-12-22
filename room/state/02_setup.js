@@ -507,7 +507,8 @@
   /* 따로 두기: 어디에 있든(조우 덱 · 버린 더미 · 줄) 꺼내 따로 둔 카드에 둔다. 이미 따로 둔 카드면 그대로. */
   /* 12-20 진홍색 열쇠 「붉은 장갑을 낀 남자를 플레이 밖에 따로 둔다」: 판의 적이면 판에서 거둬 따로 둔다(붙은 카드는 버림). */
   function stepSetAside(table, step) {
-    step.codes.forEach((code) => {
+    step.codes.forEach((code, at) => {
+      const nth = step.codes.slice(0, at + 1).filter((other) => other === code).length;
       const index = table.enc.discard.indexOf(code);
       if (index >= 0) {
         table.enc.discard.splice(index, 1);
@@ -517,7 +518,9 @@
         shedAttached(table, enemy);
         table.enemies = table.enemies.filter((item) => item !== enemy);
       }
-      if (index >= 0 || enemy || takeAnywhere(table, code)) {
+      // 같은 번호를 여러 번 적으면 그 장수가 될 때까지 덱에서 더 꺼낸다(이미 따로 둔 것은 센다).
+      const enough = table.aside.filter((other) => other === code).length >= nth;
+      if (index >= 0 || enemy || (!enough && (takeFromDeck(table, code) || takeAnywhere(table, code)))) {
         table.aside.push(code);
       }
     });
@@ -539,6 +542,25 @@
   }
 
   /* 게임에서 빼기: 조우 덱 · 버린 더미 · 판 위의 적 가운데 적힌 카드를 모두 없앤다(따로 둔 카드는 건드리지 않는다). */
+  /* 12-22 조우 세트 더하기: 자료의 그 세트 적 · 재앙을 장수대로 조우 덱에 섞는다(「따로」면 따로 둔 카드에).
+     이미 그 세트의 카드가 이 탁자에 있으면(시나리오 문서에서 고른 세트) 건너뛴다. */
+  function stepAddSets(table, step) {
+    if (table.order.length < step.least) {
+      return;
+    }
+    const setOf = (code) => (MKH.data.card(code) || {}).encounter_code;
+    const here = new Set(table.enc.deck.concat(table.aside).map(setOf));
+    const codes = MKH.data.state.encounter
+      .filter((card) => step.sets.includes(card.encounter_code) && !here.has(card.encounter_code) && !card.hidden)
+      .filter((card) => ['enemy', 'treachery'].includes(card.type_code))
+      .flatMap((card) => Array(card.quantity || 1).fill(card.code));
+    if (step.aside) {
+      table.aside.push(...codes);
+    } else {
+      table.enc.deck = shuffle(table.enc.deck.concat(codes));
+    }
+  }
+
   function stepPurge(table, step) {
     const stays = (code) => !step.codes.includes(code);
     table.enc.deck = table.enc.deck.filter(stays);

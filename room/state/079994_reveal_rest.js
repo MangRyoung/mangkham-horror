@@ -353,6 +353,9 @@
 
   function effectDrawAside(table, seat, item, effect) {
     const at = table.aside.findIndex((code) => effect.codes.includes(code));
+    if (at < 0 && effect.quiet) {
+      return;
+    }
     if (at < 0) {
       log(table, '알림 — 따로 둔 카드에 「' + nameOf(effect.codes[0]) + '」이(가) 없어요.');
       return;

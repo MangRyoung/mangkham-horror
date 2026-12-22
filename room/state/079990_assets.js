@@ -31,12 +31,27 @@
       const made = [];
       if (!soakFull(was.card) && soakFull(one.card)) {
         made.push(told('한도 참', one));
+        made.push(...assetFell(after, one));
       }
       if (was.card.clues > 0 && !one.card.clues) {
         made.push(told('단서 떨어짐', one));
       }
       return made;
     });
+  }
+
+  /* 조종하는(장소에 놓인) 자산이 한도에 닿음 — 그 자산이 아니라 지금 주요사건 · 목적이 듣는다(「이야기 자산이 쓰러지려 하면 대신 납치」). */
+  function assetFell(after, one) {
+    const owner = after.seats[one.seat];
+    if ((MKH.data.card(one.code) || {}).type_code !== 'asset') {
+      return [];
+    }
+    const base = { what: '자산 쓰러짐', codes: [one.code] };
+    return [
+      owner
+        ? Object.assign(base, { seat: owner.id, place: owner.at, asset: { owner: owner.id, uid: one.uid } })
+        : Object.assign(base, { seat: after.active || after.order[0], place: one.place, asset: { place: one.place, code: one.code } }),
+    ];
   }
 
   /* 뒤집힌 카드(다른 면 번호)는 같은 카드다. */
