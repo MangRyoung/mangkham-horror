@@ -6410,6 +6410,20 @@ MKH.auto = (function () {
       (found) => ({ key: found[1], answer: found[2], text: found[3] }),
       ['진행 기록(기록지)에 이 글이 적혀 있으면 그 답을 먼저 골라 둠', '기록 길=숲: 조사자들이 숲길로 들어섰다'],
     ],
+    /* 12-23 02:25 망령 「이 부분이 자동화 안 된 것도」(파멸이 기다리는 곳 — 새끼 n마리 · 형언할 수 없는 존재 — 제물 n명): 기록지의 수로 고르는 물음.
+       「칸 <기록지 칸>」 = 그 칸에 적힌 이름 수나 수 칸의 값, 「글 … #X# …」 = 그 글에 적힌 수. 「끝냄 <참조 카드>」 = 그 시나리오를 이 진행에서 끝냈으면 그 답. */
+    [
+      /^기록 수 (\S+?): (칸|글) (.+)$/,
+      'recordCount',
+      (found) => ({ key: found[1], from: found[2], what: found[3] }),
+      ['기록지에 적힌 수에 맞는 답(「2」 · 「0~1」 · 「4 이상」)을 먼저 골라 둠', '기록 수 제물: 칸 sacrificed'],
+    ],
+    [
+      /^끝냄 (\S+?)=(.+?): (\S+)$/,
+      'recordDone',
+      (found) => ({ key: found[1], answer: found[2], ref: found[3] }),
+      ['그 시나리오를 이 진행에서 먼저 끝냈으면 그 답을 골라 둠', '끝냄 순서=예: 02062'],
+    ],
     [/^세팅: 장소 빼기 (\d+) @ (\S+)$/, 'step', (found) => ({ op: 'dropPlaces', count: Number(found[1]), codes: found[2].split('|') })],
     /* 12-22 10:50 망령 「차례대로 전부」: 장소 밑에 까는 시나리오(실행 room/state 079996_under.js). */
     [
@@ -8351,8 +8365,8 @@ MKH.auto = (function () {
   }
 
   /* 12-14: 「기록 <키>=<답>: <기록지 글>」 — 끝낸 시나리오의 기록지 줄로 펴기 전 질문의 답을 먼저 골라 두는 데 쓴다(room/dialogs.js recordedAnswer). */
-  function records(referenceCode) {
-    return effects('scen', referenceCode, 'record');
+  function records(referenceCode, kind = 'record') {
+    return effects('scen', referenceCode, kind);
   }
 
   /* answers = { 질문: 고른 답 } — 안 고른 질문은 첫 답으로 친다. 조건이 붙은 줄은 답이 맞을 때만 남긴다. */

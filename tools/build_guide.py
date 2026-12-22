@@ -27,6 +27,7 @@ import glob
 import json
 import os
 import re
+import unicodedata
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -81,9 +82,26 @@ def load_po(path):
     return table
 
 
+# 12-23 02:25 망령 「예라고 하면 나오는 글귀가 미번역 영문이에요」: 앱의 글과 번역 파일의 글이 악센트 꼴(é) · 따옴표 하나만 달라도 번역을 못 찾았고,
+# 같은 문장(「Shuffle the remaining …」)이 다른 시나리오에만 번역돼 있기도 하다 — 글자만 남긴 꼴로, 모든 번역 파일에서 한 번 더 찾는다.
+SHARED = {}
+
+
+def loose(text):
+    plain = unicodedata.normalize('NFKD', re.sub(r'<[^>]*>', '', text or '')).lower()
+    return re.sub(r'[^a-z0-9]', '', plain)
+
+
+def share_words(source):
+    for path in sorted(glob.glob(os.path.join(source, 'i18n', 'ko', '**', '*.po'), recursive=True)):
+        for text, made in load_po(path).items():
+            if HANGUL.search(made) and loose(text):
+                SHARED.setdefault(loose(text), made)
+
+
 def korean(text, words):
     made = words.get(text or '', '')
-    return made if HANGUL.search(made) else ''
+    return made if HANGUL.search(made) else SHARED.get(loose(text), '')
 
 
 def effect_lines(step, effect, words):
@@ -915,6 +933,9 @@ class Guide:
         kind = step.get('type')
         input_kind = (step.get('input') or {}).get('type')
         if step.get('hidden') and kind == 'branch' and not step.get('text'):
+            # 12-23 02:25 망령 제보(파멸이 기다리는 곳)를 보다 찾음: 「1 · 2 · 3 …」 답만 있고 무엇의 수인지 안 나왔다 — 기록지 칸의 수로 갈리면 물음을 붙인다.
+            if (step.get('condition') or {}).get('type') == 'campaign_log_count':
+                return self.branch(step, depth)
             return self.options([(self.option_label(option), option) for option in (step.get('condition') or {}).get('options') or []], depth) if depth < GUIDE_DEPTH else []
         if kind in GUIDE_SKIP or input_kind in GUIDE_QUIET_INPUTS:
             return []
@@ -1036,6 +1057,7 @@ def write_guides(guides):
 
 def main():
     source = sys.argv[1]
+    share_words(source)
     cards = load(os.path.join(ROOT, 'data', 'encounter.json'))
     references, by_name = {}, {}
     for card in cards:
@@ -1044,7 +1066,12 @@ def main():
             by_name[(card.get('name_en') or '').lower()] = card.get('encounter_code')
     out, campaign_entries, questions, guides, bags, bag_missed, ids_to_refs = {}, {}, {}, {}, {}, {}, {}
     set_words = load_po(os.path.join(source, 'i18n', 'ko', 'encounter_sets.po'))
-    set_names = {item['code']: korean(item['name'], set_words) or item['name'] for item in load(os.path.join(source, 'encounter_sets.json'))}
+    # 앱에 번역이 없는 조우 세트 이름(시나리오와 이름이 같은 세트가 거의 다)은 우리 카드 자료의 한국어 이름으로.
+    our_sets = {loose(item['name_en']): item['name'] for item in load(os.path.join(ROOT, 'data', 'meta.json'))['encounters'].values() if item.get('name_en')}
+    set_names = {
+        item['code']: korean(item['name'], set_words) or our_sets.get(loose(item['name'])) or item['name']
+        for item in load(os.path.join(source, 'encounter_sets.json'))
+    }
     scenes = load(os.path.join(ROOT, 'data', 'sced.json'))['scen']
     write_places(source, cards, scenes, references, by_name)
     names = {card['code']: card.get('name') for card in cards + load(os.path.join(ROOT, 'data', 'player.json')) if HANGUL.search(card.get('name') or '')}

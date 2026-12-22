@@ -423,13 +423,39 @@ MKH.roomdialogs = (function () {
   const YES = '예';
   const bareWords = (text) => String(text).replace(/[^0-9A-Za-z가-힣]/g, '');
 
+  /* 수로 적힌 기록(「기록 수 …」)과 맞는 답: 「2」 · 「0~1」 · 「4 이상」 · 「없음」. */
+  function answerForCount(answers, count) {
+    return answers.find((answer) => {
+      const [low, high] = (answer.match(/\d+/g) || [0]).map(Number);
+      return answer.includes('이상') ? count >= low : answer.includes('이하') ? count <= low : count >= low && count <= (high || low);
+    });
+  }
+
+  function recordedCount(run, logged, ask) {
+    const line = MKH.auto.records(setupPick.ref, 'recordCount').find((record) => record.key === ask.key);
+    if (!line || !run) {
+      return '';
+    }
+    const count =
+      line.from === '칸'
+        ? MKH.logbook.countOf(run, MKH.campaign.campaignHere(run, setupPick.ref), line.what)
+        : MKH.logbook.countInLines(logged, line.what);
+    return count === null ? '' : answerForCount(ask.answers, count) || '';
+  }
+
+  function finishedAnswer(run, ask) {
+    const line = MKH.auto.records(setupPick.ref, 'recordDone').find((record) => record.key === ask.key);
+    return line && run && ((run.log || {})[line.ref] || {}).done ? line.answer : '';
+  }
+
   function recordedAnswer(ask) {
     const run = setupPlan().keeps;
     const logged = MKH.campaign.loggedLines(run, setupPick.ref);
     const has = (text) => logged.some((line) => bareWords(line) === bareWords(text));
     const tied = MKH.auto.records(setupPick.ref).find((record) => record.key === ask.key && ask.answers.includes(record.answer) && has(record.text));
     const found = LOG_ASK.exec(ask.text);
-    return tied ? tied.answer : found && ask.answers.includes(YES) && has(found[1]) ? YES : '';
+    const written = tied ? tied.answer : found && ask.answers.includes(YES) && has(found[1]) ? YES : '';
+    return written || recordedCount(run, logged, ask) || finishedAnswer(run, ask);
   }
 
   /* 펴기에 넘길 답: 누른 답 → 진행 기록에서 읽은 답 → (없으면 구문 쪽에서 첫 답). */

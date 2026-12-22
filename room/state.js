@@ -1291,15 +1291,23 @@ MKH.tablestate = (function () {
   /* 12-10 미스캐토닉 박물관 2인 시험: 박물관 입구에 세웠는데 공개 전이라 단서가 없었다(회합의 서재도 같았다) — 조사자가 선 장소는 공개한다(규칙). */
   /* 12-14 조건에 따라 갈리는 시작 장소(어스레한 카르코사 — 그 장소가 무작위 더미에 있다): 장소가 판에 없으면 말없이 넘어가지 않고 어느 장소인지 알린다. */
   /* 「81010|81013」 = 판에 있는 쪽(무작위로 놓인 지역의 늪 — 루가루의 저주). */
+  /* 12-23 02:25 망령 제보(파멸이 기다리는 곳)를 보다 찾음: 무작위로 뽑거나 답에 따라 갈린 다른 판(던위치 마을 · 돌아온 아컴 강변)이 놓였으면 이름이 같은 그 장소에 세운다. */
   function stepSeatsTo(table, step) {
     const codes = step.code.split('|');
     const namesakes = table.places.filter((item) => codes.some((code) => standsFor(table, item, code)));
-    const place = table.places.find((item) => codes.includes(item.code)) || (namesakes.length === 1 ? namesakes[0] : null);
+    const place = table.places.find((item) => codes.includes(item.code)) || onlyOne(namesakes) || onlyOne(sameNamePlaces(table, codes));
     if (!place) {
       log(table, '알림 — 조사자들이 설 장소 「' + nameOf(codes[0]) + '」이(가) 아직 판에 없어요. 그 장소를 놓은 뒤 조사자를 거기에 세워 주세요.');
       return;
     }
     seatsStandAt(table, place);
+  }
+
+  const onlyOne = (list) => (list.length === 1 ? list[0] : null);
+
+  function sameNamePlaces(table, codes) {
+    const names = codes.map(nameOf);
+    return table.places.filter((item) => names.includes(nameOf(item.code)));
   }
 
   function seatsStandAt(table, place) {

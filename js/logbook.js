@@ -65,6 +65,18 @@ MKH.logbook = (function () {
     return (valueOf(run, camp, NOTES) || []).filter((line) => !line.out).map((line) => line.text);
   }
 
+  /* 기록지에 적힌 수: 칸(줄 그은 것은 뺀 이름 수, 수 칸이면 그 값) · 글(「새끼 #X#마리가 …」). 적힌 것이 없으면 null(글). */
+  function countOf(run, camp, sec) {
+    const value = valueOf(run, camp, sec);
+    return Array.isArray(value) ? value.filter((line) => !line.out).length : typeof value === 'number' ? value : (value || {}).n || 0;
+  }
+
+  function countInLines(lines, pattern) {
+    const parts = pattern.split('#X#').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const found = lines.map((line) => new RegExp('^' + parts.join('\\D*(\\d+)\\D*')).exec(line)).filter(Boolean);
+    return found.length ? Number(found[found.length - 1][1]) : null;
+  }
+
   /* ── 고치기: 화면의 data-book* 하나 → 진행 문서 고침. data = { book(무엇을), sec, id, by, text } ── */
   function listFor(run, camp, data) {
     const section = sectionsOf(camp).find((item) => item.id === data.sec) || {};
@@ -503,5 +515,5 @@ MKH.logbook = (function () {
     );
   }
 
-  return { load, html, bind, bindStore, place, handLines, settleWords, memoOf };
+  return { load, html, bind, bindStore, place, handLines, countOf, countInLines, settleWords, memoOf };
 })();

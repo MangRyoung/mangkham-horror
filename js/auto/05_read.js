@@ -852,8 +852,8 @@
   }
 
   /* 12-14: 「기록 <키>=<답>: <기록지 글>」 — 끝낸 시나리오의 기록지 줄로 펴기 전 질문의 답을 먼저 골라 두는 데 쓴다(room/dialogs.js recordedAnswer). */
-  function records(referenceCode) {
-    return effects('scen', referenceCode, 'record');
+  function records(referenceCode, kind = 'record') {
+    return effects('scen', referenceCode, kind);
   }
 
   /* answers = { 질문: 고른 답 } — 안 고른 질문은 첫 답으로 친다. 조건이 붙은 줄은 답이 맞을 때만 남긴다. */

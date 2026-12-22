@@ -3606,8 +3606,10 @@ MKH.table = (function () {
     /* 12-17 04:08 「[난이도=…]」 조건(타오르는 혼돈의 여왕 등 난이도별 캠페인 토큰)은 펴는 난이도를 답으로. */
     const level = (rules().DIFFICULTIES.find(([key]) => key === pick.difficulty) || [])[1];
     const answers = MKH.roomscene.rolled(pick.ref, pick.edition, dialogs().setupAnswers());
-    const chosen = MKH.roomscene.pick(pick.ref, pick.edition, Object.assign({ 난이도: level }, answers));
     const sheets = MKH.store.list('sheets').filter((sheet) => (pick.sheets || []).includes(sheet.id));
+    /* 12-23 02:25: 「[조사자수=1|2]」 조건(나오미의 도움 — 단서 1 또는 2)도 앉는 수를 답으로. */
+    const known = { 난이도: level, 조사자수: String(sheets.length) };
+    const chosen = MKH.roomscene.pick(pick.ref, pick.edition, Object.assign(known, answers));
     const made = rules().setup(Object.assign(chosen, { sheets, run, difficulty: pick.difficulty, manualBag: pick.manualBag }));
     made.opened = Date.now();
     made.run = run ? run.id : '';
