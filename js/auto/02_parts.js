@@ -159,6 +159,44 @@
     [/^범람 올릴 장소 있음$/, () => ({ kind: 'floodable', want: true })],
     [/^주요사건 ([\d|]+)$/, (found) => ({ kind: 'agendaStage', want: true, stages: found[1].split('|').map(Number) })],
   ].concat(MORE_IF_CONDS);
+  /* 「늘 …」 줄의 조각: 수치(+n( 인원)( 셈 X( n마다)( 최대 m))) · 값이 X 인 칸(= 셈 X) · 키워드 · 규칙. */
+  const ALWAYS_STATS = Object.assign(
+    { 전투: 'fight', 회피: 'evade', 체력: 'health', 피해: 'damage', 공포: 'horror', 장막: 'shroud' },
+    { 의지: 'willpower', 지식: 'intellect', 힘: 'combat', 민첩: 'agility' },
+  );
+  const ALWAYS_PARTS = [
+    [
+      /^(\S+) ([+-]\d+)( 인원)?(?: 셈 (.+?)(?: (\d+)마다)?(?: 최대 (\d+))?)?$/,
+      (found) => ({
+        stat: ALWAYS_STATS[found[1]],
+        by: Number(found[2]),
+        per: Boolean(found[3]),
+        count: found[4] || '',
+        every: Number(found[5]) || 1,
+        most: found[6] ? Number(found[6]) : Infinity,
+      }),
+    ],
+    [
+      /^(\S+) = 셈 (.+?)(?: 최소 (\d+))?(?: 아니면 (\d+))?$/,
+      (found) => ({
+        stat: ALWAYS_STATS[found[1]],
+        set: true,
+        count: found[2],
+        least: Number(found[3]) || 0,
+        lone: found[4] ? Number(found[4]) : null,
+      }),
+    ],
+    [/^받는 피해 (-\d+)$/, (found) => ({ stat: 'taken', by: Number(found[1]), per: false, count: '', every: 1, most: Infinity })],
+    [/^키워드 (냉담|사냥꾼|보복|경계|거대|끈질김)( 잃음)?$/, (found) => ({ word: found[1], lose: Boolean(found[2]) })],
+    [/^(피해 안 받음|공격 안 함|회피 안 됨|소진 안 됨|쓰러지지 않음|단서 못 찾음)$/, (found) => ({ rule: found[1] })],
+  ];
+
+  function alwaysPart(text) {
+    const [pattern, read] = ALWAYS_PARTS.find(([one]) => one.test(text)) || [];
+    const part = pattern ? read(text.match(pattern)) : {};
+    return part.stat || part.word || part.rule ? part : { bad: text };
+  }
+
   const DIFFICULTY_COUNTS = [
     [/^판 파멸$/, () => ({ kind: 'doom' })],
     [/^셈 (.+)$/, (found) => ({ kind: 'word', word: found[1] })],

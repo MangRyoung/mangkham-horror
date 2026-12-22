@@ -88,9 +88,8 @@
     vengeance: (table) => table.victory.reduce((sum, code) => sum + ((MKH.data.card(code) || {}).vengeance || 0), 1),
   });
 
-  function enemyValue(table, enemy, stat) {
-    const card = MKH.data.card(enemy.code) || {};
-    return ((stat === 'fight' ? card.enemy_fight : card.enemy_evade) || 0) + enemyBonus(table, enemy)[stat];
+  function enemyValue(table, enemy, stat, seat) {
+    return foePrinted(table, enemy, stat, seat) + enemyBonus(table, enemy, seat)[stat];
   }
 
   function countedDifficulty(table, seat, count, item) {

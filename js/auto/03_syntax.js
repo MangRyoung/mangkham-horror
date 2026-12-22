@@ -327,6 +327,23 @@
       (found) => ({ when: found[1], effects: parseEffects(found[2]) }),
       ['「…한 뒤」 강제(이동 · 피해 · 판정 실패 · 적 쓰러짐 · 장소 파멸 …)', '강제 여기 판정 실패 뒤: 조건 라운드 1회; 공포 +1'],
     ],
+    /* 12-22 10:50 망령 「차례대로 전부」: 카드가 판에 있는 동안 늘 붙는 것 — 조건이 맞을 때만 · 셈만큼. 실행은 room/state 07999_always.
+       전부터 있던 「적 보정: …」(수가 정해진 것)에 조건 · 셈 · 키워드를 더한 꼴이고, 값이 X 인 적은 「전투 = 셈 …」. */
+    [
+      /^늘 (이 적|다른 적|모든 적|여기 장막|여기 조사자|장소)( 여기| 이어진 곳까지)?( 준비된)?(?: 특성 (\S+))?(?: 카드 (\S+))?(?: 조건 (.+?))?: (.+)$/,
+      'always',
+      (found) => ({
+        who: found[1],
+        reach: (found[2] || '').trim(),
+        ready: Boolean(found[3]),
+        trait: found[4] || '',
+        codes: found[5] ? found[5].split('|') : [],
+        conds: found[6] ? found[6].split(' & ').map((word) => readTable(IF_CONDS, word)) : [],
+        parts: found[7].split('; ').map(alwaysPart),
+      }),
+      ['판에 있는 동안 늘(조건 · 셈 · 키워드)', '늘 이 적 조건 이 적 소진됨: 전투 +3'],
+    ],
+    [/^무리 X: (.+)$/, 'swarmCount', (found) => ({ word: found[1] }), ['무리 수가 X 인 적(셈)', '무리 X: 경보 최고']],
     [
       /^쓰러지는 대신: (.+)$/,
       'insteadDefeat',
@@ -780,9 +797,9 @@
     [/^세팅: 주요사건 남기기 (\S+)$/, 'step', (found) => ({ op: 'keepThread', thread: 'agenda', codes: found[1].split('|') })],
     [/^세팅: 주요목적 따로 두기$/, 'step', () => ({ op: 'threadAside', thread: 'act' })],
     [
-      /^세팅: 수치 (\S+) (-?\d+)$/,
+      /^세팅: 수치 (\S+) (-?\d+)(인원)?(?: 2인이하 (\d+))?$/,
       'step',
-      (found) => ({ op: 'counter', name: found[1], value: Number(found[2]) }),
+      (found) => ({ op: 'counter', name: found[1], value: Number(found[2]), per: Boolean(found[3]), few: found[4] ? Number(found[4]) : null }),
       ['세는 수치', '세팅: 수치 경보 0'],
     ],
     [
@@ -1150,6 +1167,21 @@
       'tokenDo',
       (found) => ({ when: found[1], side: found[2], token: found[3], effects: parseEffects(found[4]) }),
       ['기호 토큰의 일(실패하면 · 뽑자마자)', '토큰 실패 앞 cultist: 일 변이 +1 가장 가까운 Mutated'],
+    ],
+    /* 12-22 (시나리오 쪽 남은 자동화): 참조 카드의 「-X. X 는 …」 — 전에는 「모름」으로 두고 사람이 더했다. 셈은 카드 구문의 셈과 한 벌(room/state COUNT_OF). */
+    [
+      /^토큰 X (앞|뒤) (\S+): 셈 (.+?)( 절반 올림| 절반 내림| 두 배)?(?: 더하기 (\d+))?(?: 최소 (\d+))?(?: 최대 (\d+))?$/,
+      'tokenCount',
+      (found) => ({
+        side: found[1],
+        token: found[2],
+        word: found[3],
+        scale: (found[4] || '').trim(),
+        more: Number(found[5]) || 0,
+        least: Number(found[6]) || 0,
+        most: found[7] ? Number(found[7]) : Infinity,
+      }),
+      ['기호 토큰의 X(셈만큼 빼기)', '토큰 X 앞 skull: 셈 내 장소 특성 적 Ghoul'],
     ],
     /* 12-19 망령 「손으로 남은거 검토」: 참조 카드의 「-n for each …」 — TTS 자료는 한 개 몫(-n)만 적혀 고정값처럼 들어갔다(외부 신들의 전쟁 해골 등 9장).
        「토큰 마다 앞|뒤 <토큰>: <셈> -n( 최대 -m)」 = 판정할 때 셈만큼 곱한다(셈은 room/state.js TOKEN_COUNTS 표). 셀 수 없는 것은 「손으로」(판정 띠에서 보정). */

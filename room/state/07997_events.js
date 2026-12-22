@@ -258,8 +258,8 @@
   }
 
   /* 「이 적은 (나를) 공격하지 못한다」 표시. */
-  function foeCalmed(enemy, seat) {
-    return marksOf(enemy, '공격 안 함') || Boolean(seat && marksOf(enemy, '공격 안 함:' + seat.id));
+  function foeCalmed(table, enemy, seat) {
+    return marksOf(enemy, '공격 안 함') || alwaysRule(table, enemy, '공격 안 함') || Boolean(seat && marksOf(enemy, '공격 안 함:' + seat.id));
   }
 
   function happenings(before, after) {

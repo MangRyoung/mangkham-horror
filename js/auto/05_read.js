@@ -385,6 +385,24 @@
     return read ? parts : { fight: 0, evade: 0, health: 0, damage: 0, horror: 0, bad: true };
   }
 
+  /* 「늘 …」 줄(그릴 때마다 판의 모든 카드에 물으므로 읽은 것을 적어 둔다). */
+  const alwaysRead = new Map();
+  function always(code) {
+    return linesOf('cards', code)
+      .filter((line) => line.startsWith('늘 '))
+      .map((line) => {
+        if (!alwaysRead.has(line)) {
+          alwaysRead.set(line, parse(line));
+        }
+        return alwaysRead.get(line);
+      })
+      .filter((line) => line.kind === 'always');
+  }
+
+  function swarmWord(code) {
+    return (effects('cards', code, 'swarmCount')[0] || {}).word || '';
+  }
+
   function prey(code) {
     return effects('cards', code, 'prey')[0] || null;
   }
@@ -643,6 +661,10 @@
   }
 
   /* 「토큰 마다 …」 — 그 토큰의 값을 셈으로 정하는 줄(없으면 null). */
+  function tokenCount(referenceCode, side, token) {
+    return effects('scen', referenceCode, 'tokenCount').find((effect) => effect.side === SIDE_WORDS[side] && effect.token === token) || null;
+  }
+
   function tokenEach(referenceCode, side, token) {
     return effects('scen', referenceCode, 'tokenEach').find((effect) => effect.side === SIDE_WORDS[side] && effect.token === token) || null;
   }
@@ -859,6 +881,8 @@
     placeTags,
     statBonus,
     enemyMods,
+    always,
+    swarmWord,
     placeTests,
     prey,
     choiceStats,
@@ -919,6 +943,7 @@
     bag,
     tokenModifier,
     tokenEach,
+    tokenCount,
     questions,
     records,
     parseSteps: parseLinked,

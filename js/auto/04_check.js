@@ -102,6 +102,8 @@
     'extraActions',
     'attachShroud',
     'enemyMod',
+    'always',
+    'swarmCount',
     'placeTest',
     'prey',
     'act',
@@ -144,6 +146,8 @@
     'startResources',
   ];
   const KIND_WORDS = {
+    always: '판에 있는 동안 늘',
+    swarmCount: '무리 수 셈',
     payBlock: '단서 지불 막기',
     find: '조우 덱 · 버린 더미에서 찾기',
     story: '이야기 카드의 일',
@@ -644,6 +648,11 @@
       return wrong.length
         ? { ok: false, note: '모르는 일: ' + wrong.map((step) => step.line).join(' / ') }
         : { ok: true, note: KIND_WORDS.flipBranch };
+    }
+    if (parsed.kind === 'always') {
+      const bad = parsed.parts.filter((part) => part.bad).map((part) => part.bad);
+      const lost = parsed.conds.some((cond) => cond.kind === 'unknown') ? ['조건'] : [];
+      return bad.concat(lost).length ? { ok: false, note: '모르는 조각: ' + bad.concat(lost).join(' / ') } : { ok: true, note: KIND_WORDS.always };
     }
     const optionEffects = (parsed.options || []).flatMap((option) => option.effects || []);
     const effects = parsed.act

@@ -471,7 +471,11 @@
     [/^그 적 약점 아님$/, () => ({ kind: 'foeWeak', want: false })],
     [/^이 적 (준비됨|소진됨|교전함|교전 안 함|나와 교전)$/, (found) => ({ kind: 'selfFoe', want: true, how: found[1] })],
     [/^이 적 피해 (\d+)(인원)? 이상$/, (found) => ({ kind: 'selfHurtAt', want: true, count: Number(found[1]), per: Boolean(found[2]) })],
-    [/^여기 특성 (\S+)$/, (found) => ({ kind: 'cardHereTrait', want: true, trait: found[1] })],
+    [/^여기 (아님 )?특성 (\S+)$/, (found) => ({ kind: 'cardHereTrait', want: !found[1], trait: found[2] })],
+    [/^여기 단서 (있음|없음)$/, (found) => ({ kind: 'cardHereClues', want: found[1] === '있음' })],
+    [/^여기 (범람됨|일부 범람|완전 범람)$/, (found) => ({ kind: 'cardHereFlood', want: true, level: found[1] })],
+    [/^이 적에 붙음 (\S+)$/, (found) => ({ kind: 'foeWears', want: true, codes: found[1].split('|') })],
+    [/^셈 (.+) 이하 (\d+)$/, (found) => ({ kind: 'countAbove', want: false, word: found[1], count: Number(found[2]) })],
     [/^여기 (조사자|적) (있음|없음)$/, (found) => ({ kind: 'cardHereWho', want: found[2] === '있음', who: found[1] })],
     [/^여기 카드 (\S+)$/, (found) => ({ kind: 'cardHereCode', want: true, codes: found[1].split('|') })],
     [

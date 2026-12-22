@@ -244,7 +244,10 @@
 
   /* 수치: 탁자에 이름 붙은 수치 칸을 둔다(깊이 · 경보 단계 …). table.counters = [{ name, value }] */
   function stepCounter(table, step) {
-    table.counters = (table.counters || []).concat({ name: step.name, value: step.value });
+    const players = Math.max(1, table.order.length);
+    const value = step.few !== null && players <= 2 ? step.few : step.value * (step.per ? players : 1);
+    const kept = (table.counters || []).filter((one) => one.name !== step.name);
+    table.counters = kept.concat({ name: step.name, value });
   }
 
   /* 더미 밑 n장과 섞기: 더미의 맨 밑 n장에 적힌 카드를 섞어 다시 맨 밑에 둔다. */
@@ -420,6 +423,7 @@
       return;
     }
     seatList(table).forEach((seat) => (seat.at = place.uid));
+    table.startedAt = table.startedAt || place.uid;
     if (!place.revealed) {
       toggleReveal(table, place);
     }

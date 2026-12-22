@@ -2437,7 +2437,11 @@ MKH.auto = (function () {
     [/^그 적 약점 아님$/, () => ({ kind: 'foeWeak', want: false })],
     [/^이 적 (준비됨|소진됨|교전함|교전 안 함|나와 교전)$/, (found) => ({ kind: 'selfFoe', want: true, how: found[1] })],
     [/^이 적 피해 (\d+)(인원)? 이상$/, (found) => ({ kind: 'selfHurtAt', want: true, count: Number(found[1]), per: Boolean(found[2]) })],
-    [/^여기 특성 (\S+)$/, (found) => ({ kind: 'cardHereTrait', want: true, trait: found[1] })],
+    [/^여기 (아님 )?특성 (\S+)$/, (found) => ({ kind: 'cardHereTrait', want: !found[1], trait: found[2] })],
+    [/^여기 단서 (있음|없음)$/, (found) => ({ kind: 'cardHereClues', want: found[1] === '있음' })],
+    [/^여기 (범람됨|일부 범람|완전 범람)$/, (found) => ({ kind: 'cardHereFlood', want: true, level: found[1] })],
+    [/^이 적에 붙음 (\S+)$/, (found) => ({ kind: 'foeWears', want: true, codes: found[1].split('|') })],
+    [/^셈 (.+) 이하 (\d+)$/, (found) => ({ kind: 'countAbove', want: false, word: found[1], count: Number(found[2]) })],
     [/^여기 (조사자|적) (있음|없음)$/, (found) => ({ kind: 'cardHereWho', want: found[2] === '있음', who: found[1] })],
     [/^여기 카드 (\S+)$/, (found) => ({ kind: 'cardHereCode', want: true, codes: found[1].split('|') })],
     [
@@ -2643,6 +2647,44 @@ MKH.auto = (function () {
     [/^범람 올릴 장소 있음$/, () => ({ kind: 'floodable', want: true })],
     [/^주요사건 ([\d|]+)$/, (found) => ({ kind: 'agendaStage', want: true, stages: found[1].split('|').map(Number) })],
   ].concat(MORE_IF_CONDS);
+  /* 「늘 …」 줄의 조각: 수치(+n( 인원)( 셈 X( n마다)( 최대 m))) · 값이 X 인 칸(= 셈 X) · 키워드 · 규칙. */
+  const ALWAYS_STATS = Object.assign(
+    { 전투: 'fight', 회피: 'evade', 체력: 'health', 피해: 'damage', 공포: 'horror', 장막: 'shroud' },
+    { 의지: 'willpower', 지식: 'intellect', 힘: 'combat', 민첩: 'agility' },
+  );
+  const ALWAYS_PARTS = [
+    [
+      /^(\S+) ([+-]\d+)( 인원)?(?: 셈 (.+?)(?: (\d+)마다)?(?: 최대 (\d+))?)?$/,
+      (found) => ({
+        stat: ALWAYS_STATS[found[1]],
+        by: Number(found[2]),
+        per: Boolean(found[3]),
+        count: found[4] || '',
+        every: Number(found[5]) || 1,
+        most: found[6] ? Number(found[6]) : Infinity,
+      }),
+    ],
+    [
+      /^(\S+) = 셈 (.+?)(?: 최소 (\d+))?(?: 아니면 (\d+))?$/,
+      (found) => ({
+        stat: ALWAYS_STATS[found[1]],
+        set: true,
+        count: found[2],
+        least: Number(found[3]) || 0,
+        lone: found[4] ? Number(found[4]) : null,
+      }),
+    ],
+    [/^받는 피해 (-\d+)$/, (found) => ({ stat: 'taken', by: Number(found[1]), per: false, count: '', every: 1, most: Infinity })],
+    [/^키워드 (냉담|사냥꾼|보복|경계|거대|끈질김)( 잃음)?$/, (found) => ({ word: found[1], lose: Boolean(found[2]) })],
+    [/^(피해 안 받음|공격 안 함|회피 안 됨|소진 안 됨|쓰러지지 않음|단서 못 찾음)$/, (found) => ({ rule: found[1] })],
+  ];
+
+  function alwaysPart(text) {
+    const [pattern, read] = ALWAYS_PARTS.find(([one]) => one.test(text)) || [];
+    const part = pattern ? read(text.match(pattern)) : {};
+    return part.stat || part.word || part.rule ? part : { bad: text };
+  }
+
   const DIFFICULTY_COUNTS = [
     [/^판 파멸$/, () => ({ kind: 'doom' })],
     [/^셈 (.+)$/, (found) => ({ kind: 'word', word: found[1] })],
@@ -3103,6 +3145,23 @@ MKH.auto = (function () {
       (found) => ({ when: found[1], effects: parseEffects(found[2]) }),
       ['「…한 뒤」 강제(이동 · 피해 · 판정 실패 · 적 쓰러짐 · 장소 파멸 …)', '강제 여기 판정 실패 뒤: 조건 라운드 1회; 공포 +1'],
     ],
+    /* 12-22 10:50 망령 「차례대로 전부」: 카드가 판에 있는 동안 늘 붙는 것 — 조건이 맞을 때만 · 셈만큼. 실행은 room/state 07999_always.
+       전부터 있던 「적 보정: …」(수가 정해진 것)에 조건 · 셈 · 키워드를 더한 꼴이고, 값이 X 인 적은 「전투 = 셈 …」. */
+    [
+      /^늘 (이 적|다른 적|모든 적|여기 장막|여기 조사자|장소)( 여기| 이어진 곳까지)?( 준비된)?(?: 특성 (\S+))?(?: 카드 (\S+))?(?: 조건 (.+?))?: (.+)$/,
+      'always',
+      (found) => ({
+        who: found[1],
+        reach: (found[2] || '').trim(),
+        ready: Boolean(found[3]),
+        trait: found[4] || '',
+        codes: found[5] ? found[5].split('|') : [],
+        conds: found[6] ? found[6].split(' & ').map((word) => readTable(IF_CONDS, word)) : [],
+        parts: found[7].split('; ').map(alwaysPart),
+      }),
+      ['판에 있는 동안 늘(조건 · 셈 · 키워드)', '늘 이 적 조건 이 적 소진됨: 전투 +3'],
+    ],
+    [/^무리 X: (.+)$/, 'swarmCount', (found) => ({ word: found[1] }), ['무리 수가 X 인 적(셈)', '무리 X: 경보 최고']],
     [
       /^쓰러지는 대신: (.+)$/,
       'insteadDefeat',
@@ -3556,9 +3615,9 @@ MKH.auto = (function () {
     [/^세팅: 주요사건 남기기 (\S+)$/, 'step', (found) => ({ op: 'keepThread', thread: 'agenda', codes: found[1].split('|') })],
     [/^세팅: 주요목적 따로 두기$/, 'step', () => ({ op: 'threadAside', thread: 'act' })],
     [
-      /^세팅: 수치 (\S+) (-?\d+)$/,
+      /^세팅: 수치 (\S+) (-?\d+)(인원)?(?: 2인이하 (\d+))?$/,
       'step',
-      (found) => ({ op: 'counter', name: found[1], value: Number(found[2]) }),
+      (found) => ({ op: 'counter', name: found[1], value: Number(found[2]), per: Boolean(found[3]), few: found[4] ? Number(found[4]) : null }),
       ['세는 수치', '세팅: 수치 경보 0'],
     ],
     [
@@ -3927,6 +3986,21 @@ MKH.auto = (function () {
       (found) => ({ when: found[1], side: found[2], token: found[3], effects: parseEffects(found[4]) }),
       ['기호 토큰의 일(실패하면 · 뽑자마자)', '토큰 실패 앞 cultist: 일 변이 +1 가장 가까운 Mutated'],
     ],
+    /* 12-22 (시나리오 쪽 남은 자동화): 참조 카드의 「-X. X 는 …」 — 전에는 「모름」으로 두고 사람이 더했다. 셈은 카드 구문의 셈과 한 벌(room/state COUNT_OF). */
+    [
+      /^토큰 X (앞|뒤) (\S+): 셈 (.+?)( 절반 올림| 절반 내림| 두 배)?(?: 더하기 (\d+))?(?: 최소 (\d+))?(?: 최대 (\d+))?$/,
+      'tokenCount',
+      (found) => ({
+        side: found[1],
+        token: found[2],
+        word: found[3],
+        scale: (found[4] || '').trim(),
+        more: Number(found[5]) || 0,
+        least: Number(found[6]) || 0,
+        most: found[7] ? Number(found[7]) : Infinity,
+      }),
+      ['기호 토큰의 X(셈만큼 빼기)', '토큰 X 앞 skull: 셈 내 장소 특성 적 Ghoul'],
+    ],
     /* 12-19 망령 「손으로 남은거 검토」: 참조 카드의 「-n for each …」 — TTS 자료는 한 개 몫(-n)만 적혀 고정값처럼 들어갔다(외부 신들의 전쟁 해골 등 9장).
        「토큰 마다 앞|뒤 <토큰>: <셈> -n( 최대 -m)」 = 판정할 때 셈만큼 곱한다(셈은 room/state.js TOKEN_COUNTS 표). 셀 수 없는 것은 「손으로」(판정 띠에서 보정). */
     [
@@ -4143,6 +4217,8 @@ MKH.auto = (function () {
     'extraActions',
     'attachShroud',
     'enemyMod',
+    'always',
+    'swarmCount',
     'placeTest',
     'prey',
     'act',
@@ -4185,6 +4261,8 @@ MKH.auto = (function () {
     'startResources',
   ];
   const KIND_WORDS = {
+    always: '판에 있는 동안 늘',
+    swarmCount: '무리 수 셈',
     payBlock: '단서 지불 막기',
     find: '조우 덱 · 버린 더미에서 찾기',
     story: '이야기 카드의 일',
@@ -4686,6 +4764,11 @@ MKH.auto = (function () {
         ? { ok: false, note: '모르는 일: ' + wrong.map((step) => step.line).join(' / ') }
         : { ok: true, note: KIND_WORDS.flipBranch };
     }
+    if (parsed.kind === 'always') {
+      const bad = parsed.parts.filter((part) => part.bad).map((part) => part.bad);
+      const lost = parsed.conds.some((cond) => cond.kind === 'unknown') ? ['조건'] : [];
+      return bad.concat(lost).length ? { ok: false, note: '모르는 조각: ' + bad.concat(lost).join(' / ') } : { ok: true, note: KIND_WORDS.always };
+    }
     const optionEffects = (parsed.options || []).flatMap((option) => option.effects || []);
     const effects = parsed.act
       ? parsed.act.effects
@@ -5127,6 +5210,24 @@ MKH.auto = (function () {
     return read ? parts : { fight: 0, evade: 0, health: 0, damage: 0, horror: 0, bad: true };
   }
 
+  /* 「늘 …」 줄(그릴 때마다 판의 모든 카드에 물으므로 읽은 것을 적어 둔다). */
+  const alwaysRead = new Map();
+  function always(code) {
+    return linesOf('cards', code)
+      .filter((line) => line.startsWith('늘 '))
+      .map((line) => {
+        if (!alwaysRead.has(line)) {
+          alwaysRead.set(line, parse(line));
+        }
+        return alwaysRead.get(line);
+      })
+      .filter((line) => line.kind === 'always');
+  }
+
+  function swarmWord(code) {
+    return (effects('cards', code, 'swarmCount')[0] || {}).word || '';
+  }
+
   function prey(code) {
     return effects('cards', code, 'prey')[0] || null;
   }
@@ -5385,6 +5486,10 @@ MKH.auto = (function () {
   }
 
   /* 「토큰 마다 …」 — 그 토큰의 값을 셈으로 정하는 줄(없으면 null). */
+  function tokenCount(referenceCode, side, token) {
+    return effects('scen', referenceCode, 'tokenCount').find((effect) => effect.side === SIDE_WORDS[side] && effect.token === token) || null;
+  }
+
   function tokenEach(referenceCode, side, token) {
     return effects('scen', referenceCode, 'tokenEach').find((effect) => effect.side === SIDE_WORDS[side] && effect.token === token) || null;
   }
@@ -5601,6 +5706,8 @@ MKH.auto = (function () {
     placeTags,
     statBonus,
     enemyMods,
+    always,
+    swarmWord,
     placeTests,
     prey,
     choiceStats,
@@ -5661,6 +5768,7 @@ MKH.auto = (function () {
     bag,
     tokenModifier,
     tokenEach,
+    tokenCount,
     questions,
     records,
     parseSteps: parseLinked,

@@ -78,7 +78,8 @@
 
   function effectMill(table, seat, item, effect) {
     const count = effect.by ? (seat[MILL_BY[effect.by]] || 0) * (effect.times || 1) : effect.count;
-    seat.discard.push(...seat.deck.splice(0, count));
+    seat.milled = seat.deck.splice(0, count);
+    seat.discard.push(...seat.milled);
     if (effect.by) {
       log(table, seat.name + '의 ' + effect.by + ' ' + count + ' — 덱 맨 위 ' + count + '장을 버렸어요.');
     }
@@ -373,10 +374,7 @@
       log(table, '알림 — 「' + nameOf(item.code) + '」: 회피할 적이 여럿이에요. 적 창에서 하나를 소진 · 교전 해제해 주세요.');
       return;
     }
-    here.forEach((enemy) => {
-      enemy.exhausted = true;
-      enemy.engaged = '';
-    });
+    here.forEach((enemy) => slipAway(table, enemy));
     here.forEach((enemy) => evadedForced(table, seat, enemy));
     log(
       table,
@@ -674,7 +672,7 @@
 
   function effectDiscover(table, seat, item, effect) {
     const place = placeOf(table, seat.at);
-    const found = Math.min(effect.count, place ? place.clues : 0);
+    const found = Math.min(effect.count, place && !clueBarred(table, place) ? place.clues : 0);
     if (found) {
       place.clues -= found;
       seat.clues += found;
@@ -686,7 +684,7 @@
      적은 uid, 치유는 「자리:damage」 · 「자리:horror」. */
   /* 12-17 09:34 피해를 받지 않는 적: 그 적의 「피해 안 받음」, 또는 지금 주요사건 · 목적의 「적 피해 막기: <특성|카드>」. */
   function enemyImmune(table, enemy) {
-    if (MKH.auto.noDamage(enemy.code) || marksOf(enemy, '피해 안 받음')) {
+    if (MKH.auto.noDamage(enemy.code) || marksOf(enemy, '피해 안 받음') || alwaysRule(table, enemy, '피해 안 받음')) {
       return true;
     }
     return currentThreadCodes(table).some((code) =>

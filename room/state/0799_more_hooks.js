@@ -1101,7 +1101,8 @@
 
   /* 카드 줄 「받는 피해 최대 n( 공격만)」(털갈이하는 혼종 조류 · 혼종 말 · 혼종 가재 낮): 한 번에 받는 피해를 줄인다. attack = 판정 공격인지. */
   function cappedDamage(table, enemy, given, attack) {
-    const amount = given + (given > 0 ? enemy.nextHurt || 0 : 0);
+    const eased = given > 0 && attack && autoOn(table) ? alwaysSum(table, enemy, 'taken') : 0;
+    const amount = Math.max(0, given + eased) + (given > 0 ? enemy.nextHurt || 0 : 0);
     if (given > 0) {
       delete enemy.nextHurt;
     }
@@ -1174,7 +1175,7 @@
   /* 12-20 16:24 망령 「계 속 계 속 해」(손 조작 빈 곳): 추격 영역 — 잊힌 시대 요스의 심연 · 헴록 베일 뒤틀린 숲의 판 밖 적 자리(약 20장이 「추격 중인 적 가운데
      회피가 가장 높은 적을 찾아 출현」 · 「판의 적을 모두 추격 영역으로」). 탁자 table.pursuit [적 그대로 — 피해 · 파멸은 남기고 교전 · 소진만 푼다].
      붙은 카드 · 무리는 판을 떠날 때처럼 버린다. 같은 수치가 여럿이면 탁자가 고르지 않고 알린다(추격 영역 창에서 고른다). */
-  const PURSUIT_STATS = { 회피: 'enemy_evade', 전투: 'enemy_fight', 체력: 'health' };
+  const PURSUIT_STATS = { 회피: 'evade', 전투: 'fight', 체력: 'health' };
 
   function toPursuit(table, uid) {
     const enemy = table.enemies.find((item) => item.uid === uid);
@@ -1227,7 +1228,7 @@
   /* 「추격 중인 적 가운데 회피가 가장 높은 적」: 하나로 정해지면 그 적, 없거나 같은 수치가 여럿이면 알리고 null. */
   function pursuitPick(table, stat, dir) {
     const field = PURSUIT_STATS[stat];
-    const value = (enemy) => Math.max(0, (MKH.data.card(enemy.code) || {})[field] || 0);
+    const value = (enemy) => foePrinted(table, enemy, field);
     const list = table.pursuit || [];
     if (!list.length) {
       log(table, '알림 — 추격 영역에 적이 없어요.');

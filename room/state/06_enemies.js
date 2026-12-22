@@ -277,7 +277,7 @@
       });
     table.enemies
       .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && MKH.auto.patrol(enemy.code))
-      .filter((enemy) => !enemyKeyword(table, enemy.code, KEYWORD_HUNTER))
+      .filter((enemy) => !foeKeyword(table, enemy, KEYWORD_HUNTER))
       .forEach((enemy) => patrolMoves(table, enemy));
     warringMoves(table);
   }
@@ -1068,7 +1068,7 @@
   function enemyHealth(table, card, enemy) {
     const players = Math.max(1, table.order.length);
     const bonus = enemy ? enemyBonus(table, enemy).health : 0;
-    const printed = Math.max(0, card.health || 0);
+    const printed = enemy ? foePrinted(table, enemy, 'health') : Math.max(0, card.health || 0);
     const mutated = enemy ? (enemy.mutations || 0) * MKH.auto.perMutation(card.code, 'mutationHealth') : 0;
     return printed * (card.health_per_investigator ? players : 1) + MKH.auto.perInvestigator(card.code, 'healthPer', players) + bonus + mutated;
   }
@@ -1076,7 +1076,7 @@
   /* 12-17 05:16 팀원 제보(지하 세계의 포식자 주요사건 2a 「모든 적은 +1 전투와 +1 회피」): 판의 카드가 적에게 늘 붙여 주는 수치(구문 「적 보정( 여기): …」).
      주요사건 · 주요목적은 지금 장(뒤집지 않은 것), 장소는 공개한 것(「여기」 = 그 장소의 적), 장소에 부착된 카드는 부착된 장소의 적, 위협 영역 카드는 모든 적. */
   /* 12-19 포식자의 부름: 이 적에 붙은 카드의 「적 보정 붙은: …」은 이 적에만(피해 · 공포도 — enemyStrike). 붙은 줄은 다른 자리에서는 안 센다. */
-  function enemyBonus(table, enemy) {
+  function enemyBonus(table, enemy, seat) {
     const sum = { fight: 0, evade: 0, health: 0, damage: 0, horror: 0 };
     const add = (code, at, host = false) =>
       MKH.auto.enemyMods(code).forEach((mod) => {
@@ -1100,7 +1100,8 @@
     });
     seatList(table).forEach((seat) => (seat.threat || []).forEach((item) => add(item.code || item, '')));
     /* 12-20 손으로 건 보정(적 창 「수치 보정」). */
-    Object.keys(sum).forEach((key) => (sum[key] += ((enemy.mods || {})[key] || 0) + markBonus(enemy, key)));
+    const always = alwaysForFoe(table, enemy, seat);
+    Object.keys(sum).forEach((key) => (sum[key] += ((enemy.mods || {})[key] || 0) + markBonus(enemy, key) + alwaysSum(table, always, key, seat)));
     return sum;
   }
 
@@ -1108,7 +1109,7 @@
      체력이 적히지 않은 적(0)과 손으로 고친 피해는 그대로 둔다(손으로 「쓰러뜨림」). */
   function defeatIfDead(table, enemy) {
     const health = enemyHealth(table, MKH.data.card(enemy.code) || {}, enemy);
-    if (health > 0 && enemy.damage >= health && !swarmTakes(table, enemy, health)) {
+    if (health > 0 && enemy.damage >= health && !swarmTakes(table, enemy, health) && !undying(table, enemy)) {
       defeatEnemy(table, enemy.uid);
     }
   }

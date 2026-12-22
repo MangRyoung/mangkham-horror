@@ -395,7 +395,7 @@
   const MUTATED = 'Mutated';
 
   function enemyFight(table, enemy) {
-    return ((MKH.data.card(enemy.code) || {}).enemy_fight || 0) + enemyBonus(table, enemy).fight;
+    return enemyValue(table, enemy, 'fight');
   }
 
   /* 추적: 전투값이 가장 높은 그 특성 적(같으면 첫 적 — 알림)에 변이를 놓고, 준비시켜 내 장소로 데려와 교전 · 공격. 없으면 급증. */

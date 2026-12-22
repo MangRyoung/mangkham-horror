@@ -91,7 +91,7 @@
     if (drawn) {
       return lastTokens(table).filter((token) => tokenIn(drawn[1].split(','), token)).length;
     }
-    return tailedCount(table, seat, word);
+    return tailedCount(table, seat, word, item);
   }
 
   function effectTimes(table, seat, item, effect) {
@@ -228,7 +228,11 @@
     if (test.baseSet && test.baseSet.pure) {
       return test.baseSet.value;
     }
-    const stat = (skill) => seatStat(seat, skill, test.kind, handOut) + auraBonus(table, seat, skill) + placeStatBonus(table, seat, skill);
+    const stat = (skill) =>
+      seatStat(seat, skill, test.kind, handOut) +
+      auraBonus(table, seat, skill) +
+      placeStatBonus(table, seat, skill) +
+      alwaysSeatStat(table, seat, skill);
     const swapped = (seat.instead || {})[test.skill];
     const printed = setBase(seat, test.skill, (MKH.data.card(seat.code) || {})[SEAT_STATS[test.skill]] || 0);
     const base = Math.max(stat(test.skill), swapped ? stat(swapped) : 0) + ((seat.turnKinds || {})[test.kind] || 0);
@@ -484,7 +488,8 @@
     if (marksOf(enemy, word + ' 없음')) {
       return false;
     }
-    return !marksOf(enemy, '글 없음') && enemyKeyword(table, enemy.code, word);
+    const always = alwaysWord(table, enemy, word);
+    return always ? always === 'gain' : !marksOf(enemy, '글 없음') && enemyKeyword(table, enemy.code, word);
   }
 
   function clearMarks(table, until) {

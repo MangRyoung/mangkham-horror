@@ -14,22 +14,21 @@
   /* 숫자가 정해진 기호 토큰. 나머지 기호는 시나리오 참조 카드의 글에서 숫자를 읽는다. */
   const FIXED_TOKEN_VALUES = { bless: 2, curse: -2, frost: -1 };
 
-  function testDifficulty(table, kind, targetUid) {
+  function testDifficulty(table, kind, targetUid, seat) {
     if (kind === 'investigate') {
       const place = placeOf(table, targetUid);
       const attached = place ? (place.attach || []).reduce((sum, code) => sum + MKH.auto.attachShroud(code), 0) : 0;
       /* 12-21 손 보정(장소 창 「장막값 보정」 — 손전등 · 「이 장소의 장막값 -n」 효과를 손으로): 0 밑으로는 안 내려간다. */
       /* 해골 만능 열쇠: 「장막값: =1」이 붙어 있으면 인쇄된 값 대신. */
       const set = place ? (place.attach || []).map((code) => MKH.auto.attachShroudSet(code.code || code)).find((value) => value !== null) : undefined;
-      const printed = set !== undefined ? set : (MKH.data.card((place || {}).code) || {}).shroud || 0;
-      return place ? Math.max(0, printed + attached + (place.shroudBy || 0)) : 0;
+      const printed = set !== undefined ? set : place ? placePrinted(table, place) : 0;
+      return place ? Math.max(0, printed + attached + (place.shroudBy || 0) + alwaysShroud(table, place)) : 0;
     }
     const enemy = table.enemies.find((item) => item.uid === targetUid);
     if (!enemy) {
       return PLAIN_DIFFICULTY;
     }
-    const card = MKH.data.card(enemy.code) || {};
-    return ((kind === 'fight' ? card.enemy_fight : card.enemy_evade) || 0) + enemyBonus(table, enemy)[kind];
+    return Math.max(0, enemyValue(table, enemy, kind, seat));
   }
 
   function startTest(table, seat, kind, targetUid) {
@@ -40,7 +39,7 @@
       skill,
       seat: seat.id,
       target: targetUid || '',
-      difficulty: testDifficulty(table, kind, targetUid),
+      difficulty: testDifficulty(table, kind, targetUid, seat),
       committed: [],
       assist: [],
       mod: 0,
@@ -377,7 +376,12 @@
 
   /* 그 토큰이 「토큰 마다」 줄이면 { value } · 셀 수 없으면 { unknown }, 아니면 null. */
   function countedToken(table, token) {
-    const rule = MKH.auto.tokenEach(table.ref, ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front', token);
+    const side = ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front';
+    const counted = MKH.auto.tokenCount(table.ref, side, token);
+    if (counted) {
+      return tokenWorth(table, counted);
+    }
+    const rule = MKH.auto.tokenEach(table.ref, side, token);
     if (!rule) {
       return null;
     }
@@ -387,6 +391,23 @@
     const seat = table.seats[table.test ? table.test.seat : table.active] || {};
     const value = rule.per * TOKEN_COUNTS[rule.count](table, seat, rule.arg);
     return { value: rule.max ? Math.max(-rule.max, value) : value };
+  }
+
+  const TOKEN_SCALES = {
+    '': (count) => count,
+    '절반 올림': (count) => Math.ceil(count / 2),
+    '절반 내림': (count) => Math.floor(count / 2),
+    '두 배': (count) => count * 2,
+  };
+
+  /* 「X 는 …의 수」인 기호 토큰(구문 「토큰 X …」). 셀 수 없으면(수치 칸이 없음) 전처럼 모름 — 판정 띠에서 보정한다. */
+  function tokenWorth(table, rule) {
+    const seat = table.seats[table.test ? table.test.seat : table.active] || seatList(table)[0];
+    const count = seat ? countOf(table, seat, { code: '' }, rule.word) : null;
+    if (count === null) {
+      return { value: 0, unknown: true };
+    }
+    return { value: -Math.min(rule.most, Math.max(rule.least, TOKEN_SCALES[rule.scale](count) + rule.more)) };
   }
 
   /* 토큰 하나의 보정값. { value, fail(자동 실패), unknown(숫자를 모름 — 손으로 보정) }
@@ -714,7 +735,9 @@
     /* 12-09 09:26 망령 「피해량 조절은 어떻게 해? 추가 피해가 있을 수도 있잖아」: 성공했을 때 넣을 양(test.amount — 기본 1)을 판정 띠에서 − + 로 정한다. 단서도 같은 칸을 쓴다. */
     const amount = testAmount(table);
     test.outcomeDone = test.outcomeDone || Object.values(SUCCESS_OUTCOME).includes(outcome);
-    if (outcome === 'clue' && place && place.clues > 0) {
+    if (outcome === 'clue' && place && clueBarred(table, place)) {
+      log(table, '알림 — 「' + nameOf(place.code) + '」에서는 지금 단서를 발견할 수 없어요(판에 나온 카드의 효과).');
+    } else if (outcome === 'clue' && place && place.clues > 0) {
       const found = Math.min(amount, place.clues);
       place.clues -= found;
       seat.clues += found;
@@ -737,9 +760,7 @@
       defeatIfDead(table, enemy);
       test.defeated = !table.enemies.includes(enemy);
     } else if (outcome === 'evade' && enemy) {
-      enemy.exhausted = true;
-      enemy.engaged = '';
-      noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」을(를) 회피했어요(소진 · 교전 해제).');
+      escapeFrom(table, seat, enemy);
       /* 12-20 「n 이상(이하) 차로 회피하면」(할리 호수의 피조물 · 할런 언스톤 · 네이선 윅): 회피당하면 강제 동안 판정 차이를 적어 둔다. */
       table.lastMargin = testMargin(table, testResult(table));
       evadedForced(table, seat, enemy);
@@ -766,8 +787,7 @@
     const test = table.test;
     const word = STRIKE_BACK[test.kind];
     const enemy = table.enemies.find((item) => item.uid === test.target);
-    const text = enemy ? String((MKH.data.card(enemy.code) || {}).text || '') : '';
-    return word && enemy && (test.strikes || (text.includes(word) && !marksOf(enemy, '글 없음'))) ? word : '';
+    return word && enemy && (test.strikes || foeStrikes(table, enemy, word)) ? word : '';
   }
 
   /* 실패했을 때 모자란 만큼 받는 것: 마무리 이름 → [자리 칸, 이름]. */
@@ -1076,7 +1096,7 @@
       const here = standingSeats(table).filter((seat) => seat.at === enemy.at);
       here.forEach((seat) => enemyHits(table, enemy, seat));
       if (here.length) {
-        enemy.exhausted = !MKH.auto.hasKeyword(enemy.code, KEYWORD_RELENTLESS);
+        enemy.exhausted = !foeKeyword(table, enemy, KEYWORD_RELENTLESS);
       }
     });
     return giants.filter((enemy) => standingSeats(table).some((seat) => seat.at === enemy.at)).length;
@@ -1116,7 +1136,7 @@
       const seat = table.seats[enemy.engaged];
       /* 무리: 무리 카드도 한 번씩 따로 공격한다 · 끈질김: 공격한 뒤 소진하지 않는다 · 달아남: 공격한 뒤 달아난다(12-17 01:35). */
       Array.from({ length: 1 + (enemy.swarm || []).length }).forEach(() => enemyHits(table, enemy, seat));
-      enemy.exhausted = !MKH.auto.hasKeyword(enemy.code, KEYWORD_RELENTLESS);
+      enemy.exhausted = !foeKeyword(table, enemy, KEYWORD_RELENTLESS);
       flee(table, enemy);
     });
     if (!attackers.length && !struck) {
@@ -1551,6 +1571,7 @@
     standingSeats,
     enemyHealth,
     enemyBonus,
+    foePrinted,
     giveWeakness,
     discardEncounterTop,
     settleBoard,

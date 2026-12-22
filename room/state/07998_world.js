@@ -1411,6 +1411,10 @@
   NEEDS.needMyTurn = (table, card, effect, seat) => table.active === seat.id && !seat.done;
   NEED_WORDS.needMyTurn = '내 차례에만 써요';
 
+  function floodFits(level, flood) {
+    return { 범람됨: flood > 0, '일부 범람': flood === 1, '완전 범람': flood >= 2 }[level];
+  }
+
   Object.assign(IF_CHECKS, {
     onceIn,
     parleyTest: (table) => Boolean(nowTest(table).parley),
@@ -1432,6 +1436,10 @@
       const pool = cond.who === '적' ? table.enemies : standingSeats(table);
       return Boolean(here) && pool.some((one) => one.at === here.uid);
     },
+    cardHereClues: (table, seat, cond, item) => Boolean((hereOf(table, item) || {}).clues),
+    cardHereFlood: (table, seat, cond, item) => floodFits(cond.level, (hereOf(table, item) || {}).flood || 0),
+    foeWears: (table, seat, cond, item) => ((selfHost(table, item) || {}).attached || []).some((one) => cond.codes.includes(one.code)),
+    countAbove: (table, seat, cond, item) => (countOf(table, seat, item, cond.word) || 0) > cond.count,
     cardHereCode: (table, seat, cond, item) => Boolean(hereOf(table, item)) && cond.codes.includes(hereOf(table, item).code),
     selfTokenAt: (table, seat, cond, item) => {
       const need = cond.count * (cond.per ? Math.max(1, table.order.length) : 1) + cond.more;

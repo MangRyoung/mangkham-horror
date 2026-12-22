@@ -1189,9 +1189,9 @@
     [/^손 특성 (\S+)$/, (table, seat, found) => seat.hand.filter((code) => traitsFit(code, found[1].split('|'))).length],
   ];
 
-  function tailedCount(table, seat, word) {
+  function tailedCount(table, seat, word, item) {
     const hit = TAILED_COUNTS.map(([pattern, count]) => [word.match(pattern), count]).find(([found]) => found);
-    return hit ? hit[1](table, seat, hit[0]) : null;
+    return hit ? hit[1](table, seat, hit[0], item || { code: '' }) : null;
   }
 
   Object.assign(SEAT_COUNTS, {
@@ -1212,7 +1212,7 @@
       return Boolean(striker) && hasTraitCode(striker.code, cond.trait);
     },
     myRole: (table, seat, cond) => (seat.role || 'neutral') === cond.role,
-    pickedHunter: (table) => Boolean(targetEnemy(table)) && enemyKeyword(table, targetEnemy(table).code, KEYWORD_HUNTER),
+    pickedHunter: (table) => Boolean(targetEnemy(table)) && foeKeyword(table, targetEnemy(table), KEYWORD_HUNTER),
     drewTreachery: (table) => (MKH.data.card((table.lastDrawn || {}).code) || {}).type_code === 'treachery',
     inMyPlay: (table, seat, cond) => seat.play.some((item) => cond.codes.includes(item.code)),
   });

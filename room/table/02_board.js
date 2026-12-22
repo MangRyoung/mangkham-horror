@@ -277,9 +277,8 @@
               '장막',
               card.shroud == null
                 ? '—'
-                : place.shroudBy
-                  ? rules().testDifficulty(table(), 'investigate', place.uid) + ' (보정 ' + (place.shroudBy > 0 ? '+' : '') + place.shroudBy + ')'
-                  : card.shroud,
+                : rules().testDifficulty(table(), 'investigate', place.uid) +
+                  (place.shroudBy ? ' (보정 ' + (place.shroudBy > 0 ? '+' : '') + place.shroudBy + ')' : ''),
             ],
           ].concat(card.victory ? [['승점', card.victory]] : [])
         : [['장막', '?']],
@@ -439,23 +438,23 @@
     const dead = Boolean(health) && enemy.damage >= health;
     const bonus = rules().enemyBonus(current, enemy);
     const strike = rules().enemyStrike(current, enemy);
-    /* 12-20 16:42 자료의 -2 는 X(셀 수 없는 값 — 무저갱의 포식자 회피 등). */
-    const withBonus = (base, by) =>
-      base == null
-        ? '—'
-        : base === -2
-          ? 'X' + (by ? ' ' + (by > 0 ? '+' : '') + by : '')
-          : by
-            ? base + by + ' (' + base + (by > 0 ? '+' : '') + by + ')'
-            : base;
+    /* 12-22 (X 값인 적): 자료의 -2 는 X — 구문 「늘 이 적: 전투 = 셈 …」이 있으면 지금 값을, 없으면 0 으로 친다(수치 보정으로). */
+    const statWord = (stat, printed) => {
+      if (printed == null) {
+        return '—';
+      }
+      const now = rules().foePrinted(current, enemy, stat, shownSeat(current));
+      const by = bonus[stat];
+      return (printed < 0 ? 'X = ' : '') + (by ? now + by + ' (' + now + (by > 0 ? '+' : '') + by + ')' : now);
+    };
     ui.focus = { reopen: () => openEnemy(uid), uid };
     openDialog('sheet', {
       title: card.name,
       code: enemy.code,
       stats: [
-        ['전투', withBonus(card.enemy_fight, bonus.fight)],
+        ['전투', statWord('fight', card.enemy_fight)],
         ['체력', health || '—'],
-        ['회피', withBonus(card.enemy_evade, bonus.evade)],
+        ['회피', statWord('evade', card.enemy_evade)],
         ['공격', '피해 ' + strike.damage + ' · 공포 ' + strike.horror],
       ],
       body:
@@ -711,12 +710,20 @@
   /* 12-20 16:24 추격 영역(판 밖의 적 — 잊힌 시대 요스의 심연 · 헴록 베일 뒤틀린 숲). 수치는 적 카드 그대로, 같으면 사람이 고른다. */
   function openPursuit() {
     const list = table().pursuit || [];
-    /* 자료의 -2 는 X(셀 수 없는 값), 비면 —. */
-    const shown = (value) => (value === -2 ? 'X' : value == null ? '—' : value);
+    const shown = (enemy, stat, printed) => (printed == null ? '—' : rules().foePrinted(table(), enemy, stat));
     const stat = (enemy) => {
       const card = cardOf(enemy.code);
       const hurt = enemy.damage ? ' (피해 ' + enemy.damage + ')' : '';
-      return card.name + ' — 전투 ' + shown(card.enemy_fight) + ' · 회피 ' + shown(card.enemy_evade) + ' · 체력 ' + shown(card.health) + hurt;
+      return (
+        card.name +
+        ' — 전투 ' +
+        shown(enemy, 'fight', card.enemy_fight) +
+        ' · 회피 ' +
+        shown(enemy, 'evade', card.enemy_evade) +
+        ' · 체력 ' +
+        shown(enemy, 'health', card.health) +
+        hurt
+      );
     };
     openPile(
       '추격 영역 (판 밖의 적)',

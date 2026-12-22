@@ -810,8 +810,11 @@
      적 단계에 한 번씩 따로 공격하고, 피해는 무리 카드부터 체력만큼 채우면 하나씩 쓰러뜨려 주인 덱 맨 밑으로(넘친 피해는 다음 장으로), 무리 카드가 남아 있는 동안 본체는 쓰러지지 않는다.
      본체가 다른 길로 판을 떠나면 무리 카드도 주인 덱 맨 밑으로. */
   function addSwarm(table, enemy) {
-    const count = MKH.auto.mobCount(enemy.code, 'swarm', Math.max(1, table.order.length));
     const seat = table.seats[enemy.engaged] || table.seats[table.active] || table.seats[table.order[0]];
+    const word = MKH.auto.swarmWord(enemy.code);
+    const count = word
+      ? countOf(table, seat, { code: enemy.code, uid: enemy.uid }, word) || 0
+      : MKH.auto.mobCount(enemy.code, 'swarm', Math.max(1, table.order.length));
     if (!count || !seat) {
       return;
     }
