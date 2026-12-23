@@ -44,7 +44,7 @@
   }
 
   /* ── 경계 너머 2b ── 테노치티틀란 장소는 승점 더미로, 그 밑의 현재 장소가 드러나고, 현재 장소마다 탐사 덱의 같은 기호 장소가 그 위에. */
-  const placeSigns = (code) => (MKH.data.locationLinks(code) || []).map((link) => link.icon).filter(Boolean);
+  const placeSigns = (code) => (MKH.data.locationLinks(code) || []).flatMap(MKH.data.placeSigns);
   const sameSign = (one, other) => placeSigns(one).some((icon) => placeSigns(other).includes(icon));
 
   function stepEraShift(table, step) {

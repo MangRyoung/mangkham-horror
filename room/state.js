@@ -1242,10 +1242,15 @@ MKH.tablestate = (function () {
     }
     const pile = pileOf(table, name);
     const here = placeOf(table, seat.at);
-    const wanted = ((here && MKH.data.locationLinks(here.code)) || []).flatMap((link) => link.connections);
+    const wanted = { connections: ((here && MKH.data.locationLinks(here.code)) || []).flatMap((link) => link.connections) };
     const fits = (code) => {
       const links = MKH.data.locationLinks(code);
-      return (MKH.data.card(code) || {}).type_code !== 'location' || !links || !wanted.length || links.some((link) => wanted.includes(link.icon));
+      return (
+        (MKH.data.card(code) || {}).type_code !== 'location' ||
+        !links ||
+        !wanted.connections.length ||
+        links.some((link) => MKH.data.linkReaches(wanted, link))
+      );
     };
     const index = pile.findIndex(fits);
     if (index < 0) {
@@ -2329,9 +2334,9 @@ MKH.tablestate = (function () {
   function moveEnemyRandom(table, enemy) {
     const here = placeOf(table, enemy.at);
     const links = (here && MKH.data.locationLinks(here.code)) || [];
-    const icons = links.flatMap((link) => link.connections);
+    const wanted = { connections: links.flatMap((link) => link.connections) };
     const others = table.places.filter((place) => place !== here);
-    const linked = others.filter((place) => (MKH.data.locationLinks(place.code) || []).some((link) => icons.includes(link.icon)));
+    const linked = others.filter((place) => (MKH.data.locationLinks(place.code) || []).some((link) => MKH.data.linkReaches(wanted, link)));
     const target = shuffle(linked.length ? linked : others)[0];
     if (target) {
       enemy.at = target.uid;
@@ -6807,7 +6812,7 @@ MKH.tablestate = (function () {
       }
       const links = MKH.data.locationLinks(other.code);
       const theirs = links && links[other.revealed ? 1 : 0];
-      return Boolean(mine && theirs && mine.connections.includes(theirs.icon));
+      return MKH.data.linkReaches(mine, theirs);
     });
   }
 
@@ -7589,7 +7594,7 @@ MKH.tablestate = (function () {
   /* 두 장소가 연결 기호로 이어져 있는가(어느 면이든, 어느 쪽에서든). */
   function linkedPlaces(left, right) {
     const sides = (code) => MKH.data.locationLinks(code) || [];
-    const reaches = (from, to) => sides(from).some((link) => sides(to).some((other) => link.connections.includes(other.icon)));
+    const reaches = (from, to) => sides(from).some((link) => sides(to).some((other) => MKH.data.linkReaches(link, other)));
     return reaches(left, right) || reaches(right, left);
   }
 
@@ -21125,7 +21130,7 @@ MKH.tablestate = (function () {
       seat.explored = seat.at;
       return;
     }
-    const icons = (one) => (MKH.data.locationLinks(one) || []).map((link) => link.icon);
+    const icons = (one) => (MKH.data.locationLinks(one) || []).flatMap(MKH.data.placeSigns);
     if (icons(code).some((icon) => icons(here.code).includes(icon))) {
       table.aside.push(here.code);
       Object.assign(here, { code, revealed: false, clues: 0 });
@@ -33422,7 +33427,7 @@ MKH.tablestate = (function () {
   }
 
   /* ── 경계 너머 2b ── 테노치티틀란 장소는 승점 더미로, 그 밑의 현재 장소가 드러나고, 현재 장소마다 탐사 덱의 같은 기호 장소가 그 위에. */
-  const placeSigns = (code) => (MKH.data.locationLinks(code) || []).map((link) => link.icon).filter(Boolean);
+  const placeSigns = (code) => (MKH.data.locationLinks(code) || []).flatMap(MKH.data.placeSigns);
   const sameSign = (one, other) => placeSigns(one).some((icon) => placeSigns(other).includes(icon));
 
   function stepEraShift(table, step) {
@@ -43538,8 +43543,10 @@ MKH.tablestate = (function () {
     return Boolean(place && place.revealed && String((MKH.data.card(place.code) || {}).text || '').includes(RESIGN_MARK));
   }
 
-  function resignSeat(table, seat) {
-    if (ruleBarred(table, seat, '후퇴', '후퇴할 수 없어요')) {
+  /* atPlace = 장소에 적힌 후퇴(「장소의 [행동] 능력을 쓸 수 없다」에도 막힌다). */
+  function resignSeat(table, seat, atPlace = false) {
+    const barred = ruleBarred(table, seat, '후퇴', '후퇴할 수 없어요');
+    if (barred || (atPlace && ruleBarred(table, seat, '장소 행동 발동', '이 장소의 후퇴를 쓸 수 없어요'))) {
       return;
     }
     spendAction(seat, true);

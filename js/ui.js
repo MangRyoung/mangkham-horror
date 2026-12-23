@@ -306,7 +306,14 @@ MKH.ui = (function () {
     return wasArmed ? 'cleared' : '';
   }
 
+  /* 얼굴 그림이 없을 때 동그라미에 넣는 첫 글자 — 따옴표로 시작하는 이름(“스키즈” 오'툴)은 따옴표를 건너뛴다. */
+  const initialOf = (name) =>
+    String(name || '')
+      .replace(/^[^\p{L}\p{N}]+/u, '')
+      .slice(0, 1);
+
   return {
+    initialOf,
     dropButton,
     armStep,
     chips,

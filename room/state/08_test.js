@@ -1237,8 +1237,10 @@
     return Boolean(place && place.revealed && String((MKH.data.card(place.code) || {}).text || '').includes(RESIGN_MARK));
   }
 
-  function resignSeat(table, seat) {
-    if (ruleBarred(table, seat, '후퇴', '후퇴할 수 없어요')) {
+  /* atPlace = 장소에 적힌 후퇴(「장소의 [행동] 능력을 쓸 수 없다」에도 막힌다). */
+  function resignSeat(table, seat, atPlace = false) {
+    const barred = ruleBarred(table, seat, '후퇴', '후퇴할 수 없어요');
+    if (barred || (atPlace && ruleBarred(table, seat, '장소 행동 발동', '이 장소의 후퇴를 쓸 수 없어요'))) {
       return;
     }
     spendAction(seat, true);

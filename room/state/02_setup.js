@@ -336,10 +336,15 @@
     }
     const pile = pileOf(table, name);
     const here = placeOf(table, seat.at);
-    const wanted = ((here && MKH.data.locationLinks(here.code)) || []).flatMap((link) => link.connections);
+    const wanted = { connections: ((here && MKH.data.locationLinks(here.code)) || []).flatMap((link) => link.connections) };
     const fits = (code) => {
       const links = MKH.data.locationLinks(code);
-      return (MKH.data.card(code) || {}).type_code !== 'location' || !links || !wanted.length || links.some((link) => wanted.includes(link.icon));
+      return (
+        (MKH.data.card(code) || {}).type_code !== 'location' ||
+        !links ||
+        !wanted.connections.length ||
+        links.some((link) => MKH.data.linkReaches(wanted, link))
+      );
     };
     const index = pile.findIndex(fits);
     if (index < 0) {

@@ -345,17 +345,28 @@ MKH.data = (function () {
     return placeHidden(place) ? info.back_name : info.name;
   }
 
+  /* 12-23 잊힌 시대 · 카르코사 점검: 장소 면이 하나뿐인 카드(탐사로 찾는 장소 · 뒷면이 이야기인 장소 — 168장)는 TTS 자료에 한 면만 적혀 있어,
+     공개되는 순간 길이 모두 사라졌다(사냥꾼 · 「이어진 곳」 · 판의 길). 그런 카드는 적힌 면을 두 면에 같이 쓴다. */
+  const isBareSide = (side) => !side.icon && !side.connections.length;
+
   /* 장소의 연결 기호: [앞면(공개 전), 뒷면(공개 뒤)] 각각 { icon, connections[] }. 없으면 null. */
   function locationLinks(code) {
     const raw = state.sced && (state.sced.loc[code] || twinLinks(code));
     if (raw) {
-      return raw.map(([icon, connections]) => ({ icon, connections: connections ? connections.split('|') : [] }));
+      const sides = raw.map(([icon, connections]) => ({ icon, connections: connections ? connections.split('|') : [] }));
+      return isBareSide(sides[1]) && !isBareSide(sides[0]) ? [sides[0], sides[0]] : sides;
     }
     /* 커스텀 장소(12-09 16:05 「전부다」): 카드에 적은 기호 · 연결을 두 면에 같이 쓴다. */
     const custom = MKH.store.customCard(code);
     const side = custom && custom.icon ? { icon: custom.icon, connections: custom.connections || [] } : null;
     return side ? [side, side] : null;
   }
+
+  /* 12-23 같은 점검: 한 장소가 기호를 둘 이상 갖기도 한다(「Square|ArkhamWoods」 — 아컴 숲 · 전시실 · 사학회 · 마법의 숲 …). 통째로 견주면 어디와도 안 맞으니 하나씩 본다. */
+  const placeSigns = (link) => (link && link.icon ? link.icon.split('|') : []);
+
+  /* from 면의 연결 기호 가운데 to 면의 기호가 있는가 — 기호로 잇는 길은 모두 이것으로 묻는다. */
+  const linkReaches = (from, to) => Boolean(from && to) && placeSigns(to).some((sign) => from.connections.includes(sign));
 
   /* 12-23 헴록 베일 점검: TTS 자료와 카드 자료의 번호가 끝 글자 a 로 엇갈린 카드(「10706」 ↔ 「10706a」 — 예순네 장)는 구문이 하나도 안 걸리고, 줄에 적힌 번호와도 안 맞았다.
      탁자가 쓰는 번호는 늘 카드 자료의 것으로 맞춘다(시나리오 구성은 여기서, 구문 줄은 js/auto trueLine 에서). 둘 다 있는 번호는 그대로. */
@@ -615,6 +626,8 @@ MKH.data = (function () {
     imageOf,
     isParallel,
     locationLinks,
+    placeSigns,
+    linkReaches,
     placeHidden,
     placeName,
     sceneOf,

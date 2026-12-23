@@ -73,7 +73,7 @@ MKH.team = (function () {
       '"' +
       (canManage() ? ' draggable="true"' : '') +
       '><span class="band"></span>' +
-      (picture ? '<img src="' + escape(picture) + '" alt="">' : '<span class="noimg">' + escape(investigator.name.slice(0, 1)) + '</span>') +
+      (picture ? '<img src="' + escape(picture) + '" alt="">' : '<span class="noimg">' + escape(MKH.ui.initialOf(investigator.name)) + '</span>') +
       '<span class="tinfo"><b>' +
       escape(sheet.name || investigator.name) +
       '</b><small>' +

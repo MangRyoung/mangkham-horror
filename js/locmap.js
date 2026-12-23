@@ -104,10 +104,10 @@ MKH.locmap = (function () {
           }
           return;
         }
-        if (fromIndex === toIndex || !fromLinks || !toLinks || !fromLinks.connections.includes(toLinks.icon)) {
+        if (fromIndex === toIndex || !MKH.data.linkReaches(fromLinks, toLinks)) {
           return;
         }
-        const mutual = toLinks.connections.includes(fromLinks.icon);
+        const mutual = MKH.data.linkReaches(toLinks, fromLinks);
         if (!mutual || fromIndex < toIndex) {
           lines.push({ from, to, mutual });
         }

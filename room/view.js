@@ -585,7 +585,7 @@ MKH.tableview = (function () {
   function faceHtml(seat, extraClass = '') {
     const faction = cardOf(seat.code).faction_code || 'neutral';
     const style = seat.portrait ? ` style="background-image:url('${escape(encodeURI(seat.portrait))}')"` : '';
-    const letter = seat.portrait ? '' : escape(seat.name.slice(0, 1));
+    const letter = seat.portrait ? '' : escape(MKH.ui.initialOf(seat.name));
     return `<span class="face f-${escape(faction)} ${extraClass}"${style} title="${escape(seat.name)}">${letter}</span>`;
   }
 
@@ -604,7 +604,7 @@ MKH.tableview = (function () {
   function standeeFigure(seat) {
     const picture = seat.portrait
       ? `<i style="background-image:url('${escape(encodeURI(seat.portrait))}')"></i>`
-      : `<i>${escape(seat.name.slice(0, 1))}</i>`;
+      : `<i>${escape(MKH.ui.initialOf(seat.name))}</i>`;
     return `${picture}<b>${escape(seat.name.slice(0, 4))}</b>`;
   }
 
@@ -1453,7 +1453,7 @@ MKH.tableview = (function () {
       .join(' · ');
     const seated = table.seats[sheet.id] ? '<small class="targetdoes seated">앉아 있음 — 누르면 다시 펴기</small>' : '';
     return (
-      `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}"><span class="face big f-${faction}"${style}>${art ? '' : escape((sheet.name || investigator.name).slice(0, 1))}</span>` +
+      `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}"><span class="face big f-${faction}"${style}>${art ? '' : escape(MKH.ui.initialOf(sheet.name || investigator.name))}</span>` +
       `<b>${escape(sheet.name || investigator.name)}</b><small>${escape(investigator.name)}</small><small>${escape(notes)}</small>${seated}</button>`
     );
   }

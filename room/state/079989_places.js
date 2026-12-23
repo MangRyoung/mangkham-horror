@@ -208,7 +208,7 @@
       seat.explored = seat.at;
       return;
     }
-    const icons = (one) => (MKH.data.locationLinks(one) || []).map((link) => link.icon);
+    const icons = (one) => (MKH.data.locationLinks(one) || []).flatMap(MKH.data.placeSigns);
     if (icons(code).some((icon) => icons(here.code).includes(icon))) {
       table.aside.push(here.code);
       Object.assign(here, { code, revealed: false, clues: 0 });

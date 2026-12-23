@@ -331,7 +331,7 @@
       }
       const links = MKH.data.locationLinks(other.code);
       const theirs = links && links[other.revealed ? 1 : 0];
-      return Boolean(mine && theirs && mine.connections.includes(theirs.icon));
+      return MKH.data.linkReaches(mine, theirs);
     });
   }
 
@@ -1113,7 +1113,7 @@
   /* 두 장소가 연결 기호로 이어져 있는가(어느 면이든, 어느 쪽에서든). */
   function linkedPlaces(left, right) {
     const sides = (code) => MKH.data.locationLinks(code) || [];
-    const reaches = (from, to) => sides(from).some((link) => sides(to).some((other) => link.connections.includes(other.icon)));
+    const reaches = (from, to) => sides(from).some((link) => sides(to).some((other) => MKH.data.linkReaches(link, other)));
     return reaches(left, right) || reaches(right, left);
   }
 

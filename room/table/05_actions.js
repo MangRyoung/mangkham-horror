@@ -834,7 +834,7 @@
     },
     placeRemove: () => change((next) => rules().removePlace(next, focusPlace(next))),
     placeDetach: () => change((next) => rules().detachPlace(next, focusPlace(next))),
-    placeResign: () => changeActor((seat, next) => rules().resignSeat(next, seat)),
+    placeResign: () => changeActor((seat, next) => rules().resignSeat(next, seat, true)),
     placeTake: (data) => changeActor((seat, next) => rules().takeAttached(next, seat, focusPlace(next), Number(data.id))),
     attachedOpen: (data) => openAttached(data.id),
     attachedTake: (data) => change((next) => rules().takeAttached(next, next.seats[data.id], focusPlace(next), ui.focus.attached)),

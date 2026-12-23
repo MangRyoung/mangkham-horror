@@ -520,9 +520,9 @@
   function moveEnemyRandom(table, enemy) {
     const here = placeOf(table, enemy.at);
     const links = (here && MKH.data.locationLinks(here.code)) || [];
-    const icons = links.flatMap((link) => link.connections);
+    const wanted = { connections: links.flatMap((link) => link.connections) };
     const others = table.places.filter((place) => place !== here);
-    const linked = others.filter((place) => (MKH.data.locationLinks(place.code) || []).some((link) => icons.includes(link.icon)));
+    const linked = others.filter((place) => (MKH.data.locationLinks(place.code) || []).some((link) => MKH.data.linkReaches(wanted, link)));
     const target = shuffle(linked.length ? linked : others)[0];
     if (target) {
       enemy.at = target.uid;
