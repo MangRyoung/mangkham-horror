@@ -142,6 +142,9 @@
     if (!autoOn(table)) {
       return false;
     }
+    if (snareEats(table, enemy)) {
+      return true;
+    }
     if (MKH.auto.hasCardRule(enemy.code, '피해 대신 공허 버리기')) {
       const seat = table.seats[(table.test || {}).seat] || table.seats[table.active] || table.seats[table.order[0]];
       const left = Math.min(given, (table.hollows || []).length);

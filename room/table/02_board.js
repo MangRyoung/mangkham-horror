@@ -7,6 +7,12 @@
     }
   }
 
+  /* 카드 위 자원 칸의 이름: 카드 규칙 「자원 이름 올가미」가 있으면 그 이름(없으면 「자원」). */
+  function resourceWord(code) {
+    const [named] = MKH.auto.cardRulesLike(code, /^자원 이름 (.+)$/);
+    return named ? named[1] : '자원';
+  }
+
   /* 창의 「다음 장으로」 — 마지막 장이면 「마지막 장 뒤집기」, 뒤집은 뒤엔 「시나리오 끝내기」(12-17 00:19 망령 「다음 장 눌러도 아무 반응 없는 데」). */
   function nextStep(deck, deckName, agenda) {
     if (deck.fork) {
@@ -149,7 +155,7 @@
     const code = item.code || item;
     const uses = MKH.auto.usesLabel(code);
     return (
-      view().counter('attachedRes', item.res || 0, '자원', 0, '', 'resource') +
+      view().counter('attachedRes', item.res || 0, resourceWord(code), 0, '', 'resource') +
       view().counter('attachedClue', item.clues || 0, '단서', 0, '', 'clue') +
       view().counter('attachedDoom', item.doom || 0, '파멸', 0, '', 'doom') +
       (uses || item.tokens ? view().counter('attachedToken', item.tokens || 0, uses || '토큰') : '') +
@@ -379,6 +385,9 @@
         view().counter('placeDoom', place.doom, '파멸', 0, '', 'doom') +
         view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)') +
         (place.civilians !== undefined ? view().counter('placeCivilians', place.civilians, '민간인') : '') +
+        (rules().farmOn(table())
+          ? view().counter('placeFarm', place.decoys || 0, '미끼', 0, '미끼') + view().counter('placeFarm', place.traps || 0, '덫', 0, '덫')
+          : '') +
         view().counter('placeMark', place.marks || 0, rules().markWord(table(), place)) +
         view().tagField(place) +
         (place.revealed ? view().counter('placeShroud', place.shroudBy || 0, '장막값 보정 (손으로)') : '') +
@@ -587,7 +596,7 @@
         view().counter('enemyClue', enemy.clues || 0, '단서', 0, '', 'clue') +
         view().counter('enemyDoom', enemy.doom || 0, '파멸', 0, '', 'doom') +
         (enemy.res || cardButtonsUse(enemy.code, 'res') || ui.enemyMods === uid
-          ? view().counter('enemyRes', enemy.res || 0, '자원', 0, '', 'resource')
+          ? view().counter('enemyRes', enemy.res || 0, resourceWord(enemy.code), 0, '', 'resource')
           : '') +
         mutationCounter(enemy) +
         (enemy.tag || ui.enemyMods === uid ? view().tagField(enemy) : '') +

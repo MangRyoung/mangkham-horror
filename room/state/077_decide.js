@@ -42,6 +42,7 @@
       item.margin === undefined ? {} : { margin: item.margin },
       item.host ? { host: item.host } : {},
       table.event ? { event: table.event } : {},
+      table.askWords ? { ask: table.askWords } : {},
       entry,
     );
     table.decides = (table.decides || []).concat(made);

@@ -2356,6 +2356,15 @@ img.gi {
   background: #4b2e6b;
   color: #f1e4ff;
 }
+/* 기나긴 밤의 미끼 · 덫 */
+.tok.decoy {
+  background: #7a4a1c;
+  color: #ffe9c7;
+}
+.tok.trap {
+  background: #59606b;
+  color: #f2f5fa;
+}
 .branchq {
   margin: 4px 0;
 }

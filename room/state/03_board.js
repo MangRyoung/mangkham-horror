@@ -243,7 +243,7 @@
     const here = placeOf(table, vehicle.at);
     const rule = vehicleRule(vehicle);
     const trait = rule.move && rule.move.trait;
-    return here ? neighbors(table, here).filter((place) => !trait || hasTraitCode(place.code, trait)) : [];
+    return here ? neighbors(table, here).filter((place) => !trait || hasTrait(place, trait)) : [];
   }
 
   /* [행동] 탑승물 옮기기(by = 누른 조사자): 운전자만 · 라운드에 한 번 · 먼저 조우 카드(달리는 차). 손으로 옮길 때(byHand)는 조건 없이 옮기기만. */
@@ -347,7 +347,7 @@
 
   function launchTargets(table, vehicle) {
     const rule = MKH.auto.vehicleLaunch(vehicle.code);
-    return rule ? table.places.filter((place) => place.uid !== vehicle.at && hasTraitCode(place.code, rule.trait)) : [];
+    return rule ? table.places.filter((place) => place.uid !== vehicle.at && hasTrait(place, rule.trait)) : [];
   }
 
   /* 12-17 09:10 광차: 바라보는 쪽(vehicle.facing — 위 · 아래 · 왼쪽 · 오른쪽)으로 선로를 따라 한 칸(실제 이동은 079999_zzrail — 12-23 갱도 선로). */

@@ -815,6 +815,8 @@
 
   /* 카드의 [행동] 능력을 손으로 쓸 때: 행동 1만 빼고 기록에 남긴다(나머지는 카드대로). */
   function manualAct(table, seat, code) {
+    darkToll(table, seat, code);
+    noteAct(table, seat, '발동', code);
     spendAction(seat, true);
     log(table, seat.name + ': 「' + nameOf(code) + '」의 [행동] 능력을 썼어요(행동 1). 나머지는 카드 글대로 손으로 해 주세요.');
   }

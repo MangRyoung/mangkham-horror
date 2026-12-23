@@ -43,6 +43,8 @@
     }
     if (effect.goals) {
       hunterArrives(table, enemy, place, effect.goals);
+    } else if (effect.word === '순찰') {
+      patrolStep(table, enemy, place);
     } else {
       enemy.at = place.uid;
       autoLog(table, (effect.word ? effect.word + ' ' : '') + '「' + nameOf(enemy.code) + '」이(가) 「' + placeWord(place) + '」(으)로 이동했어요.');

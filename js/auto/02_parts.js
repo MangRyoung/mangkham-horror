@@ -206,6 +206,11 @@
   }
 
   const DIFFICULTY_COUNTS = [
+    /* 「판정 의지 X = 5 - 해독 5마다 최대 4」(가라앉은 도시 — 고대 제단). */
+    [
+      /^(\d+) - 해독 (\d+)마다 최대 (\d+)$/,
+      (found) => ({ kind: 'glyphsOff', base: Number(found[1]), each: Number(found[2]), most: Number(found[3]) }),
+    ],
     [/^판 파멸$/, () => ({ kind: 'doom' })],
     [/^셈 (.+)$/, (found) => ({ kind: 'word', word: found[1] })],
     [/^특성 장소 수 (.+?)(?: 최대 (\d+))?$/, (found) => ({ kind: 'places', trait: found[1], max: Number(found[2] || 0) })],

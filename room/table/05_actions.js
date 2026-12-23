@@ -792,6 +792,7 @@
     placeClue: (data) => change((next) => (focusPlace(next).clues = step(focusPlace(next).clues, data.by))),
     placeFlood: (data) => change((next) => rules().setFlood(focusPlace(next), (focusPlace(next).flood || 0) + Number(data.by))),
     placeCivilians: (data) => change((next) => rules().setCivilians(focusPlace(next), Number(data.by))),
+    placeFarm: (data) => change((next) => rules().setFarm(focusPlace(next), data.id, Number(data.by))),
     placeMark: (data) => change((next) => (focusPlace(next).marks = step(focusPlace(next).marks || 0, data.by))),
     placeShroud: (data) => change((next) => (focusPlace(next).shroudBy = step(focusPlace(next).shroudBy || 0, data.by, -9))),
     agendaLimitBy: (data) => change((next) => (next[data.id].limitBy = step(next[data.id].limitBy || 0, data.by, -9))),
@@ -858,6 +859,11 @@
     vehicleLeave: () => changeActor((seat, next) => rules().leaveVehicle(next, seat, ui.focus.vehicle)),
     vehicleDriver: (data) => change((next) => rules().setDriver(next, ui.focus.vehicle, data.id)),
     vehicleFlip: () => changeActor((seat, next) => rules().flipVehicle(next, seat, ui.focus.vehicle)),
+    vehicleDamage: (data) =>
+      change((next) => {
+        const vehicle = rules().vehicleByUid(next, ui.focus.vehicle);
+        vehicle.damage = step(vehicle.damage || 0, data.by);
+      }),
     vehicleMove: () => pickVehiclePlace(false),
     vehicleLaunch: () => {
       const uid = ui.focus.vehicle;

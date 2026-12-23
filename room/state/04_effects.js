@@ -439,7 +439,7 @@
     }
     /* 12-19: 「가장 가까운 [[특성]] 장소」(끈끈한 발 · 차원의 틈) — 그 특성 장소만. */
     const free = (place) =>
-      !(place.attach || []).some((other) => (other.code || other) === item.code) && (!effect.trait || hasTraitCode(place.code, effect.trait));
+      !(place.attach || []).some((other) => (other.code || other) === item.code) && (!effect.trait || hasTrait(place, effect.trait));
     const seen = new Set([from.uid]);
     let layer = [from];
     while (layer.length) {
@@ -798,7 +798,7 @@
     const near = effect.engagedOnly
       ? enemy.engaged === seat.id
       : effect.placeTrait
-        ? Boolean(place) && hasTraitCode(place.code, effect.placeTrait)
+        ? Boolean(place) && hasTrait(place, effect.placeTrait)
         : Boolean(seat.at) && enemy.at === seat.at;
     return (
       near &&
@@ -2229,7 +2229,7 @@
     needActions: (table, card, effect, seat) => seat.actions >= effect.count,
     needResources: (table, card, effect, seat) => seat.resources >= effect.count * perInvestigators(table, effect),
     needTraitEnemy: (table, card, effect) => table.enemies.some((enemy) => hasTraitCode(enemy.code, effect.trait)),
-    needPlaceTrait: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && hasTraitCode(placeOf(table, seat.at).code, effect.trait),
+    needPlaceTrait: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && hasTrait(placeOf(table, seat.at), effect.trait),
     needMyTest: (table, card, effect, seat) => Boolean(table.test && table.test.seat === seat.id),
     needClues: (table, card, effect, seat) => seat.clues >= effect.count * perInvestigators(table, effect),
     needHand: (table, card, effect, seat) => seat.hand.length >= effect.count,
@@ -2381,7 +2381,9 @@
       payExtra(table, seat, '발동');
     } else if (!parley && button.effects.some((effect) => effect.op === 'actions' && effect.by < 0)) {
       useGrant(table, seat, '', card.code);
+      noteAct(table, seat, '발동', card.code);
     }
+    darkToll(table, seat, card.code);
     delete table.winAsk;
     if (button.onWin) {
       askWin(table, seat, card, index);

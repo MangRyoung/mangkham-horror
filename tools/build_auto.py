@@ -3546,6 +3546,7 @@ def merge_text_lines(out):
     data = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
     cards = load(os.path.join(data, 'player.json')) + load(os.path.join(data, 'encounter.json'))
     added = 0
+    flip_ends = manual_flip_ends()
     for card in cards:
         made = lines_from_text(card)
         replace_acts(made, manual_card_lines(card['code']))
@@ -3562,7 +3563,7 @@ def merge_text_lines(out):
         made = [line for line in made if not line.startswith(ELDER_HEADS)]
         if card['code'] in manual_reveals():
             made = [line for line in made if not line.startswith(REVEAL_HEADS)]
-        if card['code'] in manual_flip_ends():
+        if card['code'] in flip_ends:
             made = [line for line in made if not line.startswith('넘기면 갈림: ')]
         before = list(kept)
         for heads in TEXT_KINDS:

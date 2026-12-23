@@ -355,6 +355,7 @@ MKH.table = (function () {
     if (!undoing) {
       rules().engageSweep(before, after);
       rules().sweepMinis(before, after);
+      rules().foesEnter(before, after);
     }
     rules().engagedForced(before, after);
     rules().threadHurtForced(before, after);

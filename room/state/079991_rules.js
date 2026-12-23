@@ -89,6 +89,7 @@
 
   /* ── 「행동을 1 더 써야 한다」: 이미 쓴 행동 1 위에 더 낸다. 모자라면 있는 만큼 내고 알린다. ── */
   function payExtra(table, seat, act) {
+    noteAct(table, seat, act);
     useGrant(table, seat, act);
     if (act === '이동') {
       payNextMove(table, seat);
@@ -171,6 +172,9 @@
       return read.to;
     }
     const seat = table.test && table.seats[table.test.seat];
+    if (seat && seat.readAs && seat.readAs.from === token) {
+      return seat.readAs.to;
+    }
     const swap = seat && seatRules(table, seat, '토큰 바꿈').find(({ part }) => part.from.includes(token));
     return swap ? swap.part.to : token;
   }

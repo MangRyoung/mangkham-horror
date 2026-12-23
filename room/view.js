@@ -710,6 +710,14 @@ MKH.tableview = (function () {
     return `<span class="tok mark${full ? ' full' : ''}" title="${escape(title)}">${glyph('resource')}${place.marks}</span>`;
   }
 
+  /* 12-23 기나긴 밤: 장소 위의 미끼 · 덫(방벽은 길 위의 수로 — locmap barrierMark). */
+  function farmBadges(place) {
+    return (
+      (place.decoys ? `<span class="tok decoy" title="미끼 — 적이 들어오면 피해 1 · 교전 풀림 · 소진">미끼 ${place.decoys}</span>` : '') +
+      (place.traps ? `<span class="tok trap" title="덫 — 적이 들어오면 피해 2">덫 ${place.traps}</span>` : '')
+    );
+  }
+
   function placeInner(table, place) {
     const here = rules()
       .seatList(table)
@@ -734,6 +742,7 @@ MKH.tableview = (function () {
         ? `<span class="tok tag" title="${place.fallen ? '무너졌어요 — 판에는 남아요' : '공격할 수 있는 장소에 쌓인 피해'}">${place.fallen ? '무너짐' : '피해 ' + place.hurt + '/' + rules().markHealth(table, place)}</span>`
         : '') +
       (place.infested ? '<span class="tok tag" title="감염된 장소(깨어난 악몽) — 장소 창에서 풀기">감염</span>' : '') +
+      farmBadges(place) +
       (place.civilians
         ? `<span class="tok tag" title="이 장소의 민간인(죽음과 혹서) — 장소 창에서 구하기 · 고치기">민간인 ${place.civilians}</span>`
         : '') +
@@ -933,7 +942,7 @@ MKH.tableview = (function () {
       .filter((entry) => table.seats[entry.seat])
       .map(
         (entry) =>
-          `<button data-do="decideOpen" data-id="${escape(entry.id)}">${escape(table.seats[entry.seat].name)} — 「${escape(cardOf(entry.code).name)}」 ${entry.board ? '나누기' : entry.pick ? '고르기' : '결정'}${entry.left > 1 ? ' (' + entry.left + ')' : ''}</button>`,
+          `<button data-do="decideOpen" data-id="${escape(entry.id)}">${escape(table.seats[entry.seat].name)} — 「${escape(cardOf(entry.code).name)}」 ${escape(entry.ask || (entry.board ? '나누기' : entry.pick ? '고르기' : '결정'))}${entry.left > 1 ? ' (' + entry.left + ')' : ''}</button>`,
       );
     return buttons.length ? `<p class="startask"><b>골라 주세요.</b> ${buttons.join('')}</p>` : '';
   }

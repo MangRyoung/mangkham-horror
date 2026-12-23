@@ -426,5 +426,6 @@
   "If there are multiple enemies who qualify as a target for this attack, the warring enemy attacks the enemy (of a different faction) with the least remaining health. If there is a tie, the lead investigator may choose the target of the attack.": "이 공격의 목표가 될 수 있는 적이 여럿이라면, 전쟁 적은 (다른 세력의) 남은 체력이 가장 적은 적을 공격합니다. 같다면 대표 조사자가 공격 목표를 고릅니다.",
   "An attack made in this way deals damage equal to the attacking enemy's combined damage and horror values.": "이렇게 하는 공격은 공격하는 적의 피해 값과 공포 값을 합친 만큼 피해를 줍니다.",
   "<b>If an enemy attacks and defeats another enemy (other than a swarm card), place 1 doom on the agenda matching the attacking enemy's faction.</b>": "<b>적이 다른 적(무리 카드 제외)을 공격하여 쓰러뜨리면, 공격한 적의 세력에 해당하는 주요사건에 파멸을 1 놓습니다.</b>",
-  "During the \"resolve enemy attacks,\" step of the enemy phase, each unengaged enemy with the warring keyword attacks a warring enemy at its location of a different faction.": "적 단계의 “적의 공격 처리” 절차에서, 전쟁 키워드가 있는 교전하지 않은 적은 각각 자신이 위치한 장소에 있는 다른 세력의 전쟁 적을 공격합니다."
+  "During the \"resolve enemy attacks,\" step of the enemy phase, each unengaged enemy with the warring keyword attacks a warring enemy at its location of a different faction.": "적 단계의 “적의 공격 처리” 절차에서, 전쟁 키워드가 있는 교전하지 않은 적은 각각 자신이 위치한 장소에 있는 다른 세력의 전쟁 적을 공격합니다.",
+  "Depths": "심해"
 }

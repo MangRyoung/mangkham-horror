@@ -35,6 +35,7 @@
   function exploreForced(table, seat, place, when) {
     if (place && autoOn(table)) {
       runForced(table, seat, placeItem(place), when);
+      (place.attach || []).slice().forEach((card) => runForced(table, seat, { code: card.code || card, place: place.uid }, when));
     }
   }
 
@@ -1134,12 +1135,13 @@
       return 0;
     }
     const eased = given > 0 && attack && autoOn(table) ? alwaysSum(table, alwaysForFoe(table, enemy, null), 'taken') : 0;
-    const amount = Math.max(0, given + eased) + (given > 0 ? enemy.nextHurt || 0 : 0);
+    const dealt = Math.max(0, given + eased) + (given > 0 ? enemy.nextHurt || 0 : 0);
+    const amount = dreamerShield(table, enemy, dealt, attack);
     if (given > 0) {
       delete enemy.nextHurt;
     }
     const cap = autoOn(table) && MKH.auto.damageCap(enemy.code);
-    if (!cap || (cap.attackOnly && !attack) || amount <= cap.most) {
+    if (!cap || (cap.attackOnly && !attack) || amount <= cap.most || capLifted(table, enemy)) {
       return amount;
     }
     autoLog(table, '「' + nameOf(enemy.code) + '」 — 받는 피해 ' + amount + ' → ' + cap.most + '(카드 효과).');

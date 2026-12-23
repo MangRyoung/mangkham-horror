@@ -33,8 +33,13 @@
 
   /* 그 카드의 능력(때 — 신속 · 반응 · 행동)을 지금 쓸 수 없게 하는 카드. */
   function abilityBar(table, seat, item, timing) {
-    const place = (MKH.data.card(item.code) || {}).type_code === 'location';
-    const words = [timing === '신속' ? '신속 발동' : '', place && timing ? '장소 ' + timing + ' 발동' : '', oddCost(item.code) ? '홀수 비용' : ''];
+    const kind = (MKH.data.card(item.code) || {}).type_code;
+    const words = [
+      timing === '신속' ? '신속 발동' : '',
+      kind === 'location' && timing ? '장소 ' + timing + ' 발동' : '',
+      oddCost(item.code) ? '홀수 비용' : '',
+      kind === 'story' ? '이야기 카드 발동' : '',
+    ];
     const pinned = timing === '행동' ? (item.attached || []).find((card) => MKH.auto.hasCardRule(card.code, '붙은 카드 행동 막기')) : null;
     return firstBar(table, seat, words.filter(Boolean)) || (pinned && autoOn(table) ? pinned.code : '');
   }

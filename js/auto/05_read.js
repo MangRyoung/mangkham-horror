@@ -884,6 +884,14 @@
     return effects('cards', code, 'cardRule').some((line) => line.rules.includes(rule));
   }
 
+  /* 값이 든 「카드 규칙」(「특성 잃음 Dark 이어진 곳까지」)을 꼴로 찾아 맞은 것들을 준다. */
+  function cardRulesLike(code, pattern) {
+    return effects('cards', code, 'cardRule')
+      .flatMap((line) => line.rules)
+      .map((rule) => rule.match(pattern))
+      .filter(Boolean);
+  }
+
   function sealUse(code) {
     return effects('cards', code, 'sealUse')[0] || null;
   }
@@ -1225,6 +1233,7 @@
     sealUse,
     sealInstead,
     hasCardRule,
+    cardRulesLike,
     buttons,
     gates,
     onEnter,

@@ -5,7 +5,7 @@
   }
 
   function effectPlaceToPast(table, seat, item, effect) {
-    const pool = table.places.filter((place) => hasTraitCode(place.code, effect.trait));
+    const pool = table.places.filter((place) => hasTrait(place, effect.trait));
     askOne(
       table,
       seat,

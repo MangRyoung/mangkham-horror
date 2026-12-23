@@ -35,7 +35,11 @@
 
   /* 12-20 끝없는 순환: 「|」 로 여럿(Omen|Curse — 어느 하나), 띄어 쓴 특성은 「_」(Silver_Twilight)로도. */
   function hasTrait(place, trait) {
-    const traits = String((MKH.data.card(place.code) || {}).traits_en || '').split(/\.\s*/);
+    /* 장소가 판에서 얻고 잃은 특성(범죄 현장이 된 곳 · 베일 랜턴이 밝힌 어둠 — 079999_zzzzzzzzzrest shiftTraits). */
+    const traits = String((MKH.data.card(place.code) || {}).traits_en || '')
+      .split(/\.\s*/)
+      .concat(place.traitsMore || [])
+      .filter((one) => !(place.traitsLess || []).includes(one));
     return String(trait)
       .split('|')
       .map((one) => one.replace(/_/g, ' '))
@@ -234,7 +238,7 @@
       runForced(after, after.seats[enemy.engaged] || drawer, { code: enemy.code, uid: enemy.uid }, '출현 뒤');
     });
     fresh.forEach((enemy) => {
-      const clues = MKH.auto.spawnClues(enemy.code, Math.max(1, after.order.length));
+      const clues = MKH.auto.spawnClues(enemy.code, Math.max(1, after.order.length)) + threadClues(after, enemy.code, '나올 때 단서');
       if (clues) {
         enemy.clues = (enemy.clues || 0) + clues;
         autoLog(after, '「' + nameOf(enemy.code) + '」 — 들어오며 단서 ' + clues + '을(를) 얹었어요.');
@@ -281,7 +285,7 @@
     '같은 줄': (place, other) => place.row === other.row,
     '이웃 칸': (place, other) => Math.abs(place.row - other.row) + Math.abs(place.col - other.col) === 1,
     위아래: (place, other) => place.col === other.col && Math.abs(place.row - other.row) === 1,
-    특성: (place, other, link) => [place, other].every((one) => hasTraitCode(one.code, link.trait)),
+    특성: (place, other, link) => [place, other].every((one) => hasTrait(one, link.trait)),
   };
 
   function currentThreadCodes(table) {
@@ -349,7 +353,8 @@
   function stepsToward(table, from, goals, enemy = null) {
     const seen = new Set([from.uid]);
     /* 12-20 방벽이 있는 길은 건너지 않는다(깊은 곳으로 · 기나긴 밤 — 사냥꾼 · 순찰). */
-    const open = (place) => foeNeighbors(table, place, enemy).filter((next) => !barrierBetween(table, place.uid, next.uid));
+    const walls = !barriersYield(table, enemy);
+    const open = (place) => foeNeighbors(table, place, enemy).filter((next) => !walls || !barrierBetween(table, place.uid, next.uid));
     let frontier = open(from).map((place) => [place, place]);
     while (frontier.length) {
       frontier.forEach(([place]) => seen.add(place.uid));
@@ -384,8 +389,14 @@
   }
 
   function hunterArrives(table, enemy, place, goals) {
+    if (barrierStops(table, enemy, place)) {
+      return;
+    }
     enemy.at = place.uid;
     autoLog(table, '사냥꾼 「' + nameOf(enemy.code) + '」이(가) 「' + placeWord(place) + '」(으)로 이동했어요.');
+    if (foeCaught(table, enemy)) {
+      return;
+    }
     /* 무념무상의 무희: 사냥꾼으로 텅 빈 공간에 들어갔으면 한 번 더(라운드에 한 번). */
     if (isGap(place) && enemy.leapt !== table.round) {
       enemy.leapt = table.round;
@@ -492,9 +503,14 @@
   }
 
   function patrolStep(table, enemy, place) {
+    if (barrierStops(table, enemy, place)) {
+      return;
+    }
     enemy.at = place.uid;
     autoLog(table, '순찰 「' + nameOf(enemy.code) + '」이(가) 「' + placeWord(place) + '」(으)로 이동했어요.');
-    engageIfAlone(table, enemy, null);
+    if (!foeCaught(table, enemy)) {
+      engageIfAlone(table, enemy, null);
+    }
   }
 
   /* 방금 공개한 조우 카드들: [{ code, seat(뽑은 자리) }]. 첫 판 탁자는 카드 하나를 글로 적어 두었으므로 그것도 읽는다. */
@@ -901,7 +917,7 @@
   }
 
   function clueCount(table, card) {
-    return (card.clues || 0) * (card.clues_fixed ? 1 : Math.max(1, table.order.length));
+    return (card.clues || 0) * (card.clues_fixed ? 1 : Math.max(1, table.order.length)) + threadClues(table, card.code, '단서값');
   }
 
   /* 따로 둔 카드를 판에 올린다: 장소는 고른 칸에, 적은 고른 장소(없으면 판 밖)에. */
@@ -1340,7 +1356,7 @@
   function oceanTollPaid(table, seat, place) {
     const from = placeOf(table, seat.at);
     const toll = currentThreadCodes(table).reduce((most, code) => Math.max(most, MKH.auto.oceanToll(code)), 0);
-    if (!toll || !from || !place || vehicleOf(table, seat) || !hasTraitCode(from.code, 'Ocean') || !hasTraitCode(place.code, 'Ocean')) {
+    if (!toll || !from || !place || vehicleOf(table, seat) || !hasTrait(from, 'Ocean') || !hasTrait(place, 'Ocean')) {
       return true;
     }
     if (seat.actions < toll + 1) {

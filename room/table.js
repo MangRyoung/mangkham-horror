@@ -356,6 +356,7 @@ MKH.table = (function () {
     if (!undoing) {
       rules().engageSweep(before, after);
       rules().sweepMinis(before, after);
+      rules().foesEnter(before, after);
     }
     rules().engagedForced(before, after);
     rules().threadHurtForced(before, after);
@@ -1375,6 +1376,12 @@ MKH.table = (function () {
     }
   }
 
+  /* 카드 위 자원 칸의 이름: 카드 규칙 「자원 이름 올가미」가 있으면 그 이름(없으면 「자원」). */
+  function resourceWord(code) {
+    const [named] = MKH.auto.cardRulesLike(code, /^자원 이름 (.+)$/);
+    return named ? named[1] : '자원';
+  }
+
   /* 창의 「다음 장으로」 — 마지막 장이면 「마지막 장 뒤집기」, 뒤집은 뒤엔 「시나리오 끝내기」(12-17 00:19 망령 「다음 장 눌러도 아무 반응 없는 데」). */
   function nextStep(deck, deckName, agenda) {
     if (deck.fork) {
@@ -1517,7 +1524,7 @@ MKH.table = (function () {
     const code = item.code || item;
     const uses = MKH.auto.usesLabel(code);
     return (
-      view().counter('attachedRes', item.res || 0, '자원', 0, '', 'resource') +
+      view().counter('attachedRes', item.res || 0, resourceWord(code), 0, '', 'resource') +
       view().counter('attachedClue', item.clues || 0, '단서', 0, '', 'clue') +
       view().counter('attachedDoom', item.doom || 0, '파멸', 0, '', 'doom') +
       (uses || item.tokens ? view().counter('attachedToken', item.tokens || 0, uses || '토큰') : '') +
@@ -1747,6 +1754,9 @@ MKH.table = (function () {
         view().counter('placeDoom', place.doom, '파멸', 0, '', 'doom') +
         view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)') +
         (place.civilians !== undefined ? view().counter('placeCivilians', place.civilians, '민간인') : '') +
+        (rules().farmOn(table())
+          ? view().counter('placeFarm', place.decoys || 0, '미끼', 0, '미끼') + view().counter('placeFarm', place.traps || 0, '덫', 0, '덫')
+          : '') +
         view().counter('placeMark', place.marks || 0, rules().markWord(table(), place)) +
         view().tagField(place) +
         (place.revealed ? view().counter('placeShroud', place.shroudBy || 0, '장막값 보정 (손으로)') : '') +
@@ -1955,7 +1965,7 @@ MKH.table = (function () {
         view().counter('enemyClue', enemy.clues || 0, '단서', 0, '', 'clue') +
         view().counter('enemyDoom', enemy.doom || 0, '파멸', 0, '', 'doom') +
         (enemy.res || cardButtonsUse(enemy.code, 'res') || ui.enemyMods === uid
-          ? view().counter('enemyRes', enemy.res || 0, '자원', 0, '', 'resource')
+          ? view().counter('enemyRes', enemy.res || 0, resourceWord(enemy.code), 0, '', 'resource')
           : '') +
         mutationCounter(enemy) +
         (enemy.tag || ui.enemyMods === uid ? view().tagField(enemy) : '') +
@@ -3050,6 +3060,9 @@ MKH.table = (function () {
       note:
         (names.length ? '탄 사람: ' + names.join(' · ') + '. ' : '아무도 안 탔어요. ') +
         '탄 조사자는 탑승물의 장소에 있고 스스로 움직이지 못해요(타고 내리기는 라운드에 한 번).',
+      body: Number(cardOf(vehicle.code).health)
+        ? view().trackHtml('hp', 'damage', 'vehicleDamage', '받은 피해 / 체력', vehicle.damage || 0, Number(cardOf(vehicle.code).health))
+        : '',
       primary: (me ? [riding ? ['vehicleLeave', '내리기', { primary: true }] : ['vehicleBoard', '타기', { primary: true }]] : [])
         .concat(
           rule.move
@@ -4021,7 +4034,7 @@ MKH.table = (function () {
           .map((choice) => Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice) }, choice.tile || { plain: choice.text }))
           .concat({ id: id + SKIP_REF, plain: '건너뛰기 (손으로)' }),
         {
-          title: entry.engage ? '교전할 조사자 고르기' : '고르기',
+          title: entry.ask || (entry.engage ? '교전할 조사자 고르기' : '고르기'),
           hint: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.'),
         },
       );
@@ -4356,13 +4369,21 @@ MKH.table = (function () {
     const walk = pick.walk || { lines: [], marks: {} };
     const made = story().outcome(table(), walk.lines, pick.seats);
     const played = pick.interlude ? [] : (table().logNotes || []).concat(rules().endNotes(table()));
-    pick.lines = made.lines;
+    const glyphs = pick.interlude ? [] : rules().glyphLines(table());
+    pick.lines = made.lines.concat(glyphs);
     /* 준비에서 켠 안쪽 표시도 같이 — 다음 막간 · 결말이 읽는다. */
     pick.marks = Object.assign({}, pick.interlude ? {} : (pick.prep || {}).marks, walk.marks);
     pick.bag = finishBag(pick, made.bag);
     pick.bagBook = finishBook(pick, made.bag, name);
     /* 12-21: 게임 중 카드가 적어 둔 기록지 줄(table.logNotes — 세팅 일 「기록지 적기」)도 같이. */
-    pick.logged = Array.from(new Set(played.concat(made.logged)));
+    pick.logged = Array.from(
+      new Set(
+        played.concat(
+          made.logged,
+          glyphs.map((line) => line.text),
+        ),
+      ),
+    );
     const notes = [pick.chosen ? '고른 것: ' + pick.chosen : '', pick.logged.length ? '기록지: ' + pick.logged.join(' · ') : '']
       .filter(Boolean)
       .join('\n');
@@ -5922,6 +5943,7 @@ MKH.table = (function () {
     placeClue: (data) => change((next) => (focusPlace(next).clues = step(focusPlace(next).clues, data.by))),
     placeFlood: (data) => change((next) => rules().setFlood(focusPlace(next), (focusPlace(next).flood || 0) + Number(data.by))),
     placeCivilians: (data) => change((next) => rules().setCivilians(focusPlace(next), Number(data.by))),
+    placeFarm: (data) => change((next) => rules().setFarm(focusPlace(next), data.id, Number(data.by))),
     placeMark: (data) => change((next) => (focusPlace(next).marks = step(focusPlace(next).marks || 0, data.by))),
     placeShroud: (data) => change((next) => (focusPlace(next).shroudBy = step(focusPlace(next).shroudBy || 0, data.by, -9))),
     agendaLimitBy: (data) => change((next) => (next[data.id].limitBy = step(next[data.id].limitBy || 0, data.by, -9))),
@@ -5988,6 +6010,11 @@ MKH.table = (function () {
     vehicleLeave: () => changeActor((seat, next) => rules().leaveVehicle(next, seat, ui.focus.vehicle)),
     vehicleDriver: (data) => change((next) => rules().setDriver(next, ui.focus.vehicle, data.id)),
     vehicleFlip: () => changeActor((seat, next) => rules().flipVehicle(next, seat, ui.focus.vehicle)),
+    vehicleDamage: (data) =>
+      change((next) => {
+        const vehicle = rules().vehicleByUid(next, ui.focus.vehicle);
+        vehicle.damage = step(vehicle.damage || 0, data.by);
+      }),
     vehicleMove: () => pickVehiclePlace(false),
     vehicleLaunch: () => {
       const uid = ui.focus.vehicle;
@@ -6560,6 +6587,7 @@ MKH.table = (function () {
     'enemyDamage',
     'enemyClue',
     'enemyRes',
+    'placeFarm',
     'attachedClue',
     'attachedRes',
     'attachedDoom',

@@ -544,7 +544,7 @@
           .map((choice) => Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice) }, choice.tile || { plain: choice.text }))
           .concat({ id: id + SKIP_REF, plain: '건너뛰기 (손으로)' }),
         {
-          title: entry.engage ? '교전할 조사자 고르기' : '고르기',
+          title: entry.ask || (entry.engage ? '교전할 조사자 고르기' : '고르기'),
           hint: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.'),
         },
       );
@@ -879,13 +879,21 @@
     const walk = pick.walk || { lines: [], marks: {} };
     const made = story().outcome(table(), walk.lines, pick.seats);
     const played = pick.interlude ? [] : (table().logNotes || []).concat(rules().endNotes(table()));
-    pick.lines = made.lines;
+    const glyphs = pick.interlude ? [] : rules().glyphLines(table());
+    pick.lines = made.lines.concat(glyphs);
     /* 준비에서 켠 안쪽 표시도 같이 — 다음 막간 · 결말이 읽는다. */
     pick.marks = Object.assign({}, pick.interlude ? {} : (pick.prep || {}).marks, walk.marks);
     pick.bag = finishBag(pick, made.bag);
     pick.bagBook = finishBook(pick, made.bag, name);
     /* 12-21: 게임 중 카드가 적어 둔 기록지 줄(table.logNotes — 세팅 일 「기록지 적기」)도 같이. */
-    pick.logged = Array.from(new Set(played.concat(made.logged)));
+    pick.logged = Array.from(
+      new Set(
+        played.concat(
+          made.logged,
+          glyphs.map((line) => line.text),
+        ),
+      ),
+    );
     const notes = [pick.chosen ? '고른 것: ' + pick.chosen : '', pick.logged.length ? '기록지: ' + pick.logged.join(' · ') : '']
       .filter(Boolean)
       .join('\n');

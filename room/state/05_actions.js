@@ -109,6 +109,7 @@
   /* 행동 능력의 꾸밈대로 판정을 연다(startTest 가 행동 1 을 쓴다). 「능력 더하기 민첩」은 그 능력치만큼 보정에 더한다. */
   function openActTest(table, seat, code, act, targetUid, item = null) {
     const actions = seat.actions;
+    const { actsWait } = table;
     const calm = seat.farFight === '보복 없이';
     delete seat.farFight;
     startTest(table, seat, act.kind, targetUid);
@@ -122,6 +123,7 @@
     /* 12-16 23:51: [fast] 판정 능력(교살용 와이어 · 루거)은 행동을 쓰지 않는다. */
     if (act.fast) {
       seat.actions = actions;
+      table.actsWait = actsWait;
     }
     const test = table.test;
     Object.assign(test, {

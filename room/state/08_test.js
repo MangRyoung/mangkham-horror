@@ -102,6 +102,8 @@
     if (actStopped(table, seat, { code: source }, '행동')) {
       return;
     }
+    darkToll(table, seat, source);
+    noteAct(table, seat, '발동', source);
     startTest(table, seat, test.skill);
     table.test.difficulty = test.difficulty;
     table.test.source = source;
@@ -356,7 +358,7 @@
   const TOKEN_COUNTS = {
     '내 단서': (table, seat) => seat.clues || 0,
     '이름 적': (table, seat, arg) => table.enemies.filter((enemy) => englishName(enemy.code) === arg.toLowerCase().replace(/^the /, '')).length,
-    '특성 장소': (table, seat, arg) => table.places.filter((place) => hasTraitCode(place.code, arg)).length,
+    '특성 장소': (table, seat, arg) => table.places.filter((place) => hasTrait(place, arg)).length,
     /* 12-20 깨어난 악몽 「X 는 감염된 장소 수(어려움 · 전문가 +1)」 — 「감염 장소 +1 -1」의 +n 은 더하는 수. */
     '감염 장소': (table, seat, plus) => infestedPlaces(table).length + (Number(plus) || 0),
     /* 12-20 죽음과 혹서 「희생된 민간인 1[인원]명마다」. */
@@ -628,7 +630,7 @@
   /* 12-09 망령 「칸 추가할 수 있는 기능은? 카리스마 같은 거 어떻게 처리하게」: 슬롯 칸 수 = 기본 + 플레이 영역 카드의 구문(「칸: 조력자 +1」) + 손으로 늘린 것(seat.slots). */
   function slotBonus(seat, name) {
     const fromCards = [seat.code].concat(seat.play.map((item) => item.code)).reduce((sum, code) => sum + MKH.auto.slotBonus(code, name), 0);
-    return fromCards + underSlots(seat, name) + ((seat.slots || {})[name] || 0);
+    return fromCards + underSlots(seat, name) + ((seat.slots || {})[name] || 0) + ((seat.gift || {})[name] || 0);
   }
 
   function changeSlot(seat, name, by) {
@@ -698,7 +700,7 @@
     if (held) {
       return '손에 「' + nameOf(held) + '」이(가) 없을 때만';
     }
-    if (test.noCommit && test.noCommit.seat === seat.id) {
+    if (test.noCommit && (test.noCommit.all || test.noCommit.seat === seat.id)) {
       return '이 판정에는 올릴 수 없어요(' + nameOf(test.noCommit.code) + ') — 다른 판정에만';
     }
     const ban = ruleBan(table, seat, '올리기') || ((MKH.data.card(code) || {}).type_code === 'skill' && ruleBan(table, seat, '능력 올리기'));
@@ -1296,7 +1298,8 @@
   }
 
   function strikeAll(table) {
-    const struck = massiveAttacks(table);
+    const onThings = strikeThings(table);
+    const struck = massiveAttacks(table) || onThings;
     warringAttacks(table);
     const attackers = table.enemies.filter(
       (enemy) => !enemy.exhausted && table.seats[enemy.engaged] && !isMassive(enemy) && !attackBarred(table, enemy, table.seats[enemy.engaged]),
@@ -1612,6 +1615,11 @@
     lastSweep,
     settleDefeats,
     sweepMinis,
+    foesEnter,
+    glyphLines,
+    bookWithGlyphs,
+    farmOn,
+    setFarm,
     dropUnowned,
     isUnowned,
     engageTargets,

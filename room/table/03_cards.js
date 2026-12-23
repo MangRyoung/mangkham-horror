@@ -534,6 +534,9 @@
       note:
         (names.length ? '탄 사람: ' + names.join(' · ') + '. ' : '아무도 안 탔어요. ') +
         '탄 조사자는 탑승물의 장소에 있고 스스로 움직이지 못해요(타고 내리기는 라운드에 한 번).',
+      body: Number(cardOf(vehicle.code).health)
+        ? view().trackHtml('hp', 'damage', 'vehicleDamage', '받은 피해 / 체력', vehicle.damage || 0, Number(cardOf(vehicle.code).health))
+        : '',
       primary: (me ? [riding ? ['vehicleLeave', '내리기', { primary: true }] : ['vehicleBoard', '타기', { primary: true }]] : [])
         .concat(
           rule.move

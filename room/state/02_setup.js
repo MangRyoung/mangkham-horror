@@ -354,6 +354,9 @@
     log(table, seat.name + ': 탐사 — ' + index + '장을 넘기고 「' + nameOf(code) + '」을(를) 찾았어요.');
     const found = exploreFound(table, seat, here, code, name);
     exploreForced(table, seat, here, '탐사 뒤');
+    if ((MKH.data.card(code) || {}).type_code === 'location') {
+      exploreForced(table, seat, here, '탐사 성공 뒤');
+    }
     return found;
   }
 

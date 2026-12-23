@@ -203,7 +203,8 @@ MKH.tablestory = (function () {
     const seats = rules()
       .seatList(table)
       .map((seat) => seatNow(table, playing ? seat : Object.assign({}, seat, { defeated: '' }), base && base[seat.id], skip));
-    const book = ((run && run.book) || {})[camp] || {};
+    const noted = ((run && run.book) || {})[camp] || {};
+    const book = playing ? rules().bookWithGlyphs(table, noted) : noted;
     const played = playedCodes(past.rows, seats);
     const done = (id) => {
       const refs = list((data.scenes[id] || {}).refs);

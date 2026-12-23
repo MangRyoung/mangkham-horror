@@ -24,6 +24,7 @@
     'enemyDamage',
     'enemyClue',
     'enemyRes',
+    'placeFarm',
     'attachedClue',
     'attachedRes',
     'attachedDoom',

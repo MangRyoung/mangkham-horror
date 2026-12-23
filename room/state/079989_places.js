@@ -250,11 +250,7 @@
 
   /* 판에 나와 있는 그 카드(조사자 영역 · 장소에 붙은 것 · 적)에 파멸. */
   function effectCardDoomAt(table, seat, item, effect) {
-    const spots = zoneItems(table).concat(
-      table.enemies,
-      table.places.flatMap((place) => place.attach || []),
-    );
-    const card = spots.find((one) => effect.codes.includes(one.code));
+    const [card] = boardCards(table, effect.codes);
     if (!card) {
       log(table, '알림 — 「' + nameOf(effect.codes[0]) + '」이(가) 판에 없어요. 카드대로 처리해 주세요.');
       return;

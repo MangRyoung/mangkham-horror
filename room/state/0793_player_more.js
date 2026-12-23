@@ -774,7 +774,8 @@
   }
 
   function traitsFit(code, traits) {
-    return !traits.length || traits.some((trait) => hasTraitCode(code, trait));
+    /* 「!Innocent」 = 그 특성이 아닌 것(먼로 경사). */
+    return !traits.length || traits.some((trait) => (trait[0] === '!' ? !hasTraitCode(code, trait.slice(1)) : hasTraitCode(code, trait)));
   }
 
   function putCost(seat, code, cost, margin) {

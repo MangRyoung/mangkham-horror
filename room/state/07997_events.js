@@ -68,7 +68,9 @@
     const was = before.enemies.find((one) => one.uid === enemy.uid);
     if (!was) {
       const came = { enemy: enemy.uid, place: enemy.at, seat: enemy.engaged || doer };
+      /* 12-23 공식 재정(올가미 덫): 출현한 적도 그 장소에 「들어온」 것이다 — 「움직인 뒤」인 카드는 「조건 움직여 들어옴」으로 가린다. */
       return [Object.assign({ what: '적 나옴' }, came)].concat(
+        enemy.at && !enemy.shadow ? Object.assign({ what: '적 들어옴' }, came) : [],
         enemy.shadow ? Object.assign({ what: '적 숨음' }, came) : [],
         enemy.doom ? Object.assign({ what: '적 파멸', count: enemy.doom }, came) : [],
       );
