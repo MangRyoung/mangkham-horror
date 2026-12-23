@@ -994,8 +994,12 @@
   }
 
   /* 12-22 10:50 망령 「차례대로 전부」: 붙은 카드의 능력 단추(섬세한 조정 · 가늠쇠 · 구슬리기) — 주인이 쓴다. 판정 중에 쓰는 것은 판정 띠에도 뜬다. */
-  function attachedCardButtons(attached) {
-    return table().seats[attached.owner]
+  /* 12-23 진홍색 열쇠: 이야기 자산에 붙은 열쇠는 그 자산을 조종하는 조사자가 쓰고, 적에 붙은 열쇠는 「이 적이 변환」(손으로)만 뜬다. */
+  function attachedCardButtons(attached, host) {
+    if (cardOf(attached.code).type_code === 'key' && host.startsWith('enemy:')) {
+      return [['cardAttachedShift', '이 적이 열쇠 변환 (면은 그대로)', { primary: true }]];
+    }
+    return rules().attachedUser(table(), host, attached)
       ? MKH.auto.buttons(attached.code).map((button, index) => ['cardAttachedButton', button.label, { id: String(index), primary: true }])
       : [];
   }
@@ -1019,7 +1023,7 @@
       note: '「' + cardOf(found.code).name + '」에 붙어 있어요.',
       body: countersOf(attached, 'held:' + id) + (cardOf(attached.code).type_code === 'asset' ? laidHurts(cardOf(attached.code), attached) : ''),
       /* 12-19 19:26 망령 「부착된 카드를 소진시키는 기능 … 무기 마법 부여 / 섬세한 손질 / 혼령 방패」: 붙은 카드 소진 · 준비(딱지가 흐려진다 — 정비 단계에 저절로 준비). */
-      primary: play.concat(attachedCardButtons(attached), [
+      primary: play.concat(attachedCardButtons(attached, host), [
         ['cardAttachedExhaust', attached.exhausted ? '준비하기' : '소진하기', { primary: !playable }],
         ['cardAttachedDiscard', '떼어서 버리기'],
       ]),

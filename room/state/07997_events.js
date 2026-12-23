@@ -68,7 +68,10 @@
     const was = before.enemies.find((one) => one.uid === enemy.uid);
     if (!was) {
       const came = { enemy: enemy.uid, place: enemy.at, seat: enemy.engaged || doer };
-      return [Object.assign({ what: '적 나옴' }, came)].concat(enemy.shadow ? Object.assign({ what: '적 숨음' }, came) : []);
+      return [Object.assign({ what: '적 나옴' }, came)].concat(
+        enemy.shadow ? Object.assign({ what: '적 숨음' }, came) : [],
+        enemy.doom ? Object.assign({ what: '적 파멸', count: enemy.doom }, came) : [],
+      );
     }
     const base = { enemy: enemy.uid, place: enemy.at, seat: enemy.engaged || doer };
     const made = enemy.shadow && !was.shadow ? [Object.assign({ what: '적 숨음' }, base)] : [];
@@ -95,6 +98,15 @@
       made.push(Object.assign({ what: '적 드러남' }, base));
     }
     return made;
+  }
+
+  /* 준비에서 놓은 적이 파멸을 얹고 들어왔을 때(이스탄불 — 추종자 위의 파멸은 바로 단서 면으로). */
+  function doomedAtStart(table) {
+    table.enemies
+      .filter((enemy) => enemy.doom)
+      .forEach((enemy) =>
+        fireEvent(table, { what: '적 파멸', enemy: enemy.uid, place: enemy.at, seat: table.order[0], count: enemy.doom }, new Set()),
+      );
   }
 
   function placeEvents(before, place, doer) {

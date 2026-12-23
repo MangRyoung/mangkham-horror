@@ -463,7 +463,8 @@
   function stepSeatsTo(table, step) {
     const codes = step.code.split('|');
     const namesakes = table.places.filter((item) => codes.some((code) => standsFor(table, item, code)));
-    const place = table.places.find((item) => codes.includes(item.code)) || onlyOne(namesakes) || onlyOne(sameNamePlaces(table, codes));
+    const tagged = codes[0].startsWith('#') ? boardPlaceOf(table, codes) : null;
+    const place = tagged || table.places.find((item) => codes.includes(item.code)) || onlyOne(namesakes) || onlyOne(sameNamePlaces(table, codes));
     if (!place) {
       log(table, '알림 — 조사자들이 설 장소 「' + nameOf(codes[0]) + '」이(가) 아직 판에 없어요. 그 장소를 놓은 뒤 조사자를 거기에 세워 주세요.');
       return;

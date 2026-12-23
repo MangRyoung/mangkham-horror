@@ -480,7 +480,9 @@
     const options = (from ? reach : []).map((place) => ({
       text: '「' + placeWord(place) + '」(으)로',
       tile: { place: place.uid },
-      effects: [{ op: 'enemyMoveAt', uid: enemy.uid, place: place.uid }],
+      effects: [{ op: 'enemyMoveAt', uid: enemy.uid, place: place.uid }].concat(
+        effect.then && effect.then.length ? { op: 'onEnemy', uid: enemy.uid, effects: effect.then } : [],
+      ),
     }));
     if (from) {
       askOne(table, seat, item, options, '이어진 장소가 없어요.');
@@ -541,6 +543,10 @@
     }
     if (marksOf(enemy, word + ' 없음')) {
       return false;
+    }
+    const chased = word === KEYWORD_HUNTER ? chaseHunter(table, enemy) : null;
+    if (chased !== null) {
+      return chased;
     }
     const always = alwaysWord(table, enemy, word);
     return always ? always === 'gain' : !marksOf(enemy, '글 없음') && enemyKeyword(table, enemy.code, word);

@@ -1174,9 +1174,10 @@
       thenDecide(() =>
         change((next) => {
           const card = rules().attachedOn(rules().cardHost(next, ui.focus.host), ui.focus.attached);
-          rules().pressButton(next, next.seats[card.owner], card, Number(data.id));
+          rules().pressButton(next, rules().attachedUser(next, ui.focus.host, card), card, Number(data.id));
         }),
       ),
+    cardAttachedShift: () => thenDecide(() => change((next) => rules().shiftHeldKey(next, ui.focus.host, ui.focus.attached))),
     seatGrantDrop: (data) => changeSeat((seat, next) => rules().dropGrant(next, seat, Number(data.id))),
     cardAttachedExhaust: () => change((next) => rules().exhaustAttached(next, ui.focus.host, ui.focus.attached)),
     handButton: (data) => pressHandButton(Number(data.id)),

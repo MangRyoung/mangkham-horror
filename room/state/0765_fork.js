@@ -11,7 +11,10 @@
     if (!stage || stage === threadStage(deck.codes[at])) {
       return rest.slice(0, 1);
     }
-    return rest.filter((code) => threadStage(code) === stage);
+    /* 두 번 적힌 같은 장(되풀이되는 마지막 장)과, 두 덱에 함께 서는 다른 종류의 장(이스탄불 09570)은 갈림이 아니다. */
+    const type = (MKH.data.card(rest[0]) || {}).type_code;
+    const mates = rest.filter((code) => threadStage(code) === stage && (MKH.data.card(code) || {}).type_code === type);
+    return new Set(mates).size > 1 ? mates : rest.slice(0, 1);
   }
 
   function forkChoices(deck, at) {

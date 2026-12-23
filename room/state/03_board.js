@@ -567,6 +567,7 @@
     late.forEach((step) => bookedStep(table, step));
     /* 준비에서 놓은 적도 「판에 들어왔다」 — 들어오며 얹는 파멸 · 단서 · 열쇠 · 무리(한밤의 가면의 사교도가 파멸 없이 서 있었다). */
     enemiesEntered(null, table);
+    doomedAtStart(table);
     delete table.noted;
     delete table.told;
     settleBoard(table);

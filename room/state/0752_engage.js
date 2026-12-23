@@ -86,7 +86,7 @@
   /* 그 적이 교전할 조사자들 — 먹잇감이 적혀 있으면 가장 맞는 사람만(같은 값이면 모두). */
   function engageCandidates(table, enemy) {
     const here = standingSeats(table).filter((seat) => seat.at === enemy.at && !hiddenFrom(table, enemy, seat) && preyFits(enemy, seat));
-    return preyTop(enemy, here);
+    return chasePrey(table, enemy, preyTop(enemy, here));
   }
 
   function engageWith(table, enemy, seat) {

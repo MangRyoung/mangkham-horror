@@ -136,7 +136,7 @@
     교전: (table, enemy, seat, pick) => {
       const all = standingSeats(table).filter((one) => one.at && (!pick.here || !seat || one.at === seat.at));
       const near = pick.codes.length ? all.filter((one) => pick.codes.includes(one.code) || pick.codes.includes(one.origCode)) : all;
-      const top = preyTop(enemy, near);
+      const top = chasePrey(table, enemy, preyTop(enemy, near));
       const prey = top.length === 1 ? top[0] : null;
       if (prey) {
         Object.assign(enemy, { at: prey.at, engaged: prey.id });
@@ -360,14 +360,25 @@
     }
   }
 
+  /* 규칙: 사냥꾼은 가장 가까운 조사자에게 — 같은 거리에 여럿이면 먹잇감에 맞는 조사자에게 간다. */
+  function nearestPrey(table, enemy, seats) {
+    const here = placeOf(table, enemy.at);
+    const far = here ? distancesFrom(table, [here]) : new Map();
+    const least = Math.min(...seats.filter((seat) => far.has(seat.at)).map((seat) => far.get(seat.at)));
+    const near = seats.filter((seat) => far.get(seat.at) === least);
+    return near.length > 1 ? chasePrey(table, enemy, preyTop(enemy, near)) : seats;
+  }
+
   function huntersMove(table) {
     if (!autoOn(table)) {
       return;
     }
     const goalsOf = (enemy) =>
-      standingSeats(table)
-        .filter((seat) => seat.at && preyFits(enemy, seat))
-        .map((seat) => seat.at);
+      nearestPrey(
+        table,
+        enemy,
+        standingSeats(table).filter((seat) => seat.at && preyFits(enemy, seat)),
+      ).map((seat) => seat.at);
     table.enemies
       .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && foeKeyword(table, enemy, KEYWORD_HUNTER))
       .filter((enemy) => !attachedRule(enemy, '이동 안 함') && !marksOf(enemy, '이동 안 함') && !foeRule(table, enemy, '이동 안 함'))
@@ -402,7 +413,7 @@
   /* 그 적의 순찰 — 카드 구문 「순찰: …」이나 지금 장이 붙여 준 것(「늘 모든 적: 순찰 …」 — 대참사의 조짐). */
   function patrolRule(table, enemy) {
     const given = alwaysForFoe(table, enemy).flatMap(({ line }) => line.parts.filter((part) => part.patrol));
-    return given.length ? given[0].patrol : MKH.auto.patrol(enemy.code);
+    return chasePatrol(table, enemy) || (given.length ? given[0].patrol : MKH.auto.patrol(enemy.code));
   }
 
   function patrolMoves(table, enemy) {
@@ -610,8 +621,10 @@
     return [];
   }
 
+  /* 12-23 진홍색 열쇠: 적에 붙는 열쇠는 늘 불안정 면(규칙서). */
   function attachToCard(table, host, code, owner) {
-    host.attached = (host.attached || []).concat({ code, owner: owner || '', tokens: playItem(table, code).tokens });
+    const face = table.enemies.includes(host) && keySide(code) === KEY_STABLE && otherFace(code) ? otherFace(code) : code;
+    host.attached = (host.attached || []).concat({ code: face, owner: owner || '', tokens: playItem(table, face).tokens });
   }
 
   /* 손에서 내며 붙인다(비용 pay · 빠르지 않으면 행동 1). */
@@ -710,9 +723,20 @@
       rememberStuck(table, host.code, stuck);
     }
     all.forEach((item) => freeSeals(table, item));
-    attached.forEach((item) => (MKH.auto.hostRules(item.code).includes('떠나면 따로 둠') ? table.aside : attachedPile(table, item)).push(item.code));
+    attached.forEach((item) =>
+      (MKH.auto.hostRules(item.code).includes('떠나면 따로 둠') || isKeyCard(item.code) ? table.aside : attachedPile(table, item)).push(item.code),
+    );
     if (attached.length) {
-      moveLog(table, '「' + nameOf(host.code) + '」에 붙어 있던 카드 ' + attached.length + '장도 버렸어요.', attached[0].code);
+      moveLog(
+        table,
+        '「' +
+          nameOf(host.code) +
+          '」에 붙어 있던 카드 ' +
+          attached.length +
+          '장도 ' +
+          (attached.every((one) => isKeyCard(one.code)) ? '따로 뒀어요.' : '버렸어요.'),
+        attached[0].code,
+      );
     }
     if (host) {
       host.attached = [];
@@ -1407,6 +1431,7 @@
     table.fallenClues = enemy.clues || 0;
     defeatHappened(table, enemy);
     attachedDefeat(table, enemy);
+    noteFallenHeld(table, enemy);
     shedAttached(table, enemy);
     shedSwarm(table, enemy);
     const card = MKH.data.card(enemy.code) || { name: enemy.code };

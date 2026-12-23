@@ -659,6 +659,7 @@
     return (effects('cards', code, 'insteadDoom').find((line) => byCard || !line.cardOnly) || {}).effects || null;
   }
 
+  const keyChase = (code) => effects('cards', code, 'keyChase')[0] || null;
   const foeClueDoom = (code) => effects('cards', code, 'foeClueDoom').length > 0;
 
   function payBlock(code) {
@@ -1005,6 +1006,8 @@
     [/^\[특성 적 없음 (\S+)\] (.+)$/, (found) => ({ noTraitFoe: found[1] })],
     [/^\[처음 넘김\] (.+)$/, () => ({ firstFlip: true })],
     /* 12-22 22:12 갈리는 주요목적 — 단서를 다 내고 넘겼나, 다른 목표로 넘겼나. */
+    /* 12-23 어둠 속의 거래 — 단서 겨루기에서 먼저 도달한 쪽. */
+    [/^\[먼저 (조사자|적)\] (.+)$/, (found) => ({ raceWon: found[1] })],
     [/^\[단서로 넘김\] (.+)$/, () => ({ paidFlip: 'yes' })],
     [/^\[단서 없이 넘김\] (.+)$/, () => ({ paidFlip: 'no' })],
     /* 12-22 검은 별이 떠오르다 1a · 1c 뒷면 「지금 다른 쪽 주요사건이 1장이고 파멸이 2 이하/3 이상이면」. */
@@ -1258,6 +1261,7 @@
     onBegin,
     fleeHome,
     foeClueDoom,
+    keyChase,
     objectives,
     parseEffects,
     placeRules,

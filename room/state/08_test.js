@@ -1819,6 +1819,8 @@
     shedAttached,
     voidEntries,
     flipZoneItem,
+    shiftHeldKey,
+    attachedUser,
     flipPlaceAttached,
     flipCardAttached,
     hollowChoices,

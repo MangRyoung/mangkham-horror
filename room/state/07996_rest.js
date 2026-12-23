@@ -766,6 +766,10 @@
   /* ── 판의 카드 ── */
   /* 12-22: 장소에 놓인 카드(위니프리드 · 콘스탄스의 단서 떨어짐)도. */
   function effectFlipSelf(table, seat, item) {
+    if (isKeyCard(item.code)) {
+      turnKey(table, seat, item);
+      return;
+    }
     if (storyFace(item.code)) {
       effectBackStory(table, seat, item);
       return;

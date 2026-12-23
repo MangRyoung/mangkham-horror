@@ -2301,7 +2301,11 @@
     };
   }
 
+  /* 12-23 규칙서 「(이름이 같은) 열쇠는 라운드에 한 번만 변환」: 두 면이 한도를 같이 쓴다. */
   function pressKey(code, index) {
+    if (isKeyCard(code)) {
+      return '열쇠:' + (MKH.data.card(code).name_en || code);
+    }
     return code + ':' + (MKH.auto.sharedLimit(code) ? '함께' : index);
   }
 
