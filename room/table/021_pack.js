@@ -8,6 +8,8 @@
   const PACK_STEP = 12;
   const PACK_EDGE = 10;
   const PACK_GAP = 6;
+  const PACK_TIGHT = 0.7;
+  const PACK_WORTH = 1.15;
   const FLOATING = '.bcorner, .zoombar, .boardpiles, .rtest';
 
   /* 요소의 자리를 맵 칸 안쪽 왼쪽 위에서 잰다. */
@@ -99,6 +101,20 @@
     return null;
   }
 
+  /* 12-23 노트북 폭에서 판정 중이면 현황판과 판정 칸 사이에 판이 안 들어가 첫 장소가 통째로 덮였다 —
+     그때와, 판이 눈에 띄게(PACK_WORTH 배) 커질 때만 현황판을 한 사람 한 줄로 납작하게(snug) 하고 다시 잰다. */
+  function snugSpot(frame, felt, most, plain, places, whole, room, best) {
+    const before = frame.className;
+    frame.classList.add('slim', 'snug');
+    const least = best ? best.zoom * PACK_WORTH : plain * PACK_TIGHT;
+    const spot = largestSpot(most, least, places, whole, floatingBoxes(felt), room);
+    if (!spot && best) {
+      frame.className = before;
+    }
+    frame.classList.toggle('slim', Boolean(spot || (best && best.slim)));
+    return spot ? { ...spot, slim: true, snug: true } : best;
+  }
+
   /* 놓을 수 있으면 놓고 그 배율을, 아니면 0. plain = 칸 폭 · 높이에만 맞춘 배율.
      맵 칸이 낮아(보드 칸을 편 화면) 아래쪽의 확대 단추 · 더미가 판을 가리면 그 둘을 양옆으로 비켜 세우고(slim) 다시 재어 더 큰 쪽을 쓴다. */
   function packBoard(felt, plain) {
@@ -113,16 +129,20 @@
     const whole = places.reduce(joined);
     const key = packKey(felt, map);
     frame.classList.toggle('slim', Boolean(lastPack && lastPack.slim));
+    frame.classList.toggle('snug', Boolean(lastPack && lastPack.snug));
     if (stays(key, places, whole, floatingBoxes(felt), room)) {
       return putBoard(felt, map, lastPack);
     }
-    frame.classList.remove('slim');
+    frame.classList.remove('slim', 'snug');
     let best = largestSpot(most, plain * PACK_LESS, places, whole, floatingBoxes(felt), room);
     if (!best || best.zoom < Math.min(1, most) - PACK_ZOOM_STEP) {
       frame.classList.add('slim');
       const slim = largestSpot(most, best ? best.zoom + PACK_ZOOM_STEP : plain * PACK_LESS, places, whole, floatingBoxes(felt), room);
       frame.classList.toggle('slim', Boolean(slim));
       best = slim ? { ...slim, slim: true } : best;
+    }
+    if (frame.classList.contains('testing')) {
+      best = snugSpot(frame, felt, most, plain, places, whole, room, best);
     }
     lastPack = best && { key, ...best };
     if (best) {

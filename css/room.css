@@ -266,15 +266,15 @@ img.gi {
   height: 24px;
   min-width: 24px;
 }
-.refline b {
+.refline > b {
   flex: none;
   min-width: 22px;
   color: var(--gold);
   font-size: 14px;
 }
-.refline span {
+.refline > span {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
   overflow: hidden;
   color: var(--ink);
@@ -5139,7 +5139,7 @@ img.gi {
   .rtop .refline {
     align-items: flex-start;
   }
-  .rtop .refline span {
+  .rtop .refline > span {
     display: block;
   }
   .rtop .rbar {
@@ -6699,7 +6699,17 @@ img.gi {
     flex: 1 1 440px;
   }
   .phbag {
-    flex: 1 1 230px;
+    flex: 1 1 200px;
+  }
+  .rphase .bag .bhead .bar {
+    flex-wrap: nowrap;
+  }
+  .rphase .bag .bhead .mini {
+    padding-inline: 5px;
+  }
+  /* 판정 중에 뽑은 토큰은 판정 칸에 같은 것이 있다 — 주머니 칸의 줄은 접어 맵에 높이를 준다. */
+  #roomTable:has(.rboard.testing) .rphase .bag .drawnline {
+    display: none;
   }
   .rphase .bpanel.bag {
     max-width: none;
@@ -6788,6 +6798,29 @@ img.gi {
   }
   .rboard.slim.testing > .boardpiles {
     bottom: 66px;
+  }
+}
+/* 12-23 노트북 폭의 판정(room/table/021_pack.js snugSpot): 현황판은 한 사람에 한 줄 — 얼굴 · 이름 · 턴만. 수치는 판정이 끝나면 돌아온다.
+   성공하면 머리에 단추가 둘이라 오른쪽 것이 잘렸다 — 이름 아래 제 줄로 내려 폭을 나눈다. */
+@media (min-width: 1200px) {
+  .rboard.testing.snug .seatcard > .scbars,
+  .rboard.testing.snug .seatcard > .scstats {
+    display: none;
+  }
+  .rboard.testing.snug .seatcard {
+    padding-block: 3px;
+  }
+  .rboard > .rtest .testhead:has([data-do='testEndBare']) {
+    flex-wrap: wrap;
+  }
+  .rboard > .rtest .testhead:has([data-do='testEndBare']) > b {
+    flex-basis: calc(100% - 96px);
+  }
+  .rboard > .rtest .testhead:has([data-do='testEndBare']) > button[data-do^='testEnd'] {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+    font-size: 12.5px;
+    white-space: nowrap;
   }
 }
 /* 12-22 창: 제목이 길면 「닫기」가 두 줄로 꺾이고(주요사건 창), 휴대폰의 단서 지불 창은 이름이 두 글자만 남았다. */
