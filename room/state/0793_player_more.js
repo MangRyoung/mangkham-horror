@@ -320,9 +320,7 @@
       log(table, '알림 — 「' + nameOf(item.code) + '」: 다시 할 실패한 판정이 없어요.');
       return;
     }
-    const actions = tester.actions;
-    startTest(table, tester, last.kind, last.target);
-    tester.actions = actions;
+    startTest(table, tester, last.kind, last.target, true);
     Object.assign(table.test, last.kept, { skill: last.skill, difficulty: last.difficulty });
     table.test.mod += effect.by;
     log(table, tester.name + ': 「' + nameOf(item.code) + '」 — 방금 실패한 판정을 다시 해요' + (effect.by ? '(+' + effect.by + ')' : '') + '.');
@@ -503,9 +501,7 @@
       log(table, '알림 — 지금 판정을 끝낸 뒤 「' + nameOf(enemy.code) + '」에게 ' + TEST_KINDS[effect.kind][0] + '을(를) 해 주세요.');
       return;
     }
-    const actions = seat.actions;
-    startTest(table, seat, effect.kind, enemy.uid);
-    seat.actions = actions;
+    startTest(table, seat, effect.kind, enemy.uid, true);
     table.test.skill = effect.skill || table.test.skill;
     table.test.source = item.code;
   });

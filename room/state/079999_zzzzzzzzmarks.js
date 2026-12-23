@@ -459,11 +459,7 @@
       table.target = held;
     },
     /* 행동 없이 이 적에게서 회피 시도(종복 — 신속). */
-    evadeSelf: (table, seat, item) => {
-      const { actions } = seat;
-      startTest(table, seat, 'evade', item.uid);
-      seat.actions = actions;
-    },
+    evadeSelf: (table, seat, item) => startTest(table, seat, 'evade', item.uid, true),
     cluesToMark: effectCluesToMark,
     dropOpenDecoy: effectDropOpenDecoy,
     coverDecoy: effectCoverDecoy,

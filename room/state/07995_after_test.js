@@ -172,9 +172,7 @@
   }
 
   function effectChainTestAt(table, seat, item, effect) {
-    const actions = seat.actions;
-    startTest(table, seat, 'investigate', effect.place);
-    seat.actions = actions;
+    startTest(table, seat, 'investigate', effect.place, true);
     table.test.source = item.code;
     table.test.successDo = [laterEntry(table, seat, item, { effects: [{ op: 'chainTest', done: effect.done.concat(effect.place) }] })];
   }

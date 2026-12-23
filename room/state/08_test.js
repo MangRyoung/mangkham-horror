@@ -41,8 +41,10 @@
 
   const TEST_ACTS = { investigate: '조사', fight: '전투', evade: '회피' };
 
-  function startTest(table, seat, kind, targetUid) {
-    const [label, skill, usesAction] = TEST_KINDS[kind];
+  /* 12-23: free = 행동 없이 여는 판정(카드가 시키는 회피 · 단추가 행동을 따로 낸 조사) — 행동을 쓰지 않고, 「(행동 1)」이라고 적지도 않는다. */
+  function startTest(table, seat, kind, targetUid, free = false) {
+    const [label, skill, asAction] = TEST_KINDS[kind];
+    const usesAction = asAction && !free;
     returnTokens(table);
     table.test = {
       kind,
@@ -1314,6 +1316,7 @@
   }
 
   function strikeAll(table) {
+    threadForced(table, '사냥꾼 뒤');
     const onThings = strikeThings(table);
     const struck = massiveAttacks(table) || onThings;
     warringAttacks(table);

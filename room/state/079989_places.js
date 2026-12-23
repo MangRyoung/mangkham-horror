@@ -400,12 +400,11 @@
     }
   }
 
-  /* 단추가 여는 조사 — 행동은 단추 줄이 따로 낸다(startTest 가 쓴 것은 돌려놓는다). */
+  /* 단추가 여는 조사 — 행동은 단추 줄이 따로 낸다. */
   function effectInvestHere(table, seat) {
-    const actions = seat.actions;
     if (!table.test && placeOf(table, seat.at)) {
-      startTest(table, seat, 'investigate', seat.at);
-      seat.actions = actions;
+      startTest(table, seat, 'investigate', seat.at, true);
+      payExtra(table, seat, '조사');
     }
   }
 

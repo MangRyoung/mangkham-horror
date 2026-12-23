@@ -6,6 +6,7 @@
 
   function shiftTraits(table) {
     table.places.forEach((place) => ['traitsMore', 'traitsLess'].forEach((field) => delete place[field]));
+    table.places.forEach((place) => traitsPinned(table, place));
     standingCards(table).forEach((one) => {
       const here = placeOf(table, one.place || (table.seats[one.seat] || {}).at);
       if (!here || one.card.blank) {

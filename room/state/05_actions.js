@@ -123,7 +123,7 @@
     const { actsWait } = table;
     const calm = seat.farFight === '보복 없이';
     delete seat.farFight;
-    startTest(table, seat, act.kind, targetUid);
+    startTest(table, seat, act.kind, targetUid, Boolean(act.fast));
     if (calm && act.kind === 'fight') {
       table.test.noStrikes = true;
     }
@@ -1237,7 +1237,14 @@
       return askSpawn(table, { uid: nextUid(table), code, damage: 0, exhausted: false, at: '', engaged: '' }, found, '적힌 장소');
     }
     const place = found.length === 1 ? found[0] : trait && seat ? nearestWithTrait(table, placeOf(table, seat.at), trait) : null;
-    const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place ? place.uid : seat ? seat.at : '', engaged: '' };
+    const enemy = {
+      uid: nextUid(table),
+      code,
+      damage: 0,
+      exhausted: false,
+      at: place ? place.uid : (seat && (seat.at || seat.portalFrom)) || '',
+      engaged: '',
+    };
     if (fresh && !place && !spawn && !trait && noSpawnAt(placeOf(table, enemy.at))) {
       return Object.assign(enemy, { at: '', gone: '버리기' });
     }

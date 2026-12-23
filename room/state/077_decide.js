@@ -501,6 +501,10 @@
     if (!seat.portal) {
       return;
     }
+    if (seat.portalFrom !== undefined) {
+      shadeOut(table, seat);
+      return;
+    }
     delete seat.portal;
     if (index >= 0) {
       seat.discard.push(seat.play.splice(index, 1)[0].code);
