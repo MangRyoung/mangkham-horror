@@ -1,9 +1,4 @@
   /* ── 조각 05_actions.js — 동작 표 ACTIONS ── */
-  /* 12-09 09:09 망령 「살펴보기는 덱 맨 위에서 X 장을 보고 ~ 같은 식이 많으니」: 덱 살펴보기에서 고르는 장수(카드 효과에 흔한 수). 덱보다 많은 수는 빼고 「덱 전체」를 덧붙인다. */
-  const LOOK_COUNTS = [1, 2, 3, 5, 6, 9, 12];
-  /* 12-19 20:15 덱 메뉴 「맨 위에서 n장 버리기」의 장수. */
-  const MILL_COUNTS = [1, 2, 3, 4, 5, 6, 8, 10];
-
   /* 동작 표: data-do → (data = 눌린 것의 dataset). 표에 없는 동작은 무시한다. */
   const ACTIONS = {
     zoom: (data) => openDialog('zoom', { code: data.id }),
@@ -255,11 +250,11 @@
     moveTo: (data) => moveTo(data.id),
     moveSeat: (data) => {
       dialogs().close();
-      change((next) => rules().moveCard(next, ui.move, ui.moveDest, data.id));
+      change((next) => moveAll(next, ui.move, ui.moveDest, data.id));
     },
     movePile: (data) => {
       dialogs().close();
-      change((next) => rules().moveCard(next, ui.move, ui.moveDest, data.id));
+      change((next) => moveAll(next, ui.move, ui.moveDest, data.id));
     },
     encFindMove: (data) => {
       const entry = ui.encFind.entries[Number(data.id)];
@@ -627,28 +622,11 @@
     tableCounterDrop: (data) => change((next) => (next.counters = next.counters.filter((item, index) => index !== Number(data.id)))),
     pileMenu: (data) => openPileMenu(data.id),
     pileDo: (data) => PILE_DOES[data.id](ui.focus.pile),
-    encounterMenu: () =>
-      choose('조우 덱', 'encounterDo', [
-        ['both', '덱 · 버린 더미에서 카드 찾기'],
-        ['search', '덱에서만 찾기'],
-        ['discard', '버린 더미 보기 · 찾기'],
-        ['look', '맨 위 n장 살펴보기 (차례 그대로 · 순서 바꾸기)'],
-        ['shuffle', '덱 섞기'],
-        ['shuffleAll', '버린 더미까지 넣어 섞기'],
-        ['setAside', '조우 세트 통째로 따로 두기… (덱 · 버린 더미에서)'],
-        ['setGone', '조우 세트 통째로 게임에서 빼기… (판 · 위협 영역 · 승점 더미도)'],
-        ...MILL_COUNTS.map((count) => ['top' + count, '맨 위 ' + count + '장 버리기']),
-      ]),
+    encounterMenu: () => openEncounterDeck(),
     encounterDo: (data) => {
       const top = /^top(\d+)$/.exec(data.id);
       if (top) {
         change((next) => rules().discardEncounterTop(next, Number(top[1])));
-      } else if (data.id === 'look') {
-        choose(
-          '조우 덱 맨 위에서 몇 장을 볼까요?',
-          'encTopLook',
-          LOOK_COUNTS.filter((count) => count < table().enc.deck.length).map((count) => [String(count), '맨 위 ' + count + '장']),
-        );
       } else if (data.id === 'setAside' || data.id === 'setGone') {
         choose(
           data.id === 'setAside' ? '어느 조우 세트를 따로 둘까요?' : '어느 조우 세트를 게임에서 뺄까요?',
@@ -753,15 +731,20 @@
     place: (data) => pressPlace(data.id),
     placeGrip: (data) => pickPlaceCell(data.id),
     pickOutside: () => finishPlacePick(''),
+    pickExtra: (data) => takeTargetExtra(Number(data.id)),
+    targetPlaces: () => pickTargetPlace(ui.placeAsk),
     asideGive: (data) => change((next) => rules().giveAside(next, ui.focus.index, data.id)),
     placeMove: () => changeActor((seat, next) => rules().moveSeat(next, seat, ui.focus.uid, true)),
     /* 12-20 16:28 망령 「시나리오 조작도 검토」: 「모든 조사자를 X 로 옮긴다」 — 행동 없이, 교전한 적은 따라오고 들어온 뒤 효과는 그대로. */
     placeAllHere: () =>
       change((next) =>
-        rules()
-          .standingSeats(next)
-          .filter((seat) => seat.at && seat.at !== ui.focus.uid)
-          .forEach((seat) => rules().moveSeat(next, seat, ui.focus.uid, false)),
+        rules().moveTogether(
+          next,
+          rules()
+            .standingSeats(next)
+            .filter((seat) => seat.at && seat.at !== ui.focus.uid),
+          ui.focus.uid,
+        ),
       ),
     placeMoveFree: () => changeActor((seat, next) => rules().moveSeat(next, seat, ui.focus.uid, false)),
     /* 12-14 망령 「정확힌 지정해서 배치할 수 있는 버튼」: 판 위 띠의 단추 — 판에서 장소를 눌러 시작 장소를 정한다(data.id 가 있으면 그 조사자만). */
@@ -1324,60 +1307,32 @@
       openHosts('zoneAttachTo', item.code, item.uid);
     },
     zoneAttachTo: (data) => changeSeat((seat, next) => rules().zoneToCard(next, seat, ui.zoneAttach.zone, ui.zoneAttach.uid, data.id)),
-    deckMenu: () =>
-      choose(
-        '덱',
-        'deckDo',
-        [
-          ['draw', '카드 1장 뽑기 (효과 — 행동 없이)'],
-          ['look', '덱 살펴보기(찾기 효과)'],
-          ['mill', '맨 위에서 n장 버리기'],
-          ['shuffle', '덱 섞기'],
-          ['shuffleAll', '버린 더미까지 넣어 섞기'],
-          ['weakness', '무작위 기본 약점 넣기 (특성 골라 — 끝낼 때 시트 덱에도)'],
-          ['handRandom', '손에서 무작위로 n장 버리기'],
-          ['swap', '조사자 카드 바꾸기 (이스인의 육신 등)'],
-          ['topFoe', '맨 위 카드를 뒷면 적으로 내 앞에 놓기'],
-        ].concat(sideDeckItems(shownSeat(table()))),
-      ),
+    deckMenu: () => openDeck(),
+    deckDraw: (data) =>
+      changeSeat((mine, next) => {
+        Array.from({ length: Number(data.id) }).forEach(() => rules().drawCard(next, mine));
+      }),
     deckDo: (data) => {
       const seat = shownSeat(table());
       if (data.id === 'weakness') {
         chooseWeaknessTrait();
-      } else if (data.id === 'handRandom') {
-        choose(
-          '손에서 무작위로 몇 장을 버릴까요?',
-          'handRandom',
-          MILL_COUNTS.filter((count) => count <= seat.hand.length).map((count) => [String(count), count + '장']),
-        );
       } else if (data.id.startsWith('side:')) {
         openSideDeck(seat, data.id.slice(5));
       } else if (data.id === 'topFoe') {
         changeSeat((mine, next) => rules().deckTopAsFoe(next, mine));
       } else if (data.id === 'swap') {
         openSwap(seat);
-      } else if (data.id === 'look' && canSeeHand(seat)) {
-        choose(
-          '덱 맨 위에서 몇 장을 볼까요?',
-          'deckLook',
-          LOOK_COUNTS.filter((count) => count < seat.deck.length)
-            .map((count) => [String(count), '맨 위 ' + count + '장'])
-            .concat([[String(seat.deck.length), '덱 전체 (' + seat.deck.length + '장)']]),
-        );
-      } else if (data.id === 'look') {
-        MKH.app.status('남의 덱은 살펴볼 수 없어요.');
-      } else if (data.id === 'mill') {
-        choose(
-          '덱 맨 위에서 몇 장을 버릴까요?',
-          'deckMill',
-          MILL_COUNTS.filter((count) => count <= seat.deck.length).map((count) => [String(count), '맨 위 ' + count + '장 버리기']),
-        );
-      } else if (data.id === 'draw') {
-        changeSeat((mine, next) => rules().drawCard(next, mine));
       } else {
         changeSeat((mine, next) => rules().shuffleDeck(next, mine, data.id === 'shuffleAll'));
       }
     },
+    pilePick: (data) => pressPileCard(Number(data.id), Boolean(data.twice)),
+    pileTake: (data) => takePicked(Number(data.id)),
+    pileClear: () => {
+      ui.opened = true;
+      dialogs().editPile({ picks: [] });
+    },
+    pileType: (data) => filterPile({ type: data.id }),
     handRandom: (data) => changeSeat((mine, next) => rules().discardHandRandom(next, mine, Number(data.id))),
     swapTo: (data) => changeSeat((mine, next) => rules().swapInvestigator(next, mine, ui.swapCodes[Number(data.id)])),
     deckMill: (data) => changeSeat((mine, next) => rules().discardDeckTop(next, mine, Number(data.id))),
@@ -1386,18 +1341,18 @@
       const count = Number(data.id);
       ui.deckLook = count;
       const whole = count >= seat.deck.length;
-      openPile(
-        seat.name + '의 덱 — ' + (whole ? '전체' : '맨 위 ' + count + '장'),
-        seat.deck.slice(0, count),
-        [
+      openDialog('pile', {
+        title: seat.name + '의 덱 — ' + (whole ? '전체' : '맨 위 ' + count + '장'),
+        codes: seat.deck.slice(0, count),
+        takes: [
           ['deckTake', '손으로'],
           ['deckTo', '맨 위로', 'seatDeckTop'],
           ['deckTo', '맨 밑으로', 'seatDeckBottom'],
           ['deckMove', '옮기기…'],
         ],
-        '위에서부터 차례예요.' +
-          (whole ? ' 다 보고 나면 덱을 섞어 주세요.' : ' 고르고 남은 카드는 그 자리에 그대로 있어요 — 섞으라는 효과면 덱 메뉴의 「덱 섞기」.'),
-      );
+        note: '위에서부터 차례예요.' + (whole ? '' : ' 남은 카드는 그 자리에 그대로 있어요.'),
+        foot: `<button class="${whole ? '' : 'ghost'}" data-do="deckDo" data-id="shuffle">다 봤어요 — 덱 섞기</button>`,
+      });
     },
     deckTake: (data) => changeSeat((seat, next) => rules().takeFromPile(next, seat, 'deck', Number(data.id))),
     weakTrait: (data) => {

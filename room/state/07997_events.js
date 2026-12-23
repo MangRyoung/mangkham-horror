@@ -151,7 +151,8 @@
   function placeEvents(before, place, doer) {
     const was = before.places.find((one) => one.uid === place.uid);
     if (!was) {
-      return [{ what: '장소 나옴', seat: doer, place: place.uid }];
+      const came = { what: '장소 나옴', seat: doer, place: place.uid };
+      return place.revealed ? [came, Object.assign({}, came, { what: '장소 공개' })] : [came];
     }
     const made = [];
     const base = { seat: doer, place: place.uid };

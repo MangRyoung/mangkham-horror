@@ -231,8 +231,17 @@
   /* 12-10 00:35 망령 「응 계속 해」(대상 고르기): 카드 단추가 대상을 골라야 하면(「적 피해 1」 · 「치유 …」) 후보를 묻는다 — 하나뿐이어도 누구에게인지 보여 주고 고르게 한다. */
   /* 12-10 00:44 망령 「대상창은 이미지도 띄워주고 하는 식으로 ui 개선 해야지 ㅋㅋ 기초야 이런건」: 대상 고르기는 글 목록이 아니라 그림 타일 창으로(dialogs.js targetHtml) —
      쓰는 카드를 위에, 후보(적 카드 그림 · 조사자 초상과 지금 피해 · 공포)를 타일로. 대상을 고르는 곳은 모두 이 창을 쓴다. */
+  /* 12-23 22:46: 후보에 장소가 있으면 장소는 판 위에서 누른다(036_placepick.js) — 적 · 조사자 · 카드가 섞인 고르기는 창에 「장소는 판에서」 단추를 둔다. */
   function openTargets(action, sourceCode, items, words = {}) {
-    openDialog('target', Object.assign({ table: table(), action, source: sourceCode, items }, words));
+    const asked = { action, source: sourceCode, items, words };
+    const others = items.filter((item) => !item.place);
+    if (others.length < items.length && others.every((item) => item.plain)) {
+      pickTargetPlace(asked);
+      return;
+    }
+    ui.placeAsk = others.length < items.length ? Object.assign({}, asked, { items: items.filter((item) => item.place) }) : null;
+    const tiles = ui.placeAsk ? others.concat({ id: '', do: 'targetPlaces', plain: '장소는 판에서 누르기…' }) : items;
+    openDialog('target', Object.assign({ table: table(), action, source: sourceCode, items: tiles }, words));
   }
 
   /* 조사자 · 장소를 고르는 후보(그림 타일). extras: 글만 있는 후보 [[값, 글]](「교전 해제」 · 「판 밖」). */
@@ -251,10 +260,6 @@
       '「' + cardOf(enemy.code).name + '」이(가) 나타날 곳(' + ask.how + ')을 판에서 눌러 주세요 — 빛나는 장소만 고를 수 있어요.',
     );
     pickPlace(hint, (next, placeUid) => rules().spawnAt(next, uid, placeUid), ask.places);
-  }
-
-  function placeTargets(current, extras = []) {
-    return current.places.map((place) => ({ id: place.uid, place: place.uid })).concat(extras.map(([id, plain]) => ({ id, plain })));
   }
 
   function enemyTargets(uids) {
@@ -742,15 +747,36 @@
   /* 꺼낸 곳과 같은 일이라 고를 까닭이 없는 갈 곳(판의 적 → 출현 · 판의 장소 → 판에 장소로는 「다른 칸으로 옮기기」). */
   const MOVE_SKIP = { enemy: ['spawn'], place: ['board', 'replace'] };
 
+  /* 여러 장을 한꺼번에 못 보내는 갈 곳(칸 하나 · 바꾸기 · 몇 장 사이에 섞기). */
+  const ONE_ONLY = ['board', 'replace', 'mixIn', 'agendaSwap', 'actSwap'];
+
+  /* 옮길 카드 이름. 여러 장이면(src.many — 035_piles.js) 「A」 외 n장. */
+  function moveName(src) {
+    const rest = (src.many || []).length - 1;
+    return '「' + cardOf(src.code).name + '」' + (rest > 0 ? ' 외 ' + rest + '장' : '');
+  }
+
+  function moveAll(next, src, dest, arg) {
+    return src.many ? rules().moveCards(next, src.many, dest, arg) : rules().moveCard(next, src, dest, arg);
+  }
+
+  /* 그 종류만 받는 갈 곳은 고른 카드가 모두 그 종류일 때만. */
+  function takesMove(src, [dest, , , only]) {
+    const cards = src.many || [src];
+    return (
+      !(MOVE_SKIP[src.from] || []).includes(dest) &&
+      (cards.length < 2 || !ONE_ONLY.includes(dest)) &&
+      (!only || cards.every((one) => cardOf(one.code).type_code === only))
+    );
+  }
+
   function openMove(src) {
-    const code = src.code;
-    const type = cardOf(code).type_code;
     ui.move = src;
     choose(
-      '「' + cardOf(code).name + '」을(를) 어디로 옮길까요?',
+      MKH.text.josa(moveName(src) + '을(를) 어디로 옮길까요?'),
       'moveTo',
       /* 12-20 16:36 그 종류만 받는 갈 곳(주요사건 덱 · 판에 장소로 · 적으로 출현 …)을 맨 앞에 — 목록이 길어 아래에 묻혔다. */
-      MOVE_DESTS.filter(([dest, , , only]) => (!only || only === type) && !(MOVE_SKIP[src.from] || []).includes(dest))
+      MOVE_DESTS.filter((row) => takesMove(src, row))
         .sort((a, b) => Number(Boolean(b[3])) - Number(Boolean(a[3])))
         .map(([dest, label]) => [dest, label]),
       '카드 효과대로 손으로 옮길 때 써요. 옮긴 일은 기록 · 채팅에 남고, 되돌리기로 무를 수 있어요.',
@@ -760,14 +786,13 @@
   function moveTo(dest) {
     const src = ui.move;
     const [, label, need] = MOVE_DESTS.find(([key]) => key === dest);
-    const name = cardOf(src.code).name;
-    const go = (arg) => change((next) => rules().moveCard(next, src, dest, arg));
+    const name = moveName(src);
     if (need === 'seat') {
       ui.moveDest = dest;
       openTargets('moveSeat', src.code, whoTargets(rules().seatList(table())), { title: label + ' — 누구?' });
     } else if (need === 'place') {
-      const ask = dest === 'replace' ? '」와(과) 바꿀 판의 장소를 눌러 주세요.' : '」을(를) 둘 장소를 판에서 눌러 주세요.';
-      pickPlace(MKH.text.josa('「' + name + ask), (next, placeUid) => rules().moveCard(next, src, dest, placeUid));
+      const ask = dest === 'replace' ? '과(와) 바꿀 판의 장소를 눌러 주세요.' : '을(를) 둘 장소를 판에서 눌러 주세요.';
+      pickPlace(MKH.text.josa(name + ask), (next, placeUid) => moveAll(next, src, dest, placeUid));
     } else if (need === 'host') {
       ui.moveDest = dest;
       openHosts('moveSeat', src.code);
@@ -783,10 +808,10 @@
     } else if (need === 'mix') {
       openMixDeck();
     } else if (need === 'cell') {
-      pickSlot(MKH.text.josa('「' + name + '」을(를) 놓을 칸을 골라 주세요.'), (next, row, col) => rules().moveCard(next, src, dest, [row, col]));
+      pickSlot(MKH.text.josa(name + '을(를) 놓을 칸을 골라 주세요.'), (next, row, col) => rules().moveCard(next, src, dest, [row, col]));
     } else {
       dialogs().close();
-      go();
+      change((next) => moveAll(next, src, dest));
     }
   }
 

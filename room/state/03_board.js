@@ -133,6 +133,10 @@
     return (table.vehicles || []).find((vehicle) => vehicle.riders.includes(seat.id));
   }
 
+  function ridersOf(table, vehicle) {
+    return vehicle.riders.map((id) => table.seats[id]).filter(Boolean);
+  }
+
   function vehicleByUid(table, uid) {
     return (table.vehicles || []).find((vehicle) => vehicle.uid === uid);
   }
@@ -281,7 +285,7 @@
     vehicleToll(table, vehicle, placeOf(table, vehicle.at));
     vehicle.at = place.uid;
     log(table, '「' + nameOf(vehicle.code) + '」이(가) 「' + placeWord(place) + '」(으)로 갔어요.');
-    vehicle.riders.forEach((id) => moveSeat(table, table.seats[id], place.uid, false, true));
+    moveTogether(table, ridersOf(table, vehicle), place.uid, true);
   }
 
   /* 그 장소의 조사자들이 함께 단서를 낸다(많이 가진 사람부터). 낸 만큼을 돌려준다. */
@@ -320,7 +324,7 @@
     }
     groupPay(table, vehicle.at, need);
     vehicle.at = place.uid;
-    vehicle.riders.forEach((id) => moveSeat(table, table.seats[id], place.uid, false, true));
+    moveTogether(table, ridersOf(table, vehicle), place.uid, true);
     const token = table.bag.length ? table.bag[Math.floor(Math.random() * table.bag.length)] : '';
     log(
       table,
@@ -576,6 +580,7 @@
     bareStartPlace(table);
     delete table.noted;
     delete table.told;
+    openFaceup(table);
     settleBoard(table);
     startAtOnlyPlace(table);
     tellUnplaced(table);

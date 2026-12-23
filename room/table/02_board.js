@@ -380,7 +380,7 @@
       /* 12-09 망령 「공개 안된 곳 효과는 왜 뜨는 거임?」: 공개 전에는 앞면의 글 · 장막 · 승점을 보이지 않는다. */
       textSide: place.revealed ? '' : 'back',
       /* 12-09 망령 「공개 눌러도 안 바뀌는데 여기?」: 창의 카드 그림이 늘 공개 전 면이었다 — 공개한 장소는 공개한 면 그림으로(판과 같은 규칙: 양면 그림의 뒤쪽이 공개 면). */
-      artBack: Boolean(place.revealed && MKH.locmap.hasBack(place.code)),
+      artBack: MKH.locmap.shownBack(place),
       stats: place.revealed
         ? [
             [
@@ -454,12 +454,12 @@
         .concat(standsHere(uid) ? [] : [['placeMoveFree', '행동 없이 이동 (카드 효과)']])
         .concat([
           ['placeAllHere', '모든 조사자를 여기로 옮기기 (시나리오 지시 — 행동 없이)'],
-          ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
           ['placeShift', '다른 칸으로 옮기기'],
           ['placeMoreOpen', '손으로 더… (자리 맞바꾸기 · 열쇠 · 토큰 놓기 · 은폐 카드)'],
           ['placeRemove', '판에서 치우기'],
           ['placeMoveCard', '장소 카드 옮기기… (승점 더미 · 게임에서 빼기 · 시나리오 더미 …)'],
         ])
+        .concat(MKH.data.openOnly(place.code) ? [] : [['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기']])
         .concat(rules().barrierSides(table(), place).length ? [['placeBarrierOpen', '이어진 길에 방벽 놓기…']] : [])
         /* 12-22 10:50 망령 「차례대로 전부」: 카드 글로만 이어지는 길(비밀 통로 · 신기루끼리)은 손으로도 놓고 끊는다. */
         .concat(table().places.length > 1 ? [['placeRoadOpen', '다른 장소와 길 잇기 · 끊기…']] : [])

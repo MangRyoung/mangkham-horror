@@ -1,0 +1,195 @@
+/* 덱 창 · 더미 창(room/deckview.js — 12-23 22:11 망령 「덱 ui나 구조, 조작 더 개선」).
+   탁자의 기본 단추 규칙이 세서(css/room.css — 금색) 크기 · 색에는 !important 를 붙인다. */
+
+/* ── 덱 창: 왼쪽 덱 · 버린 더미, 오른쪽 할 일마다 한 줄 ── */
+.deckboard {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+.deckart {
+  --cw: 104px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.deckempty {
+  display: grid;
+  place-items: center;
+  width: var(--cw);
+  height: 44px;
+  border: 1px dashed var(--gold-dim);
+  border-radius: 8px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.deckrows {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.deckrow {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  align-items: center;
+  gap: 3px 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(217, 184, 106, 0.16);
+}
+.deckrow > b {
+  font-size: 13.5px;
+  color: var(--gold);
+}
+.deckrow > small {
+  grid-column: 2;
+  color: var(--sub);
+  font-size: 11.5px;
+}
+.deckchips,
+.deckmore {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.deckmore {
+  padding-top: 10px;
+}
+.roomdialog .deckchip {
+  min-width: 38px;
+  min-height: 32px;
+  padding: 4px 11px !important;
+  border-radius: 999px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.roomdialog .deckmore .deckchip {
+  min-height: 28px;
+  font-size: 12px;
+}
+
+/* ── 더미 창: 눌러 고르고 아래 줄에서 옮기기 ── */
+.pilefilter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pilefilter input {
+  flex: 0 1 180px;
+  min-width: 0;
+}
+.roomdialog .pilefilter .deckchip {
+  min-height: 28px;
+  font-size: 12px;
+}
+.pilecard[hidden] {
+  display: none;
+}
+.pilecard .tcard {
+  position: relative;
+}
+.pilecard.picked .tcard {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.picknum {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #e2b866;
+  color: #2a1d08;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+.pickbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 4px -16px -14px;
+  padding: 10px 16px;
+  background: linear-gradient(180deg, #2f2819, #221c12);
+  border-top: 1px solid var(--gold-dim);
+  box-shadow: 0 -8px 16px rgba(0, 0, 0, 0.35);
+}
+.pickwho {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pickwho b {
+  color: #f4ead0;
+}
+.picktakes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+.roomdialog .pickbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* 두 번 누르기는 마우스만(손가락은 잘못 두 번 닿기 쉽다). */
+@media (pointer: coarse) {
+  .twicehint {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .deckboard {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .deckart {
+    --cw: 58px;
+    flex-direction: row;
+    align-items: center;
+  }
+  .deckrows {
+    width: 100%;
+  }
+  .deckrow {
+    grid-template-columns: 78px 1fr;
+    gap: 3px 8px;
+  }
+  .deckrow > b {
+    font-size: 12.5px;
+  }
+  .roomdialog .deckchip {
+    min-width: 36px;
+    min-height: 34px;
+    padding: 4px 9px !important;
+  }
+  /* 휴대폰은 한 줄에 석 장. */
+  .pilegrid:not(.big) {
+    --cw: calc((min(94vw, 760px) - 34px - 30px) / 3);
+    gap: 8px;
+  }
+  .pilefilter input {
+    flex: 1 1 100%;
+  }
+  .picktakes {
+    width: 100%;
+    margin-left: 0;
+  }
+  .picktakes button {
+    flex: 1 1 auto;
+    min-height: 36px;
+  }
+}

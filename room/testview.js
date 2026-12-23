@@ -505,7 +505,7 @@ MKH.testview = (function () {
   }
 
   function placeTileHtml(table, seat, place) {
-    const back = Boolean(place.revealed && MKH.locmap.hasBack(place.code));
+    const back = MKH.locmap.shownBack(place);
     const name = MKH.data.placeName(place);
     return (
       `<div class="testtile"><span class="testart" data-code="${escape(place.code)}">${MKH.locmap.sprite(place.code, { back, label: name })}</span>` +

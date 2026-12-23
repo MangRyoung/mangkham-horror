@@ -214,7 +214,7 @@
     shufflePile(table, effect.name);
     autoLog(table, '「' + placeWord(here) + '」을(를) 더미 「' + effect.name + '」에 도로 섞었어요.');
     if (next) {
-      seats.forEach((one) => moveSeat(table, one, next.uid, false));
+      moveTogether(table, seats, next.uid);
       foes.forEach((enemy) => putFoe(table, enemy, next.uid));
     }
   }

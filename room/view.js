@@ -854,7 +854,7 @@ MKH.tableview = (function () {
 
   /* 장소 칸에 붙는 속성: 눌림 · 움직임 열쇠(새로 놓임 place, 공개됨 flip) · 마우스를 올렸을 때 보여 줄 면(공개한 양면 장소는 뒷면). */
   function placeAttrs(place) {
-    const flipped = place.revealed && MKH.locmap.hasBack(place.code);
+    const flipped = MKH.locmap.shownBack(place);
     const fx = 'place:' + place.uid + (place.revealed ? ' flip:' + place.uid : '');
     return `data-do="place" data-drag="place" data-id="${place.uid}" data-fx="${fx}"` + (flipped ? ' data-back="1"' : '');
   }
@@ -894,18 +894,32 @@ MKH.tableview = (function () {
       : '';
   }
 
+  /* 판에서 고르는 중인 장소: 후보면 빛나고(선택지 글이 있으면 그 밑에), 아니면 흐리게. */
+  function pickAttrs(place, { pickOnly, pickNotes = {} }) {
+    if (!pickOnly) {
+      return '';
+    }
+    if (!pickOnly.includes(place.uid)) {
+      return ' data-nopick="1"';
+    }
+    return ' data-pick="1"' + (pickNotes[place.uid] ? ` data-note="${escape(pickNotes[place.uid])}"` : '');
+  }
+
   function boardHtml(table, picking, pickingPlace = false, extra = {}) {
     const only = extra.pickOnly;
     const places = table.places.map((place) =>
       Object.assign({}, place, {
         label: MKH.data.placeName(place),
         inner: placeInner(table, place),
-        attrs: placeAttrs(place) + (only ? (only.includes(place.uid) ? ' data-pick="1"' : ' data-nopick="1"') : ''),
+        attrs: placeAttrs(place) + pickAttrs(place, extra),
       }),
     );
     const outside = pickingPlace && !only ? '<button class="ghost mini" data-do="pickOutside">판 밖에 두기</button>' : '';
+    const others = (extra.pickExtras || []).map(
+      (item, index) => `<button class="ghost mini" data-do="pickExtra" data-id="${index}">${escape(item.plain)}</button>`,
+    );
     const hint = picking
-      ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
+      ? `<p class="pickhint">${escape(picking)} ${outside}${others.join('')}<button class="ghost mini" data-do="cancelPick">${escape(extra.pickLater || '그만두기')}</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
     return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.movePlaces ? ' moving' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + forkAskHtml(table) + spawnAskHtml(table) + giveAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places, { road: MKH.tablestate.onlyRoads(table), also: (from, to) => MKH.tablestate.boardLinked(table, from, to), cells: cellMinis(table).map((mini) => mini.cell), over: cellMinisHtml(table, extra.pickMini) + windMarksHtml(table) }) || '<div class="felt"><div class="mapbox"></div></div>'}${extra.test || ''}</section>`;
@@ -1095,7 +1109,7 @@ MKH.tableview = (function () {
       .filter((seat) => seat.at === place.uid)
       .map((seat) => seat.name);
     const notes = ['단서 ' + (place.clues || 0)].concat(here.length ? ['조사자: ' + here.join(', ')] : []).join(' · ');
-    const back = Boolean(place.revealed && MKH.locmap.hasBack(place.code));
+    const back = MKH.locmap.shownBack(place);
     return (
       `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}"><span class="targetart" data-code="${escape(place.code)}">${MKH.locmap.sprite(place.code, { back, label: MKH.data.placeName(place) })}</span>` +
       `<b>${escape(MKH.data.placeName(place))}</b><small>${escape(notes)}</small></button>`
@@ -1252,7 +1266,7 @@ MKH.tableview = (function () {
     );
     const plain = items
       .filter((item) => item.plain)
-      .map((item) => `<button class="ghost" data-do="${action}" data-id="${escape(item.id)}">${escape(item.plain)}</button>`);
+      .map((item) => `<button class="ghost" data-do="${item.do || action}" data-id="${escape(item.id)}">${escape(item.plain)}</button>`);
     const all = tiles.concat(seats);
     const compact = all.length > COMPACT_TILES ? ' compact' : '';
     return `<div class="targetgrid${compact}">${all.join('')}</div>` + (plain.length ? `<div class="bar targetplain">${plain.join('')}</div>` : '');

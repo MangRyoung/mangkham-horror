@@ -68,6 +68,11 @@ MKH.locmap = (function () {
     return Boolean(MKH.data.imageOf(code, true) || (card && card.custom && MKH.cardart && MKH.cardart.templateOf(card, true)));
   }
 
+  /* 판에 놓인 장소를 지금 뒷면 그림으로 보일까: 공개한 양면 장소만. 공개 전 면이 없는 장소의 뒷면은 이야기 · 다른 장소라 뒤집기 전에는 보이지 않는다(12-23 22:48). */
+  function shownBack(place) {
+    return Boolean(place && place.revealed && !MKH.data.openOnly(place.code) && hasBack(place.code));
+  }
+
   /* 공개 여부에 맞는 면의 연결 정보. */
   function linksOf(place) {
     const sides = MKH.data.locationLinks(place.code);
@@ -183,8 +188,7 @@ MKH.locmap = (function () {
     const width = columns * CELL.width;
     const height = rows * CELL.height;
     const cards = places.map((place) => {
-      const twoSided = hasBack(place.code);
-      const face = sprite(place.code, { back: Boolean(place.revealed && twoSided), label: place.label || '', extra: place.inner || '' });
+      const face = sprite(place.code, { back: shownBack(place), label: place.label || '', extra: place.inner || '' });
       return (
         '<div class="place' +
         (place.revealed ? '' : ' unrevealed') +
@@ -255,5 +259,5 @@ MKH.locmap = (function () {
     return applied;
   }
 
-  return { sprite, board, fit, connections, CELL, hasBack };
+  return { sprite, board, fit, connections, CELL, hasBack, shownBack };
 })();

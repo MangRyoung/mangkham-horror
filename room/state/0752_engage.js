@@ -89,8 +89,12 @@
 
   /* 그 적이 교전할 조사자들 — 먹잇감이 적혀 있으면 가장 맞는 사람만(같은 값이면 모두). */
   function engageCandidates(table, enemy) {
-    const here = standingSeats(table).filter((seat) => seat.at === enemy.at && !hiddenFrom(table, enemy, seat) && preyFits(enemy, seat));
-    return chasePrey(table, enemy, preyTop(enemy, here));
+    return chasePrey(table, enemy, preyTop(enemy, engageable(table, enemy)));
+  }
+
+  /* 먹잇감의 순서를 따지기 전, 그 적과 교전할 수 있는 같은 장소의 조사자들. */
+  function engageable(table, enemy) {
+    return standingSeats(table).filter((seat) => seat.at === enemy.at && !hiddenFrom(table, enemy, seat) && preyFits(enemy, seat));
   }
 
   function engageWith(table, enemy, seat) {

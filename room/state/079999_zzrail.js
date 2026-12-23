@@ -113,7 +113,7 @@
     const facing = vehicle.facing || DEFAULT_FACING;
     vehicle.at = next.uid;
     log(table, '광차가 「' + placeWord(next) + '」(으)로 한 칸 갔어요(' + facing + ').');
-    vehicle.riders.forEach((id) => moveSeat(table, table.seats[id], next.uid, false, true));
+    moveTogether(table, ridersOf(table, vehicle), next.uid, true);
     if (vehicle.due < 1 && MKH.auto.mineCartAgain(next.code) && vehicle.bonus !== next.uid) {
       vehicle.bonus = next.uid;
       vehicle.due = 1;

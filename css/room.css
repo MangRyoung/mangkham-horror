@@ -3287,6 +3287,22 @@ img.gi {
 .rboard.pickplace .place[data-pick] {
   outline-width: 4px;
 }
+/* 고르는 장소마다 딸린 글(「단서 2」 · 「범람 올리기」) — 장소 밑의 금빛 딱지. */
+.rboard.pickplace .place[data-note]::after {
+  content: attr(data-note);
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  z-index: 5;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #241a08;
+  color: #f3dca2;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+}
 /* 라운드 · 단계 칸 아래: 두 더미 + 자주 여는 단추. */
 .phasebtns {
   flex: 1;

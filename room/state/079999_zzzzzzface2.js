@@ -92,7 +92,7 @@
     if (takeAside(table, effect.code) && effect.next.draw) {
       drawThisFor(table, seat, effect.code);
     } else {
-      outFoe(table, effect.code, placeOf(table, seat.at), seat);
+      outFoe(table, effect.code, placeOf(table, seat.at), null);
     }
     stepHandOutFoes(table, effect.next);
   }
@@ -102,16 +102,17 @@
     seats.forEach((seat, index) => {
       const code = seats.length === 4 && !index ? step.lead : step.code;
       takeAside(table, code);
-      outFoe(table, code, placeOf(table, seat.at), seat);
+      outFoe(table, code, placeOf(table, seat.at), null);
     });
   }
 
-  function outFoe(table, code, place, seat) {
+  /* drawer 는 카드 글이 「그 조사자와 교전한 채」일 때만(아니면 null — 여럿이면 고른다). */
+  function outFoe(table, code, place, drawer) {
     const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place ? place.uid : '', engaged: '' };
     table.enemies.push(enemy);
     autoLog(table, '「' + nameOf(code) + '」이(가) ' + (place ? '「' + placeWord(place) + '」에 ' : '') + '출현했어요.');
     if (place) {
-      engageIfAlone(table, enemy, seat);
+      engageIfAlone(table, enemy, drawer);
     }
     return enemy;
   }
@@ -178,7 +179,7 @@
       return;
     }
     table.enemies.filter((enemy) => step.foes.includes(enemy.code)).forEach((enemy) => (enemy.at = goal.uid));
-    standingSeats(table).forEach((seat) => moveSeat(table, seat, goal.uid, false));
+    moveTogether(table, standingSeats(table), goal.uid);
   }
 
   function asideFoes(table, foes) {
@@ -249,9 +250,13 @@
   /* ── 조사자가 하는 일 ── */
   function effectResignThere(table) {
     const place = placeOf(table, table.target) || placeOf(table, (table.event || {}).place);
-    standingSeats(table)
-      .filter((seat) => place && seat.at !== place.uid)
-      .forEach((seat) => moveSeat(table, seat, place.uid, false));
+    if (place) {
+      moveTogether(
+        table,
+        standingSeats(table).filter((seat) => seat.at !== place.uid),
+        place.uid,
+      );
+    }
     stepAllResign(table);
   }
 

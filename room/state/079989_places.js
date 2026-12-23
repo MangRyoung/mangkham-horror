@@ -228,9 +228,11 @@
     if (!place || !lost.length) {
       return;
     }
-    seatList(table)
-      .filter((one) => lost.includes(one.id) && !one.at)
-      .forEach((one) => moveSeat(table, one, place.uid, false));
+    moveTogether(
+      table,
+      seatList(table).filter((one) => lost.includes(one.id) && !one.at),
+      place.uid,
+    );
     table.enemies.filter((enemy) => lost.includes(enemy.uid) && !enemy.at).forEach((enemy) => (enemy.at = place.uid));
   }
 

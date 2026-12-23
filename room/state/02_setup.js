@@ -772,7 +772,7 @@
     const near = beside || corner || table.places.find(roomy);
     const cells = corner ? cornersNear(table, corner) : near ? cellsNear(table, near) : [];
     const [row, col] = cells[0] || [0, Math.max(-1, ...table.places.map((place) => place.col)) + 1];
-    table.places.push(mirageEnters(table, newPlace(table, code, row, col)));
+    table.places.push(newPlace(table, code, row, col));
     log(
       table,
       '장소 「' +

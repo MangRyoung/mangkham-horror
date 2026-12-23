@@ -95,13 +95,21 @@
     if (onOnePage(event)) {
       return;
     }
+    /* 장소를 고르는 중이면 장소 위에 선 적 · 조사자 · 토큰을 눌러도 그 장소를 누른 것. */
+    const spot = ui.placePick && event.target.closest('.place[data-id]');
+    if (spot) {
+      run('place', spot.dataset);
+      return;
+    }
     const target = event.target.closest(
       '[data-do], [data-setup-difficulty], [data-setup-edition], [data-setup-run], [data-finish-run], [data-setup-how], [data-setup-carry], [data-book-run]',
     );
     if (!target || target.disabled || onChip(target.dataset)) {
       return;
     }
-    run(target.dataset.do, target.dataset);
+    /* 더미 창의 카드는 마우스로 두 번 누르면 첫째 일을 바로(손가락은 잘못 두 번 닿기 쉬워 뺀다). */
+    const twice = target.dataset.do === 'pilePick' && event.detail === 2 && event.pointerType === 'mouse';
+    run(target.dataset.do, twice ? Object.assign({ twice: '1' }, target.dataset) : target.dataset);
   }
 
   /* 한 장 보기 종이 안의 눌림(카드 글 보기 · 닫기)은 js/sheetview.js 가 받는다. 받았으면 true. */
@@ -276,7 +284,9 @@
   }
 
   function onInput(event) {
-    if (event.target.dataset.encfind) {
+    if (event.target.dataset.pilefind) {
+      dialogs().findInPile(event.target.value);
+    } else if (event.target.dataset.encfind) {
       refilterEncounterSearch(event.target);
     } else if (event.target.dataset.colfind) {
       refilterCollection(event.target);
@@ -322,5 +332,5 @@
     }
   }
 
-  return { init, show, act, onAtlas };
+  return { init, show, act, onAtlas, takesMany };
 })();

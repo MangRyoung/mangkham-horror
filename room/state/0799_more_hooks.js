@@ -276,7 +276,7 @@
       enemy.at = spots[0].uid;
       table.enemies.push(enemy);
       autoLog(table, '감염 — 「' + nameOf(code) + '」이(가) 「' + nameOf(spots[0].code) + '」에 출현했어요.');
-      engageIfAlone(table, enemy, seat);
+      engageIfAlone(table, enemy, null);
       return;
     }
     table.enemies.push(askSpawn(table, enemy, spots.length ? spots : table.places, '조사자에게 가장 가까운 감염 장소'));
@@ -621,14 +621,6 @@
       autoLog(table, '「' + placeWord(place) + '」 신기루 — 이미 나온 기억 ' + mirageShown(table, mirage) + '개만큼 단서값을 ' + cut + ' 낮췄어요.');
     }
     return Math.max(0, clues - cut);
-  }
-
-  /* 판에 들어오는 신기루 장소는 공개 면으로(펼 때는 조사자가 아직 없어 들어갈 때 공개). */
-  function mirageEnters(table, place) {
-    if (MKH.auto.mirage(place.code) && table.order && table.order.length) {
-      toggleReveal(table, place);
-    }
-    return place;
   }
 
   /* 장소 창 「신기루 뒤집기」를 띄울지: 신기루 장소 · 그 장소에 선 조사자 · 사라지지 않음. */

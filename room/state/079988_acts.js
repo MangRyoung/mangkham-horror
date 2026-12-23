@@ -153,8 +153,9 @@
     const goal = boardPlaceOf(table, step.places);
     const from = placesWith(table, step.from).map((place) => place.uid);
     const moved = goal ? standingSeats(table).filter((seat) => from.includes(seat.at)) : [];
-    moved.forEach((seat) => moveSeat(table, seat, goal.uid, false));
-    if (!goal) {
+    if (goal) {
+      moveTogether(table, moved, goal.uid);
+    } else {
       log(table, '알림 — 조사자를 옮길 장소가 판에 없어요. 손으로 옮겨 주세요.');
     }
   }

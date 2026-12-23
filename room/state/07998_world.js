@@ -313,7 +313,7 @@
     ),
     foeWord: whoFoe((table, seat, enemy, effect) => {
       addMark(table, enemy, effect.word + (effect.gain ? '' : ' 없음'));
-      engageIfAlone(table, enemy, seat);
+      engageIfAlone(table, enemy, null);
     }),
     foeCalm: whoFoe((table, seat, enemy, effect) => addMark(table, enemy, effect.me && seat ? '공격 안 함:' + seat.id : '공격 안 함')),
     pickedStep: picked((table, seat, enemy, effect, item) => {
@@ -377,7 +377,7 @@
           enemy,
           spotsOfSeats(table).map((place) => place.uid),
         );
-        engageIfAlone(table, enemy, seat);
+        engageIfAlone(table, enemy, null);
       }
       if (isMassive(enemy)) {
         massiveHits(table, enemy);
@@ -645,7 +645,7 @@
     if (mine && !enemy.exhausted && !foeKeyword(table, enemy, KEYWORD_ALOOF)) {
       enemy.engaged = seat.id;
     } else {
-      engageIfAlone(table, enemy, seat);
+      engageIfAlone(table, enemy, null);
     }
   }
 
@@ -1484,7 +1484,7 @@
         enemy,
         spotsOfSeats(table).map((place) => place.uid),
       );
-      engageIfAlone(table, enemy, seat);
+      engageIfAlone(table, enemy, null);
     }),
     pickedAside: picked((table, seat, enemy) => moveCard(table, { from: 'enemy', uid: enemy.uid }, 'aside')),
     pickedHere: picked((table, seat, enemy, effect, item) => {
@@ -1492,7 +1492,7 @@
       if (here && enemy.at !== here.uid) {
         enemy.at = here.uid;
         log(table, '「' + nameOf(enemy.code) + '」 → 「' + placeWord(here) + '」.');
-        engageIfAlone(table, enemy, seat);
+        engageIfAlone(table, enemy, null);
       }
     }),
     myAssetsTake: (table, seat, item, effect) =>

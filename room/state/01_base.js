@@ -180,7 +180,7 @@ MKH.tablestate = (function () {
       img: (seat && seat.portrait) || '',
       who: (seat && seat.name) || '',
       at: (place && place.code) || '',
-      atBack: Boolean(place && place.revealed && MKH.locmap.hasBack(place.code)),
+      atBack: MKH.locmap.shownBack(place),
     });
   }
 

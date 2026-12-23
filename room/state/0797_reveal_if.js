@@ -182,7 +182,12 @@
   ];
 
   /* 12-20 마녀의 의식진(조우 덱에서 나와 판에 들어오는 장소) 「따로 둔 애닛 메이슨을 마녀의 의식진에」: 「이 장소」 = 판에 놓인 이 카드. */
-  function effectNamedSpawn(table, seat, item, effect) {
+  function effectNamedSpawn(table, reader, item, effect) {
+    if (effect.toPrey) {
+      spawnAtPrey(table, reader, item, effect);
+      return;
+    }
+    const seat = table.seats[effect.to] || reader;
     const source = NAMED_SOURCES.find(([, pile]) => pile(table).some((code) => effect.codes.includes(code)));
     const at = effect.atSelf ? (table.places.find((place) => place.code === item.code) || {}).uid || '' : seat.at;
     const held = voidFoe(table, (code) => effect.codes.includes(code));
@@ -207,8 +212,26 @@
     const where = effect.atSelf ? '「' + nameOf(item.code) + '」' : seat.name + '의 장소';
     autoLog(table, '「' + nameOf(code) + '」을(를) 찾아 ' + where + '에 출현시켰어요' + (effect.engage ? '(교전).' : '.'));
     if (!effect.engage) {
-      engageIfAlone(table, enemy, seat);
+      engageIfAlone(table, enemy, null);
     }
+  }
+
+  /* 12-23 악마의 피리 소리(05089) 「spawn … engaged with its prey」: 판 어디에 있든 먹잇감인 조사자에게 — 여럿이 같으면 대표 조사자가 고른다. */
+  function spawnAtPrey(table, seat, item, effect) {
+    const prey = preyTop(
+      { code: effect.codes[0] },
+      standingSeats(table).filter((other) => other.at),
+    );
+    const options = prey.map((other) => ({
+      text: other.name + '에게',
+      tile: { who: other.id },
+      effects: [{ op: 'namedSpawn', engage: true, codes: effect.codes, to: other.id }],
+    }));
+    if (options.length === 1) {
+      runEffects(table, seat, item, options[0].effects);
+      return;
+    }
+    askOne(table, leadOf(table), item, options, '먹잇감이 될 조사자가 판에 없어요.');
   }
 
   /* 「특성 적 찾아 뽑기」: 조우 덱 · 버린 더미의 그 특성 적이 한 이름뿐이면 뽑은 것처럼 공개, 여럿이면 그림 타일로 고른다(고르는 것은 사람이). */

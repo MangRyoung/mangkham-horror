@@ -1410,7 +1410,7 @@
     }
   }
 
-  function tellEncounterTop(table, seat) {
+  function tellEncounterTop(table) {
     const [top] = table.enc.deck;
     log(table, top ? '조우 덱 맨 위 카드는 「' + nameOf(top) + '」이에요.' : '조우 덱이 비었어요.');
   }

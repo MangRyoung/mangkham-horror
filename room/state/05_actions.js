@@ -1174,14 +1174,17 @@
     });
   }
 
-  /* 규칙: 준비됐고 교전하지 않은 적은 같은 장소의 조사자와 교전한다(냉담 · 거대는 아니다). 조사자가 하나면 그 조사자와, 여럿이면 prefer(뽑은 조사자)나
-     먹잇감에 가장 맞는 조사자와. 그래도 여럿이면 대표 조사자에게 묻는다(0752_engage.js askEngage). */
-  function engageIfAlone(table, enemy, prefer) {
+  /* 규칙: 준비됐고 교전하지 않은 적은 같은 장소의 조사자와 교전한다(냉담 · 거대는 아니다). 조사자가 하나면 그 조사자와, 여럿이면 먹잇감에 가장 맞는 조사자와.
+     그래도 여럿이면 대표 조사자에게 묻는다(0752_engage.js askEngage).
+     12-23 22:45 망령 「누구와 교전할 지 선택할 수 있는 상황에도 묻지 않고 그냥 임의로 교전」: drawer(카드를 뽑은 조사자)는 출현 글이 없어 그 사람과 교전한 채
+     나오는 적에만 넘긴다(먹잇감도 안 따진다). 장소가 적힌 출현 · 효과로 나오거나 옮긴 적은 null — 뽑은 사람 · 효과를 낸 사람과 저절로 붙이지 않는다. */
+  function engageIfAlone(table, enemy, drawer) {
     if (!canEngage(table, enemy)) {
       return;
     }
-    const here = engageCandidates(table, enemy);
-    const target = here.length === 1 ? here[0] : here.find((seat) => seat === prefer);
+    const mine = drawer && engageable(table, enemy).includes(drawer);
+    const here = mine ? [drawer] : engageCandidates(table, enemy);
+    const target = here.length === 1 ? here[0] : null;
     if (target) {
       engageWith(table, enemy, target);
       autoLog(table, '「' + nameOf(enemy.code) + '」이(가) ' + target.name + '과(와) 교전해요.');
@@ -1282,7 +1285,7 @@
       enemy.calm = CALM_BY_HAND;
       return enemy;
     }
-    engageIfAlone(table, enemy, seat);
+    engageIfAlone(table, enemy, place ? null : seat);
     return enemy;
   }
 

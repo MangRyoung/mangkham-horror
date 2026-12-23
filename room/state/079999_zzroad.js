@@ -49,7 +49,7 @@
         log(table, '「' + nameOf(code) + '」 — ' + riders.map((seat, i) => seat.name + (i ? '' : '(운전자)')).join(' · ') + '이(가) 탔어요.');
       }
     });
-    seats.forEach((seat) => moveSeat(table, seat, front.uid, false, true));
+    moveTogether(table, seats, front.uid, true);
   }
 
   function stepPerHeads(table, step) {

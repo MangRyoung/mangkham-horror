@@ -533,9 +533,11 @@
       return;
     }
     table.enemies.filter((enemy) => enemy.at === top.uid).forEach((enemy) => (enemy.at = below.uid));
-    seatList(table)
-      .filter((seat) => seat.at === top.uid)
-      .forEach((seat) => moveSeat(table, seat, below.uid, false));
+    moveTogether(
+      table,
+      seatList(table).filter((seat) => seat.at === top.uid),
+      below.uid,
+    );
     const bottom = Math.max(...table.places.map((place) => place.row));
     shedPlace(table, top);
     ['attach', 'keys', 'sealed', 'marks', 'res'].forEach((field) => delete top[field]);

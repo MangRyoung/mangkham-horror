@@ -72,7 +72,7 @@
 
   /* 허물어지는 유적(90068): 단면 장소는 도로 탐사 더미로, 이그의 일족은 복수 점수만큼. */
   function stepFlatPlacesToPile(table, step) {
-    const flat = table.places.filter((place) => !MKH.locmap.hasBack(place.code));
+    const flat = table.places.filter((place) => MKH.data.openOnly(place.code));
     flat.forEach((place) => {
       const gone = table.enemies.filter((enemy) => enemy.at === place.uid);
       table.enemies = table.enemies.filter((enemy) => !gone.includes(enemy));

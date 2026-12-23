@@ -350,11 +350,20 @@ MKH.data = (function () {
   const isBareSide = (side) => !side.icon && !side.connections.length;
 
   /* 장소의 연결 기호: [앞면(공개 전), 뒷면(공개 뒤)] 각각 { icon, connections[] }. 없으면 null. */
+  /* 12-23 22:48 망령(팀 제보) 「장소가 단면이라 비공개면이 없거든요? … 자기 마음대로 비공개면으로 만들고 단서를 배치하지 않아요」:
+     공개 전 면이 없는 장소 — 단면 장소(탐사 · 조우 덱에서 나오는 것), 뒷면이 이야기 · 다른 장소 · 적-장소 · 주요목적인 장소. 카드 자료의 double_sided 는 「공개 전 면이 따로 있다」는 뜻이다.
+     이런 장소는 공개 면으로 판에 들어오고(room/state openFaceup), 그림도 늘 그 번호의 앞면이다(locmap.shownBack). */
+  function openOnly(code) {
+    const info = card(code) || {};
+    return info.type_code === 'location' && Boolean(info.encounter_code) && !info.double_sided && !info.custom;
+  }
+
   function locationLinks(code) {
     const raw = state.sced && (state.sced.loc[code] || twinLinks(code));
     if (raw) {
       const sides = raw.map(([icon, connections]) => ({ icon, connections: connections ? connections.split('|') : [] }));
-      return isBareSide(sides[1]) && !isBareSide(sides[0]) ? [sides[0], sides[0]] : sides;
+      const first = isBareSide(sides[0]) ? sides[1] : sides[0];
+      return openOnly(code) || isBareSide(sides[1]) ? [first, first] : sides;
     }
     /* 커스텀 장소(12-09 16:05 「전부다」): 카드에 적은 기호 · 연결을 두 면에 같이 쓴다. */
     const custom = MKH.store.customCard(code);
@@ -626,6 +635,7 @@ MKH.data = (function () {
     imageOf,
     isParallel,
     locationLinks,
+    openOnly,
     placeSigns,
     linkReaches,
     placeHidden,

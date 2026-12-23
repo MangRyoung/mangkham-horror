@@ -117,7 +117,7 @@
         table,
         '「' + nameOf(code) + '」 — 「' + nameOf(found[0].code) + '」에 출현했어요(' + pick.pick + (pick.trait ? ' ' + pick.trait : '') + ').',
       );
-      engageIfAlone(table, enemy, seat);
+      engageIfAlone(table, enemy, null);
       return enemy;
     }
     const how = pick.pick === '손으로' ? '카드의 출현 글대로' : pick.pick + (found.length ? '' : ' — 맞는 곳이 없어 모든 장소에서');
@@ -130,7 +130,7 @@
       table,
       '「' + nameOf(enemy.code) + '」 — 「' + placeWord(place) + '」에 ' + (enemy.exhausted ? '소진된 채 ' : '') + '출현했어요(카드의 출현 글대로).',
     );
-    engageIfAlone(table, enemy, seat);
+    engageIfAlone(table, enemy, null);
     return enemy;
   }
 
@@ -925,7 +925,7 @@
   /* 따로 둔 카드를 판에 올린다: 장소는 고른 칸에, 적은 고른 장소(없으면 판 밖)에. */
   function placeAside(table, asideIndex, row, col) {
     const [code] = table.aside.splice(asideIndex, 1);
-    table.places.push(mirageEnters(table, newPlace(table, code, row, col)));
+    table.places.push(newPlace(table, code, row, col));
     log(table, '장소 「' + placeWord({ code }) + '」을(를) 놓았어요.');
   }
 
@@ -965,6 +965,18 @@
       log(table, '장소 「' + placeWord(place) + '」을(를) 공개했어요. 단서 ' + place.clues + '.');
       revealEffects(table, place);
     }
+  }
+
+  /* 공개 전 면이 없는 장소는 공개 면으로 판에 들어온다(data.openOnly) — 놓는 길이 마흔 군데라 준비가 끝날 때와 조작이 끝날 때마다 한 번에 본다.
+     단서는 그때 바로 놓이고, 「판에 들어온 뒤」 효과(공개하면 · 강제 이 장소 공개 뒤)도 이때. 놓으면서 얹은 단서는 그대로 더한다. */
+  function openFaceup(table) {
+    table.places
+      .filter((place) => !place.revealed && MKH.data.openOnly(place.code))
+      .forEach((place) => {
+        const laid = place.clues || 0;
+        toggleReveal(table, place);
+        place.clues += laid;
+      });
   }
 
   /* 장소의 「공개하면: …」 줄(커튼콜 로비 · 무대 뒤편의 출입구 놓기)을 한다. 모르는 꼴이 하나라도 있으면 하지 않고 알린다. 처음 공개할 때 한 번만. */
@@ -1356,6 +1368,21 @@
     if (from && from !== placeUid) {
       leaveEffects(table, seat, from);
       enterEffects(table, seat, place, from);
+    }
+    if (!movingTogether) {
+      engageAt(table, placeUid);
+    }
+  }
+
+  /* 여럿이 한꺼번에 옮기는 일(탑승물 · 「모든 조사자는 …로 이동」): 다 옮긴 뒤에 교전을 본다 — 한 사람씩 옮기면 거기 있던 적이 먼저 옮긴 사람과 저절로 붙는다(12-23 22:45). */
+  let movingTogether = false;
+
+  function moveTogether(table, seats, placeUid, withVehicle) {
+    movingTogether = true;
+    try {
+      seats.forEach((seat) => moveSeat(table, seat, placeUid, false, withVehicle));
+    } finally {
+      movingTogether = false;
     }
     engageAt(table, placeUid);
   }

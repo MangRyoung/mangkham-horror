@@ -26,6 +26,8 @@ MKH.table = (function () {
     drawnPick: -1,
     pay: {},
     placePick: null,
+    /* 창에서 판으로 넘겨 고를 장소 후보(03_cards.js openTargets). */
+    placeAsk: null,
     miniPick: null,
     /* 이 화면에서 이미 띄운 고르기 창(자리|카드|라운드) — 다시 그릴 때마다 띄우지 않게. */
     asked: new Set(),
@@ -353,6 +355,7 @@ MKH.table = (function () {
     rules().dropLoose(after);
     rules().playerDoomPlaced(before, after);
     if (!undoing) {
+      rules().openFaceup(after);
       rules().engageSweep(before, after);
       rules().sweepMinis(before, after);
       rules().foesEnter(before, after);
@@ -590,6 +593,7 @@ MKH.table = (function () {
     noticeCollision(current);
     offerGuide(current);
     offerAsk(current);
+    dropStalePick(current);
     const seat = matSeat(current);
     const scroll = root().querySelector('.felt');
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
@@ -601,6 +605,10 @@ MKH.table = (function () {
       view().boardHtml(current, (ui.pick || ui.placePick || ui.miniPick || { hint: '' }).hint, Boolean(ui.placePick), {
         pickMini: ui.miniPick ? ui.miniPick.ids : null,
         pickOnly: ui.placePick ? ui.placePick.only : null,
+        pickNotes: (ui.placePick && ui.placePick.notes) || {},
+        /* 결정은 그만두어도 띠에 남는다 — 선택지의 「그만」과 헷갈리지 않게. */
+        pickLater: ui.placePick && ui.placePick.asked && ui.placePick.asked.action === 'decidePick' ? '나중에' : '',
+        pickExtras: (ui.placePick && ui.placePick.extras) || [],
         shownId: seat ? seat.id : '',
         test: MKH.testview.panelHtml(current, {
           picked: ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1,

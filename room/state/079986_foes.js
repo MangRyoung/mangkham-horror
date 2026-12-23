@@ -27,7 +27,7 @@
     const enemy = { uid: nextUid(table), code: item.code, damage: 0, exhausted: false, at: spot.place.uid, engaged: '' };
     table.enemies.push(enemy);
     autoLog(table, '「' + nameOf(item.code) + '」 — 「' + nameOf(spot.place.code) + '」에 출현했어요.');
-    engageIfAlone(table, enemy, seat);
+    engageIfAlone(table, enemy, null);
   }
 
   function effectFoeToAsset(table, seat, item) {

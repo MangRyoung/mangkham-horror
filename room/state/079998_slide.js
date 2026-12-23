@@ -324,7 +324,7 @@
     }
     const { row, col, code } = liftPlace(table, place);
     pileOf(table, effect.name).unshift(code);
-    table.places.push(mirageEnters(table, newPlace(table, effect.code, row, col)));
+    table.places.push(newPlace(table, effect.code, row, col));
     log(table, '장소 「' + nameOf(effect.code) + '」을(를) 그 자리에 놓고, 있던 카드는 ' + pileWord(effect.name) + ' 맨 위로 보냈어요.');
   }
 

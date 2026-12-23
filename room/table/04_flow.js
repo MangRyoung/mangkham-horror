@@ -34,8 +34,13 @@
     if (only && !only.includes(placeUid)) {
       return;
     }
-    const done = ui.placePick.done;
+    const { done, asked } = ui.placePick;
     ui.placePick = null;
+    if (asked) {
+      show();
+      takeTargetPlace(asked, placeUid);
+      return;
+    }
     change((next) => done(next, placeUid));
   }
 
@@ -531,12 +536,24 @@
     return pick.hollow ? '공허로 따로 둘 카드' : pick.discard ? '버릴 카드' : '게임에서 뺄 카드';
   }
 
+  /* 「장소」(으)로 → 장소 이름을 뺀 뒤 홀로 남는 토씨 · 빈 묶음표. */
+  const PLACE_PARTICLE = /「」|^(?:\(으\)로|으로|로|에서|에|을\(를\)|을|를|이\(가\)|은\(는\))(?=\s|$)/g;
+
   /* 카드 타일 밑의 작은 글: 「단도」 (손 · 비용 1) → 손 · 비용 1. */
   function tileNote({ text, tile }) {
     if (tile && tile.card && text === cardOf(tile.card).name) {
       return '';
     }
-    return text
+    const place = tile && tile.place && rules().placeOf(table(), tile.place);
+    return (
+      place
+        ? text
+            .replace('「' + MKH.data.placeName(place) + '」', '')
+            .replace(MKH.data.placeName(place), '')
+            .replace(PLACE_PARTICLE, '')
+            .trim()
+        : text
+    )
       .replace(/^「[^」]*」\s*/, '')
       .replace(/^\((.*)\)$/, '$1')
       .trim();
@@ -587,7 +604,9 @@
         entry.code,
         choices
           .filter((choice) => choice.ok)
-          .map((choice) => Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice) }, choice.tile || { plain: choice.text }))
+          .map((choice) =>
+            Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice), text: choice.text }, choice.tile || { plain: choice.text }),
+          )
           .concat({ id: id + SKIP_REF, plain: '건너뛰기 (손으로)' }),
         {
           title: entry.ask || (entry.engage ? '교전할 조사자 고르기' : '고르기'),

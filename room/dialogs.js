@@ -70,6 +70,9 @@ MKH.roomdialogs = (function () {
     if (type !== 'location') {
       return '';
     }
+    if (MKH.data.openOnly(code)) {
+      return 'front';
+    }
     const table = MKH.host.table();
     const place = ((table && table.places) || []).find((item) => item.code === code);
     return place && place.revealed ? 'revealed' : 'unrevealed';
@@ -162,28 +165,10 @@ MKH.roomdialogs = (function () {
     );
   }
 
-  /* 더미 살펴보기. take = 카드마다 붙는 단추 [동작, 글] (없으면 보기만). */
-  /* takes = 카드마다 다는 단추들: [[동작, 글, (id 앞에 붙일 말)], …] */
-  /* marks = 골라 둔 카드의 자리들(멀리건 — 고른 카드는 테두리 · 단추 글이 markedLabel 로). */
-  function pileHtml({ title, codes, takes = [], note = '', foot = '', big = false, marks = [], markedLabel = '', head = '' }) {
-    const cards = codes.map((code, index) => {
-      const marked = marks.includes(index);
-      const pick = takes
-        .map(
-          ([action, label, prefix]) =>
-            `<button class="${marked ? '' : 'ghost '}mini" data-do="${action}" data-id="${prefix ? escape(prefix) + ':' : ''}${index}">${marked && markedLabel ? markedLabel : label}</button>`,
-        )
-        .join('');
-      return `<div class="pilecard${marked ? ' marked' : ''}">${view().cardHtml(code)}${pick}</div>`;
-    });
-    return frame(
-      title,
-      head +
-        (note ? `<p class="hint">${escape(note)}</p>` : '') +
-        `<div class="pilegrid${big ? ' big' : ''}">${cards.join('') || '<p class="hint">비어 있어요.</p>'}</div>` +
-        (foot ? `<div class="bar"><span class="sp"></span>${foot}</div>` : ''),
-    );
-  }
+  /* 더미 창 · 덱 창(room/deckview.js). */
+  const pileDialogHtml = (args) => frame(args.title, MKH.deckview.pileHtml(args));
+  const deckDialogHtml = (args) => frame(args.title, MKH.deckview.deckHtml(args));
+  const encounterDeckHtml = (args) => frame('조우 덱', MKH.deckview.encounterHtml(args));
 
   /* 고르는 목록(장소 · 조사자 · 판정 종류). items: [[값, 글]] → data-do=action data-id=값 */
   function chooseHtml({ title, action, items, note = '' }) {
@@ -1162,7 +1147,9 @@ MKH.roomdialogs = (function () {
     logbook: logbookHtml,
     zoom: zoomHtml,
     sheet: sheetHtml,
-    pile: pileHtml,
+    pile: pileDialogHtml,
+    deck: deckDialogHtml,
+    encdeck: encounterDeckHtml,
     choose: chooseHtml,
     target: targetHtml,
     testMenu: testMenuDialogHtml,
@@ -1188,6 +1175,8 @@ MKH.roomdialogs = (function () {
     } else if (current && current.kind !== 'zoom' && box().open) {
       previous = current;
     }
+    /* 같은 더미를 다시 그릴 때(맨 위로 · 밑으로)는 보던 자리에. */
+    const stay = kind === 'pile' && current && current.kind === kind && current.args.title === args.title ? box().scrollTop : 0;
     current = { kind, args };
     box().classList.toggle('wide', kind === 'logbook' || Boolean(args.sideways));
     box().classList.toggle('paper', kind === 'onepage');
@@ -1195,7 +1184,31 @@ MKH.roomdialogs = (function () {
     if (!box().open) {
       box().showModal();
     }
+    box().scrollTop = stay;
     MKH.atlas.settle(box());
+  }
+
+  /* 더미 창에서 고르는 중인 것(picks · filter)을 고치고 보던 자리에 다시 그린다. */
+  function pileArgs() {
+    return current && current.kind === 'pile' ? current.args : { codes: [], takes: [] };
+  }
+
+  function editPile(edit) {
+    const at = box().scrollTop;
+    Object.assign(pileArgs(), edit);
+    draw();
+    box().scrollTop = at;
+  }
+
+  /* 거르는 칸에 적는 동안: 적던 칸은 그대로 두고 카드만 감추거나 보인다. */
+  function findInPile(word) {
+    const args = pileArgs();
+    args.filter = Object.assign({}, args.filter, { word });
+    box()
+      .querySelectorAll('.pilecard[data-at]')
+      .forEach((card) => {
+        card.hidden = !MKH.deckview.fits(args.codes[Number(card.dataset.at)], args.filter);
+      });
   }
 
   function close() {
@@ -1252,6 +1265,9 @@ MKH.roomdialogs = (function () {
   }
 
   return {
+    pileArgs,
+    editPile,
+    findInPile,
     cardText,
     open,
     close,
