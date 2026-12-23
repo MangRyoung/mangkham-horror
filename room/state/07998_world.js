@@ -728,14 +728,15 @@
     return hand.concat(board.map((one) => ({ code: one.code, uid: one.uid, worth: cost(one.code) })));
   }
 
-  const PLACE_SHROUDS = {
+  /* 12-23: 셈 표에 함께 둔다 — 따로 두었더니 「전투 = 셈 이 장소 장막」인 적 여섯(바퀴벌레 떼 …)의 수치가 0 이었다. */
+  Object.assign(COUNT_OF, {
     '내 장소 장막': (table, seat) => (seat.at ? testDifficulty(table, 'investigate', seat.at) : 0),
     '이 장소 장막': (table, seat, item) => (hereOf(table, item) ? testDifficulty(table, 'investigate', hereOf(table, item).uid) : 0),
-  };
+  });
 
   function effectCostDrop(table, seat, item, effect) {
     const word = String(effect.count);
-    const need = PLACE_SHROUDS[word] ? PLACE_SHROUDS[word](table, seat, item) : numberOf(table, seat, item, word);
+    const need = numberOf(table, seat, item, word);
     const options = dropOptions(table, seat, effect);
     if (need <= 0) {
       return;

@@ -224,7 +224,10 @@
       ),
     supplyLacks: (table, seat, cond, item) => suppliesLack(table, item.at || item.place || '', cond.name),
   });
-  Object.assign(COUNT_OF, { '내 공허 수': (table, seat) => ownedHollows(table, seat).length });
+  Object.assign(COUNT_OF, {
+    '내 공허 수': (table, seat) => ownedHollows(table, seat).length,
+    '내 자산 수': (table, seat) => seat.play.filter((item) => (MKH.data.card(item.code) || {}).type_code === 'asset').length,
+  });
   Object.assign(CARD_EFFECTS, {
     foeToOne: (table, seat, item) => {
       const enemy = table.enemies.find((one) => one.uid === item.uid);
