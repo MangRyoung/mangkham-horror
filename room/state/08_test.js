@@ -827,16 +827,20 @@
     const drew = (field) => table.drawn.some((token) => (test[field] || []).includes(token));
     const wins = Boolean(test.autoSuccess) || commitRulesNow(table).some((rule) => rule.wins) || tokens.some((item) => item.win) || drew('winTokens');
     const fail = Boolean(test.autoFail) || tokens.some((item) => item.fail) || drew('failTokens');
+    const won = wins || elderWins(table) || (!fail && total >= test.difficulty);
+    /* 12-23 기만하는 악: 크게 성공할 판정이면 대신 자동 실패. */
+    const flipped = won ? winFlipper(table, seat, total - test.difficulty) : '';
     return {
       base,
       fromCards: cardStatBonus(seat, test.skill, test.kind) + condStatBonus(seat, test.skill, test.kind, handOut),
       icons,
       tokenSum,
       total,
-      fail,
+      fail: fail || Boolean(flipped),
+      flipped,
       unknown: tokens.some((item) => item.unknown),
       drawn: tokens.length > 0 || wins || Boolean(test.noToken),
-      success: wins || elderWins(table) || (!fail && total >= test.difficulty),
+      success: won && !flipped,
     };
   }
 
@@ -971,6 +975,7 @@
       });
     /* 올린 카드는 손에서 빠졌다 — 뒤의 일(「손 n장 골라 …」)이 옛 자리를 올린 카드로 여기지 않게 비운다(결과는 endResult). */
     table.test.committed = [];
+    dropFlipper(table, seat, result);
     (table.test.assist || [])
       .filter((item) => !item.beneath)
       .forEach((item) => {

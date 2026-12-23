@@ -157,6 +157,11 @@
     if (word.startsWith('카드:')) {
       return homesOf(table, word.slice(3).split('|')).map((home) => home.place);
     }
+    /* 12-23 안식에 들다: 「짐 컬버의 장소 쪽으로」. */
+    if (word.startsWith('조사자:')) {
+      const codes = word.slice(4).split('|');
+      return spots(standingSeats(table).map((one) => codes.includes(one.code) && one.at));
+    }
     if (word === '표시:있는') {
       return table.places.filter((place) => place.marks > 0).map((place) => place.uid);
     }
@@ -474,7 +479,7 @@
       lostSelf(table, item);
       return;
     }
-    removeFromZones(spot.seat, spot.card);
+    leaveZones(table, spot.seat, spot.card);
     place.attach = (place.attach || []).concat({
       code: item.code,
       tokens: spot.card.tokens || 0,
@@ -952,6 +957,8 @@
   /* 「[적 특성 Cultist] 있는」의 대괄호 안: 무엇을(종류) 어떻게(특성 X · 카드 번호 · 정예 · 파멸 없음) 세는지. */
   const BRACKET_KINDS = {
     적: enemiesHere,
+    /* 12-23 이름 없는 것: 「그 적의 사본이 있는 장소와 이어진」 — 이어진 장소들의 적. */
+    곁: (table, place, item) => neighbors(table, place).flatMap((other) => enemiesHere(table, other, item)),
     자산: assetsHere,
     모두: (table, place, item) => enemiesHere(table, place, item).concat(assetsHere(table, place)),
     붙음: (table, place) => (place.attach || []).map((one) => ({ code: one.code || one })),

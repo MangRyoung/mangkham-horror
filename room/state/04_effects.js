@@ -6,6 +6,12 @@
     ['play', 'threat'].forEach((zone) => (seat[zone] = seat[zone].filter((other) => other !== item)));
   }
 
+  /* 12-23 이키아크: 제 글로 판을 떠나는 카드도 붙은 카드를 같이 버린다(전에는 「이 카드 버리기」 · 「손으로」가 붙은 카드를 말없이 없앴다). */
+  function leaveZones(table, seat, item) {
+    removeFromZones(seat, item);
+    shedAttached(table, item);
+  }
+
   function effectBagAdd(table, seat, item, effect) {
     const full = SINGLE_USE_TOKENS.includes(effect.token) && table.bag.filter((token) => token === effect.token).length >= BLESS_CURSE_LIMIT;
     if (full) {
@@ -98,13 +104,13 @@
     if (mixBarred(table, null, [item.code])) {
       return;
     }
-    removeFromZones(seat, item);
+    leaveZones(table, seat, item);
     const top = table.enc.deck.splice(0, effect.count);
     table.enc.deck.unshift(...shuffle(top.concat(item.code)));
   }
 
   function effectUnderDeck(table, seat, item) {
-    removeFromZones(seat, item);
+    leaveZones(table, seat, item);
     seat.deck.push(item.code);
   }
 
@@ -530,7 +536,7 @@
       return;
     }
     const { seat: owner, card } = spot;
-    removeFromZones(owner, card);
+    leaveZones(table, owner, card);
     freeSeals(table, card);
     owner.hand.push(card.code);
     moveLog(table, owner.name + ': 「' + nameOf(card.code) + '」을(를) 손으로 되돌렸어요.', card.code, { seat: owner });
@@ -568,7 +574,7 @@
       }
       return;
     }
-    removeFromZones(seat, item);
+    leaveZones(table, seat, item);
     table.bag.push(...(item.sealed || []));
     discardPileOf(table, seat, item.code).push(item.code);
     moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 버렸어요.', item.code, { seat });

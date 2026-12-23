@@ -83,7 +83,7 @@
         .forEach((seat) => (seat.at = ''));
       table.enemies.filter((enemy) => enemy.at === spot.card.uid).forEach((enemy) => (enemy.at = ''));
     },
-    seat: (table, spot) => removeFromZones(spot.seat, spot.card),
+    seat: (table, spot) => leaveZones(table, spot.seat, spot.card),
     side: (table, spot) => (table.agendaSide = table.agendaSide.filter((one) => one !== spot.card)),
     thread: (table, spot) => (table[spot.deckName].attached = table[spot.deckName].attached.filter((one) => one !== spot.card)),
     played: (table, spot) => spot.seat.discard.splice(spot.index, 1),

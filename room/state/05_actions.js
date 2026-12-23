@@ -845,6 +845,10 @@
 
   /* 노를 저어라!(82007): 지금 장의 「뽑기 대신: …」. */
   function drewInstead(table, seat) {
+    /* 12-23 불가사의한 마도서: 조사자가 걸어 둔 「다음 조우 카드 대신」. */
+    if (swappedDraw(table, seat)) {
+      return true;
+    }
     const code = autoOn(table) && threadsNow(table).find((one) => MKH.auto.drawInstead(one).length);
     if (code) {
       autoLog(table, seat.name + ': 「' + nameOf(code) + '」 — 조우 카드를 뽑는 대신 카드의 일을 해요.');

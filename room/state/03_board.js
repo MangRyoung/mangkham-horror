@@ -739,9 +739,13 @@
     return (table.spawnAsk || []).some((ask) => ask.uid === enemy.uid);
   }
 
-  function revealWeakness(table, seat, code) {
+  function revealWeakness(table, seat, code, asked = false) {
     const card = MKH.data.card(code) || {};
     if (card.subtype_code && voidsWeakness(table, seat, code)) {
+      return;
+    }
+    /* 12-23 이키아크: 하기 전에 취소할지 먼저 묻는다(079999_…left2). */
+    if (!asked && weaknessWarded(table, seat, code)) {
       return;
     }
     if (card.type_code === 'enemy') {

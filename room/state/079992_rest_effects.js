@@ -488,7 +488,7 @@
     handHollow: effectHandHollow,
     miniPeekHere: effectMiniPeekHere,
     assetAside: pickedAsset((table, owner, asset) => {
-      removeFromZones(owner, asset);
+      leaveZones(table, owner, asset);
       table.aside.push(asset.code);
       moveLog(table, owner.name + ': 「' + nameOf(asset.code) + '」을(를) 따로 두었어요.', asset.code, { seat: owner });
     }),

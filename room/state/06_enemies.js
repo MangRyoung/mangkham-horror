@@ -778,6 +778,7 @@
   function shedAttached(table, host) {
     if (host) {
       shedKeys(table, host);
+      weaknessesBack(table, host);
     }
     const purges = host && MKH.auto.purgesUnder(host.code);
     const all = (host && host.attached) || [];

@@ -45,7 +45,7 @@
   /* 이 카드를 있던 곳(플레이 영역 · 위협 영역 · 낸 사건이면 버린 더미)에서 꺼낸다. 없으면 null. */
   function pullSelf(table, seat, item) {
     if (seat.play.includes(item) || seat.threat.includes(item)) {
-      removeFromZones(seat, item);
+      leaveZones(table, seat, item);
       table.bag.push(...(item.sealed || []));
       return item.code;
     }

@@ -362,7 +362,7 @@
   }
 
   function vehicleStuck(table, vehicle) {
-    return Boolean(vehicle.stuck) && vehicle.stuck >= table.round;
+    return (Boolean(vehicle.stuck) && vehicle.stuck >= table.round) || vehicleJammed(table, vehicle);
   }
 
   /* ── 적 한 걸음(장소 말로) ── */
