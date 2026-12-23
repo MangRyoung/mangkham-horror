@@ -200,6 +200,7 @@
 
   function effectDirectHit(table, seat, item, effect) {
     seat[effect.take] = (seat[effect.take] || 0) + effect.count;
+    seat.dealt = (seat.dealt || 0) + 1;
     autoLog(table, seat.name + ': 직접 ' + (effect.take === 'horror' ? '공포 ' : '피해 ') + effect.count + '.');
   }
 

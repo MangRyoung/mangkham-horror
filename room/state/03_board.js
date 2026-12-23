@@ -817,6 +817,7 @@
     }
     const card = MKH.data.card(code) || { name: code };
     seat.resources = Math.max(0, seat.resources - pay);
+    noteSpent(table, seat, pay);
     spendAction(seat, !isFast(card) && !free);
     if (!isFast(card) && !free) {
       payExtra(table, seat, '내기');

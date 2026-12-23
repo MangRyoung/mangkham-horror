@@ -103,4 +103,7 @@
       ['조사자마다 손의 약점 아닌 그 비용(짝 · 홀) 카드를 보이고, 차례대로 카드 1장 뽑기나 보인 카드 1장 내기를 고름', '손 보이기 짝 뽑거나 내기'],
     ],
   );
+  /* 12-24 전체 검토(카드 글 ↔ 구문 줄 맞대기): 위협 영역 약점의 「자원을 쓴 뒤」(조직에 진 채무) · 「판정을 시작한 뒤」(안개의 부름). */
+  WORLD_EVENTS.push('자원 씀', '판정 시작');
+  MORE_IF_CONDS.push([/^뽑은 조우 카드 적$/, () => ({ kind: 'lastDrawnFoe', want: true })]);
   MORE_IF_CONDS.push([/^놓인 카드 있음 (\S+)$/, (found) => ({ kind: 'laidAnywhere', want: true, codes: found[1].split('|') })]);

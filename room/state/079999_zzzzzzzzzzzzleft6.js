@@ -548,6 +548,7 @@
 
   function commitToll(table, seat) {
     const test = table.test;
+    noteAssist(table, seat);
     const place = test && test.hauntToll ? placeOf(table, table.seats[test.seat].at) : null;
     if (!place || (test.tolled || []).includes(seat.id) || !hauntSources(table, place).length) {
       return;

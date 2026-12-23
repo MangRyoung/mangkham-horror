@@ -2423,6 +2423,7 @@
     }
     const testBefore = table.test;
     answerAsk(seat, card, button);
+    noteSpent(table, seat, costOf(button.effects));
     log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '.');
     table.target = target;
     runEffects(

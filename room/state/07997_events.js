@@ -65,11 +65,12 @@
       return [];
     }
     const place = seat.at;
-    const made = SEAT_GAINS.filter(([, key]) => (seat[key] || 0) > (was[key] || 0)).map(([what, key]) => ({
+    const back = takeSoakBack(seat);
+    const made = SEAT_GAINS.filter(([, key]) => (seat[key] || 0) - (back[key] || 0) > (was[key] || 0)).map(([what, key]) => ({
       what,
       seat: seat.id,
       place,
-      count: seat[key] - (was[key] || 0),
+      count: seat[key] - (back[key] || 0) - (was[key] || 0),
     }));
     const hurt = made.filter((event) => ['피해', '공포'].includes(event.what));
     if (hurt.length) {
@@ -252,6 +253,7 @@
         cardEvents(before, after, doer),
         clueEvents(before, after),
         vehicleEvents(before, after, doer),
+        testEvents(after),
       );
   }
 

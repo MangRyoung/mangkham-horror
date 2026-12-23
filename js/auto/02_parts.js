@@ -4,6 +4,8 @@
     [/^(조사|전투|회피)$/, (found) => ({ kind: ACT_KINDS[found[1]] })],
     [/^능력 (의지|지식|힘|민첩)$/, (found) => ({ skill: SKILL_KEYS[found[1]] })],
     [/^보정 ([+-]\d+)$/, (found) => ({ mod: Number(found[1]) })],
+    /* 12-24 전체 검토: 「이 조사 동안 내 장소의 장막 -n」(손전등 · 랜턴 · 낡은 열쇠 뭉치) — 보정이 아니라 난이도를 고친다(0 밑으로는 안 감). */
+    [/^장막 ([+-]\d+)$/, (found) => ({ shroud: Number(found[1]) })],
     [/^능력 더하기 (의지|지식|힘|민첩)$/, (found) => ({ addSkill: SKILL_KEYS[found[1]] })],
     [/^추가 (?:피해|단서) \+(\d+)$/, (found) => ({ extra: Number(found[1]) })],
     [/^기호면 (피해|공포) \+(\d+)$/, (found) => ({ onSymbol: { take: TAKE_KEYS[found[1]], count: Number(found[2]) } })],
@@ -121,6 +123,7 @@
       skill: '',
       addSkill: '',
       mod: 0,
+      shroud: 0,
       extra: 0,
       onSymbol: null,
       fast: false,

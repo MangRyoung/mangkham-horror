@@ -430,7 +430,7 @@ ACT_SENTENCES = (
      lambda found: ['능력 ' + SKILL_WORDS[found.group(1)]]),
     (re.compile(r'^This evasion attempt uses \[(\w+)\] instead of \[agility\]\.$'), lambda found: ['능력 ' + SKILL_WORDS[found.group(1)]]),
     (re.compile(r'^(?:This attack deals|You deal) \+(\d) damage(?: for this attack)?\.$'), lambda found: ['추가 피해 +' + found.group(1)]),
-    (re.compile(r'^Your location gets -(\d) shroud for this investigation\.$'), lambda found: ['보정 +' + found.group(1)]),
+    (re.compile(r'^Your location gets -(\d) shroud for this investigation\.$'), lambda found: ['장막 -' + found.group(1)]),
     (re.compile(r'^If you succeed,? (?:you )?discover (\d) additional clues? at (?:your|that|this) location\.$'),
      lambda found: ['추가 단서 +' + found.group(1)]),
     (SYMBOL_SENTENCE, lambda found: ['기호면 ' + TAKE_WORDS[found.group(2)] + ' +' + found.group(1)]),

@@ -702,6 +702,7 @@
     }
     const [code] = seat.hand.splice(handIndex, 1);
     seat.resources = Math.max(0, seat.resources - pay);
+    noteSpent(table, seat, pay);
     spendAction(seat, !isFast(MKH.data.card(code) || {}));
     attachToCard(table, host, code, seat.id);
     moveLog(

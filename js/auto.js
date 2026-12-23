@@ -6214,6 +6214,9 @@ MKH.auto = (function () {
       ['조사자마다 손의 약점 아닌 그 비용(짝 · 홀) 카드를 보이고, 차례대로 카드 1장 뽑기나 보인 카드 1장 내기를 고름', '손 보이기 짝 뽑거나 내기'],
     ],
   );
+  /* 12-24 전체 검토(카드 글 ↔ 구문 줄 맞대기): 위협 영역 약점의 「자원을 쓴 뒤」(조직에 진 채무) · 「판정을 시작한 뒤」(안개의 부름). */
+  WORLD_EVENTS.push('자원 씀', '판정 시작');
+  MORE_IF_CONDS.push([/^뽑은 조우 카드 적$/, () => ({ kind: 'lastDrawnFoe', want: true })]);
   MORE_IF_CONDS.push([/^놓인 카드 있음 (\S+)$/, (found) => ({ kind: 'laidAnywhere', want: true, codes: found[1].split('|') })]);
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
@@ -6221,6 +6224,8 @@ MKH.auto = (function () {
     [/^(조사|전투|회피)$/, (found) => ({ kind: ACT_KINDS[found[1]] })],
     [/^능력 (의지|지식|힘|민첩)$/, (found) => ({ skill: SKILL_KEYS[found[1]] })],
     [/^보정 ([+-]\d+)$/, (found) => ({ mod: Number(found[1]) })],
+    /* 12-24 전체 검토: 「이 조사 동안 내 장소의 장막 -n」(손전등 · 랜턴 · 낡은 열쇠 뭉치) — 보정이 아니라 난이도를 고친다(0 밑으로는 안 감). */
+    [/^장막 ([+-]\d+)$/, (found) => ({ shroud: Number(found[1]) })],
     [/^능력 더하기 (의지|지식|힘|민첩)$/, (found) => ({ addSkill: SKILL_KEYS[found[1]] })],
     [/^추가 (?:피해|단서) \+(\d+)$/, (found) => ({ extra: Number(found[1]) })],
     [/^기호면 (피해|공포) \+(\d+)$/, (found) => ({ onSymbol: { take: TAKE_KEYS[found[1]], count: Number(found[2]) } })],
@@ -6338,6 +6343,7 @@ MKH.auto = (function () {
       skill: '',
       addSkill: '',
       mod: 0,
+      shroud: 0,
       extra: 0,
       onSymbol: null,
       fast: false,
@@ -6609,7 +6615,7 @@ MKH.auto = (function () {
   /* ── 조각 03_syntax.js — 구문 표 SYNTAX ── */
   /* 단추 이름 끝의 한도 「(모두 라운드 1회)」 · 「(신속 · 라운드 1회)」. 12-23 01:13 전수조사: 다른 말과 한 괄호에 적힌 한도는 이름으로만 읽혀 세지 않았다 — 둘 다 센다.
      12-23 01:28: 「(모두 게임 성공 1회)」 = 그 단추의 판정에 성공한 횟수를 센다(실패하면 다시 해도 된다), 「캠페인」은 진행 기록에 남아 다음 시나리오까지. */
-  const BUTTON_LIMIT = /( \(| · )(모두 |장소마다 )?(라운드|게임|차례|단계|판정|캠페인) (성공 )?(\d)회\)$/;
+  const BUTTON_LIMIT = /( \(| · )(모두 |장소마다 )?(라운드|게임|차례|단계|판정|캠페인) (성공 )?(\d)회\)?$/;
   /* 12-23 01:28 「(깊이마다 모두 1회)」 · 「(장마다 모두 1회)」(밝게 빛나는 협곡 · 거울상 소굴) — 깊이 단계 · 주요목적 장이 바뀌면 다시. */
   const STAGE_LIMIT = /( \(| · )(깊이|장)마다 모두 (\d)회\)$/;
   const labelBefore = (name, found) => (found[1] === ' (' ? name.slice(0, found.index) : name);

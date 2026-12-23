@@ -439,6 +439,16 @@ MKH.data = (function () {
     const found = card(code) || {};
     return String(found.text_en || found.text || '');
   };
+  /* 12-24 전체 검토: 카드 글이 그 피해(공포)를 「직접」으로만 말하는 카드 — 구문 줄은 직접과 보통을 가르지 않고 「피해 +1」로 적혀 있어(100여 장)
+     탁자가 글을 보고 가른다. 한 카드에 직접 · 보통이 섞여 있으면 모른다(거짓). */
+  function onlyDirect(code, kind) {
+    const word = kind === 'horror' ? 'horror' : 'damage';
+    const text = englishOf(code);
+    const all = (text.match(new RegExp('\\b' + word + '\\b', 'g')) || []).length;
+    const direct = (text.match(new RegExp('(?<![Nn]on-)\\bdirect ' + word + '\\b', 'g')) || []).length;
+    return direct > 0 && direct === all;
+  }
+
   const KEYWORD_LINE = (word) => new RegExp('(^|\\n|\\. |>)' + word + '\\.');
 
   /* 낸 뒤 스스로를 추방하는 사건(조명탄 · 의지의 시험 · 끝내주는 운 · 운명인가 숙명인가 · 구명줄). */
@@ -652,6 +662,7 @@ MKH.data = (function () {
     hasPeril,
     isMyriad,
     cardLimits,
+    onlyDirect,
     isResearched,
     bondedFor,
     cycleOf,

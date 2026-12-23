@@ -235,6 +235,7 @@
     const was = seat[kind];
     seat[kind] = Math.max(0, was + by);
     tellWound(table, seat, item, kind, seat[kind] - was);
+    directWound(table, seat, item, kind, seat[kind] - was);
   }
 
   /* 12-23 22:17 망령 「내상 약점이 … 신화단계 시점에 피해를 줌」: 방 기록을 보니 그 피해는 「파수꾼 언덕 정상」의 강제였는데 줄에 「강제」만 적혀 누구 때문인지 알 수 없었다 —

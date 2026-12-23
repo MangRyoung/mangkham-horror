@@ -115,6 +115,7 @@
       return;
     }
     (zoneItem(seat, 'play', item.uid) || {}).firedAt = table.round;
+    noteSpent(table, seat, costOf(act.effects));
     runEffects(table, seat, item, actSteps(act, false));
     openActTest(table, seat, item.code, act, targetUid, item);
     runEffects(table, seat, item, actSteps(act, true));
@@ -162,6 +163,7 @@
       outcomeDone: act.noOutcome,
     });
     setActDifficulty(table, act.difficulty);
+    shiftShroud(table, act.shroud);
     log(table, seat.name + ': 「' + nameOf(code) + '」 — ' + act.label + (act.autoSuccess ? ' — 자동 성공(토큰을 뽑지 않아요).' : '.'));
   }
 
@@ -366,6 +368,7 @@
     }
     seat[kind] -= by;
     item[kind] = held + by;
+    noteSoakBack(seat, kind, by);
     const word = TAKE_WORDS[kind];
     log(
       table,
@@ -480,6 +483,7 @@
     /* 12-16 23:42 조사자 능력(로랜드 「적을 쓰러뜨린 뒤: 단서 1」 · 조 다이아몬드)도 — 조사자 카드는 id 'seat'(table.js itemOfSeat). */
     const sources = [{ code: seat.code, id: 'seat', owner: seat }]
       .concat(seat.play.map((item) => Object.assign({}, item, { id: 'play:' + item.uid, owner: seat })))
+      .concat(threatSources(seat))
       .concat(
         neighborsHere(table, seat).flatMap((other) =>
           [{ code: other.code, id: 'seat', owner: other, here: true }].concat(
