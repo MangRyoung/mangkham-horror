@@ -288,7 +288,7 @@
       dialogs().findInPile(event.target.value);
     } else if (event.target.dataset.encfind) {
       refilterEncounterSearch(event.target);
-    } else if (event.target.dataset.colfind) {
+    } else if (event.target.dataset.colfind || event.target.dataset.swapfind) {
       refilterCollection(event.target);
     } else if (event.target.id === 'setupQuery') {
       dialogs().filterScenarios(event.target.value);

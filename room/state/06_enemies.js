@@ -476,7 +476,7 @@
     const goals = patrolGoals(table, enemy, rule);
     const here = placeOf(table, enemy.at);
     /* 12-22 한탕과 허탕: 카지노의 장소는 고리로 돈다(「세팅: 도는 길 …」). */
-    const next = rule.goal.startsWith('시계') && ringNext(table, enemy, rule.goal.includes('반대'));
+    const next = rule.goal.startsWith('시계') && ringNext(table, enemy, rule.goal.includes('반대') !== takePatrolTurn(table, enemy));
     if (next) {
       patrolStep(table, enemy, next);
       return;
@@ -1009,7 +1009,7 @@
      적어 두고, 번호로 장소를 찾는 일(placesWith · boardPlaceOf)이 그 사본을 먼저 고른다. */
   function revealEffects(table, place) {
     const steps = MKH.auto.onReveal(place.code);
-    if (!steps.length || place.revealDone || !autoOn(table)) {
+    if (!steps.length || place.revealDone || !autoOn(table) || hushed(table, place.uid)) {
       return;
     }
     const unknown = steps.filter((step) => step.kind !== 'step');
@@ -1413,7 +1413,7 @@
   function enterEffects(table, seat, place, from = '') {
     checkObjective(table, { entered: place.code });
     const effects = MKH.auto.onEnter(place.code);
-    if (!effects.length || !autoOn(table) || seat.quietEnter) {
+    if (!effects.length || !autoOn(table) || seat.quietEnter || hushed(table, place.uid)) {
       return;
     }
     if (effects.some((effect) => effect.op === 'unknown') || (table.test && hasTestEffect(effects))) {

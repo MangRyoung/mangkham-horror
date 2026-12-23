@@ -928,7 +928,7 @@
     if (!table.bag.length) {
       return '';
     }
-    const token = sealedToken(table) || grabToken(table);
+    const token = sealedToken(table) || passShunned(table, grabToken(table));
     resolveToken(table, token);
     return token;
   }

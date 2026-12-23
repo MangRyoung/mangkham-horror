@@ -554,9 +554,17 @@
             .trim()
         : text
     )
-      .replace(/^「[^」]*」\s*/, '')
+      .replace(/^「[^」]*」(?: —)?\s*/, '')
       .replace(/^\((.*)\)$/, '$1')
       .trim();
+  }
+
+  /* 12-23 조사자 타일에도 그 선택지가 하는 일(「피해 1 (2 남음)」 · 「자원 주기 2」)을 — 전에는 이름과 장소만 보여 같은 조사자의 선택지끼리 구별되지 않았다. */
+  function whoDoes({ text, tile }) {
+    const seat = tile && tile.who && table().seats[tile.who];
+    return seat && text.startsWith(seat.name) && text !== seat.name
+      ? text.slice(seat.name.length).replace(/^\s*—\s*|^에게\s+|^(?:이|가|와|과)\s+/, '')
+      : '';
   }
 
   /* 12-22: 할 수 있는 선택지가 없거나 손으로 처리한 결정이 띠에 남지 않게 — 고르기 창마다 「건너뛰기」. */
@@ -605,7 +613,10 @@
         choices
           .filter((choice) => choice.ok)
           .map((choice) =>
-            Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice), text: choice.text }, choice.tile || { plain: choice.text }),
+            Object.assign(
+              { id: id + '|' + choice.ref, note: tileNote(choice), does: whoDoes(choice), text: choice.text },
+              choice.tile || { plain: choice.text },
+            ),
           )
           .concat({ id: id + SKIP_REF, plain: '건너뛰기 (손으로)' }),
         {

@@ -1031,8 +1031,8 @@
       ui.shown = host().isGm() && ui.shown === data.id ? '' : data.id;
       show();
     },
-    seatDamage: (data) => changeSeat((seat) => (seat.damage = step(seat.damage, data.by))),
-    seatHorror: (data) => changeSeat((seat) => (seat.horror = step(seat.horror, data.by))),
+    seatDamage: (data) => changeSeat((seat) => byHand(seat, 'damage', data.by)),
+    seatHorror: (data) => changeSeat((seat) => byHand(seat, 'horror', data.by)),
     giveOpen: () => {
       const seat = shownSeat(table());
       const options = GIVE_AMOUNTS.filter(([kind, count]) => (count === 'all' ? seat[kind] > 1 : seat[kind] >= count)).map(([kind, count, label]) => [
@@ -1273,8 +1273,7 @@
       thenDecide(() =>
         change((next) => {
           const owner = next.seats[data.seat || next.test.seat];
-          const item = data.id.startsWith('thread:') ? threadCard(next, data.id.slice(7)) : itemOfSeat(owner, data.id, next);
-          return rules().pressButton(next, owner, item, Number(data.by));
+          return rules().pressButton(next, owner, bandItem(next, owner, data.id), Number(data.by));
         }),
       ),
     undoAuto: () => change((next) => says().line('되돌림', '자동 처리 — ' + rules().undoAuto(next).join(' / '))),

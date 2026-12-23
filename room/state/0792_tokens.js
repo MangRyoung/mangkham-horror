@@ -73,7 +73,7 @@
       seat,
       item,
       (token) => !tokenIn(effect.except, token),
-      { op: 'tokenRedoAt', then: effect.then, effects: effect.effects },
+      { op: 'tokenRedoAt', then: effect.then, effects: effect.effects, shun: effect.shun },
       '무를 수 있는 토큰이 없어요.',
     );
   }
@@ -82,6 +82,9 @@
     const token = takeDrawn(table, effect.index, false);
     log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 토큰 ' + tokenName(token) + '을(를) 무르고 다시 뽑아요.');
     const before = table.drawn.length;
+    if (effect.shun && table.test) {
+      table.test.shunned = (table.test.shunned || []).concat(token);
+    }
     drawToken(table);
     if (effect.effects.length && table.drawn.slice(before).some((fresh) => tokenIn(effect.then, fresh))) {
       runEffects(table, seat, item, effect.effects);

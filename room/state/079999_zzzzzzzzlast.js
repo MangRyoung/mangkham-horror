@@ -132,6 +132,7 @@
     restSweep(before, after);
     winEmptyPlaces(after);
     landAwayDoom(after);
+    moreLeftSweep(before, after);
     fallenSweep(after);
   }
 

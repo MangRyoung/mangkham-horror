@@ -312,6 +312,13 @@
     const deck = next[deckName];
     return { code: deck.codes[deck.at], uid: 'thread:' + deckName };
   }
+  /* 판정 띠의 단추가 가리키는 카드(state testButtons 의 id) — 12-23 지금 장소의 「조사에 성공한 뒤 …」(마른 수로)도 뜬다: 'place:<uid>'. */
+  function bandItem(next, owner, id) {
+    if (id.startsWith('thread:')) {
+      return threadCard(next, id.slice(7));
+    }
+    return id.startsWith('place:') ? rules().placeOf(next, id.slice(6)) : itemOfSeat(owner, id, next);
+  }
   function threadButtons(deckName, code) {
     return MKH.auto.buttons(code).map((button, index) => ['threadButton', '능력 — ' + button.label, { id: deckName + '|' + index, primary: true }]);
   }

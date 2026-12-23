@@ -394,6 +394,9 @@ MKH.table = (function () {
     if (soakSeat && (!ui.opened || revealsOpen())) {
       afterReveals(() => openSoak(soakSeat));
     }
+    if (after.tool && after.tool.stamp !== (before.tool || {}).stamp) {
+      afterReveals(() => openTool(after.tool));
+    }
     if (refused) {
       MKH.app.status(refused, REFUSED_MS);
     }
@@ -456,7 +459,8 @@ MKH.table = (function () {
       .seatList(after)
       .find((seat) => {
         const was = before.seats[seat.id];
-        const took = was && (seat.damage > was.damage || seat.horror > was.horror);
+        /* seat.dealt: 카드 글대로 이미 자산까지 나눈 피해(직접 피해 · 「자산에 먼저」) — 나누기 창을 열지 않는다. */
+        const took = was && (seat.dealt || 0) === (was.dealt || 0) && (seat.damage > was.damage || seat.horror > was.horror);
         return took && rules().soakItems(seat, after).length > 0;
       });
     return hurt ? hurt.id : '';
@@ -504,6 +508,12 @@ MKH.table = (function () {
 
   function counterOf(seat, id) {
     return (seat.counters || []).find((item) => item.id === id);
+  }
+
+  /* 매트의 − + 로 고친 피해 · 공포: 카드에서 「받은」 것이 아니라고 적어 둔다(state mistEaseSweep). */
+  function byHand(seat, field, by) {
+    seat[field] = step(seat[field], by);
+    seat.byHand = (seat.byHand || 0) + 1;
   }
 
   function step(value, by, floor = 0) {

@@ -204,7 +204,7 @@
   }
 
   function chooseFailAll(table) {
-    const seat = table.seats[table.test.seat];
+    const seat = failSeat(table);
     const code = table.test.failChoice.code;
     table.test.failChoice.left = 0;
     log(table, seat.name + ': 「' + nameOf(code) + '」 — 단서가 많아 둘 다 받아요.');
@@ -222,7 +222,7 @@
       return chooseFailAll(table);
     }
     const left = failChoiceLeft(table);
-    const seat = left ? table.seats[table.test.seat] : null;
+    const seat = left ? failSeat(table) : null;
     const code = left ? table.test.failChoice.code : '';
     const option = left ? MKH.auto.failChoice(code).options[optionIndex] : null;
     if (!option || option.effects.some((effect) => effect.op === 'unknown') || failChosen(table, optionIndex)) {
@@ -1489,6 +1489,7 @@
       return;
     }
     const [cut] = seat.nextCuts.splice(index, 1);
+    spendPool(table, seat, cut.pool);
     if (!seat.nextCuts.length) {
       delete seat.nextCuts;
     }
@@ -1975,7 +1976,7 @@
     pick: effectPick,
     handPurge: effectHandPurge,
     deckPurge: effectDeckPurge,
-    directHitAll: effectDirectHitAll,
+    directHitAll: (table, seat, item, effect) => directAll(table, seat, effect.count, 'damage'),
     aroundClueDrop: effectAroundClueDrop,
     selfAttack: effectSelfAttack,
     attachNearestFaction: effectAttachNearestFaction,

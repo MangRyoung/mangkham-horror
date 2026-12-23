@@ -1030,6 +1030,11 @@
       const to = effect.to === '손으로' ? '' : effect.to;
       table.test.keep = (table.test.keep || []).concat({ seat: seat.id, code: item.code, onSuccess: effect.onSuccess, to });
       log(table, seat.name + ': 「' + nameOf(item.code) + '」은(는) 판정이 끝나면' + (effect.onSuccess ? '(성공하면) ' : ' ') + effect.to + '.');
+    } else if (effect.to === '게임에서 빼기' && seat.discard.includes(item.code)) {
+      /* 12-23 또 다른 삶의 기억: 판정 뒤에 고르면 카드는 벌써 버린 더미에 있다. */
+      seat.discard.splice(seat.discard.lastIndexOf(item.code), 1);
+      seat.removed = (seat.removed || []).concat(item.code);
+      moveLog(table, seat.name + ': 「' + nameOf(item.code) + '」을(를) 게임에서 뺐어요.', item.code);
     }
   }
 

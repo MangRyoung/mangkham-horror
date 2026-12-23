@@ -790,7 +790,7 @@
     const handOut = test.committed.length;
     const base = test.plain
       ? (MKH.data.card(seat.code) || {})[SEAT_STATS[test.skill]] || 0
-      : ruleBase(table, seat, test, testBase(table, seat, test, handOut));
+      : harshBase(table, ruleBase(table, seat, test, testBase(table, seat, test, handOut)));
     /* 자원으로 하는 판정(재력 과시)은 능력 판정이 아니라 만능 아이콘만 센다. */
     const iconSkill = test.baseSet && test.baseSet.pure ? '' : test.skill;
     const iconsTwice = seatRules(table, seat, '아이콘 두 배').length > 0;
@@ -802,7 +802,7 @@
         ruleIcons(table, owner, code, test) +
         moreIcons(table, owner, code, test, iconSkill) +
         spentIconsOf(test, code),
-      twiceIcons(test, iconSkill),
+      twiceIcons(test, iconSkill) + truthIcons(table),
     );
     const tokens = table.drawn.map((token) => tokenValue(table, ruleToken(table, token)));
     const tokenSum = tokens.reduce(
@@ -885,8 +885,9 @@
     } else if (SHORTFALL_TAKES[outcome]) {
       const [field, word] = SHORTFALL_TAKES[outcome];
       const short = shortfall(table);
-      seat[field] += short;
-      noteLog(table, seat.name + ': 판정에 ' + short + ' 모자라 ' + word + ' ' + short + '을(를) 받았어요.');
+      const bearer = failSeat(table);
+      bearer[field] += short;
+      noteLog(table, bearer.name + ': 판정에 ' + short + ' 모자라 ' + word + ' ' + short + '을(를) 받았어요.');
     }
   }
 
@@ -997,7 +998,7 @@
       commitFailEffects(table, liveCards(table, cards));
       seat.turnFails = (seat.turnFails || 0) + 1;
       strayShot(table);
-      laterEffects(table, table.test.failDo);
+      laterEffects(table, failEntries(table));
       table.lastMargin = -shortfall(table);
       investigateFailedForced(table);
       hauntedOnFail(table);

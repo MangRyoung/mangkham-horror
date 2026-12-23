@@ -833,13 +833,43 @@
       takes: [['collectionMove', '옮기기…']],
       head: `<input type="search" class="encfind" data-colfind="1" value="${MKH.text.escape(query)}" placeholder="카드 이름 · 특성(한국어 · 영어) 두 글자부터" aria-label="보유 카드 찾기">`,
       note: '탁자에 없는 카드를 새로 들여요(「보유 게임에서 찾아 …」). 탁자에 이미 있는 카드는 그 자리에서 옮겨 주세요.',
+      empty: word.length > 1 ? '그런 카드가 없어요.' : '찾을 카드의 이름을 적어 주세요.',
       big: found.length <= BIG_SEARCH,
     });
   }
 
+  /* 12-23 변신(11076): 보유한 조사자 카드 전체에서 이름 · 직업 · 특성으로 찾아 바꾸기. */
+  function openSwapAny(query = '') {
+    const word = query.trim().toLowerCase();
+    const mine = shownSeat(table()).code;
+    const words = (card) => [card.name, card.name_en, card.traits, card.traits_en, card.subname].join(' ').toLowerCase();
+    const found = (MKH.data.state.player || []).filter(
+      (card) => card.type_code === 'investigator' && !card.hidden && card.code !== mine && word.length > 1 && words(card).includes(word),
+    );
+    ui.swapCodes = found.slice(0, COLLECTION_MAX).map((card) => card.code);
+    openDialog('pile', {
+      title: '다른 조사자의 앞면 고르기' + (word.length > 1 ? ' (' + ui.swapCodes.length + '장)' : ''),
+      codes: ui.swapCodes,
+      takes: [['swapTo', '이 카드로']],
+      head: `<input type="search" class="encfind" data-swapfind="1" value="${MKH.text.escape(query)}" placeholder="조사자 이름 · 특성(한국어 · 영어) 두 글자부터" aria-label="조사자 찾기">`,
+      note: '능력치 · 특성 · 능력 · 고대 표식이 고른 카드를 따라요. 덱 메뉴의 「조사자 카드 바꾸기」로 되돌릴 수 있어요.',
+      empty: word.length > 1 ? '그런 조사자가 없어요.' : '바꿀 조사자의 이름을 적어 주세요.',
+      big: found.length <= BIG_SEARCH,
+    });
+  }
+
+  /* 카드 효과가 여는 창(state effectOpenTool) — 누른 사람의 화면에만. */
+  const TOOLS = { swap: () => openSwapAny(''), collection: (tool) => openCollection(tool.query) };
+
+  function openTool(tool) {
+    ui.shown = tool.seat;
+    TOOLS[tool.tool](tool);
+  }
+
   function refilterCollection(input) {
-    openCollection(input.value);
-    const again = MKH.dom.byId('roomDialog').querySelector('[data-colfind]');
+    const key = input.dataset.swapfind ? 'data-swapfind' : 'data-colfind';
+    (input.dataset.swapfind ? openSwapAny : openCollection)(input.value);
+    const again = MKH.dom.byId('roomDialog').querySelector('[' + key + ']');
     if (again) {
       again.focus();
       again.setSelectionRange(again.value.length, again.value.length);

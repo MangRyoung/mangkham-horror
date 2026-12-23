@@ -329,6 +329,9 @@
   function fireEvent(table, event, done) {
     const saved = { target: table.target, margin: table.lastMargin };
     eventListeners(table, event).forEach(([scope, item, seat]) => {
+      if (hushed(table, item.place)) {
+        return;
+      }
       const when = scope + event.what + ' 뒤';
       /* nth: 한 번에 여러 칸을 도는 적은 칸마다 따로(아틀락나차). */
       const line = [when, seat ? seat.id : '', item.code, item.uid || item.key || item.place || item.host || ''].join('/');

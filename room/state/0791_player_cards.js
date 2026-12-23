@@ -10,7 +10,10 @@
     } else if (options.length === 1) {
       runEffects(table, seat, item, options[0].effects);
     } else {
-      pushDecide(table, seat, item, { options: options.map((option) => Object.assign({ manual: false }, option)), left: 1 });
+      pushDecide(table, seat, item, {
+        options: options.map((option) => Object.assign({ manual: false }, option, { text: MKH.text.josa(option.text) })),
+        left: 1,
+      });
       log(table, '알림 — 「' + nameOf(item.code) + '」: ' + seat.name + '이(가) 골라 주세요. 판 위 띠의 「결정」.');
     }
   }

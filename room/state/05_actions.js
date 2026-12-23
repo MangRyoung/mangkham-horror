@@ -226,7 +226,7 @@
       test.failTaken = true;
       return;
     }
-    const seat = table.seats[test.seat];
+    const seat = failSeat(table);
     const short = shortfall(table);
     (test.onFail || []).forEach((rule) => {
       const count = failRuleCount(rule, short);
@@ -271,7 +271,7 @@
     const rule = table.test.onFailThreat;
     const index = rule ? shownList(table).findIndex((item) => item.code === rule.code && item.seat === rule.seat) : -1;
     if (index >= 0) {
-      shownTo(table, index, 'threat', rule.seat);
+      shownTo(table, index, 'threat', rule.seat === table.test.seat ? failSeat(table).id : rule.seat);
     }
   }
 
@@ -457,6 +457,12 @@
       .map((deckName) => ({ code: table[deckName].codes[table[deckName].at], id: 'thread:' + deckName, uid: 'thread:' + deckName, owner: seat }));
   }
 
+  /* 12-23: 판정하는 조사자가 선 장소의 「조사에 성공한 뒤 …」 단추도 판정 띠에(전에는 장소 창을 열어야만 보였다) — id 'place:<uid>'. */
+  function placeSources(table, seat) {
+    const place = placeOf(table, seat.at);
+    return place && place.revealed ? [{ code: place.code, id: 'place:' + place.uid, uid: place.uid, place: place.uid, owner: seat }] : [];
+  }
+
   function testButtons(table) {
     const seat = table.test && table.seats[table.test.seat];
     if (!seat) {
@@ -475,6 +481,7 @@
       .concat(attachedSources(table, seat))
       .concat(committedSources(table))
       .concat(threadSources(table, seat))
+      .concat(placeSources(table, seat))
       .concat(blessSources(table, seat))
       .concat(Array.from(new Set(pileButtons(seat).map((one) => one.code))).map((code) => ({ code, id: 'pile:' + code, owner: seat })));
     return sources.flatMap((item) =>

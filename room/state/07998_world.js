@@ -1147,6 +1147,10 @@
       const kept = spot && spot.card ? { tokens: spot.card.tokens || 0, doom: spot.card.doom || 0 } : {};
       if (spot) {
         LEAVE_SELF[spot.kind](table, spot);
+      } else if (seat.discard.includes(item.code)) {
+        /* 12-23 은신처: 내면서 붙일 장소를 고르는 이벤트는 고르는 동안 버린 더미에 있다 — 거기서 꺼내 주인을 적어 붙인다. */
+        seat.discard.splice(seat.discard.lastIndexOf(item.code), 1);
+        kept.owner = seat.id;
       }
       place.attach = (place.attach || []).concat(Object.assign({ code: item.code }, kept));
       moveLog(table, '「' + nameOf(item.code) + '」을(를) 「' + placeWord(place) + '」에 붙였어요.', item.code, { place });

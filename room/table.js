@@ -395,6 +395,9 @@ MKH.table = (function () {
     if (soakSeat && (!ui.opened || revealsOpen())) {
       afterReveals(() => openSoak(soakSeat));
     }
+    if (after.tool && after.tool.stamp !== (before.tool || {}).stamp) {
+      afterReveals(() => openTool(after.tool));
+    }
     if (refused) {
       MKH.app.status(refused, REFUSED_MS);
     }
@@ -457,7 +460,8 @@ MKH.table = (function () {
       .seatList(after)
       .find((seat) => {
         const was = before.seats[seat.id];
-        const took = was && (seat.damage > was.damage || seat.horror > was.horror);
+        /* seat.dealt: 카드 글대로 이미 자산까지 나눈 피해(직접 피해 · 「자산에 먼저」) — 나누기 창을 열지 않는다. */
+        const took = was && (seat.dealt || 0) === (was.dealt || 0) && (seat.damage > was.damage || seat.horror > was.horror);
         return took && rules().soakItems(seat, after).length > 0;
       });
     return hurt ? hurt.id : '';
@@ -505,6 +509,12 @@ MKH.table = (function () {
 
   function counterOf(seat, id) {
     return (seat.counters || []).find((item) => item.id === id);
+  }
+
+  /* 매트의 − + 로 고친 피해 · 공포: 카드에서 「받은」 것이 아니라고 적어 둔다(state mistEaseSweep). */
+  function byHand(seat, field, by) {
+    seat[field] = step(seat[field], by);
+    seat.byHand = (seat.byHand || 0) + 1;
   }
 
   function step(value, by, floor = 0) {
@@ -1739,6 +1749,13 @@ MKH.table = (function () {
   function threadCard(next, deckName) {
     const deck = next[deckName];
     return { code: deck.codes[deck.at], uid: 'thread:' + deckName };
+  }
+  /* 판정 띠의 단추가 가리키는 카드(state testButtons 의 id) — 12-23 지금 장소의 「조사에 성공한 뒤 …」(마른 수로)도 뜬다: 'place:<uid>'. */
+  function bandItem(next, owner, id) {
+    if (id.startsWith('thread:')) {
+      return threadCard(next, id.slice(7));
+    }
+    return id.startsWith('place:') ? rules().placeOf(next, id.slice(6)) : itemOfSeat(owner, id, next);
   }
   function threadButtons(deckName, code) {
     return MKH.auto.buttons(code).map((button, index) => ['threadButton', '능력 — ' + button.label, { id: deckName + '|' + index, primary: true }]);
@@ -3603,13 +3620,43 @@ MKH.table = (function () {
       takes: [['collectionMove', '옮기기…']],
       head: `<input type="search" class="encfind" data-colfind="1" value="${MKH.text.escape(query)}" placeholder="카드 이름 · 특성(한국어 · 영어) 두 글자부터" aria-label="보유 카드 찾기">`,
       note: '탁자에 없는 카드를 새로 들여요(「보유 게임에서 찾아 …」). 탁자에 이미 있는 카드는 그 자리에서 옮겨 주세요.',
+      empty: word.length > 1 ? '그런 카드가 없어요.' : '찾을 카드의 이름을 적어 주세요.',
       big: found.length <= BIG_SEARCH,
     });
   }
 
+  /* 12-23 변신(11076): 보유한 조사자 카드 전체에서 이름 · 직업 · 특성으로 찾아 바꾸기. */
+  function openSwapAny(query = '') {
+    const word = query.trim().toLowerCase();
+    const mine = shownSeat(table()).code;
+    const words = (card) => [card.name, card.name_en, card.traits, card.traits_en, card.subname].join(' ').toLowerCase();
+    const found = (MKH.data.state.player || []).filter(
+      (card) => card.type_code === 'investigator' && !card.hidden && card.code !== mine && word.length > 1 && words(card).includes(word),
+    );
+    ui.swapCodes = found.slice(0, COLLECTION_MAX).map((card) => card.code);
+    openDialog('pile', {
+      title: '다른 조사자의 앞면 고르기' + (word.length > 1 ? ' (' + ui.swapCodes.length + '장)' : ''),
+      codes: ui.swapCodes,
+      takes: [['swapTo', '이 카드로']],
+      head: `<input type="search" class="encfind" data-swapfind="1" value="${MKH.text.escape(query)}" placeholder="조사자 이름 · 특성(한국어 · 영어) 두 글자부터" aria-label="조사자 찾기">`,
+      note: '능력치 · 특성 · 능력 · 고대 표식이 고른 카드를 따라요. 덱 메뉴의 「조사자 카드 바꾸기」로 되돌릴 수 있어요.',
+      empty: word.length > 1 ? '그런 조사자가 없어요.' : '바꿀 조사자의 이름을 적어 주세요.',
+      big: found.length <= BIG_SEARCH,
+    });
+  }
+
+  /* 카드 효과가 여는 창(state effectOpenTool) — 누른 사람의 화면에만. */
+  const TOOLS = { swap: () => openSwapAny(''), collection: (tool) => openCollection(tool.query) };
+
+  function openTool(tool) {
+    ui.shown = tool.seat;
+    TOOLS[tool.tool](tool);
+  }
+
   function refilterCollection(input) {
-    openCollection(input.value);
-    const again = MKH.dom.byId('roomDialog').querySelector('[data-colfind]');
+    const key = input.dataset.swapfind ? 'data-swapfind' : 'data-colfind';
+    (input.dataset.swapfind ? openSwapAny : openCollection)(input.value);
+    const again = MKH.dom.byId('roomDialog').querySelector('[' + key + ']');
     if (again) {
       again.focus();
       again.setSelectionRange(again.value.length, again.value.length);
@@ -4397,9 +4444,17 @@ MKH.table = (function () {
             .trim()
         : text
     )
-      .replace(/^「[^」]*」\s*/, '')
+      .replace(/^「[^」]*」(?: —)?\s*/, '')
       .replace(/^\((.*)\)$/, '$1')
       .trim();
+  }
+
+  /* 12-23 조사자 타일에도 그 선택지가 하는 일(「피해 1 (2 남음)」 · 「자원 주기 2」)을 — 전에는 이름과 장소만 보여 같은 조사자의 선택지끼리 구별되지 않았다. */
+  function whoDoes({ text, tile }) {
+    const seat = tile && tile.who && table().seats[tile.who];
+    return seat && text.startsWith(seat.name) && text !== seat.name
+      ? text.slice(seat.name.length).replace(/^\s*—\s*|^에게\s+|^(?:이|가|와|과)\s+/, '')
+      : '';
   }
 
   /* 12-22: 할 수 있는 선택지가 없거나 손으로 처리한 결정이 띠에 남지 않게 — 고르기 창마다 「건너뛰기」. */
@@ -4448,7 +4503,10 @@ MKH.table = (function () {
         choices
           .filter((choice) => choice.ok)
           .map((choice) =>
-            Object.assign({ id: id + '|' + choice.ref, note: tileNote(choice), text: choice.text }, choice.tile || { plain: choice.text }),
+            Object.assign(
+              { id: id + '|' + choice.ref, note: tileNote(choice), does: whoDoes(choice), text: choice.text },
+              choice.tile || { plain: choice.text },
+            ),
           )
           .concat({ id: id + SKIP_REF, plain: '건너뛰기 (손으로)' }),
         {
@@ -6730,8 +6788,8 @@ MKH.table = (function () {
       ui.shown = host().isGm() && ui.shown === data.id ? '' : data.id;
       show();
     },
-    seatDamage: (data) => changeSeat((seat) => (seat.damage = step(seat.damage, data.by))),
-    seatHorror: (data) => changeSeat((seat) => (seat.horror = step(seat.horror, data.by))),
+    seatDamage: (data) => changeSeat((seat) => byHand(seat, 'damage', data.by)),
+    seatHorror: (data) => changeSeat((seat) => byHand(seat, 'horror', data.by)),
     giveOpen: () => {
       const seat = shownSeat(table());
       const options = GIVE_AMOUNTS.filter(([kind, count]) => (count === 'all' ? seat[kind] > 1 : seat[kind] >= count)).map(([kind, count, label]) => [
@@ -6972,8 +7030,7 @@ MKH.table = (function () {
       thenDecide(() =>
         change((next) => {
           const owner = next.seats[data.seat || next.test.seat];
-          const item = data.id.startsWith('thread:') ? threadCard(next, data.id.slice(7)) : itemOfSeat(owner, data.id, next);
-          return rules().pressButton(next, owner, item, Number(data.by));
+          return rules().pressButton(next, owner, bandItem(next, owner, data.id), Number(data.by));
         }),
       ),
     undoAuto: () => change((next) => says().line('되돌림', '자동 처리 — ' + rules().undoAuto(next).join(' / '))),
@@ -7397,7 +7454,7 @@ MKH.table = (function () {
       dialogs().findInPile(event.target.value);
     } else if (event.target.dataset.encfind) {
       refilterEncounterSearch(event.target);
-    } else if (event.target.dataset.colfind) {
+    } else if (event.target.dataset.colfind || event.target.dataset.swapfind) {
       refilterCollection(event.target);
     } else if (event.target.id === 'setupQuery') {
       dialogs().filterScenarios(event.target.value);

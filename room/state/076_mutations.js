@@ -100,7 +100,7 @@
   }
 
   function runTokenDos(table, when, tokens, margin = 0) {
-    const seat = table.test && table.seats[table.test.seat];
+    const seat = table.test && (when.startsWith('실패') ? failSeat(table) : table.seats[table.test.seat]);
     if (!seat || !autoOn(table)) {
       return;
     }

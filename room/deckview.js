@@ -189,7 +189,7 @@ MKH.deckview = (function () {
       head +
       (codes.length > FILTER_FROM && !head.includes('type="search"') ? filterHtml({ codes, filter }) : '') +
       (note ? `<p class="hint">${escape(note)}</p>` : '') +
-      `<div class="pilegrid${big ? ' big' : ''}">${cards.join('') || '<p class="hint">비어 있어요.</p>'}</div>` +
+      `<div class="pilegrid${big ? ' big' : ''}">${cards.join('') || `<p class="hint">${args.empty || '비어 있어요.'}</p>`}</div>` +
       (foot ? `<div class="bar"><span class="sp"></span>${foot}</div>` : '') +
       (picking ? pickBar({ codes, takes, picks, many: MKH.table.takesMany }) : '')
     );

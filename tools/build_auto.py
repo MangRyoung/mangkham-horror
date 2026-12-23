@@ -2452,8 +2452,10 @@ TEST_STEP = re.compile(r'판정 (?:의지|지식|힘|민첩) \d+(?!\d)')
 
 def hand_opens_test(card, line):
     found = TEST_STEP.search(line)
+    # 「판정 의지 X = 5 - …」처럼 난이도를 셈으로 적은 손 줄도 같은 판정이다(고대 제단 11623).
+    same = found and re.sub(r' (\d+)$', r' (?:X = )?\1', found.group()) + r'(?!\d)'
     return bool(found) and any(
-        mine.startswith('단추 ') and re.search(re.escape(found.group()) + r'(?!\d)', mine) for mine in manual_card_lines(card['code'])
+        mine.startswith('단추 ') and re.search(same, mine) for mine in manual_card_lines(card['code'])
     )
 
 

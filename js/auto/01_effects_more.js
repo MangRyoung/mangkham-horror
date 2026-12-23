@@ -24,9 +24,14 @@
     ],
     [/^필요 토큰 뽑기 전$/, 'needUndrawn', () => ({}), ['내 판정에서 아직 토큰을 안 뽑았을 때만(판정 띠에 뜸)', '필요 토큰 뽑기 전']],
     [
-      /^토큰 다시 뽑기(?: 말고 (\S+))?(?: 나오면 (\S+): (.+))?$/,
+      /^토큰 다시 뽑기(?: 말고 (\S+))?( 이 판정 내내)?(?: 나오면 (\S+): (.+))?$/,
       'tokenRedo',
-      (found) => ({ except: tokenWords(found[1]), then: tokenWords(found[2]), effects: found[3] ? parseLinked(found[3]) : [] }),
+      (found) => ({
+        except: tokenWords(found[1]),
+        shun: Boolean(found[2]),
+        then: tokenWords(found[3]),
+        effects: found[4] ? parseLinked(found[4]) : [],
+      }),
       ['뽑은 토큰 하나를 골라 무르고 새로 뽑기(새 토큰이 그것이면 뒤의 일)', '토큰 다시 뽑기 말고 auto_fail 나오면 auto_fail: 이 카드 게임에서 빼기'],
     ],
     [

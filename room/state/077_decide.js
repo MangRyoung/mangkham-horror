@@ -363,18 +363,21 @@
   }
 
   /* 나와 내 자산(체력이 있는 것) 모두에 직접 피해 — 자산이 한도에 닿으면 알린다(버리기는 사람이). */
-  function effectDirectHitAll(table, seat, item, effect) {
-    seat.damage += effect.count;
-    const hit = seat.play.filter((one) => soakLimit(one, 'damage') > 0);
-    hit.forEach((one) => (one.damage = (one.damage || 0) + effect.count));
+  function directAll(table, seat, count, kind) {
+    seat.dealt = (seat.dealt || 0) + 1;
+    seat[kind] += count;
+    const hit = seat.play.filter((one) => soakLimit(one, kind) > 0);
+    hit.forEach((one) => (one[kind] = (one[kind] || 0) + count));
     log(
       table,
       seat.name +
-        ': 직접 피해 ' +
-        effect.count +
+        ': 직접 ' +
+        TAKE_WORDS[kind] +
+        ' ' +
+        count +
         (hit.length ? ' — 자산 ' + hit.map((one) => '「' + nameOf(one.code) + '」').join(' · ') + '도.' : '.'),
     );
-    hit.filter(soakFull).forEach((one) => tellFull(table, one, 'damage'));
+    hit.filter(soakFull).forEach((one) => tellFull(table, one, kind));
   }
 
   function effectAroundClueDrop(table, seat, item, effect) {
