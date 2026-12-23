@@ -2294,7 +2294,7 @@
   }
 
   /* 12-22: 마지막에 적 · 자산을 고르는 단추인데 고를 것이 하나도 없으면 값을 치르기 전에 막는다(앞의 일이 받는 사람 · 판을 바꾸면 미리 알 수 없어 그대로 한다). */
-  const PICKING_OPS = ['nearFoe', 'myAssetPick', 'withAsset'];
+  const PICKING_OPS = ['nearFoe', 'myAssetPick', 'withAsset', 'withEnemy'];
   const SHIFTING_OPS = ['toSeat', 'decide', 'sceneStep', 'when'];
 
   function noTargetLeft(table, seat, card, effects) {

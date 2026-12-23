@@ -398,13 +398,19 @@
     return table.enemies.filter((enemy) => far.has(enemy.at) && far.get(enemy.at) <= ENEMY_REACH[reach] && open(enemy));
   }
 
-  function effectWithEnemy(table, seat, item, effect) {
-    const pool = enemiesWithin(table, seat, effect.reach)
+  function pickableEnemies(table, seat, effect) {
+    return enemiesWithin(table, seat, effect.reach)
       .filter((enemy) => !effect.notElite || !isElite(enemy))
       .filter((enemy) => !effect.trait || traitsFit(enemy.code, [effect.trait]))
       .filter((enemy) => !(effect.codes || []).length || effect.codes.includes(enemy.code));
-    askOne(table, seat, item, enemyOptions(pool, effect.effects), '고를 적이 없어요.');
   }
+
+  function effectWithEnemy(table, seat, item, effect) {
+    askOne(table, seat, item, enemyOptions(pickableEnemies(table, seat, effect), effect.effects), '고를 적이 없어요.');
+  }
+
+  /* 12-24 01:20 망령 「바로 할건 바로 해」(길고양이 — 정예만 있는데 고양이만 버려졌다): 「적 고르기」로 끝나는 단추도 고를 적이 없으면 값을 치르기 전에 막는다. */
+  DECIDE_CAN.withEnemy = (table, seat, item, effect) => pickableEnemies(table, seat, effect).length > 0;
 
   function enemyOptions(enemies, effects) {
     return enemies.map((enemy) => ({

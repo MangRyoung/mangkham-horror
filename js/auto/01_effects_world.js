@@ -135,7 +135,7 @@
       ['이 적에게 「고른 적 …」 일들을', '이 적으로: 고른 적 피해 1'],
     ],
     [
-      new RegExp('^적 모두 (여기|내 장소|이어진 곳까지|어디든|이어진 곳)' + FOE_TAIL + ': (.+?)(?: / 없으면: (.+))?$'),
+      new RegExp('^적 모두 (여기|내 장소|이어진 곳까지|어디든|이어진 곳|떠난 곳)' + FOE_TAIL + ': (.+?)(?: / 없으면: (.+))?$'),
       'eachFoe',
       (found) => Object.assign({ reach: found[1], effects: parseLinked(found[5]), none: found[6] ? parseLinked(found[6]) : [] }, foeFilter(found, 2)),
       ['그 적마다 「고른 적 …」 일들을(여기 = 이 카드가 있는 장소)', '적 모두 어디든 특성 Spider: 고른 적 준비'],

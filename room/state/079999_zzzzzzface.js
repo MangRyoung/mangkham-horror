@@ -230,6 +230,8 @@
   });
   Object.assign(SEAT_SWITCHES, { explorerSeat: effectExplorerSeat });
   Object.assign(CARD_EFFECTS, {
+    /* 12-24: 받는 사람만 바꾸는 일이라 하는 일은 없다 — 이 줄이 없어 「탐사한 조사자에게」가 든 뒷면(기원의 탐색 등)이 넘길 때 멈췄다. */
+    explorerSeat: () => undefined,
     takeCard: effectTakeCard,
     laidPut: effectLaidPut,
     countSeat: effectCountSeat,

@@ -2193,7 +2193,7 @@ MKH.auto = (function () {
       ['이 적에게 「고른 적 …」 일들을', '이 적으로: 고른 적 피해 1'],
     ],
     [
-      new RegExp('^적 모두 (여기|내 장소|이어진 곳까지|어디든|이어진 곳)' + FOE_TAIL + ': (.+?)(?: / 없으면: (.+))?$'),
+      new RegExp('^적 모두 (여기|내 장소|이어진 곳까지|어디든|이어진 곳|떠난 곳)' + FOE_TAIL + ': (.+?)(?: / 없으면: (.+))?$'),
       'eachFoe',
       (found) => Object.assign({ reach: found[1], effects: parseLinked(found[5]), none: found[6] ? parseLinked(found[6]) : [] }, foeFilter(found, 2)),
       ['그 적마다 「고른 적 …」 일들을(여기 = 이 카드가 있는 장소)', '적 모두 어디든 특성 Spider: 고른 적 준비'],
@@ -6218,6 +6218,9 @@ MKH.auto = (function () {
   WORLD_EVENTS.push('자원 씀', '판정 시작');
   MORE_IF_CONDS.push([/^뽑은 조우 카드 적$/, () => ({ kind: 'lastDrawnFoe', want: true })]);
   MORE_IF_CONDS.push([/^놓인 카드 있음 (\S+)$/, (found) => ({ kind: 'laidAnywhere', want: true, codes: found[1].split('|') })]);
+  /* ── 조각 01_effects_world_zzzzzzzmore7.js — 검토 뒤 바로 한 카드(12-24): 이 카드 토큰이 딱 n개일 때(붉은 시계)(실행 room/state 079999_zzzzzzzzzzzzleft8) ── */
+  /* 12-24 01:20 망령 「바로 할건 바로 해」(노트 807 의 3 · 6 · 9 · 10 · 11 · 12 · 1번): 대부분 있던 구문으로 적었고, 없던 조건 하나만 여기에. */
+  MORE_IF_CONDS.push([/^이 카드 토큰 딱 (\d+)$/, (found) => ({ kind: 'tokensExactly', want: true, count: Number(found[1]) })]);
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [

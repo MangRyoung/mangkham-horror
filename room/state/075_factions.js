@@ -377,11 +377,11 @@
     const most = Math.max(0, ...counts.map(([, count]) => count));
     counts.filter(([, count]) => most && count === most).forEach(([name]) => factionDoom(table, name, effect.by, item.code));
   }
+  /* 12-24: 비술 입문자의 파멸은 이제 카드 위 파멸(item.doom — 판의 파멸로 센다)이라 그것도 같이 센다. */
   function playerDoom(table) {
     return seatList(table)
       .flatMap((seat) => seat.play)
-      .filter((item) => MKH.auto.usesLabel(item.code) === '파멸')
-      .reduce((sum, item) => sum + (item.tokens || 0), 0);
+      .reduce((sum, item) => sum + (item.doom || 0) + (MKH.auto.usesLabel(item.code) === '파멸' ? item.tokens || 0 : 0), 0);
   }
   /* 고친 뒤 플레이어 카드의 파멸이 늘었고 지금 주요목적이 「강제 플레이어 카드 파멸: 주요사건에도」면, 늘어난 만큼 판 위 띠로 묻는다(table.doomAsk). */
   function playerDoomPlaced(before, after) {

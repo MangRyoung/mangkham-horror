@@ -5083,7 +5083,7 @@ MKH.tablestate = (function () {
   }
 
   /* 12-22: 마지막에 적 · 자산을 고르는 단추인데 고를 것이 하나도 없으면 값을 치르기 전에 막는다(앞의 일이 받는 사람 · 판을 바꾸면 미리 알 수 없어 그대로 한다). */
-  const PICKING_OPS = ['nearFoe', 'myAssetPick', 'withAsset'];
+  const PICKING_OPS = ['nearFoe', 'myAssetPick', 'withAsset', 'withEnemy'];
   const SHIFTING_OPS = ['toSeat', 'decide', 'sceneStep', 'when'];
 
   function noTargetLeft(table, seat, card, effects) {
@@ -9164,11 +9164,11 @@ MKH.tablestate = (function () {
     const most = Math.max(0, ...counts.map(([, count]) => count));
     counts.filter(([, count]) => most && count === most).forEach(([name]) => factionDoom(table, name, effect.by, item.code));
   }
+  /* 12-24: 비술 입문자의 파멸은 이제 카드 위 파멸(item.doom — 판의 파멸로 센다)이라 그것도 같이 센다. */
   function playerDoom(table) {
     return seatList(table)
       .flatMap((seat) => seat.play)
-      .filter((item) => MKH.auto.usesLabel(item.code) === '파멸')
-      .reduce((sum, item) => sum + (item.tokens || 0), 0);
+      .reduce((sum, item) => sum + (item.doom || 0) + (MKH.auto.usesLabel(item.code) === '파멸' ? item.tokens || 0 : 0), 0);
   }
   /* 고친 뒤 플레이어 카드의 파멸이 늘었고 지금 주요목적이 「강제 플레이어 카드 파멸: 주요사건에도」면, 늘어난 만큼 판 위 띠로 묻는다(table.doomAsk). */
   function playerDoomPlaced(before, after) {
@@ -13458,13 +13458,19 @@ MKH.tablestate = (function () {
     return table.enemies.filter((enemy) => far.has(enemy.at) && far.get(enemy.at) <= ENEMY_REACH[reach] && open(enemy));
   }
 
-  function effectWithEnemy(table, seat, item, effect) {
-    const pool = enemiesWithin(table, seat, effect.reach)
+  function pickableEnemies(table, seat, effect) {
+    return enemiesWithin(table, seat, effect.reach)
       .filter((enemy) => !effect.notElite || !isElite(enemy))
       .filter((enemy) => !effect.trait || traitsFit(enemy.code, [effect.trait]))
       .filter((enemy) => !(effect.codes || []).length || effect.codes.includes(enemy.code));
-    askOne(table, seat, item, enemyOptions(pool, effect.effects), '고를 적이 없어요.');
   }
+
+  function effectWithEnemy(table, seat, item, effect) {
+    askOne(table, seat, item, enemyOptions(pickableEnemies(table, seat, effect), effect.effects), '고를 적이 없어요.');
+  }
+
+  /* 12-24 01:20 망령 「바로 할건 바로 해」(길고양이 — 정예만 있는데 고양이만 버려졌다): 「적 고르기」로 끝나는 단추도 고를 적이 없으면 값을 치르기 전에 막는다. */
+  DECIDE_CAN.withEnemy = (table, seat, item, effect) => pickableEnemies(table, seat, effect).length > 0;
 
   function enemyOptions(enemies, effects) {
     return enemies.map((enemy) => ({
@@ -34042,6 +34048,8 @@ MKH.tablestate = (function () {
   });
   Object.assign(SEAT_SWITCHES, { explorerSeat: effectExplorerSeat });
   Object.assign(CARD_EFFECTS, {
+    /* 12-24: 받는 사람만 바꾸는 일이라 하는 일은 없다 — 이 줄이 없어 「탐사한 조사자에게」가 든 뒷면(기원의 탐색 등)이 넘길 때 멈췄다. */
+    explorerSeat: () => undefined,
     takeCard: effectTakeCard,
     laidPut: effectLaidPut,
     countSeat: effectCountSeat,
@@ -41777,6 +41785,12 @@ MKH.tablestate = (function () {
     delete seat.soakBack;
     return back;
   }
+  /* ── 조각 079999_zzzzzzzzzzzzleft8.js — 검토 뒤 바로 한 카드(12-24): 떠난 장소의 적(Drawing Heat) · 토큰이 딱 n개(붉은 시계) ── */
+  /* 12-24 01:20 망령 「바로 할건 바로 해」: 「적 모두 떠난 곳 …」 — 「강제 떠남 뒤」에 방금 떠난 장소의 적들. */
+  EACH_REACH['떠난 곳'] = (table) => [placeOf(table, eventOf(table).from)];
+
+  /* 붉은 시계 「충전이 정확히 n개면」. */
+  IF_CHECKS.tokensExactly = (table, seat, cond, item) => ((zoneItem(seat, 'play', item.uid) || item).tokens || 0) === cond.count;
   /* ── 조각 07999_odds.js — 판정 미리보기: 성공 확률 · 실패하는 토큰 · 손 카드 한 장의 몫 · 「지금 이걸로 판정하면」 ── */
   /* 12-23 22:11 망령 「스킬체크/덱 ui나 구조, 조작 더 개선」: 판정 띠 · 판정 창 · 손 카드가 같은 셈을 쓴다. 탁자는 고치지 않는다(사본으로만). */
 
