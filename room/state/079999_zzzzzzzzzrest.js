@@ -546,6 +546,7 @@
 
   /* 조작이 끝날 때마다. */
   function restSweep(before, after) {
+    justSweep(before, after);
     wornBlankSweep(after);
     giftSweep(after);
     playSweep(before, after);

@@ -689,6 +689,7 @@
     if (code) {
       seat.hand.push(code);
       seat.justDrawn = code;
+      seat.drawCount = (seat.drawCount || 0) + 1;
       moveLog(table, seat.name + ': 카드를 뽑았어요.', '', { seat });
       revealWeakness(table, seat, code);
       noteDrawn(table, seat, code);
@@ -841,6 +842,7 @@
   function discardFromHand(table, seat, handIndex) {
     const [code] = seat.hand.splice(handIndex, 1);
     seat.discard.push(code);
+    seat.lastDropped = code;
     moveLog(table, seat.name + ': 손에서 「' + nameOf(code) + '」을(를) 버렸어요.', code, { seat });
   }
 

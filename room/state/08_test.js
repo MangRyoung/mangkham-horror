@@ -746,6 +746,9 @@
     '조우 카드 판정': (table, seat, test) => ((MKH.data.card(test.source) || {}).faction_code === 'mythos' ? 1 : 0),
     '더 나온 토큰': (table) => Math.max(0, table.drawn.length - 1),
     '버린 더미 같은 카드': (table, seat, test, code) => seat.discard.filter((one) => nameOf(one) === nameOf(code)).length,
+    /* 12-23 위험성 계산 · 비정함: 이번 차례에 쓴 행동(지금 판정의 것까지) · 이번 라운드에 성공한 공격. */
+    '이번 차례 쓴 행동': (table, seat) => seat.actsSpent || 0,
+    '이번 라운드 성공한 공격': roundHits,
   });
   const SOURCE_COUNT = '판정한 카드 ';
 

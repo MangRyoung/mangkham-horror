@@ -56,6 +56,7 @@
   function clearTurnCounts(seat) {
     delete seat.actsSpent;
     delete seat.turnFails;
+    delete seat.turnMoves;
   }
 
   Object.assign(IF_CHECKS, {

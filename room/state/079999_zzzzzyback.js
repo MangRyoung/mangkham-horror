@@ -163,7 +163,7 @@
   function effectRecordX(table, seat, item, effect) {
     const seen = MKH.tablejudge && MKH.tablejudge.peek(table);
     const [sec, id] = effect.key.split('/');
-    if (!seen || !seen.state.flag(sec, id)) {
+    if (!seen || (id && !seen.state.flag(sec, id))) {
       runEffects(table, seat, item, [effect.ask]);
       return;
     }

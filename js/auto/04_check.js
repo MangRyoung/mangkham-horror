@@ -884,7 +884,42 @@
   }
 
   /* 이 카드에 얹는 토큰의 종류 이름(구문 「사용: 탄약 4」의 「탄약」). 구문이 없으면 빈 글. TTS 자료에 영어로 적힌 종류는 표 USE_WORDS 로 옮긴다. */
-  const USE_WORDS = { Universal: '토큰', Horror: '공포', Damage: '피해', Doom: '파멸', Key: '열쇠' };
+  const USE_WORDS = {
+    Universal: '토큰',
+    Horror: '공포',
+    Damage: '피해',
+    Doom: '파멸',
+    Key: '열쇠',
+    Click: '째깍',
+    Shell: '대구경탄',
+    Inspiration: '영감',
+    Bounty: '현상금',
+    Chance: '기회',
+    Growth: '생장',
+    Renown: '명성',
+    Wish: '염원',
+    Discovery: '발견',
+    Obligation: '의무',
+    Sign: '징조',
+    Suspicion: '의심',
+    Portent: '전조',
+    Obsession: '집착',
+    Brilliance: '광휘',
+    Truth: '진실',
+    Arrow: '화살',
+    Rumor: '소문',
+    Corruption: '타락',
+    Leads: '실마리',
+    Try: '시도',
+    Aether: '에테르',
+    /* TTS 도우미가 「쓸 수 있는 횟수」로 단 것(카드 글에는 토큰 이름이 없다). */
+    Explore: '횟수',
+    PlayItem: '횟수',
+    Fight: '횟수',
+    Move: '횟수',
+    Reaction: '횟수',
+    Engage: '횟수',
+  };
 
   function usesLabel(code) {
     const [use] = effects('cards', code, 'uses');

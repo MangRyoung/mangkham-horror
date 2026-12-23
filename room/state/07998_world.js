@@ -1081,6 +1081,14 @@
     return rules.reduce((found, rule) => (found.length ? found : placesByRule(table, seat, item, rule)), []);
   }
 
+  /* 12-23 아치형 통로: 고를 장소의 이름이 같으면 내 자리에서 몇 칸 떨어진 곳인지 덧붙인다. */
+  function placeApart(table, seat, place, pool) {
+    const word = placeWord(place);
+    const twin = pool.some((other) => other !== place && placeWord(other) === word);
+    const steps = twin && seat && seat.at ? stepsApart(table, seat.at, place.uid) : -1;
+    return steps > 0 ? word + ' (' + steps + '칸 떨어짐)' : word;
+  }
+
   function effectOnPlaces(table, seat, item, effect) {
     const pool = placesByRule(table, seat, item, effect);
     if (!pool.length) {
@@ -1096,7 +1104,7 @@
       seat || seatList(table)[0],
       item,
       pool.map((place) => ({
-        text: placeWord(place),
+        text: placeApart(table, seat, place, pool),
         tile: { place: place.uid },
         effects: [{ op: 'atPlace', place: place.uid, uid: item.uid || '', shown: item.shown, effects: effect.effects }],
       })),

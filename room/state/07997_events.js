@@ -228,7 +228,7 @@
       return list;
     }
     if (seat) {
-      [{ code: seat.code }].concat(seat.play, seat.threat).forEach((item) => item.uid !== event.skip && add('', item));
+      [{ code: seat.code }].concat(seat.play, seat.threat).forEach((item) => (!event.skip || item.uid !== event.skip) && add('', item));
       seat.hand.forEach((code) => add('손 ', { code }));
     }
     threadDecks(table).forEach((name) => {
@@ -320,6 +320,7 @@
   function noteDeeds(table, events) {
     events.forEach((event) => {
       const seat = table.seats[event.seat];
+      noteCounts(table, event);
       if (seat && table.active === seat.id && !(seat.did || []).includes(event.what)) {
         seat.did = (seat.did || []).concat(event.what);
       }
@@ -332,7 +333,7 @@
   /* 쓰러진 적(판에서 빠진 뒤라 카드 번호 foe 로) · 그 적에 붙어 있던 카드. 받는 조사자는 판정한 · 교전했던 · 차례인 사람. */
   function defeatHappened(table, enemy) {
     const seat = (table.test && table.test.seat) || enemy.engaged || table.active || table.order[0];
-    happen('적 쓰러짐', { seat, place: enemy.at, foe: enemy.code, count: enemy.doom || 0, clues: enemy.clues || 0 });
+    happen('적 쓰러짐', { seat, place: enemy.at, foe: enemy.code, count: enemy.doom || 0, clues: enemy.clues || 0, res: enemy.res || 0 });
     const items = (enemy.attached || []).map((one) => ({ code: one.code, place: enemy.at, owner: one.owner }));
     if (items.length) {
       happen('붙은 적 쓰러짐', { seat, place: enemy.at, foe: enemy.code, items });

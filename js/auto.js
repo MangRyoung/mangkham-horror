@@ -1274,10 +1274,14 @@ MKH.auto = (function () {
       ['몇을 낼지 골라 그만큼 내고, 뒤의 일의 X 를 그 수로(단서는 「내고」 = 내 장소에, 「쓰고」 = 더미로)', '자원 X 내고 1~3: 판정 보정 +X'],
     ],
     [
-      /^수 X 고르기 (\d+)~(\d+) (.+?): (.+)$/,
+      /* 12-23: 「= <셈>」을 적으면 탁자가 아는 수는 묻지 않는다 — 모를 때만 고른다. */
+      /^수 X 고르기 (\d+)~(\d+) (.+?)(?: = ([^:=]+))?: (.+)$/,
       'askX',
-      (found) => ({ from: Number(found[1]), to: Number(found[2]), what: found[3], text: found[4] }),
-      ['탁자가 못 세는 수를 사람이 골라 뒤의 일의 X 로', '수 X 고르기 1~5 이번 차례에 한 행동: 자원 +X'],
+      (found) => Object.assign({ from: Number(found[1]), to: Number(found[2]), what: found[3], text: found[5] }, found[4] ? { known: found[4] } : {}),
+      [
+        '사람이 고른 수를 뒤의 일의 X 로(「= <셈>」은 탁자가 셀 수 있으면 묻지 않고 그 수로)',
+        '수 X 고르기 1~5 방금 뽑은 카드 = 방금 뽑은 카드 수: 자원 +X',
+      ],
     ],
     [
       /^같은 카드 (\d+)장 올림이면 (.+)$/,
@@ -5480,6 +5484,29 @@ MKH.auto = (function () {
     [/^고른 적 키워드 (\S+)$/, (found) => ({ kind: 'pickedWord', want: true, word: found[1] })],
   );
   WORLD_EVENTS.push('행동');
+  /* ── 조각 01_effects_world_zzzzzzzjust.js — 탁자가 이미 아는 「방금 …」 수로 하는 일(실행 room/state 079999_zzzzzzzzzzzzjust) ── */
+  /* 12-23 망령 「손으로 남은거 못해본 것 다 해봐」. */
+  EFFECTS.push(
+    [
+      /^방금 자산 덱에 섞고 그만큼 자원$/,
+      'tommyShuffle',
+      () => ({}),
+      ['방금 쓰러진 내 자산이 받은 피해 · 공포만큼 자원을 얻고 그 자산을 덱에 섞기', '방금 자산 덱에 섞고 그만큼 자원'],
+    ],
+    [
+      /^방금 적에 이 카드 토큰 (\d+)까지$/,
+      'tokensToFoe',
+      (found) => ({ most: Number(found[1]) }),
+      ['방금 들어온 적에 이 카드의 토큰을 그 적의 체력까지 옮겨 놓기(몇 개인지 고름)', '방금 적에 이 카드 토큰 3까지'],
+    ],
+    [
+      /^손 1장 버리고 (의지|지식|힘|민첩) 아이콘 X: (.+)$/,
+      'handIcons',
+      (found) => ({ skill: SKILL_KEYS[found[1]], text: found[2] }),
+      ['손에서 한 장을 골라 버리고 그 카드의 그 아이콘 수를 뒤의 일의 X 로(없으면 뒤의 일을 안 함)', '손 1장 버리고 의지 아이콘 X: 자원 +X'],
+    ],
+  );
+
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [
@@ -10088,7 +10115,42 @@ MKH.auto = (function () {
   }
 
   /* 이 카드에 얹는 토큰의 종류 이름(구문 「사용: 탄약 4」의 「탄약」). 구문이 없으면 빈 글. TTS 자료에 영어로 적힌 종류는 표 USE_WORDS 로 옮긴다. */
-  const USE_WORDS = { Universal: '토큰', Horror: '공포', Damage: '피해', Doom: '파멸', Key: '열쇠' };
+  const USE_WORDS = {
+    Universal: '토큰',
+    Horror: '공포',
+    Damage: '피해',
+    Doom: '파멸',
+    Key: '열쇠',
+    Click: '째깍',
+    Shell: '대구경탄',
+    Inspiration: '영감',
+    Bounty: '현상금',
+    Chance: '기회',
+    Growth: '생장',
+    Renown: '명성',
+    Wish: '염원',
+    Discovery: '발견',
+    Obligation: '의무',
+    Sign: '징조',
+    Suspicion: '의심',
+    Portent: '전조',
+    Obsession: '집착',
+    Brilliance: '광휘',
+    Truth: '진실',
+    Arrow: '화살',
+    Rumor: '소문',
+    Corruption: '타락',
+    Leads: '실마리',
+    Try: '시도',
+    Aether: '에테르',
+    /* TTS 도우미가 「쓸 수 있는 횟수」로 단 것(카드 글에는 토큰 이름이 없다). */
+    Explore: '횟수',
+    PlayItem: '횟수',
+    Fight: '횟수',
+    Move: '횟수',
+    Reaction: '횟수',
+    Engage: '횟수',
+  };
 
   function usesLabel(code) {
     const [use] = effects('cards', code, 'uses');

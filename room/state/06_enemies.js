@@ -1497,6 +1497,7 @@
     rememberSpot(table, enemy);
     table.lastDefeated = enemy.code;
     table.fallenClues = enemy.clues || 0;
+    table.fallenRes = enemy.res || 0;
     defeatHappened(table, enemy);
     attachedDefeat(table, enemy);
     hatchetDrops(table, enemy);
