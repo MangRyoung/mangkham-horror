@@ -1112,6 +1112,7 @@
     }
     seat.damage += strike.damage;
     seat.horror += strike.horror;
+    noteHit(table, seat, enemy.code, strike.damage, strike.horror);
     /* 12-17 09:34 「공격을 취소한다」 사건(포위 · 몸으로 막기 …)이 무르도록 가장 최근 공격을 적어 둔다. */
     table.lastAttack = { seat: seat.id, enemy: enemy.uid, damage: strike.damage, horror: strike.horror, logN: table.logN || 0 };
     seat.struckRound = table.round;
@@ -1743,6 +1744,13 @@
     soakLimit,
     soakFull,
     soakEnds,
+    activeHit,
+    hitName,
+    soakWhyNot,
+    seatShieldKinds,
+    shieldCancel,
+    shieldOnAsset,
+    soakOpens,
     fallAsks,
     anySoaking,
     moveSoak,

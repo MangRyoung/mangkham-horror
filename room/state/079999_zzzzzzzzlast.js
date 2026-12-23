@@ -126,6 +126,7 @@
 
   /* 조작이 끝날 때마다 보는 것들. */
   function lastSweep(before, after) {
+    hitsSweep(before, after);
     exploreBackSweep(after);
     aimSweep(before, after);
     foesEnter(before, after, true);

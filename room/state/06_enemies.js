@@ -677,6 +677,9 @@
         .filter((other) => other.id === seat.id || (seat.at && other.at === seat.at))
         .flatMap((other) => other.play.filter(hasRoom).map((item) => ({ id: other.id + ':' + item.uid, card: item.code, owner: other.id })));
     }
+    if (kind === '체력 카드') {
+      return healthHosts(table, seat, hasRoom);
+    }
     if (kind === '적') {
       return table.enemies
         .filter((enemy) => (!seat || !seat.at || enemy.at === seat.at || enemy.engaged === seat.id) && hasRoom(enemy))
@@ -693,6 +696,10 @@
 
   /* 손에서 내며 붙인다(비용 pay · 빠르지 않으면 행동 1). */
   function playAttached(table, seat, handIndex, pay, target) {
+    if (String(target).startsWith('seat:')) {
+      playOntoSeat(table, seat, handIndex, pay, table.seats[String(target).slice(5)]);
+      return;
+    }
     const host = cardHost(table, target);
     if (!host) {
       return;

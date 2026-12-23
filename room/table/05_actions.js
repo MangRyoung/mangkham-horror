@@ -1254,7 +1254,16 @@
     soakOpen: () => openSoak(shownSeat(table()).id),
     soakMove: (data) => {
       const [uid, kind] = data.id.split(':');
-      changeSoakSeat((seat, next) => rules().moveSoak(next, seat, uid, kind, Number(data.by)));
+      changeSoakSeat((seat, next) => rules().moveSoak(next, seat, uid, kind, Number(data.by), ui.soakHit || ''));
+      openSoak();
+    },
+    /* 12-24 「각 공격 별로 피해/공포를 나누기」: 나눌 묶음 고르기 · 조사자 카드에 붙은 혼령 방패로 1 취소. */
+    soakHit: (data) => {
+      ui.soakHit = data.id;
+      openSoak();
+    },
+    soakShield: (data) => {
+      changeSoakSeat((seat, next) => rules().shieldCancel(next, seat, ui.soakHit || '', data.id));
       openSoak();
     },
     soakDiscard: (data) => {

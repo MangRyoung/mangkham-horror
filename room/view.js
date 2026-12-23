@@ -1118,45 +1118,86 @@ MKH.tableview = (function () {
 
   /* 12-10 00:58 망령 「자산이 대신 받는 피해 나누기」: 피해 나누기 창 — 왼쪽에 조사자(지금 피해 · 공포), 오른쪽에 체력 · 정신력이 있는 자산 타일.
      자산마다 「피해 1 받기」 · 「공포 1 받기」(받을 수 없으면 흐림)와 되돌리는 − 단추. 다 찬 자산은 「쓰러짐」 딱지와 「버리기」. */
-  function soakPickHtml(table, seat, item, kind) {
+  function soakPickHtml(table, seat, item, kind, hitId) {
     const limit = rules().soakLimit(item, kind);
     if (!limit || !rules().soakAllows(table, seat, item, kind)) {
       return '';
     }
     const held = item[kind] || 0;
     const id = escape(item.uid + ':' + kind);
-    const canTake = seat[kind] > 0 && held < limit;
+    const why = rules().soakWhyNot(table, seat, item, kind, hitId);
+    const canTake = seat[kind] > 0 && held < limit && !why;
     return (
       `<div class="soakrow">${meterHtml(TAKE_LABELS[kind], held, limit, kind)}` +
       `<button class="ghost mini" data-do="soakMove" data-id="${id}" data-by="-1"${held ? '' : ' disabled'} title="되돌리기">−</button>` +
-      `<button class="targetdoes ${kind}" data-do="soakMove" data-id="${id}" data-by="1"${canTake ? '' : ' disabled'}>${TAKE_LABELS[kind]} 1 받기</button></div>`
+      `<button class="targetdoes ${kind}" data-do="soakMove" data-id="${id}" data-by="1"${canTake ? '' : ' disabled'}${why ? ` title="${escape(why)}"` : ''}>${TAKE_LABELS[kind]} 1 받기</button></div>`
     );
   }
 
-  function soakTileHtml(table, seat, item) {
+  /* 12-24 혼령 방패가 붙은 자산: 지금 묶음에서 처음 받는 1 은 취소된다고 타일에 적어 둔다. */
+  function soakShieldNote(table, item, hit) {
+    const shield = rules().shieldOnAsset(table, item);
+    if (!shield) {
+      return '';
+    }
+    const spent = hit && hit.shielded.includes(item.uid);
+    return `<small class="soaknote">「${escape(cardOf(shield.code).name)}」 — ${spent ? '이 묶음에서는 이미 취소했어요' : '첫 1 취소'}</small>`;
+  }
+
+  function soakTileHtml(table, seat, item, hit) {
     const full = rules().soakFull(item);
     const owner = rules()
       .seatList(table)
       .find((other) => other.play.includes(item));
     const whose = owner && owner.id !== seat.id ? `<small>${escape(owner.name)}의 자산 — 대신 받기</small>` : '';
+    const hitId = hit ? hit.id : '';
     return (
       `<div class="targettile seat soak${full ? ' full' : ''}"><span class="targetart" data-code="${escape(item.code)}">${MKH.locmap.sprite(item.code)}</span>` +
-      `<b>${escape(cardOf(item.code).name)}</b>${whose}${soakPickHtml(table, seat, item, 'damage')}${soakPickHtml(table, seat, item, 'horror')}` +
+      `<b>${escape(cardOf(item.code).name)}</b>${whose}${soakShieldNote(table, item, hit)}${soakPickHtml(table, seat, item, 'damage', hitId)}${soakPickHtml(table, seat, item, 'horror', hitId)}` +
       (full ? `<button class="soakdrop" data-do="soakDiscard" data-id="${escape(item.uid)}">쓰러짐 — 버리기</button>` : '') +
       '</div>'
     );
   }
 
-  function soakHtml(table, seat) {
+  const HIT_KINDS_SHOWN = ['damage', 'horror'];
+
+  /* 12-24 01:40 망령 「각 공격 별로 피해/공포를 나누기」: 받은 묶음 줄 — 묶음을 누르면 그 묶음의 것을 나눈다(남은 것이 없는 묶음은 흐리게). */
+  function soakHitHtml(hit, active, order) {
+    const took = HIT_KINDS_SHOWN.filter((kind) => hit[kind]).map((kind) => TAKE_LABELS[kind] + ' ' + hit[kind]);
+    const left = HIT_KINDS_SHOWN.filter((kind) => hit.left[kind]).map((kind) => TAKE_LABELS[kind] + ' ' + hit.left[kind]);
+    const done = !left.length;
+    return (
+      `<button class="soakhit${active ? ' on' : ''}" data-do="soakHit" data-id="${escape(hit.id)}"${done ? ' disabled' : ''}>` +
+      `<b>${order}${escape(rules().hitName(hit))}</b> ${escape(took.join(' · '))}<small>${done ? '다 나눔' : '남음 ' + escape(left.join(' · '))}</small></button>`
+    );
+  }
+
+  function soakHitsHtml(seat, hit) {
+    const hits = seat.hits || [];
+    return hits.length
+      ? `<div class="soakhits"><span class="hint">받은 것${hits.length > 1 ? ' — 눌러서 하나씩 나눠요' : ''}</span>${hits.map((one, index) => soakHitHtml(one, one === hit, hits.length > 1 ? index + 1 + '. ' : '')).join('')}</div>`
+      : '';
+  }
+
+  /* 조사자 카드에 붙은 혼령 방패: 지금 묶음에서 조사자에게 남은 것 1 을 취소하는 단추. */
+  function soakSeatShieldHtml(table, seat, hit) {
+    return rules()
+      .seatShieldKinds(table, seat, hit ? hit.id : '')
+      .map((kind) => `<button class="targetdoes ${kind}" data-do="soakShield" data-id="${kind}">방패로 ${TAKE_LABELS[kind]} 1 취소</button>`)
+      .join('');
+  }
+
+  function soakHtml(table, seat, hitId) {
+    const hit = rules().activeHit(seat, hitId);
     const who =
       `<div class="targettile seat">${faceHtml(seat, 'big')}<b>${escape(seat.name)}</b>` +
       meterHtml('피해', seat.damage, rules().seatStat(seat, 'health'), 'damage') +
       meterHtml('공포', seat.horror, rules().seatStat(seat, 'sanity'), 'horror') +
-      '<small>여기 쌓인 것을 자산이 대신 받아요</small></div>';
+      `<small>여기 쌓인 것을 자산이 대신 받아요</small>${soakSeatShieldHtml(table, seat, hit)}</div>`;
     const tiles = rules()
       .soakItems(seat, table)
-      .map((item) => soakTileHtml(table, seat, item));
-    return `<div class="targetgrid">${who}${tiles.join('')}</div>`;
+      .map((item) => soakTileHtml(table, seat, item, hit));
+    return `${soakHitsHtml(seat, hit)}<div class="targetgrid">${who}${tiles.join('')}</div>`;
   }
 
   /* 12-23 00:31 나누기 창(도합 치유 · 피해와 공포 옮기기): 줄마다 카드 그림 · 지금 수(누른 만큼 바뀐 모습) · 단추.

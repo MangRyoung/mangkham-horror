@@ -462,7 +462,7 @@ MKH.table = (function () {
         const was = before.seats[seat.id];
         /* seat.dealt: 카드 글대로 이미 자산까지 나눈 피해(직접 피해 · 「자산에 먼저」) — 나누기 창을 열지 않는다. */
         const took = was && (seat.dealt || 0) === (was.dealt || 0) && (seat.damage > was.damage || seat.horror > was.horror);
-        return took && rules().soakItems(seat, after).length > 0;
+        return took && rules().soakOpens(after, seat);
       });
     return hurt ? hurt.id : '';
   }
@@ -3176,7 +3176,7 @@ MKH.table = (function () {
   /* 피해 나누기 창(지금 매트에 보이는 조사자의 것). 옮길 때마다 새 모습으로 다시 연다. */
   function openSoak(seatId = ui.soakSeat || shownSeat(table()).id) {
     ui.soakSeat = seatId;
-    openDialog('soak', { table: table(), seatId });
+    openDialog('soak', { table: table(), seatId, hitId: ui.soakHit || '' });
   }
 
   /* 피해 나누기 창이 보여 주는 조사자를 고친다(매트에 보이는 조사자와 다를 수 있다 — 적의 공격을 받은 조사자). */
@@ -7015,7 +7015,16 @@ MKH.table = (function () {
     soakOpen: () => openSoak(shownSeat(table()).id),
     soakMove: (data) => {
       const [uid, kind] = data.id.split(':');
-      changeSoakSeat((seat, next) => rules().moveSoak(next, seat, uid, kind, Number(data.by)));
+      changeSoakSeat((seat, next) => rules().moveSoak(next, seat, uid, kind, Number(data.by), ui.soakHit || ''));
+      openSoak();
+    },
+    /* 12-24 「각 공격 별로 피해/공포를 나누기」: 나눌 묶음 고르기 · 조사자 카드에 붙은 혼령 방패로 1 취소. */
+    soakHit: (data) => {
+      ui.soakHit = data.id;
+      openSoak();
+    },
+    soakShield: (data) => {
+      changeSoakSeat((seat, next) => rules().shieldCancel(next, seat, ui.soakHit || '', data.id));
       openSoak();
     },
     soakDiscard: (data) => {

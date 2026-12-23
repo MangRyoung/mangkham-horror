@@ -461,7 +461,7 @@ MKH.table = (function () {
         const was = before.seats[seat.id];
         /* seat.dealt: 카드 글대로 이미 자산까지 나눈 피해(직접 피해 · 「자산에 먼저」) — 나누기 창을 열지 않는다. */
         const took = was && (seat.dealt || 0) === (was.dealt || 0) && (seat.damage > was.damage || seat.horror > was.horror);
-        return took && rules().soakItems(seat, after).length > 0;
+        return took && rules().soakOpens(after, seat);
       });
     return hurt ? hurt.id : '';
   }

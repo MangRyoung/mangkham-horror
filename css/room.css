@@ -3873,6 +3873,41 @@ img.gi {
 .soakrow .targetdoes {
   flex: 1;
 }
+/* 12-24 받은 묶음 줄(공격마다 따로 나누기) · 혼령 방패 알림 */
+.soakhits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.roomdialog .soakhit {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 5px 12px;
+  border: 1px solid var(--gold-dim) !important;
+  border-radius: 999px;
+  background: transparent !important;
+  color: inherit !important;
+  font-size: 13px;
+  font-weight: 400;
+}
+.roomdialog .soakhit.on {
+  border-color: var(--gold) !important;
+  background: rgba(217, 184, 106, 0.18) !important;
+}
+.roomdialog .soakhit[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+.soakhit small {
+  opacity: 0.8;
+}
+.targettile .soaknote {
+  color: #9cc7ea;
+}
 .pilegrid.big {
   --cw: 170px;
   justify-content: center;

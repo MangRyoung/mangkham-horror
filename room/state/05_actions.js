@@ -367,7 +367,8 @@
   }
 
   /* 조사자의 피해 · 공포 1 을 자산으로(by 1), 또는 자산의 것을 조사자에게 되돌린다(by -1). 옮길 것이 없거나 한도를 넘으면 그대로 둔다. */
-  function moveSoak(table, seat, uid, kind, by) {
+  /* 12-24 01:40 망령 「각 공격 별로 피해/공포를 나누기」: hitId = 지금 나누는 묶음(07993_hits — 묶음에 남은 것만 옮기고, 고고학 기금 · 혼령 방패가 여기서 걸린다). */
+  function moveSoak(table, seat, uid, kind, by, hitId) {
     const item = soakItemOf(table, seat, uid);
     if (!item) {
       return;
@@ -375,6 +376,14 @@
     const held = item[kind] || 0;
     const fits = by > 0 ? seat[kind] > 0 && held < soakLimit(item, kind) && soakAllows(table, seat, item, kind) : held > 0;
     if (!fits) {
+      return;
+    }
+    const why = by > 0 ? soakWhyNot(table, seat, item, kind, hitId) : '';
+    if (why) {
+      noteLog(table, why);
+      return;
+    }
+    if (hitMoves(table, seat, item, kind, by, hitId)) {
       return;
     }
     seat[kind] -= by;

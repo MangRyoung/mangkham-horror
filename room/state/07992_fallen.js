@@ -52,11 +52,12 @@
   }
 
   function soakEnds(table) {
+    hitsEnd(table);
     seatList(table).forEach((seat) => seat.play.forEach((item) => delete item.soaking));
   }
 
   function anySoaking(table) {
-    return seatList(table).some((seat) => seat.play.some((item) => item.soaking));
+    return seatList(table).some((seat) => seat.play.some((item) => item.soaking)) || shieldWaits(table);
   }
 
   /* 카드 효과로 한도에 닿은 자산: 자동 처리 중이면 조작 끝의 fallenSweep 이 버리고, 껐으면 전처럼 바로 버린다. */

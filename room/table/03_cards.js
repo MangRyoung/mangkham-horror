@@ -389,7 +389,7 @@
   /* 피해 나누기 창(지금 매트에 보이는 조사자의 것). 옮길 때마다 새 모습으로 다시 연다. */
   function openSoak(seatId = ui.soakSeat || shownSeat(table()).id) {
     ui.soakSeat = seatId;
-    openDialog('soak', { table: table(), seatId });
+    openDialog('soak', { table: table(), seatId, hitId: ui.soakHit || '' });
   }
 
   /* 피해 나누기 창이 보여 주는 조사자를 고친다(매트에 보이는 조사자와 다를 수 있다 — 적의 공격을 받은 조사자). */

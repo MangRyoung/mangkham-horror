@@ -212,12 +212,12 @@ MKH.roomdialogs = (function () {
   }
 
   /* 피해 나누기 창(12-10 00:58 망령 「자산이 대신 받는 피해 나누기」). */
-  function soakDialogHtml({ table, seatId }) {
+  function soakDialogHtml({ table, seatId, hitId }) {
     const seat = table.seats[seatId];
     return frame(
       '피해 나누기',
       '<p class="hint">조력자 · 방호구처럼 체력 · 정신력이 있는 자산이 피해 · 공포를 대신 받아요. 1씩 옮기고, 잘못 옮겼으면 − 로 되돌려요.</p>' +
-        view().soakHtml(table, seat),
+        view().soakHtml(table, seat, hitId),
     );
   }
 
