@@ -221,6 +221,27 @@
     return effects('cards', code, 'mineCartAgain').length > 0;
   }
 
+  /* 12-23 갱도 선로(room/state 079999_zzrail). */
+  function rails(code) {
+    return effects('cards', code, 'rails').flatMap((line) => line.ways);
+  }
+
+  const cartHolds = (code) => effects('cards', code, 'cartHold').length > 0;
+  const cartBlock = (code) => effects('cards', code, 'cartBlock').flatMap((line) => line.effects);
+  const cartBefore = (code) => effects('cards', code, 'cartBefore').flatMap((line) => line.effects);
+  const reachesNext = (code) => effects('cards', code, 'reachNext').length > 0;
+  const huntTwice = (code) => effects('cards', code, 'huntTwice').length > 0;
+
+  function pinned(code) {
+    const [line] = effects('cards', code, 'pinned');
+    return line ? (line.every ? 'every' : 'here') : '';
+  }
+
+  function refTwins(code) {
+    const [line] = effects('scen', code, 'refTwins');
+    return line ? line.codes : null;
+  }
+
   function oceanToll(code) {
     const line = effects('cards', code, 'oceanToll')[0];
     return line ? line.actions : 0;
@@ -316,11 +337,21 @@
         .some((trait) => rule.trait.split('|').includes(trait)),
   };
 
+  /* 맞물린 선로(「선로: …」): 옆 칸이고 두 장소의 선로가 서로를 향할 때. */
+  const RAIL_STEPS = { 위: [-1, 0, '아래'], 아래: [1, 0, '위'], 왼쪽: [0, -1, '오른쪽'], 오른쪽: [0, 1, '왼쪽'] };
+
+  function railLinked(place, other) {
+    return rails(place.code).some((way) => {
+      const [down, right, back] = RAIL_STEPS[way];
+      return other.row === place.row + down && other.col === place.col + right && rails(other.code).includes(back);
+    });
+  }
+
   function oneWayLinked(place, other) {
     const side = sideLinks(place.code) && place.row === other.row && Math.abs(place.col - other.col) === 1;
     /* 12-22 손으로(구문 「길 잇기」 · 장소 창) 이어 둔 길 — place.linked 에 상대 장소의 uid. */
     const made = (place.linked || []).includes(other.uid);
-    return side || made || linkRules(place.code).some((rule) => TEXT_LINKS[rule.how](place, other, rule));
+    return side || made || railLinked(place, other) || linkRules(place.code).some((rule) => TEXT_LINKS[rule.how](place, other, rule));
   }
 
   function textLinked(place, other) {
@@ -982,6 +1013,7 @@
       (found) => ({ otherDeck: { stage: Number(found[1]), doom: Number(found[2]), most: found[3] === '이하' } }),
     ],
     [/^\[따로 둠 (\S+)\] (.+)$/, (found) => ({ asideHas: found[1].split('|') })],
+    [/^\[따로 없음 (\S+)\] (.+)$/, (found) => ({ asideNone: found[1].split('|') })],
     /* 12-19 22:55 시험방 제보(도박장 주요목적 1b 「주요사건 1이면 …」 · 과외 활동 「실험체가 판에 있으면 / 없으면」). */
     /* 12-23 혼돈의 손아귀에서 — 어느 쪽 주요목적 덱으로 하고 있나. */
     /* 12-23 필름 파탈 1막 뒷면: 승점 더미에 그 카드가 (모두) 있을 때 · 없을 때 — 아직 조사하지 않은 소품의 영화로 간다. */
@@ -1152,6 +1184,14 @@
     vehicleLaunch,
     mineCart,
     mineCartAgain,
+    rails,
+    cartHolds,
+    cartBlock,
+    cartBefore,
+    reachesNext,
+    huntTwice,
+    pinned,
+    refTwins,
     haunted,
     tekeliTwice,
     tekeliKeep,

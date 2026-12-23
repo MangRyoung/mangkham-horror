@@ -557,13 +557,7 @@
               ]
             : [],
         )
-        .concat(
-          MKH.auto.mineCart(vehicle.code)
-            ? [['vehicleCartStep', '광차 한 칸 (바라보는 쪽: ' + (vehicle.facing || '오른쪽') + ')', { primary: true }]].concat(
-                ['위', '아래', '왼쪽', '오른쪽'].map((facing) => ['vehicleFacing', '→ ' + facing, { id: facing }]),
-              )
-            : [],
-        ),
+        .concat(MKH.auto.mineCart(vehicle.code) ? cartButtons(current, vehicle) : []),
       secondary: vehicle.riders
         .filter((id) => id !== vehicle.driver)
         .map((id) => ['vehicleDriver', MKH.text.josa(current.seats[id].name + '을(를) 운전자로'), { id }])
@@ -574,6 +568,22 @@
           ['vehicleRemove', '판에서 치우기'],
         ]),
     });
+  }
+
+  /* 12-23 03:42 망령 「ui 등은 개선해두고」: 광차 창의 단추 — 한 칸(닿는 곳 · 탈선이면 그렇다고)과 돌릴 수 있는 쪽(그 장소의 선로가 뻗은 쪽만, 선로가 안 적힌 장소는 넷 다). */
+  function cartButtons(current, vehicle) {
+    const facing = vehicle.facing || '오른쪽';
+    const reach = (way) => {
+      const next = rules().cartNextPlace(current, vehicle, way);
+      return next ? '「' + MKH.data.placeName(next) + '」' : '이어진 선로 없음';
+    };
+    const here = rules().placeOf(current, vehicle.at);
+    const rails = here ? MKH.auto.rails(here.code) : [];
+    return [['vehicleCartStep', '광차 한 칸 — ' + facing + ', ' + reach(facing), { primary: true }]].concat(
+      (rails.length ? rails : ['위', '아래', '왼쪽', '오른쪽'])
+        .filter((way) => way !== facing)
+        .map((way) => ['vehicleFacing', '방향 ' + way + ' — ' + reach(way), { id: way }]),
+    );
   }
 
   function pickVehiclePlace(byHand) {

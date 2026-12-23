@@ -516,11 +516,12 @@ MKH.tableview = (function () {
   }
 
   function referenceHtml(table) {
-    const hardSide = ['hard', 'expert'].includes(table.difficulty) && MKH.locmap.hasBack(table.ref);
+    const face = rules().refFace(table);
+    const hardSide = face.side === 'back' && MKH.locmap.hasBack(face.code);
     const difficulty = (rules().DIFFICULTIES.find(([key]) => key === table.difficulty) || ['', ''])[1];
     const card = table.ref
-      ? `<button class="tcard refcard" data-do="referenceOpen" data-code="${escape(table.ref)}"${hardSide ? ' data-back="1"' : ''} title="시나리오 참조 카드 크게 보기">` +
-        `${MKH.locmap.sprite(table.ref, { back: hardSide })}</button>`
+      ? `<button class="tcard refcard" data-do="referenceOpen" data-code="${escape(face.code)}"${hardSide ? ' data-back="1"' : ''} title="시나리오 참조 카드 크게 보기">` +
+        `${MKH.locmap.sprite(face.code, { back: hardSide })}</button>`
       : '';
     const lines = REFERENCE_TOKENS.map((token) => referenceLine(table, token)).join('');
     return (
@@ -668,13 +669,27 @@ MKH.tableview = (function () {
   }
 
   /* 12-23 03:42 망령 「ui 등은 개선해두고」: 탑승물은 토큰 줄에 끼지 않고 그 아래 제 줄에 — 좁은 칸에서 이름이 세로로 늘어졌다. 탄 조사자는 얼굴로. */
+  /* 12-23 03:42 망령 「ui 등은 개선해두고」: 광차가 바라보는 쪽 화살표 — 선로가 이어지지 않으면(움직이면 탈선) 붉게. 다른 탑승물은 빈 것. */
+  const CART_ARROWS = { 위: '↑', 아래: '↓', 왼쪽: '←', 오른쪽: '→' };
+  function cartMark(table, vehicle) {
+    if (!MKH.auto.mineCart(vehicle.code)) {
+      return { arrow: '', title: '', lost: false };
+    }
+    const facing = vehicle.facing || '오른쪽';
+    const lost = !rules().cartNextPlace(table, vehicle);
+    const title = ` · 바라보는 쪽: ${facing}${lost ? ' — 선로가 이어지지 않아요' : ''}`;
+    return { arrow: `<em>${CART_ARROWS[facing]}</em>`, title, lost };
+  }
+
   function ridesHtml(table, place) {
     const rides = (table.vehicles || []).filter((vehicle) => vehicle.at === place.uid);
     const chips = rides.map((vehicle) => {
       const riders = vehicle.riders.map((id) => table.seats[id]).filter(Boolean);
       const names = riders.map((seat) => seat.name).join(' · ');
+      const cart = cartMark(table, vehicle);
       return (
-        `<button class="ride" data-do="vehicleOpen" data-id="${escape(vehicle.uid)}" title="탑승물${names ? ' — ' + escape(names) : ''} (누르면 타기 · 옮기기)">` +
+        `<button class="ride${cart.lost ? ' lost' : ''}" data-do="vehicleOpen" data-id="${escape(vehicle.uid)}" title="탑승물${names ? ' — ' + escape(names) : ''} (누르면 타기 · 옮기기)${cart.title}">` +
+        cart.arrow +
         `<b>${escape(cardOf(vehicle.code).name)}</b>${riders.length ? `<i>${riders.length}명</i>` : '<i>빈 차</i>'}</button>`
       );
     });

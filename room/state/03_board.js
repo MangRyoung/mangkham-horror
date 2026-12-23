@@ -349,36 +349,15 @@
     return rule ? table.places.filter((place) => place.uid !== vehicle.at && hasTraitCode(place.code, rule.trait)) : [];
   }
 
-  /* 12-17 09:10 광차: 바라보는 쪽(vehicle.facing — 위 · 아래 · 왼쪽 · 오른쪽) 바로 옆 칸의 장소로 한 칸. 그 칸에 장소가 없으면 레일을 벗어나는 것 — 탁자는 옮기지 않고 알린다. */
+  /* 12-17 09:10 광차: 바라보는 쪽(vehicle.facing — 위 · 아래 · 왼쪽 · 오른쪽)으로 선로를 따라 한 칸(실제 이동은 079999_zzrail — 12-23 갱도 선로). */
   const FACING_STEPS = { 위: [-1, 0], 아래: [1, 0], 왼쪽: [0, -1], 오른쪽: [0, 1] };
   const DEFAULT_FACING = '오른쪽';
 
-  function stepMineCart(table, uid, again) {
+  function stepMineCart(table, uid) {
     const vehicle = vehicleByUid(table, uid);
-    const here = vehicle && placeOf(table, vehicle.at);
-    const facing = (vehicle && vehicle.facing) || DEFAULT_FACING;
-    if (!here) {
-      return;
-    }
-    const [rowStep, colStep] = FACING_STEPS[facing];
-    const next = table.places.find((place) => place.row === here.row + rowStep && place.col === here.col + colStep);
-    if (!next) {
-      log(
-        table,
-        '알림 — 광차가 바라보는 쪽(' + facing + ')에 장소가 없어요 — 레일을 벗어나요. 카드대로(모든 조사자 쓰러짐 · 육체적 외상 1) 해 주세요.',
-      );
-      return;
-    }
-    vehicle.at = next.uid;
-    log(table, '광차가 「' + nameOf(next.code) + '」(으)로 한 칸 갔어요(' + facing + ').');
-    vehicle.riders.forEach((id) => moveSeat(table, table.seats[id], next.uid, false, true));
-    if (hasTraitCode(next.code, 'Rail') && /회전/.test(nameOf(next.code))) {
-      log(table, '알림 — 회전 선로예요. 광차가 바라보는 쪽을 탑승물 창에서 맞춰 주세요.');
-    }
-    /* 12-20 비틀린 선로 「광차가 들어온 뒤 한 번 더 움직인다」: 한 번만 더(이어서 같은 장소가 와도 더 가지 않는다). */
-    if (!again && MKH.auto.mineCartAgain(next.code)) {
-      autoLog(table, '「' + nameOf(next.code) + '」 — 광차가 한 번 더 움직여요.');
-      stepMineCart(table, uid, true);
+    if (vehicle && placeOf(table, vehicle.at)) {
+      vehicle.bonus = '';
+      cartGo(table, vehicle, 1);
     }
   }
 

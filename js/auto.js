@@ -2043,7 +2043,7 @@ MKH.auto = (function () {
   /* 장소를 고르는 꼬리말: 특성 · 특성 아닌 · 카드 번호, 그 뒤 말들은 차례와 상관없이. */
   /* 12-22 「손으로」로 남은 출현 · 순찰: 「[적 특성 Cultist] 있는」처럼 대괄호 안에 무엇이 있는지를 적는다(적 · 자산 · 붙음 · 모두 · 카드 — 07998_world bracketTest). */
   const PLACE_WORDS =
-    '\\[(?:적|자산|붙음|모두|카드|탑승물)(?: [^\\]]+)?\\] (?:있는|없는|많은|적은|아닌)|빈|덜 범람된|범람 가능한|표시 이어진|은폐 있는|이어진 곳까지|바로 아래|바로 위|옆 칸|같은 열|이 카드 없는|단서 있는|단서 없는|조사자 있는|조사자 없는|적 있는|적 없는|공개된|덮인|파멸 없는|파멸 있는|표시 있는|표시 없는|신기루 남은|열쇠 있는|범람된|이어진|내 장소 빼고|여기 빼고|같은 줄 오른쪽|같은 줄 왼쪽|같은 줄이나 열|같은 줄|승점 없는';
+    '\\[(?:적|자산|붙음|모두|카드|탑승물)(?: [^\\]]+)?\\] (?:있는|없는|많은|적은|아닌)|빈|덜 범람된|범람 가능한|표시 이어진|은폐 있는|이어진 곳까지|바로 아래|바로 위|옆 칸|같은 열|이 카드 없는|단서 있는|단서 없는|조사자 있는|조사자 없는|적 있는|적 없는|공개된|덮인|밀 수 있는|파멸 없는|파멸 있는|표시 있는|표시 없는|신기루 남은|열쇠 있는|범람된|이어진|내 장소 빼고|여기 빼고|같은 줄 오른쪽|같은 줄 왼쪽|같은 줄이나 열|같은 줄|승점 없는';
   const PLACE_TAIL = '(?: 특성 (\\S+))?(?: 특성 아닌 (\\S+))?(?: 카드 (\\S+))?((?: (?:' + PLACE_WORDS + '))*)';
   const PLACE_HOWS =
     '모두에게서 먼|여럿에게 가까운|내|가까운|먼|모든|골라|조사자 많은|밑 카드 많은|맞은편|반시계|무작위|단서 많은|단서 적은|파멸 많은|장막 높은|광차 앞|왼쪽 끝|오른쪽 끝|맨 위|맨 아래|사건';
@@ -4516,6 +4516,17 @@ MKH.auto = (function () {
     ],
   );
   MORE_IF_CONDS.push([/^모두 본래 조사자$/, () => ({ kind: 'trueSelves', want: true })]);
+  /* ── 조각 01_effects_world_zyrail.js — 광차 · 선로 장소 밀기(실행 room/state 079999_zzrail) ── */
+  EFFECTS.push(
+    [/^광차 더 (\d+)$/, 'cartMore', (found) => ({ count: Number(found[1]) }), ['지금 움직이려는 광차를 n칸 더', '광차 더 2']],
+    [/^광차 이어 가기$/, 'cartGoOn', () => ({}), ['멈춰 둔 광차의 이동을 이어 가기', '광차 이어 가기']],
+    [
+      /^광차 앞 장소 밀어내기$/,
+      'cartShove',
+      () => ({}),
+      ['광차가 바라보는 이어진 장소를 옆 빈 칸으로 — 못 밀면 이웃한 장소와 맞바꾸기', '광차 앞 장소 밀어내기'],
+    ],
+  );
   /* ── 조각 01_effects_world_zyroad.js — 공포의 추격전: 차가 달리고 부서지는 일(실행 room/state 079999_zzroad) ── */
   EFFECTS.push(
     [/^달리는 탑승물 이어진 길로$/, 'fleetRolls', () => ({}), ['달리는 탑승물마다 운전자가 고른 이어진 길로 옮기기', '달리는 탑승물 이어진 길로']],
@@ -6295,7 +6306,7 @@ MKH.auto = (function () {
     /* 12-20 망령 「전체적으로 순번대로 진행 해봐」(주요사건 · 목적 뒷면 채우기 — 던위치부터 늘어난 일). */
     [/^세팅: 적 파멸 (\S+) \+(\d+)$/, 'step', (found) => ({ op: 'enemyDoom', codes: found[1].split('|'), by: Number(found[2]) })],
     [
-      /^세팅: (따로 둔|컬렉션에서) 적 출현 (\S+) @ (\S+)(?: 피해 (\d+)(인원)?)?( 소진)?$/,
+      /^세팅: (따로 둔|컬렉션에서) 적 출현 (\S+) @ (\S+)(?: 피해 (\d+)(인원)?)?(?: (소진|교전))?$/,
       'step',
       (found) => ({
         op: 'asideSpawn',
@@ -6304,7 +6315,8 @@ MKH.auto = (function () {
         places: found[3].split('|'),
         damage: found[4] ? Number(found[4]) : 0,
         per: Boolean(found[5]),
-        exhausted: Boolean(found[6]),
+        exhausted: found[6] === '소진',
+        withLead: found[6] === '교전',
       }),
     ],
     [/^세팅: 왼쪽 장소 없애기 (\d+)$/, 'step', (found) => ({ op: 'removeLeftmost', count: Number(found[1]) })],
@@ -7536,6 +7548,45 @@ MKH.auto = (function () {
       ['시나리오 도중의 막간을 마친 뒤 하는 일(고른 답은 「[막간에서 X] 」)', '막간 뒤 raw_deal: [막간에서 accept] 게임에서 빼기 <카드>'],
     ],
   );
+  /* ── 조각 03_syntax_vrail.js — 갱도 선로와 광차 · 밀 수 없는 장소 · 난이도마다 따로인 참조 카드(실행 room/state 079999_zzrail) ── */
+  /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」: 바위에 새겨져 있나니 2막 — 선로가 맞물린 칸끼리만 이어지고, 광차가 그 길을 달린다. */
+  SYNTAX.push(
+    [
+      /^선로: ((?:위|아래|왼쪽|오른쪽)(?:,(?:위|아래|왼쪽|오른쪽))*)$/,
+      'rails',
+      (found) => ({ ways: found[1].split(',') }),
+      ['이 장소의 선로가 뻗은 쪽 — 옆 칸의 선로와 맞물리면 이어진 장소', '선로: 위,오른쪽'],
+    ],
+    [/^광차 못 떠남$/, 'cartHold', () => ({}), ['이 적이 준비된 채 광차의 장소에 있으면 광차가 못 움직임', '광차 못 떠남']],
+    [
+      /^광차 들어오지 못함: (.+)$/,
+      'cartBlock',
+      (found) => ({ effects: parseEffects(found[1]) }),
+      ['이 카드가 붙은 장소로 광차가 가려 하면 이동을 취소하고 하는 일', '광차 들어오지 못함: 조사자마다: 피해 +2'],
+    ],
+    [
+      /^광차 움직이기 전: (.+)$/,
+      'cartBefore',
+      (found) => ({ effects: parseEffects(found[1]) }),
+      ['광차가 움직일 때 먼저 하는 일(위협 영역의 카드)', '광차 움직이기 전: 이 카드 버리기; 광차 더 2'],
+    ],
+    [
+      /^밀 수 없음: (이 장소|이야기 자산 있는 장소)$/,
+      'pinned',
+      (found) => ({ every: found[1] !== '이 장소' }),
+      ['밀거나 맞바꿀 수 없는 장소(이 장소 · 지금 장 동안 이야기 자산이 있는 곳)', '밀 수 없음: 이 장소'],
+    ],
+    [/^옆 칸에서도 판정$/, 'reachNext', () => ({}), ['장소에 붙은 이 카드의 능력을 옆 칸 장소의 조사자도', '옆 칸에서도 판정']],
+    [/^사냥꾼 한 번 더$/, 'huntTwice', () => ({}), ['지금 장 동안 적 단계의 사냥꾼 이동을 두 번', '사냥꾼 한 번 더']],
+    [
+      /^참조 카드 짝: (\S+) \/ (\S+)$/,
+      'refTwins',
+      (found) => ({ codes: [found[1], found[2]] }),
+      ['참조 카드가 난이도마다 따로인 시나리오(쉬움 · 보통 / 어려움 · 전문가) — 앞뒤 면은 난이도가 아니라 진행으로', '참조 카드 짝: 10501 / 10502'],
+    ],
+    [/^세팅: 참조 카드 뒤집기$/, 'step', () => ({ op: 'refFlip' }), ['난이도마다 따로인 참조 카드를 다른 면으로', '세팅: 참조 카드 뒤집기']],
+    [/^세팅: 광차 방향 고르기$/, 'step', () => ({ op: 'cartAim' }), ['광차가 바라보는 쪽을 대표 조사자가 고르기', '세팅: 광차 방향 고르기']],
+  );
   /* ── 조각 03_syntax_vspin.js — 도중 막간 뒤의 판 갈아 놓기 · 안내 답 미리 채우기(실행 room/state 079999_zzzturns) ── */
   /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」. 칸은 「줄,칸」. */
   const pairList = (text) => text.split('|').map((part) => part.split('='));
@@ -7685,6 +7736,13 @@ MKH.auto = (function () {
     'vehicleLaunch',
     'mineCart',
     'mineCartAgain',
+    'rails',
+    'cartHold',
+    'cartBlock',
+    'cartBefore',
+    'pinned',
+    'reachNext',
+    'huntTwice',
     'haunted',
     'tekeliRule',
     'mirage',
@@ -7858,6 +7916,14 @@ MKH.auto = (function () {
     vehicleLaunch: '탑승물 발사',
     mineCart: '광차',
     mineCartAgain: '광차 한 칸 더',
+    rails: '선로',
+    cartHold: '광차 붙듦',
+    cartBlock: '광차 막음',
+    cartBefore: '광차 움직이기 전',
+    pinned: '밀 수 없는 장소',
+    reachNext: '옆 칸에서도',
+    huntTwice: '사냥꾼 한 번 더',
+    refTwins: '난이도별 참조 카드',
     haunted: '유령',
     tekeliRule: '테켈리리',
     mirage: '신기루',
@@ -8781,6 +8847,27 @@ MKH.auto = (function () {
     return effects('cards', code, 'mineCartAgain').length > 0;
   }
 
+  /* 12-23 갱도 선로(room/state 079999_zzrail). */
+  function rails(code) {
+    return effects('cards', code, 'rails').flatMap((line) => line.ways);
+  }
+
+  const cartHolds = (code) => effects('cards', code, 'cartHold').length > 0;
+  const cartBlock = (code) => effects('cards', code, 'cartBlock').flatMap((line) => line.effects);
+  const cartBefore = (code) => effects('cards', code, 'cartBefore').flatMap((line) => line.effects);
+  const reachesNext = (code) => effects('cards', code, 'reachNext').length > 0;
+  const huntTwice = (code) => effects('cards', code, 'huntTwice').length > 0;
+
+  function pinned(code) {
+    const [line] = effects('cards', code, 'pinned');
+    return line ? (line.every ? 'every' : 'here') : '';
+  }
+
+  function refTwins(code) {
+    const [line] = effects('scen', code, 'refTwins');
+    return line ? line.codes : null;
+  }
+
   function oceanToll(code) {
     const line = effects('cards', code, 'oceanToll')[0];
     return line ? line.actions : 0;
@@ -8876,11 +8963,21 @@ MKH.auto = (function () {
         .some((trait) => rule.trait.split('|').includes(trait)),
   };
 
+  /* 맞물린 선로(「선로: …」): 옆 칸이고 두 장소의 선로가 서로를 향할 때. */
+  const RAIL_STEPS = { 위: [-1, 0, '아래'], 아래: [1, 0, '위'], 왼쪽: [0, -1, '오른쪽'], 오른쪽: [0, 1, '왼쪽'] };
+
+  function railLinked(place, other) {
+    return rails(place.code).some((way) => {
+      const [down, right, back] = RAIL_STEPS[way];
+      return other.row === place.row + down && other.col === place.col + right && rails(other.code).includes(back);
+    });
+  }
+
   function oneWayLinked(place, other) {
     const side = sideLinks(place.code) && place.row === other.row && Math.abs(place.col - other.col) === 1;
     /* 12-22 손으로(구문 「길 잇기」 · 장소 창) 이어 둔 길 — place.linked 에 상대 장소의 uid. */
     const made = (place.linked || []).includes(other.uid);
-    return side || made || linkRules(place.code).some((rule) => TEXT_LINKS[rule.how](place, other, rule));
+    return side || made || railLinked(place, other) || linkRules(place.code).some((rule) => TEXT_LINKS[rule.how](place, other, rule));
   }
 
   function textLinked(place, other) {
@@ -9542,6 +9639,7 @@ MKH.auto = (function () {
       (found) => ({ otherDeck: { stage: Number(found[1]), doom: Number(found[2]), most: found[3] === '이하' } }),
     ],
     [/^\[따로 둠 (\S+)\] (.+)$/, (found) => ({ asideHas: found[1].split('|') })],
+    [/^\[따로 없음 (\S+)\] (.+)$/, (found) => ({ asideNone: found[1].split('|') })],
     /* 12-19 22:55 시험방 제보(도박장 주요목적 1b 「주요사건 1이면 …」 · 과외 활동 「실험체가 판에 있으면 / 없으면」). */
     /* 12-23 혼돈의 손아귀에서 — 어느 쪽 주요목적 덱으로 하고 있나. */
     /* 12-23 필름 파탈 1막 뒷면: 승점 더미에 그 카드가 (모두) 있을 때 · 없을 때 — 아직 조사하지 않은 소품의 영화로 간다. */
@@ -9712,6 +9810,14 @@ MKH.auto = (function () {
     vehicleLaunch,
     mineCart,
     mineCartAgain,
+    rails,
+    cartHolds,
+    cartBlock,
+    cartBefore,
+    reachesNext,
+    huntTwice,
+    pinned,
+    refTwins,
     haunted,
     tekeliTwice,
     tekeliKeep,

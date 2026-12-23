@@ -877,6 +877,7 @@
     '적 없는': (table, place) => !table.enemies.some((enemy) => enemy.at === place.uid),
     공개된: (table, place) => place.revealed,
     덮인: (table, place) => !place.revealed,
+    '밀 수 있는': (table, place) => !pinnedPlace(table, place),
     '파멸 없는': (table, place) => !place.doom,
     '파멸 있는': (table, place) => (place.doom || 0) > 0,
     이어진: (table, place, seat, item) => {

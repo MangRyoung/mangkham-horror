@@ -418,8 +418,9 @@
         '출현시켰어요' +
         (damage ? '(피해 ' + damage + ').' : '.'),
     );
-    if (!step.exhausted) {
-      engageIfAlone(table, enemy, null);
+    /* 은폐가 있는 적은 곧 그림자 속으로 숨으니(enemiesEntered) 교전을 묻지 않는다. 「대표 조사자와 교전한 채로」면 그 사람과 바로. */
+    if (!step.exhausted && !concealCount(table, enemy)) {
+      engageIfAlone(table, enemy, step.withLead ? leadOf(table) : null);
     }
   }
 

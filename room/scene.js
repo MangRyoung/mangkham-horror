@@ -58,13 +58,11 @@ MKH.roomscene = (function () {
     };
   }
 
-  /* 12-14 (전부 검토): 난이도별 참조 카드가 따로 실린 시나리오(바위에 새겨져 있나니)는 목록에 같은 이름이 둘 — 참조 카드 첫 줄의 난이도를 이름 뒤에 붙여 가른다. */
-  function tellApart(choice, all) {
-    const twins = all.filter((other) => other.group === choice.group && other.name === choice.name);
-    const difficulty = String(choice.search.text || '')
-      .split(/\n| - /)[0]
-      .trim();
-    return twins.length > 1 && difficulty ? Object.assign({}, choice, { label: choice.name + ' — ' + difficulty }) : choice;
+  /* 12-23 03:42 망령 「ui 등은 개선해두고」: 참조 카드가 난이도마다 따로인 시나리오(바위에 새겨져 있나니)가 목록에 둘로 떠서 난이도를 두 번 골라야 했다 —
+     앞의 것 하나로 보이고, 고른 난이도에 맞는 참조 카드는 탁자가 쓴다(room/state refFace). */
+  function mainId(id) {
+    const twins = MKH.auto.refTwins(id);
+    return twins ? twins[0] : id;
   }
 
   function customDocs() {
@@ -78,7 +76,7 @@ MKH.roomscene = (function () {
     const scenarios = MKH.data.state.encounter.filter((card) => card.type_code === 'scenario');
     scenarios.forEach((card) => (madeReturnScene(card) || { aside: [] }).aside.forEach((code) => merged.add(code)));
     const official = scenarios.filter((card) => !(isReturn(card.code) && (merged.has(card.code) || emptyScene(card)))).map(officialChoice);
-    return custom.concat(official.map((choice) => tellApart(choice, official)));
+    return custom.concat(official.filter((choice) => mainId(choice.id) === choice.id));
   }
 
   /* 12-23 08:55: 준비 줄도 배치 자료도 없는 「돌아온」 참조 카드(고대 문명의 심장부 2부 — 1부와 한 시나리오로 편다)가 목록에 따로 떠, 고르면 빈 판이 펴졌다. */
@@ -94,7 +92,7 @@ MKH.roomscene = (function () {
      난이도별 참조 카드가 따로 실려 이름이 같은 것(바위에 새겨져 있나니)은 같은 시나리오라 건너뛴다. */
   function nextOf(id) {
     const all = choices();
-    const mine = all.find((choice) => choice.id === id);
+    const mine = all.find((choice) => choice.id === mainId(id));
     if (!mine) {
       return null;
     }

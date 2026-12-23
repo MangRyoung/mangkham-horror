@@ -1016,11 +1016,12 @@
 
   /* 난이도에 맞는 참조 카드 면에서 그 토큰의 효과 줄을 찾는다. */
   function tokenEffect(table, token) {
-    const reference = MKH.data.card(table.ref);
+    const { code, side } = refFace(table);
+    const reference = MKH.data.card(code);
     if (!reference || !MKH.text.ICONS[token]) {
       return '';
     }
-    const face = ['hard', 'expert'].includes(table.difficulty) ? reference.back_text : reference.text;
+    const face = side === 'back' ? reference.back_text : reference.text;
     return (
       String(face || '')
         .split('\n')

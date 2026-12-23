@@ -1323,7 +1323,7 @@
     /* 12-20 망령 「전체적으로 순번대로 진행 해봐」(주요사건 · 목적 뒷면 채우기 — 던위치부터 늘어난 일). */
     [/^세팅: 적 파멸 (\S+) \+(\d+)$/, 'step', (found) => ({ op: 'enemyDoom', codes: found[1].split('|'), by: Number(found[2]) })],
     [
-      /^세팅: (따로 둔|컬렉션에서) 적 출현 (\S+) @ (\S+)(?: 피해 (\d+)(인원)?)?( 소진)?$/,
+      /^세팅: (따로 둔|컬렉션에서) 적 출현 (\S+) @ (\S+)(?: 피해 (\d+)(인원)?)?(?: (소진|교전))?$/,
       'step',
       (found) => ({
         op: 'asideSpawn',
@@ -1332,7 +1332,8 @@
         places: found[3].split('|'),
         damage: found[4] ? Number(found[4]) : 0,
         per: Boolean(found[5]),
-        exhausted: Boolean(found[6]),
+        exhausted: found[6] === '소진',
+        withLead: found[6] === '교전',
       }),
     ],
     [/^세팅: 왼쪽 장소 없애기 (\d+)$/, 'step', (found) => ({ op: 'removeLeftmost', count: Number(found[1]) })],

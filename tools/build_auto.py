@@ -1116,8 +1116,8 @@ def per_investigator_lines(card, text):
 
 # 12-17 01:35 망령 「은폐랑 무리떼 자동화는?」 · 「몹 키워드 자동화는 전체적으로 검토해」: 무리 n(14장 — X 2장은 손으로) · 은폐 n(조사자마다도 15장) · 순찰(장소 이름 ·
 # 단서 있는 가장 가까운 곳 · 가장 가까운 빈 곳 — 그 밖의 기준은 「손으로」로 적고 탁자가 적 단계에 알린다). 끈질김 · 달아남은 위 KEYWORDS.
-SWARM = re.compile(r'(?:^|\. |\n)Swarming (\d)( \[per_investigator\])?\b')
-CONCEAL = re.compile(r'(?:^|\. |\n)Concealed (\d)( \[per_investigator\])?\b')
+SWARM = re.compile(r'(?:^|\. |\n)Swarming (\d)( \[per_investigator\])?(?!\w)')
+CONCEAL = re.compile(r'(?:^|\. |\n)Concealed (\d)( \[per_investigator\])?(?!\w)')
 PATROL = re.compile(r'(?:^|\. |\n)Patrol \(([^)]*?)\s*\)')
 PATROL_WORDS = {'nearest location with clues': '단서 있는 곳', 'nearest empty location': '빈 장소'}
 

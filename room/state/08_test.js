@@ -343,7 +343,8 @@
       const seat = table.seats[table.test ? table.test.seat : table.active] || {};
       return MKH.auto.elderSign(seat.code);
     }
-    return MKH.auto.tokenModifier(table.ref, ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front', token);
+    const { code, side } = refFace(table);
+    return MKH.auto.tokenModifier(code, side, token);
   }
 
   /* 12-19 「토큰 마다 …」의 셈: 판정하는 조사자의 단서 · 그 영어 이름의 적 · 그 특성의 장소. */
@@ -418,12 +419,12 @@
 
   /* 그 토큰이 「토큰 마다」 줄이면 { value } · 셀 수 없으면 { unknown }, 아니면 null. */
   function countedToken(table, token) {
-    const side = ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front';
-    const counted = MKH.auto.tokenCount(table.ref, side, token);
+    const { code, side } = refFace(table);
+    const counted = MKH.auto.tokenCount(code, side, token);
     if (counted) {
       return tokenWorth(table, counted);
     }
-    const rule = MKH.auto.tokenEach(table.ref, side, token);
+    const rule = MKH.auto.tokenEach(code, side, token);
     if (!rule) {
       return null;
     }
@@ -466,7 +467,8 @@
   }
 
   function tokenIfRules(table, op, token) {
-    return MKH.auto.tokenIfs(table.ref, op, ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front', token);
+    const { code, side } = refFace(table);
+    return MKH.auto.tokenIfs(code, op, side, token);
   }
 
   /* 토큰 하나의 보정값. { value, fail(자동 실패), unknown(숫자를 모름 — 손으로 보정) }
@@ -1253,6 +1255,9 @@
 
   function enemyAttacks(table) {
     huntersMove(table);
+    if (currentThreadCodes(table).some((code) => MKH.auto.huntTwice(code))) {
+      huntersMove(table);
+    }
     const struck = massiveAttacks(table);
     warringAttacks(table);
     const attackers = table.enemies.filter(
@@ -1559,9 +1564,14 @@
     launchVehicle,
     launchTargets,
     stepMineCart,
+    cartNextPlace,
+    switchesOn,
+    reachesLaid,
+    refFace,
     setFacing,
     engagedForced,
     engageSweep,
+    sweepMinis,
     dropUnowned,
     isUnowned,
     engageTargets,

@@ -401,7 +401,7 @@ MKH.roomdialogs = (function () {
     const groups = Array.from(byGroup.entries()).map(([group, choices]) => {
       const picks = choices.map(
         (choice) =>
-          `<button class="pick${choice.id === setupPick.ref ? ' on' : ''}" data-do="setupRef" data-id="${escape(choice.id)}">${escape(choice.label || choice.name)}</button>`,
+          `<button class="pick${choice.id === setupPick.ref ? ' on' : ''}" data-do="setupRef" data-id="${escape(choice.id)}">${escape(choice.name)}</button>`,
       );
       return `<div class="scengroup"><small>${escape(group)}</small><div class="chips">${picks.join('')}</div></div>`;
     });
@@ -417,7 +417,7 @@ MKH.roomdialogs = (function () {
     const picked = pickedScenario();
     if (picked) {
       return (
-        `<div class="scenpicked"><div><small>${escape(picked.group)}</small><b>${escape(picked.label || picked.name)}</b></div>` +
+        `<div class="scenpicked"><div><small>${escape(picked.group)}</small><b>${escape(picked.name)}</b></div>` +
         '<button class="ghost mini" data-do="setupBrowse">다른 시나리오</button></div>'
       );
     }

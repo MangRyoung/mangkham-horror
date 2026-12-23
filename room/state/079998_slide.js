@@ -17,6 +17,10 @@
     if (!place) {
       return;
     }
+    if (pinnedPlace(table, place)) {
+      log(table, '알림 — 「' + placeWord(place) + '」은(는) 밀 수 없는 장소예요.');
+      return;
+    }
     if (effect.down !== undefined) {
       const left = [place.row, place.col];
       Object.assign(place, { row: place.row + effect.down, col: place.col + effect.right });
@@ -33,6 +37,7 @@
       .filter((cell) => !taken.has(place.row + cell.down + ',' + (place.col + cell.right)))
       .map((cell) => ({
         text: '「' + placeWord(place) + '」 — ' + cell.word + '으로 한 칸',
+        cell: { place: place.uid, down: cell.down, right: cell.right },
         effects: [Object.assign({}, effect, cell, { op: 'slidePlace' })],
       }));
     askOne(table, seat, item, withPlace(options, place), '옆에 빈 칸이 없어요.');

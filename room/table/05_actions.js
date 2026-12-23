@@ -311,7 +311,7 @@
       dialogs().close();
       change((next) => rules().jumpThread(next, ui.jumpDeck, Number(data.id)));
     },
-    referenceOpen: () => openDialog('zoom', { code: table().ref }),
+    referenceOpen: () => openDialog('zoom', { code: rules().refFace(table()).code }),
     finishOpen: openFinish,
     ...ATLAS_ACTIONS,
     interludeList: openInterludeList,
@@ -870,7 +870,7 @@
           .map((place) => place.uid),
       );
     },
-    vehicleCartStep: () => change((next) => rules().stepMineCart(next, ui.focus.vehicle)),
+    vehicleCartStep: () => thenDecide(() => change((next) => rules().stepMineCart(next, ui.focus.vehicle))),
     vehicleFacing: (data) => change((next) => rules().setFacing(next, ui.focus.vehicle, data.id)),
     vehicleForceLeave: () =>
       changeActor((seat, next) => {

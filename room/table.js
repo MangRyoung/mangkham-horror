@@ -355,6 +355,7 @@ MKH.table = (function () {
     rules().playerDoomPlaced(before, after);
     if (!undoing) {
       rules().engageSweep(before, after);
+      rules().sweepMinis(before, after);
     }
     rules().engagedForced(before, after);
     rules().threadHurtForced(before, after);
@@ -628,7 +629,7 @@ MKH.table = (function () {
   /* 12-13 망령 「판 확대 · 축소 — 하자」: 판의 배율 — 이 브라우저에 기억(ZOOM_KEY). 안 정했으면 「맞춤」(칸 폭에 맞춰 FIT_GROW 배까지 키운다).
      − + 는 ZOOM_STEPS 를 한 칸씩, 판 위에서 Ctrl + 휠도 같다. 끌어 놓기 · 교전 선 · 칸 계산은 그려진 크기와 원래 크기의 비로 이미 배율을 따른다. */
   const ZOOM_KEY = 'mkh.room.zoom';
-  const ZOOM_STEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2];
+  const ZOOM_STEPS = [0.42, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2];
   const FIT_GROW = 1.5;
   /* 12-15 15:50 망령 「맵이 하나여도 기본적으로 저 9개 사이즈 정돈 유지하도록 하고 보드가」: 맞춤은 장소가 적어도 3 × 3 판에 맞춘 크기까지만 키운다(fitFelt 는 맵 칸 높이를 늘 그대로 둔다). */
   const FIT_LEAST = { columns: 3, rows: 3 };
@@ -1541,7 +1542,7 @@ MKH.table = (function () {
 
   function attachedButtons(place, code) {
     const me = actor(table());
-    return me && me.at === place.uid
+    return me && rules().reachesLaid(table(), me, place, code)
       ? MKH.auto.buttons(code).map((button, index) => ['attachedButton', button.label, { id: String(index), primary: true }])
       : [];
   }
@@ -3047,13 +3048,7 @@ MKH.table = (function () {
               ]
             : [],
         )
-        .concat(
-          MKH.auto.mineCart(vehicle.code)
-            ? [['vehicleCartStep', '광차 한 칸 (바라보는 쪽: ' + (vehicle.facing || '오른쪽') + ')', { primary: true }]].concat(
-                ['위', '아래', '왼쪽', '오른쪽'].map((facing) => ['vehicleFacing', '→ ' + facing, { id: facing }]),
-              )
-            : [],
-        ),
+        .concat(MKH.auto.mineCart(vehicle.code) ? cartButtons(current, vehicle) : []),
       secondary: vehicle.riders
         .filter((id) => id !== vehicle.driver)
         .map((id) => ['vehicleDriver', MKH.text.josa(current.seats[id].name + '을(를) 운전자로'), { id }])
@@ -3064,6 +3059,22 @@ MKH.table = (function () {
           ['vehicleRemove', '판에서 치우기'],
         ]),
     });
+  }
+
+  /* 12-23 03:42 망령 「ui 등은 개선해두고」: 광차 창의 단추 — 한 칸(닿는 곳 · 탈선이면 그렇다고)과 돌릴 수 있는 쪽(그 장소의 선로가 뻗은 쪽만, 선로가 안 적힌 장소는 넷 다). */
+  function cartButtons(current, vehicle) {
+    const facing = vehicle.facing || '오른쪽';
+    const reach = (way) => {
+      const next = rules().cartNextPlace(current, vehicle, way);
+      return next ? '「' + MKH.data.placeName(next) + '」' : '이어진 선로 없음';
+    };
+    const here = rules().placeOf(current, vehicle.at);
+    const rails = here ? MKH.auto.rails(here.code) : [];
+    return [['vehicleCartStep', '광차 한 칸 — ' + facing + ', ' + reach(facing), { primary: true }]].concat(
+      (rails.length ? rails : ['위', '아래', '왼쪽', '오른쪽'])
+        .filter((way) => way !== facing)
+        .map((way) => ['vehicleFacing', '방향 ' + way + ' — ' + reach(way), { id: way }]),
+    );
   }
 
   function pickVehiclePlace(byHand) {
@@ -5387,7 +5398,7 @@ MKH.table = (function () {
       dialogs().close();
       change((next) => rules().jumpThread(next, ui.jumpDeck, Number(data.id)));
     },
-    referenceOpen: () => openDialog('zoom', { code: table().ref }),
+    referenceOpen: () => openDialog('zoom', { code: rules().refFace(table()).code }),
     finishOpen: openFinish,
     ...ATLAS_ACTIONS,
     interludeList: openInterludeList,
@@ -5946,7 +5957,7 @@ MKH.table = (function () {
           .map((place) => place.uid),
       );
     },
-    vehicleCartStep: () => change((next) => rules().stepMineCart(next, ui.focus.vehicle)),
+    vehicleCartStep: () => thenDecide(() => change((next) => rules().stepMineCart(next, ui.focus.vehicle))),
     vehicleFacing: (data) => change((next) => rules().setFacing(next, ui.focus.vehicle, data.id)),
     vehicleForceLeave: () =>
       changeActor((seat, next) => {

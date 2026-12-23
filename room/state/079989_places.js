@@ -326,10 +326,29 @@
     effectMiniPeek(table, seat, Object.assign({}, item, { place: seat.at }), { count: minisAt(table, seat.at).length });
   }
 
+  /* 12-23 갱도 선로: 짝이 스무 가지 가까이 되면 글 목록이 길어져서, 한 곳을 먼저 고르고 그 이웃을 고른다. */
+  const SWAP_LIST = 6;
+
+  function askSwapFirst(table, seat, item, effect, pairs) {
+    askOne(
+      table,
+      seat,
+      item,
+      Array.from(new Set(pairs.flat())).map((place) => ({
+        text: placeWord(place),
+        tile: { place: place.uid },
+        effects: [Object.assign({}, effect, { self: true, from: place.uid })],
+      })),
+      '',
+    );
+  }
+
   /* 두 장소의 자리만 바꾼다(조사자 · 적 · 토큰은 장소를 따라간다). 고를 짝이 여럿이면 묻는다. */
   function effectSwapPlaces(table, seat, item, effect) {
-    const fits = table.places.filter((place) => !effect.trait || effect.trait.split('|').some((trait) => hasTrait(place, trait)));
-    const here = hereOf(table, item);
+    const fits = table.places
+      .filter((place) => !effect.trait || effect.trait.split('|').some((trait) => hasTrait(place, trait)))
+      .filter((place) => !pinnedPlace(table, place));
+    const here = effect.from ? placeOf(table, effect.from) : hereOf(table, item);
     const firsts = effect.self ? [here].filter(Boolean) : fits;
     const near = (left, right) => Math.abs(left.row - right.row) + Math.abs(left.col - right.col) === 1;
     const pairs = firsts.flatMap((left) =>
@@ -337,12 +356,17 @@
         .filter((right) => right !== left && (effect.self || left.uid < right.uid) && (!effect.near || near(left, right)))
         .map((right) => [left, right]),
     );
+    if (pairs.length > SWAP_LIST && !effect.self) {
+      askSwapFirst(table, seat, item, effect, pairs);
+      return;
+    }
     askOne(
       table,
       seat,
       item,
       pairs.map(([left, right]) => ({
-        text: nameOf(left.code) + ' ↔ ' + nameOf(right.code),
+        text: placeWord(left) + ' ↔ ' + placeWord(right),
+        tile: effect.self ? { place: right.uid } : undefined,
         effects: [{ op: 'swapPair', pair: [left.uid, right.uid] }],
       })),
       '자리를 바꿀 장소가 없어요.',

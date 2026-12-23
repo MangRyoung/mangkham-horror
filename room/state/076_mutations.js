@@ -96,8 +96,8 @@
   /* ── 기호 토큰의 일(구문 「토큰 실패|공개 앞|뒤 <토큰>: 일 …」) ──
      실패는 「실패 효과 받기」 때(takeFailEffects), 공개는 판정 중에 뽑은 그 자리에서(drawToken). 하는 사람은 판정하는 조사자, 카드는 참조 카드. */
   function tokenDoRules(table, when, tokens) {
-    const side = ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front';
-    return tokens.flatMap((token) => MKH.auto.tokenDos(table.ref, side, token, when));
+    const { code, side } = refFace(table);
+    return tokens.flatMap((token) => MKH.auto.tokenDos(code, side, token, when));
   }
 
   function runTokenDos(table, when, tokens, margin = 0) {

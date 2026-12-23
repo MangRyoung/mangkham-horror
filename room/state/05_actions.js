@@ -195,11 +195,11 @@
 
   /* 12-14 망령 「계속 할거 해」: 뽑은 기호 토큰에 붙은 실패 효과(구문 「토큰 실패 …」 — 참조 카드의 지금 난이도 면). */
   function tokenFailRules(table) {
-    const side = ['hard', 'expert'].includes(table.difficulty) ? 'back' : 'front';
+    const { code, side } = refFace(table);
     const seat = table.test ? table.seats[table.test.seat] : null;
     return (table.drawn || [])
       .filter((token) => !tokenMuted(table, token))
-      .flatMap((token) => MKH.auto.tokenFails(table.ref, side, token))
+      .flatMap((token) => MKH.auto.tokenFails(code, side, token))
       .filter((rule) => !rule.dropClues || (seat && seat.clues > 0));
   }
 
@@ -1057,6 +1057,22 @@
     if (!table.shade && !table.enemies.some((item) => item.shadow)) {
       table.minis = [];
       autoLog(table, '그림자 속에 남은 적이 없어 남은 은폐 카드를 모두 치웠어요.');
+    }
+  }
+
+  /* 12-23 숨어 있던 적이 드러나지 않은 채 판을 떠나면(「붉은 장갑을 낀 남자와 은폐 카드를 따로 둡니다」) 그 은폐 카드도, 남은 숨은 적이 없으면 미끼까지 함께 치운다. */
+  function sweepMinis(before, after) {
+    const left = (before.enemies || [])
+      .filter((enemy) => enemy.shadow && !after.enemies.some((one) => one.uid === enemy.uid))
+      .map((enemy) => enemy.uid);
+    if (!left.length || after.shade) {
+      return;
+    }
+    const alone = !after.enemies.some((enemy) => enemy.shadow);
+    const kept = (after.minis || []).filter((mini) => !alone && !left.includes(mini.uid));
+    if (kept.length < (after.minis || []).length) {
+      after.minis = kept;
+      autoLog(after, alone ? '그림자 속에 남은 적이 없어 은폐 카드를 모두 치웠어요.' : '판을 떠난 적의 은폐 카드를 치웠어요.');
     }
   }
 

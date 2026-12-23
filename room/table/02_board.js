@@ -195,7 +195,7 @@
 
   function attachedButtons(place, code) {
     const me = actor(table());
-    return me && me.at === place.uid
+    return me && rules().reachesLaid(table(), me, place, code)
       ? MKH.auto.buttons(code).map((button, index) => ['attachedButton', button.label, { id: String(index), primary: true }])
       : [];
   }

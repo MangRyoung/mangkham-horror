@@ -2308,6 +2308,16 @@ img.gi {
   line-height: 18px;
   cursor: pointer;
 }
+.rides .ride em {
+  flex: none;
+  font-weight: 700;
+  font-style: normal;
+}
+/* 바라보는 쪽에 이어진 선로가 없는 광차 — 이대로 움직이면 탈선. */
+.mkh-room .rides .ride.lost {
+  border-color: #e08a7a !important;
+  background: #6b2f28 !important;
+}
 .rides .ride b {
   overflow: hidden;
   font-weight: 600;
