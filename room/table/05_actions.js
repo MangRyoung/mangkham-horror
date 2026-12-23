@@ -1143,14 +1143,30 @@
       dialogs().close();
       startTest(data.id, data.target || '');
     },
+    testAct: (data) => pressTestAct(data.id, Number(data.by)),
+    testHandCard: (data) => {
+      dialogs().close();
+      openHandCard(Number(data.id), false);
+    },
+    testKinds: () => {
+      const key = testKey(table().test);
+      ui.testKinds = ui.testKinds === key ? '' : key;
+      show();
+    },
     skillTest: (data) => (table().test ? openTestMenu() : startTest(data.id, '')),
-    testKind: (data) => chooseTestKind(data.id),
+    testKind: (data) => {
+      ui.testKinds = '';
+      chooseTestKind(data.id);
+    },
     testRetarget: () => pickTestFoe(table().test.kind, true),
     testFoe: (data) => {
       dialogs().close();
       change((next) => rules().setTestKind(next, ui.pendingTestKind, data.id));
     },
-    testSkill: (data) => change((next) => rules().setTestSkill(next, data.id)),
+    testSkill: (data) => {
+      ui.testKinds = '';
+      change((next) => rules().setTestSkill(next, data.id));
+    },
     testMod: (data) => change((next) => (next.test.mod = step(next.test.mod, data.by, -99))),
     testAmount: (data) => change((next) => (next.test.amount = step(next.test.amount || 1, data.by, 1))),
     testDifficulty: (data) => change((next) => (next.test.difficulty = step(next.test.difficulty, data.by))),

@@ -476,7 +476,7 @@ MKH.table = (function () {
     }
   }
 
-  /* 판정 띠에 손 카드를 보일 자리(room/view.js testHandHtml): 판정하는 조사자가 매트에 보이는 자리이고, 내가 만질 수 있고 그 손을 볼 수 있을 때. */
+  /* 판정 띠에 손 카드를 보일 자리(room/testview.js handRowHtml): 판정하는 조사자가 매트에 보이는 자리이고, 내가 만질 수 있고 그 손을 볼 수 있을 때. */
   function testHandSeat(current, seat) {
     const test = current.test;
     return test && seat && test.seat === seat.id && host().canAct() && canSeeHand(seat) ? seat : null;
@@ -602,12 +602,12 @@ MKH.table = (function () {
         pickMini: ui.miniPick ? ui.miniPick.ids : null,
         pickOnly: ui.placePick ? ui.placePick.only : null,
         shownId: seat ? seat.id : '',
-        test: view().testHtml(
-          current,
-          ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1,
-          testHandSeat(current, seat),
-          testFolded(current),
-        ),
+        test: MKH.testview.panelHtml(current, {
+          picked: ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1,
+          handSeat: testHandSeat(current, seat),
+          folded: testFolded(current),
+          kinds: Boolean(ui.testKinds) && ui.testKinds === testKey(current.test),
+        }),
         testFolded: testFolded(current),
         movePlaces: Boolean(ui.movePlaces),
         matPin: MKH.room && MKH.room.matPin ? MKH.room.matPin() : null,
@@ -643,6 +643,7 @@ MKH.table = (function () {
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
     applyPan(root().querySelector('.felt'));
     reading.forEach(keepReading);
+    followTest(current.test, seat);
     MKH.tablepeek.hide();
     MKH.tablefx.play(root(), seat ? seat.id : '');
     dialogs().refresh(current);
@@ -734,10 +735,24 @@ MKH.table = (function () {
   }
 
   /* 판 크기를 다시 맞춘다(그린 뒤 · 창이나 붙은 칸의 크기가 바뀔 때 — 웹툴 채팅 칸을 접고 펴도). */
+  /* 판정 칸이 떠 있는 동안 판 위 띠의 높이 — 맵 위에 뜬 두 칸(현황판 · 판정 칸)이 그 아래에서 시작한다(css .asking). 두 칸 사이가 넉넉한 화면은 전처럼 사이에 둔다. */
+  const ASK_BETWEEN = 1100;
+
+  function askRoom() {
+    const frame = root().querySelector('.rboard');
+    const asks = Array.from(frame.querySelectorAll(':scope > .startask'));
+    const folded = Boolean(frame.querySelector(':scope > .rtest.folded'));
+    const tight = asks.length > 0 && (folded || (frame.classList.contains('testing') && frame.clientWidth < ASK_BETWEEN));
+    frame.classList.toggle('asking', tight);
+    const last = tight && asks[asks.length - 1].getBoundingClientRect().bottom - frame.getBoundingClientRect().top;
+    frame.style.setProperty('--ask', (last || 0) + 'px');
+  }
+
   function refit(current = table()) {
     if (!current || !root().querySelector('.felt')) {
       return;
     }
+    askRoom();
     fitFelt();
     fitBoard();
     drawEngagements(current);

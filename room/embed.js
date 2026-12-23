@@ -46,6 +46,7 @@ MKH.room = (function () {
     'room/says.js',
     'room/log.js',
     'room/view.js',
+    'room/testview.js',
     'room/story.js',
     'room/storypair.js',
     'room/pairview.js',
@@ -59,7 +60,7 @@ MKH.room = (function () {
     'room/table.js',
     'room/web.js',
   ];
-  const STYLES = ['css/app.css', 'css/room.css'];
+  const STYLES = ['css/app.css', 'css/room.css', 'css/roomtest.css'];
   const host = document.createElement('div');
   const shadow = host.attachShadow({ mode: 'open' });
   let booting = null;

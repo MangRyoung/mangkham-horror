@@ -662,18 +662,6 @@
     }));
   }
 
-  function testOdds(table) {
-    if (!table.bag.length) {
-      return 0;
-    }
-    const before = testResult(Object.assign({}, table, { drawn: [] }));
-    const wins = table.bag.filter((token) => {
-      const drawn = tokenValue(table, token);
-      return !drawn.fail && Math.max(0, before.total + drawn.value) >= table.test.difficulty;
-    });
-    return Math.round((wins.length / table.bag.length) * 100);
-  }
-
   /* 올린 카드 한 장의 아이콘 수. 구문 「아이콘 빼기」 카드(꿈 기생충 · 심해로부터의 속삭임 · 오만함 …)는 그만큼 뺀다. */
   function iconsOf(code, skill) {
     const card = MKH.data.card(code) || {};
@@ -1785,6 +1773,10 @@
     payClues,
     payDefault,
     testOdds,
+    oddsReport,
+    commitGain,
+    previewTest,
+    testActs,
     bagRows,
     tokenValue,
     seatStat,

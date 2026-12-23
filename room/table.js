@@ -477,7 +477,7 @@ MKH.table = (function () {
     }
   }
 
-  /* 판정 띠에 손 카드를 보일 자리(room/view.js testHandHtml): 판정하는 조사자가 매트에 보이는 자리이고, 내가 만질 수 있고 그 손을 볼 수 있을 때. */
+  /* 판정 띠에 손 카드를 보일 자리(room/testview.js handRowHtml): 판정하는 조사자가 매트에 보이는 자리이고, 내가 만질 수 있고 그 손을 볼 수 있을 때. */
   function testHandSeat(current, seat) {
     const test = current.test;
     return test && seat && test.seat === seat.id && host().canAct() && canSeeHand(seat) ? seat : null;
@@ -603,12 +603,12 @@ MKH.table = (function () {
         pickMini: ui.miniPick ? ui.miniPick.ids : null,
         pickOnly: ui.placePick ? ui.placePick.only : null,
         shownId: seat ? seat.id : '',
-        test: view().testHtml(
-          current,
-          ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1,
-          testHandSeat(current, seat),
-          testFolded(current),
-        ),
+        test: MKH.testview.panelHtml(current, {
+          picked: ui.drawnPick < (current.drawn || []).length ? ui.drawnPick : -1,
+          handSeat: testHandSeat(current, seat),
+          folded: testFolded(current),
+          kinds: Boolean(ui.testKinds) && ui.testKinds === testKey(current.test),
+        }),
         testFolded: testFolded(current),
         movePlaces: Boolean(ui.movePlaces),
         matPin: MKH.room && MKH.room.matPin ? MKH.room.matPin() : null,
@@ -644,6 +644,7 @@ MKH.table = (function () {
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
     applyPan(root().querySelector('.felt'));
     reading.forEach(keepReading);
+    followTest(current.test, seat);
     MKH.tablepeek.hide();
     MKH.tablefx.play(root(), seat ? seat.id : '');
     dialogs().refresh(current);
@@ -735,10 +736,24 @@ MKH.table = (function () {
   }
 
   /* 판 크기를 다시 맞춘다(그린 뒤 · 창이나 붙은 칸의 크기가 바뀔 때 — 웹툴 채팅 칸을 접고 펴도). */
+  /* 판정 칸이 떠 있는 동안 판 위 띠의 높이 — 맵 위에 뜬 두 칸(현황판 · 판정 칸)이 그 아래에서 시작한다(css .asking). 두 칸 사이가 넉넉한 화면은 전처럼 사이에 둔다. */
+  const ASK_BETWEEN = 1100;
+
+  function askRoom() {
+    const frame = root().querySelector('.rboard');
+    const asks = Array.from(frame.querySelectorAll(':scope > .startask'));
+    const folded = Boolean(frame.querySelector(':scope > .rtest.folded'));
+    const tight = asks.length > 0 && (folded || (frame.classList.contains('testing') && frame.clientWidth < ASK_BETWEEN));
+    frame.classList.toggle('asking', tight);
+    const last = tight && asks[asks.length - 1].getBoundingClientRect().bottom - frame.getBoundingClientRect().top;
+    frame.style.setProperty('--ask', (last || 0) + 'px');
+  }
+
   function refit(current = table()) {
     if (!current || !root().querySelector('.felt')) {
       return;
     }
+    askRoom();
     fitFelt();
     fitBoard();
     drawEngagements(current);
@@ -2233,7 +2248,9 @@ MKH.table = (function () {
       note:
         (MKH.auto.discardPlayOnly(card.code) ? '손에서는 못 내는 카드예요(버린 더미 창의 「여기서 내기」로). ' : '') +
         (cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : ''),
-      primary: handActButtons(card, cost).concat(
+      primary: commit.concat(
+        assist,
+        handActButtons(card, cost),
         heldButtons(seat, card),
         [
           [
@@ -2244,8 +2261,7 @@ MKH.table = (function () {
         ],
         playForButtons(current, seat, card.code, cost),
       ),
-      secondary: commit.concat(
-        assist,
+      secondary: [].concat(
         cost ? free : [],
         beneathOffer(seat),
         [
@@ -2624,6 +2640,35 @@ MKH.table = (function () {
     return Boolean(current.test) && ui.testFold === testKey(current.test);
   }
 
+  /* 12-23 22:11 망령 「스킬체크 … 조작 더 개선」: 휴대폰처럼 판정 칸이 다른 칸들 사이에 끼는 화면에서는 내 조사자의 판정이 열리면 그 칸으로 데려가고,
+     끝나면 보던 자리로 돌아온다(맵 위에 떠 있는 넓은 화면은 그대로). */
+  let testFollowed = '';
+  let sightBefore = null;
+
+  function followTest(test, seat) {
+    const now = test && seat && test.seat === seat.id ? testKey(test) : '';
+    if (Boolean(now) === Boolean(testFollowed)) {
+      testFollowed = now;
+      return;
+    }
+    testFollowed = now;
+    const panel = root().querySelector('.rtest');
+    if (now && getComputedStyle(panel).position !== 'absolute') {
+      const box = scrollerOf(root()) || document.scrollingElement;
+      sightBefore = { box, top: box.scrollTop };
+      panel.scrollIntoView({ block: 'start' });
+    } else if (!now && sightBefore) {
+      sightBefore.box.scrollTop = sightBefore.top;
+      sightBefore = null;
+    }
+  }
+
+  /* 판정 창의 「내 카드로」: 플레이 영역 카드의 판정 능력을 바로(대상이 여럿이면 이어서 고른다). */
+  function pressTestAct(uid, index) {
+    ui.focus = { reopen: openTestMenu, zone: 'play', uid };
+    pressAct(index);
+  }
+
   /* 판정하는 조사자의 손 카드 한 장을 올리거나 내린다. */
   function toggleCommit(index) {
     const seat = table().seats[table().test.seat];
@@ -2645,6 +2690,17 @@ MKH.table = (function () {
     }
   }
 
+  /* 12-23 남의 판정: 토큰을 뽑기 전이고 올리면 합이 오르는 카드는 누르면 바로 올라간다(올린 카드를 누르면 손으로 돌아온다). 「신속」 카드는 낼 수도 있으니 카드 창으로. */
+  function helpsTester(current, index) {
+    const { test } = current;
+    const seat = shownSeat(current);
+    if (!test || test.seat === seat.id || current.drawn.length || rules().isFast(cardOf(seat.hand[index]))) {
+      return false;
+    }
+    const { gain, why } = rules().commitGain(current, seat, index);
+    return gain > 0 && !why;
+  }
+
   /* 판정 중인 조사자의 손 카드는 누르면 바로 판정에 올리고 내린다(커밋이 가장 잦은 동작이라 창을 거치지 않는다). 그 밖에는 동작 창. */
   /* 12-10 미스캐토닉 박물관 2인 시험: 토큰을 뽑은 뒤 손 카드를 눌렀더니 판정에 올라가 버렸다(규칙상 올리기는 뽑기 전) —
      뽑은 뒤에는 누르면 카드 창이 열린다(뽑은 뒤 내는 카드도 있다). 올린 카드는 눌러서 내릴 수 있고, 끌어다 놓으면 그래도 올라간다(손으로 고치기). */
@@ -2657,6 +2713,8 @@ MKH.table = (function () {
     const fast = committing && !test.committed.includes(index) && rules().isFast(cardOf(shownSeat(current).hand[index]));
     if (committing && !fast) {
       toggleCommit(index);
+    } else if (helpsTester(current, index)) {
+      commitFromHand(index);
     } else {
       openHandCard(index, fast);
     }
@@ -3588,7 +3646,7 @@ MKH.table = (function () {
 
   /* ── 조각 04_flow.js — 판 위 고르기 · 뒷면 창 · 결정 · 펴기 · 끝내기 · 막간 ── */
   /* 12-09 09:19 망령 「판정은 … 저 판정 ui 에서 한 번에 보고 설정해서 굴릴 수 있게」 → 09:20 「아 아니네 판정 칸이 있긴 있어야겠다」 · 「판정 자체는 냅두되 저 판정 ui 만 개선하고」:
-     「판정」을 누르면 종류를 고르는 창은 그대로 뜨고, 판정 띠 안에서도 종류 딱지로 바로 바꿀 수 있다(view testKindsHtml). 이미 판정 중이면 띠로 데려간다. */
+     「판정」을 누르면 종류를 고르는 창은 그대로 뜨고, 판정 띠 안에서도 종류 딱지로 바로 바꿀 수 있다(room/testview.js kindsHtml). 이미 판정 중이면 띠로 데려간다. */
   function openTestMenu() {
     const seat = actor(table());
     if (!seat) {
@@ -3598,7 +3656,7 @@ MKH.table = (function () {
       root().querySelector('.rtest').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       return;
     }
-    openDialog('testMenu', { table: table(), seatId: seat.id });
+    openDialog('testMenu', { table: table(), seatId: seat.id, canSeeHand: canSeeHand(seat) });
   }
 
   /* 빈 칸 고르기를 시작한다. done(next, row, col) 이 고른 칸으로 탁자를 고친다. */
@@ -6547,14 +6605,30 @@ MKH.table = (function () {
       dialogs().close();
       startTest(data.id, data.target || '');
     },
+    testAct: (data) => pressTestAct(data.id, Number(data.by)),
+    testHandCard: (data) => {
+      dialogs().close();
+      openHandCard(Number(data.id), false);
+    },
+    testKinds: () => {
+      const key = testKey(table().test);
+      ui.testKinds = ui.testKinds === key ? '' : key;
+      show();
+    },
     skillTest: (data) => (table().test ? openTestMenu() : startTest(data.id, '')),
-    testKind: (data) => chooseTestKind(data.id),
+    testKind: (data) => {
+      ui.testKinds = '';
+      chooseTestKind(data.id);
+    },
     testRetarget: () => pickTestFoe(table().test.kind, true),
     testFoe: (data) => {
       dialogs().close();
       change((next) => rules().setTestKind(next, ui.pendingTestKind, data.id));
     },
-    testSkill: (data) => change((next) => rules().setTestSkill(next, data.id)),
+    testSkill: (data) => {
+      ui.testKinds = '';
+      change((next) => rules().setTestSkill(next, data.id));
+    },
     testMod: (data) => change((next) => (next.test.mod = step(next.test.mod, data.by, -99))),
     testAmount: (data) => change((next) => (next.test.amount = step(next.test.amount || 1, data.by, 1))),
     testDifficulty: (data) => change((next) => (next.test.difficulty = step(next.test.difficulty, data.by))),

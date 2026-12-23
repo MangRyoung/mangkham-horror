@@ -828,7 +828,9 @@
       note:
         (MKH.auto.discardPlayOnly(card.code) ? '손에서는 못 내는 카드예요(버린 더미 창의 「여기서 내기」로). ' : '') +
         (cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : ''),
-      primary: handActButtons(card, cost).concat(
+      primary: commit.concat(
+        assist,
+        handActButtons(card, cost),
         heldButtons(seat, card),
         [
           [
@@ -839,8 +841,7 @@
         ],
         playForButtons(current, seat, card.code, cost),
       ),
-      secondary: commit.concat(
-        assist,
+      secondary: [].concat(
         cost ? free : [],
         beneathOffer(seat),
         [

@@ -28,7 +28,7 @@ MKH.roomlog = (function () {
     return `<div class="mkl-head"><b>${escape(label)}</b>${extra}</div>`;
   }
 
-  /* 12-14 (테스트 플레이): 자동 실패인데 「토큰 0 · 합 2」로 적혀 헷갈렸다 — 자동 실패는 토큰 칸을 「—」, 합을 0 으로(규칙대로). 판정 띠(view.js testHtml)도 같이. */
+  /* 12-14 (테스트 플레이): 자동 실패인데 「토큰 0 · 합 2」로 적혀 헷갈렸다 — 자동 실패는 토큰 칸을 「—」, 합을 0 으로(규칙대로). 판정 띠(testview.js panelHtml)도 같이. */
   function testCard(log) {
     const parts = [
       [log.skill, log.base],

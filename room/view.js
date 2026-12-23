@@ -72,30 +72,16 @@ MKH.tableview = (function () {
     return `<button class="drawnpick" data-do="tokenBack" data-id="${index}" title="눌러서 이 토큰만 주머니로 돌려놓기">${tokenChip(token)}</button>`;
   }
 
-  /* 방금 뽑은 토큰(몇 번째로 뽑았는지가 움직임 열쇠 — 새로 뽑은 것만 돈다). */
-  /* 판정 띠의 뽑은 토큰: 누르면 고른 표시가 되고 바로 옆에 「취소」 · 「이 토큰만 선택」 단추가 뜬다(창을 띄우지 않는다 —
-     12-09 09:52 망령 「이 토큰만 남기기가 아니라 이 토큰만 선택하기고 … 굳이 창 새로 띄워야 돼? … 판정 내에서 고르는 버튼 나오게」). picked = 고른 토큰의 차례(없으면 −1). */
-  function drawnChip(token, index, picked = -1) {
-    const chip = tokenChip(token, 'token:' + index + ':' + token);
-    return `<button class="drawnpick${index === picked ? ' on' : ''}" data-do="drawnToken" data-id="${index}" title="눌러서 고르기">${chip}</button>`;
-  }
-
-  function drawnChoiceHtml(picked) {
-    return picked < 0
-      ? ''
-      : '<span class="drawnchoice"><button class="ghost mini" data-do="drawnDo" data-id="drop">이 토큰 취소</button>' +
-          '<button class="ghost mini" data-do="drawnDo" data-id="only">이 토큰만 선택</button></span>';
-  }
-
   /* 카드 한 장(그림). 눌리면 data-do 동작. tilt = 소진해서 눕힌 카드, lift = 판정에 올린 카드. */
   /* data-code 는 마우스를 올렸을 때 크게 보여 줄 카드(room/peek.js), fx 는 움직임 열쇠(room/fx.js — 「종류:무엇」). */
   function cardHtml(
     code,
-    { action = 'zoom', id = code, tilt = false, lift = false, badge = '', back = false, facedown = false, fx = '', extra = '' } = {},
+    { action = 'zoom', id = code, tilt = false, lift = false, badge = '', back = false, facedown = false, fx = '', extra = '', title = '' } = {},
   ) {
     const classes = 'tcard' + (tilt ? ' tilt' : '') + (lift ? ' lift' : '') + (extra ? ' ' + extra : '');
     /* 12-22 뒷면으로 놓은 카드는 카드 뒷면으로 — 마우스를 올려도 앞면이 안 뜬다(data-code 를 안 단다). */
-    const marks = (facedown ? '' : `data-code="${escape(code)}"`) + (fx ? ` data-fx="${escape(fx)}"` : '');
+    const marks =
+      (facedown ? '' : `data-code="${escape(code)}"`) + (fx ? ` data-fx="${escape(fx)}"` : '') + (title ? ` title="${escape(title)}"` : '');
     const face = facedown
       ? `<div class="pcard cardback">${badge}<span class="pcname">뒷면</span></div>`
       : MKH.locmap.sprite(code, { back, extra: badge });
@@ -1049,238 +1035,9 @@ MKH.tableview = (function () {
     );
   }
 
-  /* ── 판정 띠 ── */
-  /* 대상 줄: 전투 · 회피면 「대상: 적 이름 ⇄」 단추(누르면 상대 바꾸기 — 같은 장소 · 교전한 적이 둘 이상일 때). */
-  function targetLineHtml(table, target) {
-    const test = table.test;
-    const seat = table.seats[test.seat];
-    const foes = ['fight', 'evade'].includes(test.kind)
-      ? rules()
-          .testFoes(table, seat)
-          .concat(rules().aimTargets(table, seat, test.kind))
-      : [];
-    if (!target) {
-      return '';
-    }
-    return foes.length > 1
-      ? `<button class="ghost mini" data-do="testRetarget" title="상대 바꾸기">대상: ${escape(target)} ⇄</button>`
-      : `<span class="hint">대상: ${escape(target)}</span>`;
-  }
-
-  /* 적이 아닌 표적(은폐 카드 · 공격할 수 있는 장소)의 이름. 표적이 이미 없어졌으면 빈 글. */
-  function aimName(table, uid) {
-    const aim = rules().aimOf(table, uid);
-    return aim ? (aim.kind === '은폐' ? '은폐 카드' : MKH.data.placeName(aim.place)) : '';
-  }
-
-  function targetName(table, test) {
-    const place = rules().placeOf(table, test.target);
-    const enemy = table.enemies.find((item) => item.uid === test.target);
-    return place ? MKH.data.placeName(place) : enemy ? cardOf(enemy.code).name : aimName(table, test.target);
-  }
-
-  /* 12-09 「회합」 2인 시험: 움켜쥐는 손(「실패한 만큼 피해」)처럼 모자란 만큼 받는 재앙이 많다 — 실패하면 모자란 수만큼 피해 · 공포를 받는 단추. */
-  function shortfallButtons(table, result) {
-    const short = rules().shortfall(table);
-    if (!result.drawn || result.success || !short) {
-      return '';
-    }
-    const striker = rules().strikeBack(table);
-    /* 12-14 (테스트 플레이): 조사 · 전투 · 회피 행동이 빗나갈 때마다 「피해 2 받기 · 공포 2 받기」가 떠서 눌러야 하는 줄 알기 쉬웠다 —
-       모자란 만큼 받는 것은 재앙이 시키는 능력치 판정(의지 · 지식 · 힘 · 민첩)에서만 내민다. */
-    const shortTakes = SUCCESS_OUTCOMES[table.test.kind]
-      ? ''
-      : `<span class="hint">모자란 만큼: ${short}</span>` +
-        `<button class="ghost" data-do="outcome" data-id="failDamage">피해 ${short} 받기</button>` +
-        `<button class="ghost" data-do="outcome" data-id="failHorror">공포 ${short} 받기</button>`;
-    return (
-      failEffectsButton(table, short) +
-      failChoiceHtml(table) +
-      (striker ? `<button data-do="outcome" data-id="strikeBack">${escape(striker)} — 적의 공격 받기</button>` : '') +
-      shortTakes
-    );
-  }
-
-  /* 12-14 망령 「할 수 있는거 전부 다 해」: 폭로가 「실패하면 … 중 하나를 고른다」면 선택지마다 단추(모자란 만큼 고르는 카드는 남은 수를 적는다).
-     다 고르면 흐려진다. 못 읽은 선택지는 「다른 선택지 — 손으로」. */
-  function failChoiceHtml(table) {
-    const pending = table.test.failChoice;
-    const rule = pending ? MKH.auto.failChoice(pending.code) : null;
-    if (!rule) {
-      return '';
-    }
-    const left = rules().failChoiceLeft(table);
-    /* 12-19 지옥불: 단서가 n 개 이상이면 고르지 않고 「둘 다」 하나만. */
-    const all = rules().failChoiceAll(table);
-    const buttons = all
-      ? `<button data-do="failChoose" data-id="-1">단서 ${rule.allAt}개 이상 — 둘 다 받기</button>`
-      : rule.options
-          .map(
-            (option, at) =>
-              `<button data-do="failChoose" data-id="${at}"${left && !rules().failChosen(table, at) ? '' : ' disabled'}>${escape(option.manual ? '다른 선택지 — 손으로' : MKH.auto.optionWords(option.text, (code) => cardOf(code).name))}</button>`,
-          )
-          .join('');
-    return `<span class="hint">${escape(cardOf(pending.code).name)} — ${left ? '하나 고르기' + (rule.each ? ' (남은 ' + left + '번)' : '') : '다 골랐어요'}</span>${buttons}`;
-  }
-
-  /* 12-09 23:00 망령 「폭로 … 작업해보고」: 폭로가 연 판정(「실패하면 …」)은 카드가 말한 것을 한 단추로 받는다. 받으면 흐려진다. */
-  function failEffectsButton(table, short) {
-    const test = table.test;
-    const tokenRules = rules().tokenFailRules(table);
-    const takes = (test.onFail || [])
-      .map((rule) => (rule.take === 'damage' ? '피해 ' : '공포 ') + rules().failRuleCount(rule, short))
-      .concat(tokenRules.filter((rule) => rule.take).map((rule) => (rule.take === 'damage' ? '피해 ' : '공포 ') + rule.count));
-    const drops = tokenRules
-      .filter((rule) => rule.dropClues)
-      .map((rule) => '단서 ' + rule.dropClues + ' 장소에 ' + (test.failTaken ? '놓음' : '놓기'));
-    /* 12-21: 무엇을 하는지 적는다(「경보 +1」 · 「변이 +1 …」 — 구문 줄의 일 그대로). */
-    const dos = rules()
-      .tokenDoRules(table, '실패', table.drawn || [])
-      .map((rule) => tokenDoWords(rule.line) + (test.failTaken ? ' 함' : ' 하기'));
-    const parts = (takes.length ? [takes.join(' · ') + (test.failTaken ? ' 받음' : ' 받기')] : []).concat(
-      drops,
-      dos,
-      test.onFailThreat ? ['위협 영역에 ' + (test.failTaken ? '놓음' : '놓기')] : [],
-    );
-    const finds = tokenRules
-      .filter((rule) => rule.find)
-      .map(
-        (rule) =>
-          `<button data-do="encFindFor" data-id="${escape(rule.find)}">기호 토큰 — ${escape(encounterFindLabel(table, rule.find))} 찾아 뽑기</button>`,
-      )
-      .join('');
-    if (!parts.length) {
-      return finds;
-    }
-    const label = escape(test.source ? cardOf(test.source).name : '기호 토큰') + ' — ' + parts.join(' · ');
-    return `<button data-do="outcome" data-id="failEffects"${test.failTaken ? ' disabled' : ''}>${label}</button>` + finds;
-  }
-
-  /* 짧은 일은 그대로, 조건 · 고르기가 든 긴 줄은 「토큰에 적힌 일」로(글은 판정 띠의 토큰 줄에 있다). */
-  function tokenDoWords(line) {
-    const words = line.split(': ').slice(1).join(': ').replace(/^일 /, '');
-    return /[:{|;]/.test(words) ? '토큰에 적힌 일' : words;
-  }
-
   /* 찾아 뽑기의 대상 글(이름은 조우 덱 · 버린 더미에 있는 카드의 한국어 이름으로). */
   function encounterFindLabel(table, find) {
     return MKH.auto.findLabel(find, table.enc.deck.concat(table.enc.discard));
-  }
-
-  /* 12-14 망령 「테스트 플레이 진행하면서 … 불편한 점 없는지」: 조사에 성공하고 「단서 1 발견」 대신 머리의 「판정 끝내기」를 누르면 단서 없이 조용히 끝났다 —
-     성공해서 넣을 결과가 있을 때는 머리 단추를 「결과 없이 끝내기」로 바꿔 고를 것을 보이게 한다. */
-  /* 판정 종류 → 성공했을 때의 결과 단추 [결과 이름(state.js applyOutcome), 단추 글 — 양을 받는 함수]. */
-  const SUCCESS_OUTCOMES = {
-    investigate: ['clue', (amount) => '단서 ' + amount + ' 발견'],
-    fight: ['hit', (amount) => '피해 ' + amount],
-    evade: ['evade', () => '회피 처리'],
-  };
-
-  function testEndButton(table, result) {
-    const pending = result.drawn && result.success && SUCCESS_OUTCOMES[table.test.kind] && !table.test.outcomeDone && rules().autoOn(table);
-    return pending
-      ? '<button class="ghost mini" data-do="testEndBare" title="단서 · 피해 · 회피를 넣지 않고 판정을 끝내요">결과 없이 끝내기</button>' +
-          `<button data-do="testEnd" title="성공한 결과를 넣고 판정을 끝내요">${offerWords(table, SUCCESS_OUTCOMES[table.test.kind], rules().testAmount(table))} · 끝내기</button>`
-      : '<button class="ghost mini" data-do="testEnd">판정 끝내기</button>';
-  }
-
-  function outcomeButtons(table, result) {
-    const kind = table.test.kind;
-    if (!result.drawn || !result.success) {
-      return shortfallButtons(table, result);
-    }
-    if (table.test.noOutcome) {
-      return '';
-    }
-    const amount = rules().testAmount(table);
-    const offer = SUCCESS_OUTCOMES[kind];
-    if (!offer) {
-      return '';
-    }
-    /* 추가 피해 · 추가 단서: 넣을 양을 − + (값 적기)로 고친 뒤 단추를 누른다. 회피는 양이 없다. */
-    const adjust = kind === 'evade' ? '' : counter('testAmount', amount, kind === 'fight' ? '피해량' : '단서 수');
-    return `${adjust}<button data-do="outcome" data-id="${offer[0]}">${offerWords(table, offer, amount)}</button>${exposeButtons(table)}`;
-  }
-
-  /* 표적이 은폐 카드면 「피해 1 · 회피 처리」가 아니라 드러내기. */
-  function offerWords(table, offer, amount) {
-    const aim = rules().aimOf(table, table.test.target);
-    return aim && aim.kind === '은폐' ? '은폐 카드 드러내기' : offer[1](amount);
-  }
-
-  /* 조사에 성공하면 단서 대신 은폐 카드를 드러낼 수 있다(그림자 속 장소면 둘레의 칸마다). */
-  function exposeButtons(table) {
-    const { kind, target } = table.test;
-    const place = kind === 'investigate' && rules().placeOf(table, target);
-    const spots = place ? rules().exposeSpots(table, place) : [];
-    return spots
-      .map((cell) => {
-        const side = cell ? ' (' + rules().cellSide(place, cell) + ')' : '';
-        return `<button class="ghost" data-do="outcome" data-id="expose${cell ? ':' + escape(cell) : ''}">단서 대신 은폐 카드 드러내기${side}</button>`;
-      })
-      .join('');
-  }
-
-  function tokenNotes(table) {
-    return table.drawn
-      .map((token) => rules().tokenEffect(table, token))
-      .filter(Boolean)
-      .map((line) => `<p class="tokennote">${markup(line)}</p>`)
-      .join('');
-  }
-
-  /* 뽑은 토큰을 무르고 다시 뽑게 하는 카드(구문 「다시 뽑기」)가 있으면 그 카드 이름으로 단추를 낸다. */
-  function redrawButtons(table) {
-    return rules()
-      .redrawSources(table)
-      .map((code) => `<button class="ghost mini" data-do="tokenRedraw" data-id="${escape(code)}">다시 뽑기 — ${escape(cardOf(code).name)}</button>`)
-      .join('');
-  }
-
-  /* 17:08 망령 「조사랑 전투는 아이콘이 저렇게 있으면 안되지 않아? 조사/전투/회피 는 따로 만들어」: 판정 띠의 종류 딱지를 두 줄로 —
-     「행동」 줄 = 조사 · 전투 · 회피(행동 기호 — ACT_ICONS), 「능력」 줄 = 의지 · 지식 · 힘 · 민첩(능력 기호).
-     행동 판정 중이면 능력 줄은 그 행동에 쓰는 능력(질풍각 · 쭈그러뜨리기처럼 카드가 「… 대신 …」이라 하면 바꾼다 — 12-09 「회합」 2인 시험, 기본이 아니면 딱지에 표시),
-     능력 판정 중이면 능력 줄은 그 능력 판정으로 바꾸기. 전투 · 회피는 적이 있어야 해서 적 카드에서 시작한 판정에서만 누른다. */
-  const ACT_KINDS = ['investigate', 'fight', 'evade'];
-  const SKILL_KINDS = ['willpower', 'intellect', 'combat', 'agility'];
-  /* 선으로 그리는 행동 기호(24 칸): 돋보기 · 엇갈린 칼 · 비켜 가는 화살표. */
-  const ACT_ICONS = {
-    investigate: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20"/>',
-    fight: '<path d="M4 4l12 12M20 4L8 16M13 17l4-4M7 13l4 4M16 16l4 4M8 16l-4 4"/>',
-    evade: '<path d="M4 19c5 0 5-12 11-12h5M17 4l3 3-3 3M3 11h4M3 15h3"/>',
-  };
-
-  function actIcon(kind) {
-    return `<svg class="acticon" viewBox="0 0 24 24" aria-hidden="true">${ACT_ICONS[kind]}</svg>`;
-  }
-
-  function actKindChip(table, seat, kind) {
-    const test = table.test;
-    const needsFoe = kind !== 'investigate';
-    const usable = needsFoe ? rules().testFoes(table, seat).concat(rules().aimsAt(table, seat)).length > 0 : Boolean(seat.at);
-    const why = needsFoe ? '같은 장소에 있거나 교전한 적이 없어요' : '장소에 서 있어야 조사해요';
-    return (
-      `<button class="testkind act${kind === test.kind ? ' on' : ''}" data-do="testKind" data-id="${kind}"${usable ? '' : ` disabled title="${why}"`}>` +
-      `${actIcon(kind)}${rules().TEST_KINDS[kind][0]}</button>`
-    );
-  }
-
-  function skillKindChip(table, skill) {
-    const test = table.test;
-    const [, usual, usesAction] = rules().TEST_KINDS[test.kind];
-    const name = MKH.text.ICONS[skill];
-    if (usesAction) {
-      const swapped = skill === test.skill && skill !== usual;
-      const title = skill === usual ? `${name} — 이 행동의 기본 능력` : `${name}로 판정(카드가 「… 대신 …」이라 할 때)`;
-      return `<button class="testkind${skill === test.skill ? ' on' : ''}${swapped ? ' swapped' : ''}" data-do="testSkill" data-id="${skill}" title="${title}">${skillIcon(skill)}${name}</button>`;
-    }
-    return `<button class="testkind${skill === test.kind ? ' on' : ''}" data-do="testKind" data-id="${skill}" title="${name} 판정">${skillIcon(skill)}${name}</button>`;
-  }
-
-  function testKindsHtml(table, seat) {
-    const acts = ACT_KINDS.map((kind) => actKindChip(table, seat, kind)).join('');
-    const skills = SKILL_KINDS.map((skill) => skillKindChip(table, skill)).join('');
-    return `<div class="testkinds acts"><small>행동</small>${acts}</div><div class="testkinds skills"><small>능력</small>${skills}</div>`;
   }
 
   /* 대상 고르기 창의 타일 하나(12-10 00:44 망령 「대상창은 이미지도 띄워주고」). 적: 카드 그림 · 피해 / 체력 · 교전 상대. 조사자: 초상 · 지금 피해 · 공포와 고르면 되는 일. */
@@ -1501,52 +1258,6 @@ MKH.tableview = (function () {
     return `<div class="targetgrid${compact}">${all.join('')}</div>` + (plain.length ? `<div class="bar targetplain">${plain.join('')}</div>` : '');
   }
 
-  /* 12-15 15:17 망령(판정 종류 창 그림) 「판정창 저것도 아이콘이랑 이미지 띄워서 다듬을 수 있잖아」: 「판정」 창 —
-     위는 능력 판정 넷(능력치 기호 · 지금 수치 — 행동을 안 쓴다), 아래는 지금 장소(그림 · 장막 · 단서 — 조사)와 그 장소 · 교전 중인 적(그림 · 체력 · 전투 · 회피와 난이도).
-     누르면 testMenuGo(data-id 판정 종류 · data-target 대상 uid). */
-  function testVsHtml(skill, mine, label, difficulty) {
-    return `<span class="testvs">${skillIcon(skill)}<b>${mine}</b><i>vs</i><em>${label ? label + ' ' : ''}${difficulty}</em></span>`;
-  }
-
-  function testSkillTilesHtml(seat) {
-    return SKILL_LABELS.map(
-      ([key, label]) =>
-        `<button class="testpick s-${key}" data-do="testMenuGo" data-id="${key}">${skillIcon(key)}<b>${rules().seatStat(seat, key, key)}</b><small>${label} 판정</small></button>`,
-    ).join('');
-  }
-
-  function investigateTileHtml(table, seat, place) {
-    const back = Boolean(place.revealed && MKH.locmap.hasBack(place.code));
-    const shroud = rules().testDifficulty(table, 'investigate', place.uid);
-    return (
-      `<button class="testtile" data-do="testMenuGo" data-id="investigate" data-target="${escape(place.uid)}">` +
-      `<span class="testart" data-code="${escape(place.code)}">${MKH.locmap.sprite(place.code, { back, label: MKH.data.placeName(place) })}</span>` +
-      `<span class="testinfo"><b>지금 장소 조사</b><small>${escape(MKH.data.placeName(place))}</small>` +
-      `${testVsHtml('intellect', rules().seatStat(seat, 'intellect', 'investigate'), '장막', shroud)}<small>남은 단서 ${place.clues || 0}</small></span></button>`
-    );
-  }
-
-  function foeTestTileHtml(table, seat, enemy) {
-    const card = cardOf(enemy.code);
-    const go = (kind, skill, label) =>
-      `<button class="testgo" data-do="testMenuGo" data-id="${kind}" data-target="${escape(enemy.uid)}"><span>${label}</span>` +
-      `${testVsHtml(skill, rules().seatStat(seat, skill, kind), '', rules().testDifficulty(table, kind, enemy.uid))}</button>`;
-    const engaged = enemy.engaged === seat.id ? '<small class="testtag">교전 중</small>' : '';
-    const evade = rules().canEvade(seat, enemy) ? go('evade', 'agility', '회피') : '<small class="testtag">회피는 나와 교전한 뒤에</small>';
-    return (
-      `<div class="testtile foe"><span class="testart" data-code="${escape(enemy.code)}">${MKH.locmap.sprite(enemy.code)}</span>` +
-      `<span class="testinfo"><b>${escape(card.name)}</b>${engaged}${meterHtml('피해', enemy.damage || 0, rules().enemyHealth(table, card, enemy), 'damage')}` +
-      `${go('fight', 'combat', '전투')}${evade}${engageGoHtml(table, seat, enemy)}</span></div>`
-    );
-  }
-
-  /* 12-23 00:57 망령 「교전 행동 메뉴가 없음」: 판정은 아니지만 행동을 고르는 자리가 여기라 전투 · 회피 옆에(나와 교전하지 않은 적만). */
-  function engageGoHtml(table, seat, enemy) {
-    return rules().engageTargets(table, seat).includes(enemy)
-      ? `<button class="testgo" data-do="engageAct" data-id="${escape(enemy.uid)}"><span>교전</span><small>판정 없이</small></button>`
-      : '';
-  }
-
   /* 12-23 망령 「손으로 남은거 못해본 것 다 해봐」: 은폐 카드 · 공격할 수 있는 장소(안개 수정탑)도 적처럼 바로 겨눈다 — 난이도는 그 장소의 장막값. */
   function aimArtHtml(aim) {
     return aim.code ? MKH.locmap.sprite(aim.code) : '<span class="sprite aimback" aria-hidden="true">?</span>';
@@ -1557,19 +1268,6 @@ MKH.tableview = (function () {
     return aim.code
       ? meterHtml('피해', place.hurt || 0, rules().markHealth(table, place), 'damage')
       : '<small class="testtag">성공하면 드러내요</small>';
-  }
-
-  function aimTestTileHtml(table, seat, aim) {
-    const words = { fight: ['combat', '전투'], evade: ['agility', '회피'] };
-    const goes = aim.acts.map(
-      (kind) =>
-        `<button class="testgo" data-do="testMenuGo" data-id="${kind}" data-target="${escape(aim.uid)}"><span>${words[kind][1]}</span>` +
-        `${testVsHtml(words[kind][0], rules().seatStat(seat, words[kind][0], kind), '', rules().testDifficulty(table, kind, aim.uid, seat))}</button>`,
-    );
-    return (
-      `<div class="testtile foe"><span class="testart">${aimArtHtml(aim)}</span>` +
-      `<span class="testinfo"><b>${escape(aim.name)}</b>${aimMeterHtml(table, aim)}${goes.join('')}</span></div>`
-    );
   }
 
   function aimTileHtml(table, action, item) {
@@ -1586,171 +1284,6 @@ MKH.tableview = (function () {
     return (
       `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}"><span class="targetart">${aimArtHtml(aim)}</span>` +
       `<b>${escape(aim.name)}</b>${aimMeterHtml(table, aim)}</button>`
-    );
-  }
-
-  function testMenuHtml(table, seat) {
-    const place = seat.at ? rules().placeOf(table, seat.at) : null;
-    const foes = rules().testFoes(table, seat);
-    const tiles = (place ? [investigateTileHtml(table, seat, place)] : []).concat(
-      foes.map((enemy) => foeTestTileHtml(table, seat, enemy)),
-      rules()
-        .aimsAt(table, seat)
-        .map((aim) => aimTestTileHtml(table, seat, aim)),
-    );
-    return (
-      `<div class="testmenuhead">${faceHtml(seat, 'big')}<div><b>${escape(seat.name)}</b><small>남은 행동 ${seat.actions}` +
-      `${place ? ' · ' + escape(MKH.data.placeName(place)) : ''}</small></div></div>` +
-      `<p class="testsect">능력 판정 <small>행동을 쓰지 않아요 · 난이도는 판정 띠에서</small></p><div class="testpicks">${testSkillTilesHtml(seat)}</div>` +
-      `<p class="testsect">조사 · 전투 · 회피 · 교전 <small>행동 1</small></p>` +
-      `<div class="testtiles">${tiles.join('') || '<p class="hint">판에 선 장소가 없어요. 장소에 서면 조사 · 그 장소의 적이 여기 떠요.</p>'}</div>`
-    );
-  }
-
-  /* 지금 판정에 쓸 수 있는 카드 단추(재능 카드의 「자원 1: +1」)를 판정 띠에서 바로 누르게. 조건(자원)이 모자라면 흐리게 — 까닭을 옆에 적는다(12-17 02:34). */
-  function boostButtonsHtml(table) {
-    const buttons = rules()
-      .testButtons(table)
-      .map(
-        (item) =>
-          `<button class="ghost mini" data-do="bandButton" data-id="${escape(item.id)}" data-seat="${escape(item.seat)}" data-by="${item.index}"${item.ready ? '' : ` disabled title="${escape(item.why)}"`}>${escape(item.name)} — ${escape(item.label)}</button>` +
-          (item.ready ? '' : `<small class="why">${escape(item.why)}</small>`),
-      );
-    return buttons.length ? `<div class="bar boosts"><small>카드 능력</small>${buttons.join('')}</div>` : '';
-  }
-
-  /* 늘 붙는 수치(구문 「능력치: …」 — 돋보기 · 순찰 경찰)가 판정 능력치에 들어 있으면 그 몫을 작게 적는다. */
-  function cardBonusNote(result) {
-    if (!result.fromCards) {
-      return '';
-    }
-    return `<i class="cardbonus">카드 ${result.fromCards > 0 ? '+' : ''}${result.fromCards}</i>`;
-  }
-
-  /* 12-14 망령 「1 다 하고」(손 줄을 탁자 맨 끝으로 내리면서 판정 띠와 멀어졌다): 판정 중이고 매트에 보이는 조사자가 판정하는 사람이면
-     판정 띠 안에 그 손 카드를 한 줄 더 보인다 — 끌어 올리거나 눌러서 올린다(손 줄과 같은 동작 · 움직임은 손 줄 쪽만). handSeat 이 없으면 없다. */
-  function testHandHtml(table, handSeat) {
-    if (!handSeat) {
-      return '';
-    }
-    return `<div class="testhand"><small>손 카드 — 끌어서 이 띠에 놓거나 눌러서 올려요</small>${handHtml(table, handSeat, true, false)}</div>`;
-  }
-
-  /* 16:59 망령 「카드 판정 패널에 드래그 하면 커밋 예정으로 올리고. 남들도 다른 사람 판정창 보고 커밋 던져줄 수 있게」: 판정 띠 안에 올린 카드 줄 —
-     판정하는 조사자의 카드(누르면 내림)와 남이 올린 카드(주인 얼굴 딱지, 누르면 주인의 손으로). 손 카드를 이 띠에 끌어 놓으면 누구든 올린다(table.js commitFromHand). */
-  function testCommitsHtml(table) {
-    const test = table.test;
-    const tester = table.seats[test.seat];
-    const own = test.committed.map((handIndex) => cardHtml(tester.hand[handIndex], { action: 'commitToggle', id: String(handIndex) }));
-    const others = (test.assist || []).map((item, index) => {
-      const owner = table.seats[item.seat];
-      return cardHtml(item.code, { action: 'assistReturn', id: String(index), badge: owner ? faceHtml(owner, 'commitby') : '' });
-    });
-    const cards = own.concat(others);
-    return (
-      `<div class="testcommits" data-drop="test"><small>올린 카드</small>` +
-      (cards.length
-        ? `<span class="commitcards">${cards.join('')}</span>`
-        : '<span class="hint">손 카드를 여기로 끌어 놓으면 올라가요 — 다른 조사자도 올릴 수 있어요.</span>') +
-      '</div>' +
-      testSpendHtml(table) +
-      testSealsHtml(table) +
-      sealUseHtml(table)
-    );
-  }
-
-  /* 12-22 22:10 망령 「'끈기'에 토큰 봉인 기능 여전히 없음」: 올린 카드에 봉인한 토큰(누르면 주머니로)과 「토큰 봉인…」. 봉인하는 카드이거나 손으로 봉인해 둔 카드만. */
-  function testSealsHtml(table) {
-    return rules()
-      .committedCards(table)
-      .map(([seat, code]) => ({ seat, code, ref: 'commit:' + seat.id + '|' + code }))
-      .map((one) => Object.assign(one, { rule: MKH.auto.commitSeal(one.code), sealed: (rules().thingAt(table, one.ref) || {}).sealed || [] }))
-      .filter(({ rule, sealed }) => rule || sealed.length)
-      .map(
-        ({ code, ref, rule, sealed }) =>
-          `<p class="testspend sealline"><small>「${escape(cardOf(code).name)}」 봉인${rule ? ' ' + sealed.length + '/' + rule.max : ''}</small> ` +
-          sealed.map((token, index) => sealedPick(ref, token, index)).join('') +
-          `<button class="mini" data-do="sealOpen" data-id="${escape(ref)}">토큰 봉인…</button></p>`,
-      )
-      .join('');
-  }
-
-  /* 봉인을 풀어 판정에 쓰는 토큰: 판정하는 조사자와 같은 장소의 「봉인 풀어 쓰기」 카드 · 조사자에게 봉인된 토큰. */
-  function sealUseHtml(table) {
-    const rows = rules().sealsToSpend(table);
-    const chips = rows.map(
-      ({ ref, index, token, where }) =>
-        `<button class="ghost mini" data-do="sealSpend" data-id="${escape(ref)}" data-by="${index}" title="${escape(where)}의 봉인을 풀어 이 판정에 쓰기">${tokenChip(token)} ${escape(where)}</button>`,
-    );
-    return chips.length ? `<p class="testspend sealline"><small>봉인 풀어 판정에 쓰기</small> ${chips.join('')}</p>` : '';
-  }
-
-  /* 12-19 「잘 봐!」 · 힘의 격류: 올린 카드에 더 치르는 비용 — 0 ~ 최대 단추(누른 수만큼 치르고, 줄이면 돌려준다). */
-  function testSpendHtml(table) {
-    const rows = rules()
-      .committedCards(table)
-      .map(([, code]) => code)
-      .filter((code, index, list) => MKH.auto.commitSpend(code) && list.indexOf(code) === index)
-      .map((code) => {
-        const rule = MKH.auto.commitSpend(code);
-        const spent = (table.test.spent || {})[code] || 0;
-        const chips = Array.from({ length: rule.max + 1 }, (unused, count) => {
-          const on = count === spent ? ' on' : '';
-          return `<button class="ghost mini${on}" data-do="testSpend" data-id="${escape(code)}" data-by="${count}">${count}</button>`;
-        });
-        return `<p class="testspend"><small>「${escape(cardOf(code).name)}」 더 치를 ${escape(rule.from)}</small> ${chips.join('')}</p>`;
-      });
-    return rows.join('');
-  }
-
-  /* 접은 판정 띠: 머리 한 줄(누구 · 무슨 판정 · 합 대 난이도 · 결과) + 펴기 · 끝내기. */
-  function testFoldedHtml(table, seat, label, result, verdict) {
-    return (
-      `<section class="rtest folded" data-drop="test"><div class="testhead">${faceHtml(seat)}<b>${escape(seat.name)} · ${label}</b>` +
-      `<span class="foldsum">합 <b>${result.fail ? 0 : result.total}</b> 대 ${table.test.difficulty}</span>${verdict}` +
-      `<span class="sp"></span><button class="ghost mini" data-do="testFold" title="판정 띠 펴기">▾</button>${testEndButton(table, result)}</div></section>`
-    );
-  }
-
-  function testHtml(table, picked = -1, handSeat = null, folded = false) {
-    const test = table.test;
-    if (!test) {
-      return '';
-    }
-    const seat = table.seats[test.seat];
-    const result = rules().testResult(table);
-    const [label] = rules().TEST_KINDS[test.kind];
-    const target = targetName(table, test);
-    const source = test.source ? `<span class="hint">「${escape(cardOf(test.source).name)}」</span>` : '';
-    const verdict = !result.drawn
-      ? ''
-      : `<b class="verdict ${result.success ? 'ok' : 'bad'}" data-fx="${result.success ? 'ok' : 'bad'}:${table.drawn.join(',')}">${result.fail ? '자동 실패' : result.success ? '성공' : '실패'}</b>`;
-    if (folded) {
-      return testFoldedHtml(table, seat, label, result, verdict);
-    }
-    return (
-      `<section class="rtest" data-drop="test"><div class="testhead">${faceHtml(seat)}<b>${escape(seat.name)} · ${label}</b>` +
-      `<span class="sp"></span><button class="ghost mini" data-do="testFold" title="판정 띠 접기">▴</button>${testEndButton(table, result)}</div>` +
-      (source || target ? `<div class="testmeta">${source}${targetLineHtml(table, target)}</div>` : '') +
-      testKindsHtml(table, seat) +
-      `<div class="sum"><span class="part"><small>${skillIcon(test.skill)} ${MKH.text.ICONS[test.skill]}</small><b>${result.base}</b>${cardBonusNote(result)}</span>` +
-      `<span class="part"><small>올린 카드</small><b>+${result.icons}</b></span>` +
-      counter('testMod', test.mod, '보정') +
-      `<span class="part"><small>토큰</small><b>${!result.drawn ? '?' : result.fail ? '—' : result.tokenSum}</b></span>` +
-      `<span class="part total"><small>합</small><b>${result.fail ? 0 : result.total}</b></span><span class="versus">대</span>` +
-      counter('testDifficulty', test.difficulty, '난이도') +
-      verdict +
-      '</div>' +
-      testCommitsHtml(table) +
-      `<div class="bar"><button data-do="tokenDraw">토큰 뽑기</button>${result.drawn ? '' : `<span class="odds" title="주머니의 토큰 하나하나로 해 본 어림">성공 확률 <b>${rules().testOdds(table)}%</b></span>`}<div class="drawn">${table.drawn.map((token, index) => drawnChip(token, index, picked)).join('')}</div>${drawnChoiceHtml(picked)}` +
-      redrawButtons(table) +
-      outcomeButtons(table, result) +
-      '</div>' +
-      boostButtonsHtml(table) +
-      (result.unknown ? '<p class="hint">글에서 숫자를 못 읽은 토큰이 있어요. 「보정」으로 맞춰 주세요.</p>' : '') +
-      tokenNotes(table) +
-      testHandHtml(table, handSeat) +
-      `<p class="hint">${table.drawn.length ? COMMIT_HINT_DRAWN : COMMIT_HINT}</p></section>`
     );
   }
 
@@ -2020,7 +1553,13 @@ MKH.tableview = (function () {
     }
     const committed = table.test && table.test.seat === seat.id ? table.test.committed : [];
     const cards = seat.hand.map((code, index) =>
-      cardHtml(code, { action: 'handCard', id: String(index), lift: committed.includes(index), fx: motion ? handKey(seat.hand, index) : '' }),
+      cardHtml(code, {
+        action: 'handCard',
+        id: String(index),
+        lift: committed.includes(index),
+        fx: motion ? handKey(seat.hand, index) : '',
+        ...MKH.testview.handMark(table, seat, index),
+      }),
     );
     return `<div class="hand" data-drag="hand">${cards.join('') || '<span class="hint">손이 비었어요.</span>'}</div>`;
   }
@@ -2254,26 +1793,6 @@ MKH.tableview = (function () {
     return `<div class="moodbar">${offNote}${standRow}<div class="moodrow emotes"><small>감정</small>${emoteButtons.join('')}</div></div>`;
   }
 
-  /* 판정 띠 아래 풀이: 토큰을 뽑기 전에는 눌러서 올리고, 뽑은 뒤에는 눌러도 올라가지 않는다(table.js pressHandCard). */
-  const COMMIT_HINT = '손의 카드를 누르거나 여기로 끌어 오면 판정에 올라가요. 한 번 더 누르면 내려와요.';
-  const COMMIT_HINT_DRAWN = '토큰을 뽑은 뒤라 손 카드를 누르면 카드 창이 열려요. 올린 카드는 눌러서 내리고, 더 올리려면 끌어다 놓아요.';
-
-  /* 판정 띠는 판 위쪽이라 손에서 멀다(끌어 가려면 화면을 굴려야 한다) — 판정 중에는 손 바로 위에 「판정에 올리기」 놓는 자리를 둔다. 올린 카드 수와 합도 같이. */
-  function commitDropHtml(table, seat, canAct) {
-    const test = table.test;
-    if (!canAct || !test || !table.seats[test.seat]) {
-      return '';
-    }
-    if (test.seat !== seat.id) {
-      return `<div class="commitdrop" data-drop="test">${skillIcon(test.skill)}<b>${escape(table.seats[test.seat].name)}의 판정</b><span>손 카드를 여기로 끌어 놓으면 그 판정에 올라가요(같은 장소에서 1장).</span></div>`;
-    }
-    const result = rules().testResult(table);
-    return (
-      `<div class="commitdrop" data-drop="test">${skillIcon(test.skill)}<b>${rules().TEST_KINDS[test.kind][0].replace(/ 판정$/, '')} 판정 중</b>` +
-      `<span>${table.drawn.length ? '토큰을 뽑았어요 — 손 카드를 누르면 카드 창' : '손 카드를 여기로 끌어 놓거나 눌러서 올려요'} — 올린 카드 ${test.committed.length}장 · +${result.icons} · 합 ${result.total} 대 ${test.difficulty}</span></div>`
-    );
-  }
-
   /* 12-19 20:14 GM 이 아직 아무 조사자도 안 눌렀을 때 매트 자리의 한 줄. */
   function matFoldedHtml(table) {
     return rules().seatList(table).length
@@ -2335,7 +1854,7 @@ MKH.tableview = (function () {
 
   function handBodyHtml(table, seat, top, { canAct, canSeeHand }) {
     return (
-      commitDropHtml(table, seat, canAct) +
+      MKH.testview.handHeadHtml(table, seat, canAct) +
       `<div class="handrow" data-drop="hand"><div class="pilebox"${canAct ? ' data-drag="deck"' : ''} data-drop="deck" title="누르면 덱 메뉴(맨 위 n장 버리기도) · 손으로 끌어 놓으면 1장 뽑기 · 버린 더미로 끌어 놓으면 맨 위 1장 버리기 · 손이나 버린 더미의 카드를 여기 놓으면 덱 맨 위로">${deckPileHtml(seat)}</div>${handHtml(table, seat, canSeeHand)}<div class="pilebox discardbox" data-drop="discard"${canAct ? ' data-drag="discard"' : ''} title="버린 더미 — 누르면 살펴보기 · 카드를 끌어 놓으면 버리기 · 맨 위 카드를 손이나 덱으로 끌어 가기">` +
       (top
         ? cardHtml(top, { action: 'discardMenu', badge: `<span class="foehp">${seat.discard.length}</span>` })
@@ -2530,12 +2049,14 @@ MKH.tableview = (function () {
     phaseHtml,
     boardHtml,
     targetTilesHtml,
-    testMenuHtml,
+    aimArtHtml,
+    aimMeterHtml,
+    meterHtml,
     soakHtml,
     woundsHtml,
     autoHtml,
     slotsHtml,
-    testHtml,
+    handHtml,
     matHtml,
     matFoldedHtml,
     handBarHtml,

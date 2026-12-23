@@ -42,6 +42,35 @@
     return Boolean(current.test) && ui.testFold === testKey(current.test);
   }
 
+  /* 12-23 22:11 망령 「스킬체크 … 조작 더 개선」: 휴대폰처럼 판정 칸이 다른 칸들 사이에 끼는 화면에서는 내 조사자의 판정이 열리면 그 칸으로 데려가고,
+     끝나면 보던 자리로 돌아온다(맵 위에 떠 있는 넓은 화면은 그대로). */
+  let testFollowed = '';
+  let sightBefore = null;
+
+  function followTest(test, seat) {
+    const now = test && seat && test.seat === seat.id ? testKey(test) : '';
+    if (Boolean(now) === Boolean(testFollowed)) {
+      testFollowed = now;
+      return;
+    }
+    testFollowed = now;
+    const panel = root().querySelector('.rtest');
+    if (now && getComputedStyle(panel).position !== 'absolute') {
+      const box = scrollerOf(root()) || document.scrollingElement;
+      sightBefore = { box, top: box.scrollTop };
+      panel.scrollIntoView({ block: 'start' });
+    } else if (!now && sightBefore) {
+      sightBefore.box.scrollTop = sightBefore.top;
+      sightBefore = null;
+    }
+  }
+
+  /* 판정 창의 「내 카드로」: 플레이 영역 카드의 판정 능력을 바로(대상이 여럿이면 이어서 고른다). */
+  function pressTestAct(uid, index) {
+    ui.focus = { reopen: openTestMenu, zone: 'play', uid };
+    pressAct(index);
+  }
+
   /* 판정하는 조사자의 손 카드 한 장을 올리거나 내린다. */
   function toggleCommit(index) {
     const seat = table().seats[table().test.seat];
@@ -63,6 +92,17 @@
     }
   }
 
+  /* 12-23 남의 판정: 토큰을 뽑기 전이고 올리면 합이 오르는 카드는 누르면 바로 올라간다(올린 카드를 누르면 손으로 돌아온다). 「신속」 카드는 낼 수도 있으니 카드 창으로. */
+  function helpsTester(current, index) {
+    const { test } = current;
+    const seat = shownSeat(current);
+    if (!test || test.seat === seat.id || current.drawn.length || rules().isFast(cardOf(seat.hand[index]))) {
+      return false;
+    }
+    const { gain, why } = rules().commitGain(current, seat, index);
+    return gain > 0 && !why;
+  }
+
   /* 판정 중인 조사자의 손 카드는 누르면 바로 판정에 올리고 내린다(커밋이 가장 잦은 동작이라 창을 거치지 않는다). 그 밖에는 동작 창. */
   /* 12-10 미스캐토닉 박물관 2인 시험: 토큰을 뽑은 뒤 손 카드를 눌렀더니 판정에 올라가 버렸다(규칙상 올리기는 뽑기 전) —
      뽑은 뒤에는 누르면 카드 창이 열린다(뽑은 뒤 내는 카드도 있다). 올린 카드는 눌러서 내릴 수 있고, 끌어다 놓으면 그래도 올라간다(손으로 고치기). */
@@ -75,6 +115,8 @@
     const fast = committing && !test.committed.includes(index) && rules().isFast(cardOf(shownSeat(current).hand[index]));
     if (committing && !fast) {
       toggleCommit(index);
+    } else if (helpsTester(current, index)) {
+      commitFromHand(index);
     } else {
       openHandCard(index, fast);
     }

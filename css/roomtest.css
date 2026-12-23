@@ -1,0 +1,696 @@
+/* 판정 화면(room/testview.js): 「판정」 창 · 맵 옆 판정 칸 · 손 카드의 「+n」. 12-23 22:11 망령 「스킬체크/덱 ui나 구조, 조작 더 개선」에 css/room.css 에서 나눠 다시 짰다.
+   판정 칸은 위에서부터 누구 · 무엇 → 합 대 난이도 → 확률이나 결과 → 올린 카드 → 카드 능력 → 지금 누를 것(칸 아래에 붙어 늘 보인다). */
+.rtest {
+  --cw: 38px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px 0;
+  background: linear-gradient(180deg, #2c2a1c, #1e1d15);
+  border: 1px solid var(--gold);
+  border-radius: 14px;
+  box-shadow: 0 0 18px rgba(217, 184, 106, 0.2);
+}
+.rtest > * {
+  flex: none;
+  min-width: 0;
+  margin: 0;
+}
+.testhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.testhead > .face,
+.testhead > span > .face {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.testhead > span {
+  display: inline-flex;
+}
+.testhead > b > button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.testhead > b {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.testhead > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* 단추 색은 탁자의 기본 단추 규칙(금색 — .mkh-room button:not(…))이 세서 !important 로 적는다. */
+.mkh-room .kindnow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 1px solid rgba(217, 184, 106, 0.5);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35) !important;
+  color: var(--ink) !important;
+  font-size: 12.5px;
+}
+.testhead > b > button {
+  padding-inline: 7px;
+}
+.mkh-room .kindnow.on {
+  border-color: var(--gold);
+}
+.testkinds {
+  display: grid;
+  grid-template-columns: 24px repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+}
+.testkinds.acts {
+  grid-template-columns: 24px repeat(3, minmax(0, 1fr));
+}
+.mkh-room .testkind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 4px 2px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: var(--ink) !important;
+  font-size: 12px;
+  font-weight: 500 !important;
+  white-space: nowrap;
+}
+.mkh-room .testkind.on {
+  border-color: var(--gold);
+  background: var(--gold) !important;
+  color: #241a08 !important;
+  font-weight: 700 !important;
+}
+.mkh-room .testkind:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* 행동에 기본이 아닌 능력을 쓰는 중(카드의 「… 대신 …」). */
+.mkh-room .testkind.swapped {
+  box-shadow: 0 0 0 2px #e8a54c;
+}
+.testkind .aicon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(10, 12, 12, 0.8);
+  font-size: 11px;
+}
+.acticon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.testabout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+
+/* 합 대 난이도 */
+.testscore {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(217, 184, 106, 0.14);
+}
+.testscore.ok {
+  background: rgba(78, 170, 108, 0.26);
+}
+.testscore.bad {
+  background: rgba(200, 80, 66, 0.26);
+}
+.testscore .total,
+.testscore .count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.testscore .total b,
+.testscore .count b,
+.testscore .count .numin {
+  color: var(--gold);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.testscore .count b,
+.testscore .count .numin {
+  min-width: 0;
+  color: var(--ink);
+}
+.testscore .versus {
+  color: var(--sub);
+  font-style: normal;
+}
+.testparts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 6px;
+  font-size: 12px;
+}
+.testparts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 0;
+}
+.testparts b,
+.testparts .count b,
+.testparts .count .numin {
+  min-width: 0;
+  font-size: 14px;
+}
+.testparts i:not(.aicon) {
+  color: var(--sub);
+  font-style: normal;
+  font-size: 11px;
+}
+.testparts .count button {
+  min-width: 20px;
+  padding: 0 4px;
+}
+
+/* 뽑기 전: 확률 막대 · 실패하는 토큰. 뽑은 뒤: 결과 한 줄. */
+.testodds {
+  --tone: #5fb67c;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.testodds.mid {
+  --tone: #cfa24a;
+}
+.testodds.low {
+  --tone: #cf6a56;
+}
+.oddsbar {
+  position: relative;
+  flex: 1 1 90px;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  text-align: center;
+}
+.oddsbar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--tone);
+  opacity: 0.6;
+}
+.oddsbar b {
+  position: relative;
+  font-size: 13px;
+  line-height: 22px;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+.testodds small {
+  flex: none;
+}
+.testlose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+.testlose .lose {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: var(--sub);
+  font-size: 11px;
+}
+.testlose .chaos,
+.testlose .chaos.img {
+  width: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-width: 1px;
+  font-size: 11px;
+}
+.testlose .chaos.img {
+  width: 20px;
+  padding: 0;
+}
+.testresult {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.testresult .drawn {
+  justify-content: flex-start;
+}
+.testresult .verdict {
+  flex: 1 1 auto;
+}
+.testresult .chaos.img {
+  width: 34px;
+  height: 34px;
+}
+.verdict {
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: 15px;
+  text-align: center;
+  white-space: nowrap;
+}
+.testresult.ok .verdict,
+.verdict.ok {
+  background: #1f3a2a;
+  color: #8fe0a2;
+}
+.testresult.bad .verdict,
+.verdict.bad {
+  background: #40201f;
+  color: #f0957c;
+}
+.rtest .drawnpick {
+  display: inline-grid;
+  place-items: center;
+  min-height: 0;
+  line-height: 0;
+}
+.drawnchoice {
+  display: flex;
+  gap: 6px;
+}
+.tokennote {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* 올린 카드 · 판정 칸 안의 손 · 카드 능력 */
+.testcommits {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px dashed rgba(217, 184, 106, 0.45);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.testcommits > small {
+  flex: none;
+}
+.testcommits > .hint {
+  margin: 0;
+  font-size: 11.5px;
+}
+.commitcards {
+  display: flex;
+  flex: 1 1 0;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.testcommits .face.commitby {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 20px;
+  height: 20px;
+  font-size: 10px;
+  border-width: 1px;
+}
+.testhand .hand {
+  --cw: 68px;
+  flex-wrap: nowrap;
+  padding: 12px 0 4px;
+  overflow-x: auto;
+}
+.boosts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.boosts > small {
+  align-self: center;
+}
+.boosts .why {
+  flex-basis: 100%;
+  color: var(--sub);
+  font-size: 11px;
+}
+
+/* 지금 누를 것: 칸이 길어 굴려도 아래에 붙어 보인다. */
+.rtest > .testfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+  margin: 0 -10px;
+  padding: 7px 10px 9px;
+  border-top: 1px solid rgba(217, 184, 106, 0.25);
+  border-radius: 0 0 14px 14px;
+  background: #211f17;
+}
+.testfoot > button.go {
+  flex: 1 1 130px;
+  min-height: 34px;
+  font-size: 14px;
+}
+/* 성공한 뒤: 첫 줄 = 넣을 양 · 결과 없이 끝내기, 둘째 줄 = 금색 끝내기 하나. */
+.testfoot:has([data-do='testEndBare']) > button.go {
+  flex: 1 1 100%;
+  order: 2;
+}
+.testfoot > [data-do='testEndBare'] {
+  margin-left: auto;
+  padding-inline: 6px;
+  font-size: 12px;
+}
+.testfoot > button.ghost:not(.mini) {
+  flex: 0 1 auto;
+}
+.testfoot > .count {
+  flex: none;
+}
+
+/* 접은 판정 칸 */
+.rtest.folded {
+  padding-bottom: 8px;
+}
+.foldsum {
+  color: var(--sub);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.foldsum b {
+  color: var(--gold);
+  font-size: 15px;
+}
+.rtest.folded .testhead {
+  flex-wrap: wrap;
+}
+.rtest.folded .testhead > b:not(.verdict) {
+  flex: 0 1 auto;
+}
+
+/* 넓은 화면: 맵 칸 오른쪽 위에 뜬 세로 칸(16:50 ~ 17:09 망령 「저 오른쪽 사이드 빈 공간에」 · 「세로로 배치」 — 맵이 그만큼 비켜 준다: room.css .testing). */
+@media (min-width: 1200px) {
+  .rboard > .rtest {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    z-index: 6;
+    width: var(--testw);
+    max-height: calc(100% - 24px);
+    margin: 0;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    background: linear-gradient(180deg, rgba(44, 42, 28, 0.97), rgba(30, 29, 21, 0.97));
+    box-shadow:
+      0 0 18px rgba(217, 184, 106, 0.2),
+      0 6px 16px rgba(0, 0, 0, 0.5);
+  }
+  .rboard > .rtest.folded {
+    width: auto;
+    max-width: calc(100% - 28px);
+  }
+  .rboard.picking > .rtest {
+    top: 58px;
+  }
+  /* 판 위 띠(「골라 주세요」 …)가 있는 동안: 두 칸 사이가 좁은 화면에서는 띠가 세로로 찌그러졌다 — 띠를 온 폭 한 줄로 두고 두 칸을 그 아래로(--ask 는 room/table/01_base.js askRoom 이 잰다). */
+  .rboard.asking > .startask {
+    margin-inline: 0;
+  }
+  .rboard.asking > .rtest {
+    top: calc(12px + var(--ask, 0px));
+    max-height: calc(100% - 24px - var(--ask, 0px));
+  }
+  .rboard.asking > .bcorners > .bcorner,
+  .rboard.asking > .bcorner {
+    top: calc(12px + var(--ask, 0px));
+  }
+  /* 손이 채팅 칸에 있으면(.hand-side) 거기서 바로 누른다. */
+  .hand-side .rtest > .testhand {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .testkind,
+  .testhead > button,
+  .testfoot > button,
+  .testparts .count button {
+    min-height: 34px;
+  }
+  .testparts .count button,
+  .testscore .count button {
+    min-width: 34px;
+    min-height: 34px;
+  }
+  .testfoot > button.go {
+    min-height: 44px;
+  }
+}
+
+/* ── 판정 중의 손 카드 ── */
+.gain {
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  z-index: 2;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #2f8f55;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 19px;
+  transform: translateX(-50%);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+.tcard.nogain .pcard {
+  filter: brightness(0.5) saturate(0.6);
+}
+.commitdrop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  border: 1px dashed var(--gold-dim);
+  border-radius: 10px;
+  background: rgba(217, 184, 106, 0.08);
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.commitdrop b {
+  color: var(--gold);
+}
+
+/* ── 「판정」 창 ── */
+.testsect {
+  margin: 12px 0 6px;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
+}
+.testsect:first-child {
+  margin-top: 0;
+}
+.testsect small {
+  margin-left: 6px;
+  font-weight: 400;
+}
+.testsect small,
+.testinfo small,
+.testpick small {
+  color: #b5a98c;
+  font-size: 12px;
+}
+.testtiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 8px;
+}
+.testtile {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #6b5c3a;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #2a241c, #1b1814);
+}
+.testart {
+  --cw: 58px;
+  flex: none;
+  width: 58px;
+}
+.testinfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.testinfo b {
+  font-size: 14px;
+}
+.testinfo .testtag {
+  color: #ef7c85;
+}
+.roomdialog .testgo,
+.roomdialog .testact,
+.roomdialog .testpick {
+  border: 1px solid #6b5c3a;
+  background: linear-gradient(180deg, #352d20, #231e16) !important;
+  color: #efe6d0 !important;
+  font-weight: 400;
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.roomdialog .testgo:hover,
+.roomdialog .testact:not(:disabled):hover,
+.roomdialog .testpick:hover {
+  border-color: var(--gold);
+  box-shadow: 0 0 10px rgba(217, 184, 106, 0.35);
+}
+.roomdialog .testgo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.testgo > span:first-child {
+  flex: 1;
+  text-align: left;
+  font-weight: 700;
+}
+.testvs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.testvs b {
+  font-size: 15px;
+}
+.testvs i:not(.aicon) {
+  color: #8d8370;
+  font-style: normal;
+  font-size: 11px;
+}
+.testvs em {
+  font-style: normal;
+  font-size: 14px;
+}
+.oddschip {
+  min-width: 40px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #1f4a30;
+  color: #a5ecb9;
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 700;
+  text-align: center;
+}
+.oddschip.mid {
+  background: #4d3b14;
+  color: #f0cf83;
+}
+.oddschip.low {
+  background: #4c2320;
+  color: #f5a591;
+}
+.testacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 6px;
+}
+.roomdialog .testact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 10px;
+  text-align: left;
+}
+.testact .testart {
+  --cw: 40px;
+  width: 40px;
+}
+.testact .testinfo {
+  gap: 1px;
+}
+.testact .testinfo > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.roomdialog .testact:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.testpicks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.roomdialog .testpick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 7px 4px;
+  border-radius: 10px;
+}
+.testpick .aicon {
+  font-size: 20px;
+}
+.testpick b {
+  font-size: 18px;
+}
+@media (max-width: 480px) {
+  .testtiles,
+  .testacts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

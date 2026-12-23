@@ -1,6 +1,6 @@
   /* ── 조각 04_flow.js — 판 위 고르기 · 뒷면 창 · 결정 · 펴기 · 끝내기 · 막간 ── */
   /* 12-09 09:19 망령 「판정은 … 저 판정 ui 에서 한 번에 보고 설정해서 굴릴 수 있게」 → 09:20 「아 아니네 판정 칸이 있긴 있어야겠다」 · 「판정 자체는 냅두되 저 판정 ui 만 개선하고」:
-     「판정」을 누르면 종류를 고르는 창은 그대로 뜨고, 판정 띠 안에서도 종류 딱지로 바로 바꿀 수 있다(view testKindsHtml). 이미 판정 중이면 띠로 데려간다. */
+     「판정」을 누르면 종류를 고르는 창은 그대로 뜨고, 판정 띠 안에서도 종류 딱지로 바로 바꿀 수 있다(room/testview.js kindsHtml). 이미 판정 중이면 띠로 데려간다. */
   function openTestMenu() {
     const seat = actor(table());
     if (!seat) {
@@ -10,7 +10,7 @@
       root().querySelector('.rtest').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       return;
     }
-    openDialog('testMenu', { table: table(), seatId: seat.id });
+    openDialog('testMenu', { table: table(), seatId: seat.id, canSeeHand: canSeeHand(seat) });
   }
 
   /* 빈 칸 고르기를 시작한다. done(next, row, col) 이 고른 칸으로 탁자를 고친다. */
