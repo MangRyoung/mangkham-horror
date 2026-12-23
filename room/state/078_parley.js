@@ -182,14 +182,13 @@
       lostSelf(table, item);
       return;
     }
-    const before = spot.card[effect.kind] || 0;
+    /* 12-24: 장소 위의 자원은 판에 보이는 「표시 토큰」(place.marks) 한 벌 — 전에는 안 보이는 칸(res)에 따로 세어 선적 부두 · 04181 이 어긋났다. */
+    const key = spot.kind === 'place' && effect.kind === 'res' ? 'marks' : effect.kind;
+    const before = spot.card[key] || 0;
     const each = effect.per ? Math.max(1, table.order.length) : 1;
     const by = effect.by === 'margin' ? item.margin || 0 : effect.by === null ? null : effect.by * each;
-    spot.card[effect.kind] = by === null ? 0 : Math.max(0, before + by);
-    log(
-      table,
-      whoOf(seat) + '「' + nameOf(item.code) + '」의 ' + SELF_TOKEN_WORDS[effect.kind] + ' ' + before + ' → ' + spot.card[effect.kind] + '.',
-    );
+    spot.card[key] = by === null ? 0 : Math.max(0, before + by);
+    log(table, whoOf(seat) + '「' + nameOf(item.code) + '」의 ' + SELF_TOKEN_WORDS[effect.kind] + ' ' + before + ' → ' + spot.card[key] + '.');
   }
 
   /* 12-21 「Exhaust X and deal 1 damage to it」 · 「Heal 1 horror from X」: 이 자산이 받은 피해 · 공포를 올리고 내린다(피해 나누기와 같은 칸 — 한도에 닿으면 버리라고 알린다). */

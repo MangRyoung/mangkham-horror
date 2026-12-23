@@ -1081,7 +1081,7 @@
     const pool = rule.words
       .filter((word) => /\] (많은|적은)$/.test(word))
       .reduce((left, word) => (left.length ? topPlaces(left, (place) => bracketCount(table, place, item, word), word.endsWith('적은')) : left), fits);
-    return pool.length && PLACE_PICKS[rule.how] ? PLACE_PICKS[rule.how](table, seat, pool) : pool;
+    return pool.length && PLACE_PICKS[rule.how] ? PLACE_PICKS[rule.how](table, seat, pool, item) : pool;
   }
 
   function placesByRules(table, seat, item, rules) {
@@ -1701,8 +1701,10 @@
   const SELF_COUNTS = { 단서: 'clues', 자원: 'tokens', 파멸: 'doom', 피해: 'damage', 공포: 'horror' };
 
   function selfCountOf(table, item, what) {
-    const card = (tokenSpot(table, item) || { card: item }).card;
-    return (card[SELF_COUNTS[what]] || 0) + (what === '자원' ? card.res || 0 : 0);
+    const spot = tokenSpot(table, item) || { card: item };
+    const card = spot.card;
+    const marks = what === '자원' && spot.kind === 'place' ? card.marks || 0 : 0;
+    return (card[SELF_COUNTS[what]] || 0) + (what === '자원' ? card.res || 0 : 0) + marks;
   }
 
   function movedSide(table) {

@@ -504,6 +504,7 @@
       standingSeats(table)
         .filter((seat) => seat.at === place.uid)
         .forEach((seat) => cardDefeat(table, seat));
+      ridesRight(table, place);
       table.enemies
         .filter((enemy) => enemy.at === place.uid)
         .forEach((enemy) => {

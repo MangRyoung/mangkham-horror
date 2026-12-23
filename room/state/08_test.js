@@ -166,6 +166,7 @@
         return;
       }
       table.test.committed.push(handIndex);
+      commitToll(table, seat);
       commitNowEffects(table, seat, seat.hand[handIndex]);
     }
   }
@@ -190,6 +191,7 @@
     const code = seat.hand.splice(handIndex, 1)[0];
     test.assist = (test.assist || []).concat([{ seat: seatId, code }]);
     log(table, seat.name + ': 「' + nameOf(code) + '」을(를) ' + tester.name + '의 판정에 올렸어요.');
+    commitToll(table, seat);
     commitNowEffects(table, seat, code);
     if (seat.at !== tester.at) {
       noteLog(table, '규칙상 다른 조사자의 판정에는 같은 장소에 있어야 카드를 올릴 수 있어요(' + seat.name + '은(는) 다른 장소).');
