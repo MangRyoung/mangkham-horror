@@ -73,7 +73,7 @@
   }
 
   /* 그 능력의 대상 후보: 조사는 지금 장소, 전투는 같은 장소의 적(fightable), 회피는 나와 교전한 적(canEvade). */
-  function actTargets(table, seat, act) {
+  function actTargets(table, seat, act, item = null) {
     if (act.kind === 'investigate') {
       return seat.at ? [seat.at] : [];
     }
@@ -90,6 +90,7 @@
       act.kind === 'evade' ? table.enemies.filter((enemy) => canEvade(seat, enemy)) : traits.length ? near : fightable(table, seat, near);
     const pool = reach ? near : usual();
     return enemiesByReach(table, seat, reach, pool)
+      .filter((enemy) => act.kind !== 'fight' || gunReaches(seat, enemy, item))
       .filter((enemy) => traitsFit(enemy.code, traits))
       .map((enemy) => enemy.uid)
       .concat(traits.length ? [] : aimTargets(table, seat, act.kind));
@@ -1113,6 +1114,10 @@
     const bar = table.enemies.find((enemy) => !enemy.shadow && MKH.auto.hasCardRule(enemy.code, '은폐 드러내기 막음'));
     if (bar && autoOn(table)) {
       log(table, '알림 — 「' + nameOf(bar.code) + '」이(가) 판에 있는 동안은 은폐 카드를 드러낼 수 없어요.');
+      return;
+    }
+    if (shutThisRound(table, placeOf(table, placeUid))) {
+      log(table, '알림 — 이번 라운드에는 「' + placeWord(placeOf(table, placeUid)) + '」의 은폐 카드를 드러낼 수 없어요.');
       return;
     }
     const mini = pickToExpose(table, placeUid, cell);

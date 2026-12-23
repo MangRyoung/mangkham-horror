@@ -518,7 +518,7 @@
     const seat = shownSeat(table());
     const item = focusItem(table());
     const act = MKH.auto.acts(item.code)[index];
-    const targets = rules().actTargets(table(), seat, act);
+    const targets = rules().actTargets(table(), seat, act, item);
     if (!targets.length) {
       MKH.app.status(noActTarget(act));
       return;

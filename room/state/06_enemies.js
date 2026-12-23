@@ -1383,7 +1383,7 @@
   function enterEffects(table, seat, place, from = '') {
     checkObjective(table, { entered: place.code });
     const effects = MKH.auto.onEnter(place.code);
-    if (!effects.length || !autoOn(table)) {
+    if (!effects.length || !autoOn(table) || seat.quietEnter) {
       return;
     }
     if (effects.some((effect) => effect.op === 'unknown') || (table.test && hasTestEffect(effects))) {

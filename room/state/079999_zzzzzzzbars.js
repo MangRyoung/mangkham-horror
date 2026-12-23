@@ -99,7 +99,10 @@
   }
 
   function commitBar(table, seat, code) {
-    const by = oddBar(table, seat, code, ODD_COMMIT) || (roundCommits(table, seat) ? barredBy(table, seat, '올리기 둘째') : '');
+    const by =
+      kindBanned(table, seat, code) ||
+      oddBar(table, seat, code, ODD_COMMIT) ||
+      (roundCommits(table, seat) ? barredBy(table, seat, '올리기 둘째') : '');
     return by ? '「' + nameOf(by) + '」이(가) 없을 때만' : '';
   }
 

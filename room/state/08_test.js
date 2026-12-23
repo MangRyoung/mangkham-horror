@@ -1984,6 +1984,7 @@
     playBan,
     playWhy,
     handActTargets,
+    reachesFoe,
     looksDeeper,
     gloriaUnder,
     underOf,

@@ -55,7 +55,9 @@
     const card = MKH.data.card(code) || {};
     const shuts = (ban) => (PLAY_BANS[ban] ? PLAY_BANS[ban](card) : ban.startsWith('내기 특성 ') && traitsFit(code, ban.slice(6).split('|')));
     const found = seatRules(table, seat, '못 함').find(({ part }) => part.bans.some(shuts));
-    return found ? found.source.code : heldPlayBan(table, seat, code) || roleBan(table, seat, code) || oddBar(table, seat, code, ODD_PLAY);
+    return found
+      ? found.source.code
+      : heldPlayBan(table, seat, code) || roleBan(table, seat, code) || oddBar(table, seat, code, ODD_PLAY) || kindBanned(table, seat, code);
   }
 
   /* 못 내는 까닭 한 줄(카드 창의 붉은 줄과 기록 줄이 같이 쓴다) — 막는 카드 또는 카드에 적힌 장수 한도(0754_limits playLimit). */
@@ -90,6 +92,7 @@
   /* ── 「행동을 1 더 써야 한다」: 이미 쓴 행동 1 위에 더 낸다. 모자라면 있는 만큼 내고 알린다. ── */
   function payExtra(table, seat, act) {
     noteAct(table, seat, act);
+    mustDone(seat, act);
     useGrant(table, seat, act);
     if (act === '이동') {
       payNextMove(table, seat);
@@ -145,7 +148,7 @@
   }
 
   function ruleHard(table, seat) {
-    return seatRules(table, seat, '난이도').reduce((sum, { source, part }) => sum + alwaysAmount(table, source, part, seat), 0);
+    return seatRules(table, seat, '난이도').reduce((sum, { source, part }) => sum + alwaysAmount(table, source, part, seat), spanHard(table, seat));
   }
 
   /* 토큰이 늘 다르게 읽히는 것의 차이(첫 서리 = -3 · 음수 두 배 · 열쇠가 있는 토큰 두 배). */

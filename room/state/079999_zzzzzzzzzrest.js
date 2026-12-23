@@ -557,6 +557,7 @@
     if (!autoOn(after)) {
       return;
     }
+    leftSweep(before, after);
     sylvieSweep(before, after);
     nearMissSweep(after);
     wornSweep(before, after);

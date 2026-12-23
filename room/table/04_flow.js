@@ -376,12 +376,29 @@
     return MKH.text.josa('「' + cardOf(shown.from).name + '」을(를) ' + what + ' — 다른 면 「' + cardOf(shown.code).name + '」');
   }
 
+  /* 12-23 22:03 망령 「알림만 띄우는 요소 더 자동화」: 「다른 면을 살펴본다」 — 글과 그림만 펴고 처리 단추는 두지 않는다. */
+  function openLookedFace(shown) {
+    const linked = shown.code !== shown.from;
+    openDialog('sheet', {
+      title: '「' + cardOf(shown.from).name + '」의 다른 면' + (linked ? ' — 「' + cardOf(shown.code).name + '」' : ''),
+      code: shown.code,
+      textSide: linked ? '' : 'back',
+      art: `<div class="tcard" data-code="${MKH.text.escape(shown.code)}">${MKH.locmap.sprite(shown.from, { back: true, big: true })}</div>`,
+      note: '살펴보기만 해요 — 글대로 하지는 않아요.',
+      secondary: [linked ? ['zoom', '크게 보기', { id: shown.code }] : ['zoomBack', '크게 보기', { id: shown.from }]],
+    });
+  }
+
   function offerBackShow(current) {
     const shown = current.backShow;
     if (!shown || dialogs().isOpen() || localStorage.getItem(BACK_SEEN_KEY) === shown.stamp) {
       return false;
     }
     localStorage.setItem(BACK_SEEN_KEY, shown.stamp);
+    if (shown.look) {
+      openLookedFace(shown);
+      return true;
+    }
     openDialog('sheet', {
       title: backShowTitle(shown),
       code: shown.code,

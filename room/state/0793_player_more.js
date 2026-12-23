@@ -1197,7 +1197,7 @@
     const options = handOptions(
       seat,
       item,
-      () => true,
+      (code) => !effect.icon || ((MKH.data.card(code) || {})['skill_' + effect.icon] || 0) > 0,
       (code) => [{ op: 'handDrop', code }].concat(effect.effects, rest),
     );
     askOne(table, seat, item, options.length ? options.concat(STOP_OPTION) : [], '손에 카드가 없어요.');

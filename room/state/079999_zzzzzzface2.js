@@ -54,6 +54,10 @@
 
   /* 앞의 장소 때문에 못 가면 그 까닭, 갈 수 있으면 빈 글. */
   function frontBar(table, seat, from, to) {
+    const stuck = stuckWhy(table, seat, from);
+    if (stuck) {
+      return stuck;
+    }
     if (table.frontHold && from.ownSeat === seat.id) {
       return '자기 앞의 장소를 아직 떠날 수 없어요.';
     }

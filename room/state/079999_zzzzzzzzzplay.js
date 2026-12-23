@@ -57,6 +57,7 @@
     delete seat.actsSpent;
     delete seat.turnFails;
     delete seat.turnMoves;
+    delete seat.turnHard;
   }
 
   Object.assign(IF_CHECKS, {
@@ -239,12 +240,12 @@
 
   function noDoomSweep(before, after) {
     after.enemies
-      .filter((enemy) => !isElite(enemy) && attachedRule(enemy, NO_DOOM_RULE))
+      .filter((enemy) => doomlessTrait(after, enemy) || (!isElite(enemy) && attachedRule(enemy, NO_DOOM_RULE)))
       .forEach((enemy) => {
         const was = (before.enemies.find((one) => one.uid === enemy.uid) || {}).doom || 0;
         if ((enemy.doom || 0) > was) {
           enemy.doom = was;
-          autoLog(after, '「' + nameOf(enemy.code) + '」에는 붙은 카드 때문에 파멸을 놓지 못해요.');
+          autoLog(after, '「' + nameOf(enemy.code) + '」에는 카드 효과 때문에 파멸을 놓지 못해요.');
         }
       });
   }

@@ -31,7 +31,10 @@
     const hit = list.find((grant) => grantFits(grant, act, code));
     if (hit) {
       hit.left -= 1;
-      seat.grants = list.filter((grant) => grant.left > 0);
+      if (hit.mixed) {
+        spendMixed(table, seat, hit, act);
+      }
+      seat.grants = list.filter((grant) => grant.left > 0 && !(grant.mixed && !grant.acts.length));
       return;
     }
     const kept = list.reduce((sum, grant) => sum + grant.left, 0);
@@ -169,6 +172,7 @@
     grantActs: (table, seat, item, effect) => grantActs(table, seat, item.code, effect),
     farFight: (table, seat, item, effect) => {
       seat.farFight = effect.calm ? '보복 없이' : true;
+      seat.farPlain = Boolean(effect.notElite);
       log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 다음 전투는 이어진 장소의 적도 고를 수 있어요.');
     },
     twinPurge: effectTwinPurge,

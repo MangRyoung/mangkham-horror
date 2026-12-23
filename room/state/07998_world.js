@@ -1427,7 +1427,7 @@
   }
 
   function actBanned(table, seat, act) {
-    const ban = autoOn(table) && (banOf(seat, act) || ruleBan(table, seat, act) || injuryBan(table, seat, act));
+    const ban = autoOn(table) && (banOf(seat, act) || mustBan(table, seat, act) || ruleBan(table, seat, act) || injuryBan(table, seat, act));
     if (ban) {
       log(table, '알림 — ' + seat.name + ': 「' + nameOf(ban.code) + '」 때문에 ' + act + ' 행동을 할 수 없어요.');
     }
@@ -1439,7 +1439,7 @@
       ((seat && seat.bans) || []).find((one) => label.includes(one.act)) ||
       ['조사', '전투', '회피']
         .filter((act) => label.includes(act))
-        .reduce((found, act) => found || ruleBan(table, seat, act) || injuryBan(table, seat, act), null);
+        .reduce((found, act) => found || mustBan(table, seat, act) || ruleBan(table, seat, act) || injuryBan(table, seat, act), null);
     if (ban) {
       log(
         table,

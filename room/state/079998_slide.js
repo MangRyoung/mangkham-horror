@@ -149,12 +149,14 @@
       ['sunk', '맨 밑으로' + (effect.sinkText ? ' (' + effect.sinkText + ')' : ''), Boolean(effect.sink)],
     ].filter(([, , open]) => open);
     const choices = state.left.flatMap((code, at) =>
-      ways.map(([list, words]) => ({
-        text: '「' + nameOf(code) + '」 — ' + words,
-        tile: { card: code },
-        manual: false,
-        effects: next({ left: state.left.filter((one, index) => index !== at), [list]: state[list].concat(code) }),
-      })),
+      ways
+        .filter(([list]) => list !== 'gone' || !effect.safe || !keptCard(code))
+        .map(([list, words]) => ({
+          text: '「' + nameOf(code) + '」 — ' + words,
+          tile: { card: code },
+          manual: false,
+          effects: next({ left: state.left.filter((one, index) => index !== at), [list]: state[list].concat(code) }),
+        })),
     );
     const mix = { text: '모두 덱에 섞기', manual: false, effects: [Object.assign({}, effect, { op: 'pileMix', seen: state.seen })] };
     return effect.mix && state.left.length === state.seen.length ? choices.concat(mix) : choices;

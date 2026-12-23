@@ -195,7 +195,7 @@
      판의 적은 같은 장소에 있거나 교전한 내 조사자에게, 장소에 놓인 이야기 자산은 그 장소에 선 내 조사자에게 띄운다. 조건 · 대가 가운데 탁자가 못 보는 것은 단추 이름에 적혀 있다. */
   function enemyButtons(current, enemy) {
     const me = actor(current);
-    const near = me && (enemy.engaged === me.id || (me.at && enemy.at === me.at));
+    const near = me && (enemy.engaged === me.id || (me.at && enemy.at === me.at) || rules().reachesFoe(current, me, enemy));
     return near ? MKH.auto.buttons(enemy.code).map((button, index) => ['enemyButton', button.label, { id: String(index), primary: true }]) : [];
   }
 
