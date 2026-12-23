@@ -108,6 +108,11 @@ MKH.logbook = (function () {
     supply: writeSupply,
   };
 
+  /* 게임 중에 늘어난 수(table.logCounts — 뒷면 「경과한 시간 +1」): 결말의 줄을 적은 뒤에 더한다. */
+  function addCounts(run, camp, counts) {
+    Object.entries(counts || {}).forEach(([sec, by]) => writeCount(run, camp, { sec, n: countOf(run, camp, sec) + by }));
+  }
+
   /* 끝내기 창 · 막간의 줄들을 기록지에 적는다. 돌려주는 것 = 제 칸이 따로 있어 그 칸에 적은 글들(진행 기록의 placed — 기록 줄에서는 감춘다). */
   function record(run, camp, lines) {
     lines.filter((line) => WRITES[line.kind]).forEach((line) => WRITES[line.kind](run, camp, line));
@@ -643,5 +648,5 @@ MKH.logbook = (function () {
     );
   }
 
-  return { load, html, bind, bindStore, record, handLines, countOf, countInLines, settleWords, memoOf };
+  return { load, html, bind, bindStore, record, addCounts, handLines, countOf, countInLines, settleWords, memoOf };
 })();

@@ -2180,7 +2180,7 @@ MKH.tablestate = (function () {
   /* 12-17 08:19 (인스머스 열쇠): 장소에 열쇠를 놓는다(place.keys — 색 이름이나 「숨김」). 장소가 판에 없으면 알린다. */
   /* 12-22 등대 · 성난 군중: 그 번호가 판의 적이면 적 위에(enemy.keys). */
   function stepKeyPut(table, step) {
-    const enemy = table.enemies.find((item) => item.code === step.code);
+    const enemy = table.enemies.find((item) => step.code.split('|').includes(item.code));
     if (enemy) {
       enemy.keys = (enemy.keys || []).concat(step.key);
       autoLog(table, '「' + nameOf(enemy.code) + '」 위에 열쇠(' + step.key + ')를 놓았어요.');
@@ -28674,9 +28674,10 @@ MKH.tablestate = (function () {
     autoLog(table, '「' + nameOf(card.code) + '」 — 소진.');
   }
 
-  const addClueToValue = (table, seat, place) => {
-    if ((place.clues || 0) < clueCount(table, MKH.data.card(place.code) || {})) {
-      place.clues = (place.clues || 0) + 1;
+  const addClueToValue = (table, seat, place, effect) => {
+    const room = clueCount(table, MKH.data.card(place.code) || {}) - (place.clues || 0);
+    if (room > 0) {
+      place.clues = (place.clues || 0) + Math.min(room, effect.each ? table.order.length : 1);
       autoLog(table, '「' + placeWord(place) + '」 — 단서 ' + place.clues + '개.');
     }
   };
@@ -30349,6 +30350,9 @@ MKH.tablestate = (function () {
     const lead = leadOf(table);
     const spots = placesByRules(table, lead, {}, step.rules);
     const found = table.enemies.find((enemy) => step.codes.includes(enemy.code));
+    if (found && found.shadow && step.onlyOut) {
+      return;
+    }
     if (!found && !step.codes.some((code) => table.aside.includes(code))) {
       log(table, '알림 — 그림자 속으로 보낼 「' + nameOf(step.codes[0]) + '」이(가) 없어요.');
       return;
@@ -30488,6 +30492,52 @@ MKH.tablestate = (function () {
     seatDoom: effectSeatDoom,
   });
   Object.assign(IF_CHECKS, { investigatorPlays: (table, seat, cond) => Boolean(investigatorSeat(table, cond.codes)) });
+
+  /* ── 뒷면의 기록지 · 소유자 · 은폐 카드(js/auto 03_syntax_told) ── */
+  /* 게임 중에 늘어난 기록지의 수(경과한 시간): 탁자에 모아 두고(table.logCounts) 끝내기 창이 진행에 적을 때 더한다. */
+  function stepLogCount(table, step) {
+    const counts = table.logCounts || {};
+    table.logCounts = Object.assign({}, counts, { [step.section]: (counts[step.section] || 0) + step.by });
+    autoLog(table, '기록지의 수 +' + step.by + ' — 끝내기 창이 진행에 적을 때 더해요.');
+  }
+
+  function stepOwnerHand(table, step) {
+    const owner = seatList(table).find((seat) => (seat.owned || []).includes(step.code));
+    if (!table.aside.includes(step.code)) {
+      return;
+    }
+    if (!owner) {
+      stepGiveAsk(table, { codes: [step.code], to: '손으로' });
+      return;
+    }
+    takeAside(table, step.code);
+    owner.hand.push(step.code);
+    autoLog(table, owner.name + ': 「' + nameOf(step.code) + '」을(를) 손으로 가져왔어요.');
+  }
+
+  function stepStrikeAllHere(table, step) {
+    const enemy = table.enemies.find((one) => step.codes.includes(one.code) && one.at);
+    const near = enemy ? standingSeats(table).filter((seat) => seat.at === enemy.at) : [];
+    near.forEach((seat) => enemyHits(table, enemy, seat));
+  }
+
+  function stepSpreadMinis(table, step) {
+    const spots = shuffle(table.places.filter((place) => !step.but.includes(place.code)));
+    const minis = shuffle((table.minis || []).slice());
+    if (!spots.length || !minis.length) {
+      return;
+    }
+    table.minis = minis.map((mini, index) => ({ id: mini.id, uid: mini.uid, at: spots[index % spots.length].uid }));
+    autoLog(table, '은폐 카드 ' + minis.length + '장을 섞어 고르게 나눠 놓았어요.');
+  }
+
+  Object.assign(SETUP_STEPS, {
+    logCount: stepLogCount,
+    ownerHand: stepOwnerHand,
+    strikeAllHere: stepStrikeAllHere,
+    spreadMinis: stepSpreadMinis,
+  });
+  ['logCount', 'ownerHand', 'strikeAllHere', 'spreadMinis'].forEach((op) => (STEP_WORDS[op] = () => ''));
   /* ── 조각 079999_zzzasides.js — 시나리오 도중의 막간 ── */
   /* 12-23 02:00 망령 「시나리오 막간들도 이런 케이스들 다 검토해」: 뒷면이 여는 막간은 판 위 막간 칸(table.interlude 의 aside)에 뜬다.
      마치면 고른 것 · 켠 표시가 table.asides[id] = { marks, answers } 에 남고, 그 시나리오의 「막간 뒤 <id>: …」 줄이 이어진다. */

@@ -67,3 +67,49 @@
     seatDoom: effectSeatDoom,
   });
   Object.assign(IF_CHECKS, { investigatorPlays: (table, seat, cond) => Boolean(investigatorSeat(table, cond.codes)) });
+
+  /* ── 뒷면의 기록지 · 소유자 · 은폐 카드(js/auto 03_syntax_told) ── */
+  /* 게임 중에 늘어난 기록지의 수(경과한 시간): 탁자에 모아 두고(table.logCounts) 끝내기 창이 진행에 적을 때 더한다. */
+  function stepLogCount(table, step) {
+    const counts = table.logCounts || {};
+    table.logCounts = Object.assign({}, counts, { [step.section]: (counts[step.section] || 0) + step.by });
+    autoLog(table, '기록지의 수 +' + step.by + ' — 끝내기 창이 진행에 적을 때 더해요.');
+  }
+
+  function stepOwnerHand(table, step) {
+    const owner = seatList(table).find((seat) => (seat.owned || []).includes(step.code));
+    if (!table.aside.includes(step.code)) {
+      return;
+    }
+    if (!owner) {
+      stepGiveAsk(table, { codes: [step.code], to: '손으로' });
+      return;
+    }
+    takeAside(table, step.code);
+    owner.hand.push(step.code);
+    autoLog(table, owner.name + ': 「' + nameOf(step.code) + '」을(를) 손으로 가져왔어요.');
+  }
+
+  function stepStrikeAllHere(table, step) {
+    const enemy = table.enemies.find((one) => step.codes.includes(one.code) && one.at);
+    const near = enemy ? standingSeats(table).filter((seat) => seat.at === enemy.at) : [];
+    near.forEach((seat) => enemyHits(table, enemy, seat));
+  }
+
+  function stepSpreadMinis(table, step) {
+    const spots = shuffle(table.places.filter((place) => !step.but.includes(place.code)));
+    const minis = shuffle((table.minis || []).slice());
+    if (!spots.length || !minis.length) {
+      return;
+    }
+    table.minis = minis.map((mini, index) => ({ id: mini.id, uid: mini.uid, at: spots[index % spots.length].uid }));
+    autoLog(table, '은폐 카드 ' + minis.length + '장을 섞어 고르게 나눠 놓았어요.');
+  }
+
+  Object.assign(SETUP_STEPS, {
+    logCount: stepLogCount,
+    ownerHand: stepOwnerHand,
+    strikeAllHere: stepStrikeAllHere,
+    spreadMinis: stepSpreadMinis,
+  });
+  ['logCount', 'ownerHand', 'strikeAllHere', 'spreadMinis'].forEach((op) => (STEP_WORDS[op] = () => ''));

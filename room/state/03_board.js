@@ -433,7 +433,7 @@
   /* 12-17 08:19 (인스머스 열쇠): 장소에 열쇠를 놓는다(place.keys — 색 이름이나 「숨김」). 장소가 판에 없으면 알린다. */
   /* 12-22 등대 · 성난 군중: 그 번호가 판의 적이면 적 위에(enemy.keys). */
   function stepKeyPut(table, step) {
-    const enemy = table.enemies.find((item) => item.code === step.code);
+    const enemy = table.enemies.find((item) => step.code.split('|').includes(item.code));
     if (enemy) {
       enemy.keys = (enemy.keys || []).concat(step.key);
       autoLog(table, '「' + nameOf(enemy.code) + '」 위에 열쇠(' + step.key + ')를 놓았어요.');

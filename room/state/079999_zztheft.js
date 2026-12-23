@@ -29,6 +29,9 @@
     const lead = leadOf(table);
     const spots = placesByRules(table, lead, {}, step.rules);
     const found = table.enemies.find((enemy) => step.codes.includes(enemy.code));
+    if (found && found.shadow && step.onlyOut) {
+      return;
+    }
     if (!found && !step.codes.some((code) => table.aside.includes(code))) {
       log(table, '알림 — 그림자 속으로 보낼 「' + nameOf(step.codes[0]) + '」이(가) 없어요.');
       return;

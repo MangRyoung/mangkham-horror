@@ -8,9 +8,9 @@
       ['조사자의 덱 · 시작 손 · 플레이 영역에서 그 특성의 유일한 자산(또는 그 카드)을 따로 둔다', '세팅: 조사자 카드 두고 오기 유일 Item 카드 04032'],
     ],
     [
-      new RegExp('^세팅: 그림자 속으로 되돌리기 (\\S+) @ (' + PLACE_RULES + ')$'),
+      new RegExp('^세팅: 그림자 (?:속으로|밖에 있으면) 되돌리기 (\\S+) @ (' + PLACE_RULES + ')$'),
       'step',
-      (found) => ({ op: 'shadowBack', codes: found[1].split('|'), rules: placeRules(found[2]) }),
+      (found) => ({ op: 'shadowBack', codes: found[1].split('|'), rules: placeRules(found[2]), onlyOut: found[0].includes('밖에 있으면') }),
       ['판이나 따로 둔 곳의 그 적을 그림자 속으로 보내고 은폐 카드를 맞는 장소에 고르게', '세팅: 그림자 속으로 되돌리기 09557 @ 모든 표시 있는'],
     ],
     [

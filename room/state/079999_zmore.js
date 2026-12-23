@@ -637,9 +637,10 @@
     autoLog(table, '「' + nameOf(card.code) + '」 — 소진.');
   }
 
-  const addClueToValue = (table, seat, place) => {
-    if ((place.clues || 0) < clueCount(table, MKH.data.card(place.code) || {})) {
-      place.clues = (place.clues || 0) + 1;
+  const addClueToValue = (table, seat, place, effect) => {
+    const room = clueCount(table, MKH.data.card(place.code) || {}) - (place.clues || 0);
+    if (room > 0) {
+      place.clues = (place.clues || 0) + Math.min(room, effect.each ? table.order.length : 1);
       autoLog(table, '「' + placeWord(place) + '」 — 단서 ' + place.clues + '개.');
     }
   };
