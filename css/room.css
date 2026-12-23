@@ -4915,11 +4915,16 @@ img.gi {
     margin-top: -2px;
     font-size: 12px;
   }
+}
+/* 12-23 시험 방: 휴대폰에서도 종류 · 능력 · 수식이 네댓 줄로 흩어지던 것을 넓은 화면과 같은 격자로(줄 수 줄이기). */
+@media (min-width: 1200px), (max-width: 760px) {
   /* 종류 딱지: 세 칸 격자. 능력 바꾸기 줄은 기호만(이름은 마우스를 올리면) — 「쓰는 능력」 이름표를 보여 위 줄과 헷갈리지 않게. */
   .rboard > .rtest .testkinds {
     display: grid;
     align-items: center;
     gap: 4px;
+    margin: 0;
+    padding: 0;
   }
   .rboard > .rtest .testkinds.acts {
     grid-template-columns: 24px repeat(3, minmax(0, 1fr));
@@ -5002,6 +5007,8 @@ img.gi {
     min-width: 18px;
     font-size: 15px;
   }
+}
+@media (min-width: 1200px) {
   .rboard > .rtest > .bar {
     display: flex;
     flex-wrap: wrap;
@@ -6891,6 +6898,27 @@ img.gi {
   }
   .rtest > .testhead > button:not([data-do='testFold']) {
     flex: 1 1 40%;
+  }
+  .rboard > .rtest .testkinds {
+    margin-top: 6px;
+  }
+  .rboard > .rtest .testcommits {
+    margin-bottom: 8px;
+  }
+  /* 손 카드 줄에 같은 풀이가 있다. */
+  .rtest > .testhand + p.hint:last-child {
+    display: none;
+  }
+  .rboard > .rtest .testkinds .testkind {
+    min-height: 34px;
+    font-size: 13px;
+  }
+  .rboard > .rtest .sum {
+    margin: 6px 0;
+  }
+  .rboard > .rtest .sum .count button {
+    min-width: 32px;
+    min-height: 32px;
   }
 }
 
