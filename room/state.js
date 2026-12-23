@@ -176,7 +176,7 @@ MKH.tablestate = (function () {
   function moveLog(table, text, code = '', { seat = null, place = null } = {}) {
     log(table, text);
     moves.push({
-      text,
+      text: MKH.text.josa(text),
       code,
       img: (seat && seat.portrait) || '',
       who: (seat && seat.name) || '',

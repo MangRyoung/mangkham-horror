@@ -110,7 +110,7 @@ MKH.host = (function () {
 MKH.app = {
   status(message, ms) {
     if (message) {
-      window.OM_APP.toast(message, ms);
+      window.OM_APP.toast(MKH.text.josa(message), ms);
     }
   },
   redraw() {

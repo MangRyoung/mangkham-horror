@@ -74,7 +74,9 @@ MKH.tablesays = (function () {
     return { text: '【혼돈 토큰】 ' + tokenLabel(drawn), mkh: { kind: 'token', token: drawn } };
   }
 
-  function line(head, text) {
+  /* 12-23: 채팅 줄도 토씨를 골라 보낸다 — 탁자 기록만 고르고 채팅에는 「을(를)」이 그대로 나갔다(카드 이동은 state moveLog 에서). */
+  function line(head, raw) {
+    const text = MKH.text.josa(raw);
     return { text: `【${head}】 ${text}`, mkh: { kind: 'line', head, text } };
   }
 
