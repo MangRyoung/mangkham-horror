@@ -537,6 +537,8 @@ MKH.table = (function () {
 
   function drawEngagements(current) {
     const map = root().querySelector('.mapbox');
+    /* 12-23 시험 방: 창 크기가 바뀌어 다시 잴 때(refit) 앞서 그린 선이 엉뚱한 자리에 남았다 — 걷고 새로 그린다. */
+    map.querySelectorAll('.engagelines').forEach((old) => old.remove());
     const base = map.getBoundingClientRect();
     const scale = base.width / map.offsetWidth || 1;
     const boxOf = (element) => {
@@ -1965,6 +1967,13 @@ MKH.table = (function () {
     );
   }
 
+  /* 나와 교전하지 않은 적의 회피는 규칙상 카드가 허락할 때뿐이라 눈에 띄지 않게 두되, 손으로는 할 수 있게 남긴다. */
+  function evadeOffer(current, enemy, dead) {
+    const seat = shownSeat(current);
+    const mine = !seat || rules().canEvade(seat, enemy);
+    return ['enemyEvade', mine ? '회피 판정' : '회피 판정 (나와 교전하지 않은 적)', { primary: mine && !dead }];
+  }
+
   function openEnemy(uid) {
     const current = table();
     const enemy = current.enemies.find((item) => item.uid === uid);
@@ -2008,7 +2017,7 @@ MKH.table = (function () {
         `<div class="statechips">${enemyChips(current, enemy)}</div>`,
       primary: [
         ['enemyFight', '전투 판정', { primary: !dead }],
-        ['enemyEvade', '회피 판정', { primary: !dead }],
+        evadeOffer(current, enemy, dead),
         ...engageOffer(current, enemy),
         ['enemyDefeat', dead ? '쓰러뜨림 — 체력이 다 됐어요' : '쓰러뜨림', { primary: dead, tone: 'kill' }],
       ].concat(enemyButtons(current, enemy)),
@@ -2159,7 +2168,7 @@ MKH.table = (function () {
     ui.focus.act = actIndex;
     const targets = rules().handActTargets(table(), seat, seat.hand[ui.focus.index], act);
     if (!targets.length) {
-      MKH.app.status(act.kind === 'investigate' ? '장소에 있어야 조사할 수 있어요.' : '교전 중이거나 같은 장소에 있는 적이 없어요.');
+      MKH.app.status(noActTarget(act));
       return;
     }
     ui.pendingAct = pay;
@@ -2576,13 +2585,13 @@ MKH.table = (function () {
   function pickTestFoe(kind, always) {
     const current = table();
     const tester = current.seats[current.test.seat];
-    const foes = rules()
-      .testFoes(current, tester)
-      .concat(
-        rules()
-          .aimTargets(current, tester, kind)
-          .map((uid) => ({ uid })),
-      );
+    const near = rules().testFoes(current, tester);
+    const evadable = kind === 'evade' && !always ? near.filter((enemy) => rules().canEvade(tester, enemy)) : [];
+    const foes = (evadable.length ? evadable : near).concat(
+      rules()
+        .aimTargets(current, tester, kind)
+        .map((uid) => ({ uid })),
+    );
     const keep = foes.find((enemy) => enemy.uid === current.test.target);
     if (!foes.length) {
       MKH.app.status('같은 장소에 있거나 교전한 적이 없어요.');
@@ -2681,7 +2690,11 @@ MKH.table = (function () {
     const buttons = rules()
       .cardButtonsFor(shownSeat(table()), item)
       .map(({ button, index }) => ['cardButton', button.label, { id: String(index) }]);
-    const acts = (item.facedown ? [] : MKH.auto.acts(item.code)).map((act, index) => ['cardAct', '행동: ' + act.label, { id: String(index) }]);
+    const acts = (item.facedown ? [] : MKH.auto.acts(item.code)).map((act, index) => [
+      'cardAct',
+      '행동: ' + act.label,
+      { id: String(index), primary: !item.exhausted },
+    ]);
     const canSeal = rules().sealable(table(), item).length > 0;
     ui.focus = { reopen: () => openZoneCard(id), zone, uid };
     openDialog('sheet', {
@@ -3080,7 +3093,7 @@ MKH.table = (function () {
     const act = MKH.auto.acts(item.code)[index];
     const targets = rules().actTargets(table(), seat, act);
     if (!targets.length) {
-      MKH.app.status(act.kind === 'investigate' ? '장소에 있어야 조사할 수 있어요.' : '교전 중이거나 같은 장소에 있는 적이 없어요.');
+      MKH.app.status(noActTarget(act));
       return;
     }
     ui.pendingAct = index;
@@ -3089,6 +3102,14 @@ MKH.table = (function () {
       return;
     }
     openTargets('cardActTarget', item.code, enemyTargets(targets));
+  }
+
+  function noActTarget(act) {
+    const words = {
+      investigate: '장소에 있어야 조사할 수 있어요.',
+      evade: '회피는 나와 교전한 적에게만 할 수 있어요 — 지금은 그런 적이 없어요.',
+    };
+    return words[act.kind] || '교전 중이거나 같은 장소에 있는 적이 없어요.';
   }
 
   function runAct(index, targetUid) {

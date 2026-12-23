@@ -1030,6 +1030,9 @@ img.gi {
   font-size: 11px;
   color: var(--sub);
 }
+.turntag:empty {
+  display: none;
+}
 .seatcard.turn .turntag {
   background: var(--gold);
   border-color: var(--gold);
@@ -4860,7 +4863,7 @@ img.gi {
     gap: 6px;
     width: var(--testw);
     max-height: calc(100% - 24px);
-    overflow-y: auto;
+    overflow: hidden auto;
     scrollbar-width: thin;
     background: linear-gradient(180deg, rgba(44, 42, 28, 0.96), rgba(30, 29, 21, 0.96));
     box-shadow:

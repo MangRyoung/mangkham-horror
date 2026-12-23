@@ -536,6 +536,8 @@ MKH.table = (function () {
 
   function drawEngagements(current) {
     const map = root().querySelector('.mapbox');
+    /* 12-23 시험 방: 창 크기가 바뀌어 다시 잴 때(refit) 앞서 그린 선이 엉뚱한 자리에 남았다 — 걷고 새로 그린다. */
+    map.querySelectorAll('.engagelines').forEach((old) => old.remove());
     const base = map.getBoundingClientRect();
     const scale = base.width / map.offsetWidth || 1;
     const boxOf = (element) => {

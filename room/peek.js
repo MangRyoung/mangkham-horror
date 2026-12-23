@@ -56,7 +56,30 @@ MKH.tablepeek = (function () {
     place(card);
   }
 
+  /* 12-23 시험 방: 창에서 대상을 누르면 창이 닫히며 그 밑의 장소가 커서 밑에 드러나 크게 보기가 저절로 떠 판정 칸을 가렸다 —
+     커서가 움직이지 않았는데 온 「올림」(화면이 바뀐 것)은 새로 띄우지 않는다. */
+  let spot = '';
+  let waiting = false;
+
+  const spotOf = (event) => event.clientX + ',' + event.clientY;
+
+  function onMove(event) {
+    const moved = spot !== spotOf(event);
+    spot = spotOf(event);
+    if (waiting && moved) {
+      waiting = false;
+      look(event);
+    }
+  }
+
   function onOver(event) {
+    waiting = spot === spotOf(event);
+    if (!waiting) {
+      look(event);
+    }
+  }
+
+  function look(event) {
     const card = event.pointerType === 'mouse' && event.target.closest ? event.target.closest('[data-code]') : null;
     if (card === shownFor) {
       return;
@@ -74,6 +97,7 @@ MKH.tablepeek = (function () {
     box.hidden = true;
     frame.appendChild(box);
     frame.addEventListener('pointerover', onOver);
+    frame.addEventListener('pointermove', onMove);
     frame.addEventListener('pointerleave', hide);
     frame.addEventListener('pointerdown', hide);
     frame.addEventListener('wheel', hide, { passive: true });

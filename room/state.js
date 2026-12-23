@@ -3529,7 +3529,7 @@ MKH.tablestate = (function () {
     } else if (enemy) {
       const dealt = cappedDamage(table, enemy, effect.count, false);
       enemy.damage += dealt;
-      log(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + dealt + '.');
+      noteLog(table, seat.name + ': 「' + nameOf(enemy.code) + '」에게 피해 ' + dealt + '.');
       defeatIfDead(table, enemy);
     }
   }
@@ -5267,7 +5267,22 @@ MKH.tablestate = (function () {
   const SYMBOL_TOKENS = ['skull', 'cultist', 'tablet', 'elder_thing', 'auto_fail'];
   const TAKE_WORDS = { damage: '피해', horror: '공포' };
 
-  /* 그 능력의 대상 후보: 조사는 지금 장소, 전투 · 회피는 교전 중인 적(없으면 같은 장소의 적). */
+  /* 12-23 시험 방(둘이 앉은 탁자): 회피는 나와 교전한 적만 할 수 있는데 다른 조사자와 교전한 적까지 대상 창에 떴다.
+     거대한 적은 그 장소의 모두와 교전한 것으로 친다. */
+  function canEvade(seat, enemy) {
+    return enemy.engaged === seat.id || Boolean(enemy.at && enemy.at === seat.at && isMassive(enemy));
+  }
+
+  /* 12-23 같은 장소의 다른 조사자와 교전한 적도 칠 수 있다(빗나가면 그 조사자가 맞는다 — strayShot). 나와 교전한 적이 먼저.
+     아무와도 교전하지 않은 냉담한 적은 규칙상 칠 수 없다 — 다른 적이 없을 때만 남긴다(카드가 허락할 때 손으로). */
+  function fightable(table, seat, near) {
+    const mine = table.enemies.filter((enemy) => enemy.engaged === seat.id);
+    const rest = near.filter((enemy) => !mine.includes(enemy) && (enemy.engaged || !foeKeyword(table, enemy, KEYWORD_ALOOF)));
+    const found = mine.concat(rest);
+    return found.length ? found : near;
+  }
+
+  /* 그 능력의 대상 후보: 조사는 지금 장소, 전투는 같은 장소의 적(fightable), 회피는 나와 교전한 적(canEvade). */
   function actTargets(table, seat, act) {
     if (act.kind === 'investigate') {
       return seat.at ? [seat.at] : [];
@@ -5278,15 +5293,12 @@ MKH.tablestate = (function () {
     if (act.aim) {
       return foesWithin(table, seat, { code: '', uid: '' }, act.aim).map((enemy) => enemy.uid);
     }
-    const mine = table.enemies.filter((enemy) => enemy.engaged === seat.id);
-    /* 12-23 같은 장소의 다른 조사자와 교전한 적도 칠 수 있다(빗나가면 그 조사자가 맞는다 — strayShot). 회피는 나와 교전한 적만. */
-    const theirs =
-      act.kind === 'fight' ? table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at && enemy.engaged && enemy.engaged !== seat.id) : [];
-    const engaged = mine.concat(mine.length ? theirs : []);
     const reach = act.reach || (act.kind === 'fight' && seat.farFight ? '까지' : '');
-    const here = engaged.length && !reach ? engaged : table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at);
+    const near = table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at);
     const traits = act.onlyTrait ? act.onlyTrait.split('|') : [];
-    const pool = traits.length && !reach ? table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at) : here;
+    const usual = () =>
+      act.kind === 'evade' ? table.enemies.filter((enemy) => canEvade(seat, enemy)) : traits.length ? near : fightable(table, seat, near);
+    const pool = reach ? near : usual();
     return enemiesByReach(table, seat, reach, pool)
       .filter((enemy) => traitsFit(enemy.code, traits))
       .map((enemy) => enemy.uid)
@@ -7564,10 +7576,16 @@ MKH.tablestate = (function () {
         .replace(/ @ /g, ' → ')
         .replace(/\b\d{5}[a-z]?\b/g, (code) => '「' + nameOf(code) + '」')
         .replace(/ 그리고 /g, ', ')
+        .replace(/[A-Za-z][A-Za-z_]+(?:,[A-Za-z_]+)*/g, (words) => words.split(',').map(koreanWord).join(' · '))
         .replace(/[{}]/g, '')
         .replace(/_/g, ' ')
         .replace(/\|/g, ' · '),
     );
+  }
+
+  /* 12-23 시험 방: 구문의 영어(토큰 skull · 특성 Humanoid)가 기록에 그대로 보였다 — 기호 · 특성 이름으로 바꿔 적는다. */
+  function koreanWord(word) {
+    return MKH.text.ICONS[word] || MKH.data.traitName(word.replace(/_/g, ' ')) || word;
   }
 
   /* 줄 앞의 조건(「[주요목적 1|2] 」 · 「[판에 없음 81028] 」)은 이미 맞은 것이라 기록에는 적지 않는다. */
@@ -7994,7 +8012,8 @@ MKH.tablestate = (function () {
     } else {
       throwFoes(table, [enemy]);
     }
-    log(table, '「' + card.name + '」을(를) 쓰러뜨렸어요.' + (card.victory ? ' 승점 ' + card.victory + '.' : ''));
+    /* 12-23 시험 방: 「n 이상 차로 회피하면 피해」처럼 판정 뒤에 준 피해 · 쓰러뜨림이 기록에만 있고 채팅에는 안 보였다 — noteLog 로. */
+    noteLog(table, '「' + card.name + '」을(를) 쓰러뜨렸어요.' + (card.victory ? ' 승점 ' + card.victory + '.' : ''));
     MKH.auto.defeatNotes(enemy.code).forEach((text) => log(table, '알림 — 「' + card.name + '」: ' + text));
     /* 12-20 땅끝 「이 적을 쓰러뜨릴 때」(설원을 가르는 괴형체): 판정한 조사자(없으면 교전했던 · 차례인 조사자)에게. */
     const killer = table.seats[(table.test && table.test.seat) || enemy.engaged || table.active];
@@ -12135,7 +12154,7 @@ MKH.tablestate = (function () {
     }
     const dealt = cappedDamage(table, enemy, count, false);
     enemy.damage += dealt;
-    log(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(enemy.code) + '」에게 피해 ' + dealt + '.');
+    noteLog(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(enemy.code) + '」에게 피해 ' + dealt + '.');
     defeatIfDead(table, enemy);
   }
 
@@ -44055,6 +44074,7 @@ MKH.tablestate = (function () {
     AUTO_MARK,
     testAmount,
     actTargets,
+    canEvade,
     pressAct,
     playAct,
     turnActions,

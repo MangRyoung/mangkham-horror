@@ -562,6 +562,13 @@
     );
   }
 
+  /* 나와 교전하지 않은 적의 회피는 규칙상 카드가 허락할 때뿐이라 눈에 띄지 않게 두되, 손으로는 할 수 있게 남긴다. */
+  function evadeOffer(current, enemy, dead) {
+    const seat = shownSeat(current);
+    const mine = !seat || rules().canEvade(seat, enemy);
+    return ['enemyEvade', mine ? '회피 판정' : '회피 판정 (나와 교전하지 않은 적)', { primary: mine && !dead }];
+  }
+
   function openEnemy(uid) {
     const current = table();
     const enemy = current.enemies.find((item) => item.uid === uid);
@@ -605,7 +612,7 @@
         `<div class="statechips">${enemyChips(current, enemy)}</div>`,
       primary: [
         ['enemyFight', '전투 판정', { primary: !dead }],
-        ['enemyEvade', '회피 판정', { primary: !dead }],
+        evadeOffer(current, enemy, dead),
         ...engageOffer(current, enemy),
         ['enemyDefeat', dead ? '쓰러뜨림 — 체력이 다 됐어요' : '쓰러뜨림', { primary: dead, tone: 'kill' }],
       ].concat(enemyButtons(current, enemy)),
@@ -756,7 +763,7 @@
     ui.focus.act = actIndex;
     const targets = rules().handActTargets(table(), seat, seat.hand[ui.focus.index], act);
     if (!targets.length) {
-      MKH.app.status(act.kind === 'investigate' ? '장소에 있어야 조사할 수 있어요.' : '교전 중이거나 같은 장소에 있는 적이 없어요.');
+      MKH.app.status(noActTarget(act));
       return;
     }
     ui.pendingAct = pay;

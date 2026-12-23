@@ -1749,6 +1749,7 @@
     AUTO_MARK,
     testAmount,
     actTargets,
+    canEvade,
     pressAct,
     playAct,
     turnActions,

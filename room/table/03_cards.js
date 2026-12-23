@@ -12,13 +12,13 @@
   function pickTestFoe(kind, always) {
     const current = table();
     const tester = current.seats[current.test.seat];
-    const foes = rules()
-      .testFoes(current, tester)
-      .concat(
-        rules()
-          .aimTargets(current, tester, kind)
-          .map((uid) => ({ uid })),
-      );
+    const near = rules().testFoes(current, tester);
+    const evadable = kind === 'evade' && !always ? near.filter((enemy) => rules().canEvade(tester, enemy)) : [];
+    const foes = (evadable.length ? evadable : near).concat(
+      rules()
+        .aimTargets(current, tester, kind)
+        .map((uid) => ({ uid })),
+    );
     const keep = foes.find((enemy) => enemy.uid === current.test.target);
     if (!foes.length) {
       MKH.app.status('같은 장소에 있거나 교전한 적이 없어요.');
@@ -117,7 +117,11 @@
     const buttons = rules()
       .cardButtonsFor(shownSeat(table()), item)
       .map(({ button, index }) => ['cardButton', button.label, { id: String(index) }]);
-    const acts = (item.facedown ? [] : MKH.auto.acts(item.code)).map((act, index) => ['cardAct', '행동: ' + act.label, { id: String(index) }]);
+    const acts = (item.facedown ? [] : MKH.auto.acts(item.code)).map((act, index) => [
+      'cardAct',
+      '행동: ' + act.label,
+      { id: String(index), primary: !item.exhausted },
+    ]);
     const canSeal = rules().sealable(table(), item).length > 0;
     ui.focus = { reopen: () => openZoneCard(id), zone, uid };
     openDialog('sheet', {
@@ -516,7 +520,7 @@
     const act = MKH.auto.acts(item.code)[index];
     const targets = rules().actTargets(table(), seat, act);
     if (!targets.length) {
-      MKH.app.status(act.kind === 'investigate' ? '장소에 있어야 조사할 수 있어요.' : '교전 중이거나 같은 장소에 있는 적이 없어요.');
+      MKH.app.status(noActTarget(act));
       return;
     }
     ui.pendingAct = index;
@@ -525,6 +529,14 @@
       return;
     }
     openTargets('cardActTarget', item.code, enemyTargets(targets));
+  }
+
+  function noActTarget(act) {
+    const words = {
+      investigate: '장소에 있어야 조사할 수 있어요.',
+      evade: '회피는 나와 교전한 적에게만 할 수 있어요 — 지금은 그런 적이 없어요.',
+    };
+    return words[act.kind] || '교전 중이거나 같은 장소에 있는 적이 없어요.';
   }
 
   function runAct(index, targetUid) {

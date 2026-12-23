@@ -593,7 +593,8 @@ MKH.tableview = (function () {
      12-09 망령 「플레이어 토큰 좀 더 스탠디한 느낌으로 크게」 · 「효과 안 가리게 몹처럼 부착식으로」. 누르면 그 조사자의 매트. */
   function standeeHtml(table, seat) {
     const faction = cardOf(seat.code).faction_code || 'neutral';
-    const classes = 'standee f-' + escape(faction) + (seat.id === table.active ? ' turn' : '') + (seat.done ? ' done' : '');
+    const classes =
+      'standee f-' + escape(faction) + (turnsNow(table) && seat.id === table.active ? ' turn' : '') + (turnsNow(table) && seat.done ? ' done' : '');
     return (
       `<span class="${classes}" data-do="seatShow" data-drag="seat" data-id="${escape(seat.id)}" data-fx="stand:${escape(seat.id)}:${escape(seat.at)}" title="${escape(seat.name)}">` +
       `${standeeFigure(seat)}</span>`
@@ -1527,10 +1528,11 @@ MKH.tableview = (function () {
       `<button class="testgo" data-do="testMenuGo" data-id="${kind}" data-target="${escape(enemy.uid)}"><span>${label}</span>` +
       `${testVsHtml(skill, rules().seatStat(seat, skill, kind), '', rules().testDifficulty(table, kind, enemy.uid))}</button>`;
     const engaged = enemy.engaged === seat.id ? '<small class="testtag">교전 중</small>' : '';
+    const evade = rules().canEvade(seat, enemy) ? go('evade', 'agility', '회피') : '<small class="testtag">회피는 나와 교전한 뒤에</small>';
     return (
       `<div class="testtile foe"><span class="testart" data-code="${escape(enemy.code)}">${MKH.locmap.sprite(enemy.code)}</span>` +
       `<span class="testinfo"><b>${escape(card.name)}</b>${engaged}${meterHtml('피해', enemy.damage || 0, rules().enemyHealth(table, card, enemy), 'damage')}` +
-      `${go('fight', 'combat', '전투')}${go('evade', 'agility', '회피')}${engageGoHtml(table, seat, enemy)}</span></div>`
+      `${go('fight', 'combat', '전투')}${evade}${engageGoHtml(table, seat, enemy)}</span></div>`
     );
   }
 
@@ -1779,6 +1781,11 @@ MKH.tableview = (function () {
     return `<span class="ministat ${kind}">${glyph(glyphName)}<small>${label}</small><b>${value}</b></span>`;
   }
 
+  /* 12-23 시험 방: 신화 · 적 · 정비 단계에도 「지금 턴」 · 금색 「턴 시작하기」가 떠서 지금 누가 할 차례인지 헷갈렸다 — 턴은 조사 단계에만. */
+  function turnsNow(table) {
+    return rules().PHASES[table.phase] === '조사';
+  }
+
   function turnLabel(table, seat) {
     if (seat.defeated) {
       return seat.defeated === 'resign' ? '후퇴' : '쓰러짐';
@@ -1788,6 +1795,9 @@ MKH.tableview = (function () {
     }
     if (seat.captured) {
       return '붙잡힘';
+    }
+    if (!turnsNow(table)) {
+      return '';
     }
     return seat.done ? '턴 끝' : seat.id === table.active ? '지금 턴' : '대기';
   }
@@ -1800,8 +1810,8 @@ MKH.tableview = (function () {
     const classes =
       'seatcard f-' +
       escape(card.faction_code || 'neutral') +
-      (seat.id === table.active ? ' turn' : '') +
-      (seat.done || seat.defeated ? ' done' : '') +
+      (turnsNow(table) && seat.id === table.active ? ' turn' : '') +
+      ((turnsNow(table) && seat.done) || seat.defeated ? ' done' : '') +
       (seat.defeated ? ' defeated' : '') +
       (seat.id === shownId ? ' shown' : '');
     const actionPips = Array.from({ length: Math.max(3, seat.actions) }, (unused, index) => actionToken(card.faction_code, index < seat.actions));
@@ -2181,7 +2191,9 @@ MKH.tableview = (function () {
   /* 12-09 09:14 망령 「턴은 순서대로가 아니니까 턴 끝내기 옆에 턴 시작하기 버튼도 있어야지」: 지금 턴이 아닌 조사자의 매트에는 「턴 시작하기」가 뜬다. */
   function matActionsHtml(table, seat) {
     const isActive = seat.id === table.active && !seat.done;
-    const startButton = isActive ? '' : '<button class="startturn" data-do="startTurn">턴 시작하기</button>';
+    const inTurns = turnsNow(table);
+    const startButton = isActive || !inTurns ? '' : '<button class="startturn" data-do="startTurn">턴 시작하기</button>';
+    const endButton = inTurns ? `<button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button>` : '';
     /* 12-17 00:01 망령 「쓰러진 거 복구시키는 기능」: 쓰러진 조사자는 「쓰러짐 되돌리기」, 자산에 나누면 버틸 수 있는 위태한 조사자는 「쓰러짐 처리」. */
     const fall = seat.defeated
       ? '<button class="act" data-do="seatRevive" title="쓰러짐 · 후퇴를 풀고 탁자로 돌아와요">쓰러짐 되돌리기</button>'
@@ -2212,7 +2224,7 @@ MKH.tableview = (function () {
       table.order.length > 1
         ? '<button class="act" data-do="giveOpen" title="카드 효과로 다른 조사자에게 자원 · 단서를 넘겨요">넘겨주기</button>'
         : '';
-    return `<div class="matacts">${buttons.concat(own, piled).join('')}${give}${fall}<span class="sp"></span>${startButton}<button class="ghost mini moodbtn" data-do="moodToggle" title="표정 · 감정 표현 줄을 펴고 접어요">표정</button><button class="endturn" data-do="endTurn">${seat.done ? '턴 되돌리기' : '턴 끝내기'}</button></div>`;
+    return `<div class="matacts">${buttons.concat(own, piled).join('')}${give}${fall}<span class="sp"></span>${startButton}<button class="ghost mini moodbtn" data-do="moodToggle" title="표정 · 감정 표현 줄을 펴고 접어요">표정</button>${endButton}</div>`;
   }
 
   /* 표정 · 감정 줄: 이 조사자의 표정(스탠딩)을 바꾸고, 대사 없이 감정 연출을 낸다 — 판 양옆 대사창에 뜬다.
@@ -2270,7 +2282,10 @@ MKH.tableview = (function () {
       return '';
     }
     const classes =
-      'rmat f-' + escape(cardOf(seat.code).faction_code || 'neutral') + (seat.done ? ' done' : '') + (seat.id === table.active ? ' turn' : '');
+      'rmat f-' +
+      escape(cardOf(seat.code).faction_code || 'neutral') +
+      (turnsNow(table) && seat.done ? ' done' : '') +
+      (turnsNow(table) && seat.id === table.active ? ' turn' : '');
     return (
       `<section class="${classes}" data-seat="${escape(seat.id)}">${matHead(table, seat, canAct)}${canAct ? matActionsHtml(table, seat) + moodBarHtml(seat) : ''}` +
       `<div class="matbody">${playAreaHtml(seat, canAct, threatHtml(seat, canAct))}</div>` +
