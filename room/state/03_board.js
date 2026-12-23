@@ -48,6 +48,7 @@
     deckBottom: stepDeckBottom,
     clearBoard: stepClearBoard,
     purge: stepPurge,
+    purgeSome: stepPurgeSome,
     addSets: stepAddSets,
     seatCluesClear: (table) => seatList(table).forEach((seat) => (seat.clues = 0)),
     resolution: (table, step) => {

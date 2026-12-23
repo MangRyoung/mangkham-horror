@@ -554,7 +554,7 @@
 
   /* 12-22 망령 「차례대로 전부」: 뒷면이 장소를 치울 때 — 공개했고 승점이 있고 단서가 없으면 승점 더미로, 아니면 따로 둔다. */
   function clearPlace(table, place) {
-    if (!place.revealed || !(MKH.data.card(place.code) || {}).victory || place.clues) {
+    if (!place.revealed || !hasVictory(table, place.code) || place.clues) {
       removePlace(table, place);
       return;
     }
@@ -644,6 +644,11 @@
     }
   }
 
+  /* 12-23 피 묻은 돈 「수상한 손님 2장을 게임에서 뺀다」: 여섯 장 가운데 적힌 장수만 — 나머지는 조우 덱에 남는다. */
+  function stepPurgeSome(table, step) {
+    Array.from({ length: Math.max(0, MKH.auto.count(step.count, table.order.length)) }).forEach(() => takeFromDeck(table, step.code));
+  }
+
   /* 따로 둔 카드에서 조우 덱에 섞기: 따로 둔 카드에 있는 것만 꺼내 섞는다(여러 번 눌러도 늘어나지 않는다). */
   function stepAsideIntoDeck(table, step) {
     const taken = step.codes.filter((code) => takeAside(table, code));
@@ -728,11 +733,18 @@
 
   /* 따로 둔 장소를 연결 기호로 이어진 장소 옆 빈 칸에 놓는다(이어진 곳을 모르면 빈 칸이 있는 첫 장소 옆). 이미 판에 있으면 그대로.
      판이 여럿인 이름(codes 가 여럿)은 따로 둔 카드 · 더미에 있는 쪽을. 따로 둔 곳에 없으면 놓지 않고 알린다. */
+  /* 12-23 꿈의 경계(83022a)처럼 다른 면이 이야기 카드인 장소는 자료에 그 면의 번호로 들어 있기도 하다 — 그 카드도 꺼낸다. */
+  function takeStoryFace(table, code) {
+    const other = code.replace(/[ab]$/, (face) => (face === 'a' ? 'b' : 'a'));
+    const isStory = other !== code && (MKH.data.card(other) || {}).type_code === 'story';
+    return isStory && (takeAside(table, other) || takeFromPiles(table, other));
+  }
+
   function stepPlaceLinked(table, step) {
     if (placesWith(table, step.codes).length) {
       return;
     }
-    const code = step.codes.find((each) => takeAside(table, each) || takeFromPiles(table, each));
+    const code = step.codes.find((each) => takeAside(table, each) || takeFromPiles(table, each) || takeStoryFace(table, each));
     if (!code) {
       log(table, '알림 — 따로 둔 카드 · 더미에 장소 「' + nameOf(step.codes[0]) + '」이(가) 없어요. 뒷면 글대로 손으로 놓아 주세요.');
       return;

@@ -61,7 +61,7 @@ MKH.cardview = (function () {
     const cells = (STATS[card.type_code] || [])
       .filter(([key]) => card[key] !== undefined)
       .map(([key, label]) => '<span class="stat s-' + key + '"><small>' + label + '</small><b>' + statValue(card, key) + '</b></span>');
-    if (card.victory) {
+    if (typeof card.victory === 'number') {
       cells.push('<span class="stat"><small>승점</small><b>' + card.victory + '</b></span>');
     }
     return cells.length ? '<div class="stats">' + cells.join('') + '</div>' : '';

@@ -179,6 +179,8 @@
     'decoyShield',
     'umbraBar',
     'traitKeyword',
+    'victoryZero',
+    'drawInstead',
     'traitHurtAdvance',
     'locusStat',
     'standingCut',
@@ -748,13 +750,29 @@
   /* 12-23 넘기면 · 공개하면 · 진행 단추 줄의 뒷부분(세팅 일)은 읽히는지 보지 않아 틀린 일도 통과했다 — 여기서 같이 본다. */
   const DOES_KINDS = ['onFlip', 'onBegin', 'onReveal', 'sceneButton', 'afterAside'];
 
+  /* 묶음 「{…}」 · 결정 · 「만약」 안쪽 깊은 데 있는 못 읽은 일 · 조건까지 — 겉만 보면 통과하고 판에서야 「모르는 구문」이 떴다. */
+  function deepUnknown(value) {
+    if (!value || typeof value !== 'object') {
+      return [];
+    }
+    const own = (value.op === 'unknown' || value.kind === 'unknown') && value.text ? [value.text] : [];
+    return own.concat(Object.values(value).flatMap(deepUnknown), Array.isArray(value) ? looseFails(value) : []);
+  }
+
+  /* 「조사자마다 판정: 판정 의지 3 그리고 실패하면 …」 — 묶음 없이 적으면 「실패하면」이 첫 사람 판정에만 걸린다. */
+  function looseFails(effects) {
+    return effects
+      .filter((effect, index) => effect && effect.op === 'eachTest' && /^fail/.test((effects[index + 1] || {}).op || ''))
+      .map(() => '「조사자마다 판정: 」 뒤의 판정과 「실패하면」은 { } 로 묶어 주세요');
+  }
+
   function unknownSteps(parsed) {
     const texts = parsed.kind === 'flipBranch' ? parsed.options.map((option) => option.does) : DOES_KINDS.includes(parsed.kind) ? [parsed.does] : [];
-    return texts
-      .filter(Boolean)
-      .flatMap(sceneSteps)
+    const steps = texts.filter(Boolean).flatMap(sceneSteps);
+    return steps
       .filter((step) => step.kind !== 'step')
-      .map((step) => step.line);
+      .map((step) => step.line)
+      .concat(deepUnknown(parsed), deepUnknown(steps));
   }
 
   function check(line, forScenario) {

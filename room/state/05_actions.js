@@ -752,6 +752,7 @@
         clearBoardDoom(table, true);
       }
       table.doomFlip = true;
+      table.doomWas = cleared;
       advance(table, deckName);
       delete table.doomFlip;
       autoLog(
@@ -807,6 +808,16 @@
     table.revealShow = { cards: kept.concat({ code, seat: seat.id, did }), rev: table.rev || 0, stamp: showStamp() };
   }
 
+  /* 노를 저어라!(82007): 지금 장의 「뽑기 대신: …」. */
+  function drewInstead(table, seat) {
+    const code = autoOn(table) && threadsNow(table).find((one) => MKH.auto.drawInstead(one).length);
+    if (code) {
+      autoLog(table, seat.name + ': 「' + nameOf(code) + '」 — 조우 카드를 뽑는 대신 카드의 일을 해요.');
+      runEffects(table, seat, { code }, MKH.auto.drawInstead(code));
+    }
+    return Boolean(code);
+  }
+
   function drawEncounter(table, seat, keepShown) {
     /* 12-23 과제 「믿음의 길을 따라」: 첫 조우 카드 대신 자기 덱에서 뽑을 수 있다(0772_onward). */
     if (asksOwnDraw(table, seat)) {
@@ -822,6 +833,9 @@
     /* 12-23 헴록 베일의 운명: 조우 덱 대신 심연 밑에서(079999_abyss). */
     if (table.abyss && !table.enc.deck.length) {
       return drawFromAbyss(table, seat, keepShown);
+    }
+    if (seat && drewInstead(table, seat)) {
+      return [];
     }
     if (!table.enc.deck.length) {
       table.enc.deck = shuffle(table.enc.discard.splice(0));

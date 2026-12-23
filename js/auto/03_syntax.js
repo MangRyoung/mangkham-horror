@@ -847,6 +847,18 @@
       ['이 장 동안 그 특성 적이 키워드를 얻음', '특성 적 키워드: Criminal 냉담'],
     ],
     [
+      /^승점 0 (얻음|잃음): (\S+)$/,
+      'victoryZero',
+      (found) => ({ gains: found[1] === '얻음', trait: found[2] }),
+      ['이 장 동안 그 특성 카드가 승점 0 을 얻거나(쓰러지면 승점 더미로) 잃음', '승점 0 얻음: Silver_Twilight'],
+    ],
+    [
+      /^뽑기 대신: (.+)$/,
+      'drawInstead',
+      (found) => ({ effects: parseEffects(found[1]) }),
+      ['이 장 동안 조우 덱에서 뽑게 되면 대신 하는 일', '뽑기 대신: 조우 덱 위 5장 버려 적 출현 여기 카드 82030 교전'],
+    ],
+    [
       /^강제 특성 적 피해: (\S+) 넘기기$/,
       'traitHurtAdvance',
       (found) => ({ trait: found[1] }),
@@ -1317,6 +1329,7 @@
       ['모두를 그 칸의 장소에(장소가 무작위로 놓일 때)', '세팅: 조사자 이동 칸 0,0'],
     ],
     [/^세팅: 게임에서 빼기 (\S+)( 어디든)?$/, 'step', (found) => ({ op: 'purge', codes: found[1].split('|'), zones: Boolean(found[2]) })],
+    [/^세팅: 조우 덱에서 빼기 (\S+) (\S+)장$/, 'step', (found) => ({ op: 'purgeSome', code: found[1], count: found[2] })],
     [/^세팅: 조사자 단서 비우기$/, 'step', () => ({ op: 'seatCluesClear' })],
     /* 12-17 01:11 주요사건 · 목적 뒷면 「(→R1)」: 그 결말을 적어 둔다(끝내기 창이 미리 고른다 — 탁자는 시나리오를 끝내지 않는다). */
     [/^세팅: 결말 R(\d+)$/, 'step', (found) => ({ op: 'resolution', at: 'R' + found[1] })],
@@ -1459,7 +1472,11 @@
       'step',
       (found) => ({ op: 'placeClues', by: Number(found[1]), per: Boolean(found[2]), places: found[3].split('|') }),
     ],
-    [/^세팅: 공개한 장소 단서 값까지 채우기( 승점 빼고)?$/, 'step', (found) => ({ op: 'revealedClueFill', noVictory: Boolean(found[1]) })],
+    [
+      /^세팅: 공개한 장소 단서 값까지 채우기( 승점 빼고)?(?: 최대 (\d+)인원)?$/,
+      'step',
+      (found) => ({ op: 'revealedClueFill', noVictory: Boolean(found[1]), most: Number(found[2] || 0) }),
+    ],
     [/^세팅: 세트 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purgeSets', sets: found[1].split('|') })],
     [/^세팅: 대표 조사자: (.+)$/, 'step', (found) => ({ op: 'leadDo', effects: parseLinked(found[1]) })],
     [/^세팅: 조우 덱 밑 (\d+)장만 남기기$/, 'step', (found) => ({ op: 'encKeepBottom', count: Number(found[1]) })],

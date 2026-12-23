@@ -24,7 +24,7 @@
     return place !== base && (place.row === base.row || place.col === base.col);
   };
 
-  PLACE_TESTS['승점 없는'] = (table, place) => !(MKH.data.card(place.code) || {}).victory;
+  PLACE_TESTS['승점 없는'] = (table, place) => !hasVictory(table, place.code);
 
   /* 「세팅: 따로 둔 적 출현 X @ 곳:여럿에게.가까운.특성.Coastal」 — 자리를 고르는 말 그대로(빈칸 대신 점). 여럿이면 판 위 띠 「출현 장소 고르기」. */
   function spotsByWords(table, text) {

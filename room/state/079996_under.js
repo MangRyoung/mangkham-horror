@@ -328,7 +328,15 @@
           .filter(fits)
           .map((code) => ({ code, place: place.uid })),
       );
-    return held.concat(laid);
+    return effect.near ? nearSpots(table, seat, held.concat(laid)) : held.concat(laid);
+  }
+
+  /* 12-23 공포의 사육제 석판 「가장 가까운 무고한 축제 참가자」. */
+  function nearSpots(table, seat, spots) {
+    const map = distancesFrom(table, [placeOf(table, seat.at)].filter(Boolean));
+    const steps = (at) => map.get(at.place || table.seats[at.owner].at) ?? Infinity;
+    const least = Math.min(...spots.map(steps));
+    return spots.filter((at) => steps(at) === least);
   }
 
   function effectLaidAsset(table, seat, item, effect) {
@@ -379,7 +387,22 @@
       callLaid(table, seat, place, asset);
       return;
     }
-    hurtAsset(table, table.seats[at.owner] || seat, asset, { take: how === '피해' ? 'damage' : 'horror', by: effect.by });
+    const hurt = { take: how === '피해' ? 'damage' : 'horror', by: effect.by };
+    if (place) {
+      hurtLaid(table, seat, place, asset, hurt);
+      return;
+    }
+    hurtAsset(table, table.seats[at.owner], asset, hurt);
+  }
+
+  /* 장소에 놓인 자산의 피해 · 공포 — 한도에 닿으면 판을 떠난다(12-23: 전에는 쓰러져도 그대로 놓여 있었다). */
+  function hurtLaid(table, seat, place, asset, hurt) {
+    asset[hurt.take] = Math.max(0, (asset[hurt.take] || 0) + hurt.by);
+    log(table, '「' + placeWord(place) + '」의 「' + nameOf(asset.code) + '」 — ' + TAKE_WORDS[hurt.take] + ' ' + asset[hurt.take] + '.');
+    if (hurt.by > 0 && soakFull(asset)) {
+      const goes = givenVictory(table, asset.code, true) ? '이 카드 승점 더미로' : '이 카드 버리기';
+      runEffects(table, seat, { code: asset.code, place: place.uid, uid: '' }, MKH.auto.parseSteps(goes));
+    }
   }
 
   /* 12-22 불안한 동맹 「에드윈 베넷을 준비시키고 내 장소로」: 장소에 놓인 자산을 내 장소로 옮긴다. */

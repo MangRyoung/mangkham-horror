@@ -150,9 +150,15 @@
       ['성공한 차이를 그만큼 바꾸기(0 밑으로는 안 감)', '성공 차이 +1'],
     ],
     [
-      /^적 고르기 (여기|교전|[12]칸|[23]칸 공개|다른 곳|아무 곳)( 정예 빼고)?(?: 특성 (\S+))?: (.+)$/,
+      /^적 고르기 (여기|교전|[12]칸|[23]칸 공개|다른 곳|아무 곳)( 정예 빼고)?(?: 특성 (\S+))?(?: 카드 (\S+))?: (.+)$/,
       'withEnemy',
-      (found) => ({ reach: found[1], notElite: Boolean(found[2]), trait: found[3] || '', effects: parseLinked(found[4]) }),
+      (found) => ({
+        reach: found[1],
+        notElite: Boolean(found[2]),
+        trait: found[3] || '',
+        codes: found[4] ? found[4].split('|') : [],
+        effects: parseLinked(found[5]),
+      }),
       ['그 거리 안의 적을 하나 골라 「고른 적 …」 일들을', '적 고르기 2칸 정예 빼고: 고른 적 불러오기 그리고 고른 적 전투 판정'],
     ],
     [/^고른 적 불러오기$/, 'pullEnemy', () => ({}), ['고른 적을 내 장소로 옮겨 교전', '고른 적 불러오기']],

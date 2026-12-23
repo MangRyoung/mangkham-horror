@@ -74,7 +74,7 @@
       log(table, '알림 — 「' + nameOf(item.code) + '」: 더미 「' + effect.name.replace(/_/g, ' ') + '」이(가) 비었어요.');
       return;
     }
-    if (effect.after === '승점 없으면 버리기' && !(MKH.data.card(code) || {}).victory) {
+    if (effect.after === '승점 없으면 버리기' && !hasVictory(table, code)) {
       pile.shift();
       table.enc.discard.push(code);
       moveLog(table, '더미 「' + effect.name.replace(/_/g, ' ') + '」 맨 위의 「' + nameOf(code) + '」은(는) 승점이 없어 버렸어요.', code);

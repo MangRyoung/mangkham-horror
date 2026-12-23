@@ -5,7 +5,7 @@
   function sweepPlace(table, place) {
     table.enemies.filter((enemy) => enemy.at === place.uid).forEach((enemy) => discardEnemy(table, enemy.uid));
     liftPlace(table, place);
-    const scored = place.revealed && !place.clues && (MKH.data.card(place.code) || {}).victory;
+    const scored = place.revealed && !place.clues && hasVictory(table, place.code);
     if (scored) {
       table.victory.push(place.code);
     }

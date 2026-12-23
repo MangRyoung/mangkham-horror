@@ -141,7 +141,7 @@
     const [kept, thrown] = [away.filter((enemy) => step.foes.includes(enemy.code)), away.filter((enemy) => !step.foes.includes(enemy.code))];
     thrown.forEach((enemy) => liftFoe(table, enemy));
     throwFoes(table, thrown);
-    const victory = (MKH.data.card(place.code) || {}).victory && !place.clues;
+    const victory = hasVictory(table, place.code) && !place.clues;
     liftPlace(table, place);
     kept.forEach((enemy) => Object.assign(enemy, { at: '' }));
     if (victory) {

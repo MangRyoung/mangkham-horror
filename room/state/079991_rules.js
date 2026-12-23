@@ -267,7 +267,7 @@
     threatHere: (table, seat, cond, item) =>
       seatsAt(table, item).some((one) => one.threat.some((card) => traitsFit(card.code, cond.trait.split('|')))),
     heldHere: (table, seat, cond, item) => seatsAt(table, item).some((one) => one.play.some((card) => cond.codes.includes(card.code))),
-    selfThrown: (table, seat, item) => [seat.discard, table.enc.discard].some((pile) => pile.includes(item.code)),
+    selfThrown: (table, seat, cond, item) => [seat.discard, table.enc.discard].some((pile) => pile.includes(item.code)),
     veiledHere: (table, seat) => ((placeOf(table, seat.at) || {}).attach || []).some((one) => one.veiled),
     topWeak: (table, seat) => isWeakness(seat.deck[0] || ''),
     hiddenInHand: (table, seat) => seat.hand.some(isHidden),

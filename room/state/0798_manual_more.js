@@ -122,6 +122,11 @@
   }
 
   /* 적힌 장소(번호 · 같은 영어 이름 · 「대표」 = 대표 조사자의 장소) 가운데 판에 있는 첫 장소. */
+  /* 12-23 문제의 실마리를 따라서 「머를 가빈이 있는 장소」: 장소에 놓인 이야기 자산의 번호면 그 장소. */
+  function laidSpot(table, codes) {
+    return table.places.find((place) => (place.attach || []).some((one) => codes.includes(one.code || one))) || null;
+  }
+
   function boardPlaceOf(table, codes) {
     const lead = table.seats[table.order[0]];
     if (codes.includes('대표')) {
@@ -160,7 +165,7 @@
       : table.enemies.find((enemy) => enemy.at && (codeFits(codes, enemy) || codes.some((code) => sameCard(enemy.code, code))));
     /* 12-22 이방인을 찾아서(v.III): 방금 쓰러진 적이 있던 장소(table.leftAt). */
     const gone = place || foe ? '' : codes.map((code) => (table.leftAt || {})[code]).find(Boolean);
-    return place || (foe && placeOf(table, foe.at)) || placeOf(table, gone) || null;
+    return place || (foe && placeOf(table, foe.at)) || placeOf(table, gone) || laidSpot(table, codes);
   }
 
   /* 조우 덱에 들어가는 카드(적 · 재앙)만 — 시나리오 세트의 장소 · 이야기 자산은 따로 둔 채로. */
@@ -503,7 +508,7 @@
       table.enemies = table.enemies.filter((enemy) => enemy.at !== place.uid);
       (place.attach || []).forEach((item) => table.enc.discard.push(item.code || item));
       table.places = table.places.filter((item) => item !== place);
-      const victory = (MKH.data.card(place.code) || {}).victory && !place.clues;
+      const victory = hasVictory(table, place.code) && !place.clues;
       (victory ? table.victory : []).push(place.code);
       autoLog(
         table,
@@ -1126,9 +1131,10 @@
 
   function stepRevealedClueFill(table, step) {
     table.places
-      .filter((place) => place.revealed && !(step.noVictory && (MKH.data.card(place.code) || {}).victory))
+      .filter((place) => place.revealed && !(step.noVictory && hasVictory(table, place.code)))
       .forEach((place) => {
-        const want = clueCount(table, MKH.data.card(place.code) || {});
+        const full = clueCount(table, MKH.data.card(place.code) || {});
+        const want = step.most ? Math.min(full, (place.clues || 0) + step.most * table.order.length) : full;
         if ((place.clues || 0) < want) {
           autoLog(table, '「' + placeWord(place) + '」의 단서 ' + (place.clues || 0) + ' → ' + want + '.');
           place.clues = want;

@@ -74,7 +74,7 @@
     asset[effect.take] = Math.max(0, (asset[effect.take] || 0) + effect.by);
     log(table, owner.name + ': 「' + nameOf(asset.code) + '」의 ' + TAKE_WORDS[effect.take] + ' ' + asset[effect.take] + '.');
     if (effect.by > 0 && soakFull(asset) && !threadTakesFallen(table, asset.code)) {
-      leaveZone(table, owner, 'play', asset.uid, false);
+      dropFallen(table, owner, asset);
     }
   }
 

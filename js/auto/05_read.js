@@ -98,6 +98,10 @@
     return effects('cards', code, 'traitKeyword');
   }
 
+  const victoryZero = (code) => effects('cards', code, 'victoryZero');
+  /* 「When you would draw the top card of the encounter deck: Instead …」 */
+  const drawInstead = (code) => effects('cards', code, 'drawInstead').flatMap((line) => line.effects);
+
   function traitHurtAdvance(code) {
     return effects('cards', code, 'traitHurtAdvance').map((line) => line.trait);
   }
@@ -1171,6 +1175,8 @@
     decoyShield,
     umbraBars,
     traitKeywords,
+    victoryZero,
+    drawInstead,
     traitHurtAdvance,
     locusStats,
     standingCuts,

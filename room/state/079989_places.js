@@ -116,13 +116,18 @@
     return true;
   }
 
+  /* 지금 장이 판의 장소들에 「떠나려 할 때 …」를 주기도 한다(커튼콜의 차오르는 물 · 안개). */
+  function threadGates(table, place, when) {
+    return when === '떠나려 할 때' ? threadsNow(table).map((code) => ({ code, place: place.uid })) : [];
+  }
+
   /* 「떠나려 할 때 판정 …」: 조건이 맞는 줄이 있으면 이동을 미루고(seat.pendingMove) 그 일을 연다 — 「이동 마저」가 끝낸다. 다른 판정이 열려 있으면 알리고 그냥 옮긴다. */
   function holdMove(table, seat, from, to, asAction) {
     const found = [
       [from, '떠나려 할 때'],
       [to, '들어가려 할 때'],
     ]
-      .flatMap(([place, when]) => [placeItem(place)].concat(laidAt(table, place)).map((item) => [place, when, item]))
+      .flatMap(([place, when]) => [placeItem(place)].concat(laidAt(table, place), threadGates(table, place, when)).map((item) => [place, when, item]))
       .find(([, when, item]) => MKH.auto.forced(item.code, when).some((effects) => forcedFits(table, seat, item, effects)));
     if (!found) {
       return false;

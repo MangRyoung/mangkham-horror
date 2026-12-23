@@ -77,10 +77,14 @@
 
   function effectMillFoes(table, seat, item, effect) {
     const milled = table.enc.deck.splice(0, effect.count * (effect.per ? Math.max(1, table.order.length) : 1));
-    const foes = milled.filter((code) => isFoeCode(code, effect.trait));
+    const foes = milled.filter((code) => isFoeCode(code, effect.trait) && (!effect.only.length || effect.only.includes(code)));
     table.enc.discard.push(...milled.filter((code) => !foes.includes(code)));
     autoLog(table, '「' + nameOf(item.code) + '」 — 조우 덱 맨 위 ' + milled.length + '장을 버렸어요(맞는 적 ' + foes.length + '장).');
-    foes.forEach((code) => bringFoe(table, seat, item, code, { to: '여기' }));
+    if (effect.only.length) {
+      foes.forEach((code) => (outFoe(table, code, placeOf(table, seat.at), seat).engaged = seat.id));
+    } else {
+      foes.forEach((code) => bringFoe(table, seat, item, code, { to: '여기' }));
+    }
     if (!foes.length) {
       runEffects(table, seat, item, effect.none);
     }

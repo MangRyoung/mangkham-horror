@@ -395,7 +395,8 @@
   function effectWithEnemy(table, seat, item, effect) {
     const pool = enemiesWithin(table, seat, effect.reach)
       .filter((enemy) => !effect.notElite || !isElite(enemy))
-      .filter((enemy) => !effect.trait || hasTraitCode(enemy.code, effect.trait));
+      .filter((enemy) => !effect.trait || hasTraitCode(enemy.code, effect.trait))
+      .filter((enemy) => !(effect.codes || []).length || effect.codes.includes(enemy.code));
     askOne(table, seat, item, enemyOptions(pool, effect.effects), '고를 적이 없어요.');
   }
 

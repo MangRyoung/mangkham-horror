@@ -220,6 +220,17 @@ MKH.tablestate = (function () {
   }
 
   /* 아직 쓰러지지 않은 조사자들 — 정비 · 모두 조우 카드 · 다음 턴이 이들만 센다. */
+  /* 한도가 차 쓰러진 자산: 버린 더미로 — 지금 장이 그 특성에 승점을 주면 승점 더미로. */
+  function dropFallen(table, owner, asset) {
+    leaveZone(table, owner, 'play', asset.uid, false);
+    const pile = [owner.discard, table.enc.discard].find((cards) => cards.includes(asset.code));
+    if (pile && givenVictory(table, asset.code, true)) {
+      pile.splice(pile.lastIndexOf(asset.code), 1);
+      table.victory.push(asset.code);
+      autoLog(table, '「' + nameOf(asset.code) + '」을(를) 승점 더미에 놓았어요.');
+    }
+  }
+
   function standingSeats(table) {
     return seatList(table).filter((seat) => !seat.defeated);
   }
@@ -579,6 +590,20 @@ MKH.tablestate = (function () {
       return;
     }
     seat.attachAsks = (seat.attachAsks || []).filter((ask) => ask.uid !== item.uid).concat({ uid: item.uid, spec });
+  }
+
+  /* 12-23 전수조사: 「승점 0」이 인쇄된 카드(호텔 손님 · 용의자 · 살아 있는 방 …)도 쓰러지면 승점 더미로 가야 하는데 0 을 「없음」으로 읽어 버린 더미로 보내고 있었다.
+     지금 장이 그 특성에 승점 0 을 주거나(은빛 황혼회) 빼앗는 것(「손님은 승점 0 을 잃는다」)까지 함께 본다 — 줄 「승점 0 얻음 · 잃음: <특성>」. */
+  const printedVictory = (code) => typeof (MKH.data.card(code) || {}).victory === 'number';
+
+  function givenVictory(table, code, gains) {
+    return threadsNow(table)
+      .flatMap((thread) => MKH.auto.victoryZero(thread))
+      .some((line) => line.gains === gains && hasTraitCode(code, line.trait));
+  }
+
+  function hasVictory(table, code) {
+    return printedVictory(code) ? !givenVictory(table, code, false) : givenVictory(table, code, true);
   }
 
   function hasTraitCode(code, trait) {

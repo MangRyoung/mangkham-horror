@@ -62,7 +62,7 @@
   function skyLeave(table, places) {
     const swept = places.flatMap((place) => clearAway(table, place));
     const [won, back] = [true, false].map((flag) =>
-      places.filter((place) => (place.revealed && !place.clues && Boolean((MKH.data.card(place.code) || {}).victory)) === flag),
+      places.filter((place) => (place.revealed && !place.clues && hasVictory(table, place.code)) === flag),
     );
     table.victory.push(...won.map((place) => place.code));
     skyPile(table).unshift(...shuffle(back.map((place) => place.code)));

@@ -32,13 +32,19 @@
 
   /* 「한 명이라도 실패하면 …」: 줄 세운 판정이 다 끝날 때까지 기다린다(settleWatch — 판정이 끝날 때마다 noteWatched 가 실패를 적는다). */
   function effectAnyFailed(table, seat, item, effect) {
-    table.failWatch = { seat: seat ? seat.id : '', item: { code: item.code, uid: item.uid || '', place: item.place || '' }, effects: effect.effects };
+    watchTests(table, seat, item, effect, false);
+  }
+
+  /* all: 한 사람도 성공하지 못했을 때만(「모두 실패하면」). */
+  function watchTests(table, seat, item, effect, all) {
+    const from = { code: item.code, uid: item.uid || '', place: item.place || '' };
+    table.failWatch = { seat: seat ? seat.id : '', item: from, effects: effect.effects, all };
     settleWatch(table);
   }
 
   function noteWatched(table, result) {
-    if (table.failWatch && result.drawn && !result.success) {
-      table.failWatch.failed = true;
+    if (table.failWatch && result.drawn) {
+      table.failWatch[result.success ? 'passed' : 'failed'] = true;
     }
   }
 
@@ -48,7 +54,7 @@
       return;
     }
     delete table.failWatch;
-    if (watch.failed) {
+    if (watch.failed && !(watch.all && watch.passed)) {
       runEffects(table, table.seats[watch.seat] || standingSeats(table)[0], watch.item, watch.effects);
     }
   }
@@ -160,7 +166,7 @@
 
   /* ── 셈 ── */
   const foesNotWeak = (table) => table.enemies.filter((enemy) => !isWeakness(enemy.code)).length;
-  const plainTreachery = (code) => (MKH.data.card(code) || {}).type_code === 'treachery' && !(MKH.data.card(code) || {}).victory;
+  const plainTreachery = (code) => (MKH.data.card(code) || {}).type_code === 'treachery' && !printedVictory(code);
 
   Object.assign(COUNT_OF, {
     '모두 손': (table) => sumBy(seatList(table), (seat) => seat.hand.length),

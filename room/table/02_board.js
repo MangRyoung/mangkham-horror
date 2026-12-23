@@ -372,7 +372,7 @@
                 : rules().testDifficulty(table(), 'investigate', place.uid) +
                   (place.shroudBy ? ' (보정 ' + (place.shroudBy > 0 ? '+' : '') + place.shroudBy + ')' : ''),
             ],
-          ].concat(card.victory ? [['승점', card.victory]] : [])
+          ].concat(typeof card.victory === 'number' ? [['승점', card.victory]] : [])
         : [['장막', '?']],
       body:
         view().counter('placeClue', place.clues, '단서', 0, '', 'clue') +
