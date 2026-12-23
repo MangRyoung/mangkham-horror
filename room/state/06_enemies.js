@@ -1348,7 +1348,7 @@
       return;
     }
     const from = seat.at;
-    delete seat.pendingMove;
+    dropPending(seat);
     spendAction(seat, asAction && Boolean(seat.at));
     if (asAction && from) {
       payExtra(table, seat, '이동');
@@ -1368,6 +1368,9 @@
     if (from && from !== placeUid) {
       leaveEffects(table, seat, from);
       enterEffects(table, seat, place, from);
+      if (!asAction) {
+        noteCarried(table, seat, placeUid);
+      }
     }
     if (!movingTogether) {
       engageAt(table, placeUid);

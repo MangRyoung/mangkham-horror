@@ -5976,7 +5976,7 @@ MKH.auto = (function () {
     [/^고른 적 장소 특성 (\S+)$/, (found) => ({ kind: 'pickedOnTrait', want: true, trait: found[1].replace(/_/g, ' ') })],
   );
 
-  WORLD_EVENTS.push('카드 올림');
+  WORLD_EVENTS.push('카드 올림', '조우 카드로 옮겨짐');
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [

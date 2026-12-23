@@ -2146,6 +2146,10 @@
   }
 
   function runEffects(table, seat, item, effects) {
+    asWorkOf((item || {}).code, () => runEach(table, seat, item, effects));
+  }
+
+  function runEach(table, seat, item, effects) {
     let doer = seat;
     effects.every((effect, index) => {
       if (effect.op === 'testerIfOther' && !(table.test && table.test.seat !== seat.id)) {

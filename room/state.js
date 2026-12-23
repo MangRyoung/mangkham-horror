@@ -4923,6 +4923,10 @@ MKH.tablestate = (function () {
   }
 
   function runEffects(table, seat, item, effects) {
+    asWorkOf((item || {}).code, () => runEach(table, seat, item, effects));
+  }
+
+  function runEach(table, seat, item, effects) {
     let doer = seat;
     effects.every((effect, index) => {
       if (effect.op === 'testerIfOther' && !(table.test && table.test.seat !== seat.id)) {
@@ -7854,7 +7858,7 @@ MKH.tablestate = (function () {
       return;
     }
     const from = seat.at;
-    delete seat.pendingMove;
+    dropPending(seat);
     spendAction(seat, asAction && Boolean(seat.at));
     if (asAction && from) {
       payExtra(table, seat, '이동');
@@ -7874,6 +7878,9 @@ MKH.tablestate = (function () {
     if (from && from !== placeUid) {
       leaveEffects(table, seat, from);
       enterEffects(table, seat, place, from);
+      if (!asAction) {
+        noteCarried(table, seat, placeUid);
+      }
     }
     if (!movingTogether) {
       engageAt(table, placeUid);
@@ -17379,6 +17386,45 @@ MKH.tablestate = (function () {
   function discardHandRandom(table, seat, count) {
     effectDiscardRandom(table, seat, null, { count });
   }
+  /* ── 조각 07991_carried.js — 조우 카드의 효과로 옮겨졌는가: 지금 하는 일이 어느 카드의 것인지 적어 두고(runEffects · runSteps), 이동이 그 카드 때문이면 사건 「조우 카드로 옮겨짐」 ── */
+  /* 12-23 23:06 망령 「시공간을 헤매다 … 주요 사건의 효과로 공포를 받아야 하는 데 누락」 · 「챕터 1 시나리오는 적용하지 말라고」:
+     최신 FAQ 의 「시나리오 카드는 조우 카드가 아니다」 구분은 챕터 2 개정에서 나온 것이라 챕터 1 시나리오에는 적용하지 않는다 —
+     장소(또 다른 차원) · 주요사건 · 주요목적 · 참조 카드의 효과도 「조우 카드 효과」로 친다(직업이 mythos 인 카드 모두). 이 구분으로 되돌리지 말 것. */
+  let workOf = '';
+
+  function asWorkOf(code, run) {
+    const outer = workOf;
+    workOf = code || outer;
+    try {
+      run();
+    } finally {
+      workOf = outer;
+    }
+  }
+
+  /* 지금 일을 시킨 카드. 카드의 일이 아니면 뒷면 · 공개 줄의 카드(runSteps), 사람이 손으로 하는 조작이면 빈 글. */
+  function workCard(table) {
+    return workOf || table.stepFrom || '';
+  }
+
+  const isEncounterCard = (code) => (MKH.data.card(code) || {}).faction_code === 'mythos';
+
+  function noteCarried(table, seat, placeUid) {
+    const code = workCard(table);
+    if (code && isEncounterCard(code)) {
+      happen('조우 카드로 옮겨짐', { seat: seat.id, place: placeUid, codes: [code] });
+    }
+  }
+
+  function dropPending(seat) {
+    delete seat.pendingMove;
+    delete seat.pendingBy;
+  }
+
+  /* 장소가 사라지면 거기 있던 조사자를 저절로 데려오는 장소가 판에 있는가(또 다른 차원 · 저 너머의 영토). */
+  function catchesLost(table) {
+    return autoOn(table) && table.places.some((place) => MKH.auto.forced(place.code, '어디든 장소 사라짐 뒤').length);
+  }
   /* ── 조각 07995_after_test.js — 전투 · 조사 · 회피 카드의 「판정을 연 뒤」 · 「끝나면」 ── */
   /* 12-22 망령 「남긴것 자동화 해」: 행동 줄은 있어도 뒤의 효과가 참고 줄로만 남아 있던 카드(약 270장)가 함께 쓰는 일.
      판정 뒤의 일 · 결정에서 「이 카드」는 영역에 있는 진짜 카드여야 소진 · 준비 · 토큰이 바뀐다. */
@@ -19227,7 +19273,7 @@ MKH.tablestate = (function () {
 
   /* 12-23 22:17 망령 「파멸이 기다리는 곳」 방 기록에서 찾음: 한 조작에서 조우 카드를 두 장 뽑아도(급증 · 모두 뽑기) 「…을 뽑은 뒤」 강제가 첫 장만 보고 끝났다 —
      같은 일이 여러 번 일어나면 하나하나 따로 센다(nth). 카드 뽑기는 「1장 이상 뽑은 뒤」(카드 뽑음 — 모아서 한 번)와 「그 카드를 뽑은 뒤」(카드마다 뽑음)를 가른다. */
-  const EACH_TIME = ['조우 카드 뽑음', '카드마다 뽑음', '적 쓰러짐', '붙은 적 쓰러짐', '자산 쓰러짐'];
+  const EACH_TIME = ['조우 카드 뽑음', '카드마다 뽑음', '적 쓰러짐', '붙은 적 쓰러짐', '자산 쓰러짐', '조우 카드로 옮겨짐'];
   let eachTime = 0;
 
   /* what = 사건 이름(구문 「강제 <사건> 뒤」), detail = { seat, enemy, place, count, codes, margin … }. */
@@ -21203,6 +21249,7 @@ MKH.tablestate = (function () {
     }
     spendAction(seat, asAction);
     seat.pendingMove = to.uid;
+    seat.pendingBy = asAction ? '' : workCard(table);
     runForced(table, seat, item, when);
     return true;
   }
@@ -21215,15 +21262,15 @@ MKH.tablestate = (function () {
   }
 
   function effectMoveFinish(table, seat) {
-    const to = seat.pendingMove;
-    delete seat.pendingMove;
+    const { pendingMove: to, pendingBy: by } = seat;
+    dropPending(seat);
     if (to && placeOf(table, to)) {
-      moveSeat(table, seat, to, false);
+      asWorkOf(by || seat.code, () => moveSeat(table, seat, to, false));
     }
   }
 
   function effectMoveStop(table, seat) {
-    delete seat.pendingMove;
+    dropPending(seat);
     log(table, seat.name + ': 이동하지 않고 그 자리에 남았어요.');
   }
 
@@ -21292,11 +21339,9 @@ MKH.tablestate = (function () {
     if (!place || !lost.length) {
       return;
     }
-    moveTogether(
-      table,
-      seatList(table).filter((one) => lost.includes(one.id) && !one.at),
-      place.uid,
-    );
+    const homeless = seatList(table).filter((one) => lost.includes(one.id) && !one.at);
+    moveTogether(table, homeless, place.uid);
+    homeless.forEach((one) => noteCarried(table, one, place.uid));
     table.enemies.filter((enemy) => lost.includes(enemy.uid) && !enemy.at).forEach((enemy) => (enemy.at = place.uid));
   }
 
@@ -22127,7 +22172,7 @@ MKH.tablestate = (function () {
     liftPlace(table, place);
     PLACE_GOES[effect.how](table, place.code);
     moveLog(table, '「' + placeWord(place) + '」 — 판에서 걷었어요(' + effect.how + ').', place.code);
-    if (crowd.length) {
+    if (crowd.length && !catchesLost(table)) {
       log(table, '알림 — ' + crowd.map((one) => one.name).join(' · ') + ': 있던 장소가 사라졌어요. 카드대로 옮길 곳을 정해 주세요.');
     }
   }

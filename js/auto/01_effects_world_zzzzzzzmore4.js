@@ -104,4 +104,4 @@
     [/^고른 적 장소 특성 (\S+)$/, (found) => ({ kind: 'pickedOnTrait', want: true, trait: found[1].replace(/_/g, ' ') })],
   );
 
-  WORLD_EVENTS.push('카드 올림');
+  WORLD_EVENTS.push('카드 올림', '조우 카드로 옮겨짐');

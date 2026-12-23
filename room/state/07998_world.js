@@ -549,7 +549,7 @@
     liftPlace(table, place);
     PLACE_GOES[effect.how](table, place.code);
     moveLog(table, '「' + placeWord(place) + '」 — 판에서 걷었어요(' + effect.how + ').', place.code);
-    if (crowd.length) {
+    if (crowd.length && !catchesLost(table)) {
       log(table, '알림 — ' + crowd.map((one) => one.name).join(' · ') + ': 있던 장소가 사라졌어요. 카드대로 옮길 곳을 정해 주세요.');
     }
   }

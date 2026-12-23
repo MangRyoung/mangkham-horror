@@ -139,6 +139,7 @@
     }
     spendAction(seat, asAction);
     seat.pendingMove = to.uid;
+    seat.pendingBy = asAction ? '' : workCard(table);
     runForced(table, seat, item, when);
     return true;
   }
@@ -151,15 +152,15 @@
   }
 
   function effectMoveFinish(table, seat) {
-    const to = seat.pendingMove;
-    delete seat.pendingMove;
+    const { pendingMove: to, pendingBy: by } = seat;
+    dropPending(seat);
     if (to && placeOf(table, to)) {
-      moveSeat(table, seat, to, false);
+      asWorkOf(by || seat.code, () => moveSeat(table, seat, to, false));
     }
   }
 
   function effectMoveStop(table, seat) {
-    delete seat.pendingMove;
+    dropPending(seat);
     log(table, seat.name + ': 이동하지 않고 그 자리에 남았어요.');
   }
 
@@ -228,11 +229,9 @@
     if (!place || !lost.length) {
       return;
     }
-    moveTogether(
-      table,
-      seatList(table).filter((one) => lost.includes(one.id) && !one.at),
-      place.uid,
-    );
+    const homeless = seatList(table).filter((one) => lost.includes(one.id) && !one.at);
+    moveTogether(table, homeless, place.uid);
+    homeless.forEach((one) => noteCarried(table, one, place.uid));
     table.enemies.filter((enemy) => lost.includes(enemy.uid) && !enemy.at).forEach((enemy) => (enemy.at = place.uid));
   }
 
