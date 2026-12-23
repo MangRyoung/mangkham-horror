@@ -206,6 +206,31 @@
     }
   }
 
+  /* 등반(08599): 내 장소에 놓인 탐험대 자산 하나를 골라 조종한다. */
+  function effectTakeLaid(table, seat, item, effect) {
+    const place = placeOf(table, seat.at);
+    const codes = ((place && place.attach) || [])
+      .map((entry) => entry.code || entry)
+      .filter((code) => (MKH.data.card(code) || {}).type_code === 'asset' && effect.traits.some((trait) => hasTrait({ code }, trait)));
+    const options = Array.from(new Set(codes)).map((code) => ({
+      text: '「' + nameOf(code) + '」',
+      tile: { card: code },
+      effects: [{ op: 'controlCard', codes: [code] }],
+    }));
+    askOne(table, seat, item, options, '내 장소에 그런 자산이 없어요.');
+  }
+
+  /* 일생일대의 발견(10592): 라운드가 끝날 때까지 그 적은 내 장소 쪽으로 순찰한다. */
+  function effectPatrolHere(table, seat, item, effect) {
+    const place = placeOf(table, seat.at);
+    table.enemies
+      .filter((enemy) => place && effect.codes.includes(enemy.code))
+      .forEach((enemy) => {
+        enemy.patrolTo = { uid: place.uid, round: table.round };
+        log(table, '「' + nameOf(enemy.code) + '」은(는) 이번 라운드 동안 「' + placeWord(place) + '」 쪽으로 순찰해요.');
+      });
+  }
+
   /* 기록지에 보급품이 적혀 있을 때만 판단한다 — 안 적혀 있으면 모르는 것이라 거짓(막지 않는다). */
   function suppliesLack(table, placeUid, name) {
     const seen = MKH.tablejudge && MKH.tablejudge.peek(table);
@@ -222,6 +247,11 @@
           one.defeated !== 'resign' &&
           cond.codes.some((code) => sameCard(one.code, code) || englishName(one.code) === englishName(code)),
       ),
+    foeBeside: (table, seat, cond) => {
+      const here = seat && placeOf(table, seat.at);
+      const near = here ? neighbors(table, here).map((place) => place.uid) : [];
+      return table.enemies.some((enemy) => cond.codes.includes(enemy.code) && near.includes(enemy.at));
+    },
     supplyLacks: (table, seat, cond, item) => suppliesLack(table, item.at || item.place || '', cond.name),
   });
   Object.assign(COUNT_OF, {
@@ -236,4 +266,6 @@
       }
     },
     shedHere: effectShedHere,
+    takeLaid: effectTakeLaid,
+    patrolHere: effectPatrolHere,
   });

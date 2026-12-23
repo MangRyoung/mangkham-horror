@@ -3549,7 +3549,7 @@ MKH.auto = (function () {
     [/^이제 (.+)$/, (found) => ({ kind: 'turned', want: true, word: found[1], inner: readTable(IF_CONDS, found[1]) })],
     [/^적에 붙음 (\S+)$/, (found) => ({ kind: 'onFoe', want: true, codes: found[1].split('|') })],
     [
-      /^카드 자리 (\S+) (카드|특성) (\S+)$/,
+      /^카드 자리 (\S+) (카드|특성|이름표) (\S+)$/,
       (found) => ({ kind: 'cardStands', want: true, codes: found[1].split('|'), spot: placeWord(found[2], found[3]) }),
     ],
     [/^공개됨 (\S+)$/, (found) => ({ kind: 'isRevealed', want: true, codes: found[1].split('|') })],
@@ -5029,11 +5029,24 @@ MKH.auto = (function () {
       (found) => ({ traits: found[1].split('|') }),
       ['내 장소에 붙은 그 특성 카드를 모두 버리기', '내 장소 붙은 카드 버리기 특성 Obstacle'],
     ],
+    [
+      /^놓인 자산 조종 특성 (\S+)$/,
+      'takeLaid',
+      (found) => ({ traits: found[1].split('|') }),
+      ['내 장소에 놓인 그 특성 자산을 골라 조종', '놓인 자산 조종 특성 Expedition'],
+    ],
+    [
+      /^라운드까지 여기로 순찰 (\S+)$/,
+      'patrolHere',
+      (found) => ({ codes: found[1].split('|') }),
+      ['그 적이 라운드가 끝날 때까지 내 장소 쪽으로 순찰', '라운드까지 여기로 순찰 10601'],
+    ],
   );
   MORE_IF_CONDS.push(
     [/^이 적 유일$/, () => ({ kind: 'uniqueFoe', want: true })],
     [/^이 적 유일 아님$/, () => ({ kind: 'uniqueFoe', want: false })],
     [/^조사자 쓰러짐 (\S+)$/, (found) => ({ kind: 'seatFell', want: true, codes: found[1].split('|') })],
+    [/^이어진 곳에 적 카드 (\S+)$/, (found) => ({ kind: 'foeBeside', want: true, codes: found[1].split('|') })],
     [/^여기 보급품 없음 (\S+)$/, (found) => ({ kind: 'supplyLacks', want: true, name: found[1] })],
   );
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
@@ -8689,6 +8702,14 @@ MKH.auto = (function () {
     'foeInstead',
     (found) => ({ here: Boolean(found[1]), trait: found[2] || '', notWeak: Boolean(found[3]), effects: parseEffects(found[4]) }),
     ['그 적이(여기 있는 · 그 특성의) 쓰러지려 할 때 대신 하는 일', '적 쓰러지는 대신 특성 Cultist 약점 빼고: 이 적 남은 체력 1'],
+  ]);
+  /* ── 조각 03_syntax_vvroads.js — 안내서가 정한 판 전체의 길(「이번 시나리오 동안 이웃한 장소는 서로 이어져 있다」, 실행 room/state 0757_roads) ── */
+  /* 12-23 망령 「마저 하다」: 장소에 연결 기호가 없는 시나리오는 길이 안내서의 배치 규칙에만 있다 — 줄이 없으면 사냥꾼 · 순찰 · 이어진 곳을 고르는 일이 모두 멈춘다. */
+  SYNTAX.push([
+    /^세팅: 판 길 (이웃 칸|이웃 줄|위아래|기호 없는 이웃 칸|이웃 선로|축과 고리)(?: (\S+))?$/,
+    'step',
+    (found) => ({ op: 'boardRoads', how: found[1], hub: found[2] || '' }),
+    ['안내서가 정한 판 전체의 길(축과 고리는 가운데 장소 번호를 뒤에)', '세팅: 판 길 이웃 칸'],
   ]);
   /* ── 조각 04_check.js — 줄 종류 · 추천기 · 본보기 · 구문 확인 ── */
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).

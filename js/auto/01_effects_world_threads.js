@@ -143,7 +143,7 @@
     [/^이제 (.+)$/, (found) => ({ kind: 'turned', want: true, word: found[1], inner: readTable(IF_CONDS, found[1]) })],
     [/^적에 붙음 (\S+)$/, (found) => ({ kind: 'onFoe', want: true, codes: found[1].split('|') })],
     [
-      /^카드 자리 (\S+) (카드|특성) (\S+)$/,
+      /^카드 자리 (\S+) (카드|특성|이름표) (\S+)$/,
       (found) => ({ kind: 'cardStands', want: true, codes: found[1].split('|'), spot: placeWord(found[2], found[3]) }),
     ],
     [/^공개됨 (\S+)$/, (found) => ({ kind: 'isRevealed', want: true, codes: found[1].split('|') })],

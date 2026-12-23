@@ -76,7 +76,8 @@ MKH.locmap = (function () {
 
   /* 놓인 장소들 사이의 길: A 의 연결 기호에 B 의 기호가 있으면 A → B. 양쪽이면 한 줄로 합친다. */
   /* road = 지금 장이 연결 기호 대신 거는 길(room/state onlyRoads) — 있으면 그것만 긋는다. */
-  function connections(places, road) {
+  /* also = 기호에 더해지는 판 전체의 길(room/state boardLinked — 이웃 칸끼리 등). */
+  function connections(places, road, also) {
     if (road) {
       return places.flatMap((from, index) =>
         places
@@ -91,7 +92,7 @@ MKH.locmap = (function () {
         const fromLinks = linksOf(from);
         const toLinks = linksOf(to);
         /* 12-17 08:47 · 08:54 글로 적힌 연결(열차 칸 좌우 · 위아래 · 같은 이름 …): auto.textLinked 한 벌로 길을 긋는다. */
-        const side = MKH.auto && MKH.auto.textLinked(from, to);
+        const side = (MKH.auto && MKH.auto.textLinked(from, to)) || (also && also(from, to));
         if (side && fromIndex < toIndex) {
           lines.push({ from, to, mutual: true });
           return;
@@ -145,8 +146,8 @@ MKH.locmap = (function () {
     return '<path class="roadhead" transform="translate(' + x + ',' + y + ') rotate(' + turn + ')" d="M-10,-13 L15,0 L-10,13 z"/>';
   }
 
-  function linesSvg(places, width, height, road) {
-    const paths = connections(places, road).map((line) => {
+  function linesSvg(places, width, height, road, also) {
+    const paths = connections(places, road, also).map((line) => {
       const start = center(line.from);
       const end = center(line.to);
       /* 12-20 방벽(탁자 place.barriers): 길 가운데에 수를 그린다. */
@@ -173,7 +174,7 @@ MKH.locmap = (function () {
 
   /* places: [{ code, row, col, revealed, label(보일 이름 — 덮인 장소), inner(카드 위에 얹을 HTML), attrs(칸에 붙일 속성 글) }]
      cells: 장소가 없어도 판에 들어와야 할 칸 [[줄, 칸]], over: 판 위에 얹을 HTML(탁자의 은폐 카드 — 그림자 속 장소). */
-  function board(places, { cells = [], over = '', road = null } = {}) {
+  function board(places, { cells = [], over = '', road = null, also = null } = {}) {
     if (!places.length) {
       return '';
     }
@@ -206,7 +207,7 @@ MKH.locmap = (function () {
       'px;height:' +
       height +
       'px">' +
-      linesSvg(places, width, height, road) +
+      linesSvg(places, width, height, road, also) +
       cards.join('') +
       over +
       '</div></div>'

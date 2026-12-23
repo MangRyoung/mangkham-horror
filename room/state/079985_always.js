@@ -356,6 +356,13 @@
     [/^버린 더미 특성 (\S+)$/, (table, seat, found) => table.enc.discard.filter((code) => isFoeCode(code, found[1])).length],
     [/^특성 열쇠 장소 (\S+)$/, (table, seat, found) => table.places.filter((place) => hasTrait(place, found[1]) && (place.keys || []).length).length],
     [
+      /^고른 적 장소 준비된 다른 적 (\S+)$/,
+      (table, seat, found) => {
+        const enemy = targetEnemy(table);
+        return enemy ? foesOf(table, found[1]).filter((one) => one !== enemy && one.at === enemy.at && !one.exhausted).length : 0;
+      },
+    ],
+    [
       /^이 장소 준비된 다른 적 (\S+)$/,
       (table, seat, found, item) => foesOf(table, found[1]).filter((one) => one !== item.enemy && one.at === item.at && !one.exhausted).length,
     ],

@@ -69,8 +69,12 @@
     return Boolean(seat) && (!goal.roundEnd || Boolean(event.roundEnd)) && goal.conds.every((cond) => condMet(table, seat, cond, item));
   }
 
-  const spotFits = (table, place, spot) =>
-    Boolean(place) && spot.words.some((word) => (spot.how === '특성' ? hasTrait(place, word) : standsFor(table, place, word)));
+  const SPOT_HOW = {
+    특성: (table, place, word) => hasTrait(place, word),
+    이름표: (table, place, word) => place.tag === word,
+    카드: standsFor,
+  };
+  const spotFits = (table, place, spot) => Boolean(place) && spot.words.some((word) => SPOT_HOW[spot.how](table, place, word));
   const emptied = (place) => place.revealed && !place.clues;
   const allClueCount = (table) => sumBy(standingSeats(table), (seat) => seat.clues);
   const SEAT_HAS = { 단서: 'clues', 자원: 'resources', 피해: 'damage', 공포: 'horror' };

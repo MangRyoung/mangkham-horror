@@ -1894,6 +1894,7 @@
     discardHandRandom,
     jumpThread,
     onlyRoads,
+    boardLinked,
     swapAct,
     startPlaceTest,
     ANY_TRAIT,

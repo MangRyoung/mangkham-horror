@@ -292,10 +292,10 @@
   }
 
   function boardLinked(table, place, other) {
-    return linkingThreads(table).some((code) => {
-      const link = MKH.auto.boardLink(code);
-      return Boolean(link) && BOARD_LINKS[link.how](place, other, link);
-    });
+    return linkingThreads(table)
+      .map((code) => MKH.auto.boardLink(code))
+      .concat(table.boardRoads)
+      .some((link) => Boolean(link) && BOARD_LINKS[link.how](place, other, link));
   }
 
   /* 12-23 영겁의 파멸 「모든 장소 연결을 무시하고 대신 …」(판 연결 … 기호 대신): 지금 장의 연결만 있으면 그 판정 함수, 아니면 null. */
@@ -432,6 +432,9 @@
   };
 
   function patrolGoals(table, enemy, rule) {
+    if (rule.uid) {
+      return table.places.filter((place) => place.uid === rule.uid);
+    }
     if (rule.named) {
       return placesNamed(table, rule.goal);
     }
@@ -443,6 +446,10 @@
 
   /* 그 적의 순찰 — 카드 구문 「순찰: …」이나 지금 장이 붙여 준 것(「늘 모든 적: 순찰 …」 — 대참사의 조짐). */
   function patrolRule(table, enemy) {
+    const { patrolTo } = enemy;
+    if (patrolTo && patrolTo.round === table.round) {
+      return { goal: '바꾼 곳', uid: patrolTo.uid };
+    }
     const given = alwaysForFoe(table, enemy).flatMap(({ line }) => line.parts.filter((part) => part.patrol));
     return chasePatrol(table, enemy) || (given.length ? given[0].patrol : MKH.auto.patrol(enemy.code));
   }

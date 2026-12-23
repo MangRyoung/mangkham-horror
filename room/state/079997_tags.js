@@ -14,7 +14,10 @@
       thing.tag = word;
       /* 그 카드가 판을 떠난 뒤에도 누구였는지(결말 「납치범이 ○○였다면」). */
       table.tagWas = Object.assign({}, table.tagWas, { [word]: thing.code });
-      log(table, '「' + nameOf(thing.code) + '」에 이름표 「' + tagText(word) + '」을(를) 붙였어요.');
+      log(
+        table,
+        '「' + (table.places.includes(thing) ? placeWord(thing) : nameOf(thing.code)) + '」에 이름표 「' + tagText(word) + '」을(를) 붙였어요.',
+      );
     } else {
       delete thing.tag;
     }
@@ -40,9 +43,11 @@
       const enemy = table.enemies.filter((one) => spot && one.at === spot.uid && !one.tag).pop();
       return enemy ? setTag(table, enemy, step.tag) : undefined;
     }
+    /* 자리로 가리키는 장소(「칸:줄,칸」 — 덮인 채 무작위로 놓인 장소의 시작 자리). */
+    const cell = step.codes[0].startsWith(CELL_MARK) ? boardPlaceOf(table, step.codes) : null;
     return table.places
       .concat(table.enemies)
-      .filter((one) => step.codes.some((code) => sameCard(one.code, code)))
+      .filter((one) => one === cell || step.codes.some((code) => sameCard(one.code, code)))
       .forEach((one) => setTag(table, one, step.tag));
   }
 

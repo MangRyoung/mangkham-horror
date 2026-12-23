@@ -6648,10 +6648,10 @@ MKH.tablestate = (function () {
   }
 
   function boardLinked(table, place, other) {
-    return linkingThreads(table).some((code) => {
-      const link = MKH.auto.boardLink(code);
-      return Boolean(link) && BOARD_LINKS[link.how](place, other, link);
-    });
+    return linkingThreads(table)
+      .map((code) => MKH.auto.boardLink(code))
+      .concat(table.boardRoads)
+      .some((link) => Boolean(link) && BOARD_LINKS[link.how](place, other, link));
   }
 
   /* 12-23 영겁의 파멸 「모든 장소 연결을 무시하고 대신 …」(판 연결 … 기호 대신): 지금 장의 연결만 있으면 그 판정 함수, 아니면 null. */
@@ -6788,6 +6788,9 @@ MKH.tablestate = (function () {
   };
 
   function patrolGoals(table, enemy, rule) {
+    if (rule.uid) {
+      return table.places.filter((place) => place.uid === rule.uid);
+    }
     if (rule.named) {
       return placesNamed(table, rule.goal);
     }
@@ -6799,6 +6802,10 @@ MKH.tablestate = (function () {
 
   /* 그 적의 순찰 — 카드 구문 「순찰: …」이나 지금 장이 붙여 준 것(「늘 모든 적: 순찰 …」 — 대참사의 조짐). */
   function patrolRule(table, enemy) {
+    const { patrolTo } = enemy;
+    if (patrolTo && patrolTo.round === table.round) {
+      return { goal: '바꾼 곳', uid: patrolTo.uid };
+    }
     const given = alwaysForFoe(table, enemy).flatMap(({ line }) => line.parts.filter((part) => part.patrol));
     return chasePatrol(table, enemy) || (given.length ? given[0].patrol : MKH.auto.patrol(enemy.code));
   }
@@ -8477,6 +8484,45 @@ MKH.tablestate = (function () {
       }
     },
   });
+  /* ── 조각 0757_roads.js — 안내서가 정한 판 전체의 길(「세팅: 판 길 …」) ── */
+  /* 12-23 망령 「아직 손으로 하는 것 … 마저 하다」: 절망의 구렁 · 금단의 봉우리 · 헴록 저택처럼 장소에 연결 기호가 없는 시나리오에서는
+     길이 하나도 없어 사냥꾼 · 순찰이 멈추고 판에 길도 안 그려졌다. 이웃 칸 · 위아래는 장의 「판 연결」(BOARD_LINKS)과 한 벌. */
+  const noIcon = (place) => !(MKH.data.locationLinks(place.code) || []).some((side) => side.icon);
+
+  /* 광기의 심장부: 가운데에서 뻗는 축(같은 줄의 옆 칸)과 가운데를 둘러싼 고리(같은 칸 차례의 옆 축 — 끝과 처음도 이어짐). */
+  function spokeOrRing(place, other, link) {
+    const hub = [place, other].find((one) => one.code === link.hub);
+    if (hub) {
+      return Math.abs(place.col - other.col) === 1;
+    }
+    const spokes = Math.abs(place.row - other.row);
+    return spokes ? place.col === other.col && (spokes === 1 || spokes === link.spokes - 1) : Math.abs(place.col - other.col) === 1;
+  }
+
+  /* 바위에 새겨져 있나니: 선로가 있는 장소끼리는 선로가 맞물려야 이어진다. */
+  function railsMeet(place, other) {
+    if (!BOARD_LINKS['이웃 칸'](place, other)) {
+      return false;
+    }
+    const [mine, theirs] = [place, other].map((one) => MKH.auto.rails(one.code));
+    const way = Object.keys(FACING_STEPS).find((one) => {
+      const [down, right] = FACING_STEPS[one];
+      return other.row === place.row + down && other.col === place.col + right;
+    });
+    return !mine.length || !theirs.length || (mine.includes(way) && theirs.includes(RAIL_BACK[way]));
+  }
+
+  Object.assign(BOARD_LINKS, {
+    '이웃 줄': (place, other) => Math.abs(place.row - other.row) === 1,
+    '기호 없는 이웃 칸': (place, other) => BOARD_LINKS['이웃 칸'](place, other) && (noIcon(place) || noIcon(other)),
+    '이웃 선로': railsMeet,
+    '축과 고리': spokeOrRing,
+  });
+
+  function stepBoardRoads(table, step) {
+    table.boardRoads = { how: step.how, hub: step.hub, spokes: 5 };
+  }
+  Object.assign(SETUP_STEPS, { boardRoads: stepBoardRoads });
   /* ── 조각 075_factions.js — 세력 주요사건 덱(외부 신들의 전쟁) · 전쟁 키워드 · 거점 · 늘 비용 깎기 ── */
   /* 12-19 망령 「계속 해」(대규모 플레이 주요사건 9장 — 외부 신들의 전쟁 86002 ~ 86010): 세력(초록 · 파랑 · 빨강)마다 주요사건 덱이 따로 있다.
      첫 세력 덱이 탁자의 주요사건 칸(table.agenda), 나머지는 table.agenda2 · agenda3 … (같은 꼴 — 칸 · 넘기기 · 되돌리기를 같이 쓴다).
@@ -19696,6 +19742,13 @@ MKH.tablestate = (function () {
     [/^버린 더미 특성 (\S+)$/, (table, seat, found) => table.enc.discard.filter((code) => isFoeCode(code, found[1])).length],
     [/^특성 열쇠 장소 (\S+)$/, (table, seat, found) => table.places.filter((place) => hasTrait(place, found[1]) && (place.keys || []).length).length],
     [
+      /^고른 적 장소 준비된 다른 적 (\S+)$/,
+      (table, seat, found) => {
+        const enemy = targetEnemy(table);
+        return enemy ? foesOf(table, found[1]).filter((one) => one !== enemy && one.at === enemy.at && !one.exhausted).length : 0;
+      },
+    ],
+    [
       /^이 장소 준비된 다른 적 (\S+)$/,
       (table, seat, found, item) => foesOf(table, found[1]).filter((one) => one !== item.enemy && one.at === item.at && !one.exhausted).length,
     ],
@@ -20007,8 +20060,12 @@ MKH.tablestate = (function () {
     return Boolean(seat) && (!goal.roundEnd || Boolean(event.roundEnd)) && goal.conds.every((cond) => condMet(table, seat, cond, item));
   }
 
-  const spotFits = (table, place, spot) =>
-    Boolean(place) && spot.words.some((word) => (spot.how === '특성' ? hasTrait(place, word) : standsFor(table, place, word)));
+  const SPOT_HOW = {
+    특성: (table, place, word) => hasTrait(place, word),
+    이름표: (table, place, word) => place.tag === word,
+    카드: standsFor,
+  };
+  const spotFits = (table, place, spot) => Boolean(place) && spot.words.some((word) => SPOT_HOW[spot.how](table, place, word));
   const emptied = (place) => place.revealed && !place.clues;
   const allClueCount = (table) => sumBy(standingSeats(table), (seat) => seat.clues);
   const SEAT_HAS = { 단서: 'clues', 자원: 'resources', 피해: 'damage', 공포: 'horror' };
@@ -25878,7 +25935,10 @@ MKH.tablestate = (function () {
       thing.tag = word;
       /* 그 카드가 판을 떠난 뒤에도 누구였는지(결말 「납치범이 ○○였다면」). */
       table.tagWas = Object.assign({}, table.tagWas, { [word]: thing.code });
-      log(table, '「' + nameOf(thing.code) + '」에 이름표 「' + tagText(word) + '」을(를) 붙였어요.');
+      log(
+        table,
+        '「' + (table.places.includes(thing) ? placeWord(thing) : nameOf(thing.code)) + '」에 이름표 「' + tagText(word) + '」을(를) 붙였어요.',
+      );
     } else {
       delete thing.tag;
     }
@@ -25904,9 +25964,11 @@ MKH.tablestate = (function () {
       const enemy = table.enemies.filter((one) => spot && one.at === spot.uid && !one.tag).pop();
       return enemy ? setTag(table, enemy, step.tag) : undefined;
     }
+    /* 자리로 가리키는 장소(「칸:줄,칸」 — 덮인 채 무작위로 놓인 장소의 시작 자리). */
+    const cell = step.codes[0].startsWith(CELL_MARK) ? boardPlaceOf(table, step.codes) : null;
     return table.places
       .concat(table.enemies)
-      .filter((one) => step.codes.some((code) => sameCard(one.code, code)))
+      .filter((one) => one === cell || step.codes.some((code) => sameCard(one.code, code)))
       .forEach((one) => setTag(table, one, step.tag));
   }
 
@@ -31600,7 +31662,7 @@ MKH.tablestate = (function () {
     discoverThat: thatPlace(effectDiscoverThat),
   });
   Object.assign(STEP_GUARD_CHECKS, {
-    said: (table, step) => String((table.answers || {})[step.said.key]) === step.said.value,
+    said: (table, step) => step.said.value.split('|').includes(String((table.answers || {})[step.said.key])),
     pileHas: (table, step) =>
       (table.piles || []).some((pile) => pile.name === step.pileHas.name && pile.codes.some((code) => step.pileHas.codes.includes(code))),
     foeEmpty: (table, step) => step.foeEmpty.none !== table.enemies.some((enemy) => step.foeEmpty.codes.includes(enemy.code) && enemy.res),
@@ -34560,6 +34622,31 @@ MKH.tablestate = (function () {
     }
   }
 
+  /* 등반(08599): 내 장소에 놓인 탐험대 자산 하나를 골라 조종한다. */
+  function effectTakeLaid(table, seat, item, effect) {
+    const place = placeOf(table, seat.at);
+    const codes = ((place && place.attach) || [])
+      .map((entry) => entry.code || entry)
+      .filter((code) => (MKH.data.card(code) || {}).type_code === 'asset' && effect.traits.some((trait) => hasTrait({ code }, trait)));
+    const options = Array.from(new Set(codes)).map((code) => ({
+      text: '「' + nameOf(code) + '」',
+      tile: { card: code },
+      effects: [{ op: 'controlCard', codes: [code] }],
+    }));
+    askOne(table, seat, item, options, '내 장소에 그런 자산이 없어요.');
+  }
+
+  /* 일생일대의 발견(10592): 라운드가 끝날 때까지 그 적은 내 장소 쪽으로 순찰한다. */
+  function effectPatrolHere(table, seat, item, effect) {
+    const place = placeOf(table, seat.at);
+    table.enemies
+      .filter((enemy) => place && effect.codes.includes(enemy.code))
+      .forEach((enemy) => {
+        enemy.patrolTo = { uid: place.uid, round: table.round };
+        log(table, '「' + nameOf(enemy.code) + '」은(는) 이번 라운드 동안 「' + placeWord(place) + '」 쪽으로 순찰해요.');
+      });
+  }
+
   /* 기록지에 보급품이 적혀 있을 때만 판단한다 — 안 적혀 있으면 모르는 것이라 거짓(막지 않는다). */
   function suppliesLack(table, placeUid, name) {
     const seen = MKH.tablejudge && MKH.tablejudge.peek(table);
@@ -34576,6 +34663,11 @@ MKH.tablestate = (function () {
           one.defeated !== 'resign' &&
           cond.codes.some((code) => sameCard(one.code, code) || englishName(one.code) === englishName(code)),
       ),
+    foeBeside: (table, seat, cond) => {
+      const here = seat && placeOf(table, seat.at);
+      const near = here ? neighbors(table, here).map((place) => place.uid) : [];
+      return table.enemies.some((enemy) => cond.codes.includes(enemy.code) && near.includes(enemy.at));
+    },
     supplyLacks: (table, seat, cond, item) => suppliesLack(table, item.at || item.place || '', cond.name),
   });
   Object.assign(COUNT_OF, {
@@ -34590,6 +34682,8 @@ MKH.tablestate = (function () {
       }
     },
     shedHere: effectShedHere,
+    takeLaid: effectTakeLaid,
+    patrolHere: effectPatrolHere,
   });
   /* ── 조각 0799_more_hooks.js — 장소 강제의 때 더(떠날 때 · 차례 시작 · 토큰 공개 · 탐사) · 판정 차이 조건 · 보급품 결정 ── */
   /* 12-20 망령 「남은 것 더 진행」(구문이 없던 185장 — 잊힌 시대 · 꿈을 먹는 자 · 카르코사 · 진홍색 열쇠 · 땅끝 …의 장소 강제):
@@ -39011,6 +39105,7 @@ MKH.tablestate = (function () {
     discardHandRandom,
     jumpThread,
     onlyRoads,
+    boardLinked,
     swapAct,
     startPlaceTest,
     ANY_TRAIT,

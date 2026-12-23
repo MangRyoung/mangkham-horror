@@ -247,7 +247,7 @@
     discoverThat: thatPlace(effectDiscoverThat),
   });
   Object.assign(STEP_GUARD_CHECKS, {
-    said: (table, step) => String((table.answers || {})[step.said.key]) === step.said.value,
+    said: (table, step) => step.said.value.split('|').includes(String((table.answers || {})[step.said.key])),
     pileHas: (table, step) =>
       (table.piles || []).some((pile) => pile.name === step.pileHas.name && pile.codes.some((code) => step.pileHas.codes.includes(code))),
     foeEmpty: (table, step) => step.foeEmpty.none !== table.enemies.some((enemy) => step.foeEmpty.codes.includes(enemy.code) && enemy.res),
