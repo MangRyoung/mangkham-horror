@@ -349,6 +349,18 @@
     });
   }
 
+  const standsHere = (uid) => (actor(table()) || {}).at === uid;
+
+  /* 12-23 시험 방: 지금 선 장소의 창에도 「여기로 이동」이 금빛으로 떴다 — 선 곳이면 조사만, 다른 곳이면 이동을 앞에(그곳을 조사하는 것은 카드 효과로만). */
+  function walkOffer(uid) {
+    return standsHere(uid)
+      ? [['placeInvestigate', '조사 판정', { primary: true }]]
+      : [
+          ['placeMove', '여기로 이동', { primary: true }],
+          ['placeInvestigate', '조사 판정 (다른 장소 — 카드 효과)'],
+        ];
+  }
+
   function openPlace(uid) {
     const place = rules().placeOf(table(), uid);
     if (rules().isGap(place)) {
@@ -397,10 +409,7 @@
       /* 12-09 망령 「시작 장소 … 해봐」: 시작 장소가 구문에 없는 시나리오(158 중 141)는 조사자가 「장소 없음」으로 앉는다 —
          아직 설 곳이 없는 조사자가 있으면 한 번에 모두 세우는 단추를 먼저 보여 준다(시작 장소 줄은 캠페인 안내를 읽어 차례로 채운다). */
       primary: (unplaced(table()).length ? [['placeStartAll', '모두 여기서 시작 (' + unplaced(table()).length + '명)', { primary: true }]] : [])
-        .concat([
-          ['placeMove', '여기로 이동', { primary: true }],
-          ['placeInvestigate', '조사 판정', { primary: true }],
-        ])
+        .concat(walkOffer(uid))
         .concat(place.clues > 0 ? [['placeFind', '단서 1 발견 (판정 없이)']] : [])
         .concat(
           place.revealed
@@ -442,8 +451,8 @@
         .concat(otherFaceOffer(place.code, 'location', 'placeFlip'))
         .concat(place.revealed ? manualActOffer(place.code) : [])
         .concat(placeStory(place) && !MKH.auto.veiled(place.code) ? [['placeStoryRead', '뒷면 이야기 읽기 · 처리']] : [])
+        .concat(standsHere(uid) ? [] : [['placeMoveFree', '행동 없이 이동 (카드 효과)']])
         .concat([
-          ['placeMoveFree', '행동 없이 이동 (카드 효과)'],
           ['placeAllHere', '모든 조사자를 여기로 옮기기 (시나리오 지시 — 행동 없이)'],
           ['placeReveal', place.revealed ? '공개 전 면으로' : '공개하기'],
           ['placeShift', '다른 칸으로 옮기기'],
