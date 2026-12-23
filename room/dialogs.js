@@ -814,15 +814,26 @@ MKH.roomdialogs = (function () {
       : '<span class="hint">이 묶음의 마지막 시나리오예요.</span>';
   }
 
+  /* 꿈을 먹는 자의 두 갈래를 함께 하면 다음 단추 대신 여정 그림 — 이번 차례의 칸에 「펴기 · 진행」이 달린다(js/twoways.js). */
+  const WAY_PRESS = { scene: 'finishNext', interlude: 'interludeOpen' };
+  const wayHtml = (table, run) =>
+    MKH.twoways.sideOf(table.ref) && MKH.twoways.isBoth(run)
+      ? MKH.twoways.html(run, (kind, id) => `data-do="${WAY_PRESS[kind]}" data-id="${id}"`)
+      : '';
+
+  function nextButtons(table, run) {
+    const told = MKH.tablestory.nextOf(finishPick.data, MKH.tablestory.nextScene(finishPick.lines));
+    return (told ? '' : interludeButtons()) + (atlasNext(told, run) ? ATLAS_BUTTON : told ? sceneButton(told) : laterButton(table, run));
+  }
+
   function finishDoneHtml(table) {
     const run = MKH.store.get('campaigns', finishPick.run) || { name: '' };
-    const told = MKH.tablestory.nextOf(finishPick.data, MKH.tablestory.nextScene(finishPick.lines));
-    const nextButton = atlasNext(told, run) ? ATLAS_BUTTON : told ? sceneButton(told) : laterButton(table, run);
     return frame(
       '시나리오 끝내기',
       `<p>${MKH.text.josa('「' + escape(table.name) + '」을(를)')} 진행 「${escape(run.name)}」에 적었어요.</p>` +
         '<p class="hint">세션 노트의 조사자 시트마다 「정산 넣기」가 떠요 — 누르면 경험치 · 외상이 시트에 들어가요. 그다음 덱을 고치고 여기서 다음 시나리오를 펴면, 펼 때 시트를 다시 받아 고친 덱 · 외상으로 앉아요.</p>' +
-        `<div class="bar"><button class="ghost" data-do="setupOpen">다른 시나리오 고르기</button><span class="sp"></span>${told ? '' : interludeButtons()}${nextButton}</div>`,
+        wayHtml(table, run) +
+        `<div class="bar"><button class="ghost" data-do="setupOpen">다른 시나리오 고르기</button><span class="sp"></span>${wayHtml(table, run) ? '' : nextButtons(table, run)}</div>`,
     );
   }
 
@@ -892,13 +903,38 @@ MKH.roomdialogs = (function () {
     const runs = MKH.store.list('campaigns');
     const words = MKH.tablestory.summary(walk, table, data);
     return (
-      interludeHead(name, '모두에게 보여요 · 누구나 답을 누를 수 있어요', [
-        ['interludeFold', folded ? '이야기 글 펴기' : '이야기 글 접기'],
-        ['interludeClose', '그만두기'],
-      ]) +
+      interludeHead(name, SHARED_NOTE, readingKeys(folded)) +
       `<div class="interread">${MKH.tablestory.nodesHtml(walk, table, data, folded)}</div>` +
-      `<footer>${words ? `<p class="hint"><b>적힐 것</b> ${words}</p>` : ''}` +
-      `<div class="bar">${interludeRunHtml(table, runs)}<span class="sp"></span>${runs.length ? '<button data-do="interludeWrite">진행에 적기</button>' : ''}</div></footer></section>`
+      interludeFoot(table, runs, words ? `<p class="hint"><b>적힐 것</b> ${words}</p>` : '', walk.open)
+    );
+  }
+
+  const SHARED_NOTE = '모두에게 보여요 · 누구나 답을 누를 수 있어요';
+  const readingKeys = (folded) => [
+    ['interludeFold', folded ? '이야기 글 펴기' : '이야기 글 접기'],
+    ['interludeClose', '그만두기'],
+  ];
+
+  /* 아직 고를 것이 남았으면 흐린 단추로 — 도중에 적어 버리면 그 막간은 끝난 것이 된다. */
+  function interludeFoot(table, runs, words, left) {
+    const press = left
+      ? '<button class="ghost" data-do="interludeWrite" title="아직 고르지 않은 것이 있어요">덜 고른 채 적기</button>'
+      : '<button data-do="interludeWrite">진행에 적기</button>';
+    const write = runs.length ? press : '';
+    return `<footer>${words}<div class="bar">${interludeRunHtml(table, runs)}<span class="sp"></span>${write}</div></footer></section>`;
+  }
+
+  /* 두 갈래를 같이 보는 막간 칸(room/pairview.js). look = { folded, tab }. */
+  function pairBoardHtml(table, halves, look) {
+    return (
+      boardHead(table.interlude.name, SHARED_NOTE, readingKeys(look.folded), ' paired') +
+      MKH.pairview.bodyHtml(halves, look) +
+      interludeFoot(
+        table,
+        MKH.store.list('campaigns'),
+        MKH.pairview.writesHtml(halves),
+        halves.some((half) => half.walk.open),
+      )
     );
   }
 
@@ -1028,6 +1064,8 @@ MKH.roomdialogs = (function () {
   function interludeDoneHtml(table) {
     const { name, run, before, next: told } = table.interlude;
     const next = MKH.data.card((before || [])[0]);
+    const doc = MKH.store.get('campaigns', run) || { name: '' };
+    const way = wayHtml(table, doc);
     const nextButton = told
       ? sceneButton(told)
       : next
@@ -1037,8 +1075,8 @@ MKH.roomdialogs = (function () {
           : '';
     return (
       interludeHead(name, '', [['interludeClose', '닫기']]) +
-      `<p>진행 「${escape((MKH.store.get('campaigns', run) || { name: '' }).name)}」에 적었어요. 얻은 카드 · 경험치 · 외상은 세션 노트 조사자 시트의 「정산 넣기」로, 혼돈 주머니 변화는 다음 시나리오를 펼 때 들어가요.</p>` +
-      `<div class="bar"><span class="sp"></span>${nextButton}</div></section>`
+      `<p>진행 「${escape(doc.name)}」에 적었어요. 얻은 카드 · 경험치 · 외상은 세션 노트 조사자 시트의 「정산 넣기」로, 혼돈 주머니 변화는 다음 시나리오를 펼 때 들어가요.</p>` +
+      `${way || `<div class="bar"><span class="sp"></span>${nextButton}</div>`}</section>`
     );
   }
 
@@ -1217,6 +1255,7 @@ MKH.roomdialogs = (function () {
     atlasWaitHtml,
     atlasBoardHtml,
     interludeBoardHtml,
+    pairBoardHtml,
     middleBoardHtml,
     interludeWaitHtml,
     setupAnswers,

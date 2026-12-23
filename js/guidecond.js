@@ -112,18 +112,21 @@ MKH.guidecond = (function () {
     resolute: (one) => Boolean(one.resolute),
     the_entity: (one) => Boolean(one.entity),
     victim: (one) => Boolean(one.victim),
+    cannot_take: (one) => Boolean(one.stays),
     has_damage: (one) => (one.damage || 0) > 0,
     has_horror: (one) => (one.horror || 0) > 0,
     investigator_defeated: (one, walk) => walk.ctx.seats.some((seat) => seat.status === 'defeated' && seat.cards.includes(one.code)),
   };
 
+  /* 12-23 14:38 망령 「손으로 남은거 … 다 해봐」: 갈래가 「아님」 하나뿐이면 그 상태가 아닌 대원들이다 — 「무사하지도, 잃지도 않은 사람은 실종」이 늘 비어 있었다. */
   function partnersOf(walk, node) {
     const codes = node.fixed_partner ? [node.fixed_partner] : walk.state.partnerCodes(node.section);
+    const others = !node.fixed_partner && list(node.options).length > 0 && node.options.every((option) => option.boolCondition === false);
     return codes
       .map((code) => Object.assign({ code }, walk.state.partner(node.section, code)))
       .filter((one) => {
         const seen = list(node.status).map((status) => (PARTNER_IS[status] ? PARTNER_IS[status](one, walk) : false));
-        return node.operation === 'any' && node.fixed_partner ? seen.some(Boolean) : seen.every(Boolean);
+        return (node.operation === 'any' ? seen.some(Boolean) : seen.every(Boolean)) !== others;
       })
       .map((one) => one.code);
   }
@@ -259,7 +262,8 @@ MKH.guidecond = (function () {
       cond.campaign_data === 'investigator' ? pickInvestigator(walk, cond) : pick(cond, CAMPAIGN[cond.campaign_data](walk, cond)),
     partner_status: (walk, cond) => {
       const partners = partnersOf(walk, cond);
-      return pick(cond, partners.length > 0, { cards: partners });
+      const others = !cond.fixed_partner && list(cond.options).every((option) => option.boolCondition === false);
+      return pick(cond, partners.length > 0 !== others, { cards: partners });
     },
     check_supplies: judgeSupplies,
     location: (walk, cond) => pick(cond, walk.state.place(cond.status) === cond.location || walk.state.visited(cond.status, cond.location)),

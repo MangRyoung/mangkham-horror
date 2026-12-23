@@ -318,6 +318,17 @@
     interludeOpen: (data) => openInterlude(data.id),
     storyAnswer,
     interludeRun: (data) => change((next) => (next.interlude = Object.assign({}, next.interlude, { run: data.id }))),
+    /* 두 갈래 막간(room/pairview.js): 좁은 칸에서 갈래 바꾸기 · 아직 안 고른 물음으로 가기. */
+    pairTab: (data) => {
+      ui.pairTab = data.id;
+      show();
+    },
+    pairJump: (data) => {
+      const ask = root().querySelector(`.pwside[data-side="${data.id}"] .stask:not(.picked), .pwside[data-side="${data.id}"] .stgive:not(.picked)`);
+      if (ask) {
+        ask.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    },
     interludeFold: () => {
       ui.interludeFold = !ui.interludeFold;
       show();

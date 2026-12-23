@@ -10,9 +10,13 @@ MKH.tablestory = (function () {
   const list = (value) => (Array.isArray(value) ? value : []);
   const NONE = 'none';
   const interludeKey = (id) => '막간:' + id;
+  /* 두 갈래를 함께 걷는 막간(room/storypair.js)은 현실 세계 쪽 기록을 따로 — 이름이 같아 서로 덮는다. */
+  const SIDE_MARK = { b: '~b' };
   /* 진행 기록의 열쇠 — 세계지도의 여행은 한 막간(travelling)을 여러 번 걸으니 몇 번째인지까지. */
   const entryKey = (interlude) =>
-    interludeKey(interlude.trip ? '여행 ' + interlude.trip.n : interlude.aside ? 'aside:' + interlude.id + ':' + interlude.aside : interlude.id);
+    interludeKey(interlude.trip ? '여행 ' + interlude.trip.n : interlude.aside ? 'aside:' + interlude.id + ':' + interlude.aside : interlude.id) +
+    (SIDE_MARK[interlude.side] || '');
+  const interludeDone = (run, id) => ['', SIDE_MARK.b].some((mark) => Boolean((((run || {}).log || {})[interludeKey(id) + mark] || {}).done));
   /* 바로 뒤에 이어지는 막간만 — 세계지도의 도시(data.places)는 거기 닿아야 한다. */
   const linear = (interludes, data) => interludes.filter((item) => !(data.places || {})[item.id] && item.id !== 'travelling');
 
@@ -196,6 +200,9 @@ MKH.tablestory = (function () {
     return Math.max(0, ...seats.map((seat) => earned(seat.id))) + (xpNow || 0);
   }
 
+  /* 이어진 다른 갈래가 전한 말(js/guidelink.js) — 캠페인을 가리지 않고 이 진행에 적힌 것 모두(지금 적는 기록은 빼고). */
+  const linksOf = (run, skip) => MKH.guidelink.marksIn(MKH.campaign.timeline(run).filter((row) => row.code !== skip));
+
   /* asked = { run(진행 문서), data, skip(지금 적는 기록의 열쇠), playing(시나리오를 끝내는 중), base(정산 바탕), xp }. */
   function contextOf(table, { run, data, skip, playing, base, xp, marks, trip }) {
     const camp = MKH.campaign.campaignHere(run, table.scen);
@@ -209,7 +216,13 @@ MKH.tablestory = (function () {
     const done = (id) => {
       const refs = list((data.scenes[id] || {}).refs);
       const later = refs.some((code) => partsOf(data, code).indexOf(id) > 0);
-      return past.rows.some((row) => row.code === interludeKey(id) || row.code.endsWith('~' + id) || (!later && refs.includes(row.code)));
+      return past.rows.some(
+        (row) =>
+          row.code === interludeKey(id) ||
+          row.code === interludeKey(id) + SIDE_MARK.b ||
+          row.code.endsWith('~' + id) ||
+          (!later && refs.includes(row.code)),
+      );
     };
     return {
       folder: data.folder,
@@ -222,7 +235,7 @@ MKH.tablestory = (function () {
       bag: bagNow(table, run, skip, playing),
       book,
       trip,
-      marks: Object.assign({}, data.start, past.marks, MKH.atlas.guideMarks(book), marks),
+      marks: Object.assign({}, data.start, linksOf(run, skip), past.marks, MKH.atlas.guideMarks(book), marks),
       lines: past.lines,
       fresh: past.fresh,
       played,
@@ -518,6 +531,7 @@ MKH.tablestory = (function () {
     resolute: '결연함',
     the_entity: '존재',
     victim: '희생자',
+    cannot_take: '함께 갈 수 없음',
     heal_damage: '피해 1 치유',
     heal_horror: '공포 1 치유',
   };
@@ -541,7 +555,9 @@ MKH.tablestory = (function () {
     bag: (line) => ['혼돈 주머니 ' + signed(line.by), MKH.text.ICONS[line.token] || line.token],
     person: (line) => [
       cardOf(line.code).name,
-      PERSON_WORDS[line.status] || '피해 ' + (line.value.damage || 0) + ' · 공포 ' + (line.value.horror || 0),
+      PERSON_WORDS[line.status]
+        ? PERSON_WORDS[line.status] + (line.off ? ' 지움' : '')
+        : '피해 ' + (line.value.damage || 0) + ' · 공포 ' + (line.value.horror || 0),
     ],
     key: (line, ctx) => ['열쇠 ' + line.name, holderWord(ctx.table, line.holder) || '떠남'],
     supply: (line, ctx) => [ctx.seatName(line.seat), (line.gain || line.lose) + (line.gain ? ' 얻음' : ' 씀')],
@@ -571,6 +587,12 @@ MKH.tablestory = (function () {
     return pills.join('') ? `<div class="stdids">${pills.join('')}</div>` : '';
   }
 
+  /* 다른 갈래에서 온 소식(js/guidelink.js — 꿈을 먹는 자). 아직 안 왔으면 기다린다고. */
+  function carryHtml({ from, text }) {
+    const words = text ? markup(text) : '저쪽에서 고르면 여기가 이어져요.';
+    return `<div class="stcarry ${from.kind}${text ? '' : ' wait'}">${MKH.twoways.icon(from.kind)}<small>${from.name}에서 ${text ? '온 소식' : '올 소식을 기다려요'}</small><b>${words}</b></div>`;
+  }
+
   const NODES = {
     title: (node) => lineHtml('title', node.text),
     text: (node) => lineHtml('text', node.text),
@@ -590,6 +612,7 @@ MKH.tablestory = (function () {
     pals: palsHtml,
     weak: weakHtml,
     shop: shopHtml,
+    carry: carryHtml,
     did: didHtml,
   };
 
@@ -644,6 +667,7 @@ MKH.tablestory = (function () {
     resolutionsOf,
     contextOf,
     interludeKey,
+    interludeDone,
     entryKey,
     linear,
     outcome,

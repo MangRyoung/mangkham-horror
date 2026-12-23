@@ -1808,6 +1808,47 @@ input.title {
   flex: 1;
   min-width: 0;
 }
+/* 사람이 많은 칸(탐사대 아홉)은 줄 전체를 쓰고 여러 단으로. */
+.lbmany > .lbbox:has(.lbperson) {
+  grid-column: 1 / -1;
+  columns: 260px auto;
+  column-gap: 24px;
+}
+.lbmany > .lbbox:has(.lbperson) > h4 {
+  column-span: all;
+}
+.lbperson {
+  break-inside: avoid;
+}
+/* 탐사대원: 이름과 표시가 윗줄, 피해 · 공포가 아랫줄 — 한 줄에 다 세우면 이름이 한 글자씩 꺾인다. */
+.lbperson {
+  flex-wrap: wrap;
+}
+.logbook .lbperson > .lbline {
+  flex-basis: 45%;
+}
+.lbmarks {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+}
+.lbpart {
+  white-space: nowrap;
+}
+.logbook .lbmark {
+  padding: 1px 8px;
+  border: 1px dashed var(--rule);
+  border-radius: 999px;
+  background: none !important;
+  color: var(--pen-sub) !important;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.logbook .lbmark.on {
+  border: 1px solid var(--red);
+  color: var(--red) !important;
+}
 .lbpart {
   display: inline-flex;
   align-items: center;
@@ -4355,4 +4396,190 @@ button.danger {
   .atplace {
     grid-row: auto;
   }
+}
+
+/* ── 꿈을 먹는 자의 두 갈래(js/twoways.js): 네 바퀴의 여정 그림 — 꿈의 세계는 달빛 남색, 현실 세계는 등불 갈색, 막간은 검은 고양이.
+   12-23 16:55 망령 「ui 도 그렇고 개별적으로 신경 많이 써야 된다」. 기록지(종이) · 끝내기 창 · 막간 칸(어두운 판)에 같이 선다. ── */
+.twoways,
+.waytabs {
+  --dream: #2d3568;
+  --dream-ink: #dfe5ff;
+  --waking: #5a3c1f;
+  --waking-ink: #ffe9c4;
+  --cat: #211c28;
+  --cat-ink: #f2dc8a;
+}
+.twoways {
+  container-type: inline-size;
+  margin: 10px 0 12px;
+}
+.waylegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.waylegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.wayart {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wayrounds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.wayround {
+  position: relative;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  gap: 6px;
+}
+/* 바퀴에서 다음 바퀴로 가는 길. */
+.wayround + .wayround::before {
+  content: '';
+  position: absolute;
+  bottom: 24px;
+  left: -14px;
+  width: 14px;
+  border-top: 2px dotted currentColor;
+  opacity: 0.45;
+}
+.waystop {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 1px 7px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--fill);
+  color: var(--on);
+  line-height: 1.3;
+}
+.waystop.dream {
+  --fill: var(--dream);
+  --on: var(--dream-ink);
+}
+.waystop.waking {
+  --fill: var(--waking);
+  --on: var(--waking-ink);
+}
+.waystop.middle {
+  --fill: var(--cat);
+  --on: var(--cat-ink);
+}
+.waystop > small.wayno {
+  color: inherit;
+  font-size: 12px;
+  opacity: 0.8;
+}
+.waystop b,
+.waystop i,
+.waystop button {
+  grid-column: 1 / -1;
+}
+.waystop b {
+  font-size: 14px;
+  word-break: keep-all;
+}
+.waystop i {
+  font-size: 12px;
+  font-style: normal;
+  opacity: 0.85;
+}
+.waystop button {
+  margin-top: 4px;
+}
+.waystop.later {
+  border: 1px dashed currentColor;
+  background: none;
+  color: inherit;
+  opacity: 0.62;
+}
+.waystop.now {
+  box-shadow:
+    0 0 0 2px #d9b86a,
+    0 0 14px rgba(217, 184, 106, 0.4);
+}
+@container (max-width: 620px) {
+  .wayrounds {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .wayround {
+    grid-template: auto auto / 1fr 1fr;
+    grid-row: auto;
+  }
+  .waystop.middle {
+    grid-column: 1 / -1;
+  }
+  /* 끝난 바퀴는 한 줄로 — 이번 차례가 먼저 보이게. */
+  .wayround.past {
+    grid-template: auto / 1fr 1fr 74px;
+  }
+  .wayround.past .waystop {
+    align-content: start;
+    padding: 5px 7px;
+  }
+  .wayround.past .waystop b {
+    font-size: 12.5px;
+  }
+  .wayround.past .waystop i {
+    display: none;
+  }
+  .wayround.past .waystop.middle {
+    grid-column: auto;
+  }
+  .wayround.past .waystop.middle b {
+    display: none;
+  }
+  .wayround + .wayround::before {
+    bottom: auto;
+    top: -16px;
+    left: 50%;
+    width: 0;
+    height: 16px;
+    border-top: 0;
+    border-left: 2px dotted currentColor;
+  }
+}
+.waytabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+.waytab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: none !important;
+  color: var(--pen) !important;
+}
+.waytab.dream.on {
+  background: var(--dream) !important;
+  color: var(--dream-ink) !important;
+}
+.waytab.waking.on {
+  background: var(--waking) !important;
+  color: var(--waking-ink) !important;
 }

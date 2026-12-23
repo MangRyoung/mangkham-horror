@@ -562,6 +562,23 @@ MKH.table = (function () {
     }
   }
 
+  /* 막간 칸의 읽던 자리: 답을 누를 때마다 탁자를 다시 그려 글이 맨 위로 튀었다 — 같은 막간이면 글 칸(두 갈래면 갈래마다 data-keep)의 굴린 만큼을 되돌린다. */
+  let readingOf = '';
+
+  function readingSpots({ interlude }) {
+    const now = interlude ? interlude.id + ':' + Boolean(interlude.done) : '';
+    const same = now === readingOf;
+    readingOf = now;
+    return same ? Array.from(root().querySelectorAll('.interread')).map((part) => [part.dataset.keep || '', part.scrollTop]) : [];
+  }
+
+  function keepReading([side, top]) {
+    const part = root().querySelector(side ? `.interread[data-keep="${side}"]` : '.interread');
+    if (part) {
+      part.scrollTop = top;
+    }
+  }
+
   function show() {
     const current = table();
     if (!current) {
@@ -574,6 +591,7 @@ MKH.table = (function () {
     const seat = matSeat(current);
     const scroll = root().querySelector('.felt');
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
+    const reading = readingSpots(current);
     root().innerHTML =
       view().phaseHtml(current, { open: ui.bagOpen, folded: switchOn('bagFold') }) +
       view().topHtml(current) +
@@ -622,6 +640,7 @@ MKH.table = (function () {
     refit(current);
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
     applyPan(root().querySelector('.felt'));
+    reading.forEach(keepReading);
     MKH.tablepeek.hide();
     MKH.tablefx.play(root(), seat ? seat.id : '');
     dialogs().refresh(current);

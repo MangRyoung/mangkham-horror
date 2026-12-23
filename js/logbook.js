@@ -197,8 +197,9 @@ MKH.logbook = (function () {
     person: (run, camp, data) => {
       const people = openValue(run, camp, data.sec, {});
       people[data.id] = Object.assign({}, people[data.id]);
-      if (data.field === 'out') {
-        people[data.id].out = !people[data.id].out;
+      if (data.field in PERSON_MARKS) {
+        people[data.id][data.field] = !people[data.id][data.field];
+        people[data.id].safe = data.field === 'mia' ? !people[data.id].mia : people[data.id].safe;
       } else {
         countIn(people[data.id], data.field, Number(data.by));
       }
@@ -218,6 +219,12 @@ MKH.logbook = (function () {
   function bind(root, onEdit, onSplit, redraw) {
     const send = (data) => onEdit((run) => EDITS[data.book](run, data.camp, data));
     root.addEventListener('click', (event) => {
+      const way = event.target.closest('[data-waypick]');
+      if (way) {
+        wayPick = way.dataset.waypick;
+        redraw();
+        return;
+      }
       const spot = event.target.closest('[data-atlaspick]');
       if (spot) {
         atlasPick = spot.dataset.atlaspick;
@@ -380,11 +387,33 @@ MKH.logbook = (function () {
   };
   const NO_PEOPLE = '<p class="hint">아직 이 캠페인에 앉은 조사자가 없어요.</p>';
 
+  /* 탐사대원 옆의 표시. always = 안 붙어 있어도 눌러서 붙일 수 있는 것, 나머지는 안내가 붙였을 때만 보인다.
+     12-23 14:38 망령 「손으로 남은거 못해본 것 다 해봐」: 「실종」 · 「결연함」을 볼 수도 고칠 수도 없었다. */
+  const PERSON_MARKS = {
+    out: null,
+    mia: { word: '실종', always: true },
+    resolute: { word: '결연함', always: true },
+    victim: { word: '희생자' },
+    entity: { word: '존재' },
+  };
+
+  function personMarksHtml(item, value, values) {
+    return Object.keys(PERSON_MARKS)
+      .filter((field) => PERSON_MARKS[field] && (PERSON_MARKS[field].always || value[field]))
+      .map((field) => {
+        const { word } = PERSON_MARKS[field];
+        const pressed = `aria-pressed="${Boolean(value[field])}" aria-label="${escape(item.name + ' ' + word)}"`;
+        return `<button class="lbmark${value[field] ? ' on' : ''}" ${pressed}${attributes(Object.assign({ field }, values))}>${word}</button>`;
+      })
+      .join('');
+  }
+
   function personHtml(item, value, values) {
     const count = (field, word, most) =>
       `<span class="lbpart"><small>${word}${most ? ' / ' + most : ''}</small>${stepHtml(value[field], Object.assign({ field }, values), item.name + ' ' + word)}</span>`;
     return (
       `<div class="lbperson${value.out ? ' out' : ''}"><button class="lbline"${attributes(Object.assign({ field: 'out' }, values))} title="누르면 줄을 그어요(잃은 동료)">${escape(item.name)}</button>` +
+      `<span class="lbmarks">${personMarksHtml(item, value, values)}</span>` +
       count('damage', '피해', item.health) +
       count('horror', '공포', item.sanity) +
       '</div>'
@@ -601,6 +630,26 @@ MKH.logbook = (function () {
     );
   }
 
+  /* ── 꿈을 먹는 자의 두 갈래(js/twoways.js) ── 기록지는 갈래마다 한 벌이라 여정 그림 아래에서 갈래를 바꿔 본다. */
+  let wayPick = '';
+  const halfOf = (camp) => Object.values(MKH.twoways.SIDES).find((side) => side.camp === camp);
+
+  function bookCamp(run, scen) {
+    const here = campaign().campaignHere(run, scen);
+    return halfOf(here) && MKH.twoways.isBoth(run) && wayPick ? wayPick : here;
+  }
+
+  function waysHtml(run, camp) {
+    if (!halfOf(camp) || !MKH.twoways.isBoth(run)) {
+      return '';
+    }
+    const tabs = Object.values(MKH.twoways.SIDES).map(
+      (side) =>
+        `<button class="waytab ${side.kind}${side.camp === camp ? ' on' : ''}" data-waypick="${side.camp}" aria-pressed="${side.camp === camp}">${MKH.twoways.icon(side.kind)}${side.name}의 기록지</button>`,
+    );
+    return `${MKH.twoways.html(run)}<nav class="waytabs">${tabs.join('')}</nav>`;
+  }
+
   /* ── 헴록 베일의 사흘(js/vale.js) ── 날짜 · 갈 곳 · 조사한 지역 · 주민을 한 판에. go = 탁자에서 다음 것을 바로 여는 단추의 표시. */
   function valeHtml(run, camp, go) {
     return MKH.vale.html(run, {
@@ -625,7 +674,7 @@ MKH.logbook = (function () {
 
   /* 기록지 한 장. scen = 지금 펴 둔 시나리오(그 캠페인을 보인다), live = 탁자(없으면 끝낸 것만), chip = 토큰 그리는 함수(탁자). */
   function html(run, { scen = '', live = null, chip = null, go = null } = {}) {
-    const camp = campaign().campaignHere(run, scen);
+    const camp = bookCamp(run, scen);
     const all = campaign()
       .timeline(run)
       .filter((row) => row.camp === camp);
@@ -638,6 +687,7 @@ MKH.logbook = (function () {
     return (
       `<div class="logbook"><header class="lbhead"><small>캠페인 기록지 · ${escape(run.name)}</small><h3>${escape(campaign().campaignName(camp))}</h3>` +
       `<p>끝낸 것 ${rows.length} · 얻은 경험치 ${earned}</p></header>` +
+      waysHtml(run, camp) +
       (hasAtlas(camp) ? atlasHtml(run, camp) : '') +
       (camp === MKH.vale.CAMP ? valeHtml(run, camp, go) : '') +
       `<div class="lbcols"><div>${mainHtml(run, camp, rows, live)}</div>` +

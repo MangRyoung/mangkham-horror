@@ -67,7 +67,8 @@ MKH.guiderun = (function () {
     if (one.title) {
       walk.push({ kind: 'title', text: one.title });
     }
-    if (one.text) {
+    /* 「한 갈래만 하고 있습니까?」는 이미 답을 아는 물음이라 글을 보이지 않는다(js/guidelink.js). */
+    if (one.text && !(one.type === 'branch' && walk.state.knowsSides(one.condition))) {
       walk.push({ kind: one.type === 'story' ? 'story' : 'text', text: one.text });
     }
     if (one.encounter_sets) {
@@ -429,21 +430,15 @@ MKH.guiderun = (function () {
     );
   }
 
-  /* ── 이어진 캠페인(꿈을 먹는 자) ── 같은 진행에 적힌 표시가 있으면 그 답으로. */
+  /* ── 이어진 캠페인(꿈을 먹는 자 — js/guidelink.js) ── */
   function receiveLink(walk, one, ask, input) {
-    if (list(ask.choices).length) {
-      chooseOne(walk, one, ask, input);
-    } else if (ask.linked_prompt) {
-      walk.push({ kind: 'text', text: ask.linked_prompt });
-    }
+    MKH.guidelink.receive(walk, ask, input, {
+      ask: () => chooseOne(walk, one, ask, input),
+      follow: (choice, given) => follow(walk, choice, given),
+    });
   }
 
-  function sendLink(walk, one, ask) {
-    walk.state.set('link/' + ask.id, ask.decision);
-    if (ask.prompt) {
-      walk.push({ kind: 'text', text: ask.prompt });
-    }
-  }
+  const sendLink = (walk, one, ask) => MKH.guidelink.send(walk, ask);
 
   function playScenario(walk, one, ask, input) {
     ask.branches.forEach((row) => {
@@ -540,11 +535,11 @@ MKH.guiderun = (function () {
     } else if (start && start.startsWith(ASIDE)) {
       walk.steps((walk.asides.find((one) => ASIDE + one.id === start) || {}).steps, {});
     } else if (start) {
-      if (walk.ctx.seats.some((seat) => seat.status === 'defeated')) {
-        resolve(walk, PRELUDE);
-      }
-      resolve(walk, start);
+      MKH.guidelink.askSides(walk);
+      const starts = walk.ctx.seats.some((seat) => seat.status === 'defeated') ? [PRELUDE, start] : [start];
+      (walk.stopped ? [] : starts).forEach((id) => resolve(walk, id));
     } else {
+      MKH.guidelink.askSides(walk);
       walk.steps(walk.setup, {});
     }
     return { nodes: walk.nodes, lines: walk.lines, open: walk.open, stopped: walk.stopped, marks: walk.state.over, stuck: walk.left <= 0 };

@@ -567,7 +567,8 @@ def logbook_items(section, say, card_names):
     listed = section.get('checklist') or section.get('scarlet_keys') or section.get('partners') or []
     made = []
     for item in listed:
-        row = {'id': item.get('id') or item.get('code'), 'name': say(item.get('name'))}
+        code = item.get('id') or item.get('code')
+        row = {'id': code, 'name': card_names.get(code) or say(item.get('name'))}
         row.update({key: item[key] for key in ('health', 'sanity') if item.get(key)})
         made.append(row)
     return made

@@ -58,7 +58,17 @@ MKH.guidestate = (function () {
       return writtenIn(sec, id) || (!visible && Boolean(marks[keyOf(sec, id)]));
     }
 
+    /* 이어진 두 캠페인을 어떻게 하는가(js/guidelink.js): 저쪽 기록이 있으면 both, 아니면 적어 둔 답. */
+    const SIDE_FLAGS = { interconnected_campaign: 'both', half_campaign: 'half' };
+    const sides = () => (ctx.linked ? 'both' : mark(MKH.twoways.SIDES_MARK) || '');
+    const sideFlag = (sec, id) => (sec === HIDDEN ? SIDE_FLAGS[id] : undefined);
+
+    const knowsSides = (cond) => Boolean(cond && sideFlag(cond.section, cond.id) && sides());
+
     function flag(sec, id) {
+      if (sideFlag(sec, id)) {
+        return sides() === sideFlag(sec, id);
+      }
       const key = keyOf(sec, id);
       const forced = answers['fact:' + key];
       return key in over ? Boolean(over[key]) : forced === undefined ? recorded(sec, id) : Boolean(forced);
@@ -74,7 +84,7 @@ MKH.guidestate = (function () {
     }
 
     /* 앞 시나리오의 기록에 안쪽 표시가 없는(12-23 전에 끝낸) 진행이면, 안쪽 표시는 모르는 것 — 화면이 고칠 수 있는 알약으로 보인다. */
-    const unknown = (sec, id) => sec === HIDDEN && !ctx.fresh && !(keyOf(sec, id) in over) && !(keyOf(sec, id) in marks);
+    const unknown = (sec, id) => sec === HIDDEN && !sideFlag(sec, id) && !ctx.fresh && !(keyOf(sec, id) in over) && !(keyOf(sec, id) in marks);
 
     /* ── 몇 개인가 ── 앱은 칸 통째의 수를 「$count · $relationship · $fatigue」, 적힌 것의 수를 「$num_entries」로 부른다.
        12-23 05:00 헴록 베일을 이어서 해 보다 찾음: 둘 다 모르는 이름이라 늘 0 이었다(친밀도 · 기념품 · 유물 · 되찾은 기억의 수). */
@@ -184,6 +194,9 @@ MKH.guidestate = (function () {
       sectionExists,
       count,
       cards,
+      mark,
+      sides,
+      knowsSides,
       partner,
       partnerCodes,
       supplies,
@@ -195,7 +208,6 @@ MKH.guidestate = (function () {
       place,
       visited,
       set,
-      mark,
     };
   }
 

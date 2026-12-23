@@ -294,21 +294,25 @@ MKH.guideeffects = (function () {
   /* ── 탐사대원 ── */
   const PARTNER_SET = {
     eliminated: { out: true },
-    safe: { safe: true },
-    mia: { mia: true },
+    safe: { safe: true, mia: false },
+    mia: { mia: true, safe: false },
     resolute: { resolute: true },
     the_entity: { entity: true },
     victim: { victim: true },
+    cannot_take: { stays: true },
   };
+
+  const undone = (marks) => Object.fromEntries(Object.keys(marks).map((mark) => [mark, false]));
 
   function partnerStatus(walk, effect, input) {
     const codes = effect.fixed_partner ? [effect.fixed_partner] : list(input.cards);
     codes.forEach((code) => {
       const one = Object.assign({}, walk.state.partner(effect.section, code));
       const healed = { heal_damage: 'damage', heal_horror: 'horror' }[effect.status];
-      Object.assign(one, healed ? { [healed]: Math.max(0, (one[healed] || 0) - 1) } : PARTNER_SET[effect.status]);
+      const marks = PARTNER_SET[effect.status];
+      Object.assign(one, healed ? { [healed]: Math.max(0, (one[healed] || 0) - 1) } : effect.operation === 'remove' ? undone(marks) : marks);
       walk.state.set('partner/' + code, one);
-      add(walk, { kind: 'person', sec: effect.section, code, status: effect.status, value: one });
+      add(walk, { kind: 'person', sec: effect.section, code, status: effect.status, off: effect.operation === 'remove', value: one });
     });
   }
 

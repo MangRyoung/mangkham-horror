@@ -563,6 +563,23 @@ MKH.table = (function () {
     }
   }
 
+  /* 막간 칸의 읽던 자리: 답을 누를 때마다 탁자를 다시 그려 글이 맨 위로 튀었다 — 같은 막간이면 글 칸(두 갈래면 갈래마다 data-keep)의 굴린 만큼을 되돌린다. */
+  let readingOf = '';
+
+  function readingSpots({ interlude }) {
+    const now = interlude ? interlude.id + ':' + Boolean(interlude.done) : '';
+    const same = now === readingOf;
+    readingOf = now;
+    return same ? Array.from(root().querySelectorAll('.interread')).map((part) => [part.dataset.keep || '', part.scrollTop]) : [];
+  }
+
+  function keepReading([side, top]) {
+    const part = root().querySelector(side ? `.interread[data-keep="${side}"]` : '.interread');
+    if (part) {
+      part.scrollTop = top;
+    }
+  }
+
   function show() {
     const current = table();
     if (!current) {
@@ -575,6 +592,7 @@ MKH.table = (function () {
     const seat = matSeat(current);
     const scroll = root().querySelector('.felt');
     const kept = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
+    const reading = readingSpots(current);
     root().innerHTML =
       view().phaseHtml(current, { open: ui.bagOpen, folded: switchOn('bagFold') }) +
       view().topHtml(current) +
@@ -623,6 +641,7 @@ MKH.table = (function () {
     refit(current);
     root().querySelector('.felt').scrollTo(kept[0], kept[1]);
     applyPan(root().querySelector('.felt'));
+    reading.forEach(keepReading);
     MKH.tablepeek.hide();
     MKH.tablefx.play(root(), seat ? seat.id : '');
     dialogs().refresh(current);
@@ -4353,10 +4372,10 @@ MKH.table = (function () {
   }
 
   /* 막간의 바탕: 아무것도 받지 않은 조사자들. */
-  function settleBlank() {
+  function settleBlank(current = table()) {
     return Object.fromEntries(
       rules()
-        .seatList(table())
+        .seatList(current)
         .map((seat) => [seat.id, { xp: 0, physical: 0, mental: 0, cards: [] }]),
     );
   }
@@ -4401,7 +4420,7 @@ MKH.table = (function () {
   /* 걸은 결과(pick.walk)를 정산 칸 · 기록지 · 주머니에. */
   function settleWalk(pick, name) {
     const walk = pick.walk || { lines: [], marks: {} };
-    const made = story().outcome(table(), walk.lines, pick.seats);
+    const made = story().outcome((pick.interlude && pick.forTable) || table(), walk.lines, pick.seats);
     const played = pick.interlude ? [] : (table().logNotes || []).concat(rules().endNotes(table()));
     const glyphs = pick.interlude ? [] : rules().glyphLines(table());
     pick.lines = made.lines.concat(glyphs);
@@ -4481,6 +4500,7 @@ MKH.table = (function () {
     }
     await story().load(folder);
     ui.interludeFold = false;
+    ui.pairTab = '';
     dialogs().close();
     const run = liveRun() || dialogs().finishPick.run || (MKH.store.list('campaigns')[0] || {}).id || '';
     change((next) => {
@@ -4571,6 +4591,28 @@ MKH.table = (function () {
     return MKH.guiderun.play(data, asked.id, '', ctx, asked.answers);
   }
 
+  /* 꿈을 먹는 자의 두 갈래를 함께 하는 진행이면 막간 하나에 두 갈래를 같이 편다(room/storypair.js). */
+  const pairOf = ({ interlude, ref }) => MKH.storypair.isPair(interlude.id, ref, MKH.store.get('campaigns', interlude.run));
+
+  function pairBoard(current) {
+    if (!MKH.storypair.ready()) {
+      MKH.storypair.load().then(show, () => MKH.app.status('막간 자료를 받지 못했어요.'));
+      return dialogs().interludeWaitHtml(current.interlude);
+    }
+    return dialogs().pairBoardHtml(current, MKH.storypair.walk(current), { folded: Boolean(ui.interludeFold), tab: ui.pairTab });
+  }
+
+  async function writePair(asked) {
+    for (const half of MKH.storypair.walk(table())) {
+      await writeStory(Object.assign({}, asked, { side: half.side }), asked.run, half.walk, half.table);
+      if (!dialogs().finishPick.done) {
+        return;
+      }
+    }
+    dialogs().close();
+    change((after) => (after.interlude = Object.assign({}, after.interlude, { done: true })));
+  }
+
   function interludeBoard(current) {
     const asked = current.interlude;
     if (!asked) {
@@ -4578,6 +4620,9 @@ MKH.table = (function () {
     }
     if (asked.aside) {
       return middleBoard(current);
+    }
+    if (!asked.done && pairOf(current)) {
+      return pairBoard(current);
     }
     /* 12-23 전에 편 막간(folder 가 없다)은 그만두고 다시 열게 한다. */
     const data = asked.folder && story().ready(asked.folder);
@@ -4593,11 +4638,12 @@ MKH.table = (function () {
   }
 
   /* 막간(또는 시나리오 준비) 하나를 진행에 적는다. 끝나면 finishPick.done. */
-  async function writeStory(interlude, run, walk) {
+  async function writeStory(interlude, run, walk, forTable = null) {
     const pick = dialogs().finishPick;
     Object.assign(pick, {
       xp: 0,
-      seats: settleBlank(),
+      forTable,
+      seats: settleBlank(forTable || table()),
       walk,
       chosen: '',
       notes: '',
@@ -4620,6 +4666,10 @@ MKH.table = (function () {
     }
     if (asked.trip) {
       await writeTrip(asked, walkInterlude(table(), data));
+      return;
+    }
+    if (pairOf(table())) {
+      await writePair(asked);
       return;
     }
     const pick = dialogs().finishPick;
@@ -4734,6 +4784,22 @@ MKH.table = (function () {
     return id && MKH.store.get('campaigns', id) ? id : '';
   }
 
+  const SETUP_SEATS = 4;
+  /* 다음 시나리오에 앉힐 시트: 지금 탁자의 조사자. 꿈을 먹는 자의 다른 갈래로 건너가면 그 갈래를 하던 조사자들,
+     처음 건너가는 것이면 지금 탁자에 없는 시트들(네 명까지일 때만 — 아니면 고르게 비워 둔다). */
+  function sheetsFor(reference, current) {
+    const side = MKH.twoways.sideOf(reference);
+    if (!side || !MKH.twoways.sideOf(current.ref) || side === MKH.twoways.sideOf(current.ref)) {
+      return current.order.slice();
+    }
+    const last = MKH.twoways.lastSeats(MKH.store.get('campaigns', dialogs().finishPick.run), side).map(([id]) => id);
+    const rest = MKH.store
+      .list('sheets')
+      .map((sheet) => sheet.id)
+      .filter((id) => !current.order.includes(id));
+    return last.length ? last : rest.length <= SETUP_SEATS ? rest : [];
+  }
+
   /* 다음 시나리오: 세션 노트의 시트를 다시 받아(정산 · 덱 고친 것) 펴기 창을 그 시나리오 · 같은 진행 · 같은 난이도 · 같은 조사자로 연다. */
   async function finishNext(data) {
     const current = table();
@@ -4749,7 +4815,7 @@ MKH.table = (function () {
       carry: { how: 'on', keep: {} },
       run: dialogs().finishPick.run,
       difficulty: current.difficulty,
-      sheets: current.order.slice(),
+      sheets: sheetsFor(data.id, current),
     });
     openDialog('setup');
   }
@@ -4769,7 +4835,8 @@ MKH.table = (function () {
   /* 진행 문서를 지금 다시 받아(그 사이 세션 노트에서 고친 것을 덮지 않게) 이 시나리오의 기록만 바꿔 올린다. */
   async function finishGo() {
     const pick = Object.assign({}, dialogs().finishPick);
-    const current = table();
+    /* 두 갈래를 함께 걷는 막간은 저쪽 갈래의 조사자 · 캠페인으로도 한 번 적는다(forTable — room/storypair.js). */
+    const current = (pick.interlude && pick.forTable) || table();
     const settle = {};
     Object.entries(pick.seats)
       .filter(([id]) => current.seats[id])
@@ -4803,7 +4870,7 @@ MKH.table = (function () {
       run.log = Object.assign({}, run.log, { [key]: Object.assign({}, (run.log || {})[key], entry) });
       await MKH.store.putRun(run);
       const result = pick.interlude
-        ? '막간 「' + pick.interlude.name + '」'
+        ? '「' + pick.interlude.name + '」' + (pick.interlude.side ? ' ' + MKH.twoways.SIDES[pick.interlude.side].name + ' 쪽' : '')
         : '「' + current.name + '」 — 경험치 ' + pick.xp + (pick.resolution ? ' · ' + pick.resolution : '');
       sayLine(says().line(pick.interlude ? '막간' : '시나리오 끝', result + ' (진행 「' + run.name + '」에 적음)'));
       dialogs().finishPick.done = true;
@@ -5503,6 +5570,17 @@ MKH.table = (function () {
     interludeOpen: (data) => openInterlude(data.id),
     storyAnswer,
     interludeRun: (data) => change((next) => (next.interlude = Object.assign({}, next.interlude, { run: data.id }))),
+    /* 두 갈래 막간(room/pairview.js): 좁은 칸에서 갈래 바꾸기 · 아직 안 고른 물음으로 가기. */
+    pairTab: (data) => {
+      ui.pairTab = data.id;
+      show();
+    },
+    pairJump: (data) => {
+      const ask = root().querySelector(`.pwside[data-side="${data.id}"] .stask:not(.picked), .pwside[data-side="${data.id}"] .stgive:not(.picked)`);
+      if (ask) {
+        ask.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    },
     interludeFold: () => {
       ui.interludeFold = !ui.interludeFold;
       show();

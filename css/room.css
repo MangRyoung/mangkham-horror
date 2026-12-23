@@ -7123,3 +7123,210 @@ img.gi {
 .windmark.right::before {
   transform: translateX(-2px) rotate(-135deg);
 }
+
+/* ── 두 갈래를 같이 보는 막간 칸(room/pairview.js — 꿈을 먹는 자) ── 왼쪽은 달빛 아래 꿈의 세계, 오른쪽은 등불 아래 현실 세계.
+   12-23 16:55 망령 「ui 도 그렇고 개별적으로 신경 많이 써야 된다」: 단마다 따로 굴러가고, 고를 차례인 쪽만 환하다. 칸이 좁으면 단추로 오간다. */
+.interboard.paired {
+  max-height: 84vh;
+  container: pairboard / inline-size;
+}
+.interboard.paired:has(.pairwalk) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.pairwalk {
+  --dream-ink: #cdd6ff;
+  --waking-ink: #f6cf92;
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+}
+.pairwalk.lone {
+  grid-template-columns: 1fr;
+}
+.pwtabs,
+.pairwalk.lone .pwside > header {
+  display: none;
+}
+/* 에필로그는 두 갈래의 글이 같아 한 단으로 — 남색에서 갈색으로 이어지는 빛. */
+.pairwalk.lone .pwside {
+  --edge: rgba(217, 184, 106, 0.35);
+  --sky: linear-gradient(100deg, #1d2347, #17131f 50%, #3a2716);
+}
+.pwside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  background: var(--sky);
+  overflow: hidden;
+}
+.pwside.dream {
+  --side: var(--dream-ink);
+  --edge: rgba(140, 156, 232, 0.45);
+  --sky: linear-gradient(180deg, #232a55, #151934 140px, #12152a);
+}
+.pwside.waking {
+  --side: var(--waking-ink);
+  --edge: rgba(214, 160, 90, 0.45);
+  --sky: linear-gradient(180deg, #4a321b, #251a10 140px, #1b140d);
+}
+.pwside.open {
+  border-color: var(--side);
+  box-shadow: 0 0 0 1px var(--side);
+}
+.pwside > header {
+  flex-wrap: wrap;
+  gap: 5px 9px;
+  margin: 0;
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--edge);
+  color: var(--side);
+}
+.interboard .pwside > header b {
+  flex: none;
+  color: var(--side);
+  font-size: 16px;
+}
+.pwwho {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  font-size: 12.5px;
+}
+.pwwho .face.tiny {
+  position: static;
+}
+.pwside .interread {
+  padding: 10px 12px 14px;
+}
+.pwstate {
+  flex: none;
+  padding: 3px 11px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 700;
+}
+button.pwstate.open {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #241a08;
+}
+.pwstate.wait {
+  border: 1px dashed currentColor;
+  opacity: 0.85;
+}
+.pwstate.end {
+  opacity: 0.7;
+}
+.pwwrites {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pwwrites span {
+  color: var(--ink);
+}
+.pwwrites .wayart {
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+/* 저쪽에서 온 소식: 보낸 갈래의 빛깔. */
+.stcarry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1px 10px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  line-height: 1.5;
+}
+.stcarry .wayart {
+  grid-row: span 2;
+  width: 24px;
+  height: 24px;
+}
+.stcarry.dream {
+  background: #2d3568;
+  color: #dfe5ff;
+}
+.stcarry.waking {
+  background: #5a3c1f;
+  color: #ffe9c4;
+}
+.stcarry > small {
+  color: inherit;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.stcarry.wait {
+  border: 1px dashed currentColor;
+  background: none;
+}
+.stcarry.wait b {
+  font-weight: 400;
+}
+@container pairboard (max-width: 680px) {
+  .pairwalk {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .pairwalk.lone {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .pwtabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .pwtab {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 2px 7px;
+    min-height: 44px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.25) !important;
+    color: var(--ink) !important;
+  }
+  .pwtab .pwstate {
+    padding: 0 7px;
+    font-size: 11.5px;
+  }
+  .pwtab .pwstate.open {
+    background: var(--gold);
+    color: #241a08;
+  }
+  .pwtab.dream.on {
+    border-color: var(--dream-ink);
+    background: #2d3568 !important;
+    color: #dfe5ff !important;
+  }
+  .pwtab.waking.on {
+    border-color: var(--waking-ink);
+    background: #5a3c1f !important;
+    color: #ffe9c4 !important;
+  }
+  /* 갈래 이름은 위의 단추에 이미 있다. */
+  .pairwalk:not(.lone) .pwside > header > .wayart,
+  .interboard .pairwalk:not(.lone) .pwside > header > b {
+    display: none;
+  }
+  .pairwalk[data-shown='a'] .pwside[data-side='b'],
+  .pairwalk[data-shown='b'] .pwside[data-side='a'] {
+    display: none;
+  }
+}
