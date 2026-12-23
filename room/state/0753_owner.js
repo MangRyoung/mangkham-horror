@@ -81,7 +81,8 @@
 
   /* 쓰러지거나 후퇴한 조사자가 조종하던 이야기 자산: 카드 글에 따라 갈 곳이 갈려(판을 떠남 · 다른 조사자에게) 탁자가 치우지 않고 알린다. */
   function noteLeftBehind(table, seat) {
-    const left = seat.play.filter((item) => isUnowned(seat, item.code));
+    /* 「강제 쓰러짐 뒤」가 적힌 카드는 제 줄이 넘겨준다. */
+    const left = seat.play.filter((item) => isUnowned(seat, item.code) && !MKH.auto.forced(item.code, '쓰러짐 뒤').length);
     if (left.length) {
       log(
         table,

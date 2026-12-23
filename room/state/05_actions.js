@@ -65,7 +65,11 @@
     const engaged = table.enemies.filter((enemy) => enemy.engaged === seat.id);
     const reach = act.reach || (act.kind === 'fight' && seat.farFight ? '까지' : '');
     const here = engaged.length && !reach ? engaged : table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at);
-    return enemiesByReach(table, seat, reach, here).map((enemy) => enemy.uid);
+    const traits = act.onlyTrait ? act.onlyTrait.split('|') : [];
+    const pool = traits.length && !reach ? table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at) : here;
+    return enemiesByReach(table, seat, reach, pool)
+      .filter((enemy) => traitsFit(enemy.code, traits))
+      .map((enemy) => enemy.uid);
   }
 
   function enemiesByReach(table, seat, reach, here) {
@@ -1188,12 +1192,15 @@
     if (fresh && !spawn && !trait && currentThreadCodes(table).some((one) => MKH.auto.plainToPursuit(one))) {
       return { uid: nextUid(table), code, damage: 0, exhausted: false, at: '', engaged: '', gone: '추격' };
     }
-    const found = spawn ? spawn.split(' or ').flatMap((name) => placesNamed(table, name)) : [];
+    const found = spawn ? spawnPlaces(table, spawnNamed(table, spawn.split(' or ')), false) : [];
     if (found.length > 1 && autoOn(table)) {
       return askSpawn(table, { uid: nextUid(table), code, damage: 0, exhausted: false, at: '', engaged: '' }, found, '적힌 장소');
     }
     const place = found.length === 1 ? found[0] : trait && seat ? nearestWithTrait(table, placeOf(table, seat.at), trait) : null;
     const enemy = { uid: nextUid(table), code, damage: 0, exhausted: false, at: place ? place.uid : seat ? seat.at : '', engaged: '' };
+    if (fresh && !place && !spawn && !trait && noSpawnAt(placeOf(table, enemy.at))) {
+      return Object.assign(enemy, { at: '', gone: '버리기' });
+    }
     if (place) {
       autoLog(table, '「' + nameOf(code) + '」 — 「' + placeWord(place) + '」에 출현했어요.');
     } else if ((spawn || trait) && table.places.length) {

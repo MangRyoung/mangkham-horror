@@ -147,7 +147,7 @@
     const codes = dealFrom(table, effect.count, []);
     table.dealt = readIcons(codes);
     tellDeal(table, item, '조우 덱 맨 위 ' + codes.length + '장');
-    happen('조우 덱 버림', { seat: seat && seat.id, place: seat && seat.at });
+    happen('조우 덱 버림', { seat: seat && seat.id, place: seat && seat.at, codes });
     dealSettle(table, seat, item, effect);
   }
 

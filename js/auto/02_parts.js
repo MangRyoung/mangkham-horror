@@ -15,6 +15,8 @@
     [/^난이도 (손으로|가장 높은 장막)$/, (found) => ({ difficulty: found[1] })],
     /* 12-22 미끼 던지기 · 오닉스 오망성: 이어진 장소의 적도(「만」이면 그 적만) 고를 수 있는 전투 · 회피. */
     [/^대상 이어진 곳(까지|만)$/, (found) => ({ reach: found[1] })],
+    /* 12-23 비전 마법식 [흉물] · 혼령 그물 [유령]: 그 특성의 적만 고를 수 있는 전투 · 회피. */
+    [/^대상 특성 (\S+)$/, (found) => ({ onlyTrait: found[1] })],
     /* 12-19 아르카트의 칼날: 이 카드의 토큰(자원) 1개마다 +1, 성공하면 토큰을 최대 n 덜어 그만큼 피해를 더. */
     [/^보정 토큰마다 \+1$/, () => ({ perToken: true })],
     [/^성공하면 토큰 최대 (\d+) 덜어 추가 피해$/, (found) => ({ tokenExtra: Number(found[1]) })],
@@ -121,6 +123,7 @@
       noOutcome: false,
       difficulty: '',
       reach: '',
+      onlyTrait: '',
       perToken: false,
       tokenExtra: 0,
       effects: [],

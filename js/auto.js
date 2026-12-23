@@ -2436,7 +2436,7 @@ MKH.auto = (function () {
       ['고른 적이 그 장소의 단서를 제 위로', '고른 적 장소 단서 1 가져가기'],
     ],
     [
-      /^고른 적 ((?:(?:전투|회피|체력|피해|공포) \+(?:\d+|X) ?)+)(차례|단계|라운드)까지$/,
+      /^고른 적 ((?:(?:전투|회피|체력|피해|공포|교섭) \+(?:\d+|X) ?)+)(차례|단계|라운드)까지$/,
       'pickedPlus',
       (found) => ({ words: found[1], until: found[2] }),
       ['고른 적의 수치를 그때까지 올림', '고른 적 전투 +1 회피 +1 라운드까지'],
@@ -5049,6 +5049,32 @@ MKH.auto = (function () {
     [/^이어진 곳에 적 카드 (\S+)$/, (found) => ({ kind: 'foeBeside', want: true, codes: found[1].split('|') })],
     [/^여기 보급품 없음 (\S+)$/, (found) => ({ kind: 'supplyLacks', want: true, name: found[1] })],
   );
+  /* ── 조각 01_effects_world_zzzzzzlast.js — 「참고」로만 알리던 카드들의 일 · 조건(실행 room/state 079999_zzzzzzzzlast) ── */
+  /* 12-23 망령 「손으로 남은거 못해본 것 다 해봐」: 카드 창에 글로만 적어 두던 조우 카드의 나머지. */
+  EFFECTS.push(
+    [
+      /^뽑은 토큰을 주머니의 토큰으로 보기$/,
+      'tokenAsAny',
+      () => ({}),
+      ['뽑은 토큰을 주머니에 있는 다른 토큰 하나로 치기(고르기)', '뽑은 토큰을 주머니의 토큰으로 보기'],
+    ],
+    [
+      /^라운드까지 순환 난이도 ([+-]\d+)$/,
+      'circleHard',
+      (found) => ({ by: Number(found[1]) }),
+      ['이번 라운드의 「순환」 판정 난이도', '라운드까지 순환 난이도 +2'],
+    ],
+    [
+      /^이번 라운드 다음 이동 행동 \+(\d+)$/,
+      'nextMoveToll',
+      (found) => ({ by: Number(found[1]) }),
+      ['이번 라운드의 다음 이동에 행동을 더', '이번 라운드 다음 이동 행동 +1'],
+    ],
+  );
+  MORE_IF_CONDS.push(
+    [/^방금 장소 카드 (\S+)$/, (found) => ({ kind: 'eventPlaceIs', want: true, codes: found[1].split('|') })],
+    [/^어디든 지님 (\S+)$/, (found) => ({ kind: 'keepsCard', want: true, codes: found[1].split('|') })],
+  );
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [
@@ -5066,6 +5092,8 @@ MKH.auto = (function () {
     [/^난이도 (손으로|가장 높은 장막)$/, (found) => ({ difficulty: found[1] })],
     /* 12-22 미끼 던지기 · 오닉스 오망성: 이어진 장소의 적도(「만」이면 그 적만) 고를 수 있는 전투 · 회피. */
     [/^대상 이어진 곳(까지|만)$/, (found) => ({ reach: found[1] })],
+    /* 12-23 비전 마법식 [흉물] · 혼령 그물 [유령]: 그 특성의 적만 고를 수 있는 전투 · 회피. */
+    [/^대상 특성 (\S+)$/, (found) => ({ onlyTrait: found[1] })],
     /* 12-19 아르카트의 칼날: 이 카드의 토큰(자원) 1개마다 +1, 성공하면 토큰을 최대 n 덜어 그만큼 피해를 더. */
     [/^보정 토큰마다 \+1$/, () => ({ perToken: true })],
     [/^성공하면 토큰 최대 (\d+) 덜어 추가 피해$/, (found) => ({ tokenExtra: Number(found[1]) })],
@@ -5172,6 +5200,7 @@ MKH.auto = (function () {
       noOutcome: false,
       difficulty: '',
       reach: '',
+      onlyTrait: '',
       perToken: false,
       tokenExtra: 0,
       effects: [],
@@ -8711,12 +8740,20 @@ MKH.auto = (function () {
     (found) => ({ op: 'boardRoads', how: found[1], hub: found[2] || '' }),
     ['안내서가 정한 판 전체의 길(축과 고리는 가운데 장소 번호를 뒤에)', '세팅: 판 길 이웃 칸'],
   ]);
+  /* ── 조각 03_syntax_vwlast.js — 「참고」로만 알리던 카드들의 줄(실행 room/state 079999_zzzzzzzzlast) ── */
+  SYNTAX.push([
+    /^출현 고르기: 새 장소 더미 (\S+)$/,
+    'spawnPick',
+    (found) => ({ pick: '새 장소', trait: '', pile: found[1] }),
+    ['출현 — 그 더미의 무작위 장소를 판에 놓고 거기에', '출현 고르기: 새 장소 더미 요스_장소'],
+  ]);
   /* ── 조각 04_check.js — 줄 종류 · 추천기 · 본보기 · 구문 확인 ── */
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
   const CARD_KINDS = [
     'wind',
     'staysPut',
+    'markName',
     'cosmosWays',
     'cosmosInstead',
     'doomKept',
@@ -10337,6 +10374,11 @@ MKH.auto = (function () {
     return (effects('scen', referenceCode, 'markName')[0] || { name: '' }).name;
   }
 
+  /* 카드에 적은 「표시 이름: 화물」 — 그 장소(또는 주요사건 옆 카드)가 정하는 이름. */
+  function cardMarkName(code) {
+    return (effects('cards', code, 'markName')[0] || { name: '' }).name;
+  }
+
   /* 「표시 토큰 합: 6 90023 엘스페스_기억」 — { limit, code, counter }, 없으면 undefined. */
   function markTally(referenceCode) {
     return effects('scen', referenceCode, 'markTally')[0];
@@ -11072,6 +11114,7 @@ MKH.auto = (function () {
     guideAnswers,
     guideCounts,
     markName,
+    cardMarkName,
     markTally,
     around,
     count,

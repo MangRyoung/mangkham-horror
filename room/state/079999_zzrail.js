@@ -202,7 +202,9 @@
   function reachesLaid(table, seat, place, code) {
     const here = placeOf(table, seat.at);
     const near = here && Math.abs(here.row - place.row) + Math.abs(here.col - place.col);
-    return near === 0 || (near === 1 && MKH.auto.reachesNext(code));
+    /* 12-23 퇴로가 막혔다(04228): 「이어진 장소의 조사자도 이 능력을 쓸 수 있다」 — 옆 칸이 아니라 길로 이어진 곳. */
+    const linked = here && MKH.auto.hasCardRule(code, '이어진 곳에서도 판정') && neighbors(table, here).some((one) => one.uid === place.uid);
+    return near === 0 || (near === 1 && MKH.auto.reachesNext(code)) || Boolean(linked);
   }
 
   /* ── 참조 카드 ── 지금 쓰는 카드와 면. 여느 시나리오는 난이도가 면을 정하고, 짝이 있는 시나리오(바위에 새겨져 있나니)는 난이도가 카드를, 진행이 면을 정한다. */

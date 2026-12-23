@@ -4,6 +4,7 @@
   const CARD_KINDS = [
     'wind',
     'staysPut',
+    'markName',
     'cosmosWays',
     'cosmosInstead',
     'doomKept',

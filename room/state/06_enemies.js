@@ -102,7 +102,11 @@
       autoLog(table, '「' + nameOf(code) + '」 — 단서가 가장 많은 ' + prey[0].name + '과(와) 교전한 채 출현했어요.');
       return enemy;
     }
-    const found = SPAWN_PICKS[pick.pick](table, seat, pick.trait).filter((place) => pick.trait || !isVoid(place));
+    const found = spawnPlaces(
+      table,
+      SPAWN_PICKS[pick.pick](table, seat, pick.trait).filter((place) => pick.trait || !isVoid(place)),
+      pick.pick.startsWith('빈'),
+    );
     if (found.length === 1) {
       enemy.at = found[0].uid;
       autoLog(
@@ -130,7 +134,8 @@
      다 없으면 「없으면 …」(급증 · 섞고 급증 · 추격)은 갓 뽑은 적(fresh)만 — 그 밖에는 판의 모든 장소에서 사람이 고른다. */
   const SPAWN_WAYS = {
     곳: (table, enemy, seat, pick, fresh) => {
-      const found = placesByRules(table, seat, { code: enemy.code, uid: enemy.uid }, pick.rules);
+      const empty = pick.rules.some((rule) => rule.words.includes('빈'));
+      const found = spawnPlaces(table, placesByRules(table, seat, { code: enemy.code, uid: enemy.uid }, pick.rules), empty);
       if (found.length === 1) {
         return spawnsAt(table, enemy, seat, found[0]);
       }

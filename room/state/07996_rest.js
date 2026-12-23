@@ -688,13 +688,14 @@
   }
 
   /* 교섭으로 연 판정이면 표시하고, 교섭 때만 붙는 카드(멋들어진 의상 · 순찰 …)를 넣는다. */
-  function markParley(table) {
+  function markParley(table, foe) {
     const { test } = table;
     if (!test || test.parley) {
       return;
     }
     test.parley = true;
     const mods = parleyMods(table.seats[test.seat]);
+    mods.hard += foe ? markBonus(foe, 'parley') : 0;
     test.difficulty = Math.max(0, test.difficulty + mods.hard);
     test.mod += mods.mod;
     if (mods.hard || mods.mod) {

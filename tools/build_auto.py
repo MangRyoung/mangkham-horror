@@ -3617,6 +3617,8 @@ def replace_acts(kept, lines):
     drop_same_tests(kept, lines)
     drop_same_reactions(kept, lines)
     heads = {ACT_LINE.match(line).group() for line in lines if ACT_LINE.match(line)}
+    # 12-23 카르코사의 첨탑: 손으로 「단추 조사 — …」를 적었으면 글에서 만든 「행동 조사」는 같은 능력이다.
+    heads |= {'행동 ' + kind for kind in ('조사', '전투', '회피') if any(line.startswith('단추 ' + kind + ' —') for line in lines)}
     # 12-22 일진광풍 · 「여기로 와 보시지!」: 손으로 「내면:」만 적은 카드는 글에서 만든 행동 줄을 모두 걷는다(내면 하는 일이 판정까지 연다).
     if not heads and any(line.startswith('내면:') for line in lines):
         heads = {ACT_LINE.match(line).group() for line in kept if ACT_LINE.match(line)}

@@ -527,7 +527,7 @@
       enemy.engaged = '';
     }
   });
-  const MARK_KEYS = { 전투: 'fight', 회피: 'evade', 체력: 'health', 피해: 'damage', 공포: 'horror' };
+  const MARK_KEYS = { 전투: 'fight', 회피: 'evade', 체력: 'health', 피해: 'damage', 공포: 'horror', 교섭: 'parley' };
 
   function marksOf(enemy, what) {
     return (enemy.marks || []).some((mark) => mark.what === what);

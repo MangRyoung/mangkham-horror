@@ -657,6 +657,11 @@
     return (effects('scen', referenceCode, 'markName')[0] || { name: '' }).name;
   }
 
+  /* 카드에 적은 「표시 이름: 화물」 — 그 장소(또는 주요사건 옆 카드)가 정하는 이름. */
+  function cardMarkName(code) {
+    return (effects('cards', code, 'markName')[0] || { name: '' }).name;
+  }
+
   /* 「표시 토큰 합: 6 90023 엘스페스_기억」 — { limit, code, counter }, 없으면 undefined. */
   function markTally(referenceCode) {
     return effects('scen', referenceCode, 'markTally')[0];
@@ -1392,6 +1397,7 @@
     guideAnswers,
     guideCounts,
     markName,
+    cardMarkName,
     markTally,
     around,
     count,

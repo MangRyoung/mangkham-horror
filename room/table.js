@@ -361,9 +361,10 @@ MKH.table = (function () {
     rules().threadHurtForced(before, after);
     if (!undoing) {
       rules().happenings(before, after);
+      rules().lastSweep(before, after);
       rules().dropUnowned(before, after);
     }
-    rules().checkDefeats(after);
+    rules().settleDefeats(after, !undoing);
     rules().checkObjective(after);
     rules().topShown(after);
     if (!undoing) {
@@ -1746,7 +1747,7 @@ MKH.table = (function () {
         view().counter('placeDoom', place.doom, '파멸', 0, '', 'doom') +
         view().counter('placeFlood', place.flood || 0, '범람(1 부분 · 2 완전)') +
         (place.civilians !== undefined ? view().counter('placeCivilians', place.civilians, '민간인') : '') +
-        view().counter('placeMark', place.marks || 0, rules().markWord(table())) +
+        view().counter('placeMark', place.marks || 0, rules().markWord(table(), place)) +
         view().tagField(place) +
         (place.revealed ? view().counter('placeShroud', place.shroudBy || 0, '장막값 보정 (손으로)') : '') +
         barrierCounters(place) +

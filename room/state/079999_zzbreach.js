@@ -4,15 +4,16 @@
   const markRule = (table) => MKH.auto.incursion(table.agenda.codes[table.agenda.at] || '');
 
   /* 장소의 표시 토큰을 부르는 이름. */
-  function markWord(table) {
-    return (markRule(table) || { name: MKH.auto.markName(table.ref) || '표시 토큰' }).name;
+  function markWord(table, place) {
+    const own = [place].concat(table.agendaSide || []).map((one) => (one ? MKH.auto.cardMarkName(one.code) : ''));
+    return (markRule(table) || { name: own.find(Boolean) || MKH.auto.markName(table.ref) || '표시 토큰' }).name;
   }
 
   function addMarks(table, seat, place, by) {
     const rule = by > 0 && autoOn(table) ? markRule(table) : null;
     if (!rule) {
       place.marks = Math.max(0, (place.marks || 0) + by);
-      autoLog(table, '「' + placeWord(place) + '」 — ' + markWord(table) + ' ' + place.marks + '개.');
+      autoLog(table, '「' + placeWord(place) + '」 — ' + markWord(table, place) + ' ' + place.marks + '개.');
       tellMarked(seat, place, by);
       return;
     }

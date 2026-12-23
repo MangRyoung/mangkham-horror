@@ -360,9 +360,10 @@ MKH.table = (function () {
     rules().threadHurtForced(before, after);
     if (!undoing) {
       rules().happenings(before, after);
+      rules().lastSweep(before, after);
       rules().dropUnowned(before, after);
     }
-    rules().checkDefeats(after);
+    rules().settleDefeats(after, !undoing);
     rules().checkObjective(after);
     rules().topShown(after);
     if (!undoing) {

@@ -52,9 +52,10 @@
 
   /* 12-19 「계속」: 차례 끝 강제의 「조우 덱 맨 위 버리기」(잊힌 것들의 저주 등). */
   function effectEncounterTopDiscard(table, seat, item, effect) {
+    const codes = table.enc.deck.slice(0, effect.count);
     discardEncounterTop(table, effect.count);
     autoLog(table, '「' + nameOf(item.code) + '」 — 조우 덱 맨 위 ' + effect.count + '장을 버렸어요.');
-    happen('조우 덱 버림', { seat: seat && seat.id, place: seat && seat.at });
+    happen('조우 덱 버림', { seat: seat && seat.id, place: seat && seat.at, codes });
   }
 
   /* 「여기 조사자마다( 이어진 곳까지): …」: 이 카드가 있는 장소(와 이어진 장소)의 조사자마다 뒤의 일을 한다. */

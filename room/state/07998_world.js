@@ -385,7 +385,9 @@
     }),
     pickedPlus: picked((table, seat, enemy, effect) => {
       const mods = {};
-      Array.from(effect.words.matchAll(/(전투|회피|체력|피해|공포) \+(\d+)/g)).forEach(([, word, count]) => (mods[MARK_KEYS[word]] = Number(count)));
+      Array.from(effect.words.matchAll(/(전투|회피|체력|피해|공포|교섭) \+(\d+)/g)).forEach(
+        ([, word, count]) => (mods[MARK_KEYS[word]] = Number(count)),
+      );
       enemy.marks = (enemy.marks || []).concat({ until: effect.until, what: effect.words.trim(), mods });
       log(table, '「' + nameOf(enemy.code) + '」 — ' + effect.until + ' 끝까지 ' + effect.words.trim() + '.');
     }),

@@ -2397,7 +2397,10 @@
     );
     delete table.target;
     if (table.test !== testBefore && parley) {
-      markParley(table);
+      markParley(table, foe);
+    }
+    if (table.test !== testBefore && button.label.startsWith('순환')) {
+      markCircle(table);
     }
     return true;
   }

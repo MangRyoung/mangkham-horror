@@ -86,7 +86,10 @@
 
   NEEDS.needSupply = (table, card, effect, seat) => {
     const packs = packsOf(table);
-    return !packs || seatList(table).some((one) => (one === seat || (effect.here && one.at === seat.at)) && packs[one.id].includes(effect.name));
+    return (
+      !packs ||
+      seatList(table).some((one) => (one === seat || (effect.here && one.at === seat.at)) && packs[one.id].includes(effect.name.replace(/_/g, ' ')))
+    );
   };
   NEED_WORDS.needSupply = '보급품에 그 물건이 있어야 해요';
 

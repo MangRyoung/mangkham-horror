@@ -419,7 +419,10 @@
     if (count > 0) {
       place.marks -= count;
       table.act.res = (table.act.res || 0) + count;
-      autoLog(table, '「' + placeWord(place) + '」의 ' + markWord(table) + ' ' + count + '개를 주요목적으로 옮겼어요(지금 ' + table.act.res + ').');
+      autoLog(
+        table,
+        '「' + placeWord(place) + '」의 ' + markWord(table, place) + ' ' + count + '개를 주요목적으로 옮겼어요(지금 ' + table.act.res + ').',
+      );
     }
   }
 

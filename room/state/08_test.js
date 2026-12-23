@@ -1605,6 +1605,8 @@
     setFacing,
     engagedForced,
     engageSweep,
+    lastSweep,
+    settleDefeats,
     sweepMinis,
     dropUnowned,
     isUnowned,

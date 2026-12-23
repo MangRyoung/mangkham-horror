@@ -706,7 +706,7 @@ MKH.tableview = (function () {
   function markBadge(table, place) {
     const rule = rules().markRule(table);
     const full = rule && place.marks >= rule.limit;
-    const title = rules().markWord(table) + (full ? ' — 가득 찼어요. 하나 더 놓이면 침습이 일어나요' : '');
+    const title = rules().markWord(table, place) + (full ? ' — 가득 찼어요. 하나 더 놓이면 침습이 일어나요' : '');
     return `<span class="tok mark${full ? ' full' : ''}" title="${escape(title)}">${glyph('resource')}${place.marks}</span>`;
   }
 
