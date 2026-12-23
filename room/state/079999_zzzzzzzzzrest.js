@@ -549,6 +549,7 @@
     wornBlankSweep(after);
     giftSweep(after);
     playSweep(before, after);
+    playSweepMore(before, after);
     if (!autoOn(after)) {
       return;
     }

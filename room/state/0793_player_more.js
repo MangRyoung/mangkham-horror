@@ -293,6 +293,7 @@
     table.lastTest = {
       kind: test.kind,
       skill: test.skill,
+      parley: Boolean(test.parley),
       seat: test.seat,
       target: test.target,
       difficulty: test.difficulty,
@@ -676,6 +677,11 @@
     }));
     if (!options.length) {
       shuffle(table.enc.deck);
+      if ((effect.none || []).length) {
+        autoLog(table, '「' + nameOf(item.code) + '」 — 그런 적이 없어 조우 덱을 섞었어요.');
+        runEffects(table, seat, item, effect.none);
+        return;
+      }
     }
     askOne(table, seat, item, options, '그런 적이 없어요(조우 덱은 섞었어요). 카드의 「없으면」 글이 있으면 손으로 해 주세요.');
   }
@@ -756,6 +762,7 @@
     '버린 더미 맨 위': (table, seat) => [[seat, 'discard']],
     '모두의 버린 더미': (table) => seatList(table).map((one) => [one, 'discard']),
     덱: (table, seat) => [[seat, 'deck']],
+    '아무 덱': (table) => standingSeats(table).map((one) => [one, 'deck']),
     '덱과 버린 더미': (table, seat) => [
       [seat, 'deck'],
       [seat, 'discard'],
@@ -764,8 +771,8 @@
 
   /* 그 더미의 카드들: [{ code, owner, pile }] (같은 카드는 하나만). 「덱 위 9장」은 위에서 그만큼. */
   function cardsIn(table, seat, from, fits) {
-    const top = from.match(/^덱 위 (\d+)장$/);
-    const piles = top ? PLAY_PILES.덱(table, seat) : PLAY_PILES[from](table, seat);
+    const top = from.match(/덱 위 (\d+)장$/);
+    const piles = top ? PLAY_PILES[from.startsWith('아무') ? '아무 덱' : '덱'](table, seat) : PLAY_PILES[from](table, seat);
     const seen = new Set();
     return piles.flatMap(([owner, pile]) =>
       owner[pile]
@@ -1052,6 +1059,8 @@
       owner.play
         .filter((asset) => asset.uid !== item.uid && (MKH.data.card(asset.code) || {}).type_code === 'asset' && traitsFit(asset.code, effect.traits))
         .filter((asset) => !effect.slotted || (MKH.data.card(asset.code) || {}).slot)
+        .filter((asset) => !effect.faction || factionsOf(asset.code).includes(effect.faction))
+        .filter((asset) => !effect.oneHand || !/x2/.test(String((MKH.data.card(asset.code) || {}).real_slot || '')))
         .filter((asset) => !effect.uses.length || effect.uses.includes(MKH.auto.usesLabel(asset.code)))
         .filter((asset) => assetSuits(asset, effect.effects) && !(effect.once && !eachFree(table, item.code + '/' + asset.uid)))
         .map((asset) => ({

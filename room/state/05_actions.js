@@ -170,7 +170,10 @@
       return;
     }
     const act = MKH.auto.acts(code)[actIndex];
+    /* 조명탄: 「하나를 고른다」의 전투 쪽을 골라 냈으면 다른 쪽(내면 줄)은 하지 않는다. */
+    seat.playedAct = /\(선택지/.test(act.label);
     playCard(table, seat, handIndex, pay);
+    delete seat.playedAct;
     /* 12-16 23:34 「야근」: 판정을 열 때 하는 일(「자원 +2」)은 판정 앞에. */
     runEffects(table, seat, { code }, actSteps(act, false));
     const actions = seat.actions;

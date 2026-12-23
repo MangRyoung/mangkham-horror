@@ -17,7 +17,9 @@
   function testDifficulty(table, kind, targetUid, seat) {
     if (kind === 'investigate') {
       const place = placeOf(table, targetUid);
-      const attached = place ? (place.attach || []).reduce((sum, code) => sum + (code.blank ? 0 : MKH.auto.attachShroud(code.code || code)), 0) : 0;
+      const attached = place
+        ? (place.attach || []).reduce((sum, code) => sum + (code.blank ? 0 : MKH.auto.attachShroud(code.code || code, code.res)), 0)
+        : 0;
       /* 12-21 손 보정(장소 창 「장막값 보정」 — 손전등 · 「이 장소의 장막값 -n」 효과를 손으로): 0 밑으로는 안 내려간다. */
       /* 해골 만능 열쇠: 「장막값: =1」이 붙어 있으면 인쇄된 값 대신. */
       const set = place
@@ -1533,6 +1535,7 @@
       airAtTurnEnd(table, seat);
       turnEndForced(table, seat);
       returnHandBack(table, seat);
+      returnLoaned(table, seat);
       delete seat.starred;
       table.enemies.forEach((enemy) => enemy.struck && (enemy.struck = enemy.struck.filter((id) => id !== seat.id)));
       clearTurnEffects(table, seat);

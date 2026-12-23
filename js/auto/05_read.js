@@ -633,8 +633,9 @@
     return line ? line.set : null;
   }
 
-  function attachShroud(code) {
-    return effects('cards', code, 'attachShroud').reduce((sum, line) => sum + line.by, 0);
+  /* 「-자원」 = 붙은 카드 위의 자원(res)만큼 — 출입문 돌파의 실마리. */
+  function attachShroud(code, res = 0) {
+    return effects('cards', code, 'attachShroud').reduce((sum, line) => sum + (line.perRes ? -res : line.by), 0);
   }
 
   /* 그 때(차례 끝 · 라운드 끝 · 조사 성공 뒤)에 하는 강제 효과(구문 「강제 <때>: …」): 줄마다 일 목록. */
@@ -882,6 +883,10 @@
   /* 구문 「내는 조건 「…」: …」. */
   function playIfs(code) {
     return effects('cards', code, 'playIf');
+  }
+
+  function handPuts(code) {
+    return effects('cards', code, 'handPut');
   }
 
   /* 구문 「카드 규칙: …」에 그 말이 있나. */
@@ -1239,6 +1244,7 @@
     sealInstead,
     hasCardRule,
     playIfs,
+    handPuts,
     cardRulesLike,
     buttons,
     gates,

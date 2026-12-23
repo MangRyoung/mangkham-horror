@@ -688,6 +688,7 @@
     const code = seat.deck.shift();
     if (code) {
       seat.hand.push(code);
+      seat.justDrawn = code;
       moveLog(table, seat.name + ': 카드를 뽑았어요.', '', { seat });
       revealWeakness(table, seat, code);
       noteDrawn(table, seat, code);
@@ -821,13 +822,15 @@
     }
     log(table, seat.name + ': 「' + card.name + '」을(를) 냈어요' + (pay ? '(자원 ' + pay + ').' : '.'));
     const effects = MKH.auto.onPlay(code);
-    if (autoOn(table) && !eventVoided(table, seat, code) && effects.length) {
+    if (autoOn(table) && !seat.playedAct && !eventVoided(table, seat, code) && effects.length) {
       autoLog(table, seat.name + ': 「' + card.name + '」 — 낸 효과를 받았어요.');
       table.target = target;
       runEffects(table, seat, { code }, effects);
       delete table.target;
     }
     settleAfterPlay(table, seat, code);
+    settleLoaned(table, seat, code);
+    noteWoven(table, seat, code);
     happen('카드 냄', { seat: seat.id, place: seat.at, codes: [code] });
   }
 
