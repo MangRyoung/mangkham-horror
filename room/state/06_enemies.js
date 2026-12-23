@@ -1457,6 +1457,7 @@
     noteFallenHeld(table, enemy);
     shedAttached(table, enemy);
     shedSwarm(table, enemy);
+    shedMerged(table, enemy);
     const card = MKH.data.card(enemy.code) || { name: enemy.code };
     if ((card.victory && !enemy.facedown) || enemy.body) {
       table.victory.push(enemy.code);

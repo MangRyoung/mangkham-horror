@@ -54,7 +54,11 @@
       return;
     }
     const yes = check(table, who, effect.cond, item) === effect.cond.want;
-    autoLog(table, '「' + nameOf(item.code) + '」 — ' + stepLine(effect.cond.text) + (yes ? ' — 맞아요.' : ' — 아니에요.'));
+    /* 뒷면이 조사자마다 여러 조건을 훑을 때(독기가 손짓하다) 할 일이 없는 「아니에요」까지 적으면 기록이 길어진다. */
+    const quiet = !yes && !effect.otherwise.length && ['act', 'agenda'].includes((MKH.data.card(item.code) || {}).type_code);
+    if (!quiet) {
+      autoLog(table, '「' + nameOf(item.code) + '」 — ' + stepLine(effect.cond.text) + (yes ? ' — 맞아요.' : ' — 아니에요.'));
+    }
     runEffects(table, seat, item, yes ? effect.then : effect.otherwise);
   }
 

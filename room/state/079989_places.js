@@ -73,6 +73,11 @@
     if (!autoOn(table) || !from || !to || from === to) {
       return true;
     }
+    const barred = frontBar(table, seat, from, to);
+    if (barred) {
+      log(table, '알림 — ' + seat.name + ': ' + barred + ' 손으로는 장소 창의 「행동 없이 이동」.');
+      return false;
+    }
     const kept = table.event;
     table.event = { what: '떠남', seat: seat.id, place: from.uid, from: from.uid, to: to.uid };
     const gates = gatesOn(table, seat, from, to).filter((gate) => forcedFits(table, seat, gate.item, gate.effects));

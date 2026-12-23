@@ -1228,7 +1228,7 @@
   /* 적 단계: 준비된 교전 중인 적이 교전 상대에게 피해 · 공포를 주고 소진한다. 사냥꾼(구문 「키워드: 사냥꾼」)은 먼저 한 걸음 움직인다. 특수 공격은 손으로. */
   /* 12-17 11:30: 거대한 적(적-장소 포함)은 교전 대신 그 장소의 조사자 모두와 교전한 것으로 친다 — 적 단계에 그 장소의 조사자마다 공격한다(규칙서 「거대」). 전에는 교전이 없어 공격하지 않았다. */
   function isMassive(enemy) {
-    return MKH.auto.hasKeyword(enemy.code, KEYWORD_MASSIVE) || isEnemyLocation(enemy.code);
+    return [enemy.code].concat(enemy.merged || []).some((code) => MKH.auto.hasKeyword(code, KEYWORD_MASSIVE)) || isEnemyLocation(enemy.code);
   }
 
   /* 거대 적 하나가 그 장소의 조사자마다 공격하고 소진한다. */

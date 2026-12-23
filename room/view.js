@@ -393,6 +393,12 @@ MKH.tableview = (function () {
   /* 12-22 이름표(「이치타카의 사냥감」 · 「납치범」 — state 079997_tags): 판 위 딱지와 적 · 장소 창의 이름 칸. */
   const tagText = (thing) => (thing.tag || '').replace(/_/g, ' ');
 
+  /* 12-23 마녀의 시간 · 죽음의 문턱에서: 어느 조사자 「앞」의 장소인지. */
+  function ownBadge(table, place) {
+    const seat = table.seats[place.ownSeat];
+    return seat ? `<span class="tok tag" title="이 조사자 앞의 장소 — 다른 조사자는 들어가지 못할 수 있어요">${escape(seat.name)} 앞</span>` : '';
+  }
+
   function tagBadge(thing) {
     return thing.tag ? `<span class="tok tag" title="이름표 — 창에서 고치거나 지워요">${escape(tagText(thing))}</span>` : '';
   }
@@ -723,6 +729,7 @@ MKH.tableview = (function () {
         ? '<span class="tok tag" title="단서가 없으면 그 장소의 조사자가 뒤집어 읽어요">장막</span>'
         : '') +
       tagBadge(place) +
+      ownBadge(table, place) +
       (place.infested ? '<span class="tok tag" title="감염된 장소(깨어난 악몽) — 장소 창에서 풀기">감염</span>' : '') +
       (place.civilians
         ? `<span class="tok tag" title="이 장소의 민간인(죽음과 혹서) — 장소 창에서 구하기 · 고치기">민간인 ${place.civilians}</span>`
@@ -1682,6 +1689,9 @@ MKH.tableview = (function () {
     }
     if (seat.atRisk) {
       return '위태 — 피해 나누기';
+    }
+    if (seat.captured) {
+      return '붙잡힘';
     }
     return seat.done ? '턴 끝' : seat.id === table.active ? '지금 턴' : '대기';
   }

@@ -139,7 +139,7 @@
     if (word in HUNT_SWAP && hunts.includes(MKH.auto.faction(code))) {
       return HUNT_SWAP[word];
     }
-    return MKH.auto.hasKeyword(code, word) || threadKeyword(table, code, word);
+    return MKH.auto.hasKeyword(code, word) || threadKeyword(table, code, word) || mergedWord(table, code, word);
   }
 
   function factionOrder(table) {
