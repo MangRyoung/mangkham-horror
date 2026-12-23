@@ -548,6 +548,7 @@
   function restSweep(before, after) {
     wornBlankSweep(after);
     giftSweep(after);
+    playSweep(before, after);
     if (!autoOn(after)) {
       return;
     }

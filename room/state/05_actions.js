@@ -62,7 +62,17 @@
     if (act.kind === 'investigate') {
       return seat.at ? [seat.at] : [];
     }
-    const engaged = table.enemies.filter((enemy) => enemy.engaged === seat.id);
+    if (act.kind === 'fight' && seat.hiddenRound) {
+      return [];
+    }
+    if (act.aim) {
+      return foesWithin(table, seat, { code: '', uid: '' }, act.aim).map((enemy) => enemy.uid);
+    }
+    const mine = table.enemies.filter((enemy) => enemy.engaged === seat.id);
+    /* 12-23 같은 장소의 다른 조사자와 교전한 적도 칠 수 있다(빗나가면 그 조사자가 맞는다 — strayShot). 회피는 나와 교전한 적만. */
+    const theirs =
+      act.kind === 'fight' ? table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at && enemy.engaged && enemy.engaged !== seat.id) : [];
+    const engaged = mine.concat(mine.length ? theirs : []);
     const reach = act.reach || (act.kind === 'fight' && seat.farFight ? '까지' : '');
     const here = engaged.length && !reach ? engaged : table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at);
     const traits = act.onlyTrait ? act.onlyTrait.split('|') : [];
@@ -88,7 +98,7 @@
       log(table, seat.name + ': 「' + nameOf(item.code) + '」 — ' + act.label + '은(는) 지금 쓸 수 없어요(조건이 안 맞아요).');
       return;
     }
-    if (actStopped(table, seat, item, act.fast ? '신속' : '행동')) {
+    if (actStopped(table, seat, item, act.fast ? '신속' : '행동') || actSpent(table, item, act)) {
       return;
     }
     runEffects(table, seat, item, actSteps(act, false));
@@ -120,6 +130,7 @@
       table.test.skill = act.skill;
     }
     ruleSkill(table);
+    takeNextUse(table, seat, item);
     /* 12-16 23:51: [fast] 판정 능력(교살용 와이어 · 루거)은 행동을 쓰지 않는다. */
     if (act.fast) {
       seat.actions = actions;

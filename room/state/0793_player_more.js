@@ -638,10 +638,12 @@
   }
 
   function effectSplitHits(table, seat, item, effect) {
-    const pool = enemiesWithin(table, seat, effect.near ? '1칸' : '여기');
-    const rest = effect.count > 1 ? [Object.assign({}, effect, { count: effect.count - 1 })] : [];
+    const pool = enemiesWithin(table, seat, effect.engaged ? '교전' : effect.near ? '1칸' : '여기');
+    /* 화염 방사기: 판정에서 얻은 추가 피해도 나눌 몫에 더한다. */
+    const count = effect.count + (effect.more ? Math.max(0, ((table.lastTest || {}).amount || 1) - 1) : 0);
+    const rest = count > 1 ? [Object.assign({}, effect, { count: count - 1, more: false })] : [];
     const options = pool.map((enemy) => ({
-      text: '「' + nameOf(enemy.code) + '」에게 피해 1 (남은 ' + effect.count + ')',
+      text: '「' + nameOf(enemy.code) + '」에게 피해 1 (남은 ' + count + ')',
       tile: { enemy: enemy.uid },
       effects: [{ op: 'onEnemy', uid: enemy.uid, effects: [{ op: 'hurtPicked', count: 1, elite: 0 }] }].concat(rest),
     }));

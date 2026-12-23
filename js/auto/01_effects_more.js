@@ -274,9 +274,9 @@
       ['내 피해(공포 · 둘 다)를 그 적에게 피해로 옮기기', '내 피해 1 판정한 적에게'],
     ],
     [
-      /^피해 나누기 (\d+)( 이어진 곳까지)?$/,
+      /^피해 나누기 (\d+)( 이어진 곳까지)?( 교전)?( 추가까지)?$/,
       'splitHits',
-      (found) => ({ count: Number(found[1]), near: Boolean(found[2]) }),
+      (found) => ({ count: Number(found[1]), near: Boolean(found[2]), engaged: Boolean(found[3]), more: Boolean(found[4]) }),
       ['같은 장소의 적에게 피해를 1씩 골라 나누기', '피해 나누기 3'],
     ],
     [

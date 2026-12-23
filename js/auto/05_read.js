@@ -879,6 +879,11 @@
     return effects('cards', code, 'sealInstead').some((rule) => rule.tokens.includes(token));
   }
 
+  /* 구문 「내는 조건 「…」: …」. */
+  function playIfs(code) {
+    return effects('cards', code, 'playIf');
+  }
+
   /* 구문 「카드 규칙: …」에 그 말이 있나. */
   function hasCardRule(code, rule) {
     return effects('cards', code, 'cardRule').some((line) => line.rules.includes(rule));
@@ -1233,6 +1238,7 @@
     sealUse,
     sealInstead,
     hasCardRule,
+    playIfs,
     cardRulesLike,
     buttons,
     gates,

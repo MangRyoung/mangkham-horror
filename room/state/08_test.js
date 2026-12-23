@@ -993,6 +993,8 @@
     const failed = result.drawn && !result.success && !commitRulesNow(table).some((rule) => rule.noFail);
     if (failed && autoOn(table)) {
       commitFailEffects(table, liveCards(table, cards));
+      seat.turnFails = (seat.turnFails || 0) + 1;
+      strayShot(table);
       laterEffects(table, table.test.failDo);
       table.lastMargin = -shortfall(table);
       investigateFailedForced(table);
@@ -1102,6 +1104,8 @@
     /* 12-17 09:34 「공격을 취소한다」 사건(포위 · 몸으로 막기 …)이 무르도록 가장 최근 공격을 적어 둔다. */
     table.lastAttack = { seat: seat.id, enemy: enemy.uid, damage: strike.damage, horror: strike.horror, logN: table.logN || 0 };
     seat.struckRound = table.round;
+    /* 12-23 정비공의 렌치: 지난 내 차례가 끝난 뒤로 나를 공격한 적(차례가 끝날 때 비운다). */
+    enemy.struck = (enemy.struck || []).concat(seat.id);
     log(table, '「' + card.name + '」이(가) ' + seat.name + '을(를) 공격: 피해 ' + strike.damage + ' · 공포 ' + strike.horror + '.');
     /* 12-20 망령 「계속 해」(적 강제): 「이 적이 공격한 뒤」(어린 늑대 혼종 치유 · 순례자 시종 파멸 · 매복하는 그림자 …). */
     if (autoOn(table)) {
@@ -1359,6 +1363,7 @@
     }
     seat.did = [];
     delete seat.turnClues;
+    clearTurnCounts(seat);
     seatList(table).forEach((one) => dropBans(one, '차례'));
     portalOut(table, seat);
     turnForced(table, seat, '차례 시작');
@@ -1529,6 +1534,7 @@
       turnEndForced(table, seat);
       returnHandBack(table, seat);
       delete seat.starred;
+      table.enemies.forEach((enemy) => enemy.struck && (enemy.struck = enemy.struck.filter((id) => id !== seat.id)));
       clearTurnEffects(table, seat);
       const next = standingSeats(table).find((item) => !item.done);
       table.active = next ? next.id : table.active;
@@ -1953,6 +1959,7 @@
     searchWatched,
     playBan,
     playWhy,
+    countOf,
     topShown,
     dropLoose,
     endTally,

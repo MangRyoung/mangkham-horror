@@ -236,7 +236,15 @@
 
   function addMark(table, enemy, what) {
     enemy.marks = (enemy.marks || []).concat({ until: '라운드', what, mods: {} });
-    log(table, '「' + nameOf(enemy.code) + '」 — 라운드 끝까지 ' + what + '.');
+    log(
+      table,
+      '「' +
+        nameOf(enemy.code) +
+        '」 — 라운드 끝까지 ' +
+        what.split(':')[0] +
+        (what.includes(':') ? ' (' + table.seats[what.split(':')[1]].name + ')' : '') +
+        '.',
+    );
   }
 
   /* 「떠난곳」 = 그 이동(사건)의 앞 장소 — 라 치카 로하(교전한 조사자가 움직이면 남는다). */

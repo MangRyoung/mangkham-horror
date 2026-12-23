@@ -129,6 +129,7 @@
     'sealUse',
     'sealInstead',
     'cardRule',
+    'playIf',
     'redraw',
     'button',
     'note',
@@ -315,6 +316,7 @@
     sealUse: '봉인 풀어 쓰기',
     sealInstead: '사라질 토큰 봉인',
     cardRule: '카드 규칙',
+    playIf: '내는 조건',
     redraw: '다시 뽑기',
     button: '단추',
     note: '참고 글',
@@ -806,6 +808,10 @@
       const bad = parsed.parts.filter((part) => part.bad).map((part) => part.bad);
       const lost = parsed.conds.some((cond) => cond.kind === 'unknown') ? ['조건'] : [];
       return bad.concat(lost).length ? { ok: false, note: '모르는 조각: ' + bad.concat(lost).join(' / ') } : { ok: true, note: KIND_WORDS.always };
+    }
+    if (parsed.kind === 'playIf') {
+      const lost = parsed.conds.filter((cond) => cond.kind === 'unknown').map((cond) => cond.text);
+      return lost.length ? { ok: false, note: '모르는 조건: ' + lost.join(' / ') } : { ok: true, note: KIND_WORDS.playIf };
     }
     const optionEffects = (parsed.options || []).flatMap((option) => option.effects || []);
     const effects = parsed.act

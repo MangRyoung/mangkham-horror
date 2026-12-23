@@ -225,6 +225,9 @@
 
   /* 「피해 -1」 꼴의 치유: 동상이 있으면 나누기 창에서 무엇을 치유할지 고른다. */
   function gainWound(table, seat, item, kind, by) {
+    if (by < 0 && seat[kind] && healBarred(table, seat, kind)) {
+      return;
+    }
     if (by < 0 && frostWounds(seat).some((spot) => spot.holder[kind])) {
       effectHealSplit(table, seat, item, { kinds: [kind], scope: { who: '나만' }, one: false, each: [], count: -by });
       return;

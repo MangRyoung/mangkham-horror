@@ -304,8 +304,10 @@
     defeatIfDead(table, enemy);
   }
 
+  /* 판정이 끝난 뒤 「결정」에서 고른 일도 그 적을 찾는다(마법 걸린 칼). */
   function testedEnemy(table) {
-    return table.test && table.enemies.find((enemy) => enemy.uid === table.test.target);
+    const { target } = table.test || table.lastTest || {};
+    return target && table.enemies.find((enemy) => enemy.uid === target);
   }
 
   function effectHitTested(table, seat, item, effect) {
@@ -338,7 +340,7 @@
 
   function readyEnemies(table) {
     table.enemies.forEach((enemy) => {
-      enemy.stayDown = snareHolds(table, enemy) || enemy.stayDown;
+      enemy.stayDown = snareHolds(table, enemy) || boundDown(table, enemy) || enemy.stayDown;
       enemy.exhausted = Boolean(enemy.stayDown && enemy.exhausted);
       delete enemy.stayDown;
     });
