@@ -622,7 +622,7 @@ MKH.tableview = (function () {
       (boosted ? `<span class="tok boost" title="판의 카드가 붙여 주는 수치">${escape(boosted)}</span>` : '') +
       (enemy.clues ? `<span class="tok clue" title="단서">${glyph('clue')}${enemy.clues}</span>` : '') +
       (enemy.doom ? `<span class="tok doom" title="파멸">${glyph('doom')}${enemy.doom}</span>` : '') +
-      /* 12-23 적 위에 모으는 자원(알로사우루스의 봉인 · 교섭 자원 …)이 판에서는 안 보였다. */
+      /* 12-23 적 위에 모으는 자원(알로사우루스의 봉인 · 협상 자원 …)이 판에서는 안 보였다. */
       (enemy.res ? `<span class="tok res" title="적 위의 자원">${glyph('resource')}${enemy.res}</span>` : '') +
       tagBadge(enemy) +
       sealedHtml(enemy) +

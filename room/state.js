@@ -480,6 +480,7 @@ MKH.tablestate = (function () {
       resources: Math.max(0, START_RESOURCES + startBonus),
       damage: sheet.physical || 0,
       horror: sheet.mental || 0,
+      roundHorror: sheet.mental || 0,
       /* 12-17 00:31 맞춤형 카드 향상(시트의 custom · customNote) — 카드 창에 연 향상을 보이고, 비용 · 체력 · 정신력 바뀜을 탁자가 쓴다. */
       custom: sheet.custom || {},
       customNote: sheet.customNote || {},
@@ -2642,7 +2643,7 @@ MKH.tablestate = (function () {
     noteSpent(table, seat, pay);
     spendAction(seat, !isFast(card) && !free);
     if (!isFast(card) && !free) {
-      payExtra(table, seat, '내기');
+      payExtra(table, seat, '플레이');
     }
     if (card.type_code === 'asset') {
       putInPlay(table, seat, withCustomBonus(seat, playItem(table, code)));
@@ -3332,7 +3333,7 @@ MKH.tablestate = (function () {
   }
 
   function effectDiscardSelf(table, seat, item) {
-    /* 12-19 교섭 단추: 판의 적이면 조우 버린 더미로, 판정 뒤(성공하면 …)에 받은 카드 자리 사본이면 진짜 카드를 찾아서(078_parley selfSpot). */
+    /* 12-19 협상 단추: 판의 적이면 조우 버린 더미로, 판정 뒤(성공하면 …)에 받은 카드 자리 사본이면 진짜 카드를 찾아서(078_parley selfSpot). */
     const spot = (item.uid || item.host) && !item.side ? selfSpot(table, item) : null;
     if (spot && spot.kind === 'enemy') {
       discardEnemy(table, spot.card.uid);
@@ -3416,7 +3417,7 @@ MKH.tablestate = (function () {
       table.test.successDo = (table.test.successDo || []).concat(laterEntry(table, seat, item, effect));
     }
   }
-  /* 12-19 교섭 단추: 판정을 끝낼 때 「이 카드」를 다시 찾을 수 있게 누른 카드의 자리(uid · 장소)도 적어 둔다(078_parley selfSpot). */
+  /* 12-19 협상 단추: 판정을 끝낼 때 「이 카드」를 다시 찾을 수 있게 누른 카드의 자리(uid · 장소)도 적어 둔다(078_parley selfSpot). */
   /* 12-22: 고른 대상(table.target)도 — 「성공하면 적 쓰러뜨리기」가 판정을 열 때 고른 그 적에게. */
   function laterEntry(table, seat, item, effect) {
     return {
@@ -5185,23 +5186,27 @@ MKH.tablestate = (function () {
       log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 대상을 골라야 해요.');
       return;
     }
-    const parley = button.label.startsWith('교섭');
+    const parley = button.label.startsWith('협상');
     const foe = table.enemies.find((enemy) => enemy.uid === card.uid);
-    if (parley && (actBanned(table, seat, '교섭') || (foe && foeRule(table, foe, '교섭 안 됨')))) {
-      log(table, '알림 — 「' + nameOf(card.code) + '」: 지금은 교섭할 수 없어요(판에 나온 카드의 효과).');
+    if (parley && (actBanned(table, seat, '협상') || (foe && foeRule(table, foe, '협상 안 됨')))) {
+      log(table, '알림 — 「' + nameOf(card.code) + '」: 지금은 협상할 수 없어요(판에 나온 카드의 효과).');
       return;
     }
     if (parley && !parleyToll(table, seat)) {
       return;
     }
     if (parley) {
-      payExtra(table, seat, '교섭');
+      payExtra(table, seat, '협상');
+    }
+    /* 12-24: [행동] 협상 능력은 협상 행동이면서 활성화 행동이기도 하다(부상 넷이 가른다). */
+    if (parley && button.effects.some((effect) => effect.op === 'actions' && effect.by < 0)) {
+      noteAct(table, seat, '활성화', card.code);
     }
     if (button.effects.some((effect) => effect.op === 'actions') && (MKH.data.card(card.code) || {}).type_code === 'location') {
-      payExtra(table, seat, '발동');
+      payExtra(table, seat, '활성화');
     } else if (!parley && button.effects.some((effect) => effect.op === 'actions' && effect.by < 0)) {
       useGrant(table, seat, '', card.code);
-      noteAct(table, seat, '발동', card.code);
+      noteAct(table, seat, '활성화', card.code);
     }
     darkToll(table, seat, card.code);
     delete table.winAsk;
@@ -5347,6 +5352,9 @@ MKH.tablestate = (function () {
     if (actStopped(table, seat, item, act.fast ? '신속' : '행동') || actSpent(table, item, act)) {
       return;
     }
+    if (!act.fast && actBanned(table, seat, TEST_ACTS[act.kind])) {
+      return;
+    }
     (zoneItem(seat, 'play', item.uid) || {}).firedAt = table.round;
     noteSpent(table, seat, costOf(act.effects));
     runEffects(table, seat, item, actSteps(act, false));
@@ -5354,6 +5362,8 @@ MKH.tablestate = (function () {
     runEffects(table, seat, item, actSteps(act, true));
     if (!act.fast) {
       useGrant(table, seat, '', item.code);
+      /* 카드의 [행동] 전투 · 조사 · 회피 능력은 그 행동이면서 활성화 행동이기도 하다. */
+      noteAct(table, seat, '활성화', item.code);
     }
   }
 
@@ -5371,6 +5381,9 @@ MKH.tablestate = (function () {
     const calm = seat.farFight === '보복 없이';
     delete seat.farFight;
     startTest(table, seat, act.kind, targetUid, Boolean(act.fast));
+    if (!table.test) {
+      return;
+    }
     if (calm && act.kind === 'fight') {
       table.test.noStrikes = true;
     }
@@ -5423,6 +5436,9 @@ MKH.tablestate = (function () {
       return;
     }
     const act = MKH.auto.acts(code)[actIndex];
+    if (!act.fast && !isFast(MKH.data.card(code) || {}) && actBanned(table, seat, TEST_ACTS[act.kind])) {
+      return;
+    }
     const away = asIfBegin(table, seat, code);
     /* 조명탄: 「하나를 고른다」의 전투 쪽을 골라 냈으면 다른 쪽(내면 줄)은 하지 않는다. */
     seat.playedAct = /\(선택지/.test(act.label);
@@ -5919,6 +5935,8 @@ MKH.tablestate = (function () {
       clearTimedEffects(table, '라운드');
       table.round += 1;
       seatList(table).forEach((seat) => (seat.roundAt = seat.at));
+      /* 12-24 검은 바람에 맞서서: 라운드를 시작할 때 조사자 카드에 놓여 있던 공포(079999_zzzzzzzzzzzzleft8 roundHorrorKept). */
+      seatList(table).forEach((seat) => (seat.roundHorror = seat.horror));
     }
     table.phase = (table.phase + 1) % PHASES.length;
     clearShown(table);
@@ -11681,8 +11699,8 @@ MKH.tablestate = (function () {
       autoLog(table, '「' + placeWord(place) + '」에 파멸 +' + by + ' (지금 ' + place.doom + ').');
     }
   }
-  /* ── 조각 078_parley.js — 교섭 · [행동] 판정 단추가 「이 카드」에 하는 일 ── */
-  /* 12-19 망령 「교섭 카드부터 … 다 제작해」(교섭 · [행동] 판정 단추 약 150장 — 리타 챈틀러 · 허먼 콜린스 · 피터 워렌 · 빅토리아 데버루 …):
+  /* ── 조각 078_parley.js — 협상 · [행동] 판정 단추가 「이 카드」에 하는 일 ── */
+  /* 12-19 망령 「교섭 카드부터 … 다 제작해」(협상 · [행동] 판정 단추 약 150장 — 리타 챈틀러 · 허먼 콜린스 · 피터 워렌 · 빅토리아 데버루 …):
      단추를 단 카드 자신에게 하는 일. 카드는 판의 적 · 장소에 놓인 이야기 자산 · 조사자 영역의 카드 · 판의 장소 가운데 어디에나 있을 수 있어서
      자리를 한 벌로 찾는다(selfSpot). 판정을 연 단추의 「성공하면 · 실패하면」은 누른 카드의 uid · 장소를 적어 두었다가 판정을 끝낼 때 쓴다(laterEntry). */
   function selfSpot(table, item) {
@@ -11794,7 +11812,7 @@ MKH.tablestate = (function () {
     }
   }
 
-  /* 장소 카드의 교섭(거실 「리타 챈틀러를 조종한다」): 그 카드를 판의 장소 · 따로 둔 곳에서 찾아 플레이 영역으로. */
+  /* 장소 카드의 협상(거실 「리타 챈틀러를 조종한다」): 그 카드를 판의 장소 · 따로 둔 곳에서 찾아 플레이 영역으로. */
   function effectControlCard(table, seat, item, effect) {
     const holder = table.places.find((place) => (place.attach || []).some((one) => effect.codes.includes(one.code || one)));
     if (holder) {
@@ -13309,7 +13327,7 @@ MKH.tablestate = (function () {
     seat.turnKinds = Object.assign({}, seat.turnKinds, { [effect.kind]: ((seat.turnKinds || {})[effect.kind] || 0) + effect.by });
     log(
       table,
-      seat.name + ': 「' + nameOf(item.code) + '」 — 차례가 끝날 때까지 ' + (TEST_KINDS[effect.kind] || ['교섭'])[0] + '에 +' + effect.by + '.',
+      seat.name + ': 「' + nameOf(item.code) + '」 — 차례가 끝날 때까지 ' + (TEST_KINDS[effect.kind] || ['협상'])[0] + '에 +' + effect.by + '.',
     );
   }
 
@@ -13597,7 +13615,7 @@ MKH.tablestate = (function () {
       enemy.engaged = '';
     }
   });
-  const MARK_KEYS = { 전투: 'fight', 회피: 'evade', 체력: 'health', 피해: 'damage', 공포: 'horror', 교섭: 'parley' };
+  const MARK_KEYS = { 전투: 'fight', 회피: 'evade', 체력: 'health', 피해: 'damage', 공포: 'horror', 협상: 'parley' };
 
   function marksOf(enemy, what) {
     return (enemy.marks || []).some((mark) => mark.what === what);
@@ -16997,8 +17015,11 @@ MKH.tablestate = (function () {
 
   /* 카드의 [행동] 능력을 손으로 쓸 때: 행동 1만 빼고 기록에 남긴다(나머지는 카드대로). */
   function manualAct(table, seat, code) {
+    if (actBanned(table, seat, '활성화')) {
+      return;
+    }
     darkToll(table, seat, code);
-    noteAct(table, seat, '발동', code);
+    noteAct(table, seat, '활성화', code);
     spendAction(seat, true);
     log(table, seat.name + ': 「' + nameOf(code) + '」의 [행동] 능력을 썼어요(행동 1). 나머지는 카드 글대로 손으로 해 주세요.');
   }
@@ -18577,7 +18598,7 @@ MKH.tablestate = (function () {
     );
   }
 
-  /* 교섭으로 연 판정이면 표시하고, 교섭 때만 붙는 카드(멋들어진 의상 · 순찰 …)를 넣는다. */
+  /* 협상으로 연 판정이면 표시하고, 협상 때만 붙는 카드(멋들어진 의상 · 순찰 …)를 넣는다. */
   function markParley(table, foe) {
     const { test } = table;
     if (!test || test.parley) {
@@ -18589,7 +18610,7 @@ MKH.tablestate = (function () {
     test.difficulty = Math.max(0, test.difficulty + mods.hard);
     test.mod += mods.mod;
     if (mods.hard || mods.mod) {
-      autoLog(table, table.seats[test.seat].name + ': 교섭 판정 — 난이도 ' + signedOf(mods.hard) + ' · 보정 ' + signedOf(mods.mod) + '.');
+      autoLog(table, table.seats[test.seat].name + ': 협상 판정 — 난이도 ' + signedOf(mods.hard) + ' · 보정 ' + signedOf(mods.mod) + '.');
     }
   }
 
@@ -19321,7 +19342,7 @@ MKH.tablestate = (function () {
     needSeal: '봉인한 토큰이 없어요',
     needShroud: '장막값만큼 낼 것이 모자라요',
     needCopies: '같은 카드가 모자라요',
-    needParley: '교섭 판정 중일 때만 써요',
+    needParley: '협상 판정 중일 때만 써요',
     fromDiscard: '이 카드가 버린 더미에 있을 때만 써요',
     fromDeckTop: '이 카드가 덱 맨 위에 있을 때만 써요',
   });
@@ -19460,6 +19481,8 @@ MKH.tablestate = (function () {
      동작마다 끼워 넣지 않고 한 조작이 끝나면(table.js change) 앞뒤를 견준다 — 손으로 고친 값도 같은 길. 견줘서 모르는 것(판정 · 카드 내기 · 쓰러뜨림)만
      그 자리에서 happen 으로 적는다. 한 조작에서 한 카드의 같은 줄은 한 번만 한다(서로 부르며 도는 일을 막는다). */
   const EVENT_ROUNDS = 4;
+  /* 「강제 되풀이」 카드가 울린 동안은 더 돈다 — 체력 + 정신력을 다 채우고도 남는 수. */
+  const REPEAT_ROUNDS = 60;
   let happened = [];
 
   function clearHappened() {
@@ -19785,6 +19808,16 @@ MKH.tablestate = (function () {
   }
 
   /* 한 사건을 알리고, 그 줄을 단 카드의 일을 한다. 하는 동안 table.event 는 그 사건, 「고른 적」은 그 사건의 적. */
+  /* 12-24 01:40 망령 「두 개 같이 붙어있으면 무한 루프로 죽는 게 맞음」(정신병 + 심기증): 「카드 규칙: 강제 되풀이」 카드는
+     같은 조작 안에서도 새로 받을 때마다 다시 울린다. 끝은 그 조사자의 체력 · 정신력 한도(쓰러짐은 조작 끝의 checkDefeats 가). */
+  function repeatsForced(item, seat) {
+    return Boolean(seat) && MKH.auto.hasCardRule(item.code, '강제 되풀이');
+  }
+
+  function repeatSpent(item, seat) {
+    return repeatsForced(item, seat) && (seat.damage >= seatStat(seat, 'health') || seat.horror >= seatStat(seat, 'sanity'));
+  }
+
   function fireEvent(table, event, done) {
     const saved = { target: table.target, margin: table.lastMargin };
     eventListeners(table, event).forEach(([scope, item, seat]) => {
@@ -19794,11 +19827,14 @@ MKH.tablestate = (function () {
       const when = scope + event.what + ' 뒤';
       /* nth: 한 번에 여러 칸을 도는 적은 칸마다 따로(아틀락나차). */
       const line = [when, seat ? seat.id : '', item.code, item.uid || item.key || item.place || item.host || ''].join('/');
-      const key = line + '/' + eventMark(event);
-      if (done.has(line) || done.has(key) || !MKH.auto.forced(item.code, when).length) {
+      const key = line + '/' + eventMark(event) + (repeatsForced(item, seat) ? '/' + done.size : '');
+      if (done.has(line) || done.has(key) || !MKH.auto.forced(item.code, when).length || repeatSpent(item, seat)) {
         return;
       }
       done.add(key);
+      if (repeatsForced(item, seat)) {
+        done.repeating = true;
+      }
       table.event = event;
       table.target = event.enemy || '';
       if (event.margin !== undefined) {
@@ -19901,7 +19937,8 @@ MKH.tablestate = (function () {
     settleWatch(after);
     const done = new Set();
     let last = before;
-    for (let round = 0; round < EVENT_ROUNDS; round += 1) {
+    for (let round = 0; round < EVENT_ROUNDS || (done.repeating && round < REPEAT_ROUNDS); round += 1) {
+      done.repeating = false;
       const events = happened.splice(0).concat(boardEvents(last, after));
       if (!events.length) {
         break;
@@ -22225,7 +22262,7 @@ MKH.tablestate = (function () {
     }),
     pickedPlus: picked((table, seat, enemy, effect) => {
       const mods = {};
-      Array.from(effect.words.matchAll(/(전투|회피|체력|피해|공포|교섭) \+(\d+)/g)).forEach(
+      Array.from(effect.words.matchAll(/(전투|회피|체력|피해|공포|협상) \+(\d+)/g)).forEach(
         ([, word, count]) => (mods[MARK_KEYS[word]] = Number(count)),
       );
       enemy.marks = (enemy.marks || []).concat({ until: effect.until, what: effect.words.trim(), mods });
@@ -23253,8 +23290,13 @@ MKH.tablestate = (function () {
     });
   }
 
+  /* uid 가 적힌 막기(부상 넷 — groupBans)는 그 카드가 아직 그 조사자 앞에 있을 때만. */
   function banOf(seat, act) {
-    return ((seat && seat.bans) || []).concat(seat ? heldRules(seat) : []).find((one) => one.act === act || one.blocks === act + ' 막기');
+    const live = (one) => !one.uid || seat.threat.concat(seat.play).some((item) => item.uid === one.uid);
+    return ((seat && seat.bans) || [])
+      .filter(live)
+      .concat(seat ? heldRules(seat) : [])
+      .find((one) => one.act === act || one.blocks === act + ' 막기');
   }
 
   function actBanned(table, seat, act) {
@@ -24092,7 +24134,16 @@ MKH.tablestate = (function () {
   /* 못 내는 까닭 한 줄(카드 창의 붉은 줄과 기록 줄이 같이 쓴다) — 막는 카드 또는 카드에 적힌 장수 한도(0754_limits playLimit). */
   function playWhy(table, seat, code) {
     const by = playBan(table, seat, code);
-    return by ? '「' + nameOf(by) + '」 때문에 지금은 낼 수 없어요' : playLimit(table, seat, code) || playIfWhy(table, seat, code);
+    return by
+      ? '「' + nameOf(by) + '」 때문에 지금은 낼 수 없어요'
+      : playActionWhy(table, seat, code) || playLimit(table, seat, code) || playIfWhy(table, seat, code);
+  }
+
+  /* 12-24 공황: 플레이 행동(신속이 아니고 행동을 쓰는 내기)이 막혔으면 그 까닭. */
+  function playActionWhy(table, seat, code) {
+    const asAction = !isFast(MKH.data.card(code) || {}) && !nextCutFree(seat, code);
+    const ban = autoOn(table) && asAction && banOf(seat, '플레이');
+    return ban ? '「' + nameOf(ban.code) + '」 때문에 이번 차례에는 플레이 행동을 할 수 없어요' : '';
   }
 
   function playBarred(table, seat, code) {
@@ -25820,7 +25871,7 @@ MKH.tablestate = (function () {
           text: nameOf(code) + ' (' + ICON_NAMES[key] + ' 판정)',
           tile: { card: code },
           effects: MKH.auto.parseEffects(
-            '판정 ' + ICON_NAMES[key] + ' ' + effect.difficulty + '; 이 판정 교섭; 성공하면 ' + effect.win.split('그 카드').join(code),
+            '판정 ' + ICON_NAMES[key] + ' ' + effect.difficulty + '; 이 판정 협상; 성공하면 ' + effect.win.split('그 카드').join(code),
           ),
         })),
     );
@@ -30679,7 +30730,7 @@ MKH.tablestate = (function () {
     }
   }
 
-  /* 영면 주요사건의 교섭 「혼령을 쫓아낸다. 영혼 덱의 맨 위 카드를 버린다」 — 조우 카드면 조우 버린 더미로. */
+  /* 영면 주요사건의 협상 「혼령을 쫓아낸다. 영혼 덱의 맨 위 카드를 버린다」 — 조우 카드면 조우 버린 더미로. */
   function effectSideMill(table, seat, item, effect) {
     const holder = sideHolder(table, effect.name);
     const code = holder && holder.sideDecks[effect.name].shift();
@@ -35347,7 +35398,7 @@ MKH.tablestate = (function () {
     return words.reduce((found, word) => found || barredBy(table, seat, word), '');
   }
 
-  /* ── 능력 발동 ── */
+  /* ── 능력 활성화 ── */
   const isPlayerCard = (code) => (MKH.data.card(code) || {}).faction_code !== 'mythos';
   const oddNumber = (value) => value > 0 && value % 2 === 1;
   const oddCost = (code) => isPlayerCard(code) && oddNumber(Number((MKH.data.card(code) || {}).cost));
@@ -35372,13 +35423,15 @@ MKH.tablestate = (function () {
   function abilityBar(table, seat, item, timing) {
     const kind = (MKH.data.card(item.code) || {}).type_code;
     const words = [
-      timing === '신속' ? '신속 발동' : '',
-      kind === 'location' && timing ? '장소 ' + timing + ' 발동' : '',
+      timing === '신속' ? '신속 활성화' : '',
+      kind === 'location' && timing ? '장소 ' + timing + ' 활성화' : '',
       oddCost(item.code) ? '홀수 비용' : '',
-      kind === 'story' ? '이야기 카드 발동' : '',
+      kind === 'story' ? '이야기 카드 활성화' : '',
     ];
     const pinned = timing === '행동' ? (item.attached || []).find((card) => MKH.auto.hasCardRule(card.code, '붙은 카드 행동 막기')) : null;
-    return firstBar(table, seat, words.filter(Boolean)) || (pinned && autoOn(table) ? pinned.code : '');
+    /* 12-24 팔 부상: [행동] 능력은 활성화 행동이다 — 차례 동안 막힌 활성화(seat.bans)도 본다. */
+    const banned = timing === '행동' && autoOn(table) ? banOf(seat, '활성화') : null;
+    return firstBar(table, seat, words.filter(Boolean)) || (pinned && autoOn(table) ? pinned.code : '') || (banned ? banned.code : '');
   }
 
   const barWords = (code) => '「' + nameOf(code) + '」 때문에 지금은 쓸 수 없어요';
@@ -35456,15 +35509,15 @@ MKH.tablestate = (function () {
     seat.movedIn = ONCE_STAMPS.차례(table);
   }
 
-  /* ── 교섭의 대가(내가 무슨 짓을 한 거지?): 손에서 무작위 1장. 낼 카드가 없으면 교섭할 수 없다. ── */
+  /* ── 협상의 대가(내가 무슨 짓을 한 거지?): 손에서 무작위 1장. 낼 카드가 없으면 협상할 수 없다. ── */
   function parleyToll(table, seat) {
-    const by = barredBy(table, seat, '교섭 손 없이');
+    const by = barredBy(table, seat, '협상 손 없이');
     if (by && !seat.hand.length) {
-      log(table, '알림 — ' + seat.name + ': 「' + nameOf(by) + '」 때문에 교섭하려면 손 카드 1장이 더 필요해요.');
+      log(table, '알림 — ' + seat.name + ': 「' + nameOf(by) + '」 때문에 협상하려면 손 카드 1장이 더 필요해요.');
       return false;
     }
     if (by) {
-      autoLog(table, seat.name + ': 「' + nameOf(by) + '」 — 교섭하려고 손에서 1장을 무작위로 버려요.');
+      autoLog(table, seat.name + ': 「' + nameOf(by) + '」 — 협상하려고 손에서 1장을 무작위로 버려요.');
       discardHandRandom(table, seat, 1);
     }
     return true;
@@ -36938,12 +36991,19 @@ MKH.tablestate = (function () {
   }
 
   /* ── 행동 하나하나 ── 무엇을 했는지 적어 두고(판정을 여는 행동은 그 판정이 끝난 뒤) 「강제 행동 뒤」를 부른다. 한 번 누름에 한 행동. */
+  /* 12-24 01:40 망령 「그 분류에 해당하는 행동을 가를 수 있도록 기록에 남길 것」: 한 행동이 두 종류일 수 있다([행동] 협상 능력 = 협상 + 활성화,
+     카드의 전투 능력 = 전투 + 활성화, 전투 이벤트 = 플레이 + 전투) — 첫 종류는 act, 모두는 kinds 에 적는다. */
   function noteAct(table, seat, act, code = '') {
     const waiting = table.actsWait || [];
-    if (act && !waiting.some((one) => one.seat === seat.id)) {
-      table.actsWait = waiting.concat({ seat: seat.id, act, code });
+    const mine = waiting.find((one) => one.seat === seat.id);
+    if (act && !mine) {
+      table.actsWait = waiting.concat({ seat: seat.id, act, code, kinds: [act] });
+    } else if (act && !actKinds(mine).includes(act)) {
+      mine.kinds = actKinds(mine).concat(act);
     }
   }
+
+  const actKinds = (entry) => entry.kinds || [entry.act];
 
   function actsSweep(table) {
     if (table.test || !(table.actsWait || []).length) {
@@ -36952,16 +37012,41 @@ MKH.tablestate = (function () {
     const waiting = table.actsWait;
     delete table.actsWait;
     const before = structuredClone(table);
-    waiting.forEach(({ seat: id, act, code }) => {
+    waiting.forEach((entry) => {
+      const { seat: id, act, code } = entry;
       const seat = table.seats[id];
       const phase = ONCE_STAMPS.단계(table);
       const twin = Boolean(seat.lastAct) && seat.lastAct.act === act && seat.lastAct.phase === phase;
       seat.lastAct = { act, phase };
-      writeRound(table, seat, 'didActs', act);
+      actKinds(entry).forEach((kind) => writeRound(table, seat, 'didActs', kind));
       noteInjury(table, seat, act);
+      groupBans(table, seat, actKinds(entry));
       happen('행동', { seat: id, place: seat.at, codes: code ? [code] : [], twin });
     });
     happenings(before, table);
+  }
+
+  /* 12-24 부상 넷(팔 부상 · 다리 부상 · 공황 · 인사불성 — 「카드 규칙: 행동 묶음 전투|활성화」): 묶음 가운데 하나를 한 뒤에는
+     남은 차례 동안 그 묶음의 행동을 모두 못 한다. 막는 것은 seat.bans(차례가 끝나면 지워진다 — 카드가 떠나면 banOf 가 안 본다). */
+  const ACT_GROUP = /^행동 묶음 (\S+)$/;
+
+  function groupBans(table, seat, kinds) {
+    if (!autoOn(table)) {
+      return;
+    }
+    seat.threat.concat(seat.play).forEach((item) => {
+      MKH.auto.cardRulesLike(item.code, ACT_GROUP).forEach((found) => {
+        const group = found[1].split('|');
+        const did = kinds.find((kind) => group.includes(kind));
+        if (did && !(seat.bans || []).some((ban) => ban.uid === item.uid)) {
+          seat.bans = (seat.bans || []).concat(group.map((act) => ({ act, until: '차례', code: item.code, uid: item.uid })));
+          autoLog(
+            table,
+            seat.name + ': 「' + nameOf(item.code) + '」 — ' + did + ' 행동을 했으니 이번 차례에는 ' + group.join(' · ') + ' 행동을 못 해요.',
+          );
+        }
+      });
+    });
   }
 
   /* 부상(행운의 냉대): 정해진 행동은 차례마다 한 번 — 피해나 공포 1을 받으면 그 차례는 무시. */
@@ -41791,6 +41876,9 @@ MKH.tablestate = (function () {
 
   /* 붉은 시계 「충전이 정확히 n개면」. */
   IF_CHECKS.tokensExactly = (table, seat, cond, item) => ((zoneItem(seat, 'play', item.uid) || item).tokens || 0) === cond.count;
+  /* 12-24 01:40 망령(검은 바람에 맞서서): 이번 라운드에 조사자 카드에 놓인 공포가 치유한 것보다 많은 조사자가 있나 —
+     자산에 나눈 공포는 조사자 카드에 남지 않으니 세지 않는다. 라운드 시작 값은 05_actions nextPhase 가 적는다. */
+  IF_CHECKS.roundHorrorKept = (table) => seatList(table).some((seat) => seat.horror > (seat.roundHorror || 0));
   /* ── 조각 07999_odds.js — 판정 미리보기: 성공 확률 · 실패하는 토큰 · 손 카드 한 장의 몫 · 「지금 이걸로 판정하면」 ── */
   /* 12-23 22:11 망령 「스킬체크/덱 ui나 구조, 조작 더 개선」: 판정 띠 · 판정 창 · 손 카드가 같은 셈을 쓴다. 탁자는 고치지 않는다(사본으로만). */
 
@@ -43296,7 +43384,7 @@ MKH.tablestate = (function () {
     }
   }
 
-  /* 장소에 놓기: 이름이 적혔으면 그 장소(판에 없으면 알림), 아니면 내 장소. 장소에 놓인 이야기 자산은 장소의 붙은 카드 줄에 선다(교섭 단추가 거기서 보인다). */
+  /* 장소에 놓기: 이름이 적혔으면 그 장소(판에 없으면 알림), 아니면 내 장소. 장소에 놓인 이야기 자산은 장소의 붙은 카드 줄에 선다(협상 단추가 거기서 보인다). */
   function effectPutAtPlace(table, seat, item, effect) {
     if (item.shown === undefined) {
       return;
@@ -44508,6 +44596,10 @@ MKH.tablestate = (function () {
   function startTest(table, seat, kind, targetUid, free = false) {
     const [label, skill, asAction] = TEST_KINDS[kind];
     const usesAction = asAction && !free;
+    /* 12-24 부상 넷: 막힌 행동으로는 판정을 열지 않는다(전에는 알리기만 했다 — 손으로 할 때는 자동 처리를 끈다). */
+    if (usesAction && actBanned(table, seat, TEST_ACTS[kind])) {
+      return;
+    }
     returnTokens(table);
     table.test = {
       kind,
@@ -44570,7 +44662,7 @@ MKH.tablestate = (function () {
       return;
     }
     darkToll(table, seat, source);
-    noteAct(table, seat, '발동', source);
+    noteAct(table, seat, '활성화', source);
     startTest(table, seat, test.skill);
     table.test.difficulty = test.difficulty;
     table.test.source = source;
@@ -45695,8 +45787,8 @@ MKH.tablestate = (function () {
 
   /* atPlace = 장소에 적힌 후퇴(「장소의 [행동] 능력을 쓸 수 없다」에도 막힌다). */
   function resignSeat(table, seat, atPlace = false) {
-    const barred = ruleBarred(table, seat, '후퇴', '후퇴할 수 없어요');
-    if (barred || (atPlace && (ruleBarred(table, seat, '장소 행동 발동', '이 장소의 후퇴를 쓸 수 없어요') || resignShut(table, seat)))) {
+    const barred = actBanned(table, seat, '후퇴') || ruleBarred(table, seat, '후퇴', '후퇴할 수 없어요');
+    if (barred || (atPlace && (ruleBarred(table, seat, '장소 행동 활성화', '이 장소의 후퇴를 쓸 수 없어요') || resignShut(table, seat)))) {
       return;
     }
     spendAction(seat, true);

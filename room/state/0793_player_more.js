@@ -249,7 +249,7 @@
     seat.turnKinds = Object.assign({}, seat.turnKinds, { [effect.kind]: ((seat.turnKinds || {})[effect.kind] || 0) + effect.by });
     log(
       table,
-      seat.name + ': 「' + nameOf(item.code) + '」 — 차례가 끝날 때까지 ' + (TEST_KINDS[effect.kind] || ['교섭'])[0] + '에 +' + effect.by + '.',
+      seat.name + ': 「' + nameOf(item.code) + '」 — 차례가 끝날 때까지 ' + (TEST_KINDS[effect.kind] || ['협상'])[0] + '에 +' + effect.by + '.',
     );
   }
 
@@ -537,7 +537,7 @@
       enemy.engaged = '';
     }
   });
-  const MARK_KEYS = { 전투: 'fight', 회피: 'evade', 체력: 'health', 피해: 'damage', 공포: 'horror', 교섭: 'parley' };
+  const MARK_KEYS = { 전투: 'fight', 회피: 'evade', 체력: 'health', 피해: 'damage', 공포: 'horror', 협상: 'parley' };
 
   function marksOf(enemy, what) {
     return (enemy.marks || []).some((mark) => mark.what === what);

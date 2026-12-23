@@ -479,6 +479,7 @@ MKH.tablestate = (function () {
       resources: Math.max(0, START_RESOURCES + startBonus),
       damage: sheet.physical || 0,
       horror: sheet.mental || 0,
+      roundHorror: sheet.mental || 0,
       /* 12-17 00:31 맞춤형 카드 향상(시트의 custom · customNote) — 카드 창에 연 향상을 보이고, 비용 · 체력 · 정신력 바뀜을 탁자가 쓴다. */
       custom: sheet.custom || {},
       customNote: sheet.customNote || {},

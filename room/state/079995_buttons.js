@@ -145,7 +145,7 @@
           text: nameOf(code) + ' (' + ICON_NAMES[key] + ' 판정)',
           tile: { card: code },
           effects: MKH.auto.parseEffects(
-            '판정 ' + ICON_NAMES[key] + ' ' + effect.difficulty + '; 이 판정 교섭; 성공하면 ' + effect.win.split('그 카드').join(code),
+            '판정 ' + ICON_NAMES[key] + ' ' + effect.difficulty + '; 이 판정 협상; 성공하면 ' + effect.win.split('그 카드').join(code),
           ),
         })),
     );

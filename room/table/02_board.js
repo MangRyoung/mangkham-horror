@@ -179,19 +179,19 @@
     return /\[action\]/.test(text) ? [['manualAct', '카드의 [행동] 능력 쓰기 — 행동 1만 빼기 (나머지는 카드대로 손으로)', { id: code }]] : [];
   }
 
-  /* 12-19 망령 「자동화가 남은 덩어리들 처리해」(장소에 놓인 이야기 자산 — 콘스탄스 듀메인 · 기관사 · 무고한 연회객 …): 카드의 교섭 판정(구문 「장소 판정: …」)을 연다.
+  /* 12-19 망령 「자동화가 남은 덩어리들 처리해」(장소에 놓인 이야기 자산 — 콘스탄스 듀메인 · 기관사 · 무고한 연회객 …): 카드의 협상 판정(구문 「장소 판정: …」)을 연다.
      성공한 뒤의 일(단서 가져오기 · 조종하기)은 카드 글대로 — 조종은 「…의 플레이 영역으로」. */
   function attachedTests(code) {
     return MKH.auto
       .placeTests(code)
       .map((test, index) => [
         'attachedTest',
-        '교섭 — ' + test.label + ' 판정 (' + test.difficulty + ') · 행동 1',
+        '협상 — ' + test.label + ' 판정 (' + test.difficulty + ') · 행동 1',
         { id: String(index), primary: true },
       ]);
   }
 
-  /* 12-19 망령 「교섭 카드부터 … 다 제작해」: 카드 글의 교섭 · [행동] 판정 능력(구문 「단추 …」 — tools/build_auto.py parley_lines).
+  /* 12-19 망령 「교섭 카드부터 … 다 제작해」: 카드 글의 협상 · [행동] 판정 능력(구문 「단추 …」 — tools/build_auto.py parley_lines).
      판의 적은 같은 장소에 있거나 교전한 내 조사자에게, 장소에 놓인 이야기 자산은 그 장소에 선 내 조사자에게 띄운다. 조건 · 대가 가운데 탁자가 못 보는 것은 단추 이름에 적혀 있다. */
   function enemyButtons(current, enemy) {
     const me = actor(current);
@@ -681,7 +681,7 @@
     );
   }
 
-  /* 12-19 적 위의 열쇠(황혼회 간수 · 융합체 · 오세이로스 마쉬 …): 가져가기 · 내 열쇠 얹기. 카드 글의 조건(회피 2 이상 차 · 교섭 성공)은 사람이 본다. */
+  /* 12-19 적 위의 열쇠(황혼회 간수 · 융합체 · 오세이로스 마쉬 …): 가져가기 · 내 열쇠 얹기. 카드 글의 조건(회피 2 이상 차 · 협상 성공)은 사람이 본다. */
   function enemyKeyButtons(current, enemy) {
     const mine = (actor(current) || {}).keys || [];
     return (enemy.keys || [])

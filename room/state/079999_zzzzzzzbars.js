@@ -10,7 +10,7 @@
     return words.reduce((found, word) => found || barredBy(table, seat, word), '');
   }
 
-  /* ── 능력 발동 ── */
+  /* ── 능력 활성화 ── */
   const isPlayerCard = (code) => (MKH.data.card(code) || {}).faction_code !== 'mythos';
   const oddNumber = (value) => value > 0 && value % 2 === 1;
   const oddCost = (code) => isPlayerCard(code) && oddNumber(Number((MKH.data.card(code) || {}).cost));
@@ -35,13 +35,15 @@
   function abilityBar(table, seat, item, timing) {
     const kind = (MKH.data.card(item.code) || {}).type_code;
     const words = [
-      timing === '신속' ? '신속 발동' : '',
-      kind === 'location' && timing ? '장소 ' + timing + ' 발동' : '',
+      timing === '신속' ? '신속 활성화' : '',
+      kind === 'location' && timing ? '장소 ' + timing + ' 활성화' : '',
       oddCost(item.code) ? '홀수 비용' : '',
-      kind === 'story' ? '이야기 카드 발동' : '',
+      kind === 'story' ? '이야기 카드 활성화' : '',
     ];
     const pinned = timing === '행동' ? (item.attached || []).find((card) => MKH.auto.hasCardRule(card.code, '붙은 카드 행동 막기')) : null;
-    return firstBar(table, seat, words.filter(Boolean)) || (pinned && autoOn(table) ? pinned.code : '');
+    /* 12-24 팔 부상: [행동] 능력은 활성화 행동이다 — 차례 동안 막힌 활성화(seat.bans)도 본다. */
+    const banned = timing === '행동' && autoOn(table) ? banOf(seat, '활성화') : null;
+    return firstBar(table, seat, words.filter(Boolean)) || (pinned && autoOn(table) ? pinned.code : '') || (banned ? banned.code : '');
   }
 
   const barWords = (code) => '「' + nameOf(code) + '」 때문에 지금은 쓸 수 없어요';
@@ -119,15 +121,15 @@
     seat.movedIn = ONCE_STAMPS.차례(table);
   }
 
-  /* ── 교섭의 대가(내가 무슨 짓을 한 거지?): 손에서 무작위 1장. 낼 카드가 없으면 교섭할 수 없다. ── */
+  /* ── 협상의 대가(내가 무슨 짓을 한 거지?): 손에서 무작위 1장. 낼 카드가 없으면 협상할 수 없다. ── */
   function parleyToll(table, seat) {
-    const by = barredBy(table, seat, '교섭 손 없이');
+    const by = barredBy(table, seat, '협상 손 없이');
     if (by && !seat.hand.length) {
-      log(table, '알림 — ' + seat.name + ': 「' + nameOf(by) + '」 때문에 교섭하려면 손 카드 1장이 더 필요해요.');
+      log(table, '알림 — ' + seat.name + ': 「' + nameOf(by) + '」 때문에 협상하려면 손 카드 1장이 더 필요해요.');
       return false;
     }
     if (by) {
-      autoLog(table, seat.name + ': 「' + nameOf(by) + '」 — 교섭하려고 손에서 1장을 무작위로 버려요.');
+      autoLog(table, seat.name + ': 「' + nameOf(by) + '」 — 협상하려고 손에서 1장을 무작위로 버려요.');
       discardHandRandom(table, seat, 1);
     }
     return true;

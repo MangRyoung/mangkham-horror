@@ -104,7 +104,7 @@
   );
   MORE_IF_CONDS.push(
     [/^향상 (\d+)$/, (found) => ({ kind: 'upgraded', want: true, index: Number(found[1]) - 1 })],
-    [/^교섭 판정 실패함$/, () => ({ kind: 'parleyLost', want: true })],
+    [/^협상 판정 실패함$/, () => ({ kind: 'parleyLost', want: true })],
     [/^나온 토큰 (\S+) (\d+) 이상$/, (found) => ({ kind: 'tokensShown', want: true, tokens: found[1].split('|'), count: Number(found[2]) })],
     [/^방금 조우 카드 남이 뽑음$/, () => ({ kind: 'drawnByOther', want: true })],
     [/^장소에 붙어 있음$/, () => ({ kind: 'laidOut', want: true })],

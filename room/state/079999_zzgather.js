@@ -41,7 +41,7 @@
     }
   }
 
-  /* 영면 주요사건의 교섭 「혼령을 쫓아낸다. 영혼 덱의 맨 위 카드를 버린다」 — 조우 카드면 조우 버린 더미로. */
+  /* 영면 주요사건의 협상 「혼령을 쫓아낸다. 영혼 덱의 맨 위 카드를 버린다」 — 조우 카드면 조우 버린 더미로. */
   function effectSideMill(table, seat, item, effect) {
     const holder = sideHolder(table, effect.name);
     const code = holder && holder.sideDecks[effect.name].shift();

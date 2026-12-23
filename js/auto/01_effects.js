@@ -7,7 +7,7 @@ MKH.auto = (function () {
   let db = { assets: { chaos: {} }, cards: {}, scen: {} };
   const DIFFICULTY_WORDS = { easy: '쉬움', standard: '보통', hard: '어려움', expert: '전문가' };
   const SIDE_WORDS = { front: '앞', back: '뒤' };
-  /* 12-19 교섭 단추의 「이 카드 …」 일이 읽는 말(EFFECTS 의 selfTo · selfToken · selfIf). */
+  /* 12-19 협상 단추의 「이 카드 …」 일이 읽는 말(EFFECTS 의 selfTo · selfToken · selfIf). */
   const SELF_DESTS = { '승점 더미로': 'victory', '게임에서 빼기': 'gone', '따로 두기': 'aside' };
   const SELF_TOKENS = { 단서: 'clues', 자원: 'res', 파멸: 'doom' };
   const SELF_BY = { '모두 제거': null, 차이만큼: 'margin' };
@@ -88,7 +88,7 @@ MKH.auto = (function () {
     [
       /^필요 판정 ((?:의지|지식|힘|민첩)(?:\|(?:의지|지식|힘|민첩))*)(?: ((?:조사|전투|회피)(?:\|(?:조사|전투|회피))*))?$/,
       'needTest',
-      /* 12-17 08:36: 뒤에 「조사|전투」 처럼 판정 종류를 적으면 그 판정일 때만(빈틈없는 논법 · 인내력의 「조사 · 교섭이면 +2」). */
+      /* 12-17 08:36: 뒤에 「조사|전투」 처럼 판정 종류를 적으면 그 판정일 때만(빈틈없는 논법 · 인내력의 「조사 · 협상이면 +2」). */
       (found) => ({
         skills: found[1].split('|').map((word) => SKILL_KEYS[word]),
         kinds: found[2] ? found[2].split('|').map((word) => TEST_KIND_KEYS[word]) : null,
@@ -300,7 +300,7 @@ MKH.auto = (function () {
        라운드 끝에 부착된 장소의 조사자가 받기(고요하고 음산한 · 바닥의 구덩이). */
     [/^성공하면 이 카드 버리기$/, 'successDiscard', () => ({}), ['판정에 성공하면 이 카드 버리기', '성공하면 이 카드 버리기']],
     /* 12-19 외부 신들의 전쟁 「차원문 봉인」: 단추가 연 판정에 성공하면 하는 일(판정을 끝낼 때). 「이 카드 버리기」는 위 줄이 먼저 읽는다. */
-    /* 12-19 교섭 단추: 성공한 뒤의 일이 여럿이면 「 그리고 」로 잇는다(「; 」는 단추의 다음 일이라 — 「성공하면 이 카드 단서 가져오기 1 그리고 이 카드 단서 없으면 승점 더미로」). */
+    /* 12-19 협상 단추: 성공한 뒤의 일이 여럿이면 「 그리고 」로 잇는다(「; 」는 단추의 다음 일이라 — 「성공하면 이 카드 단서 가져오기 1 그리고 이 카드 단서 없으면 승점 더미로」). */
     [/^성공하면 (.+)$/, 'successDo', (found) => ({ effects: parseLinked(found[1]) }), ['단추가 연 판정에 성공하면', '성공하면 둘레 단서 +1 86024']],
     /* 「라운드 끝에 이 카드 한 장을 버린다(라운드에 한 번)」 — 같은 카드가 여럿이어도 라운드마다 한 장만. */
     [/^한 장만 버리기$/, 'discardOneCopy', () => ({}), ['같은 카드 가운데 한 장만 버리기(라운드에 한 번)', '한 장만 버리기']],
@@ -687,7 +687,7 @@ MKH.auto = (function () {
         trait: found[6] || '',
         filter: found[7] ? { types: [ATTACH_TYPES[found[7]]], traits: [], level: null } : null,
         swarm: found[9] || '',
-        /* 12-19 교섭의 대가 「손에서 n장 골라 버린다」(허먼 콜린스). */
+        /* 12-19 협상의 대가 「손에서 n장 골라 버린다」(허먼 콜린스). */
         discard: found[8] === '버리기',
         /* 12-20 진홍색 열쇠 「약점이 아닌 카드를 골라 공허로 따로 둔다」(room/state 0799 공허) — 「없으면 <일>」 = 고를 것이 없을 때(신체 강탈 「대신 공포 2」). */
         hollow: found[8] === '공허로',
@@ -846,8 +846,8 @@ MKH.auto = (function () {
       'spentPayback',
       (found) => ({ times: Number(found[1]) }),
       ['올릴 때 쓴 자원의 n배 받기', '쓴 자원 2배 받기'],
-    ] /* 12-19 망령 「교섭 카드부터 … 다 제작해」(교섭 · [행동] 판정 단추 약 150장): 단추를 단 카드 자신에게 하는 일 — 판의 적 · 장소에 놓인 이야기 자산 ·
-       조사자 영역의 카드 · 판의 장소 어디에 있든(room/state/078_parley.js selfSpot). 「단추 교섭 …」은 tools/build_auto.py parley_lines 가 카드 글에서 만든다. */,
+    ] /* 12-19 망령 「교섭 카드부터 … 다 제작해」(협상 · [행동] 판정 단추 약 150장): 단추를 단 카드 자신에게 하는 일 — 판의 적 · 장소에 놓인 이야기 자산 ·
+       조사자 영역의 카드 · 판의 장소 어디에 있든(room/state/078_parley.js selfSpot). 「단추 협상 …」은 tools/build_auto.py parley_lines 가 카드 글에서 만든다. */,
     [
       /^이 카드 (승점 더미로|게임에서 빼기|따로 두기)$/,
       'selfTo',

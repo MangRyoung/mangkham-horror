@@ -45,6 +45,10 @@
   function startTest(table, seat, kind, targetUid, free = false) {
     const [label, skill, asAction] = TEST_KINDS[kind];
     const usesAction = asAction && !free;
+    /* 12-24 부상 넷: 막힌 행동으로는 판정을 열지 않는다(전에는 알리기만 했다 — 손으로 할 때는 자동 처리를 끈다). */
+    if (usesAction && actBanned(table, seat, TEST_ACTS[kind])) {
+      return;
+    }
     returnTokens(table);
     table.test = {
       kind,
@@ -107,7 +111,7 @@
       return;
     }
     darkToll(table, seat, source);
-    noteAct(table, seat, '발동', source);
+    noteAct(table, seat, '활성화', source);
     startTest(table, seat, test.skill);
     table.test.difficulty = test.difficulty;
     table.test.source = source;
@@ -1232,8 +1236,8 @@
 
   /* atPlace = 장소에 적힌 후퇴(「장소의 [행동] 능력을 쓸 수 없다」에도 막힌다). */
   function resignSeat(table, seat, atPlace = false) {
-    const barred = ruleBarred(table, seat, '후퇴', '후퇴할 수 없어요');
-    if (barred || (atPlace && (ruleBarred(table, seat, '장소 행동 발동', '이 장소의 후퇴를 쓸 수 없어요') || resignShut(table, seat)))) {
+    const barred = actBanned(table, seat, '후퇴') || ruleBarred(table, seat, '후퇴', '후퇴할 수 없어요');
+    if (barred || (atPlace && (ruleBarred(table, seat, '장소 행동 활성화', '이 장소의 후퇴를 쓸 수 없어요') || resignShut(table, seat)))) {
       return;
     }
     spendAction(seat, true);

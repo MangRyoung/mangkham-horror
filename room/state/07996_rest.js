@@ -687,7 +687,7 @@
     );
   }
 
-  /* 교섭으로 연 판정이면 표시하고, 교섭 때만 붙는 카드(멋들어진 의상 · 순찰 …)를 넣는다. */
+  /* 협상으로 연 판정이면 표시하고, 협상 때만 붙는 카드(멋들어진 의상 · 순찰 …)를 넣는다. */
   function markParley(table, foe) {
     const { test } = table;
     if (!test || test.parley) {
@@ -699,7 +699,7 @@
     test.difficulty = Math.max(0, test.difficulty + mods.hard);
     test.mod += mods.mod;
     if (mods.hard || mods.mod) {
-      autoLog(table, table.seats[test.seat].name + ': 교섭 판정 — 난이도 ' + signedOf(mods.hard) + ' · 보정 ' + signedOf(mods.mod) + '.');
+      autoLog(table, table.seats[test.seat].name + ': 협상 판정 — 난이도 ' + signedOf(mods.hard) + ' · 보정 ' + signedOf(mods.mod) + '.');
     }
   }
 
@@ -1431,7 +1431,7 @@
     needSeal: '봉인한 토큰이 없어요',
     needShroud: '장막값만큼 낼 것이 모자라요',
     needCopies: '같은 카드가 모자라요',
-    needParley: '교섭 판정 중일 때만 써요',
+    needParley: '협상 판정 중일 때만 써요',
     fromDiscard: '이 카드가 버린 더미에 있을 때만 써요',
     fromDeckTop: '이 카드가 덱 맨 위에 있을 때만 써요',
   });

@@ -115,12 +115,19 @@
   }
 
   /* ── 행동 하나하나 ── 무엇을 했는지 적어 두고(판정을 여는 행동은 그 판정이 끝난 뒤) 「강제 행동 뒤」를 부른다. 한 번 누름에 한 행동. */
+  /* 12-24 01:40 망령 「그 분류에 해당하는 행동을 가를 수 있도록 기록에 남길 것」: 한 행동이 두 종류일 수 있다([행동] 협상 능력 = 협상 + 활성화,
+     카드의 전투 능력 = 전투 + 활성화, 전투 이벤트 = 플레이 + 전투) — 첫 종류는 act, 모두는 kinds 에 적는다. */
   function noteAct(table, seat, act, code = '') {
     const waiting = table.actsWait || [];
-    if (act && !waiting.some((one) => one.seat === seat.id)) {
-      table.actsWait = waiting.concat({ seat: seat.id, act, code });
+    const mine = waiting.find((one) => one.seat === seat.id);
+    if (act && !mine) {
+      table.actsWait = waiting.concat({ seat: seat.id, act, code, kinds: [act] });
+    } else if (act && !actKinds(mine).includes(act)) {
+      mine.kinds = actKinds(mine).concat(act);
     }
   }
+
+  const actKinds = (entry) => entry.kinds || [entry.act];
 
   function actsSweep(table) {
     if (table.test || !(table.actsWait || []).length) {
@@ -129,16 +136,41 @@
     const waiting = table.actsWait;
     delete table.actsWait;
     const before = structuredClone(table);
-    waiting.forEach(({ seat: id, act, code }) => {
+    waiting.forEach((entry) => {
+      const { seat: id, act, code } = entry;
       const seat = table.seats[id];
       const phase = ONCE_STAMPS.단계(table);
       const twin = Boolean(seat.lastAct) && seat.lastAct.act === act && seat.lastAct.phase === phase;
       seat.lastAct = { act, phase };
-      writeRound(table, seat, 'didActs', act);
+      actKinds(entry).forEach((kind) => writeRound(table, seat, 'didActs', kind));
       noteInjury(table, seat, act);
+      groupBans(table, seat, actKinds(entry));
       happen('행동', { seat: id, place: seat.at, codes: code ? [code] : [], twin });
     });
     happenings(before, table);
+  }
+
+  /* 12-24 부상 넷(팔 부상 · 다리 부상 · 공황 · 인사불성 — 「카드 규칙: 행동 묶음 전투|활성화」): 묶음 가운데 하나를 한 뒤에는
+     남은 차례 동안 그 묶음의 행동을 모두 못 한다. 막는 것은 seat.bans(차례가 끝나면 지워진다 — 카드가 떠나면 banOf 가 안 본다). */
+  const ACT_GROUP = /^행동 묶음 (\S+)$/;
+
+  function groupBans(table, seat, kinds) {
+    if (!autoOn(table)) {
+      return;
+    }
+    seat.threat.concat(seat.play).forEach((item) => {
+      MKH.auto.cardRulesLike(item.code, ACT_GROUP).forEach((found) => {
+        const group = found[1].split('|');
+        const did = kinds.find((kind) => group.includes(kind));
+        if (did && !(seat.bans || []).some((ban) => ban.uid === item.uid)) {
+          seat.bans = (seat.bans || []).concat(group.map((act) => ({ act, until: '차례', code: item.code, uid: item.uid })));
+          autoLog(
+            table,
+            seat.name + ': 「' + nameOf(item.code) + '」 — ' + did + ' 행동을 했으니 이번 차례에는 ' + group.join(' · ') + ' 행동을 못 해요.',
+          );
+        }
+      });
+    });
   }
 
   /* 부상(행운의 냉대): 정해진 행동은 차례마다 한 번 — 피해나 공포 1을 받으면 그 차례는 무시. */

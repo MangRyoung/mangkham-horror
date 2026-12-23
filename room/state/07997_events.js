@@ -3,6 +3,8 @@
      동작마다 끼워 넣지 않고 한 조작이 끝나면(table.js change) 앞뒤를 견준다 — 손으로 고친 값도 같은 길. 견줘서 모르는 것(판정 · 카드 내기 · 쓰러뜨림)만
      그 자리에서 happen 으로 적는다. 한 조작에서 한 카드의 같은 줄은 한 번만 한다(서로 부르며 도는 일을 막는다). */
   const EVENT_ROUNDS = 4;
+  /* 「강제 되풀이」 카드가 울린 동안은 더 돈다 — 체력 + 정신력을 다 채우고도 남는 수. */
+  const REPEAT_ROUNDS = 60;
   let happened = [];
 
   function clearHappened() {
@@ -328,6 +330,16 @@
   }
 
   /* 한 사건을 알리고, 그 줄을 단 카드의 일을 한다. 하는 동안 table.event 는 그 사건, 「고른 적」은 그 사건의 적. */
+  /* 12-24 01:40 망령 「두 개 같이 붙어있으면 무한 루프로 죽는 게 맞음」(정신병 + 심기증): 「카드 규칙: 강제 되풀이」 카드는
+     같은 조작 안에서도 새로 받을 때마다 다시 울린다. 끝은 그 조사자의 체력 · 정신력 한도(쓰러짐은 조작 끝의 checkDefeats 가). */
+  function repeatsForced(item, seat) {
+    return Boolean(seat) && MKH.auto.hasCardRule(item.code, '강제 되풀이');
+  }
+
+  function repeatSpent(item, seat) {
+    return repeatsForced(item, seat) && (seat.damage >= seatStat(seat, 'health') || seat.horror >= seatStat(seat, 'sanity'));
+  }
+
   function fireEvent(table, event, done) {
     const saved = { target: table.target, margin: table.lastMargin };
     eventListeners(table, event).forEach(([scope, item, seat]) => {
@@ -337,11 +349,14 @@
       const when = scope + event.what + ' 뒤';
       /* nth: 한 번에 여러 칸을 도는 적은 칸마다 따로(아틀락나차). */
       const line = [when, seat ? seat.id : '', item.code, item.uid || item.key || item.place || item.host || ''].join('/');
-      const key = line + '/' + eventMark(event);
-      if (done.has(line) || done.has(key) || !MKH.auto.forced(item.code, when).length) {
+      const key = line + '/' + eventMark(event) + (repeatsForced(item, seat) ? '/' + done.size : '');
+      if (done.has(line) || done.has(key) || !MKH.auto.forced(item.code, when).length || repeatSpent(item, seat)) {
         return;
       }
       done.add(key);
+      if (repeatsForced(item, seat)) {
+        done.repeating = true;
+      }
       table.event = event;
       table.target = event.enemy || '';
       if (event.margin !== undefined) {
@@ -444,7 +459,8 @@
     settleWatch(after);
     const done = new Set();
     let last = before;
-    for (let round = 0; round < EVENT_ROUNDS; round += 1) {
+    for (let round = 0; round < EVENT_ROUNDS || (done.repeating && round < REPEAT_ROUNDS); round += 1) {
+      done.repeating = false;
       const events = happened.splice(0).concat(boardEvents(last, after));
       if (!events.length) {
         break;

@@ -1664,7 +1664,7 @@
     return rules().placeOf(next, ui.focus.uid);
   }
 
-  /* 장소에 붙은 카드 위의 단서 · 자원(교섭 카드 — 콘스탄스 듀메인 · 마리아 드실바 …). 번호로만 놓인 카드는 { code } 로 바꿔 얹는다. */
+  /* 장소에 붙은 카드 위의 단서 · 자원(협상 카드 — 콘스탄스 듀메인 · 마리아 드실바 …). 번호로만 놓인 카드는 { code } 로 바꿔 얹는다. */
   function attachedCount(next, kind, by) {
     const loose = ui.focus.host
       ? rules().attachedOn(rules().cardHost(next, ui.focus.host), ui.focus.attached)

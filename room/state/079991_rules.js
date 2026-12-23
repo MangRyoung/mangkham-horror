@@ -63,7 +63,16 @@
   /* 못 내는 까닭 한 줄(카드 창의 붉은 줄과 기록 줄이 같이 쓴다) — 막는 카드 또는 카드에 적힌 장수 한도(0754_limits playLimit). */
   function playWhy(table, seat, code) {
     const by = playBan(table, seat, code);
-    return by ? '「' + nameOf(by) + '」 때문에 지금은 낼 수 없어요' : playLimit(table, seat, code) || playIfWhy(table, seat, code);
+    return by
+      ? '「' + nameOf(by) + '」 때문에 지금은 낼 수 없어요'
+      : playActionWhy(table, seat, code) || playLimit(table, seat, code) || playIfWhy(table, seat, code);
+  }
+
+  /* 12-24 공황: 플레이 행동(신속이 아니고 행동을 쓰는 내기)이 막혔으면 그 까닭. */
+  function playActionWhy(table, seat, code) {
+    const asAction = !isFast(MKH.data.card(code) || {}) && !nextCutFree(seat, code);
+    const ban = autoOn(table) && asAction && banOf(seat, '플레이');
+    return ban ? '「' + nameOf(ban.code) + '」 때문에 이번 차례에는 플레이 행동을 할 수 없어요' : '';
   }
 
   function playBarred(table, seat, code) {

@@ -543,7 +543,7 @@
   }
 
   function effectDiscardSelf(table, seat, item) {
-    /* 12-19 교섭 단추: 판의 적이면 조우 버린 더미로, 판정 뒤(성공하면 …)에 받은 카드 자리 사본이면 진짜 카드를 찾아서(078_parley selfSpot). */
+    /* 12-19 협상 단추: 판의 적이면 조우 버린 더미로, 판정 뒤(성공하면 …)에 받은 카드 자리 사본이면 진짜 카드를 찾아서(078_parley selfSpot). */
     const spot = (item.uid || item.host) && !item.side ? selfSpot(table, item) : null;
     if (spot && spot.kind === 'enemy') {
       discardEnemy(table, spot.card.uid);
@@ -627,7 +627,7 @@
       table.test.successDo = (table.test.successDo || []).concat(laterEntry(table, seat, item, effect));
     }
   }
-  /* 12-19 교섭 단추: 판정을 끝낼 때 「이 카드」를 다시 찾을 수 있게 누른 카드의 자리(uid · 장소)도 적어 둔다(078_parley selfSpot). */
+  /* 12-19 협상 단추: 판정을 끝낼 때 「이 카드」를 다시 찾을 수 있게 누른 카드의 자리(uid · 장소)도 적어 둔다(078_parley selfSpot). */
   /* 12-22: 고른 대상(table.target)도 — 「성공하면 적 쓰러뜨리기」가 판정을 열 때 고른 그 적에게. */
   function laterEntry(table, seat, item, effect) {
     return {
@@ -2396,23 +2396,27 @@
       log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 대상을 골라야 해요.');
       return;
     }
-    const parley = button.label.startsWith('교섭');
+    const parley = button.label.startsWith('협상');
     const foe = table.enemies.find((enemy) => enemy.uid === card.uid);
-    if (parley && (actBanned(table, seat, '교섭') || (foe && foeRule(table, foe, '교섭 안 됨')))) {
-      log(table, '알림 — 「' + nameOf(card.code) + '」: 지금은 교섭할 수 없어요(판에 나온 카드의 효과).');
+    if (parley && (actBanned(table, seat, '협상') || (foe && foeRule(table, foe, '협상 안 됨')))) {
+      log(table, '알림 — 「' + nameOf(card.code) + '」: 지금은 협상할 수 없어요(판에 나온 카드의 효과).');
       return;
     }
     if (parley && !parleyToll(table, seat)) {
       return;
     }
     if (parley) {
-      payExtra(table, seat, '교섭');
+      payExtra(table, seat, '협상');
+    }
+    /* 12-24: [행동] 협상 능력은 협상 행동이면서 활성화 행동이기도 하다(부상 넷이 가른다). */
+    if (parley && button.effects.some((effect) => effect.op === 'actions' && effect.by < 0)) {
+      noteAct(table, seat, '활성화', card.code);
     }
     if (button.effects.some((effect) => effect.op === 'actions') && (MKH.data.card(card.code) || {}).type_code === 'location') {
-      payExtra(table, seat, '발동');
+      payExtra(table, seat, '활성화');
     } else if (!parley && button.effects.some((effect) => effect.op === 'actions' && effect.by < 0)) {
       useGrant(table, seat, '', card.code);
-      noteAct(table, seat, '발동', card.code);
+      noteAct(table, seat, '활성화', card.code);
     }
     darkToll(table, seat, card.code);
     delete table.winAsk;

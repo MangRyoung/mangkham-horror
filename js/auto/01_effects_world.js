@@ -402,7 +402,7 @@
       ['고른 적이 그 장소의 단서를 제 위로', '고른 적 장소 단서 1 가져가기'],
     ],
     [
-      /^고른 적 ((?:(?:전투|회피|체력|피해|공포|교섭) \+(?:\d+|X) ?)+)(차례|단계|라운드)까지$/,
+      /^고른 적 ((?:(?:전투|회피|체력|피해|공포|협상) \+(?:\d+|X) ?)+)(차례|단계|라운드)까지$/,
       'pickedPlus',
       (found) => ({ words: found[1], until: found[2] }),
       ['고른 적의 수치를 그때까지 올림', '고른 적 전투 +1 회피 +1 라운드까지'],
@@ -501,7 +501,7 @@
   );
 
   MORE_IF_CONDS.push(
-    [/^교섭 판정$/, () => ({ kind: 'parleyTest', want: true })],
+    [/^협상 판정$/, () => ({ kind: 'parleyTest', want: true })],
     [/^특성 적 파멸 (있음|없음) (\S+)$/, (found) => ({ kind: 'traitDoom', want: found[1] === '있음', trait: found[2] })],
     [/^특성 적 장소 단서 (있음|없음) (\S+)$/, (found) => ({ kind: 'traitFoeClue', want: found[1] === '있음', trait: found[2] })],
     [/^이 장소 범람 가능$/, () => ({ kind: 'canFloodHere', want: true })],

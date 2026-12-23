@@ -2184,8 +2184,8 @@ def place_test_line(found):
     return line + ('; 성공하면 ' + '; '.join(made) if made else '')
 
 
-# 12-19 망령 「교섭 카드부터 … 다 제작해」(교섭 [행동] 약 120장 · 적/장소/이야기 자산의 「[행동]: 판정 (n). 성공하면 …」 약 85장):
-# 카드의 [행동] 교섭 · 판정 능력을 그 카드의 단추 줄로 — 적 창 · 장소에 놓인 카드 창 · 장소 창 · 영역의 카드 창(room/table.js enemyButtons · attachedButtons).
+# 12-19 망령 「교섭 카드부터 … 다 제작해」(협상 [행동] 약 120장 · 적/장소/이야기 자산의 「[행동]: 판정 (n). 성공하면 …」 약 85장):
+# 카드의 [행동] 협상 · 판정 능력을 그 카드의 단추 줄로 — 적 창 · 장소에 놓인 카드 창 · 장소 창 · 영역의 카드 창(room/table.js enemyButtons · attachedButtons).
 # 틀은 하나(대가 → 행동 → 판정 → 성공하면 · 실패하면), 성공한 뒤의 일은 카드마다 달라 문장 표(PARLEY_DOES)로 읽는다.
 # 읽히지 않는 대가(「If …」 조건 등)는 단추 이름에 「조건은 카드 글」로, 읽히지 않는 일은 「알림」으로 남긴다 — 판정 · 행동 · 대가는 탁자가 하고 나머지는 사람이.
 PARLEY_SELF = r'(?:THIS|him|her|it|them|this enemy|this card|this story card)'
@@ -2205,7 +2205,7 @@ PARLEY_COSTS = (
     (re.compile(r'^Discard (\d+) cards? at random from your hand$'),
      lambda found: (['필요 손 ' + found.group(1), '손 무작위 버리기 ' + found.group(1)], '손 무작위 ' + found.group(1) + '장')),
     (re.compile(r'^Discard the top (\d+) cards? of your deck$'), lambda found: (['덱 버리기 ' + found.group(1)], '덱 위 ' + found.group(1) + '장 버리기')),
-    # 12-19 「계속」(교섭 알림): 장소에 단서가 없을 때 · 이 카드 소진 · 자산 하나 버리기.
+    # 12-19 「계속」(협상 알림): 장소에 단서가 없을 때 · 이 카드 소진 · 자산 하나 버리기.
     (re.compile(r'^If there are no clues on (?:the )?(?:THIS|this location|your location)$'), lambda found: (['필요 내 장소 단서 없음'], '단서 없을 때')),
     (re.compile(r'^If there are no clues on (?:the )?THIS, take (\d+) (damage|horror)$'),
      lambda found: (['필요 내 장소 단서 없음', TAKE_WORDS[found.group(2)] + ' +' + found.group(1)], '단서 없을 때 · ' + TAKE_WORDS[found.group(2)] + ' ' + found.group(1))),
@@ -2265,7 +2265,7 @@ PARLEY_DOES = (
     (re.compile(r'^[Ff]lip %s(?: over)? and resolve (?:its|his|her|the) (?:text|other side)(?: on (?:its|his|her) other side)?$' % PARLEY_SELF),
      lambda card, found: ['뒷면 이야기']),
     (re.compile(r'^CODEX:(\w+)$'), lambda card, found: ['안내 항목 %s' % found.group(1)]),
-    # 12-20 망령 「어 뭐 해봐」([행동] 카드 전용 단추 — action_line): 교섭 · 판정이 아닌 [행동] 능력에 자주 나오는 문장.
+    # 12-20 망령 「어 뭐 해봐」([행동] 카드 전용 단추 — action_line): 협상 · 판정이 아닌 [행동] 능력에 자주 나오는 문장.
     (re.compile(r'^[Hh]eal (\d+) (damage|horror)$'), lambda card, found: [TAKE_WORDS[found.group(2)] + ' -' + found.group(1)]),
     (re.compile(r'^[Hh]eal (\d+) damage and (\d+) horror$'), lambda card, found: ['피해 -' + found.group(1), '공포 -' + found.group(2)]),
     (re.compile(r'^[Dd]raw the top card of the encounter deck$'), lambda card, found: ['조우 카드 뽑기 1']),
@@ -2383,7 +2383,7 @@ def parley_line(card, ability):
     after += (['알림 「%s」의 나머지 글은 카드대로 해 주세요' % (card.get('name') or '')] if tell else [])
     notes = ([paid[1]] if paid and paid[1] else []) + ['행동 %d' % actions] + ([] if paid else ['대가 · 조건은 카드 글'])
     limit = ' (' + ('모두 ' if once.group(1) == 'Group limit' else '') + ('게임' if once.group(2) == 'game' else '라운드') + ' 1회)' if once else ''
-    head = '교섭' if parley else '판정'
+    head = '협상' if parley else '판정'
     if not skills:
         return ['단추 %s — %s (%s)%s: %s' % (head, parley_label(done), ' · '.join(notes), limit, '; '.join(steps + (done or []) + after))]
     return ['단추 %s — %s 판정 (%s) (%s)%s: %s' % (head, skill, level, ' · '.join(notes), limit, '; '.join(steps + ['판정 %s %s' % (skill, level)] + after))
@@ -2391,7 +2391,7 @@ def parley_line(card, ability):
 
 
 def parley_label(done):
-    """판정이 없는 교섭 단추의 이름: 첫 일을 짧게(「승점 더미로」 · 「단서 가져오기 1」 · 「조종하기」), 못 읽었으면 「카드 글대로」."""
+    """판정이 없는 협상 단추의 이름: 첫 일을 짧게(「승점 더미로」 · 「단서 가져오기 1」 · 「조종하기」), 못 읽었으면 「카드 글대로」."""
     first = next((step for step in done or [] if not step.startswith(('알림 ', '안내 항목 '))), '')
     codex = next((step for step in done or [] if step.startswith('안내 항목 ')), '')
     if not first and codex:
@@ -2414,7 +2414,7 @@ PARLEY_LABELS = ((r'^(단서|자원) \+(\d+)$', r'\1 \2 얻기'), (r'^(피해|�
 
 
 def parley_lines(card, text, made):
-    """판정 · 교섭 능력이 있는 카드의 단추 줄. 장소 판정 · 장소 단추 · 재앙 판정 단추가 이미 읽은 줄과 손으로 적은 장소 판정이 있는 카드는 건너뛴다."""
+    """판정 · 협상 능력이 있는 카드의 단추 줄. 장소 판정 · 장소 단추 · 재앙 판정 단추가 이미 읽은 줄과 손으로 적은 장소 판정이 있는 카드는 건너뛴다."""
     kind = card.get('type_code')
     if kind not in ('enemy', 'asset', 'story', 'location', 'treachery', 'act', 'agenda'):
         return []
@@ -2459,7 +2459,7 @@ def hand_opens_test(card, line):
     )
 
 
-# 12-20 망령 「어 뭐 해봐」(전용 단추가 없던 [행동] 조우 카드 529장): 교섭 · 판정이 아닌 [행동] 능력도 같은 틀의 단추 「단추 능력 — …」로.
+# 12-20 망령 「어 뭐 해봐」(전용 단추가 없던 [행동] 조우 카드 529장): 협상 · 판정이 아닌 [행동] 능력도 같은 틀의 단추 「단추 능력 — …」로.
 # 앞에서부터 읽히는 문장까지 탁자가 하고(대가 · 행동 · 일), 처음 못 읽은 문장부터는 「알림」(그 뒤는 앞 문장에 기대는 일이 많아 읽지 않는다).
 # 대가도 일도 하나도 못 읽으면 만들지 않는다 — 그런 카드는 탁자의 「[행동] 능력 쓰기 — 행동 1만 빼기」(room/table.js manualActOffer)로.
 ACTION_ONCE = re.compile(r' ?\((Group limit|Limit|Max) once per (round|turn|game)\.?\)\.?$')
@@ -2792,7 +2792,7 @@ PLAYER_FORCED = tuple('강제 ' + when + ': ' for when in ('라운드 끝', '차
 
 
 # 만든 줄의 종류 → 이미 있으면 건너뛰는 머리말
-TEXT_KINDS = (('이야기: ',), ('쓰러지면 뒤집기',), ('쓰러지면 알림: ',), ('적 피해 막기: ',), ('쓰러뜨린 특성 적 경보',), ('토큰 X ',), ('광차',), ('바다 이동 행동',), ('판 연결: ',), ('신화 조우 없음',), ('판에 들어옴',), ('범람 최대 ',), ('시작 손에 있으면 내기',), ('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 교섭 — ', '단추 판정 — ', '단추 능력 — '), ('단추 ',), ('참고: 판정을 연',))
+TEXT_KINDS = (('이야기: ',), ('쓰러지면 뒤집기',), ('쓰러지면 알림: ',), ('적 피해 막기: ',), ('쓰러뜨린 특성 적 경보',), ('토큰 X ',), ('광차',), ('바다 이동 행동',), ('판 연결: ',), ('신화 조우 없음',), ('판에 들어옴',), ('범람 최대 ',), ('시작 손에 있으면 내기',), ('탑승물',), ('장막',), ('연결: ',), ('표시: ',), ('밑 카드 뽑기',), ('대신 받기: ',), ('넘길 때 파멸 이어 가기',), ('넘기면 갈림: ',), ('숨막힘: ',), ('들어오면: ',), ('공개하면: ',), ('적 보정',), ('장소 판정: ',), ('먹잇감: ',), ('무리: ',), ('은폐: ',), ('순찰: ',), ('체력 조사자마다: ',), ('파멸 한도 조사자마다: ',), ('출현 고르기: ',), ('출현 파멸: ',), ('출현 단서: ',), ('목표: ',), ('찾기: ', '찾기 뒷면: '), ('시작 자원: ',), ('부착: ',), ('아이콘 빼기',), ('넘기면 맡기기: ',), ('넘기면 고르기: ',), ('폭로 고르기: ',), ('강제 ',), ('넘기면: ',), ('부착된 장소 장막값: ',), ('능력치: ',), ('행동: ',), ('행동 ',), ('폭로: ', REVEAL_REST), ('참고: 조건이 붙은',), ('키워드: ',), ('출현: ',), ('출현 특성: ',), ('올리면: ',), ('내면: ',), ('단추 협상 — ', '단추 판정 — ', '단추 능력 — '), ('단추 ',), ('참고: 판정을 연',))
 
 
 # 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 재앙의 강제 효과 가운데 꼴이 정해진 것 — 라운드 · 차례 끝에 버리기, 차례 끝 판정(성공하면 버리기 ·
@@ -3514,11 +3514,11 @@ def refresh_flips(kept, made, code):
     return len(new)
 
 
-PARLEY_HEADS = ('단추 교섭 — ', '단추 판정 — ', '단추 능력 — ')
+PARLEY_HEADS = ('단추 협상 — ', '단추 판정 — ', '단추 능력 — ')
 
 
 def refresh_parley(kept, made, code):
-    """12-19: 글에서 만든 교섭 · 판정 단추는 새로 읽은 줄로 바꾼다(--manual 로 다시 돌려도 새 꼴이 들어가게). 손으로 적은 교섭 줄이 있는 카드는 그대로."""
+    """12-19: 글에서 만든 협상 · 판정 단추는 새로 읽은 줄로 바꾼다(--manual 로 다시 돌려도 새 꼴이 들어가게). 손으로 적은 협상 줄이 있는 카드는 그대로."""
     old = [line for line in kept if line.startswith(PARLEY_HEADS)]
     new = [line for line in made if line.startswith(PARLEY_HEADS)]
     if not old or not new or old == new or any(line.startswith(PARLEY_HEADS) for line in manual_card_lines(code)):

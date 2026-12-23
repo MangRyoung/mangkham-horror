@@ -820,7 +820,7 @@
     noteSpent(table, seat, pay);
     spendAction(seat, !isFast(card) && !free);
     if (!isFast(card) && !free) {
-      payExtra(table, seat, '내기');
+      payExtra(table, seat, '플레이');
     }
     if (card.type_code === 'asset') {
       putInPlay(table, seat, withCustomBonus(seat, playItem(table, code)));

@@ -398,7 +398,7 @@
     }),
     pickedPlus: picked((table, seat, enemy, effect) => {
       const mods = {};
-      Array.from(effect.words.matchAll(/(전투|회피|체력|피해|공포|교섭) \+(\d+)/g)).forEach(
+      Array.from(effect.words.matchAll(/(전투|회피|체력|피해|공포|협상) \+(\d+)/g)).forEach(
         ([, word, count]) => (mods[MARK_KEYS[word]] = Number(count)),
       );
       enemy.marks = (enemy.marks || []).concat({ until: effect.until, what: effect.words.trim(), mods });
@@ -1426,8 +1426,13 @@
     });
   }
 
+  /* uid 가 적힌 막기(부상 넷 — groupBans)는 그 카드가 아직 그 조사자 앞에 있을 때만. */
   function banOf(seat, act) {
-    return ((seat && seat.bans) || []).concat(seat ? heldRules(seat) : []).find((one) => one.act === act || one.blocks === act + ' 막기');
+    const live = (one) => !one.uid || seat.threat.concat(seat.play).some((item) => item.uid === one.uid);
+    return ((seat && seat.bans) || [])
+      .filter(live)
+      .concat(seat ? heldRules(seat) : [])
+      .find((one) => one.act === act || one.blocks === act + ' 막기');
   }
 
   function actBanned(table, seat, act) {

@@ -114,6 +114,9 @@
     if (actStopped(table, seat, item, act.fast ? '신속' : '행동') || actSpent(table, item, act)) {
       return;
     }
+    if (!act.fast && actBanned(table, seat, TEST_ACTS[act.kind])) {
+      return;
+    }
     (zoneItem(seat, 'play', item.uid) || {}).firedAt = table.round;
     noteSpent(table, seat, costOf(act.effects));
     runEffects(table, seat, item, actSteps(act, false));
@@ -121,6 +124,8 @@
     runEffects(table, seat, item, actSteps(act, true));
     if (!act.fast) {
       useGrant(table, seat, '', item.code);
+      /* 카드의 [행동] 전투 · 조사 · 회피 능력은 그 행동이면서 활성화 행동이기도 하다. */
+      noteAct(table, seat, '활성화', item.code);
     }
   }
 
@@ -138,6 +143,9 @@
     const calm = seat.farFight === '보복 없이';
     delete seat.farFight;
     startTest(table, seat, act.kind, targetUid, Boolean(act.fast));
+    if (!table.test) {
+      return;
+    }
     if (calm && act.kind === 'fight') {
       table.test.noStrikes = true;
     }
@@ -190,6 +198,9 @@
       return;
     }
     const act = MKH.auto.acts(code)[actIndex];
+    if (!act.fast && !isFast(MKH.data.card(code) || {}) && actBanned(table, seat, TEST_ACTS[act.kind])) {
+      return;
+    }
     const away = asIfBegin(table, seat, code);
     /* 조명탄: 「하나를 고른다」의 전투 쪽을 골라 냈으면 다른 쪽(내면 줄)은 하지 않는다. */
     seat.playedAct = /\(선택지/.test(act.label);
@@ -686,6 +697,8 @@
       clearTimedEffects(table, '라운드');
       table.round += 1;
       seatList(table).forEach((seat) => (seat.roundAt = seat.at));
+      /* 12-24 검은 바람에 맞서서: 라운드를 시작할 때 조사자 카드에 놓여 있던 공포(079999_zzzzzzzzzzzzleft8 roundHorrorKept). */
+      seatList(table).forEach((seat) => (seat.roundHorror = seat.horror));
     }
     table.phase = (table.phase + 1) % PHASES.length;
     clearShown(table);
