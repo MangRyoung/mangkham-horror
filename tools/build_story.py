@@ -345,9 +345,19 @@ def interlude_rows(source, folder, scenes):
     return rows
 
 
+# 원본 번역의 틀린 글자 — 다른 자료와 이름이 같아야 기록을 찾는다(build_data.py 에도 같은 줄).
+MISSPELT = {'햄록': '헴록'}
+
+
+def spelt(text):
+    for wrong, right in MISSPELT.items():
+        text = text.replace(wrong, right)
+    return text
+
+
 def write(path, made):
     with open(path, 'w', encoding='utf-8') as handle:
-        json.dump(made, handle, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+        handle.write(spelt(json.dumps(made, ensure_ascii=False, separators=(',', ':'), sort_keys=True)))
 
 
 def main():

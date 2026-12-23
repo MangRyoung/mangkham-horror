@@ -2026,6 +2026,7 @@ MKH.tableview = (function () {
       `<div class="skills">${skillsHtml(seat, canAct)}</div>` +
       vitalsHtml(seat, canAct) +
       `<div class="pools">${poolHtml('res', 'resource', 'seatResources', '자원', seat.resources)}${poolHtml('clu', 'clue', 'seatClues', '단서', seat.clues)}` +
+      (seat.doom ? poolHtml('alarm', 'doom', 'seatDoom', '조사자 카드의 파멸 (판의 파멸로 셈)', seat.doom) : '') +
       (table.alarmOn || seat.alarm ? poolHtml('alarm', 'doom', 'seatAlarm', '경보', seat.alarm || 0) : '') +
       '</div>' +
       `${actionPipsHtml(seat)}${marksHtml(seat)}</div></header>`

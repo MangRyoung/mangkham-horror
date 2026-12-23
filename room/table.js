@@ -6132,6 +6132,7 @@ MKH.table = (function () {
     },
     seatResources: (data) => changeSeat((seat) => (seat.resources = step(seat.resources, data.by))),
     seatClues: (data) => changeSeat((seat) => (seat.clues = step(seat.clues, data.by))),
+    seatDoom: (data) => changeSeat((seat) => (seat.doom = step(seat.doom || 0, data.by))),
     seatAlarm: (data) => changeSeat((seat) => (seat.alarm = step(seat.alarm || 0, data.by))),
     seatActions: (data) => changeSeat((seat) => (seat.actions = step(seat.actions, data.by))),
     seatOnce: () => changeSeat((seat) => (seat.once = !seat.once)),

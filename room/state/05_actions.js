@@ -659,7 +659,8 @@
       return table[deckName] ? table[deckName].doom : 0;
     }
     const onBoard = table.places.concat(table.enemies).reduce((sum, item) => sum + (item.doom || 0), 0);
-    const others = onBoard + zoneDoom(table);
+    const onSeats = seatList(table).reduce((sum, seat) => sum + (seat.doom || 0), 0);
+    const others = onBoard + onSeats + zoneDoom(table);
     return Math.max(0, ((table[deckName] || {}).doom || 0) + (agendaRule(table, '다른 파멸 빼기') ? -others : others));
   }
 
@@ -689,7 +690,7 @@
     const kept = byFlip ? MKH.auto.doomKept(table.agenda.codes[table.agenda.at]) : [];
     const keeps = (what) => kept.includes('모두') || kept.includes(what);
     const foes = table.enemies.filter((enemy) => !keeps('적') && !(byFlip && MKH.auto.doomStays(enemy.code)));
-    const others = keeps('모두') ? [] : zoneItems(table).concat(cardsOnCards(table));
+    const others = keeps('모두') ? [] : zoneItems(table).concat(cardsOnCards(table), seatList(table));
     (keeps('장소') ? [] : table.places).concat(foes, others).forEach((item) => item.doom && (item.doom = 0));
   }
 

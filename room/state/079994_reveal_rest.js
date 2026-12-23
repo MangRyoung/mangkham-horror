@@ -228,9 +228,7 @@
   }
 
   function effectHandCodeToPile(table, seat, item, effect) {
-    const at = seat.hand.lastIndexOf(effect.code);
-    if (at >= 0) {
-      seat.hand.splice(at, 1);
+    if (pickFromHand(table, seat, effect.code)) {
       ontoPile(table, seat, effect.code, effect);
     }
   }

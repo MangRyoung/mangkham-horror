@@ -941,6 +941,8 @@
     모두: (table, place, item) => enemiesHere(table, place, item).concat(assetsHere(table, place)),
     붙음: (table, place) => (place.attach || []).map((one) => ({ code: one.code || one })),
     카드: (table, place) => [place],
+    /* 12-23 전쟁의 사냥개: 「가장 가까운 핵심 거점(놓인 카드) 또는 거점 지역(장소)」 — 장소 자신과 거기 놓인 카드를 함께. */
+    곳: (table, place) => [place].concat(BRACKET_KINDS.붙음(table, place)),
     탑승물: (table, place) => (table.vehicles || []).filter((one) => one.at === place.uid),
   };
 

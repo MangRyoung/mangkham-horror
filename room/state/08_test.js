@@ -443,6 +443,12 @@
     '두 배': (count) => count * 2,
   };
 
+  /* 12-23 「삼킨 카드 5장마다 -1」(모든 것을 먹어 치우는 점액)은 「5마다」. */
+  function scaledCount(scale, count) {
+    const each = parseInt(scale, 10);
+    return each ? Math.floor(count / each) : TOKEN_SCALES[scale](count);
+  }
+
   /* 「X 는 …의 수」인 기호 토큰(구문 「토큰 X …」). 셀 수 없으면(수치 칸이 없음) 전처럼 모름 — 판정 띠에서 보정한다. */
   function tokenWorth(table, rule) {
     const seat = table.seats[table.test ? table.test.seat : table.active] || seatList(table)[0];
@@ -450,7 +456,7 @@
     if (count === null) {
       return { value: 0, unknown: true };
     }
-    return { value: -Math.min(rule.most, Math.max(rule.least, TOKEN_SCALES[rule.scale](count) + rule.more)) };
+    return { value: -Math.min(rule.most, Math.max(rule.least, scaledCount(rule.scale, count) + rule.more)) };
   }
 
   /* 12-22 「차례대로 전부」: 참조 카드의 「~라면 이 토큰의 보정은 …」 · 「~라면 자동으로 실패(성공)」(구문 「토큰 값 …」) — 맞는 첫 줄. 판정 중에만 본다. */
@@ -935,6 +941,8 @@
         } else if (committedHollow(table, handIndex, code)) {
           addHollow(table, seat, code);
           autoLog(table, seat.name + ': 올린 「' + nameOf(code) + '」을(를) 공허로 따로 뒀어요.');
+        } else if (table.test.toPile) {
+          ontoPile(table, seat, code, { name: table.test.toPile, where: '위로' });
         } else {
           seat.discard.push(code);
         }
@@ -943,7 +951,14 @@
     table.test.committed = [];
     (table.test.assist || [])
       .filter((item) => !item.beneath)
-      .forEach((item) => table.seats[item.seat] && table.seats[item.seat].discard.push(item.code));
+      .forEach((item) => {
+        const owner = table.seats[item.seat];
+        if (owner && table.test.toPile) {
+          ontoPile(table, owner, item.code, { name: table.test.toPile, where: '위로' });
+        } else if (owner) {
+          owner.discard.push(item.code);
+        }
+      });
     keepCommitted(table, result);
     if (result.drawn && result.success) {
       countWin(table);

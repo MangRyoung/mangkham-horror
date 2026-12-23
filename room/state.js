@@ -5727,7 +5727,8 @@ MKH.tablestate = (function () {
       return table[deckName] ? table[deckName].doom : 0;
     }
     const onBoard = table.places.concat(table.enemies).reduce((sum, item) => sum + (item.doom || 0), 0);
-    const others = onBoard + zoneDoom(table);
+    const onSeats = seatList(table).reduce((sum, seat) => sum + (seat.doom || 0), 0);
+    const others = onBoard + onSeats + zoneDoom(table);
     return Math.max(0, ((table[deckName] || {}).doom || 0) + (agendaRule(table, '다른 파멸 빼기') ? -others : others));
   }
 
@@ -5757,7 +5758,7 @@ MKH.tablestate = (function () {
     const kept = byFlip ? MKH.auto.doomKept(table.agenda.codes[table.agenda.at]) : [];
     const keeps = (what) => kept.includes('모두') || kept.includes(what);
     const foes = table.enemies.filter((enemy) => !keeps('적') && !(byFlip && MKH.auto.doomStays(enemy.code)));
-    const others = keeps('모두') ? [] : zoneItems(table).concat(cardsOnCards(table));
+    const others = keeps('모두') ? [] : zoneItems(table).concat(cardsOnCards(table), seatList(table));
     (keeps('장소') ? [] : table.places).concat(foes, others).forEach((item) => item.doom && (item.doom = 0));
   }
 
@@ -21622,6 +21623,8 @@ MKH.tablestate = (function () {
     모두: (table, place, item) => enemiesHere(table, place, item).concat(assetsHere(table, place)),
     붙음: (table, place) => (place.attach || []).map((one) => ({ code: one.code || one })),
     카드: (table, place) => [place],
+    /* 12-23 전쟁의 사냥개: 「가장 가까운 핵심 거점(놓인 카드) 또는 거점 지역(장소)」 — 장소 자신과 거기 놓인 카드를 함께. */
+    곳: (table, place) => [place].concat(BRACKET_KINDS.붙음(table, place)),
     탑승물: (table, place) => (table.vehicles || []).filter((one) => one.at === place.uid),
   };
 
@@ -24236,9 +24239,7 @@ MKH.tablestate = (function () {
   }
 
   function effectHandCodeToPile(table, seat, item, effect) {
-    const at = seat.hand.lastIndexOf(effect.code);
-    if (at >= 0) {
-      seat.hand.splice(at, 1);
+    if (pickFromHand(table, seat, effect.code)) {
       ontoPile(table, seat, effect.code, effect);
     }
   }
@@ -30418,6 +30419,75 @@ MKH.tablestate = (function () {
   Object.assign(SETUP_STEPS, { leaveBehind: stepLeaveBehind, shadowBack: stepShadowBack, loot: stepLoot });
   Object.assign(CARD_EFFECTS, { lootTake: effectLootTake });
   ['leaveBehind', 'shadowBack', 'loot'].forEach((op) => (STEP_WORDS[op] = () => ''));
+  /* ── 조각 079999_zztold.js — 참조 카드의 토큰 글: 은폐 섞기 · 더미가 삼키기 · 포식 주머니 · 정해진 조사자에게 · 조사자 카드의 파멸 ── */
+  /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」: 「…해 주세요」 알림으로만 남아 있던 토큰 글들. */
+  function effectMixMinis(table, seat, item, effect) {
+    const here = placeOf(table, seat.at);
+    if (!here) {
+      return;
+    }
+    if (effect.decoy) {
+      addDecoy(table, here.uid);
+    }
+    mixMinis(
+      table,
+      [here].concat(effect.near ? neighbors(table, here) : []).map((place) => place.uid),
+    );
+  }
+
+  function effectCommittedToPile(table, seat, item, effect) {
+    if (table.test) {
+      table.test.toPile = effect.name;
+    }
+  }
+
+  /* 한 장씩 고르고 그만둘 때까지 — 올린 카드는 뺀다. */
+  function effectFeedHand(table, seat, item, effect) {
+    const free = Array.from(new Set(seat.hand.filter((code, at) => !committedAt(table, seat, at))));
+    if (!effect.left || !free.length) {
+      return;
+    }
+    const next = Object.assign({}, effect, { left: effect.left - 1 });
+    const stop = { text: '그만 (' + effect.left + '장 더 고를 수 있어요)', effects: MKH.auto.parseEffects('무시: 없음') };
+    const feed = (code) => ({
+      text: '「' + nameOf(code) + '」 — 이 판정 +1',
+      tile: { card: code },
+      effects: [{ op: 'handCodeToPile', name: effect.name, where: '위로', code }].concat(MKH.auto.parseEffects('판정 보정 +1'), next),
+    });
+    askOne(table, seat, item, free.map(feed).concat(stop), '');
+  }
+
+  /* 뽑은 토큰은 이미 주머니로 돌아갔다(판정뒤) — 하나를 빼 포식 주머니에. */
+  function effectTokenToPrey(table, seat, item, effect) {
+    const at = table.bag.indexOf(effect.token);
+    if (at < 0) {
+      return;
+    }
+    table.bag.splice(at, 1);
+    predationBag(table).bag.push(effect.token);
+    autoLog(table, tokenName(effect.token) + ' 토큰 하나를 혼돈 주머니에서 빼 포식 주머니에 넣었어요.');
+  }
+
+  function investigatorSeat(table, codes) {
+    return standingSeats(table).find((seat) => codes.includes(seat.code));
+  }
+
+  function effectSeatDoom(table, seat, item, effect) {
+    seat.doom = Math.max(0, (seat.doom || 0) + effect.by);
+    autoLog(table, seat.name + ': 조사자 카드의 파멸 → ' + seat.doom + '.');
+    tellDoomFull(table);
+  }
+
+  SEAT_SWITCHES.seatByCard = (table, seat, item, effect) => investigatorSeat(table, effect.codes);
+  Object.assign(CARD_EFFECTS, {
+    seatByCard: () => {},
+    mixMinis: effectMixMinis,
+    committedToPile: effectCommittedToPile,
+    feedHand: effectFeedHand,
+    tokenToPrey: effectTokenToPrey,
+    seatDoom: effectSeatDoom,
+  });
+  Object.assign(IF_CHECKS, { investigatorPlays: (table, seat, cond) => Boolean(investigatorSeat(table, cond.codes)) });
   /* ── 조각 079999_zzzasides.js — 시나리오 도중의 막간 ── */
   /* 12-23 02:00 망령 「시나리오 막간들도 이런 케이스들 다 검토해」: 뒷면이 여는 막간은 판 위 막간 칸(table.interlude 의 aside)에 뜬다.
      마치면 고른 것 · 켠 표시가 table.asides[id] = { marks, answers } 에 남고, 그 시나리오의 「막간 뒤 <id>: …」 줄이 이어진다. */
@@ -33707,6 +33777,12 @@ MKH.tablestate = (function () {
     '두 배': (count) => count * 2,
   };
 
+  /* 12-23 「삼킨 카드 5장마다 -1」(모든 것을 먹어 치우는 점액)은 「5마다」. */
+  function scaledCount(scale, count) {
+    const each = parseInt(scale, 10);
+    return each ? Math.floor(count / each) : TOKEN_SCALES[scale](count);
+  }
+
   /* 「X 는 …의 수」인 기호 토큰(구문 「토큰 X …」). 셀 수 없으면(수치 칸이 없음) 전처럼 모름 — 판정 띠에서 보정한다. */
   function tokenWorth(table, rule) {
     const seat = table.seats[table.test ? table.test.seat : table.active] || seatList(table)[0];
@@ -33714,7 +33790,7 @@ MKH.tablestate = (function () {
     if (count === null) {
       return { value: 0, unknown: true };
     }
-    return { value: -Math.min(rule.most, Math.max(rule.least, TOKEN_SCALES[rule.scale](count) + rule.more)) };
+    return { value: -Math.min(rule.most, Math.max(rule.least, scaledCount(rule.scale, count) + rule.more)) };
   }
 
   /* 12-22 「차례대로 전부」: 참조 카드의 「~라면 이 토큰의 보정은 …」 · 「~라면 자동으로 실패(성공)」(구문 「토큰 값 …」) — 맞는 첫 줄. 판정 중에만 본다. */
@@ -34199,6 +34275,8 @@ MKH.tablestate = (function () {
         } else if (committedHollow(table, handIndex, code)) {
           addHollow(table, seat, code);
           autoLog(table, seat.name + ': 올린 「' + nameOf(code) + '」을(를) 공허로 따로 뒀어요.');
+        } else if (table.test.toPile) {
+          ontoPile(table, seat, code, { name: table.test.toPile, where: '위로' });
         } else {
           seat.discard.push(code);
         }
@@ -34207,7 +34285,14 @@ MKH.tablestate = (function () {
     table.test.committed = [];
     (table.test.assist || [])
       .filter((item) => !item.beneath)
-      .forEach((item) => table.seats[item.seat] && table.seats[item.seat].discard.push(item.code));
+      .forEach((item) => {
+        const owner = table.seats[item.seat];
+        if (owner && table.test.toPile) {
+          ontoPile(table, owner, item.code, { name: table.test.toPile, where: '위로' });
+        } else if (owner) {
+          owner.discard.push(item.code);
+        }
+      });
     keepCommitted(table, result);
     if (result.drawn && result.success) {
       countWin(table);

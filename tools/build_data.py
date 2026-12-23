@@ -99,7 +99,7 @@ def extra_taboo():
 
 def dump(path, value):
     with open(path, 'w', encoding='utf-8') as handle:
-        json.dump(value, handle, ensure_ascii=False, separators=(',', ':'))
+        handle.write(json.dumps(value, ensure_ascii=False, separators=(',', ':')).replace('햄록', '헴록'))
     print(path, round(os.path.getsize(path) / 1024), 'KB')
 
 
