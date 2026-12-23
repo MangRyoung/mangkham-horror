@@ -12,10 +12,19 @@
     ],
     [/^세팅: 앞 장소 (열기|걷기)$/, 'step', (found) => ({ op: found[1] === '열기' ? 'openOwn' : 'mergeOwn' })],
     [
-      /^세팅: 따로 둔 적 나눠 출현 (\S+)(?: 빼고 (\S+))?$/,
+      /^세팅: 따로 둔 적 나눠 (출현|뽑기) (\S+)(?: 빼고 (\S+))?( 대표 빼고 한 번씩)?$/,
       'step',
-      (found) => ({ op: 'handOutFoes', trait: found[1], except: found[2] ? found[2].split('|') : [] }),
-      ['조사자 차례대로 그 특성의 따로 둔 적을 하나씩 골라 자기 장소에(다 나올 때까지)', '세팅: 따로 둔 적 나눠 출현 Monster 빼고 05086'],
+      (found) => ({
+        op: 'handOutFoes',
+        trait: found[2],
+        except: found[3] ? found[3].split('|') : [],
+        draw: found[1] === '뽑기',
+        others: Boolean(found[4]),
+      }),
+      [
+        '조사자 차례대로 그 특성의 따로 둔 적을 하나씩 골라 자기 장소에(다 나올 때까지 / 대표 빼고 한 번씩) — 「뽑기」면 조우 카드로 뽑기',
+        '세팅: 따로 둔 적 나눠 출현 Monster 빼고 05086',
+      ],
     ],
     [/^세팅: 주요사건 파멸 모두 적으로 (\S+)$/, 'step', (found) => ({ op: 'agendaDoomTo', codes: found[1].split('|') })],
     [
@@ -83,8 +92,8 @@
     ['조사자마다 그 적을 자기 장소에(4인이면 대표는 뒤의 적)', '세팅: 앞에 적 놓기 01180 4인 대표 01179'],
   ]);
   SYNTAX.push([
-    /^세팅: 주요목적이자 주요사건 (\S+)$/,
+    /^세팅: 주요목적이자 주요사건 (\S+)( 파멸 그대로)?$/,
     'step',
-    (found) => ({ op: 'bothDecks', code: found[1] }),
+    (found) => ({ op: 'bothDecks', code: found[1], keep: Boolean(found[2]) }),
     ['두 덱을 걷고 따로 둔 그 장을 주요목적이자 주요사건으로', '세팅: 주요목적이자 주요사건 08681'],
   ]);

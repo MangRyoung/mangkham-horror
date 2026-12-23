@@ -73,10 +73,10 @@
 
   /* ── 따로 둔 적 ── */
   function stepHandOutFoes(table, step) {
-    const seats = standingSeats(table);
+    const seats = standingSeats(table).slice(step.others ? 1 : 0);
     const left = [...new Set(table.aside.filter((code) => isFoeCard(code) && hasTraitCode(code, step.trait) && !step.except.includes(code)))];
     const seat = seats[(step.turn || 0) % (seats.length || 1)];
-    if (!seat || !left.length) {
+    if (!seat || !left.length || (step.others && (step.turn || 0) >= seats.length)) {
       return;
     }
     const next = Object.assign({}, step, { turn: (step.turn || 0) + 1 });
@@ -85,7 +85,9 @@
   }
 
   function effectDealFoe(table, seat, item, effect) {
-    if (takeAside(table, effect.code)) {
+    if (takeAside(table, effect.code) && effect.next.draw) {
+      drawThisFor(table, seat, effect.code);
+    } else {
       outFoe(table, effect.code, placeOf(table, seat.at), seat);
     }
     stepHandOutFoes(table, effect.next);
@@ -161,7 +163,7 @@
   function stepBothDecks(table, step) {
     takeAside(table, step.code);
     table.act = { codes: [step.code], at: 0, clues: 0 };
-    table.agenda = { codes: [step.code], at: 0, doom: 0 };
+    table.agenda = { codes: [step.code], at: 0, doom: step.keep ? table.agenda.doom || 0 : 0 };
     autoLog(table, '「' + nameOf(step.code) + '」이(가) 주요목적이자 주요사건이 됐어요.');
   }
 

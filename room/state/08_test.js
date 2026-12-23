@@ -1827,6 +1827,7 @@
     flipPlaceAttached,
     flipCardAttached,
     hollowChoices,
+    hollowWho,
     moveEnemyRandom,
     moveEnemyTo,
     moveSeat,

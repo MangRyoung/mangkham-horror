@@ -889,7 +889,7 @@
         ['hollowMove', '옮기기…'],
       ],
       hollows.length
-        ? '주인: ' + hollows.map((one) => cardOf(one.code).name + ' — ' + ((table().seats[one.owner] || {}).name || '?')).join(' · ')
+        ? '주인: ' + hollows.map((one) => cardOf(one.code).name + ' — ' + rules().hollowWho(table(), one)).join(' · ')
         : '따로 둔 공허가 없어요.',
     );
   }

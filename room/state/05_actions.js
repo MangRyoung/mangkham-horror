@@ -751,7 +751,9 @@
       if (board) {
         clearBoardDoom(table, true);
       }
+      table.doomFlip = true;
       advance(table, deckName);
+      delete table.doomFlip;
       autoLog(
         table,
         '파멸이 「' +

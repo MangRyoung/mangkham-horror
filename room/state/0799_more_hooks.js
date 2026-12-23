@@ -798,12 +798,15 @@
     table.hollows = (table.hollows || []).concat({ uid: nextUid(table), code, owner: seat.id });
   }
 
+  /* 모두가 주인인 공허(바깥세계를 가로질러 — 붉은 장갑을 낀 남자)의 주인 칸. */
+  const HOLLOW_ALL = '모두';
+
   function ownedHollows(table, seat) {
-    return (table.hollows || []).filter((one) => one.owner === seat.id);
+    return (table.hollows || []).filter((one) => one.owner === seat.id || one.owner === HOLLOW_ALL);
   }
 
   function hollowWho(table, one) {
-    return (table.seats[one.owner] || {}).name || '?';
+    return one.owner === HOLLOW_ALL ? '모두의 것' : (table.seats[one.owner] || {}).name || '?';
   }
 
   function stepHollowOn(table) {
@@ -848,13 +851,13 @@
   }
 
   /* 공허 하나를 꺼내 주인 손으로 · 게임 밖(hollowGone)으로. */
-  function takeHollow(table, uid, gone) {
+  function takeHollow(table, uid, gone, taker) {
     const one = (table.hollows || []).find((entry) => entry.uid === uid);
     if (!one) {
       return null;
     }
     table.hollows = table.hollows.filter((entry) => entry !== one);
-    const owner = table.seats[one.owner];
+    const owner = table.seats[one.owner] || taker;
     if (gone) {
       table.hollowGone = (table.hollowGone || []).concat(one);
     } else if (owner) {
@@ -864,7 +867,7 @@
   }
 
   function hollowTaken(table, seat, uid, gone) {
-    const one = takeHollow(table, uid, gone);
+    const one = takeHollow(table, uid, gone, seat);
     if (one) {
       log(
         table,
@@ -952,7 +955,7 @@
   /* 공허 창(손으로): 주인 손 · 주인 덱에 섞기 · 게임에서 빼기. */
   function hollowByHand(table, uid, how) {
     const one = (table.hollows || []).find((entry) => entry.uid === uid);
-    const owner = one && table.seats[one.owner];
+    const owner = one && (table.seats[one.owner] || leadOf(table));
     if (!one) {
       return;
     }

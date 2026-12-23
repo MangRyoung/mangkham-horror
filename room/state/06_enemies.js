@@ -1212,6 +1212,7 @@
     allInPlay: (table, step) => step.allInPlay.every((code) => seatList(table).some((seat) => seat.play.some((item) => item.code === code))),
     inPlay: (table, step) => seatList(table).some((seat) => seat.play.some((item) => step.inPlay.includes(item.code))),
     firstFlip: (table, step, code) => firstToStage(table, code),
+    doomFlip: (table, step) => (step.doomFlip === 'yes') === Boolean(table.doomFlip),
     paidFlip: (table, step) => (step.paidFlip === 'yes') === Boolean(table.actPaid),
     told: (table, step) => toldHas(table, step.told),
     scored: (table, step) => step.scored.every((code) => table.victory.includes(code)),

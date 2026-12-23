@@ -133,6 +133,11 @@
       const [row, col] = cellOf(table, ...cell.slice(2).split(',').map(Number));
       return table.places.find((one) => one.row === row && one.col === col) || null;
     }
+    /* 12-23 생명과 죽음의 의식 뒷면 「조사자가 없는 무작위 장소로」: 자리를 고르는 말(「곳:무작위.조사자.없는」)로 한 곳이 정해질 때만. */
+    if (codes[0].startsWith(SPOT_WORDS)) {
+      const spots = asidePickPlaces(table, codes);
+      return spots.length === 1 ? spots[0] : null;
+    }
     /* 12-20 16:24 요스의 심연 「이 깊이 단계에서 조사자들이 시작한 장소」(0799 stepPursuitStart). */
     if (codes.includes('출발')) {
       return placeOf(table, table.pursuitStart) || null;

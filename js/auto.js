@@ -4870,6 +4870,24 @@ MKH.auto = (function () {
       ['손에 숨긴 그 적마다 — 한 번 공격하고 조우 덱에 섞거나, 세 번 공격하고 손에 남기기', '손의 06306|06307마다 공격 한 번 섞기나 세 번 되돌리기'],
     ],
   );
+  /* ── 조각 01_effects_world_zzzzface3.js — 진홍색 열쇠 · 헴록 베일 뒷면에서 고르는 일(실행 room/state 079999_zzzzzzface3) ── */
+  /* 12-23 09:35 망령 「뒷면과 토큰 몇 장 … 마저 하다」. */
+  EFFECTS.push(
+    [
+      /^팀의 비싼 자산 버리고 X = 비용 (\S+): (.+)$/,
+      'teamPricey',
+      (found) => ({ trait: found[1], text: found[2] }),
+      ['판의 그 특성 자산 가운데 인쇄 비용이 가장 높은 것을 버리고 그 비용을 X 로', '팀의 비싼 자산 버리고 X = 비용 Ally: 판정 의지 X'],
+    ],
+    [
+      /^조종 카드 하나 희생 (\S+)$/,
+      'sacrificeOne',
+      (found) => ({ codes: found[1].split('|') }),
+      ['누군가 조종하는 그 카드 하나를 골라 게임에서 빼고 기억해 둠', '조종 카드 하나 희생 10694|10695'],
+    ],
+    [/^그 장소 비우기$/, 'emptyThat', () => ({}), ['고른 장소의 토큰과 붙은 플레이어 카드를 모두 버리기', '모든 장소 특성 Bog: 그 장소 비우기']],
+  );
+  MORE_IF_CONDS.push([/^드러난 적 (\S+)$/, (found) => ({ kind: 'foeShown', want: true, codes: found[1].split('|') })]);
   /* ── 조각 01_effects_world_zzzzjail.js — 붙잡힘(안개 속의 불빛 · 구금실, 실행 room/state 079999_zzzzzzjail) ── */
   EFFECTS.push(
     [
@@ -8186,10 +8204,19 @@ MKH.auto = (function () {
     ],
     [/^세팅: 앞 장소 (열기|걷기)$/, 'step', (found) => ({ op: found[1] === '열기' ? 'openOwn' : 'mergeOwn' })],
     [
-      /^세팅: 따로 둔 적 나눠 출현 (\S+)(?: 빼고 (\S+))?$/,
+      /^세팅: 따로 둔 적 나눠 (출현|뽑기) (\S+)(?: 빼고 (\S+))?( 대표 빼고 한 번씩)?$/,
       'step',
-      (found) => ({ op: 'handOutFoes', trait: found[1], except: found[2] ? found[2].split('|') : [] }),
-      ['조사자 차례대로 그 특성의 따로 둔 적을 하나씩 골라 자기 장소에(다 나올 때까지)', '세팅: 따로 둔 적 나눠 출현 Monster 빼고 05086'],
+      (found) => ({
+        op: 'handOutFoes',
+        trait: found[2],
+        except: found[3] ? found[3].split('|') : [],
+        draw: found[1] === '뽑기',
+        others: Boolean(found[4]),
+      }),
+      [
+        '조사자 차례대로 그 특성의 따로 둔 적을 하나씩 골라 자기 장소에(다 나올 때까지 / 대표 빼고 한 번씩) — 「뽑기」면 조우 카드로 뽑기',
+        '세팅: 따로 둔 적 나눠 출현 Monster 빼고 05086',
+      ],
     ],
     [/^세팅: 주요사건 파멸 모두 적으로 (\S+)$/, 'step', (found) => ({ op: 'agendaDoomTo', codes: found[1].split('|') })],
     [
@@ -8257,11 +8284,109 @@ MKH.auto = (function () {
     ['조사자마다 그 적을 자기 장소에(4인이면 대표는 뒤의 적)', '세팅: 앞에 적 놓기 01180 4인 대표 01179'],
   ]);
   SYNTAX.push([
-    /^세팅: 주요목적이자 주요사건 (\S+)$/,
+    /^세팅: 주요목적이자 주요사건 (\S+)( 파멸 그대로)?$/,
     'step',
-    (found) => ({ op: 'bothDecks', code: found[1] }),
+    (found) => ({ op: 'bothDecks', code: found[1], keep: Boolean(found[2]) }),
     ['두 덱을 걷고 따로 둔 그 장을 주요목적이자 주요사건으로', '세팅: 주요목적이자 주요사건 08681'],
   ]);
+  /* ── 조각 03_syntax_vtsface3.js — 진홍색 열쇠 · 헴록 베일 · 가라앉은 도시 뒷면의 일(실행 room/state 079999_zzzzzzface3) ── */
+  /* 12-23 09:35 망령 「뒷면과 토큰 몇 장 … 마저 하다」. */
+  const codesIn = (text) => (text || '').split('|').filter(Boolean);
+  SYNTAX.push(
+    [
+      /^세팅: 은폐 카드 모두 옮기기 @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'minisTo', places: codesIn(found[1]) }),
+      ['판의 은폐 카드를 가린 채 모두 그 장소로', '세팅: 은폐 카드 모두 옮기기 @ 09517'],
+    ],
+    [
+      /^세팅: 똑같은 적 섞기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'twinFoes', codes: codesIn(found[1]) }),
+      ['그 적을 준비 · 토큰과 붙은 카드 치우고, 따로 둔 똑같은 적을 같은 곳에 — 어느 쪽인지 섞음', '세팅: 똑같은 적 섞기 09606a|09607a'],
+    ],
+    [/^세팅: 적 단서만큼 치유$/, 'step', () => ({ op: 'cluesHeal' }), ['판의 적마다 단서를 모두 치우고 그만큼 피해 치유', '세팅: 적 단서만큼 치유']],
+    [
+      /^세팅: 적 밑에 모으기 (\S+) → (\S+)$/,
+      'step',
+      (found) => ({ op: 'foesUnder', trait: found[1], hosts: codesIn(found[2]) }),
+      ['그 적과 같은 장소의 약점 아닌 특성 적을 뒤집어 그 적 밑에', '세팅: 적 밑에 모으기 Geist → 09679a'],
+    ],
+    [
+      /^세팅: 그 장소 @ (\S+): (.+)$/,
+      'step',
+      (found) => ({ op: 'atPlace', places: codesIn(found[1]), effects: parseLinked(found[2]) }),
+      ['그 장소에서 대표 조사자가 하는 카드 일(그 장소 … · 이 장소 …)', '세팅: 그 장소 @ 칸:1,1: 그 장소 뒤집기'],
+    ],
+    [
+      /^세팅: 옆에 골라 출현 (\S+) @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'spawnNear', codes: codesIn(found[1]), places: codesIn(found[2]) }),
+      ['그 장소와 맞닿은 칸의 장소 하나를 골라 따로 둔 적 하나를', '세팅: 옆에 골라 출현 10602 @ 칸:0,2'],
+    ],
+    [
+      /^세팅: 어디서든 적 출현 (\S+) @ (\S+)$/,
+      'step',
+      (found) => ({ op: 'spawnAnywhere', codes: codesIn(found[1]), places: codesIn(found[2]) }),
+      ['판 안팎 어디서든 그 적을 찾아 피해 없이 그 장소에', '세팅: 어디서든 적 출현 10607b @ 10621'],
+    ],
+    [
+      /^세팅: 어디서든 모아 (따로 두기|조우 덱에 섞기|게임에서 빼기) (\S+)$/,
+      'step',
+      (found) => ({ op: 'gatherCards', to: found[1], codes: codesIn(found[2]) }),
+      ['판 안팎의 그 카드를 모두 찾아(판의 적은 토큰을 치우고) 그리로', '세팅: 어디서든 모아 조우 덱에 섞기 11745'],
+    ],
+    [
+      /^세팅: 더미 (\S+) 둘레 깔기 (\S+): (\S+)$/,
+      'step',
+      (found) => ({
+        op: 'layAround',
+        name: found[1],
+        places: codesIn(found[2]),
+        cells: found[3].split('|').map((cell) => cell.split(',').map(Number)),
+      }),
+      ['더미 맨 위부터 그 장소에서 떨어진 칸(줄,칸)마다 한 장씩', '세팅: 더미 숲 둘레 깔기 10621: -1,-1|-1,0|-1,1'],
+    ],
+    [
+      /^세팅: 줄에 놓기 (\S+) @ (-?\d+) 가운데 (-?\d+)$/,
+      'step',
+      (found) => ({ op: 'laneNear', code: found[1], row: Number(found[2]), col: Number(found[3]) }),
+      ['준비 때의 그 줄에서 가운데 칸에 가장 가까운 빈 칸에(적-장소면 적 면으로)', '세팅: 줄에 놓기 10547 @ 0 가운데 1'],
+    ],
+    [
+      /^세팅: 적 단서 나누기 (\S+) → (\S+) @ (\S+) 최대 (\d+)$/,
+      'step',
+      (found) => ({ op: 'foeCluesOut', from: codesIn(found[1]), trait: found[2], places: codesIn(found[3]), count: Number(found[4]) }),
+      [
+        '그 적의 단서를 n개까지 그 장소의 정예 아닌 특성 적에게(하나씩 고름), 단서가 있는 적은 교전을 풂',
+        '세팅: 적 단서 나누기 11510 → Criminal @ 11504b 최대 2',
+      ],
+    ],
+    [
+      /^세팅: 조우 버린 더미 덱 밑으로(?: 더하기 (\S+))?$/,
+      'step',
+      (found) => ({ op: 'discardUnder', codes: codesIn(found[1]) }),
+      ['(따로 둔 카드와) 조우 버린 더미를 섞어 조우 덱 맨 밑에', '세팅: 조우 버린 더미 덱 밑으로 더하기 11566'],
+    ],
+    [
+      /^세팅: 따로 둔 특성 카드 (\S+) 무작위 (\d+)장 조우 덱에 섞기$/,
+      'step',
+      (found) => ({ op: 'asideTraitSome', trait: found[1], count: Number(found[2]) }),
+      ['따로 둔 그 특성 카드 가운데 무작위 n장을 조우 덱에', '세팅: 따로 둔 특성 카드 Star_Spawn 무작위 1장 조우 덱에 섞기'],
+    ],
+    [
+      /^세팅: 이웃으로 한 걸음 (\S+)$/,
+      'step',
+      (found) => ({ op: 'gridStep', codes: codesIn(found[1]) }),
+      ['그 적을 가장 가까운 조사자 쪽으로 한 칸(이웃 칸은 모두 이어진 것으로)', '세팅: 이웃으로 한 걸음 11744'],
+    ],
+    [
+      /^세팅: 공허로 두기 (\S+)$/,
+      'step',
+      (found) => ({ op: 'asideHollow', codes: codesIn(found[1]) }),
+      ['따로 둔 그 카드를 모두의 공허로(주인은 조사자 모두)', '세팅: 공허로 두기 09692'],
+    ],
+  );
   /* ── 조각 04_check.js — 줄 종류 · 추천기 · 본보기 · 구문 확인 ── */
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
@@ -10228,6 +10353,10 @@ MKH.auto = (function () {
     [/^\[먼저 (조사자|적)\] (.+)$/, (found) => ({ raceWon: found[1] })],
     [/^\[단서로 넘김\] (.+)$/, () => ({ paidFlip: 'yes' })],
     [/^\[단서 없이 넘김\] (.+)$/, () => ({ paidFlip: 'no' })],
+    /* 12-23 망령의 불빛 뒷면 「쯔싼냥 밑에 뒤집힌 적이 있으면」. */
+    [/^\[적 밑 카드( 없음)? (\S+)\] (.+)$/, (found) => ({ foeUnder: { no: Boolean(found[1]), codes: found[2].split('|') } })],
+    /* 12-23 대참사의 조짐(v. I) 「파멸 한도에 닿아 넘어갔으면」. */
+    [/^\[파멸로 넘김( 아님)?\] (.+)$/, (found) => ({ doomFlip: found[1] ? 'no' : 'yes' })],
     /* 12-22 검은 별이 떠오르다 1a · 1c 뒷면 「지금 다른 쪽 주요사건이 1장이고 파멸이 2 이하/3 이상이면」. */
     [
       /^\[다른 덱 (\d)장 파멸 (\d+) (이하|이상)\] (.+)$/,
