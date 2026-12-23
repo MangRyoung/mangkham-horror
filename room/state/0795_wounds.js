@@ -305,7 +305,7 @@
     });
     [spots.hub].concat(spots.rows).forEach((spot) => {
       if (!spot.seat && soakFull(spot.holder) && !threadTakesFallen(table, spot.code)) {
-        dropFallen(table, table.seats[spot.owner], spot.holder);
+        fallNow(table, table.seats[spot.owner], spot.holder);
         runEffects(table, seat, item, board.fallen);
       }
     });

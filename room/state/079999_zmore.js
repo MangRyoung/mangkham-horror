@@ -243,7 +243,7 @@
   /* ── 다른 조사자 고르기 ── */
   function effectSeatFrom(table, seat, item, effect) {
     const places = placesByRules(table, seat, item, effect.rules).map((place) => place.uid);
-    const pool = standingSeats(table).filter((one) => one !== seat && places.includes(one.at));
+    const pool = standingSeats(table).filter((one) => (effect.self || one !== seat) && places.includes(one.at));
     if (!pool.length && effect.none.length) {
       runEffects(table, seat, item, effect.none);
       return;

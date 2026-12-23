@@ -203,7 +203,7 @@
     spot.card[effect.take] = Math.max(0, before + effect.by);
     log(table, whoOf(seat) + '「' + nameOf(item.code) + '」의 ' + TAKE_WORDS[effect.take] + ' ' + before + ' → ' + spot.card[effect.take] + '.');
     if (effect.by > 0 && soakFull(spot.card)) {
-      log(table, '알림 — 「' + nameOf(item.code) + '」의 ' + TAKE_WORDS[effect.take] + '이(가) 한도에 닿았어요. 쓰러졌으니 버려 주세요.');
+      tellFull(table, spot.card, effect.take);
     }
   }
 

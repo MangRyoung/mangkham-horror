@@ -73,8 +73,8 @@
   function hurtAsset(table, owner, asset, effect) {
     asset[effect.take] = Math.max(0, (asset[effect.take] || 0) + effect.by);
     log(table, owner.name + ': 「' + nameOf(asset.code) + '」의 ' + TAKE_WORDS[effect.take] + ' ' + asset[effect.take] + '.');
-    if (effect.by > 0 && soakFull(asset) && !threadTakesFallen(table, asset.code)) {
-      dropFallen(table, owner, asset);
+    if (effect.by > 0 && soakFull(asset)) {
+      fallNow(table, owner, asset);
     }
   }
 

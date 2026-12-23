@@ -96,7 +96,7 @@
         '(으)로 옮겼어요.',
     );
     if (toItem && soakFull(toItem)) {
-      log(table, '알림 — 「' + nameOf(toItem.code) + '」의 ' + word + '이(가) 한도에 닿았어요. 쓰러졌으니 버려 주세요.');
+      tellFull(table, toItem, kind);
     }
   }
 

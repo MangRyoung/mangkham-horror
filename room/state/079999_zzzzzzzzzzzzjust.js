@@ -103,29 +103,6 @@
     '고른 장소까지 걸음': (table, seat, item) => stepsApart(table, seat.at, item.place),
     '쓰러뜨린 적 자원': (table) => (table.event ? table.event.res : table.fallenRes) || 0,
   });
-  /* ── 토미 멀둔: 쓰러진 자산이 받은 만큼 자원, 그 자산은 덱에 ── */
-  function effectTommyShuffle(table, seat) {
-    const at = (eventOf(table).asset || {}).uid;
-    const index = seat.play.findIndex((item) => item.uid === at);
-    if (index < 0) {
-      return;
-    }
-    const asset = seat.play[index];
-    const gain = woundsOf(asset);
-    seat.resources += gain;
-    autoLog(table, seat.name + ': 쓰러진 「' + nameOf(asset.code) + '」이(가) 받은 만큼 자원 ' + gain + '을(를) 얻었어요.');
-    if (mixBarred(table, seat, [asset.code])) {
-      leaveZone(table, seat, 'play', asset.uid, false);
-      return;
-    }
-    seat.play.splice(index, 1);
-    table.bag.push(...(asset.sealed || []));
-    shedAttached(table, asset);
-    layCluesDown(table, seat, asset);
-    seat.deck = shuffle(seat.deck.concat(asset.code));
-    moveLog(table, seat.name + ': 「' + nameOf(asset.code) + '」을(를) 덱에 섞었어요.', asset.code, { seat });
-  }
-
   /* ── 현상금 계약서: 들어온 적에 1 ~ 3개(그 적의 체력까지) ── */
   function effectTokensToFoe(table, seat, item, effect) {
     const enemy = targetEnemy(table);
@@ -165,7 +142,6 @@
   }
 
   Object.assign(CARD_EFFECTS, {
-    tommyShuffle: effectTommyShuffle,
     tokensToFoe: effectTokensToFoe,
     handIcons: effectHandIcons,
     handIconsAt: effectHandIconsAt,

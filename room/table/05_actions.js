@@ -6,7 +6,14 @@
     zoomBack: (data) => openDialog('zoom', { code: data.id, back: true }),
     /* 닫으면 미뤄 둔 고르기 창(캠페인 안내 뒤의 붙일 카드 고르기 등)을 바로 띄운다 — 12-17 03:51. */
     dialogClose: () => {
+      const soaked = dialogs().openKind() === 'soak' && rules().anySoaking(table());
       dialogs().close();
+      if (soaked) {
+        change((next) => rules().soakEnds(next));
+        if (openFallAsk()) {
+          return;
+        }
+      }
       afterClose();
     },
     dialogBack: () => {

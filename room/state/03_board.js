@@ -903,6 +903,7 @@
     }
     const [item] = seat[zone].splice(index, 1);
     const home = table.seats[item.home] || seat;
+    noteAssetFell(table, home, item);
     table.bag.push(...(item.sealed || []));
     shedAttached(table, item);
     layCluesDown(table, seat, item);

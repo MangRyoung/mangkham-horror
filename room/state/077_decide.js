@@ -175,8 +175,17 @@
         '」 결정 — ' +
         (option.manual ? '다른 선택지(카드 글대로 손으로 해 주세요).' : MKH.auto.optionWords(option.text, nameOf) + '.'),
     );
+    const before = option.effects.length ? tableMark(table) : '';
     runEffects(table, seat, item, option.effects);
+    if (before && before === tableMark(table)) {
+      log(table, '알림 — 「' + nameOf(entry.code) + '」: 고른 일을 탁자가 할 수 없어요. 카드 글대로 손으로 해 주세요.');
+    }
     return true;
+  }
+
+  /* 12-23 23:12 망령 「창만 띄우고 눌러도 아무 효과도 실행되지 않음」: 고른 뒤 탁자도 기록도 그대로면 말없이 끝내지 않고 알린다(줄이 하나라도 적혔으면 까닭이 적힌 것이다). */
+  function tableMark(table) {
+    return JSON.stringify(table);
   }
 
   /* ── 손 · 자산 · 조우 덱 위에서 골라 옮기기(구문 「손 n장 골라 …」 · 「자산(특성 X) 골라 …」 — 게임에서 빼기 · 그 특성 적 밑 무리 카드로, 「조우 덱 위 n장 보고 m장 버리기」) ── */
@@ -365,7 +374,7 @@
         effect.count +
         (hit.length ? ' — 자산 ' + hit.map((one) => '「' + nameOf(one.code) + '」').join(' · ') + '도.' : '.'),
     );
-    hit.filter(soakFull).forEach((one) => log(table, '알림 — 「' + nameOf(one.code) + '」의 피해가 한도에 닿았어요. 쓰러졌으니 버려 주세요.'));
+    hit.filter(soakFull).forEach((one) => tellFull(table, one, 'damage'));
   }
 
   function effectAroundClueDrop(table, seat, item, effect) {

@@ -366,9 +366,7 @@
         ' 1을(를) ' +
         (by > 0 ? '「' + nameOf(item.code) + '」이(가) 대신 받았어요.' : '「' + nameOf(item.code) + '」에서 되돌렸어요.'),
     );
-    if (by > 0 && soakFull(item)) {
-      log(table, '알림 — 「' + nameOf(item.code) + '」의 ' + word + '이(가) 한도에 닿았어요. 쓰러졌으니 버려 주세요.');
-    }
+    soakTurned(table, item, by > 0 ? kind : '');
   }
 
   /* 12-10 00:22 망령 「플레이어 카드 중에선 자동화 할 거 있는지 봐봐」: 지금 판정에 쓸 수 있는 카드 단추들(조건에 「필요 판정 …」이 있는 단추 — 재능 카드).

@@ -67,6 +67,12 @@
       ['맞는 장소에 있는 다른 조사자 하나를 골라 그 조사자에게', '다른 조사자 골라 모든 카드 05060 내 장소 빼고: 카드 뽑기 1'],
     ],
     [
+      /^여기 조사자 골라: (.+)$/,
+      'seatFrom',
+      (found) => ({ rules: placeRules('내'), effects: parseLinked(found[1]), none: [], self: true }),
+      ['같은 장소의 조사자 하나(나도)를 골라 그 조사자에게', '여기 조사자 골라: 카드 뽑기 1'],
+    ],
+    [
       /^승점 더미 (적|재앙|카드) 골라( 복수 있는)?( 정예 빼고)?(?: 특성 (\S+))? (조우 버린 더미로|게임에서 빼기|따로 두기|조우 덱에 섞기)$/,
       'victoryPick',
       (found) => ({ type: found[1], vengeance: Boolean(found[2]), plain: Boolean(found[3]), trait: found[4] || '', to: found[5] }),

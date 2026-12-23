@@ -412,7 +412,12 @@
 
   /* 수목화 변이: 피해가 없는 동안 플레이를 떠나지 않는다. */
   function staysUnhurt(table, item) {
-    const stays = item && !item.damage && autoOn(table) && MKH.auto.hasCardRule(item.code, '피해 없으면 안 떠남');
+    const rule = (words) => Boolean(item) && autoOn(table) && MKH.auto.hasCardRule(item.code, words);
+    if (rule('피해 있으면 안 떠남') && item.damage && !soakFull(item)) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」은(는) 피해가 있는 동안 플레이를 떠나지 않아요. 옮기려면 카드 창의 「옮기기…」.');
+      return true;
+    }
+    const stays = rule('피해 없으면 안 떠남') && !item.damage;
     if (stays) {
       log(table, '알림 — 「' + nameOf(item.code) + '」은(는) 피해가 없는 동안 플레이를 떠나지 않아요. 옮기려면 카드 창의 「옮기기…」.');
     }

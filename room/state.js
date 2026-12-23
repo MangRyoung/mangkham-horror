@@ -2717,6 +2717,7 @@ MKH.tablestate = (function () {
     }
     const [item] = seat[zone].splice(index, 1);
     const home = table.seats[item.home] || seat;
+    noteAssetFell(table, home, item);
     table.bag.push(...(item.sealed || []));
     shedAttached(table, item);
     layCluesDown(table, seat, item);
@@ -5585,9 +5586,7 @@ MKH.tablestate = (function () {
         ' 1을(를) ' +
         (by > 0 ? '「' + nameOf(item.code) + '」이(가) 대신 받았어요.' : '「' + nameOf(item.code) + '」에서 되돌렸어요.'),
     );
-    if (by > 0 && soakFull(item)) {
-      log(table, '알림 — 「' + nameOf(item.code) + '」의 ' + word + '이(가) 한도에 닿았어요. 쓰러졌으니 버려 주세요.');
-    }
+    soakTurned(table, item, by > 0 ? kind : '');
   }
 
   /* 12-10 00:22 망령 「플레이어 카드 중에선 자동화 할 거 있는지 봐봐」: 지금 판정에 쓸 수 있는 카드 단추들(조건에 「필요 판정 …」이 있는 단추 — 재능 카드).
@@ -11115,8 +11114,17 @@ MKH.tablestate = (function () {
         '」 결정 — ' +
         (option.manual ? '다른 선택지(카드 글대로 손으로 해 주세요).' : MKH.auto.optionWords(option.text, nameOf) + '.'),
     );
+    const before = option.effects.length ? tableMark(table) : '';
     runEffects(table, seat, item, option.effects);
+    if (before && before === tableMark(table)) {
+      log(table, '알림 — 「' + nameOf(entry.code) + '」: 고른 일을 탁자가 할 수 없어요. 카드 글대로 손으로 해 주세요.');
+    }
     return true;
+  }
+
+  /* 12-23 23:12 망령 「창만 띄우고 눌러도 아무 효과도 실행되지 않음」: 고른 뒤 탁자도 기록도 그대로면 말없이 끝내지 않고 알린다(줄이 하나라도 적혔으면 까닭이 적힌 것이다). */
+  function tableMark(table) {
+    return JSON.stringify(table);
   }
 
   /* ── 손 · 자산 · 조우 덱 위에서 골라 옮기기(구문 「손 n장 골라 …」 · 「자산(특성 X) 골라 …」 — 게임에서 빼기 · 그 특성 적 밑 무리 카드로, 「조우 덱 위 n장 보고 m장 버리기」) ── */
@@ -11305,7 +11313,7 @@ MKH.tablestate = (function () {
         effect.count +
         (hit.length ? ' — 자산 ' + hit.map((one) => '「' + nameOf(one.code) + '」').join(' · ') + '도.' : '.'),
     );
-    hit.filter(soakFull).forEach((one) => log(table, '알림 — 「' + nameOf(one.code) + '」의 피해가 한도에 닿았어요. 쓰러졌으니 버려 주세요.'));
+    hit.filter(soakFull).forEach((one) => tellFull(table, one, 'damage'));
   }
 
   function effectAroundClueDrop(table, seat, item, effect) {
@@ -11839,7 +11847,7 @@ MKH.tablestate = (function () {
     spot.card[effect.take] = Math.max(0, before + effect.by);
     log(table, whoOf(seat) + '「' + nameOf(item.code) + '」의 ' + TAKE_WORDS[effect.take] + ' ' + before + ' → ' + spot.card[effect.take] + '.');
     if (effect.by > 0 && soakFull(spot.card)) {
-      log(table, '알림 — 「' + nameOf(item.code) + '」의 ' + TAKE_WORDS[effect.take] + '이(가) 한도에 닿았어요. 쓰러졌으니 버려 주세요.');
+      tellFull(table, spot.card, effect.take);
     }
   }
 
@@ -15389,7 +15397,7 @@ MKH.tablestate = (function () {
     });
     [spots.hub].concat(spots.rows).forEach((spot) => {
       if (!spot.seat && soakFull(spot.holder) && !threadTakesFallen(table, spot.code)) {
-        dropFallen(table, table.seats[spot.owner], spot.holder);
+        fallNow(table, table.seats[spot.owner], spot.holder);
         runEffects(table, seat, item, board.fallen);
       }
     });
@@ -16211,7 +16219,7 @@ MKH.tablestate = (function () {
         '(으)로 옮겼어요.',
     );
     if (toItem && soakFull(toItem)) {
-      log(table, '알림 — 「' + nameOf(toItem.code) + '」의 ' + word + '이(가) 한도에 닿았어요. 쓰러졌으니 버려 주세요.');
+      tellFull(table, toItem, kind);
     }
   }
 
@@ -17425,6 +17433,134 @@ MKH.tablestate = (function () {
   function catchesLost(table) {
     return autoOn(table) && table.places.some((place) => MKH.auto.forced(place.code, '어디든 장소 사라짐 뒤').length);
   }
+  /* ── 조각 07992_fallen.js — 쓰러진 자산: 버리기 · 쓰러질 때의 반응이 뒤늦게 골라도 통하게 ── */
+  /* 12-23 23:12 망령 「토미 멀둔 … 창만 띄우고 눌러도 아무 효과도 실행되지 않음」: 반응을 고르기 전에 자산을 버리면(「쓰러짐 — 버리기」) 판에서 그 자산을 못 찾아 말없이 끝났다.
+     ① 쓰러져 판을 떠난 자산은 받은 만큼과 함께 table.fallen 에 적어 두고 거기서도 찾는다.
+     ② 한도에 닿은 자산은 반응을 다 고른 뒤 조작 끝에 저절로 버린다(카드 효과 도중에 바로 버리면 「쓰러질 때」가 안 울렸다). 피해 나누기 창에서 나누는 동안(item.soaking)은 창을 닫을 때까지 둔다. */
+  const FALLEN_KEPT = 8;
+
+  function noteAssetFell(table, home, item) {
+    if (soakFull(item)) {
+      const note = { uid: item.uid, code: item.code, home: home.id, wounds: woundsOf(item) };
+      table.fallen = [note].concat(table.fallen || []).slice(0, FALLEN_KEPT);
+    }
+  }
+
+  function tellFull(table, item, kind) {
+    log(
+      table,
+      '알림 — 「' +
+        nameOf(item.code) +
+        '」의 ' +
+        TAKE_WORDS[kind] +
+        '이(가) 한도에 닿았어요. 쓰러졌' +
+        (!autoOn(table) ? '으니 버려 주세요.' : item.soaking ? '어요 — 피해 나누기 창을 닫으면 버려요.' : '어요.'),
+    );
+  }
+
+  const soakStamp = (table) => 'r' + table.round + 'p' + table.phase;
+
+  /* 나누기 창에서 하나 옮긴 뒤: 다 찼으면 창을 닫을 때까지 두고, 되돌려 다시 버티게 됐으면 그 자산이 쓰러져 물은 것을 거둔다. */
+  function soakTurned(table, item, kind) {
+    if (soakFull(item)) {
+      item.soaking = soakStamp(table);
+      if (kind) {
+        tellFull(table, item, kind);
+      }
+      return;
+    }
+    delete item.soaking;
+    table.decides = (table.decides || []).filter((entry) => !asksFall(entry, item.uid));
+  }
+
+  function asksFall(entry, uid) {
+    const event = entry.event || {};
+    return (event.asset || {}).uid === uid || (event.what === '한도 참' && (event.items || []).some((one) => one.uid === uid));
+  }
+
+  /* 자산이 쓰러져 물은 것들(쓰러진 카드 자신의 것부터 — 적힌 차례). */
+  function fallAsks(table) {
+    return (table.decides || []).filter((entry) => {
+      const event = entry.event || {};
+      return event.what === '한도 참' || event.what === '자산 쓰러짐';
+    });
+  }
+
+  function soakEnds(table) {
+    seatList(table).forEach((seat) => seat.play.forEach((item) => delete item.soaking));
+  }
+
+  function anySoaking(table) {
+    return seatList(table).some((seat) => seat.play.some((item) => item.soaking));
+  }
+
+  /* 카드 효과로 한도에 닿은 자산: 자동 처리 중이면 조작 끝의 fallenSweep 이 버리고, 껐으면 전처럼 바로 버린다. */
+  function fallNow(table, owner, asset) {
+    if (!autoOn(table)) {
+      dropFallen(table, owner, asset);
+    }
+  }
+
+  function readyToDrop(table, item) {
+    const waits = item.soaking === soakStamp(table) || (table.decides || []).some((entry) => asksFall(entry, item.uid));
+    const healed = !item.damage && MKH.auto.hasCardRule(item.code, '피해 없으면 버림');
+    return (soakFull(item) || healed) && !waits && (MKH.data.card(item.code) || {}).type_code === 'asset';
+  }
+
+  function fallenSweep(table) {
+    if (!autoOn(table)) {
+      return;
+    }
+    const down = seatList(table).flatMap((seat) => seat.play.filter((item) => readyToDrop(table, item)).map((item) => [seat, item]));
+    if (!down.length) {
+      return;
+    }
+    const before = structuredClone(table);
+    down.forEach(([seat, item]) => {
+      autoLog(table, seat.name + ': 「' + nameOf(item.code) + (soakFull(item) ? '」이(가) 쓰러졌어요.' : '」에 피해가 없어 버려요.'));
+      dropFallen(table, seat, item);
+    });
+    happenings(before, table);
+  }
+
+  /* ── 토미 멀둔: 쓰러진 자산이 받은 만큼 자원, 그 자산은 덱에 ── 아직 판에 있으면 거기서, 이미 버렸으면 버린 더미에서. */
+  function effectTommyShuffle(table, seat) {
+    const uid = (eventOf(table).asset || {}).uid;
+    const asset = zoneItem(seat, 'play', uid);
+    if (asset) {
+      dropFallen(table, seat, asset);
+    }
+    const fell = (table.fallen || []).find((one) => one.uid === uid);
+    if (!fell) {
+      log(table, '알림 — 「' + nameOf(seat.code) + '」: 쓰러진 자산을 찾지 못했어요. 자원과 덱에 섞기를 손으로 해 주세요.');
+      return;
+    }
+    seat.resources += fell.wounds;
+    autoLog(table, seat.name + ': 쓰러진 「' + nameOf(fell.code) + '」이(가) 받은 만큼 자원 ' + fell.wounds + '을(를) 얻었어요.');
+    const pile = (table.seats[fell.home] || seat).discard;
+    const at = pile.lastIndexOf(fell.code);
+    if (at < 0 || mixBarred(table, seat, [fell.code])) {
+      return;
+    }
+    pile.splice(at, 1);
+    seat.deck = shuffle(seat.deck.concat(fell.code));
+    moveLog(table, seat.name + ': 「' + nameOf(fell.code) + '」을(를) 덱에 섞었어요.', fell.code, { seat });
+  }
+
+  /* 사냥용 재킷 「쓰러질 때 붙은 카드를 모두 뽑는다」. */
+  function effectTuckedAll(table, seat, item) {
+    const card = zoneItem(seat, 'play', item.uid);
+    const tucked = (card && card.attached) || [];
+    if (!tucked.length) {
+      return;
+    }
+    card.attached = [];
+    seat.hand.push(...tucked.map((one) => one.code));
+    autoLog(table, seat.name + ': 「' + nameOf(item.code) + '」에 붙은 카드 ' + tucked.length + '장을 뽑았어요.');
+  }
+
+  Object.assign(CARD_EFFECTS, { tommyShuffle: effectTommyShuffle, tuckedAll: effectTuckedAll });
+
   /* ── 조각 07995_after_test.js — 전투 · 조사 · 회피 카드의 「판정을 연 뒤」 · 「끝나면」 ── */
   /* 12-22 망령 「남긴것 자동화 해」: 행동 줄은 있어도 뒤의 효과가 참고 줄로만 남아 있던 카드(약 270장)가 함께 쓰는 일.
      판정 뒤의 일 · 결정에서 「이 카드」는 영역에 있는 진짜 카드여야 소진 · 준비 · 토큰이 바뀐다. */
@@ -17768,8 +17904,8 @@ MKH.tablestate = (function () {
   function hurtAsset(table, owner, asset, effect) {
     asset[effect.take] = Math.max(0, (asset[effect.take] || 0) + effect.by);
     log(table, owner.name + ': 「' + nameOf(asset.code) + '」의 ' + TAKE_WORDS[effect.take] + ' ' + asset[effect.take] + '.');
-    if (effect.by > 0 && soakFull(asset) && !threadTakesFallen(table, asset.code)) {
-      dropFallen(table, owner, asset);
+    if (effect.by > 0 && soakFull(asset)) {
+      fallNow(table, owner, asset);
     }
   }
 
@@ -22317,7 +22453,7 @@ MKH.tablestate = (function () {
         asset[effect.take] = (asset[effect.take] || 0) + effect.count;
         autoLog(table, one.name + ': 「' + nameOf(asset.code) + '」 — ' + (effect.take === 'damage' ? '피해' : '공포') + ' +' + effect.count + '.');
         if (soakFull(asset)) {
-          leaveZone(table, one, 'play', asset.uid);
+          fallNow(table, one, asset);
         }
       });
   }
@@ -29331,7 +29467,7 @@ MKH.tablestate = (function () {
   /* ── 다른 조사자 고르기 ── */
   function effectSeatFrom(table, seat, item, effect) {
     const places = placesByRules(table, seat, item, effect.rules).map((place) => place.uid);
-    const pool = standingSeats(table).filter((one) => one !== seat && places.includes(one.at));
+    const pool = standingSeats(table).filter((one) => (effect.self || one !== seat) && places.includes(one.at));
     if (!pool.length && effect.none.length) {
       runEffects(table, seat, item, effect.none);
       return;
@@ -35534,6 +35670,7 @@ MKH.tablestate = (function () {
     restSweep(before, after);
     winEmptyPlaces(after);
     landAwayDoom(after);
+    fallenSweep(after);
   }
 
   /* 피해가 차서 쓰러지는 것은 「…한 뒤」를 다 돌고 나서 정해진다 — 전에는 그 뒤에 아무도 보지 않아 「강제 쓰러짐 뒤」(이야기 자산 건네기 · 시간의 실 가닥)가
@@ -38164,7 +38301,12 @@ MKH.tablestate = (function () {
 
   /* 수목화 변이: 피해가 없는 동안 플레이를 떠나지 않는다. */
   function staysUnhurt(table, item) {
-    const stays = item && !item.damage && autoOn(table) && MKH.auto.hasCardRule(item.code, '피해 없으면 안 떠남');
+    const rule = (words) => Boolean(item) && autoOn(table) && MKH.auto.hasCardRule(item.code, words);
+    if (rule('피해 있으면 안 떠남') && item.damage && !soakFull(item)) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」은(는) 피해가 있는 동안 플레이를 떠나지 않아요. 옮기려면 카드 창의 「옮기기…」.');
+      return true;
+    }
+    const stays = rule('피해 없으면 안 떠남') && !item.damage;
     if (stays) {
       log(table, '알림 — 「' + nameOf(item.code) + '」은(는) 피해가 없는 동안 플레이를 떠나지 않아요. 옮기려면 카드 창의 「옮기기…」.');
     }
@@ -38601,29 +38743,6 @@ MKH.tablestate = (function () {
     '고른 장소까지 걸음': (table, seat, item) => stepsApart(table, seat.at, item.place),
     '쓰러뜨린 적 자원': (table) => (table.event ? table.event.res : table.fallenRes) || 0,
   });
-  /* ── 토미 멀둔: 쓰러진 자산이 받은 만큼 자원, 그 자산은 덱에 ── */
-  function effectTommyShuffle(table, seat) {
-    const at = (eventOf(table).asset || {}).uid;
-    const index = seat.play.findIndex((item) => item.uid === at);
-    if (index < 0) {
-      return;
-    }
-    const asset = seat.play[index];
-    const gain = woundsOf(asset);
-    seat.resources += gain;
-    autoLog(table, seat.name + ': 쓰러진 「' + nameOf(asset.code) + '」이(가) 받은 만큼 자원 ' + gain + '을(를) 얻었어요.');
-    if (mixBarred(table, seat, [asset.code])) {
-      leaveZone(table, seat, 'play', asset.uid, false);
-      return;
-    }
-    seat.play.splice(index, 1);
-    table.bag.push(...(asset.sealed || []));
-    shedAttached(table, asset);
-    layCluesDown(table, seat, asset);
-    seat.deck = shuffle(seat.deck.concat(asset.code));
-    moveLog(table, seat.name + ': 「' + nameOf(asset.code) + '」을(를) 덱에 섞었어요.', asset.code, { seat });
-  }
-
   /* ── 현상금 계약서: 들어온 적에 1 ~ 3개(그 적의 체력까지) ── */
   function effectTokensToFoe(table, seat, item, effect) {
     const enemy = targetEnemy(table);
@@ -38663,7 +38782,6 @@ MKH.tablestate = (function () {
   }
 
   Object.assign(CARD_EFFECTS, {
-    tommyShuffle: effectTommyShuffle,
     tokensToFoe: effectTokensToFoe,
     handIcons: effectHandIcons,
     handIconsAt: effectHandIconsAt,
@@ -44704,6 +44822,9 @@ MKH.tablestate = (function () {
     guardItems,
     soakLimit,
     soakFull,
+    soakEnds,
+    fallAsks,
+    anySoaking,
     moveSoak,
     buttonTargets,
     playTargets,

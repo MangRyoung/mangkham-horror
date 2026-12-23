@@ -694,7 +694,7 @@
         asset[effect.take] = (asset[effect.take] || 0) + effect.count;
         autoLog(table, one.name + ': 「' + nameOf(asset.code) + '」 — ' + (effect.take === 'damage' ? '피해' : '공포') + ' +' + effect.count + '.');
         if (soakFull(asset)) {
-          leaveZone(table, one, 'play', asset.uid);
+          fallNow(table, one, asset);
         }
       });
   }

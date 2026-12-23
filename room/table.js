@@ -4453,7 +4453,7 @@ MKH.table = (function () {
           .concat({ id: id + SKIP_REF, plain: '건너뛰기 (손으로)' }),
         {
           title: entry.ask || (entry.engage ? '교전할 조사자 고르기' : '고르기'),
-          hint: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.'),
+          hint: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.') + orderHint(entry),
         },
       );
       return;
@@ -4461,7 +4461,7 @@ MKH.table = (function () {
     openDialog('sheet', {
       title: cardOf(entry.code).name + (pick ? ' — 고르기' : ' — 결정'),
       code: entry.code,
-      note: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.'),
+      note: MKH.text.josa(seat.name + '이(가) ' + what + '를 골라요' + (entry.left > 1 ? '(' + entry.left + '번)' : '') + '.') + orderHint(entry),
       primary: choices.map((choice) => [
         'decidePick',
         choice.text + (choice.ok ? '' : ' (할 수 없어요)'),
@@ -4514,10 +4514,13 @@ MKH.table = (function () {
     const id = data.id.slice(0, cut);
     const before = decideIds();
     const skips = data.id.endsWith(SKIP_REF);
+    const falls = rules()
+      .fallAsks(table())
+      .some((one) => one.id === id);
     change((next) => (skips ? rules().skipDecide(next, id) : rules().chooseDecide(next, id, data.id.slice(cut + 1))) && '');
     if ((table().decides || []).some((one) => one.id === id)) {
       openDecide(id);
-    } else if (!openNewDecide(before) && !revealsOpen()) {
+    } else if (!openNewDecide(before) && !(falls && openFallAsk()) && !revealsOpen()) {
       dialogs().close();
     }
   }
@@ -4533,6 +4536,24 @@ MKH.table = (function () {
       afterReveals(() => openDecide(fresh.id));
     }
     return Boolean(fresh);
+  }
+
+  /* 12-23 23:16 망령 「테츠오를 먼저 덱으로 섞어버려서 효과에 유의미하게 영향을」: 자산이 쓰러져 반응이 여럿이면 피해 나누기 창을 닫을 때 하나씩 잇달아 묻는다
+     — 쓰러진 카드 자신의 것부터, 차례를 바꾸려면 창을 닫고 띠에서. */
+  function openFallAsk() {
+    const [ask] = rules().fallAsks(table());
+    if (ask) {
+      afterReveals(() => openDecide(ask.id));
+    }
+    return Boolean(ask);
+  }
+
+  function orderHint(entry) {
+    const asks = rules().fallAsks(table());
+    const others = asks.some((one) => one.id === entry.id) ? asks.filter((one) => one.code !== entry.code) : [];
+    return others.length
+      ? ' 다음은 「' + others.map((one) => cardOf(one.code).name).join('」 · 「') + '」 — 그쪽을 먼저 하려면 이 창을 닫고 맵 위 띠에서 고르세요.'
+      : '';
   }
 
   /* 카드 · 단추 · 판정 끝이 고를 거리를 남기면 띠를 누르지 않아도 고르는 창을 바로 연다. */
@@ -5684,7 +5705,14 @@ MKH.table = (function () {
     zoomBack: (data) => openDialog('zoom', { code: data.id, back: true }),
     /* 닫으면 미뤄 둔 고르기 창(캠페인 안내 뒤의 붙일 카드 고르기 등)을 바로 띄운다 — 12-17 03:51. */
     dialogClose: () => {
+      const soaked = dialogs().openKind() === 'soak' && rules().anySoaking(table());
       dialogs().close();
+      if (soaked) {
+        change((next) => rules().soakEnds(next));
+        if (openFallAsk()) {
+          return;
+        }
+      }
       afterClose();
     },
     dialogBack: () => {
