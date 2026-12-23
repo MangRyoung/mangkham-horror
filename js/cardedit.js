@@ -379,23 +379,33 @@ MKH.cardedit = (function () {
       .map(([name, mine]) => `<span class="symgroup"><small>${name}</small>${mine.map(adder).join('')}</span>`);
   }
 
+  /* 글에서 읽은 추천 · 「단추로 조합」(js/autobuild.js — 커스텀 조사자와 한 벌). 조합할 것이 없는 종류(장소 · 주요사건 …)는 null.
+     12-23 17:48 망령 「구문 추천기 / 버튼 있는지」. */
+  function buildTarget(card) {
+    if (!MKH.autoblocks.framesFor(card.type_code).length) {
+      return null;
+    }
+    return Object.assign({ key: card.code, host: card.type_code, lines: card.auto || [] }, MKH.auto.suggestCard(card));
+  }
+
   function autoHtml(card, options = {}) {
     const forScenario = card.type_code === 'scenario';
     const guide = forScenario ? MKH.auto.sceneGuide() : MKH.auto.cardGuide();
     const adder = ([label, example]) =>
       `<button class="ghost mini" data-cautoadd="${escape(example)}" title="${escape(example)}">${escape(label)}</button>`;
     const adders = forScenario ? groupedAdders(guide.lines, adder) : guide.lines.map(adder);
-    return (
+    const target = buildTarget(card);
+    const byHand =
       '<details class="ceauto"' +
-      ((card.auto || []).length || options.open ? ' open' : '') +
-      `><summary>자동화 구문 <span class="hint">탁자가 읽어 움직이는 줄 — 한 줄에 한 가지</span></summary>` +
+      ((!target && (card.auto || []).length) || options.open ? ' open' : '') +
+      `><summary>${target ? '구문을 직접 쓰기' : '자동화 구문'} <span class="hint">탁자가 읽어 움직이는 줄 — 한 줄에 한 가지</span></summary>` +
       `<div class="symbols">${adders.join('')}</div>` +
       `<textarea data-cauto="1" rows="${forScenario ? 8 : 4}" spellcheck="false" placeholder="${AUTO_PLACEHOLDER[forScenario ? 'scenario' : 'card']}" aria-label="자동화 구문">${escape((card.auto || []).join('\n'))}</textarea>` +
       autoCodesHtml(options.codes) +
       `<div class="autocheck">${autoCheckHtml(card)}</div>` +
       autoGuideHtml(card, guide) +
-      '</details>'
-    );
+      '</details>';
+    return target ? panelHtml('자동화', MKH.autobuild.html(target) + byHand, '탁자가 알아서 해 주는 일') : byHand;
   }
 
   /* 구문 칸만 따로(시나리오 탭의 「탁자 자동화」 갈래). */
@@ -414,18 +424,7 @@ MKH.cardedit = (function () {
     });
   }
 
-  function autoCheckHtml(card) {
-    const lines = card.auto || [];
-    if (!lines.length) {
-      return '<span class="hint">적은 줄이 없어요.</span>';
-    }
-    return lines
-      .map((line) => {
-        const result = MKH.auto.check(line, card.type_code === 'scenario');
-        return `<div class="autoline ${result.ok ? 'ok' : 'bad'}"><i>${result.ok ? '✓' : '✕'}</i><code>${escape(readable(line))}</code><span>${escape(result.note)}</span></div>`;
-      })
-      .join('');
-  }
+  const autoCheckHtml = (card) => MKH.autobuild.checkHtml(card.auto || [], card.type_code === 'scenario', readable);
 
   /* 미리 보기: 틀이 있으면 카드 그림(canvas) + 저장 단추, 그 아래에 목록 · 탁자에서 보일 글 카드. */
   function canvasHtml(card, back) {
@@ -527,18 +526,6 @@ MKH.cardedit = (function () {
     }
   }
 
-  function setAuto(card, text) {
-    const lines = text
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
-    if (lines.length) {
-      card.auto = lines;
-    } else {
-      delete card.auto;
-    }
-  }
-
   function setField(card, field, value) {
     if (isNumberField(card, field)) {
       if (value === '') {
@@ -571,6 +558,13 @@ MKH.cardedit = (function () {
   function onInput(event) {
     const data = event.target.dataset;
     const box = event.target.closest('.cardedit');
+    const building = box && MKH.autobuild.onInput(event.target);
+    if (building) {
+      if (building === 'pick') {
+        redraw(box);
+      }
+      return true;
+    }
     if (!box || !(data.cf || data.cauto || data.cfit || data.cslot || data.cartfile)) {
       return false;
     }
@@ -584,7 +578,7 @@ MKH.cardedit = (function () {
     if (data.cf) {
       setField(card, data.cf, MKH.richtext.read(event.target));
     } else if (data.cauto) {
-      setAuto(card, event.target.value);
+      MKH.autobuild.setLines(card, event.target.value.split('\n'));
       box.querySelector('.autocheck').innerHTML = autoCheckHtml(card);
     } else if (data.cfit) {
       card.artFit = Object.assign({}, card.artFit, { [data.cfit]: Number(event.target.value) });
@@ -593,6 +587,10 @@ MKH.cardedit = (function () {
     }
     save(card);
     refreshPreview(box, card);
+    const target = buildTarget(card);
+    if (target) {
+      MKH.autobuild.refresh(box, target);
+    }
     return true;
   }
 
@@ -663,6 +661,14 @@ MKH.cardedit = (function () {
     }
     const data = button.dataset;
     const card = MKH.store.get('cards', box.dataset.card);
+    const built = data.ab && MKH.autobuild.onClick(button, buildTarget(card), card);
+    if (built) {
+      if (built === 'saved') {
+        save(card);
+      }
+      redraw(box);
+      return true;
+    }
     if (data.cautoadd) {
       addAutoLine(box, data.cautoadd);
       return true;

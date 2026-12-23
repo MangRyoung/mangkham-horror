@@ -15,6 +15,8 @@ MKH.notes = (function () {
     'notes/store.js',
     'js/text.js',
     'js/ui.js',
+    'js/autoblocks.js',
+    'js/autobuild.js',
     'js/share.js',
     'js/teamtr.js',
     'notes/host.js',

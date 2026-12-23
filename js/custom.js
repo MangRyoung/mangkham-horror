@@ -28,6 +28,16 @@ MKH.custom = (function () {
   ];
   let mode = 'investigator';
   let editingCard = '';
+  /* 조사자 고치기의 단계(12-23 17:48 망령 「커스텀 조사자도 제작 ui 개선」: 한 줄로 길게 늘어서 있던 것을 다섯 칸으로). */
+  const PANES = [
+    ['base', '기본'],
+    ['power', '능력 · 자동화'],
+    ['deck', '덱 규칙'],
+    ['cards', '전용 카드'],
+    ['art', '그림 · 뒷면'],
+  ];
+  /* pane = 연 단계, armed = 두 번 눌러야 하는 지우기 단추, adding = 카드풀 조건 짜는 칸을 폈나, peek = 휴대폰에서 미리 보기를 폈나, sigOpen = 고치는 전용 카드. */
+  const view = { pane: 'base', armed: '', adding: false, peek: false, sigOpen: '' };
 
   function blank() {
     return {
@@ -93,6 +103,7 @@ MKH.custom = (function () {
     }
     doc.extra = (doc.extra || []).concat(adderOption());
     adder = blankAdder();
+    view.adding = false;
   }
 
   /* 공식 조사자의 덱 조건이 「직업 + 레벨 0~N」 꼴뿐이면 단순 규칙 표로 옮긴다. 아니면 null(원본 조건을 그대로 둔다). */
@@ -264,7 +275,7 @@ MKH.custom = (function () {
         position +
         '">빼기</button></div>',
     );
-    return rows.join('') || '<p class="hint">아직 보탠 조건이 없어요.</p>';
+    return rows.join('');
   }
 
   /* 짜는 중인 줄: 특성(자주 쓰이는 것부터 고르는 목록) · 종류 · 레벨 · 장수 · 넣기/빼기. */
@@ -304,121 +315,64 @@ MKH.custom = (function () {
       MKH.ui.stepper('adder.min', adder.min, '레벨') +
       MKH.ui.stepper('adder.max', adder.max, '~') +
       (adder.not ? '' : MKH.ui.stepper('adder.limit', adder.limit, '최대 장수 (0 = 제한 없음)')) +
-      '<span class="sp"></span><button class="mini" data-extraadd="1">조건 넣기</button></div></div>'
+      '<span class="sp"></span><button class="ghost mini" data-adding="1">닫기</button><button class="mini" data-extraadd="1">조건 넣기</button></div></div>'
     );
   }
 
   function poolHtml(doc) {
     return (
-      '<h3>카드풀 더 넣기 · 빼기 <span class="hint">직업 · 특성 · 종류로 — 예: 「마법」 레벨 0 ~ 2 를 5장까지, 「불법」은 빼기, 이외의 레벨 0 신비주의자 카드 5장까지</span></h3>' +
+      '<h3>카드풀 더 넣기 · 빼기 <span class="hint">예: 「마법」 레벨 0 ~ 2 를 5장까지, 「불법」은 빼기</span></h3>' +
       extraRowsHtml(doc) +
-      adderHtml()
+      (view.adding ? adderHtml() : '<button class="abopen" data-adding="1">+ 조건 보태기</button>')
     );
   }
 
   function signatureHtml(doc) {
     const rows = doc.signatures.map((code) => {
       const card = MKH.data.card(code);
-      return card
-        ? MKH.cardview.row(
-            card,
-            (card.custom ? '<button class="ghost mini" data-sigedit="' + code + '">고치기</button>' : '') +
-              '<button class="ghost mini" data-sigdrop="' +
-              code +
-              '">빼기</button>',
-          )
-        : '';
+      const edit = `<button class="ghost mini" data-sigedit="${code}">${view.sigOpen === code ? '접기' : '고치기'}</button>`;
+      const drop = card && card.custom ? MKH.ui.dropButton(view, 'sig:' + code, `data-sigdrop="${code}"`, '지우기') : '';
+      return card ? MKH.cardview.row(card, card.custom ? edit + drop : `<button class="ghost mini" data-sigdrop="${code}">빼기</button>`) : '';
     });
     const types = CARD_TYPES.map((type) => '<option value="' + type + '">' + escape(MKH.data.nameOf('types', type)) + '</option>').join('');
     return (
-      '<div class="clist tight">' +
-      rows.join('') +
-      '</div><div class="sigform"><input id="sigName" placeholder="전용 카드 이름"><select id="sigType">' +
+      (rows.length ? '<div class="clist tight">' + rows.join('') + '</div>' : '') +
+      '<div class="sigform"><input id="sigName" placeholder="새 전용 카드 이름" aria-label="새 전용 카드 이름"><select id="sigType" aria-label="종류">' +
       types +
       '</select>' +
-      '<label class="hint"><input type="checkbox" id="sigWeak"> 약점</label><button class="mini" data-signew="1">커스텀 카드 추가</button></div>'
+      '<label class="hint"><input type="checkbox" id="sigWeak"> 약점</label><button class="mini" data-signew="1">만들기</button></div>'
     );
   }
 
   /* 12-16 23:42 망령 「커스텀 조사자도 자동화 구문이나 추천기로 기본적인건 넣어볼 수 있게?」: 조사자 문서의 auto 칸(탁자가 공식 조사자의 구문 DB 줄과 같이 읽는다 — auto.linesOf).
      「능력 글에서 추천」은 능력 · 고대 표식 칸을 읽어 꼴이 정해진 줄만 내놓고(auto.suggestInvestigator), 누른 줄만 들어간다. 본보기 단추 · 줄 확인은 커스텀 카드와 같은 표(auto.cardGuide · check). */
+  /* 자동화 칸이 받는 것: 능력 글 · 고대 표식 칸에서 읽은 추천과 지금 줄(js/autobuild.js). */
+  const buildTarget = (doc) => Object.assign({ key: doc.id, host: 'investigator', lines: doc.auto || [] }, MKH.auto.suggestInvestigator(doc));
+
   function autoSectionHtml(doc) {
     const lines = doc.auto || [];
-    /* 12-19 20:00 망령 「능력 구문 더 다양하게」: 본보기는 조사자 카드에 쓰는 것만 묶음으로(auto.investigatorGuide). 「단추 안의 일」은 넣지 않고 글 칸 끝에 「; 」로 잇는다. */
-    const adders = MKH.auto
-      .investigatorGuide()
-      .map(
-        (group) =>
-          `<div class="guidegroup"><small>${escape(group.name)}</small>` +
-          group.rows
-            .map(
-              ([label, example]) =>
-                `<button class="ghost mini" ${group.effects ? 'data-iautostep' : 'data-iautoadd'}="${escape(example)}" title="${escape(example)}">${escape(label)}</button>`,
-            )
-            .join('') +
-          '</div>',
-      )
-      .join('');
     return (
-      '<details class="ceauto"' +
-      (lines.length ? ' open' : '') +
-      '><summary>자동화 구문 <span class="hint">탁자가 읽어 움직이는 줄 — 매트의 조사자 단추 · 고대 표식 보정</span></summary>' +
-      '<div id="autoSuggest">' +
-      suggestHtml(doc) +
-      '</div>' +
+      '<h3>자동화 <span class="hint">탁자가 알아서 해 주는 일</span></h3>' +
+      MKH.autobuild.html(buildTarget(doc)) +
+      `<details class="ceauto"><summary>구문을 직접 쓰기</summary>` +
       `<textarea data-iauto="1" rows="4" spellcheck="false" placeholder="고대 표식: +1&#10;단추 반응 — 단서 1 (라운드 1회): 때 적 쓰러뜨림; 단서 발견 1" aria-label="자동화 구문">${escape(lines.join('\n'))}</textarea>` +
-      '<div class="autocheck" id="autoCheck">' +
-      autoCheckHtml(lines) +
-      '</div>' +
-      `<details class="autoguide"><summary>본보기 줄</summary><div class="symbols guidegroups">${adders}</div><p class="hint">「단추 안의 일」은 마지막 줄 끝에 「; 」로 이어 붙어요.</p></details>` +
+      `<div class="autocheck" id="autoCheck">${MKH.autobuild.checkHtml(lines)}</div>` +
+      `<details class="autoguide"><summary>본보기 줄</summary><div class="symbols guidegroups">${guideHtml()}</div><p class="hint">「단추 안의 일」은 마지막 줄 끝에 「; 」로 이어 붙어요.</p></details>` +
       '</details>'
     );
   }
 
-  /* 12-19 20:00 망령 「추천기도 더 정비하고 개선」: 추천 줄마다 읽은 글을 같이(마우스를 올리면), 못 읽은 문장은 따로 보여 본보기로 적게 한다. */
-  function suggestHtml(doc) {
-    const detail = MKH.auto.suggestDetail(doc.ability, doc.elder, doc.auto || []);
-    const chips = detail.items.map(
-      (item) =>
-        `<button class="ghost mini" data-iautoadd="${escape(item.line)}" title="${escape('읽은 글: ' + item.from)}">+ ${escape(item.line)}</button>`,
-    );
-    const found = chips.length
-      ? '<div class="bar"><small>능력 글에서 추천</small>' + chips.join('') + '<button class="mini" data-iautoall="1">모두 넣기</button></div>'
-      : '<p class="hint">능력 글에서 읽어 낸 추천 줄이 없어요(이미 다 넣었거나, 꼴이 정해지지 않은 능력이에요 — 본보기로 적어 주세요).</p>';
-    const unread = detail.unread.length
-      ? '<details class="unread"><summary>못 읽은 글 ' +
-        detail.unread.length +
-        '줄 — 본보기로 적거나 탁자에서 손으로</summary><ul>' +
-        detail.unread.map((line) => '<li>' + escape(line) + '</li>').join('') +
-        '</ul></details>'
-      : '';
-    return found + unread;
-  }
-
-  function autoCheckHtml(lines) {
-    return lines
-      .map((line) => {
-        const result = MKH.auto.check(line, false);
-        return `<div class="autoline ${result.ok ? 'ok' : 'bad'}"><i>${result.ok ? '✓' : '✕'}</i><code>${escape(line)}</code><span>${escape(result.note)}</span></div>`;
-      })
+  /* 12-19 20:00 망령 「능력 구문 더 다양하게」: 본보기는 조사자 카드에 쓰는 것만 묶음으로(auto.investigatorGuide). 「단추 안의 일」은 넣지 않고 글 칸 끝에 「; 」로 잇는다. */
+  function guideHtml() {
+    const example = (group, [label, line]) =>
+      `<button class="ghost mini" ${group.effects ? 'data-iautostep' : 'data-iautoadd'}="${escape(line)}" title="${escape(line)}">${escape(label)}</button>`;
+    return MKH.auto
+      .investigatorGuide()
+      .map((group) => `<div class="guidegroup"><small>${escape(group.name)}</small>${group.rows.map((row) => example(group, row)).join('')}</div>`)
       .join('');
   }
 
-  function setAuto(doc, text) {
-    const lines = text
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
-    if (lines.length) {
-      doc.auto = lines;
-    } else {
-      delete doc.auto;
-    }
-  }
-
-  function addAuto(doc, lines) {
-    setAuto(doc, (doc.auto || []).concat(lines).join('\n'));
-  }
+  const addAuto = (doc, line) => MKH.autobuild.setLines(doc, (doc.auto || []).concat(line));
 
   /* 「단추 안의 일」 본보기: 마지막 줄이 단추 줄이면 끝에 「; 일」로 잇고, 아니면 새 단추 줄로. */
   function addAutoStep(doc, effect) {
@@ -429,55 +383,80 @@ MKH.custom = (function () {
     } else {
       lines.push('단추 새 능력: ' + effect);
     }
-    setAuto(doc, lines.join('\n'));
+    MKH.autobuild.setLines(doc, lines);
+  }
+
+  const wordField = (doc, field, label, placeholder) =>
+    `<label>${label}<input data-f="${field}" value="${escape(doc[field] || '')}" placeholder="${placeholder}"></label>`;
+
+  function baseHtml(doc) {
+    const skillSum = SKILL_FIELDS.reduce((sum, [field]) => sum + doc[field], 0);
+    const steppers = SKILL_FIELDS.map(([field, label]) => MKH.ui.stepper(field, doc[field], label));
+    return (
+      `<div class="row">${wordField(doc, 'name', '이름', '')}${wordField(doc, 'subname', '부제', '수사관')}${wordField(doc, 'traits', '특성', '요원. 탐정.')}</div>` +
+      '<h3>직업</h3>' +
+      MKH.ui.factionChips('faction', doc.faction_code, false) +
+      `<h3>능력치 <span class="hint">합 ${skillSum}</span></h3><div class="steppers">${steppers.join('')}</div>` +
+      `<h3>체력 · 정신력 <span class="hint">합 ${doc.health + doc.sanity}</span></h3><div class="steppers">` +
+      MKH.ui.stepper('health', doc.health, '체력') +
+      MKH.ui.stepper('sanity', doc.sanity, '정신력') +
+      '</div>'
+    );
+  }
+
+  /* 12-19 19:42 망령 「고대 표식 효과에는 행동/반응/자격/각종 아이콘이 적히지 않음」: 능력과 같은 기호 칸. */
+  function powerHtml(doc) {
+    return (
+      '<h3>능력</h3>' +
+      MKH.richtext.html('data-f="ability"', doc.ability, '조사자 능력') +
+      '<h3>고대 표식 효과</h3>' +
+      MKH.richtext.html('data-f="elder"', doc.elder, '고대 표식 효과') +
+      autoSectionHtml(doc)
+    );
+  }
+
+  function deckHtml(doc) {
+    return `<div class="bar">${MKH.ui.stepper('deckSize', doc.deckSize, '덱 크기')}</div>` + ruleGridHtml(doc) + poolHtml(doc);
+  }
+
+  function cardsHtml(doc) {
+    const editor = view.sigOpen && doc.signatures.includes(view.sigOpen) ? MKH.cardedit.html(view.sigOpen) : '';
+    return `<p class="hint">덱 크기에 들어가지 않는, 이 조사자만의 카드예요.</p>${signatureHtml(doc)}<div id="sigEditor">${editor}</div>`;
+  }
+
+  function artHtml(doc) {
+    return (
+      MKH.ui.imageSlotsHtml(doc) +
+      `<div class="bar"><button class="pick${doc.parallel ? ' on' : ''}" data-parallel="1">평행 조사자 틀</button><span class="hint">카드 그림의 틀만 바뀌어요(중립은 평행 틀이 없어요)</span></div>` +
+      `<label class="note"><span>배경 이야기 <span class="hint">카드 뒷면 왼쪽 아래에 들어가요</span></span><textarea data-f="flavor" rows="4">${escape(doc.flavor || '')}</textarea></label>`
+    );
+  }
+
+  const PANE_BODY = { base: baseHtml, power: powerHtml, deck: deckHtml, cards: cardsHtml, art: artHtml };
+
+  /* 단계 이름 옆의 한마디: 자동화 줄 수(없으면 추천 수) · 덱 크기 · 전용 카드 장수 · 그림. */
+  const PANE_NOTE = {
+    base: () => '',
+    power: (doc) => {
+      const offers = MKH.auto.suggestInvestigator(doc).items.length;
+      return offers ? '추천 ' + offers : (doc.auto || []).length ? '✓ ' + doc.auto.length : '';
+    },
+    deck: (doc) => String(doc.deckSize),
+    cards: (doc) => String(doc.signatures.length || ''),
+    art: (doc) => (doc.portrait || doc.standing ? '✓' : ''),
+  };
+
+  function panesHtml(doc) {
+    return PANES.map(([key, name]) => {
+      const note = PANE_NOTE[key](doc);
+      return `<button class="${key === view.pane ? 'on' : ''}" data-pane="${key}" aria-pressed="${key === view.pane}">${name}${note ? `<small>${escape(note)}</small>` : ''}</button>`;
+    }).join('');
   }
 
   function formHtml(doc) {
-    const skillSum = SKILL_FIELDS.reduce((sum, [field]) => sum + doc[field], 0);
     return (
-      '<div class="row"><label>이름<input data-f="name" value="' +
-      escape(doc.name) +
-      '"></label><label>부제<input data-f="subname" value="' +
-      escape(doc.subname) +
-      '" placeholder="수사관"></label>' +
-      '<label>특성<input data-f="traits" value="' +
-      escape(doc.traits) +
-      '" placeholder="요원. 탐정."></label></div>' +
-      '<h3>직업</h3>' +
-      MKH.ui.factionChips('faction', doc.faction_code, false) +
-      '<h3>능력치 <span class="hint">합 ' +
-      skillSum +
-      ' · 체력 + 정신력 ' +
-      (doc.health + doc.sanity) +
-      '</span></h3><div class="steppers">' +
-      SKILL_FIELDS.map(([field, label]) => MKH.ui.stepper(field, doc[field], label)).join('') +
-      MKH.ui.stepper('health', doc.health, '체력') +
-      MKH.ui.stepper('sanity', doc.sanity, '정신력') +
-      '</div>' +
-      '<h3>능력</h3>' +
-      MKH.richtext.html('data-f="ability"', doc.ability, '조사자 능력') +
-      /* 12-19 19:42 망령 「고대 표식 효과에는 행동/반응/자격/각종 아이콘이 적히지 않음」: 능력과 같은 기호 칸. */
-      '<h3>고대 표식 효과</h3>' +
-      MKH.richtext.html('data-f="elder"', doc.elder, '고대 표식 효과') +
-      autoSectionHtml(doc) +
-      '<label class="note"><span>배경 이야기 <span class="hint">카드 뒷면 왼쪽 아래에 들어가요</span></span><textarea data-f="flavor" rows="3">' +
-      escape(doc.flavor || '') +
-      '</textarea></label>' +
-      '<div class="bar"><button class="pick' +
-      (doc.parallel ? ' on' : '') +
-      '" data-parallel="1">평행 조사자 틀</button><span class="hint">카드 그림의 틀만 바뀌어요(중립은 평행 틀이 없어요)</span></div>' +
-      '<h3>덱 규칙</h3><div class="bar">' +
-      MKH.ui.stepper('deckSize', doc.deckSize, '덱 크기') +
-      '</div>' +
-      ruleGridHtml(doc) +
-      poolHtml(doc) +
-      '<h3>전용 카드 <span class="hint">덱 크기에 포함되지 않아요</span></h3>' +
-      signatureHtml(doc) +
-      '<div id="sigEditor"></div>' +
-      '<h3>그림</h3>' +
-      MKH.ui.imageSlotsHtml(doc) +
-      '<div class="bar">' +
-      '<span class="sp"></span><button class="ghost" data-delete="1">이 조사자 지우기</button></div>'
+      `<div class="panes" id="customPanes">${panesHtml(doc)}</div><div class="panebody">${PANE_BODY[view.pane](doc)}</div>` +
+      `<div class="bar formfoot"><span class="sp"></span>${MKH.ui.dropButton(view, 'doc:' + doc.id, 'data-delete="1"', '이 조사자 지우기')}</div>`
     );
   }
 
@@ -488,8 +467,9 @@ MKH.custom = (function () {
     );
   }
 
-  function drawPreview() {
-    MKH.dom.byId('customPreview').innerHTML = previewHtml(current());
+  function drawPreview(doc) {
+    MKH.dom.byId('customPreview').innerHTML = previewHtml(doc);
+    MKH.dom.byId('customPanes').innerHTML = panesHtml(doc);
   }
 
   function investigatorModeHtml() {
@@ -497,9 +477,9 @@ MKH.custom = (function () {
     const body = doc
       ? '<div class="split wide"><div id="customForm">' +
         formHtml(doc) +
-        '</div><div class="view" id="customPreview">' +
+        `</div><div class="cpeek${view.peek ? ' on' : ''}"><button class="ghost mini peekbtn" data-peek="1">${view.peek ? '미리 보기 접기' : '미리 보기 펴기'}</button><div class="view" id="customPreview">` +
         previewHtml(doc) +
-        '</div></div>'
+        '</div></div></div>'
       : '<p class="hint empty">새로 만들거나, 공식 조사자를 복사해서 시작해 보세요.</p>';
     return '<div class="scen"><aside>' + listHtml() + '</aside><div>' + body + '</div></div>';
   }
@@ -543,7 +523,7 @@ MKH.custom = (function () {
     const body = card
       ? MKH.cardedit.html(card.code) +
         '<div class="bar"><span class="hint">만든 카드는 「조사자」 탭의 「카드 넣기」 목록에 「커스텀」 딱지로 떠요.</span><span class="sp"></span>' +
-        '<button class="ghost mini" data-cardcopy="1">복사해서 새로</button><button class="ghost" data-carddrop="1">이 카드 지우기</button></div>'
+        `<button class="ghost mini" data-cardcopy="1">복사해서 새로</button>${MKH.ui.dropButton(view, 'card:' + card.code, 'data-carddrop="1"', '이 카드 지우기')}</div>`
       : '<p class="hint empty">「새 카드」를 눌러 자산 · 이벤트 · 능력 · 약점 카드를 만들어 보세요. 틀 그림 위에 바로 그려져요.</p>';
     return '<div class="scen cardmode"><aside>' + cardListHtml() + '</aside><div>' + body + '</div></div>';
   }
@@ -568,6 +548,14 @@ MKH.custom = (function () {
       refreshCardList();
       return;
     }
+    const armed = MKH.ui.armStep(view, data);
+    if (armed === 'armed' || pressCard(data) || armed) {
+      draw();
+    }
+  }
+
+  /* 「카드」 갈래의 단추: 한 일이 있으면 true. */
+  function pressCard(data) {
     const card = MKH.store.get('cards', editingCard);
     if (data.cardnew) {
       const fresh = MKH.cardedit.blankPlayer();
@@ -583,9 +571,9 @@ MKH.custom = (function () {
       MKH.store.remove('cards', card.code);
       editingCard = '';
     } else {
-      return;
+      return false;
     }
-    draw();
+    return true;
   }
 
   function draw() {
@@ -652,87 +640,107 @@ MKH.custom = (function () {
     doc.signatures.push(card.code);
   }
 
+  /* 화면만 바꾸는 단추(문서는 그대로). */
+  const VIEW_VERBS = {
+    pane: (value) => (view.pane = value),
+    peek: () => (view.peek = !view.peek),
+    adding: () => (view.adding = !view.adding),
+    sigedit: (value) => (view.sigOpen = view.sigOpen === value ? '' : value),
+    poolmode: (value) => Object.assign(adder, { not: value === 'not', other: value === 'other' }),
+    poolfaction: (value) => (adder.faction = value),
+    pooltype: (value) => (adder.type = value),
+  };
+
+  function dropSignature(doc, code) {
+    doc.signatures = doc.signatures.filter((other) => other !== code);
+    MKH.store.remove('cards', code);
+  }
+
+  /* 고치는 조사자 문서를 바꾸는 단추: 이름 → (문서, 값, data). 바꾼 뒤 저장한다. */
+  const DOC_VERBS = {
+    parallel: (doc) => (doc.parallel = !doc.parallel),
+    iautoadd: addAuto,
+    iautostep: addAutoStep,
+    faction: (doc, value) => (doc.faction_code = value),
+    step: (doc, value, data) => step(doc, value, Number(data.by)),
+    rule: (doc, value, data) => (doc.rule.max[value] = Number(data.level)),
+    simplify: (doc) => (doc.keptOptions = null),
+    extraadd: addExtra,
+    extradrop: (doc, value) => doc.extra.splice(Number(value), 1),
+    signew: addSignature,
+    sigdrop: dropSignature,
+  };
+
+  function openDoc(id) {
+    editing = id;
+    view.sigOpen = '';
+  }
+
+  function dropDoc(doc) {
+    doc.signatures.forEach((code) => MKH.store.remove('cards', code));
+    MKH.store.remove('investigators', doc.id);
+    openDoc('');
+  }
+
+  /* 단추 하나가 한 일: 다시 그릴 것이 있으면 true. 고친 그 문서를 저장한다 — 세션 노트의 보관소는 부를 때마다 사본을 주므로, 다시 꺼내 저장하면
+     방금 고친 것이 사라진다(12-09 감우 조사자 시험에서 직업 딱지가 안 먹음). */
+  function pressInvestigator(button, doc) {
+    const { data, verb } = { data: button.dataset, verb: Object.keys(button.dataset).find((key) => VIEW_VERBS[key] || DOC_VERBS[key]) };
+    if (data.new) {
+      const fresh = blank();
+      openDoc(fresh.id);
+      view.pane = 'base';
+      save(fresh);
+    } else if (data.edit) {
+      openDoc(data.edit);
+    } else if (!doc) {
+      return false;
+    } else if (data.delete) {
+      dropDoc(doc);
+    } else if (data.ab) {
+      if (MKH.autobuild.onClick(button, buildTarget(doc), doc) === 'saved') {
+        save(doc);
+      }
+    } else if (VIEW_VERBS[verb]) {
+      VIEW_VERBS[verb](data[verb]);
+    } else if (DOC_VERBS[verb]) {
+      DOC_VERBS[verb](doc, data[verb], data);
+      save(doc);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
   function onClick(event) {
     const button = event.target.closest('button');
-    if (button && button.dataset.custommode) {
+    if (!button) {
+      return;
+    }
+    if (button.dataset.custommode) {
       mode = button.dataset.custommode;
       draw();
       return;
     }
-    if (button && mode === 'card') {
+    if (mode === 'card') {
       onCardClick(event, button.dataset);
       return;
     }
-    if (
-      !button ||
-      MKH.cardedit.onClick(event) ||
-      MKH.richtext.onClick(event) ||
-      (current() && MKH.ui.handleImageEvent(event, current(), imageChanged))
-    ) {
-      return;
-    }
-    const data = button.dataset;
     const doc = current();
-    if (data.new) {
-      const fresh = blank();
-      editing = fresh.id;
-      save(fresh);
-    } else if (data.edit) {
-      editing = data.edit;
-    } else if (!doc) {
+    if (MKH.cardedit.onClick(event)) {
+      drawPreview(doc);
       return;
-    } else if (data.parallel) {
-      doc.parallel = !doc.parallel;
-    } else if (data.iautoadd) {
-      addAuto(doc, [data.iautoadd]);
-    } else if (data.iautostep) {
-      addAutoStep(doc, data.iautostep);
-    } else if (data.iautoall) {
-      addAuto(doc, MKH.auto.suggestInvestigator(doc.ability, doc.elder, doc.auto || []));
-    } else if (data.faction) {
-      doc.faction_code = data.faction;
-    } else if (data.step) {
-      step(doc, data.step, Number(data.by));
-    } else if (data.rule) {
-      doc.rule.max[data.rule] = Number(data.level);
-    } else if (data.simplify) {
-      doc.keptOptions = null;
-    } else if (data.poolmode) {
-      adder.not = data.poolmode === 'not';
-      adder.other = data.poolmode === 'other';
-    } else if (data.poolfaction !== undefined) {
-      adder.faction = data.poolfaction;
-    } else if (data.pooltype !== undefined) {
-      adder.type = data.pooltype;
-    } else if (data.extraadd) {
-      addExtra(doc);
-    } else if (data.extradrop) {
-      doc.extra.splice(Number(data.extradrop), 1);
-    } else if (data.signew) {
-      addSignature(doc);
-    } else if (data.sigdrop) {
-      doc.signatures = doc.signatures.filter((code) => code !== data.sigdrop);
-      MKH.store.remove('cards', data.sigdrop);
-    } else if (data.sigedit) {
-      MKH.dom.byId('sigEditor').innerHTML = MKH.cardedit.html(data.sigedit);
+    }
+    if (MKH.richtext.onClick(event) || (doc && MKH.ui.handleImageEvent(event, doc, imageChanged))) {
       return;
-    } else if (data.delete) {
-      doc.signatures.forEach((code) => MKH.store.remove('cards', code));
-      MKH.store.remove('investigators', doc.id);
-      editing = '';
+    }
+    const armed = MKH.ui.armStep(view, button.dataset);
+    if (armed === 'armed' || pressInvestigator(button, doc) || armed) {
       draw();
-      return;
-    } else {
-      return;
     }
-    /* 고친 그 문서를 저장한다 — 세션 노트의 보관소는 부를 때마다 사본을 주므로, 다시 꺼내 저장하면 방금 고친 것이 사라진다(12-09 감우 조사자 시험에서 직업 딱지가 안 먹음). */
-    if (doc && !data.new && !data.edit) {
-      save(doc);
-    }
-    draw();
   }
 
-  /* 글 칸은 화면을 다시 그리지 않고 미리 보기만 고친다(입력 중 커서가 날아가지 않게). */
+  /* 글 칸은 화면을 다시 그리지 않고 미리 보기 · 추천 목록만 고친다(입력 중 커서가 날아가지 않게). */
   function onInput(event) {
     if (mode === 'card') {
       if (MKH.cardedit.onInput(event)) {
@@ -741,25 +749,34 @@ MKH.custom = (function () {
       return;
     }
     const doc = current();
-    const field = event.target.dataset.f;
-    if (doc && MKH.cardedit.onInput(event)) {
-      /* 전용 카드가 바뀌면 조사자 뒷면의 카드 이름도 따라가야 한다. */
-    } else if (doc && event.target.dataset.iauto) {
-      setAuto(doc, event.target.value);
-      save(doc);
-      MKH.dom.byId('autoCheck').innerHTML = autoCheckHtml(doc.auto || []);
-      MKH.dom.byId('autoSuggest').innerHTML = suggestHtml(doc);
+    if (!doc) {
       return;
-    } else if (doc && field) {
+    }
+    const field = event.target.dataset.f;
+    if (MKH.cardedit.onInput(event)) {
+      /* 전용 카드가 바뀌면 조사자 뒷면의 카드 이름도 따라가야 한다. */
+      save(doc);
+      drawPreview(doc);
+      return;
+    }
+    const building = MKH.autobuild.onInput(event.target);
+    if (building) {
+      if (building === 'pick') {
+        draw();
+      }
+      return;
+    }
+    if (event.target.dataset.iauto) {
+      MKH.autobuild.setLines(doc, event.target.value.split('\n'));
+      MKH.dom.byId('autoCheck').innerHTML = MKH.autobuild.checkHtml(doc.auto || []);
+    } else if (field) {
       doc[field] = MKH.richtext.read(event.target);
     } else {
       return;
     }
     save(doc);
-    drawPreview();
-    if (field === 'ability' || field === 'elder') {
-      MKH.dom.byId('autoSuggest').innerHTML = suggestHtml(doc);
-    }
+    drawPreview(doc);
+    MKH.autobuild.refresh(MKH.dom.byId('customForm'), buildTarget(doc));
   }
 
   function imageChanged(doc) {
@@ -775,7 +792,7 @@ MKH.custom = (function () {
       adder.trait = event.target.value;
     } else if (event.target.id === 'customCopy' && event.target.value) {
       const copy = copyOf(event.target.value);
-      editing = copy.id;
+      openDoc(copy.id);
       save(copy);
       draw();
     } else if (current()) {

@@ -806,8 +806,18 @@ button.more {
   margin-bottom: 5px;
 }
 .rulerow .rname {
-  width: 84px;
+  width: 88px;
   font-size: 13px;
+  white-space: nowrap;
+}
+.rulerow:not(.f-neutral) .dot {
+  display: none;
+}
+.rulerow.f-neutral .dot {
+  margin: 0 5px;
+}
+.rulerow.f-neutral .rname {
+  width: calc(88px - 23px);
 }
 .lvcell {
   width: 34px;
@@ -957,7 +967,10 @@ input.title {
     width: 30px;
   }
   .rulerow .rname {
-    width: 70px;
+    width: 82px;
+  }
+  .rulerow.f-neutral .rname {
+    width: calc(82px - 23px);
   }
 }
 
@@ -2537,17 +2550,328 @@ input.title {
   color: var(--sub);
   font-weight: 600;
 }
-#autoSuggest .unread {
-  margin: 6px 0;
+/* 12-23 커스텀 조사자 단계 탭 */
+.panes {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+.panes button {
+  flex: none;
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--sub);
+  font-size: 14px;
+  font-weight: 600;
+}
+.panes button:hover {
+  color: var(--ink);
+}
+.panes button.on {
+  color: var(--acc);
+  border-bottom-color: var(--acc);
+}
+.panes button small {
+  margin-left: 5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--acc-soft);
+  color: var(--acc);
+  font-size: 11px;
+}
+.panebody > h3:first-child {
+  margin-top: 0;
+}
+.formfoot {
+  margin-top: 18px;
+}
+.cpeek {
+  position: sticky;
+  top: 72px;
+}
+.cpeek .view {
+  position: static;
+}
+.peekbtn {
+  display: none;
+}
+/* 12-23 자동화 칸(js/autobuild.js): 들어 있는 줄 · 추천 · 못 읽은 글 + 단추로 조합 */
+.autobuild {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.abgroup + .abgroup {
+  margin-top: 12px;
+}
+.abgroup h5,
+.abstep h5 {
+  margin: 0 0 5px;
   font-size: 12px;
+  font-weight: 600;
   color: var(--sub);
 }
-#autoSuggest .unread summary {
-  cursor: pointer;
+.abgroup h5 button {
+  margin-left: 6px;
 }
-#autoSuggest .unread ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
+.abgroup ul,
+.abdoes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.abrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--raise);
+  font-size: 14px;
+}
+.abrow.on {
+  border-color: var(--acc);
+}
+.abrow.bad {
+  border-color: var(--warn);
+}
+.abrow.offer {
+  border-style: dashed;
+  border-color: var(--acc);
+  background: var(--acc-soft);
+}
+.abrow.unread {
+  border-style: dashed;
+  background: none;
+  font-size: 13px;
+  color: var(--sub);
+}
+.abkind {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--acc-soft);
+  color: var(--acc);
+  font-size: 12px;
+  font-weight: 600;
+}
+.abrow.offer .abkind {
+  background: var(--card);
+}
+.abkind.bad {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.abwords {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.abwords code,
+.abresult code,
+.abdo code {
+  font-size: 12px;
+}
+.abbad {
+  color: var(--warn);
+}
+.abbtns {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+.abopen {
+  width: 100%;
+  padding: 9px;
+  border: 1px dashed var(--acc);
+  border-radius: 9px;
+  background: none;
+  color: var(--acc);
+  font-weight: 600;
+}
+.abopen:hover {
+  background: var(--acc-soft);
+}
+.ablink {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sub);
+  font-size: 12px;
+  text-decoration: underline;
+}
+.abdraft {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--acc);
+  border-radius: 12px;
+  background: var(--card);
+}
+.abfrom {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--acc);
+  background: var(--raise);
+  font-size: 13px;
+}
+.abbody,
+.abfield,
+.abcost,
+.abdoes li,
+.abadd,
+.abpicks,
+.abnum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.abbody {
+  gap: 8px;
+}
+.abstep {
+  display: grid;
+  grid-template-columns: 4.6em minmax(0, 1fr);
+  gap: 6px 10px;
+  align-items: start;
+}
+.abstep h5 {
+  margin: 6px 0 0;
+}
+.abstep .chips {
+  gap: 5px;
+  margin: 0;
+}
+.abstep .hint {
+  margin: 4px 0;
+}
+.abstep .pick {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.abcost.on {
+  padding-right: 6px;
+  border-radius: 999px;
+  background: var(--acc-soft);
+}
+.abnum b {
+  min-width: 1.4em;
+  text-align: center;
+}
+.abnum button {
+  min-width: 28px;
+}
+.abfield {
+  flex-direction: row;
+  margin: 0;
+}
+.abfield > small,
+.abadd > small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.abfield select,
+.abfield input {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.abdoes {
+  width: 100%;
+  counter-reset: step;
+}
+.abdoes li {
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--acc-soft);
+  font-size: 14px;
+}
+.abdoes li > button:last-child {
+  margin-left: auto;
+}
+.abdo {
+  font-weight: 600;
+}
+.abadd {
+  width: 100%;
+}
+.abadd > small {
+  min-width: 5.5em;
+}
+.abresult {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+}
+.abresult code {
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.abresult.bad {
+  border-color: var(--warn);
+}
+@media (max-width: 1240px) {
+  .panes button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 7px 2px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .panes button small {
+    margin: 0;
+  }
+}
+@media (min-width: 861px) and (max-width: 1240px) {
+  .split.wide {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  }
+}
+@media (max-width: 860px) {
+  .panebody > h3 {
+    flex-wrap: wrap;
+  }
+  .cpeek {
+    order: -1;
+    position: static;
+  }
+  .peekbtn {
+    display: block;
+    width: 100%;
+  }
+  .cpeek:not(.on) .view {
+    display: none;
+  }
+  .abadd > small {
+    width: 100%;
+  }
+  .abstep {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .abstep h5 {
+    margin: 0;
+  }
+  .abrow {
+    gap: 6px;
+    padding: 5px 6px 5px 8px;
+    font-size: 13px;
+  }
 }
 .autofx {
   display: flex;
@@ -3303,6 +3627,9 @@ h3.dgroup .sp {
 .ficon {
   color: var(--fc);
   margin-right: 4px;
+}
+.cardedit [data-cfaction].on .ficon {
+  color: inherit;
 }
 .gi {
   width: 1.15em;
