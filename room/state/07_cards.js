@@ -894,6 +894,7 @@
   function flipEffects(table, code) {
     markFlipBranch(table, code);
     runThreadSteps(table, code, MKH.auto.onFlip(code), 'flipped', '뒷면');
+    judgeBranches(table, code);
   }
 
   /* 이 장이 된 바로 뒤의 일(카드 줄 「이 장이 되면: …」). 갈리는 장은 고른 뒤에 온다. */

@@ -1,4 +1,4 @@
-/* 펴기 전 물음의 답을 진행 기록에서 읽기 — 구문 「기록 판단 <키>: …」.
+/* 펴기 전 물음의 답을 진행 기록에서 읽기 — 구문 「기록 판단 <키>: …」 · 하고 있는 탁자의 뒷면 물음(peek).
    12-23 03:34 망령 「진홍색 열쇠처럼 시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」(기록에 따라 갈리는 준비): 캠페인 안내가 그 자리에서 보는 조건을
    그대로 물어본다(js/guiderun.js probe — 막간 · 결말을 걷는 것과 한 벌). 안내 자료를 아직 못 받았거나 진행이 없으면 ''(첫 답이 골라진다). */
 MKH.tablejudge = (function () {
@@ -68,5 +68,22 @@ MKH.tablejudge = (function () {
     return row ? row.answer : '';
   }
 
-  return { need, answerOf };
+  /* 하고 있는 탁자에서 본 진행 기록 { state(js/guidestate.js), rows(이 캠페인에서 끝낸 것들) } — 진행을 이어 두지 않았거나 안내 자료가 아직이면 null.
+     지금 하는 시나리오의 전 기록은 뺀다. */
+  function peek(table) {
+    const run = table.run ? MKH.store.get('campaigns', table.run) : null;
+    const { data } = (run && story().readyFor(table.ref)) || {};
+    if (!data) {
+      return null;
+    }
+    const scene = story().sceneOf(data, table, run);
+    const skip = story().recordKey(data, table.ref, scene);
+    const camp = MKH.campaign.campaignHere(run, table.scen || table.ref);
+    return {
+      state: MKH.guiderun.peek(data, scene, story().contextOf(table, { run, data, skip })),
+      rows: MKH.campaign.historyOf(run, camp, skip).rows,
+    };
+  }
+
+  return { need, answerOf, peek };
 })();

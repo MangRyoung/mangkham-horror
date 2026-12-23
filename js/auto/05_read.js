@@ -30,6 +30,13 @@
     return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
   }
 
+  /* 그 물음의 답마다 언제 맞나(줄 「갈림 판단: …」): [[[일 앞 조건만 든 빈 일](「또는」으로 여럿) | '그밖']] — 물음마다 하나, 늘 묻는 물음이면 빈 목록. */
+  function flipJudges(code) {
+    const whenOf = (text) =>
+      text === '그밖' ? text : text.split(' 또는 ').map((one) => sceneStep((one === '늘' ? '' : one + ' ') + '알림: ' + code));
+    return effects('cards', code, 'flipJudge').map((line) => (line.whens[0] === '물음' ? [] : line.whens.map(whenOf)));
+  }
+
   function storySteps(code) {
     return effects('cards', code, 'story').flatMap((line) => line.steps);
   }
@@ -1029,6 +1036,31 @@
     /* 12-23 헴록 베일의 운명 v.III · IV 「버티가 목숨을 잃었다로 기록되어 있으면」 — 기록지에 그 글이 있나. */
     [/^\[적힘 ([^\]]+)\] (.+)$/, (found) => ({ told: found[1] })],
     [/^\[적히지 않음 ([^\]]+)\] (.+)$/, (found) => ({ untold: found[1] })],
+    /* 12-23 뒷면을 진행 기록으로 판단하기: 캠페인 안내의 「칸/이름」(data/story)이 적혀 있나(「a|b」 하나라도 · 「a&b」 모두 · 「2개 a|b|c」 둘 이상) · 그 수 ·
+       앞서 끝낸 시나리오 · 보급품. 진행을 이어 두지 않았으면 모르는 것(안 맞음 — 「갈림 판단」은 사람에게 묻는다). */
+    [
+      /^\[기록 수 (\S+) (이상|이하) (\d+)\] (.+)$/,
+      (found) => ({ records: [{ kind: 'count', key: found[1], least: found[2] === '이상', count: Number(found[3]) }] }),
+    ],
+    [
+      /^\[기록( 아님)?(?: (\d+)개)? ([^\]]+)\] (.+)$/,
+      (found) => {
+        const keys = found[3].split(/[|&]/);
+        return { records: [{ kind: 'flag', keys, least: Number(found[2]) || (found[3].includes('&') ? keys.length : 1), no: Boolean(found[1]) }] };
+      },
+    ],
+    [/^\[끝냄( 아님)? (\S+)\] (.+)$/, (found) => ({ records: [{ kind: 'done', codes: found[2].split('|'), no: Boolean(found[1]) }] })],
+    [/^\[보급품( 없음)? ([^\]]+)\] (.+)$/, (found) => ({ records: [{ kind: 'supply', name: found[2], no: Boolean(found[1]) }] })],
+    /* 판에서 바로 아는 것: 후퇴한 조사자(그 조사자가 · 그 카드를 조종한 채 · 그 장소에서) · 적어 둔 기억 · 다른 주요목적이 아직 판에. */
+    [
+      /^\[후퇴( 없음)?(?: (조사자|조종|장소) (\S+))?\] (.+)$/,
+      (found) => ({ left: { no: Boolean(found[1]), by: found[2] || '', codes: (found[3] || '').split('|') } }),
+    ],
+    [/^\[기억( 없음)? ([^\]]+)\] (.+)$/, (found) => ({ memo: { no: Boolean(found[1]), texts: found[2].split('&') } })],
+    [/^\[견줌 (.+?) (>=|>|=) ([^\]]+)\] (.+)$/, (found) => ({ weigh: { left: found[1], sign: found[2], right: found[3] } })],
+    [/^\[이름표 (\S+) (\S+)\] (.+)$/, (found) => ({ tagWas: { tag: found[1], codes: found[2].split('|') } })],
+    [/^\[쓰러뜨림 (\S+)\] (.+)$/, (found) => ({ felled: found[1].split('|') })],
+    [/^\[다른 목적( 없음)?\] (.+)$/, (found) => ({ moreActs: found[1] ? 'no' : 'yes' })],
     /* 12-23 시나리오 도중의 막간에서 켠 표시 · 고른 답(room/state 079999_zzasides). */
     [/^\[막간에서 (\S+)\] (.+)$/, (found) => ({ asideSaid: found[1].split('|') })],
     /* 펴기 전에 고른 답 · 그 카드가 그 더미에 있나 · 그 적의 자원 칸이 비었나(안내의 물음에 미리 답하기 — 「안내 답」 줄). */
@@ -1045,14 +1077,21 @@
     [/^\[판에 (\S+)\] (.+)$/, (found) => ({ onBoard: found[1].split('|') })],
   ];
 
+  const MANY_GUARDS = ['counted', 'records'];
+
   function sceneStep(text) {
     const guard = STEP_GUARDS.map(([pattern, read]) => [text.match(pattern), read]).find(([found]) => found);
     if (guard) {
       /* 조건은 겹쳐 적을 수 있다: 「[옆에 X] [판에 Y] 일」 = 둘 다 맞을 때. */
       const inner = sceneStep(guard[0][guard[0].length - 1]);
       const more = guard[1](guard[0]);
-      /* 「[셈 …]」은 여럿을 겹칠 수 있다. */
-      return Object.assign(inner, { line: text }, more, more.counted ? { counted: more.counted.concat(inner.counted || []) } : {});
+      /* 「[셈 …]」 · 「[기록 …]」은 여럿을 겹칠 수 있다. */
+      return Object.assign(
+        inner,
+        { line: text },
+        more,
+        ...MANY_GUARDS.filter((key) => more[key]).map((key) => ({ [key]: more[key].concat(inner[key] || []) })),
+      );
     }
     return parsePlain(WHOLE_STEP_HEADS.some((head) => text.startsWith(head)) ? text : '세팅: ' + text);
   }
@@ -1167,6 +1206,7 @@
     onReveal,
     onFlip,
     flipBranches,
+    flipJudges,
     airRule,
     doomCarry,
     guard,

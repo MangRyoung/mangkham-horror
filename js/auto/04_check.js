@@ -91,6 +91,7 @@
     'doomCarry',
     'stageBefore',
     'flipBranch',
+    'flipJudge',
     'air',
     'swarm',
     'conceal',
@@ -277,6 +278,7 @@
     cosmosInstead: '놓은 뒤 이동 대신 고를 일',
     stageBefore: '앞 장: ',
     flipBranch: '뒷면 — 기록지를 보고 답하기',
+    flipJudge: '뒷면 물음을 기록 · 판으로 저절로 답하기',
     air: '숨이 막힘(완전 범람)',
     objective: '주요목적의 목표',
     uses: '사용 횟수',
@@ -772,6 +774,9 @@
     }
     if (!CARD_KINDS.includes(parsed.kind)) {
       return { ok: false, note: '시나리오 구문이라 카드에서는 읽지 않아요.' };
+    }
+    if (parsed.kind === 'flipJudge') {
+      return { ok: true, note: KIND_WORDS.flipJudge };
     }
     if (parsed.kind === 'flipBranch') {
       return { ok: true, note: KIND_WORDS.flipBranch };

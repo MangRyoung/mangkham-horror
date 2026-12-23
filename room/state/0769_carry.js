@@ -109,7 +109,12 @@
   }
 
   /* 춤을 춘 주민(가장 긴 밤): 기록지에 그 글이 있으면 조사자 한 명이 조종한다. */
-  const toldHas = (table, text) => ((table.told || {}).lines || []).includes(text);
+  /* 펴는 동안은 table.told, 하고 있는 동안은 이어 둔 진행의 기록지 + 이번에 적은 줄. */
+  function toldHas(table, text) {
+    const run = !table.told && table.run ? MKH.store.get('campaigns', table.run) : null;
+    const told = table.told || MKH.campaign.toldHere(run, table.ref);
+    return (told.lines || []).concat(table.logNotes || []).includes(text);
+  }
 
   function stepGiveIfTold(table, step) {
     if (toldHas(table, step.text)) {

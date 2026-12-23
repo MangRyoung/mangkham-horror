@@ -50,14 +50,18 @@
   function effectDecide(table, seat, item, effect) {
     const seats = decideSeats(table, seat, item, effect.scope);
     const left = decideCount(table, item.code);
-    seats.forEach((one) => pushDecide(table, one, item, { options: effect.options, left }));
-    if (seats.length) {
+    const asked = seats.filter((one) => {
+      const options = packedOptions(table, one, effect.options);
+      return options.length === 1 && effect.options.length > 1 ? packAnswers(table, one, item, options[0]) : true;
+    });
+    asked.forEach((one) => pushDecide(table, one, item, { options: packedOptions(table, one, effect.options), left }));
+    if (asked.length) {
       log(
         table,
         '알림 — 「' +
           nameOf(item.code) +
           '」: ' +
-          seats.map((one) => one.name).join(' · ') +
+          asked.map((one) => one.name).join(' · ') +
           '이(가) 결정해야 해요' +
           (left > 1 ? '(둘을 골라요)' : '') +
           '. 판 위 띠의 「결정」.',

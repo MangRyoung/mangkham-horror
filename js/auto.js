@@ -4793,6 +4793,37 @@ MKH.auto = (function () {
     [/^내 장소에 놓임 (\S+)$/, (found) => ({ kind: 'laidHere', want: true, codes: found[1].split('|') })],
     [/^장소 (\S+)에서 조종 (\S+)$/, (found) => ({ kind: 'heldAt', want: true, places: found[1].split('|'), codes: found[2].split('|') })],
   );
+  /* ── 조각 01_effects_world_zzzyback.js — 주요사건 · 목적 뒷면의 남은 일(실행 room/state 079999_zzzzzyback) ── */
+  /* 12-23 09:35 망령 「아직 손으로 하는 것 … 마저 하다」(뒷면). */
+  EFFECTS.push(
+    [
+      /^기록 X (\S+) 모르면 (\d+)~(\d+) (.+?): (.+)$/,
+      'recordX',
+      (found) => ({ key: found[1], ask: { op: 'askX', from: Number(found[2]), to: Number(found[3]), what: found[4], text: found[5] } }),
+      [
+        '이어 둔 진행의 기록지에 적힌 수(캠페인 안내의 「칸/이름」)를 뒤의 일의 X 로, 모르면 사람이 고름',
+        '기록 X campaign_notes/harbinger_alive 모르면 0~9 받은 피해: 고른 적 피해 X',
+      ],
+    ],
+    [
+      /^이름 적 놓인 피해 (\d+) (\S+)$/,
+      'foeWounds',
+      (found) => ({ count: Number(found[1]), codes: found[2].split('|') }),
+      ['피해가 놓인 채 들어오는 적(출현할 장소를 고르는 중이어도 · 피해를 「준」 것은 아님)', '이름 적 놓인 피해 3 04062'],
+    ],
+    [
+      /^필요 보급품 (\S+)( 여기)?$/,
+      'needSupply',
+      (found) => ({ name: found[1], here: Boolean(found[2]) }),
+      ['진행의 기록지에 그 보급품이 있는 조사자만(「여기」면 같은 장소 누구든 · 진행을 이어 두지 않았으면 막지 않음)', '필요 보급품 쌍안경'],
+    ],
+    [
+      /^고른 적 더미 (\S+) (위로|밑으로|에 섞기)$/,
+      'foeToPile',
+      (found) => ({ name: found[1], where: found[2] }),
+      ['고른 적을 판에서 거둬 시나리오 더미로', '고른 적 더미 주요목적_밑 위로'],
+    ],
+  );
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [
@@ -8020,6 +8051,18 @@ MKH.auto = (function () {
       return { answer: part.slice(0, at), when: part.slice(at + 1) };
     });
   }
+  /* ── 조각 03_syntax_vtold.js — 뒷면의 물음을 진행 기록 · 판 상태로 저절로 답하기(실행 room/state 079999_zzzzzyback) ── */
+  /* 12-23 09:35 망령 「아직 손으로 하는 것 … 마저 하다」(뒷면): 「넘기면 갈림」의 답마다 언제 맞는지를 일 앞 조건 꼴로 적는다. 맞는 답이 하나면 탁자가 고르고,
+     여럿이면 그것들만 보여 준다. 진행을 이어 두지 않아 모르면 전처럼 모두 묻는다. */
+  SYNTAX.push([
+    /^갈림 판단: (.+)$/,
+    'flipJudge',
+    (found) => ({ whens: found[1].split(' | ') }),
+    [
+      '「넘기면 갈림」의 답마다 맞는 조건(물음마다 한 줄, 답과 같은 차례 — 「그밖」은 다른 답이 다 안 맞을 때, 「늘」은 언제나, 「 또는 」으로 여럿, 「물음」만 적으면 늘 묻기)',
+      '갈림 판단: [후퇴] | 그밖',
+    ],
+  ]);
   /* ── 조각 04_check.js — 줄 종류 · 추천기 · 본보기 · 구문 확인 ── */
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
@@ -8113,6 +8156,7 @@ MKH.auto = (function () {
     'doomCarry',
     'stageBefore',
     'flipBranch',
+    'flipJudge',
     'air',
     'swarm',
     'conceal',
@@ -8299,6 +8343,7 @@ MKH.auto = (function () {
     cosmosInstead: '놓은 뒤 이동 대신 고를 일',
     stageBefore: '앞 장: ',
     flipBranch: '뒷면 — 기록지를 보고 답하기',
+    flipJudge: '뒷면 물음을 기록 · 판으로 저절로 답하기',
     air: '숨이 막힘(완전 범람)',
     objective: '주요목적의 목표',
     uses: '사용 횟수',
@@ -8795,6 +8840,9 @@ MKH.auto = (function () {
     if (!CARD_KINDS.includes(parsed.kind)) {
       return { ok: false, note: '시나리오 구문이라 카드에서는 읽지 않아요.' };
     }
+    if (parsed.kind === 'flipJudge') {
+      return { ok: true, note: KIND_WORDS.flipJudge };
+    }
     if (parsed.kind === 'flipBranch') {
       return { ok: true, note: KIND_WORDS.flipBranch };
     }
@@ -8992,6 +9040,13 @@ MKH.auto = (function () {
   /* 넘기면 갈림: [{ question, options: [{ label, does }] }] */
   function flipBranches(code) {
     return effects('cards', code, 'flipBranch').map((line) => ({ question: line.question, options: line.options }));
+  }
+
+  /* 그 물음의 답마다 언제 맞나(줄 「갈림 판단: …」): [[[일 앞 조건만 든 빈 일](「또는」으로 여럿) | '그밖']] — 물음마다 하나, 늘 묻는 물음이면 빈 목록. */
+  function flipJudges(code) {
+    const whenOf = (text) =>
+      text === '그밖' ? text : text.split(' 또는 ').map((one) => sceneStep((one === '늘' ? '' : one + ' ') + '알림: ' + code));
+    return effects('cards', code, 'flipJudge').map((line) => (line.whens[0] === '물음' ? [] : line.whens.map(whenOf)));
   }
 
   function storySteps(code) {
@@ -9993,6 +10048,31 @@ MKH.auto = (function () {
     /* 12-23 헴록 베일의 운명 v.III · IV 「버티가 목숨을 잃었다로 기록되어 있으면」 — 기록지에 그 글이 있나. */
     [/^\[적힘 ([^\]]+)\] (.+)$/, (found) => ({ told: found[1] })],
     [/^\[적히지 않음 ([^\]]+)\] (.+)$/, (found) => ({ untold: found[1] })],
+    /* 12-23 뒷면을 진행 기록으로 판단하기: 캠페인 안내의 「칸/이름」(data/story)이 적혀 있나(「a|b」 하나라도 · 「a&b」 모두 · 「2개 a|b|c」 둘 이상) · 그 수 ·
+       앞서 끝낸 시나리오 · 보급품. 진행을 이어 두지 않았으면 모르는 것(안 맞음 — 「갈림 판단」은 사람에게 묻는다). */
+    [
+      /^\[기록 수 (\S+) (이상|이하) (\d+)\] (.+)$/,
+      (found) => ({ records: [{ kind: 'count', key: found[1], least: found[2] === '이상', count: Number(found[3]) }] }),
+    ],
+    [
+      /^\[기록( 아님)?(?: (\d+)개)? ([^\]]+)\] (.+)$/,
+      (found) => {
+        const keys = found[3].split(/[|&]/);
+        return { records: [{ kind: 'flag', keys, least: Number(found[2]) || (found[3].includes('&') ? keys.length : 1), no: Boolean(found[1]) }] };
+      },
+    ],
+    [/^\[끝냄( 아님)? (\S+)\] (.+)$/, (found) => ({ records: [{ kind: 'done', codes: found[2].split('|'), no: Boolean(found[1]) }] })],
+    [/^\[보급품( 없음)? ([^\]]+)\] (.+)$/, (found) => ({ records: [{ kind: 'supply', name: found[2], no: Boolean(found[1]) }] })],
+    /* 판에서 바로 아는 것: 후퇴한 조사자(그 조사자가 · 그 카드를 조종한 채 · 그 장소에서) · 적어 둔 기억 · 다른 주요목적이 아직 판에. */
+    [
+      /^\[후퇴( 없음)?(?: (조사자|조종|장소) (\S+))?\] (.+)$/,
+      (found) => ({ left: { no: Boolean(found[1]), by: found[2] || '', codes: (found[3] || '').split('|') } }),
+    ],
+    [/^\[기억( 없음)? ([^\]]+)\] (.+)$/, (found) => ({ memo: { no: Boolean(found[1]), texts: found[2].split('&') } })],
+    [/^\[견줌 (.+?) (>=|>|=) ([^\]]+)\] (.+)$/, (found) => ({ weigh: { left: found[1], sign: found[2], right: found[3] } })],
+    [/^\[이름표 (\S+) (\S+)\] (.+)$/, (found) => ({ tagWas: { tag: found[1], codes: found[2].split('|') } })],
+    [/^\[쓰러뜨림 (\S+)\] (.+)$/, (found) => ({ felled: found[1].split('|') })],
+    [/^\[다른 목적( 없음)?\] (.+)$/, (found) => ({ moreActs: found[1] ? 'no' : 'yes' })],
     /* 12-23 시나리오 도중의 막간에서 켠 표시 · 고른 답(room/state 079999_zzasides). */
     [/^\[막간에서 (\S+)\] (.+)$/, (found) => ({ asideSaid: found[1].split('|') })],
     /* 펴기 전에 고른 답 · 그 카드가 그 더미에 있나 · 그 적의 자원 칸이 비었나(안내의 물음에 미리 답하기 — 「안내 답」 줄). */
@@ -10009,14 +10089,21 @@ MKH.auto = (function () {
     [/^\[판에 (\S+)\] (.+)$/, (found) => ({ onBoard: found[1].split('|') })],
   ];
 
+  const MANY_GUARDS = ['counted', 'records'];
+
   function sceneStep(text) {
     const guard = STEP_GUARDS.map(([pattern, read]) => [text.match(pattern), read]).find(([found]) => found);
     if (guard) {
       /* 조건은 겹쳐 적을 수 있다: 「[옆에 X] [판에 Y] 일」 = 둘 다 맞을 때. */
       const inner = sceneStep(guard[0][guard[0].length - 1]);
       const more = guard[1](guard[0]);
-      /* 「[셈 …]」은 여럿을 겹칠 수 있다. */
-      return Object.assign(inner, { line: text }, more, more.counted ? { counted: more.counted.concat(inner.counted || []) } : {});
+      /* 「[셈 …]」 · 「[기록 …]」은 여럿을 겹칠 수 있다. */
+      return Object.assign(
+        inner,
+        { line: text },
+        more,
+        ...MANY_GUARDS.filter((key) => more[key]).map((key) => ({ [key]: more[key].concat(inner[key] || []) })),
+      );
     }
     return parsePlain(WHOLE_STEP_HEADS.some((head) => text.startsWith(head)) ? text : '세팅: ' + text);
   }
@@ -10131,6 +10218,7 @@ MKH.auto = (function () {
     onReveal,
     onFlip,
     flipBranches,
+    flipJudges,
     airRule,
     doomCarry,
     guard,

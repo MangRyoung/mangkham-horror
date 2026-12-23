@@ -47,7 +47,9 @@ MKH.guidestate = (function () {
       if (value && !Array.isArray(value) && value[id] === true) {
         return true;
       }
-      return own.includes(name) || textsOf(sec, id).some((text) => own.includes(text) || ctx.lines.includes(text));
+      /* 12-23: 수를 끼워 적는 글(「발루시아의 선봉장이 살아 있다. (피해 #X#)」)은 적힌 수가 있으면 적힌 것 — 전에는 늘 없다고 봤다. */
+      const counted = (text) => text.includes('#X#') && MKH.logbook.countInLines(own.concat(ctx.lines), text) !== null;
+      return own.includes(name) || textsOf(sec, id).some((text) => own.includes(text) || ctx.lines.includes(text) || counted(text));
     }
 
     /* 글이 있는 보이는 칸은 기록지의 글이 기준(사람이 줄을 그으면 없는 것), 나머지는 표시로. */

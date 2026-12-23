@@ -3746,7 +3746,9 @@ MKH.table = (function () {
       return [];
     }
     return pendingBranches(current, code).flatMap((branch) =>
-      branch.options.map((option, at) => ['flipBranch', option.label, { id: code, by: branch.index + ':' + at, primary: true }]),
+      rules()
+        .openAnswers(current, code, branch.index)
+        .map((at) => ['flipBranch', branch.options[at].label, { id: code, by: branch.index + ':' + at, primary: true }]),
     );
   }
 
@@ -3861,7 +3863,15 @@ MKH.table = (function () {
     return true;
   }
 
+  /* 뒷면의 물음에 답할 캠페인 안내 자료를 미리 받아 둔다(진행을 이어 둔 탁자만, 한 번). */
+  function warmRecords(current) {
+    if (current.run) {
+      MKH.tablejudge.need(current.ref, () => {}).catch(() => {});
+    }
+  }
+
   function offerAsk(current) {
+    warmRecords(current);
     if (offerReveals(current) || offerFlipShow(current) || offerFlipBranch(current) || offerBackShow(current)) {
       return;
     }

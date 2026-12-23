@@ -12,6 +12,8 @@
     const word = tagWord(text || '');
     if (word) {
       thing.tag = word;
+      /* 그 카드가 판을 떠난 뒤에도 누구였는지(결말 「납치범이 ○○였다면」). */
+      table.tagWas = Object.assign({}, table.tagWas, { [word]: thing.code });
       log(table, '「' + nameOf(thing.code) + '」에 이름표 「' + tagText(word) + '」을(를) 붙였어요.');
     } else {
       delete thing.tag;

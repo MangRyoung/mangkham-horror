@@ -1609,6 +1609,7 @@
     takeKey,
     dropKey,
     flipBranchRun,
+    openAnswers,
     markRule,
     markWord,
     incurByHand,

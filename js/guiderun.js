@@ -578,5 +578,8 @@ MKH.guiderun = (function () {
     return !cond || hiddenUnknown(walk, cond) ? '' : valueOf(cond, (judge(walk, cond)[0] || {}).option);
   }
 
-  return { play, probe, PRELUDE, PREP, ASIDE, inputs: Object.keys(INPUTS) };
+  /* 진행 기록을 읽기만 — 탁자가 뒷면의 물음에 답할 때(room/judged.js peek). */
+  const peek = (data, scene, ctx) => begin(data, scene, ctx, {}).state;
+
+  return { play, probe, peek, PRELUDE, PREP, ASIDE, inputs: Object.keys(INPUTS) };
 })();
