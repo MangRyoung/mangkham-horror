@@ -874,6 +874,7 @@
 
   /* ── 장소를 골라(가장 가까운 · 모든 …) 하는 일: 뒤의 일을 하는 동안 이 카드의 장소(item.place)가 그 장소다 ── */
   const PLACE_TESTS = {
+    '안 무너진': (table, place) => !place.fallen,
     '이 카드 없는': (table, place, seat, item) => !(place.attach || []).some((one) => nameOf(one.code || one) === nameOf(item.code)),
     '단서 있는': (table, place) => place.clues > 0,
     '단서 없는': (table, place) => !place.clues,

@@ -749,9 +749,11 @@
   }
 
   function effectHeal(table, seat, item, effect) {
-    const [seatId, kind] = String(table.target || '').split(':');
+    const [seatId, kind, frost] = String(table.target || '').split(':');
     const healed = table.seats[seatId];
-    if (healed && effect.kinds.includes(kind) && !healBarred(table, healed, kind)) {
+    if (healed && frost) {
+      healSpot(table, seat, woundSpot(table, frost), kind, 1);
+    } else if (healed && effect.kinds.includes(kind) && !healBarred(table, healed, kind)) {
       healed[kind] = Math.max(0, healed[kind] - effect.count);
       log(table, seat.name + ': ' + healed.name + '의 ' + TAKE_WORDS[kind] + ' ' + effect.count + '을(를) 치유했어요.');
     }
@@ -784,7 +786,8 @@
       .flatMap((other) =>
         effect.kinds
           .filter((kind) => other[kind] > 0)
-          .map((kind) => ({ id: other.id + ':' + kind, seat: other.id, take: kind, count: Math.min(effect.count, other[kind]) })),
+          .map((kind) => ({ id: other.id + ':' + kind, seat: other.id, take: kind, count: Math.min(effect.count, other[kind]) }))
+          .concat(frostTargets(other, effect.kinds)),
       );
   }
 
@@ -2024,8 +2027,8 @@
       }
     },
     actions: (table, seat, item, effect) => (seat.actions = Math.max(0, seat.actions + effect.by)),
-    damage: (table, seat, item, effect) => (seat.damage = Math.max(0, seat.damage + effect.by)),
-    horror: (table, seat, item, effect) => (seat.horror = Math.max(0, seat.horror + effect.by)),
+    damage: (table, seat, item, effect) => gainWound(table, seat, item, 'damage', effect.by),
+    horror: (table, seat, item, effect) => gainWound(table, seat, item, 'horror', effect.by),
     draw: effectDraw,
     mill: effectMill,
     exhaust: (table, seat, item) => (item.exhausted = true),

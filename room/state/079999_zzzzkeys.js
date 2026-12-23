@@ -187,7 +187,8 @@
 
   function effectUnsettlePick(table, seat, item, effect) {
     const left = effect.count * (effect.per ? table.order.length : 1);
-    const options = seatList(table).flatMap((owner) =>
+    const owners = effect.mine ? [seat] : seatList(table);
+    const options = owners.flatMap((owner) =>
       myKeys(owner, KEY_STABLE).map((key) => ({
         text: owner.name + '의 「' + nameOf(key.code) + '」' + (left > 1 ? ' (남은 ' + left + '개)' : ''),
         tile: { card: key.code, owner: owner.id },

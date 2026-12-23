@@ -4001,6 +4001,18 @@ img.gi {
 .testinfo .testtag {
   color: #ef7c85;
 }
+/* 은폐 카드를 겨누는 타일: 조우 카드 뒷면. */
+.aimback {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 300 / 420;
+  border-radius: 8px;
+  background: center / cover url('../img/cardart/back_encounter.webp');
+  color: #f3e2b4;
+  font-size: 30px;
+  font-weight: 700;
+  text-shadow: 0 0 8px #000;
+}
 .testvs {
   display: inline-flex;
   align-items: center;

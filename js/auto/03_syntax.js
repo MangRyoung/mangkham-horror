@@ -1431,9 +1431,9 @@
     /* 12-20 고대인의 궁정: 「조우 버린 더미의 징조 · 상형문자 카드를 모두 조우 덱에 섞는다」. */
     [/^세팅: 조우 버린 더미 특성 카드 섞기 (\S+)$/, 'step', (found) => ({ op: 'discardTraitShuffle', trait: found[1] })],
     [
-      /^세팅: 조우 버린 더미 카드 섞기 (\S+)$/,
+      /^세팅: 조우 버린 더미 카드 섞기 (\S+)( 하나)?$/,
       'step',
-      (found) => ({ op: 'discardTraitShuffle', codes: found[1].split('|') }),
+      (found) => ({ op: 'discardTraitShuffle', codes: found[1].split('|'), one: Boolean(found[2]) }),
       ['조우 버린 더미의 그 카드를 모두 조우 덱에', '세팅: 조우 버린 더미 카드 섞기 81034'],
     ],
     [/^세팅: 조사자마다 조우 카드 뽑기$/, 'step', () => ({ op: 'drawEach' })],

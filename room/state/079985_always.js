@@ -130,7 +130,9 @@
     }
     const now = marksOf(enemy, word) ? 'gain' : alwaysWord(table, enemy, word, table.test ? table.seats[table.test.seat] : null);
     const conditional = MKH.auto.always(enemy.code).some((line) => line.who === '이 적' && line.parts.some((part) => part.word === word));
-    const printed = [enemy.code].concat(enemy.merged || []).some((code) => String((MKH.data.card(code) || {}).text || '').includes(word));
+    const printed =
+      [enemy.code].concat(enemy.merged || []).some((code) => String((MKH.data.card(code) || {}).text || '').includes(word)) &&
+      !MKH.auto.hasCardRule(enemy.code, word + ' 아님');
     return now ? now === 'gain' : !conditional && printed;
   }
 

@@ -74,7 +74,9 @@
       return [];
     }
     if (ability.act) {
-      return actTargets(table, seat, ability.act).map((id) => ({ id, enemy: ability.act.kind === 'investigate' ? '' : id }));
+      return actTargets(table, seat, ability.act)
+        .filter((id) => !aimOf(table, id))
+        .map((id) => ({ id, enemy: ability.act.kind === 'investigate' ? '' : id }));
     }
     const lead = effects.findIndex((effect) => effect.op !== 'forcedCond');
     if (!effects.slice(0, lead).every((effect) => condMet(table, seat, effect.cond, card)) || noTargetLeft(table, seat, card, effects)) {

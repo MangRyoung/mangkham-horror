@@ -429,7 +429,9 @@
   }
 
   function attackBarred(table, enemy, seat) {
-    return Boolean(seat && seat.noAttacks && !(seat.noAttacks.notElite && isElite(enemy))) || foeCalmed(table, enemy, seat);
+    return (
+      Boolean(seat && seat.noAttacks && !(seat.noAttacks.notElite && isElite(enemy))) || foeCalmed(table, enemy, seat) || huntedOut(table, enemy)
+    );
   }
 
   /* 「난 더한 것도 이겨냈어」 · 끝내주는 운 · 인내: 방금 받은 공격의 피해 · 공포를 n까지 무른다. 넘치면 어떻게 나눌지 고른다. */

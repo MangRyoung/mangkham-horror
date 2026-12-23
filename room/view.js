@@ -730,6 +730,9 @@ MKH.tableview = (function () {
         : '') +
       tagBadge(place) +
       ownBadge(table, place) +
+      (place.hurt
+        ? `<span class="tok tag" title="${place.fallen ? '무너졌어요 — 판에는 남아요' : '공격할 수 있는 장소에 쌓인 피해'}">${place.fallen ? '무너짐' : '피해 ' + place.hurt + '/' + rules().markHealth(table, place)}</span>`
+        : '') +
       (place.infested ? '<span class="tok tag" title="감염된 장소(깨어난 악몽) — 장소 창에서 풀기">감염</span>' : '') +
       (place.civilians
         ? `<span class="tok tag" title="이 장소의 민간인(죽음과 혹서) — 장소 창에서 구하기 · 고치기">민간인 ${place.civilians}</span>`
@@ -1029,7 +1032,12 @@ MKH.tableview = (function () {
   /* 대상 줄: 전투 · 회피면 「대상: 적 이름 ⇄」 단추(누르면 상대 바꾸기 — 같은 장소 · 교전한 적이 둘 이상일 때). */
   function targetLineHtml(table, target) {
     const test = table.test;
-    const foes = ['fight', 'evade'].includes(test.kind) ? rules().testFoes(table, table.seats[test.seat]) : [];
+    const seat = table.seats[test.seat];
+    const foes = ['fight', 'evade'].includes(test.kind)
+      ? rules()
+          .testFoes(table, seat)
+          .concat(rules().aimTargets(table, seat, test.kind))
+      : [];
     if (!target) {
       return '';
     }
@@ -1038,10 +1046,16 @@ MKH.tableview = (function () {
       : `<span class="hint">대상: ${escape(target)}</span>`;
   }
 
+  /* 적이 아닌 표적(은폐 카드 · 공격할 수 있는 장소)의 이름. 표적이 이미 없어졌으면 빈 글. */
+  function aimName(table, uid) {
+    const aim = rules().aimOf(table, uid);
+    return aim ? (aim.kind === '은폐' ? '은폐 카드' : MKH.data.placeName(aim.place)) : '';
+  }
+
   function targetName(table, test) {
     const place = rules().placeOf(table, test.target);
     const enemy = table.enemies.find((item) => item.uid === test.target);
-    return place ? MKH.data.placeName(place) : enemy ? cardOf(enemy.code).name : '';
+    return place ? MKH.data.placeName(place) : enemy ? cardOf(enemy.code).name : aimName(table, test.target);
   }
 
   /* 12-09 「회합」 2인 시험: 움켜쥐는 손(「실패한 만큼 피해」)처럼 모자란 만큼 받는 재앙이 많다 — 실패하면 모자란 수만큼 피해 · 공포를 받는 단추. */
@@ -1145,7 +1159,7 @@ MKH.tableview = (function () {
     const pending = result.drawn && result.success && SUCCESS_OUTCOMES[table.test.kind] && !table.test.outcomeDone && rules().autoOn(table);
     return pending
       ? '<button class="ghost mini" data-do="testEndBare" title="단서 · 피해 · 회피를 넣지 않고 판정을 끝내요">결과 없이 끝내기</button>' +
-          `<button data-do="testEnd" title="성공한 결과를 넣고 판정을 끝내요">${SUCCESS_OUTCOMES[table.test.kind][1](rules().testAmount(table))} · 끝내기</button>`
+          `<button data-do="testEnd" title="성공한 결과를 넣고 판정을 끝내요">${offerWords(table, SUCCESS_OUTCOMES[table.test.kind], rules().testAmount(table))} · 끝내기</button>`
       : '<button class="ghost mini" data-do="testEnd">판정 끝내기</button>';
   }
 
@@ -1164,7 +1178,26 @@ MKH.tableview = (function () {
     }
     /* 추가 피해 · 추가 단서: 넣을 양을 − + (값 적기)로 고친 뒤 단추를 누른다. 회피는 양이 없다. */
     const adjust = kind === 'evade' ? '' : counter('testAmount', amount, kind === 'fight' ? '피해량' : '단서 수');
-    return `${adjust}<button data-do="outcome" data-id="${offer[0]}">${offer[1](amount)}</button>`;
+    return `${adjust}<button data-do="outcome" data-id="${offer[0]}">${offerWords(table, offer, amount)}</button>${exposeButtons(table)}`;
+  }
+
+  /* 표적이 은폐 카드면 「피해 1 · 회피 처리」가 아니라 드러내기. */
+  function offerWords(table, offer, amount) {
+    const aim = rules().aimOf(table, table.test.target);
+    return aim && aim.kind === '은폐' ? '은폐 카드 드러내기' : offer[1](amount);
+  }
+
+  /* 조사에 성공하면 단서 대신 은폐 카드를 드러낼 수 있다(그림자 속 장소면 둘레의 칸마다). */
+  function exposeButtons(table) {
+    const { kind, target } = table.test;
+    const place = kind === 'investigate' && rules().placeOf(table, target);
+    const spots = place ? rules().exposeSpots(table, place) : [];
+    return spots
+      .map((cell) => {
+        const side = cell ? ' (' + rules().cellSide(place, cell) + ')' : '';
+        return `<button class="ghost" data-do="outcome" data-id="expose${cell ? ':' + escape(cell) : ''}">단서 대신 은폐 카드 드러내기${side}</button>`;
+      })
+      .join('');
   }
 
   function tokenNotes(table) {
@@ -1203,7 +1236,7 @@ MKH.tableview = (function () {
   function actKindChip(table, seat, kind) {
     const test = table.test;
     const needsFoe = kind !== 'investigate';
-    const usable = needsFoe ? rules().testFoes(table, seat).length > 0 : Boolean(seat.at);
+    const usable = needsFoe ? rules().testFoes(table, seat).concat(rules().aimsAt(table, seat)).length > 0 : Boolean(seat.at);
     const why = needsFoe ? '같은 장소에 있거나 교전한 적이 없어요' : '장소에 서 있어야 조사해요';
     return (
       `<button class="testkind act${kind === test.kind ? ' on' : ''}" data-do="testKind" data-id="${kind}"${usable ? '' : ` disabled title="${why}"`}>` +
@@ -1419,7 +1452,7 @@ MKH.tableview = (function () {
     );
   }
 
-  const TARGET_TILES = { enemy: enemyTileHtml, who: whoTileHtml, place: placeTileHtml, sheet: sheetTileHtml, card: cardTileHtml };
+  const TARGET_TILES = { enemy: enemyTileHtml, aim: aimTileHtml, who: whoTileHtml, place: placeTileHtml, sheet: sheetTileHtml, card: cardTileHtml };
 
   /* 후보가 이보다 많으면 타일을 작게(장소 9곳 같은 것 — 창이 너무 길어지지 않게). */
   const COMPACT_TILES = 6;
@@ -1492,10 +1525,57 @@ MKH.tableview = (function () {
       : '';
   }
 
+  /* 12-23 망령 「손으로 남은거 못해본 것 다 해봐」: 은폐 카드 · 공격할 수 있는 장소(안개 수정탑)도 적처럼 바로 겨눈다 — 난이도는 그 장소의 장막값. */
+  function aimArtHtml(aim) {
+    return aim.code ? MKH.locmap.sprite(aim.code) : '<span class="sprite aimback" aria-hidden="true">?</span>';
+  }
+
+  function aimMeterHtml(table, aim) {
+    const place = rules().aimOf(table, aim.uid).place;
+    return aim.code
+      ? meterHtml('피해', place.hurt || 0, rules().markHealth(table, place), 'damage')
+      : '<small class="testtag">성공하면 드러내요</small>';
+  }
+
+  function aimTestTileHtml(table, seat, aim) {
+    const words = { fight: ['combat', '전투'], evade: ['agility', '회피'] };
+    const goes = aim.acts.map(
+      (kind) =>
+        `<button class="testgo" data-do="testMenuGo" data-id="${kind}" data-target="${escape(aim.uid)}"><span>${words[kind][1]}</span>` +
+        `${testVsHtml(words[kind][0], rules().seatStat(seat, words[kind][0], kind), '', rules().testDifficulty(table, kind, aim.uid, seat))}</button>`,
+    );
+    return (
+      `<div class="testtile foe"><span class="testart">${aimArtHtml(aim)}</span>` +
+      `<span class="testinfo"><b>${escape(aim.name)}</b>${aimMeterHtml(table, aim)}${goes.join('')}</span></div>`
+    );
+  }
+
+  function aimTileHtml(table, action, item) {
+    const seat = rules()
+      .seatList(table)
+      .find((one) =>
+        rules()
+          .aimsAt(table, one)
+          .some((aim) => aim.uid === item.aim),
+      );
+    const aim = rules()
+      .aimsAt(table, seat)
+      .find((one) => one.uid === item.aim);
+    return (
+      `<button class="targettile" data-do="${action}" data-id="${escape(item.id)}"><span class="targetart">${aimArtHtml(aim)}</span>` +
+      `<b>${escape(aim.name)}</b>${aimMeterHtml(table, aim)}</button>`
+    );
+  }
+
   function testMenuHtml(table, seat) {
     const place = seat.at ? rules().placeOf(table, seat.at) : null;
     const foes = rules().testFoes(table, seat);
-    const tiles = (place ? [investigateTileHtml(table, seat, place)] : []).concat(foes.map((enemy) => foeTestTileHtml(table, seat, enemy)));
+    const tiles = (place ? [investigateTileHtml(table, seat, place)] : []).concat(
+      foes.map((enemy) => foeTestTileHtml(table, seat, enemy)),
+      rules()
+        .aimsAt(table, seat)
+        .map((aim) => aimTestTileHtml(table, seat, aim)),
+    );
     return (
       `<div class="testmenuhead">${faceHtml(seat, 'big')}<div><b>${escape(seat.name)}</b><small>남은 행동 ${seat.actions}` +
       `${place ? ' · ' + escape(MKH.data.placeName(place)) : ''}</small></div></div>` +

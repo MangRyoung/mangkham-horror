@@ -8,7 +8,9 @@ MKH.tablesays = (function () {
   function targetName(table, test) {
     const place = rules().placeOf(table, test.target);
     const enemy = table.enemies.find((item) => item.uid === test.target);
-    return place ? cardOf(place.code).name : enemy ? cardOf(enemy.code).name : '';
+    const aim = rules().aimOf(table, test.target);
+    const aimed = aim ? (aim.kind === '은폐' ? '은폐 카드' : cardOf(aim.place.code).name) : '';
+    return place ? cardOf(place.code).name : enemy ? cardOf(enemy.code).name : aimed;
   }
 
   /* 판정 결과(토큰을 뽑을 때마다). */

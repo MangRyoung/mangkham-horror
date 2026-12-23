@@ -327,6 +327,12 @@
         infest.bag.length +
         '개.',
     );
+    if (!askInfestCancel(table, token, drawn)) {
+      infestDoes(table, seat, token);
+    }
+  }
+
+  function infestDoes(table, seat, token) {
     if (token === 'skull') {
       infestSpider(table, seat);
     } else if (token === 'cultist') {
@@ -633,7 +639,7 @@
     return { cost: mirageCount(table, mirage), gone: mirageShown(table, mirage) >= mirage.codes.length };
   }
 
-  function mirageFlip(table, place, seat) {
+  function mirageFlip(table, place, seat, how = null) {
     const offer = mirageOffer(table, place, seat);
     if (!offer) {
       return;
@@ -651,7 +657,13 @@
       );
       return;
     }
-    groupPay(table, place.uid, offer.cost);
+    const had = new Map(seatList(table).map((other) => [other.id, other.clues]));
+    if (askMist(table, place, seat, offer.cost, pool, how)) {
+      return;
+    }
+    groupPay(table, place.uid, offer.cost + (how ? how.clues : 0));
+    mistHurts(table, place, how);
+    mirageToll(table, place, had);
     const card = MKH.data.card(place.code) || {};
     if (card.back_link) {
       table.backShow = { code: card.back_link, from: place.code, stamp: showStamp() };
@@ -858,7 +870,9 @@
     }
     table.hollows = table.hollows.filter((entry) => entry !== one);
     const owner = table.seats[one.owner] || taker;
-    if (gone) {
+    if (gone === '버림' && owner) {
+      owner.discard.push(one.code);
+    } else if (gone) {
       table.hollowGone = (table.hollowGone || []).concat(one);
     } else if (owner) {
       owner.hand.push(one.code);
@@ -869,10 +883,8 @@
   function hollowTaken(table, seat, uid, gone) {
     const one = takeHollow(table, uid, gone, seat);
     if (one) {
-      log(
-        table,
-        seat.name + ': 공허 「' + nameOf(one.code) + '」을(를) ' + (gone ? '게임에서 뺐어요.' : hollowWho(table, one) + '의 손으로 돌려줬어요.'),
-      );
+      const went = gone === '버림' ? '버렸어요.' : gone ? '게임에서 뺐어요.' : hollowWho(table, one) + '의 손으로 돌려줬어요.';
+      log(table, seat.name + ': 공허 「' + nameOf(one.code) + '」을(를) ' + went);
     }
     return Boolean(one);
   }
@@ -1118,7 +1130,7 @@
 
   /* 카드 줄 「받는 피해 최대 n( 공격만)」(털갈이하는 혼종 조류 · 혼종 말 · 혼종 가재 낮): 한 번에 받는 피해를 줄인다. attack = 판정 공격인지. */
   function cappedDamage(table, enemy, given, attack) {
-    if (given > 0 && decoyShields(table, enemy)) {
+    if (given > 0 && (decoyShields(table, enemy) || hurtElsewhere(table, enemy, given))) {
       return 0;
     }
     const eased = given > 0 && attack && autoOn(table) ? alwaysSum(table, alwaysForFoe(table, enemy, null), 'taken') : 0;

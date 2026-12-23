@@ -69,7 +69,8 @@
     const pool = traits.length && !reach ? table.enemies.filter((enemy) => enemy.at && enemy.at === seat.at) : here;
     return enemiesByReach(table, seat, reach, pool)
       .filter((enemy) => traitsFit(enemy.code, traits))
-      .map((enemy) => enemy.uid);
+      .map((enemy) => enemy.uid)
+      .concat(traits.length ? [] : aimTargets(table, seat, act.kind));
   }
 
   function enemiesByReach(table, seat, reach, here) {
@@ -910,7 +911,7 @@
     const drawn = [{ code, seat: seat ? seat.id : '' }];
     const failed = foe && foe.gone && spawnFails(table, foe, table.enc.shown[table.enc.shown.length - 1]);
     const surged = autoOn(table) ? ruleSurge(table, seat, code) : '';
-    const firstSurge = firstDrawSurges(seat) && autoOn(table);
+    const firstSurge = autoOn(table) && (firstDrawSurges(seat) || firstCopySurges(table, code));
     if (failed || surged || firstSurge || (autoOn(table) && MKH.auto.hasKeyword(code, KEYWORD_SURGE))) {
       autoLog(table, '「' + card.name + '」 — 급증' + (surged ? '(「' + nameOf(surged) + '」)' : '') + ': 한 장 더 뽑아요.');
       return drawn.concat(drawEncounter(table, seat, true));
@@ -1025,7 +1026,9 @@
     const own = concealCount(table, enemy);
     const count = own && own + extra;
     const near = placesByDistance(table, placeOf(table, seat && seat.at) || table.places[0]).filter((place) => !but.includes(place.uid));
-    const order = places && places.length ? shuffle(places.slice()) : near;
+    /* 탑 감옥(09517): 은폐 카드는 어디에 놓이려 하든 여기로. */
+    const jail = table.places.filter((place) => place.revealed && MKH.auto.hasCardRule(place.code, '은폐 카드 여기로'));
+    const order = jail.length ? jail : places && places.length ? shuffle(places.slice()) : near;
     if (!count || !order.length) {
       return;
     }
@@ -1063,6 +1066,11 @@
 
   /* cell 이 있으면 그 칸의 은폐 카드(장소 둘레에 놓는 시나리오 — 0770_umbra). 미리 본 은폐 카드가 있으면 본 적부터, 본 미끼는 맨 나중에. */
   function exposeMini(table, placeUid, seat, cell) {
+    const bar = table.enemies.find((enemy) => !enemy.shadow && MKH.auto.hasCardRule(enemy.code, '은폐 드러내기 막음'));
+    if (bar && autoOn(table)) {
+      log(table, '알림 — 「' + nameOf(bar.code) + '」이(가) 판에 있는 동안은 은폐 카드를 드러낼 수 없어요.');
+      return;
+    }
     const mini = pickToExpose(table, placeUid, cell);
     if (mini) {
       revealMini(table, placeUid, seat, mini);

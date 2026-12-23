@@ -391,6 +391,7 @@
       enemy.leapt = table.round;
       hunterMoves(table, enemy, goals);
     }
+    huntAgain(table, enemy, place, goals);
   }
 
   /* 사냥꾼이 갈 곳: 먹잇감에 맞는 가장 가까운 조사자들의 장소. */

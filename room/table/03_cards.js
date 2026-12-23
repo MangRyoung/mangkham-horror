@@ -11,7 +11,14 @@
 
   function pickTestFoe(kind, always) {
     const current = table();
-    const foes = rules().testFoes(current, current.seats[current.test.seat]);
+    const tester = current.seats[current.test.seat];
+    const foes = rules()
+      .testFoes(current, tester)
+      .concat(
+        rules()
+          .aimTargets(current, tester, kind)
+          .map((uid) => ({ uid })),
+      );
     const keep = foes.find((enemy) => enemy.uid === current.test.target);
     if (!foes.length) {
       MKH.app.status('같은 장소에 있거나 교전한 적이 없어요.');
@@ -205,7 +212,7 @@
   }
 
   function enemyTargets(uids) {
-    return uids.map((uid) => ({ id: uid, enemy: uid }));
+    return uids.map((uid) => (rules().aimOf(table(), uid) ? { id: uid, aim: uid } : { id: uid, enemy: uid }));
   }
 
   function pressCardButton(index) {

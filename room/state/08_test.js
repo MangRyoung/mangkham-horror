@@ -31,7 +31,8 @@
     }
     const enemy = table.enemies.find((item) => item.uid === targetUid);
     if (!enemy) {
-      return PLAIN_DIFFICULTY;
+      const aim = aimOf(table, targetUid);
+      return aim ? aimDifficulty(table, aim, seat) : PLAIN_DIFFICULTY;
     }
     return Math.max(0, enemyValue(table, enemy, kind, seat));
   }
@@ -839,7 +840,10 @@
     const enemy = table.enemies.find((item) => item.uid === test.target);
     /* 12-09 09:26 망령 「피해량 조절은 어떻게 해? 추가 피해가 있을 수도 있잖아」: 성공했을 때 넣을 양(test.amount — 기본 1)을 판정 띠에서 − + 로 정한다. 단서도 같은 칸을 쓴다. */
     const amount = testAmount(table);
-    test.outcomeDone = test.outcomeDone || Object.values(SUCCESS_OUTCOME).includes(outcome);
+    test.outcomeDone = test.outcomeDone || Object.values(SUCCESS_OUTCOME).includes(outcome) || outcome.startsWith(AIM_EXPOSE);
+    if (aimOutcome(table, test, seat, outcome, amount)) {
+      return;
+    }
     if (outcome === 'clue' && place && (clueBarred(table, place) || ruleBan(table, seat, '단서 찾기'))) {
       log(table, '알림 — 「' + placeWord(place) + '」에서는 지금 단서를 발견할 수 없어요(판에 나온 카드의 효과).');
     } else if (outcome === 'clue' && place && place.clues > 0) {
@@ -1641,6 +1645,12 @@
     bookBag,
     isFast,
     exposeMini,
+    aimsAt,
+    cellSide,
+    aimOf,
+    aimTargets,
+    exposeSpots,
+    markHealth,
     minisAt,
     miniName,
     miniById,

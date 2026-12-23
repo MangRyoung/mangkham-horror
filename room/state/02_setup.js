@@ -606,7 +606,10 @@
   /* 판 치우기: 판의 장소를 모두 따로 둔 카드로 보내고, 판에 있던 적은 조우 버린 더미로 보낸다(지역을 옮겨 가는 시나리오). 조사자는 판 밖으로. */
   function stepClearBoard(table) {
     table.aside.push(...table.places.map((place) => place.code));
-    throwFoes(table, table.enemies);
+    throwFoes(
+      table,
+      table.enemies.filter((enemy) => !keepAway(table, enemy)),
+    );
     table.places = [];
     table.enemies = [];
     seatList(table).forEach((seat) => (seat.at = ''));

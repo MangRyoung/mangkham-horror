@@ -30,7 +30,7 @@
     const seats = scope.who in HEAL_MINE ? [seat] : (near[scope.reach] || (() => seatsNear(table, seat, '같은 장소')))();
     const pick = HEAL_WHO[scope.who in HEAL_MINE ? HEAL_MINE[scope.who] : scope.who];
     return seats
-      .flatMap((one) => pick(one, scope))
+      .flatMap((one) => pick(one, scope).concat(frostWounds(one)))
       .filter((spot) => (scope.who !== '이 카드' || spot.id === item.uid) && (!scope.except || spot.id !== item.uid));
   }
 
@@ -69,7 +69,7 @@
 
   function woundSpot(table, id) {
     return standingSeats(table)
-      .flatMap((one) => HEAL_WHO['아무 카드'](one))
+      .flatMap((one) => HEAL_WHO['아무 카드'](one).concat(frostWounds(one)))
       .find((spot) => spot.id === id);
   }
 

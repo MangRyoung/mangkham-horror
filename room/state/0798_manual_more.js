@@ -1149,8 +1149,11 @@
   }
 
   function stepDiscardTraitShuffle(table, step) {
-    const taken = table.enc.discard.filter((code) => (step.codes ? step.codes.includes(code) : hasTraitCode(code, step.trait)));
-    table.enc.discard = table.enc.discard.filter((code) => !taken.includes(code));
+    const fits = (code) => (step.codes ? step.codes.includes(code) : hasTraitCode(code, step.trait));
+    const spots = table.enc.discard.map((code, at) => (fits(code) ? at : -1)).filter((at) => at >= 0);
+    const picked = step.one ? spots.slice(-1) : spots;
+    const taken = picked.map((at) => table.enc.discard[at]);
+    table.enc.discard = table.enc.discard.filter((code, at) => !picked.includes(at));
     table.enc.deck = shuffle(table.enc.deck.concat(taken));
     autoLog(
       table,

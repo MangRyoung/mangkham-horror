@@ -273,7 +273,8 @@
       });
     });
     /* 어느 장소에도 있지 않은 적(크니다트쿠아 · 하스터)도 듣는다. */
-    table.enemies.filter((enemy) => !enemy.at && !enemy.shadow).forEach((enemy) => add('어디든 ', { code: enemy.code, uid: enemy.uid }));
+    const decoy = event.what === '미끼 드러남';
+    table.enemies.filter((enemy) => (enemy.shadow ? decoy : !enemy.at)).forEach((enemy) => add('어디든 ', { code: enemy.code, uid: enemy.uid }));
   }
 
   function enemyListeners(table, event, add) {
