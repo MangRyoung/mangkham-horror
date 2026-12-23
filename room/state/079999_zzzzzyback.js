@@ -48,7 +48,7 @@
 
   function packsOf(table) {
     const seen = MKH.tablejudge && MKH.tablejudge.peek(table);
-    const packs = seen ? table.order.map((id) => [id, seen.state.supplies('supplies', id)]) : [];
+    const packs = seen ? table.order.map((id) => [id, packLeft(table, id, seen.state.supplies('supplies', id))]) : [];
     return packs.some(([, pack]) => pack.length) ? Object.fromEntries(packs) : null;
   }
 

@@ -376,6 +376,20 @@
       });
   }
 
+  const clueFinders = (before, after) => seatList(after).filter((seat) => (seat.clues || 0) > ((before.seats[seat.id] || {}).clues || 0));
+
+  /* 12-23 산속 개울 시험에서 찾음: 「마지막 단서를 발견한 뒤」 강제가 조사로 발견했을 때만 돌았다 — 카드 효과로 발견해도(조사한 것은 08_test 가 이미 했다). */
+  function lastCluesFound(table, events, finders) {
+    events
+      .filter((event) => event.what === '장소 단서 없음' && event.place !== table.lastClueAt && finders.length)
+      .forEach((event) => {
+        const place = placeOf(table, event.place);
+        if (place) {
+          runForced(table, finders[0], { code: place.code, place: place.uid }, '마지막 단서');
+        }
+      });
+  }
+
   function happenings(before, after) {
     if (!before || !before.seats || !before.places) {
       return;
@@ -389,13 +403,16 @@
       if (!events.length) {
         break;
       }
+      const finders = clueFinders(last, after);
       last = structuredClone(after);
       noteStruck(events);
       noteDeeds(after, events);
       if (autoOn(after)) {
         events.forEach((event) => fireEvent(after, event, done));
+        lastCluesFound(after, events, finders);
       }
     }
+    delete after.lastClueAt;
     clearHappened();
     followHosts(after);
     sweepPiles(after);

@@ -97,7 +97,7 @@
       if (effect.draw && seat) {
         drawThisFor(table, seat, code);
       } else {
-        bringFoe(table, seat, item, code, { to: '내 장소', spent: effect.spent });
+        bringFoe(table, seat, item, code, { to: effect.here ? '여기' : '내 장소', spent: effect.spent });
       }
     });
   }

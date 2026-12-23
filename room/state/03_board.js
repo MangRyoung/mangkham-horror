@@ -741,6 +741,9 @@
 
   function revealWeakness(table, seat, code) {
     const card = MKH.data.card(code) || {};
+    if (card.subtype_code && voidsWeakness(table, seat, code)) {
+      return;
+    }
     if (card.type_code === 'enemy') {
       spawnWeakness(table, seat, code);
       return;

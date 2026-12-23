@@ -130,6 +130,8 @@
     aimSweep(before, after);
     foesEnter(before, after, true);
     restSweep(before, after);
+    winEmptyPlaces(after);
+    landAwayDoom(after);
   }
 
   /* 피해가 차서 쓰러지는 것은 「…한 뒤」를 다 돌고 나서 정해진다 — 전에는 그 뒤에 아무도 보지 않아 「강제 쓰러짐 뒤」(이야기 자산 건네기 · 시간의 실 가닥)가

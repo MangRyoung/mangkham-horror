@@ -653,7 +653,7 @@
     const most = table.enc.deck.length;
     while (dropped < most) {
       const code = table.enc.deck.shift();
-      if (isFoeCode(code, effect.trait)) {
+      if (isFoeCode(code, effect.trait) && (!effect.hunter || MKH.auto.hasKeyword(code, KEYWORD_HUNTER))) {
         log(table, '조우 덱에서 ' + dropped + '장을 버리고 적을 찾았어요.');
         bringFoe(table, seat, item, code, effect);
         return;

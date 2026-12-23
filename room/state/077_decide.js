@@ -405,6 +405,9 @@
 
   /* ── 붙는 · 쫓아오는 조우 카드 ── */
   function surgeFor(table, seat, item, why) {
+    if (table.noSurge) {
+      return;
+    }
     autoLog(table, '「' + nameOf(item.code) + '」 — ' + why + ' 급증: 한 장 더 뽑아요.');
     drawEncounter(table, seat, true);
   }

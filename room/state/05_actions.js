@@ -939,7 +939,7 @@
     const failed = foe && foe.gone && spawnFails(table, foe, table.enc.shown[table.enc.shown.length - 1]);
     const surged = autoOn(table) ? ruleSurge(table, seat, code) : '';
     const firstSurge = autoOn(table) && (firstDrawSurges(seat) || firstCopySurges(table, code));
-    if (failed || surged || firstSurge || (autoOn(table) && MKH.auto.hasKeyword(code, KEYWORD_SURGE))) {
+    if (!table.noSurge && (failed || surged || firstSurge || (autoOn(table) && MKH.auto.hasKeyword(code, KEYWORD_SURGE)))) {
       autoLog(table, '「' + card.name + '」 — 급증' + (surged ? '(「' + nameOf(surged) + '」)' : '') + ': 한 장 더 뽑아요.');
       return drawn.concat(drawEncounter(table, seat, true));
     }

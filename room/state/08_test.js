@@ -862,6 +862,7 @@
       /* 12-17 08:54: 「이 장소의 마지막 단서를 발견한 뒤」 강제(카르코사 폐허 · 어둑한 거리 …). */
       test.lastClue = !place.clues;
       if (!place.clues && autoOn(table)) {
+        table.lastClueAt = place.uid;
         runForced(table, seat, { code: place.code, place: place.uid }, '마지막 단서');
       }
     } else if (outcome === 'hit' && enemy && enemyImmune(table, enemy)) {
@@ -1895,6 +1896,7 @@
     textSteps,
     weaknessPool,
     packsOf,
+    packLines,
     discardEncounterTop,
     settleBoard,
     keepSky,
