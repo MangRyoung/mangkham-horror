@@ -178,6 +178,12 @@
     - 판정 띠의 「카드 능력」에는 지금 선 장소의 「조사에 성공한 뒤 …」 단추도 뜬다(`placeSources` · id `place:<uid>`). 내면서 붙일 장소를 고르는 이벤트는 고르는 동안 버린 더미에 있으니 붙일 때 꺼낸다(`selfToPlace`).
     - 결정 선택지 글은 「「카드」 — 하는 일」 · 「이름 — 하는 일」 꼴로 적는다. 타일이 앞의 이름을 빼고 작은 글로 보여 준다(`tileNote` · `whoDoes`) — 「이(가)」로 이으면 토씨가 홀로 남는다.
     - **판정 칸** `room/testview.js` · `css/roomtest.css` · 성공 확률 `room/state/07999_odds.js`, **덱 · 더미 창** `room/deckview.js` · `css/roomdeck.css` · `room/table/035_piles.js` · `room/state/07999_piles.js`. 장소 고르기는 판 위에서(`room/table/036_placepick.js`).
+  - **남은 알림 카드 · 전체 검토**(12-24 00:00 망령 「2해」 · 00:10 「전체 검토도 한번 하고」): 조각 `room/state/079999_zzzzzzzzzzzzleft6.js` · `left7.js`, 구문 `js/auto/01_effects_world_zzzzzzzmore6.js`. 뼈대만.
+    - 새 때 `강제 자원 씀 뒤:`(카드 · 단추 · 행동의 대가로 낸 것만 — `noteSpent`) · `강제 판정 시작 뒤:`(수 = 난이도), 행동 꾸밈 `장막 ±n`(「이 조사 동안 장막 -n」은 보정이 아니라 난이도 — 난이도 0 조건 카드와 맞물린다), 조건 `뽑은 조우 카드 적`.
+    - 조사자 영역 카드의 「피해|공포 +n」 줄은 영어 원문이 모두 direct 면 저절로 직접으로 친다(`js/data.js` `onlyDirect` — 나누기 창을 안 엶). 자산에서 되돌린 피해는 새 피해가 아니다(`seat.soakBack`).
+    - 위협 영역 카드의 `단추 …: 필요 내 판정; …` 도 판정 칸에 뜬다(`threatSources`). 단추 이름의 한도는 「· 단계 1회」처럼 괄호 없이 끝나도 센다.
+    - **함정**: 저절로 만든 `강제 …` 줄은 손 줄을 더해도 남는다. 강제의 「여기」는 그 카드가 놓인 장소라 손에서 낸 이벤트에는 「내 장소」로 적는다. 장소 위 자원은 표시 토큰(marks) 한 벌.
+    - 카드 글과 줄을 맞대 보는 도구는 노트 806(`xchk.py`). 가라앉은 도시의 이어진 곳 없는 장소는 안내서대로다(연결 기호 · 승강기 · 발판으로만).
 - 붙는 자리는 shadow root 다. 그래서:
   - `document.getElementById` · `document.querySelector` 를 쓰지 않는다 → `MKH.dom.byId` 또는 그 탭의 `root()`.
   - 늦춰 부르는 처리(`debounce`)에 이벤트를 넘기지 않는다(끝난 이벤트의 `target` 이 빈다) → 글 칸을 넘긴다.
