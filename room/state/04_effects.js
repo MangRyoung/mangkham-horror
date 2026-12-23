@@ -498,6 +498,11 @@
   /* 12-17 11:30 망령 「응」: 「Attach to your location.」 사건(바리케이드 · 미끼 · 매복 · 함정 …) — 낸 뒤 버린 더미가 아니라 내 장소에 붙는다(주인 = 낸 조사자).
      붙은 뒤의 일(적이 못 들어옴 · 들어오면 반응 …)은 카드 글대로 사람이. 같은 장소에 같은 카드가 이미 있으면 붙이지 않고 알린다. */
   function effectAttachPlayedHere(table, seat, item) {
+    /* 12-23: 폭로 줄에 「내 장소에 붙이기」로 적힌 재앙은 공개한 카드라 버린 더미에 없다. */
+    if (item.shown !== undefined) {
+      effectAttachHere(table, seat, item);
+      return;
+    }
     const place = placeOf(table, seat.at);
     const at = seat.discard.lastIndexOf(item.code);
     if (!place || at < 0) {

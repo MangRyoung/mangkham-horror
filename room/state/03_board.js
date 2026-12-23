@@ -287,6 +287,7 @@
   /* 그 장소의 조사자들이 함께 단서를 낸다(많이 가진 사람부터). 낸 만큼을 돌려준다. */
   function groupPay(table, placeUid, need) {
     let paid = 0;
+    table.cluePayers = [];
     standingSeats(table)
       .filter((seat) => seat.at === placeUid && !ruleBan(table, seat, '단서 쓰기'))
       .sort((left, right) => right.clues - left.clues)
@@ -294,6 +295,7 @@
         const give = Math.min(seat.clues, need - paid);
         seat.clues -= give;
         paid += give;
+        table.cluePayers.push(...(give ? [seat.id] : []));
       });
     return paid;
   }

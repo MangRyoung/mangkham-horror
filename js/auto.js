@@ -2114,6 +2114,7 @@ MKH.auto = (function () {
     '열쇠 변환',
     '열쇠 안정',
     '적 피해',
+    '적 무리 쓰러짐',
     '적 파멸',
     '적 나옴',
     '적 들어옴',
@@ -5507,6 +5508,47 @@ MKH.auto = (function () {
     ],
   );
 
+  /* ── 조각 01_effects_world_zzzzzzzknown.js — 탁자가 이미 아는 것을 묻지 않게 하는 조건 · 일(실행 room/state 079999_zzzzzzzzzzzzknown) ── */
+  /* 12-23 망령 「손으로 남은거 못해본 것 다 해봐」: 「이번 라운드에 했음 / 안 했음」 · 「버린 더미에서 뽑았음」처럼 사람에게 되묻던 결정. */
+  EFFECTS.push(
+    [
+      /^내 기억 ([^|]+)$/,
+      'remember',
+      (found) => ({ text: found[1], mine: true }),
+      ['그 조사자가 했다고 이 시나리오 동안 기억하기(수치 칸 옆에 이름과 함께)', '내 기억 한잔했다'],
+    ],
+    [
+      /^기록지에 내 이름 \+ (.+?)(?: 칸 (\S+))?$/,
+      'logMe',
+      (found) => ({ text: found[1], key: found[2] || '' }),
+      ['조사자 이름을 넣어 기록지에 적기(「칸」 = 캠페인 안내가 읽는 그 이름의 명단에도)', '기록지에 내 이름 + 은(는) 울타르의 율법을 어겼다'],
+    ],
+    /* 진행 기록(「갈림 판단」과 같은 조건)이 답을 알면 저절로 — 모르면 사람에게 묻는다. */
+    [
+      /^결정 판단 (\[[^\]]+\]): (.+)$/,
+      'decideKnown',
+      (found) => ({ when: sceneStep(found[1] + ' 알림: 물음'), options: splitOut(found[2], ' | ').map((text) => failOption(text)) }),
+      ['진행 기록이 알면 저절로 고르는 두 갈래(맞으면 앞, 아니면 뒤)', '결정 판단 [기록 campaign_notes/x]: 「있음」 공포 +1 | 「없음」 무시: 없음'],
+    ],
+  );
+  MORE_IF_CONDS.push(
+    [/^내 기억함 (.+)$/, (found) => ({ kind: 'remembered', want: true, text: found[1], mine: true })],
+    [/^이번 라운드 (전투|회피|조사) 성공함$/, (found) => ({ kind: 'wonRound', want: true, act: found[1] })],
+    [/^이번 라운드 행동 (\S+) 함$/, (found) => ({ kind: 'actedRound', want: true, acts: found[1].split('|') })],
+    [/^이번 라운드 이 카드 행동 씀$/, () => ({ kind: 'firedRound', want: true })],
+    [/^조우 버린 더미에서 뽑음$/, () => ({ kind: 'dugUp', want: true })],
+    [/^조우 버린 더미에 (\S+) 있음$/, (found) => ({ kind: 'encThrown', want: true, codes: found[1].split('|') })],
+    [/^뽑은 조우 카드 특성 (\S+)$/, (found) => ({ kind: 'drawnTrait', want: true, traits: found[1].split('|') })],
+    [/^정예 아닌 적 있음$/, () => ({ kind: 'plainFoe', want: true })],
+    [/^판 자산 특성 (\S+) 있음$/, (found) => ({ kind: 'assetInPlay', want: true, traits: found[1].split('|') })],
+    [/^주요목적 카드 (\S+)$/, (found) => ({ kind: 'actCard', want: true, codes: found[1].split('|') })],
+    [/^쓰러뜨린 적 정예$/, () => ({ kind: 'felledElite', want: true })],
+    [/^이어진 곳까지 특성 적 (\S+) 있음$/, (found) => ({ kind: 'traitFoeNear', want: true, traits: found[1].split('|') })],
+    [/^행동 (첫째까지|첫째와 셋째 사이|셋째부터)$/, (found) => ({ kind: 'actSpan', want: true, span: found[1] })],
+    [/^이어진 곳 사냥꾼 있음$/, () => ({ kind: 'huntersNext', want: true })],
+    [/^방금 단서 냄$/, () => ({ kind: 'paidClue', want: true })],
+    [/^방금 파멸 장 (\S+)$/, (found) => ({ kind: 'doomedThread', want: true, codes: found[1].split('|') })],
+  );
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [
@@ -5707,7 +5749,7 @@ MKH.auto = (function () {
       }),
     ],
     [/^받는 피해 (-\d+)$/, (found) => ({ stat: 'taken', by: Number(found[1]), per: false, count: '', every: 1, most: Infinity })],
-    [/^키워드 (냉담|사냥꾼|보복|경계|거대|끈질김)( 잃음)?$/, (found) => ({ word: found[1], lose: Boolean(found[2]) })],
+    [/^키워드 (냉담|사냥꾼|보복|경계|거대|끈질김|달아남)( 잃음)?$/, (found) => ({ word: found[1], lose: Boolean(found[2]) })],
     /* 12-22 대참사의 조짐: 모든 적이 순찰을 얻는다 · 다른 카드의 파멸은 더하지 않고 뺀다. */
     [new RegExp('^순찰 (' + PLACE_RULES + ')$'), (found) => ({ rule: '순찰', patrol: { goal: '곳', rules: placeRules(found[1]) } })],
     [/^(다른 파멸 빼기|피해 안 받음|공격 안 함|회피 안 됨|소진 안 됨|쓰러지지 않음|단서 못 찾음)$/, (found) => ({ rule: found[1] })],

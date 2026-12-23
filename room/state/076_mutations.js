@@ -137,6 +137,7 @@
     }
     const [code] = table.enc.discard.splice(index, 1);
     table.enc.deck.unshift(code);
+    table.dugUp = code;
     autoLog(table, seat.name + ': 조우 버린 더미 맨 위의 ' + MKH.data.traitName(trait) + ' 카드 「' + nameOf(code) + '」를 뽑아요.');
     drawEncounter(table, seat, true);
   }

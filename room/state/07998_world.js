@@ -1237,11 +1237,31 @@
     );
   }
 
-  /* 펼 때 고른 「시점」(1일 낮 · 2일 밤 …)이 있으면 그대로, 없으면 고르게. */
-  function effectByTime(table, seat, item, effect) {
+  /* 지금 이 카드에 밤인가(모르면 null). 주요사건 「카드 규칙: 낮밤 장소 특성 X」(동굴 속으로) 동안은 카드가 있는 곳이 그 특성이면 밤, 아니면 낮. */
+  function nightFor(table, seat, item) {
+    const [split] = MKH.auto.cardRulesLike(table.agenda.codes[table.agenda.at] || '', /^낮밤 장소 특성 (\S+)$/);
+    if (split) {
+      const here = placeOf(table, (item && item.at) || '') || (item && hereOf(table, item)) || (seat && placeOf(table, seat.at));
+      return Boolean(here) && hasTrait(here, split[1]);
+    }
     const when = String((table.answers || {}).시점 || '');
     if (when) {
-      runEffects(table, seat, item, when.includes('밤') ? effect.night : effect.day);
+      return when.includes('밤');
+    }
+    const lit = ['낮', '밤'].find((name) => (counterOf(table, name) || {}).value > 0);
+    return lit ? lit === '밤' : null;
+  }
+
+  function timeCount(table, seat, item, name) {
+    const night = nightFor(table, seat, item);
+    return Number(night !== null && night === (name === '밤'));
+  }
+
+  /* 펼 때 고른 「시점」(1일 낮 · 2일 밤 …)이 있으면 그대로, 없으면 고르게. */
+  function effectByTime(table, seat, item, effect) {
+    const night = nightFor(table, seat, item);
+    if (night !== null) {
+      runEffects(table, seat, item, night ? effect.night : effect.day);
       return;
     }
     askOne(
@@ -1841,6 +1861,7 @@
         return count === null ? null : Math.floor(count / Number(found[2]));
       },
     ],
+    [/^수치 (낮|밤)$/, (table, seat, found, item) => timeCount(table, seat, item, found[1])],
     [/^수치 (\S+)$/, (table, seat, found) => (counterOf(table, found[1]) ? counterOf(table, found[1]).value : 0)],
     [/^특성 적 (\S+)$/, (table, seat, found) => table.enemies.filter((enemy) => traitsFit(enemy.code, found[1].split('|'))).length],
     [/^특성 장소 (\S+)$/, (table, seat, found) => table.places.filter((place) => hasTrait(place, found[1])).length],

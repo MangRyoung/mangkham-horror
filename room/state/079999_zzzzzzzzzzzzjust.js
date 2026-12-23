@@ -55,6 +55,9 @@
     if (seat && event.what === '이동') {
       seat.turnMoves = (seat.turnMoves || 0) + 1;
     }
+    if (seat && event.what === '판정 성공' && TEST_ACTS[event.test.kind]) {
+      writeRound(table, seat, 'wonActs', TEST_ACTS[event.test.kind]);
+    }
     if (seat && event.what === '판정 성공' && event.test.kind === 'fight') {
       seat.hits = { round: table.round, count: roundHits(table, seat) + 1 };
     }

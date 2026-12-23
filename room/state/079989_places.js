@@ -165,10 +165,11 @@
 
   /* ── 기억하기: 「○○했다는 것을 기억하세요」는 table.memos 에 적어 수치 칸에 띄우고(누르면 지움), 조건 「기억함 …」이 읽는다 ── */
   function effectRemember(table, seat, item, effect) {
-    if (!(table.memos || []).includes(effect.text)) {
-      table.memos = (table.memos || []).concat(effect.text);
+    const text = effect.mine ? memoFor(seat, effect.text) : effect.text;
+    if (!(table.memos || []).includes(text)) {
+      table.memos = (table.memos || []).concat(text);
     }
-    autoLog(table, '기억해 두었어요 — 「' + effect.text + '」.');
+    autoLog(table, '기억해 두었어요 — 「' + text + '」.');
   }
 
   function dropMemo(table, text) {
@@ -493,7 +494,7 @@
       return cond.keys.every((key) => held.includes(key));
     },
     cluesHereTurn: (table, seat, cond, item) => (((seat || {}).turnClues || {})[(hereOf(table, item) || {}).uid] || 0) >= cond.count,
-    remembered: (table, seat, cond) => (table.memos || []).includes(cond.text),
+    remembered: (table, seat, cond) => (table.memos || []).includes(cond.mine ? memoFor(seat, cond.text) : cond.text),
   });
 
   Object.assign(COUNT_OF, {

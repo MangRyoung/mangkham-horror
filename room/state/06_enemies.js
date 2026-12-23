@@ -911,6 +911,7 @@
       );
       return;
     }
+    table.dugUp = from === 'discard' ? code : '';
     log(table, (seat ? seat.name + ': ' : '') + whence + '에서 「' + nameOf(code) + '」을(를) 찾아 공개해요' + (shuffleAfter ? '(덱은 섞음).' : '.'));
     table.enc.deck.unshift(code);
     drawEncounter(table, seat, true);

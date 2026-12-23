@@ -133,6 +133,7 @@
       const phase = ONCE_STAMPS.단계(table);
       const twin = Boolean(seat.lastAct) && seat.lastAct.act === act && seat.lastAct.phase === phase;
       seat.lastAct = { act, phase };
+      writeRound(table, seat, 'didActs', act);
       noteInjury(table, seat, act);
       happen('행동', { seat: id, place: seat.at, codes: code ? [code] : [], twin });
     });

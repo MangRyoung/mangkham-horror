@@ -133,6 +133,7 @@
   const PILE_CARD_TO = {
     뽑기: (table, seat, code) => {
       autoLog(table, seat.name + ': 조우 버린 더미의 「' + nameOf(code) + '」을(를) 뽑아요.');
+      table.dugUp = code;
       drawThisFor(table, seat, code);
     },
     '위협 영역에': (table, seat, code) => {

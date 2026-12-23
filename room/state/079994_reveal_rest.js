@@ -85,6 +85,7 @@
     if (zone) {
       zone.splice(zone.indexOf(effect.code), 1);
       table.enc.deck = shuffle(table.enc.deck);
+      table.dugUp = zone === table.enc.discard ? effect.code : '';
       drawThisFor(table, seat, effect.code);
     }
   }

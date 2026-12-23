@@ -77,7 +77,7 @@
     table.decides = table.decides.filter((entry) => {
       const enemy = entry.engage && table.enemies.find((one) => one.uid === entry.engage);
       const here = enemy && canEngage(table, enemy) ? engageCandidates(table, enemy) : [];
-      return !entry.engage || (!enemy.calm && here.map((seat) => seat.id).join() === entry.among);
+      return !entry.engage || (Boolean(enemy) && !enemy.calm && here.map((seat) => seat.id).join() === entry.among);
     });
   }
 

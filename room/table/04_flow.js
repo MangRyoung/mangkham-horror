@@ -883,8 +883,8 @@
     const played = pick.interlude ? [] : (table().logNotes || []).concat(rules().endNotes(table()));
     const glyphs = pick.interlude ? [] : rules().glyphLines(table());
     pick.lines = made.lines.concat(glyphs);
-    /* 준비에서 켠 안쪽 표시도 같이 — 다음 막간 · 결말이 읽는다. */
-    pick.marks = Object.assign({}, pick.interlude ? {} : (pick.prep || {}).marks, walk.marks);
+    /* 준비 · 시나리오 도중의 막간 · 카드가 켠 안쪽 표시도 같이 — 다음 막간 · 결말이 읽는다. */
+    pick.marks = Object.assign({}, pick.interlude ? {} : Object.assign({}, (pick.prep || {}).marks, story().asideMarks(table())), walk.marks);
     pick.bag = finishBag(pick, made.bag);
     pick.bagBook = finishBook(pick, made.bag, name);
     /* 12-21: 게임 중 카드가 적어 둔 기록지 줄(table.logNotes — 세팅 일 「기록지 적기」)도 같이. */

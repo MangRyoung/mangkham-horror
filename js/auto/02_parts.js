@@ -198,7 +198,7 @@
       }),
     ],
     [/^받는 피해 (-\d+)$/, (found) => ({ stat: 'taken', by: Number(found[1]), per: false, count: '', every: 1, most: Infinity })],
-    [/^키워드 (냉담|사냥꾼|보복|경계|거대|끈질김)( 잃음)?$/, (found) => ({ word: found[1], lose: Boolean(found[2]) })],
+    [/^키워드 (냉담|사냥꾼|보복|경계|거대|끈질김|달아남)( 잃음)?$/, (found) => ({ word: found[1], lose: Boolean(found[2]) })],
     /* 12-22 대참사의 조짐: 모든 적이 순찰을 얻는다 · 다른 카드의 파멸은 더하지 않고 뺀다. */
     [new RegExp('^순찰 (' + PLACE_RULES + ')$'), (found) => ({ rule: '순찰', patrol: { goal: '곳', rules: placeRules(found[1]) } })],
     [/^(다른 파멸 빼기|피해 안 받음|공격 안 함|회피 안 됨|소진 안 됨|쓰러지지 않음|단서 못 찾음)$/, (found) => ({ rule: found[1] })],

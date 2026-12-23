@@ -101,6 +101,7 @@
     if (actStopped(table, seat, item, act.fast ? '신속' : '행동') || actSpent(table, item, act)) {
       return;
     }
+    (zoneItem(seat, 'play', item.uid) || {}).firedAt = table.round;
     runEffects(table, seat, item, actSteps(act, false));
     openActTest(table, seat, item.code, act, targetUid, item);
     runEffects(table, seat, item, actSteps(act, true));
@@ -927,6 +928,7 @@
     if ((card.type_code === 'treachery' || secret || revealsToo) && autoOn(table)) {
       revealShown(table, shownList(table).length - 1);
     }
+    delete table.dugUp;
     if (MKH.auto.revealChoices(code).length) {
       log(table, '알림 — 「' + card.name + '」: 하나를 골라야 해요. 공개한 카드를 눌러 골라 주세요.');
     }
@@ -957,7 +959,7 @@
      갈 곳이 하나면 탁자가 옮기고, 여럿이면 판 밖에서 「출현 장소 고르기」와 같은 띠로 고르게 한다. */
   function flee(table, enemy) {
     const here = placeOf(table, enemy.at);
-    if (!autoOn(table) || !here || !MKH.auto.hasKeyword(enemy.code, KEYWORD_ELUSIVE)) {
+    if (!autoOn(table) || !here || !foeKeyword(table, enemy, KEYWORD_ELUSIVE) || foeRule(table, enemy, '이동 안 함')) {
       return;
     }
     const home = boardPlaceOf(table, MKH.auto.fleeHome(enemy.code));
@@ -1038,6 +1040,7 @@
     while ((enemy.swarm || []).length && enemy.damage >= health) {
       swarmHome(table, enemy.swarm.pop());
       enemy.damage -= health;
+      happen('적 무리 쓰러짐', { enemy: enemy.uid, place: enemy.at, seat: (table.test && table.test.seat) || enemy.engaged || table.active });
       autoLog(table, '무리 — 「' + nameOf(enemy.code) + '」의 무리 카드 하나를 쓰러뜨렸어요(남은 무리 ' + enemy.swarm.length + ').');
     }
     return (enemy.swarm || []).length > 0;
