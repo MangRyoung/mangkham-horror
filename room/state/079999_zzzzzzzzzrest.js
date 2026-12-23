@@ -305,7 +305,7 @@
   function wornBlankSweep(table) {
     seatList(table).forEach((seat) =>
       seat.play.forEach((asset) => {
-        const covered = (asset.attached || []).some((one) => MKH.auto.hasCardRule(one.code, '붙은 자산 글 없음'));
+        const covered = (asset.attached || []).some((one) => MKH.auto.hasCardRule(one.code, '붙은 자산 글 없음')) || ridesBlank(seat, asset);
         if (covered && !asset.blank && autoOn(table)) {
           asset.blank = WORN_BLANK;
           autoLog(table, seat.name + ': 「' + nameOf(asset.code) + '」의 글은 붙은 카드가 떨어질 때까지 없는 것으로 쳐요.');
@@ -550,6 +550,7 @@
     giftSweep(after);
     playSweep(before, after);
     playSweepMore(before, after);
+    playSweepLast(before, after);
     if (!autoOn(after)) {
       return;
     }

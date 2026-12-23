@@ -65,9 +65,9 @@
       ['다음 판정(차례 끝까지의 판정)에 토큰을 뽑지 않음', '다음 판정 토큰 안 뽑기'],
     ],
     [
-      /^(이 판정|다음 전투) 토큰값 (\S+) = ([+-]?\d+)$/,
+      /^(이 판정|다음 전투) 토큰값 (\S+) = ([+-]?\d+)(?: 특성 (\S+))?$/,
       'tokenWorth',
-      (found) => ({ later: found[1] === '다음 전투', tokens: tokenWords(found[2]), value: Number(found[3]) }),
+      (found) => ({ later: found[1] === '다음 전투', tokens: tokenWords(found[2]), value: Number(found[3]), trait: found[4] || '' }),
       ['그 토큰들의 보정값을 그 수로(효과도 무시)', '이 판정 토큰값 bless,curse = 1'],
     ],
     [

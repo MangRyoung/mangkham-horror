@@ -162,7 +162,7 @@
       rest.splice(rest.indexOf(token), 1);
       return { text: tokenName(token) + ' 적용', effects: [{ op: 'tokenUse', token, rest, left: left - 1, badFirst }] };
     });
-    askInTest(table, seat, item, options, '고를 토큰이 없어요.');
+    askInTest(table, seat, item, failOnlyCancel(item, tokens, options, left), '고를 토큰이 없어요.');
   }
 
   function effectTokenUse(table, seat, item, effect) {
@@ -225,6 +225,7 @@
     const worth = Object.fromEntries(effect.tokens.map((token) => [token, effect.value]));
     if (effect.later) {
       seat.nextFightWorth = worth;
+      seat.nextFightOnly = effect.trait;
     } else if (table.test) {
       table.test.tokenWorth = Object.assign({}, table.test.tokenWorth, worth);
     }
@@ -242,6 +243,14 @@
     );
   }
 
+  function takeFightWorth(table, seat) {
+    if (seat.nextFightWorth && table.test.kind === 'fight') {
+      table.test.tokenWorth = seat.nextFightWorth;
+      delete seat.nextFightWorth;
+      delete seat.nextFightOnly;
+    }
+  }
+
   /* 판정을 열 때(startTest): 걸어 둔 「토큰 안 뽑기」 · 「다음 전투 토큰값」 · 차례 보정을 이 판정에. */
   function takeTokenRules(table, seat) {
     if (seat.noTokens) {
@@ -251,9 +260,8 @@
         delete seat.noTokens;
       }
     }
-    if (seat.nextFightWorth && table.test.kind === 'fight') {
-      table.test.tokenWorth = seat.nextFightWorth;
-      delete seat.nextFightWorth;
+    if (!seat.nextFightOnly) {
+      takeFightWorth(table, seat);
     }
   }
 
@@ -414,9 +422,9 @@
 
   Object.assign(NEEDS, {
     needDrawn: (table, card, effect, seat) =>
-      ownTest(table, seat, card) &&
+      (ownTest(table, seat, card) || testerFits(table, card, effect, seat)) &&
       table.drawn.filter((token) => !effect.tokens.length || tokenIn(effect.tokens, token) !== effect.except).length >= effect.count,
     needUndrawn: (table, card, effect, seat) =>
-      Boolean(table.test && table.test.seat === seat.id) && !table.drawn.length && !table.test.noToken && !(table.sideTokens || []).length,
+      testerFits(table, card, effect, seat) && !table.drawn.length && !table.test.noToken && !(table.sideTokens || []).length,
   });
   Object.assign(NEED_WORDS, { needDrawn: '그 토큰이 나왔을 때만 써요', needUndrawn: '토큰을 뽑기 전에만 써요' });

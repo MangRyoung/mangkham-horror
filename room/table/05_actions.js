@@ -655,7 +655,12 @@
     encTopTo: (data) => {
       const [dest, index] = data.id.split(':');
       change((next) => rules().moveCard(next, { from: 'deck', index: Number(index) }, dest));
-      openEncTop(ui.encTop);
+      /* 본 카드가 빠진 자리만큼 덜 본다(다음 카드가 새로 보이지 않게). */
+      openEncTop(ui.encTop - (dest === 'deckTop' ? 0 : 1));
+    },
+    encTopUnder: (data) => {
+      changeSeat((seat, next) => rules().gloriaUnder(next, seat, Number(data.id)));
+      openEncTop(ui.encTop - 1);
     },
     encTopMove: (data) => openMove({ from: 'deck', index: Number(data.id), code: table().enc.deck[Number(data.id)] }),
     enemyAttacks: () => thenDecide(() => change((next) => rules().enemyAttacks(next) || says().lastLog('적 단계', next))),
@@ -1225,6 +1230,8 @@
     encFindAside: (data) => takeEncounterCard(Number(data.id), 'aside'),
     searchNone: () => finishSearch(-1),
     searchInstead,
+    searchMore,
+    searchTwice,
     soakOpen: () => openSoak(shownSeat(table()).id),
     soakMove: (data) => {
       const [uid, kind] = data.id.split(':');

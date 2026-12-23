@@ -776,6 +776,9 @@
       return;
     }
     const zone = zoneItem(seat, 'play', item.uid) ? 'play' : 'threat';
+    if (pinnedNow(table, zoneItem(seat, zone, item.uid))) {
+      return;
+    }
     if (zoneItem(seat, zone, item.uid) && otherFace(item.code)) {
       flipZoneItem(table, seat, zone, item.uid);
       return;
@@ -1040,6 +1043,9 @@
   }
 
   function effectRoleSet(table, seat, item, effect) {
+    if (roleHeld(table, seat)) {
+      return;
+    }
     seat.role = effect.role;
     log(table, seat.name + ': 역할을 ' + ROLES[effect.role] + '(으)로 바꿨어요. 중립 카드와 이 역할의 카드만 내고 올릴 수 있어요.');
   }
@@ -1242,7 +1248,7 @@
 
   Object.assign(COUNT_OF, {
     '섞은 카드': (table, seat) => seat.mixed || 0,
-    '손 초과': (table, seat) => Math.max(0, seat.hand.length - handLimit(seat, table)),
+    '손 초과': (table, seat) => Math.max(0, handCount(seat) - handLimit(seat, table)),
     '이 카드 토큰': (table, seat, item) => (zoneItem(seat, 'play', item.uid) || item).tokens || 0,
     '쓸 토큰': spendable,
     '버린 더미 맨 위 맞는 아이콘': topDiscardIcons,

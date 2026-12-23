@@ -307,9 +307,10 @@
     return pick >= 0 && pick < search && table().seats[target] ? target : shownSeat(table()).id;
   }
 
-  function openSearch(code, count, seatId = shownSeat(table()).id) {
+  /* again = 찾기 도중에 창만 다시 펴는 때(맨디 톰슨 — 「찾을 때」 일은 한 번만). */
+  function openSearch(code, count, seatId = shownSeat(table()).id, again = false) {
     let goesOn = true;
-    if (rules().searchWatched(table(), seatId, count)) {
+    if (!again && rules().searchWatched(table(), seatId, count)) {
       change((next) => {
         goesOn = rules().searchFound(next, seatId, count);
       });
@@ -321,6 +322,8 @@
     const seat = table().seats[seatId];
     ui.searchSeat = seatId;
     ui.searchCode = code;
+    ui.searchCount = count;
+    ui.searchTwice = again && ui.searchTwice;
     const shown = count ? Math.min(count, seat.deck.length) : seat.deck.length;
     openDialog('pile', {
       title: '「' + cardOf(code).name + '」 — ' + seat.name + '의 덱 ' + (count ? '맨 위 ' + shown + '장' : '전체') + '에서 찾기',
@@ -452,12 +455,34 @@
   /* 12-19 정신분석(0레벨) 「뽑거나, 공포 2 치유하고 그대로 덱 위로」: 구문 「덱 검색 대신: 공포 -n」이면 고르지 않는 단추가 하나 더. */
   function searchFootHtml(code) {
     const instead = MKH.auto.searchRule(code, 'searchInstead');
+    const helper = rules().searchHelper(table(), ui.searchSeat);
+    const more = helper && ui.searchCount && ui.searchCount < table().seats[ui.searchSeat].deck.length;
     return (
+      (more ? `<button class="ghost" data-do="searchMore">${MKH.text.escape(helper.name)} — 3장 더 보기</button>` : '') +
+      (helper ? `<button class="ghost" data-do="searchTwice">${MKH.text.escape(helper.name)} — 하나 더 고르기</button>` : '') +
       '<button class="ghost" data-do="searchNone">못 찾았어요 — 덱만 섞기</button>' +
       (instead ? `<button class="ghost" data-do="searchInstead">뽑지 않고 공포 ${instead.count} 치유 — 덱 위 그대로</button>` : '')
     );
   }
+  /* 12-23 맨디 톰슨(라운드 1회): 3장 더 보거나, 고를 것을 하나 더. */
+  function searchMore() {
+    change((next) => rules().spendSearchHelp(next, ui.searchSeat, '3장을 더 봐요'));
+    openSearch(ui.searchCode, ui.searchCount + 3, ui.searchSeat, true);
+  }
+
+  function searchTwice() {
+    change((next) => rules().spendSearchHelp(next, ui.searchSeat, '하나를 더 골라요'));
+    ui.searchTwice = true;
+    openSearch(ui.searchCode, ui.searchCount, ui.searchSeat, true);
+  }
+
   function finishSearch(index) {
+    if (ui.searchTwice && index >= 0) {
+      ui.searchTwice = false;
+      change((next) => rules().takeFromPile(next, next.seats[ui.searchSeat], 'deck', index));
+      openSearch(ui.searchCode, ui.searchCount && ui.searchCount - 1, ui.searchSeat, true);
+      return;
+    }
     const after = MKH.auto.searchRule(ui.searchCode, 'searchAfter');
     change((next) => {
       const seat = next.seats[ui.searchSeat] || shownSeat(next);
@@ -783,9 +808,14 @@
 
   /* 12-20 손 조작 빈 곳: 「조우 덱 맨 위 n장을 본다(순서를 바꿔 되돌린다 · 하나를 버린다)」 — 덱 전체를 펴는 찾기 창 말고 위에서부터 그 장수만.
      맨 위로 · 맨 밑으로 · 버리기를 누를 때마다 다시 그린다(맨 위로를 차례대로 누르면 마지막에 누른 것이 맨 위). */
+  const GLORIA_ROOM = 3;
+
   function openEncTop(count) {
+    /* 12-23 글로리아 골드버그: 볼 때 한 장 더 보고, 하나를 자기 밑에(3장까지) 놓을 수 있다. */
+    const looker = shownSeat(table());
+    const deeper = rules().looksDeeper(table(), looker);
     ui.encTop = count;
-    const codes = table().enc.deck.slice(0, count);
+    const codes = table().enc.deck.slice(0, count + deeper);
     openDialog('pile', {
       title: '조우 덱 — 맨 위 ' + codes.length + '장 (왼쪽이 맨 위)',
       codes,
@@ -795,7 +825,7 @@
             ['encTopTo', '맨 밑으로', 'deckBottom'],
             ['encTopTo', '버리기', 'discard'],
             ['encTopMove', '옮기기…'],
-          ]
+          ].concat(deeper && rules().underOf(looker).length < GLORIA_ROOM ? [['encTopUnder', looker.name + ' 밑에']] : [])
         : [],
       note: '본 카드는 채팅 기록에 이름이 남아요. 다 봤으면 창을 닫으면 그대로 둬요.',
     });

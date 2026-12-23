@@ -6,6 +6,16 @@
   const STAGE_LIMIT = /( \(| · )(깊이|장)마다 모두 (\d)회\)$/;
   const labelBefore = (name, found) => (found[1] === ' (' ? name.slice(0, found.index) : name);
 
+  /* 12-23: 「같은 장소 누구나」가 든 단추의 「내 판정 · 토큰 뽑기 전 · 뽑은 토큰」은 같은 장소 조사자의 판정도 친다(any → room/state testerFits). */
+  const TEST_STEPS = ['needMyTest', 'needUndrawn', 'needDrawn'];
+
+  function buttonEffects(text) {
+    const effects = parseEffects(text);
+    return effects.some((effect) => effect.op === 'anyHere')
+      ? effects.map((effect) => (TEST_STEPS.includes(effect.op) ? Object.assign({}, effect, { any: true }) : effect))
+      : effects;
+  }
+
   function buttonLimit(name) {
     const stage = STAGE_LIMIT.exec(name);
     if (stage) {
@@ -424,7 +434,7 @@
     [
       /^단추 (.+?): (.+)$/,
       'button',
-      (found) => Object.assign(buttonLimit(found[1]), { effects: parseEffects(found[2]) }),
+      (found) => Object.assign(buttonLimit(found[1]), { effects: buttonEffects(found[2]) }),
       ['단추', '단추 쓰기: 필요 토큰 > 0; 토큰 -1; 자원 +1'],
     ],
     /* 한 한도를 여러 단추가 나눠 쓰는 카드(「either A or B … Limit once per round」): 하나를 누르면 나머지도 쓴 것으로 센다. */

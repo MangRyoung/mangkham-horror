@@ -1405,6 +1405,7 @@
 
   /* 괴수의 본질: 조우 덱 위 n장 중 하나를 골라 (고른 조사자가) 뽑고 나머지는 버린다. */
   function effectEncTopPick(table, seat, item, effect) {
+    askGloria(table, seat, effect.count);
     const codes = table.enc.deck.slice(0, effect.count);
     const options = codes.map((code, at) => ({
       text: '「' + nameOf(code) + '」',

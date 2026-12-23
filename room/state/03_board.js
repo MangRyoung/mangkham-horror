@@ -788,6 +788,7 @@
       return;
     }
     const [code] = seat.hand.splice(handIndex, 1);
+    const away = asIfBegin(table, seat, code);
     notePlayed(table, seat, code);
     const free = nextCutFree(seat, code);
     if (nextCutFor(seat, code) || free) {
@@ -831,6 +832,9 @@
     settleAfterPlay(table, seat, code);
     settleLoaned(table, seat, code);
     noteWoven(table, seat, code);
+    if (away) {
+      asIfEnd(table, seat, code);
+    }
     happen('카드 냄', { seat: seat.id, place: seat.at, codes: [code] });
   }
 
@@ -878,11 +882,18 @@
       refusePermanent(table, seat[zone][index].code);
       return;
     }
+    if (index >= 0 && staysUnhurt(table, seat[zone][index])) {
+      return;
+    }
     const [item] = seat[zone].splice(index, 1);
     const home = table.seats[item.home] || seat;
     table.bag.push(...(item.sealed || []));
     shedAttached(table, item);
     layCluesDown(table, seat, item);
+    if (!toHand && exiledByFall(table, item)) {
+      exileCard(table, home, item.code);
+      return;
+    }
     if (!toHand && soakFull(item) && MKH.auto.defeatShuffle(item.code) && !mixBarred(table, home, [item.code])) {
       home.deck.push(item.code);
       shuffle(home.deck);

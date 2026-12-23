@@ -69,6 +69,9 @@
 
   /* 이 카드가 지금 판정(플레이 영역의 카드 · 이벤트)에 거는 덤: 데린저의 「다음에 다시 쏠 때」. */
   function takeNextUse(table, seat, item) {
+    if (seat.nextFightOnly && item && hasTraitCode(item.code, seat.nextFightOnly)) {
+      takeFightWorth(table, seat);
+    }
     const live = item && item.uid && zoneItem(seat, 'play', item.uid);
     if (!live || !live.nextUse) {
       return;

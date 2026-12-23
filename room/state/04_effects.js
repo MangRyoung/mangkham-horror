@@ -88,6 +88,9 @@
   }
 
   function effectDraw(table, seat, item, effect) {
+    if (drawShut(table, seat, item)) {
+      return;
+    }
     Array.from({ length: effect.count }).forEach(() => drawCard(table, seat, false));
   }
 
@@ -767,7 +770,7 @@
 
   /* 12-17 09:44: 손에서 낼 때 대상을 골라야 하는 카드(「내면: 조사자 고르기; 카드 뽑기 3」 · 「내면: 치유 피해 2」)의 후보 — 단추와 같은 길. */
   function playTargets(table, seat, code) {
-    return effectTargets(table, seat, MKH.auto.onPlay(code));
+    return asIfThere(table, seat, code, () => effectTargets(table, seat, MKH.auto.onPlay(code)));
   }
 
   function effectTargets(table, seat, effects) {
@@ -1347,7 +1350,7 @@
   }
 
   function phaseMod(seat, key) {
-    return ((seat.phaseMods || {})[key] || 0) + ((seat.roundMods || {})[key] || 0) + firstAgendaMod(seat, key);
+    return ((seat.phaseMods || {})[key] || 0) + ((seat.roundMods || {})[key] || 0) + ((seat.turnMods || {})[key] || 0) + firstAgendaMod(seat, key);
   }
 
   function clearPhaseBoosts(table) {
@@ -1762,9 +1765,11 @@
         if (!seat.sideShown) {
           seat.hand.splice(inHand, 1);
         }
-        seat.sideDecks[effect.name].push(shown.code);
-        shuffle(seat.sideDecks[effect.name]);
-        log(table, seat.name + ': 내지 않은 「' + nameOf(shown.code) + '」을(를) ' + effect.name + '에 되돌려 섞었어요.');
+        if (!threatInstead(table, seat, shown.code)) {
+          seat.sideDecks[effect.name].push(shown.code);
+          shuffle(seat.sideDecks[effect.name]);
+          log(table, seat.name + ': 내지 않은 「' + nameOf(shown.code) + '」을(를) ' + effect.name + '에 되돌려 섞었어요.');
+        }
       }
       delete seat.sideShown;
       delete seat.sideTaken;
@@ -2023,7 +2028,8 @@
     clues: (table, seat, item, effect) => (seat.clues = Math.max(0, seat.clues + effect.by)),
     resources: (table, seat, item, effect) => {
       if (effect.by < 0 || !ruleBarred(table, seat, '자원 얻기', '자원을 얻지 못해요')) {
-        seat.resources = Math.max(0, seat.resources + effect.by * perInvestigators(table, effect));
+        const by = effect.by * perInvestigators(table, effect);
+        seat.resources = toHeirloom(table, seat, by) ? seat.resources : Math.max(0, seat.resources + by);
       }
     },
     actions: (table, seat, item, effect) => (seat.actions = Math.max(0, seat.actions + effect.by)),
@@ -2217,6 +2223,15 @@
     return Array.from(new Set([spent, barred].filter(Boolean).concat(unmet.map((effect) => NEED_WORDS[effect.op]))));
   }
 
+  /* 12-23 「같은 장소 누구나」 단추(재클린 · 60406 …): 「내 판정」은 같은 장소 조사자의 판정도 친다(effect.any — js/auto 03_syntax 가 단추를 읽을 때 적는다). */
+  function testerFits(table, card, effect, seat) {
+    const tester = table.test && table.seats[table.test.seat];
+    return (
+      Boolean(tester) &&
+      (tester.id === seat.id || Boolean(effect.any && ((tester.at && tester.at === seat.at) || MKH.auto.hasCardRule(card.code, '봉인 축복 대신'))))
+    );
+  }
+
   const NEEDS = {
     need: (table, card, effect) => {
       const left = needCount(table, card, effect.left);
@@ -2230,7 +2245,7 @@
     needResources: (table, card, effect, seat) => seat.resources >= effect.count * perInvestigators(table, effect),
     needTraitEnemy: (table, card, effect) => table.enemies.some((enemy) => hasTraitCode(enemy.code, effect.trait)),
     needPlaceTrait: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && hasTrait(placeOf(table, seat.at), effect.trait),
-    needMyTest: (table, card, effect, seat) => Boolean(table.test && table.test.seat === seat.id),
+    needMyTest: (table, card, effect, seat) => testerFits(table, card, effect, seat),
     needClues: (table, card, effect, seat) => seat.clues >= effect.count * perInvestigators(table, effect),
     needHand: (table, card, effect, seat) => seat.hand.length >= effect.count,
     needPlaceClear: (table, card, effect, seat) => Boolean(placeOf(table, seat.at)) && !placeOf(table, seat.at).clues,

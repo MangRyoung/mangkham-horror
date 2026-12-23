@@ -33,6 +33,9 @@
       if ((one.card.damage || 0) > (was.card.damage || 0)) {
         made.push(Object.assign(told('피해', one), { count: one.card.damage - (was.card.damage || 0) }));
       }
+      if ((one.card.damage || 0) > (was.card.damage || 0) || (one.card.horror || 0) > (was.card.horror || 0)) {
+        made.push(told('다침', one));
+      }
       if (!soakFull(was.card) && soakFull(one.card)) {
         made.push(told('한도 참', one));
         made.push(...assetFell(after, one));

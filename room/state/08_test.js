@@ -807,6 +807,7 @@
         iconsNow(test, code, iconSkill) * (iconsTwice ? 2 : 1) +
         assistBonus(owner, code, test) +
         ruleIcons(table, owner, code, test) +
+        moreIcons(table, owner, code, test, iconSkill) +
         spentIconsOf(test, code),
       twiceIcons(test, iconSkill),
     );
@@ -1364,6 +1365,7 @@
       return;
     }
     seat.did = [];
+    delete seat.turnMods;
     delete seat.turnClues;
     clearTurnCounts(seat);
     seatList(table).forEach((one) => dropBans(one, '차례'));
@@ -1962,6 +1964,12 @@
     searchWatched,
     playBan,
     playWhy,
+    handActTargets,
+    looksDeeper,
+    gloriaUnder,
+    underOf,
+    searchHelper,
+    spendSearchHelp,
     countOf,
     topShown,
     dropLoose,

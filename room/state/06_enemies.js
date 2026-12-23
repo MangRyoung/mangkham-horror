@@ -1499,6 +1499,7 @@
     table.fallenClues = enemy.clues || 0;
     defeatHappened(table, enemy);
     attachedDefeat(table, enemy);
+    hatchetDrops(table, enemy);
     noteFallenHeld(table, enemy);
     shedAttached(table, enemy);
     shedSwarm(table, enemy);

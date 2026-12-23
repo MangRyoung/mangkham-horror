@@ -166,10 +166,15 @@
      카드를 내는 것이 곧 그 행동이라 판정은 행동을 더 쓰지 않는다(「신속」 사건이면 행동이 들지 않는다 — playCard 가 정한 대로). */
   function playAct(table, seat, handIndex, pay, targetUid, actIndex = 0) {
     const code = seat.hand[handIndex];
+    if (MKH.auto.hasCardRule(code, '손에서 행동')) {
+      handUse(table, seat, handIndex, targetUid, actIndex);
+      return;
+    }
     if (playBarred(table, seat, code)) {
       return;
     }
     const act = MKH.auto.acts(code)[actIndex];
+    const away = asIfBegin(table, seat, code);
     /* 조명탄: 「하나를 고른다」의 전투 쪽을 골라 냈으면 다른 쪽(내면 줄)은 하지 않는다. */
     seat.playedAct = /\(선택지/.test(act.label);
     playCard(table, seat, handIndex, pay);
@@ -179,6 +184,9 @@
     const actions = seat.actions;
     openActTest(table, seat, code, act, targetUid);
     seat.actions = actions;
+    if (away) {
+      asIfEnd(table, seat, code);
+    }
     runEffects(table, seat, { code }, actSteps(act, true));
   }
 
@@ -455,6 +463,7 @@
       .concat(attachedSources(table, seat))
       .concat(committedSources(table))
       .concat(threadSources(table, seat))
+      .concat(blessSources(table, seat))
       .concat(Array.from(new Set(pileButtons(seat).map((one) => one.code))).map((code) => ({ code, id: 'pile:' + code, owner: seat })));
     return sources.flatMap((item) =>
       MKH.auto
@@ -591,8 +600,8 @@
     readyAttached(table);
     log(table, '정비: 모두 준비하고 카드 1장 · 자원 1개를 얻었어요.');
     seatList(table)
-      .filter((seat) => seat.hand.length > handLimit(seat, table))
-      .forEach((seat) => log(table, seat.name + ': 손이 ' + seat.hand.length + '장이에요. ' + handLimit(seat, table) + '장까지 버려 주세요.'));
+      .filter((seat) => handCount(seat) > handLimit(seat, table))
+      .forEach((seat) => log(table, seat.name + ': 손이 ' + handCount(seat) + '장이에요. ' + handLimit(seat, table) + '장까지 버려 주세요.'));
   }
 
   /* 손 크기 한도: 기본 8 + 플레이 · 위협 영역 카드의 구문 「손 크기: +2」(12-14 전체 검토 — 구문은 있는데 세지 않아 한도가 늘 8 이었다). */

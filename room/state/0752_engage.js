@@ -143,6 +143,9 @@
 
   /* 교전 행동은 기회 공격을 부른다 — 이미 나와 교전 중이던 준비된 적(방금 고른 적은 빼고). 공격은 적 창의 「공격」으로 사람이. */
   function warnProvoked(table, seat, except) {
+    if (unprovoked(seat)) {
+      return;
+    }
     const foes = table.enemies.filter((enemy) => enemy !== except && enemy.engaged === seat.id && !enemy.exhausted);
     if (foes.length) {
       log(

@@ -516,6 +516,7 @@
 
   /* 두려운 종말: 조우 덱 위 n장을 보고 m장을 골라 버린다(판 위 띠 「결정」 — 남은 카드의 차례는 그대로, 바꾸려면 조우 덱 찾기로). */
   function effectPeekDiscard(table, seat, item, effect) {
+    askGloria(table, seat, effect.top);
     const pick = { from: 'encTop', top: effect.top, count: effect.count };
     const count = Math.min(effect.count, table.enc.deck.slice(0, effect.top).length);
     if (count) {
@@ -526,6 +527,9 @@
 
   /* 마법이 걸린 해골: 덱 맨 위 카드를 이 카드 밑에 뒷면으로(붙은 카드 hidden). */
   function effectDeckUnder(table, seat, item) {
+    if (weaknessOnTop(table, seat, item)) {
+      return;
+    }
     const code = seat.deck.shift();
     if (code) {
       item.attached = (item.attached || []).concat({ code, owner: seat.id, hidden: true });
