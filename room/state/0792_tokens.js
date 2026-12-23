@@ -359,13 +359,14 @@
     return seen.includes('elder_sign') && base + 10 <= 21 ? base + 10 : base;
   }
 
-  const JACK_GAINS = { 19: 5, 20: 6, 21: 9 };
+  const JACK_GAINS = { least: 4, 19: 5, 20: 6, 21: 9 };
 
   function effectTokenJack(table, seat, item, effect) {
     const token = nextFrom(table, effect.seen);
     const seen = effect.seen.concat(token || []);
     const sum = jackSum(seen);
-    const gain = sum > 21 ? 0 : JACK_GAINS[sum] || 4;
+    const gains = effect.gains || JACK_GAINS;
+    const gain = sum > 21 ? 0 : gains[sum] || gains.least;
     log(table, seat.name + ': 공개한 토큰 ' + seen.map(tokenName).join(' · ') + ' — 합 ' + sum + '.');
     if (sum > 21 || !token) {
       log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 21을 넘어 자원을 못 받아요.');

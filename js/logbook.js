@@ -103,6 +103,11 @@ MKH.logbook = (function () {
     count: writeCount,
     task: (run, camp, line) => (openValue(run, camp, line.sec, {})[line.seat] = line.n),
     person: (run, camp, line) => (openValue(run, camp, line.sec, {})[line.code] = line.value),
+    /* 12-24 게임 중에 지워진 탐사대원(탁자 crossLines): 그 사람의 다른 표시는 두고 줄만 긋는다. */
+    cross: (run, camp, line) => {
+      const people = openValue(run, camp, line.sec, {});
+      people[line.code] = Object.assign({}, people[line.code], { out: true });
+    },
     map: (run, camp, line) => MKH.atlas.write(run, line),
     key: (run, camp, line) => (openValue(run, camp, 'keys', {})[line.id] = line.holderName || ''),
     supply: writeSupply,

@@ -94,7 +94,9 @@
 
   /* 먹잇감의 순서를 따지기 전, 그 적과 교전할 수 있는 같은 장소의 조사자들. */
   function engageable(table, enemy) {
-    return standingSeats(table).filter((seat) => seat.at === enemy.at && !hiddenFrom(table, enemy, seat) && preyFits(enemy, seat));
+    return standingSeats(table).filter(
+      (seat) => seat.at === enemy.at && !hiddenFrom(table, enemy, seat) && !stillUnengaged(seat) && preyFits(enemy, seat),
+    );
   }
 
   function engageWith(table, enemy, seat) {

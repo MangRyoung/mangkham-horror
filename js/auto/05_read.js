@@ -1091,6 +1091,7 @@
       },
     ],
     [/^\[끝냄( 아님)? (\S+)\] (.+)$/, (found) => ({ records: [{ kind: 'done', codes: found[2].split('|'), no: Boolean(found[1]) }] })],
+    [/^\[대원 지워짐 (\S+)\] (.+)$/, (found) => ({ records: [{ kind: 'person', code: found[1] }] })],
     [/^\[보급품( 없음)? ([^\]]+)\] (.+)$/, (found) => ({ records: [{ kind: 'supply', name: found[2], no: Boolean(found[1]) }] })],
     /* 판에서 바로 아는 것: 후퇴한 조사자(그 조사자가 · 그 카드를 조종한 채 · 그 장소에서) · 적어 둔 기억 · 다른 주요목적이 아직 판에. */
     [

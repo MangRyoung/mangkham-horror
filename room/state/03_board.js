@@ -750,7 +750,7 @@
       return;
     }
     /* 12-23 이키아크: 하기 전에 취소할지 먼저 묻는다(079999_…left2). */
-    if (!asked && weaknessWarded(table, seat, code)) {
+    if (!asked && (tekeliTossed(table, seat, code) || weaknessWarded(table, seat, code) || tekeliWarded(table, seat, code))) {
       return;
     }
     if (card.type_code === 'enemy') {
@@ -785,6 +785,7 @@
       seat.hand.splice(seat.hand.lastIndexOf(code), 1);
       seat.discard.push(code);
     }
+    tekeliBoon(table, seat, code);
   }
 
   /* 손에서 낸다. 자산은 플레이 영역에 남고, 약점인 적 · 재앙은 위협 영역에, 그 밖은 버린 더미로 간다.
@@ -838,7 +839,8 @@
     }
     log(table, seat.name + ': 「' + card.name + '」을(를) 냈어요' + (pay ? '(자원 ' + pay + ').' : '.'));
     const effects = MKH.auto.onPlay(code);
-    if (autoOn(table) && !seat.playedAct && !eventVoided(table, seat, code) && effects.length) {
+    seat.voided = autoOn(table) && (eventVoided(table, seat, code) || eventTokenVoid(table, seat, code));
+    if (autoOn(table) && !seat.playedAct && !seat.voided && effects.length) {
       autoLog(table, seat.name + ': 「' + card.name + '」 — 낸 효과를 받았어요.');
       table.target = target;
       runEffects(table, seat, { code }, effects);

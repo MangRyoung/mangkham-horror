@@ -302,7 +302,7 @@
       table,
       seat,
       item,
-      keys.map((key) => ({ text: '열쇠 ' + key, effects: [{ op: 'keyLay', key, count: 1, gone: true }] })),
+      keys.map((key) => ({ text: '열쇠 ' + koreanWord(key), effects: [{ op: 'keyLay', key, count: 1, gone: true }] })),
       '가진 열쇠가 없어요.',
     );
   }

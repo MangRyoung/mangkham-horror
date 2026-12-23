@@ -662,7 +662,7 @@
     if (!enemy && targets.length) {
       return;
     }
-    if (!enemy || enemyImmune(table, enemy)) {
+    if (!enemy || foeUnhurt(table, seat, enemy)) {
       log(
         table,
         '알림 — 「' +
@@ -752,8 +752,8 @@
 
   function effectHitEnemy(table, seat, item, effect) {
     const enemy = table.enemies.find((other) => other.uid === table.target);
-    if (enemy && enemyImmune(table, enemy)) {
-      log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요.');
+    if (enemy && foeUnhurt(table, seat, enemy)) {
+      tellImmune(table, enemy);
     } else if (enemy) {
       const dealt = cappedDamage(table, enemy, effect.count, false);
       enemy.damage += dealt;
@@ -1125,8 +1125,8 @@
 
   function effectHitAttacker(table, seat, item, effect) {
     const enemy = lastAttacker(table, item);
-    if (enemy && enemyImmune(table, enemy)) {
-      log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요.');
+    if (enemy && foeUnhurt(table, seat, enemy)) {
+      tellImmune(table, enemy);
     } else if (enemy) {
       enemy.damage += effect.count;
       autoLog(table, '「' + nameOf(item.code) + '」 — 공격한 「' + nameOf(enemy.code) + '」에게 피해 ' + effect.count + '.');
@@ -2143,7 +2143,7 @@
 
   /* 12-22 화물칸(「실패하면 한 번 더 판정」): 판정을 끝내는 중에 여는 판정은 지금 판정이 닫히며 같이 사라졌다 — 닫힌 뒤에 이어서 연다. */
   function testAfterThis(table, effect) {
-    return Boolean((effect.op === 'test' || effect.op === 'lowTest') && table.test && table.test.endResult);
+    return Boolean(['test', 'lowTest'].concat(EXPLORE_ON).includes(effect.op) && table.test && table.test.endResult);
   }
 
   function runEffects(table, seat, item, effects) {

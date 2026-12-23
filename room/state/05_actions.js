@@ -193,15 +193,24 @@
     seat.playedAct = /\(선택지/.test(act.label);
     playCard(table, seat, handIndex, pay);
     delete seat.playedAct;
+    /* 12-24: 효과가 취소된 이벤트(보존의 결계 · 고통스러운 반영)는 판정도 열지 않는다. */
+    if (!seat.voided) {
+      openPlayedAct(table, seat, code, act, targetUid);
+    }
+    if (away) {
+      asIfEnd(table, seat, code);
+    }
+    if (!seat.voided) {
+      runEffects(table, seat, { code }, actSteps(act, true));
+    }
+  }
+
+  function openPlayedAct(table, seat, code, act, targetUid) {
     /* 12-16 23:34 「야근」: 판정을 열 때 하는 일(「자원 +2」)은 판정 앞에. */
     runEffects(table, seat, { code }, actSteps(act, false));
     const actions = seat.actions;
     openActTest(table, seat, code, act, targetUid);
     seat.actions = actions;
-    if (away) {
-      asIfEnd(table, seat, code);
-    }
-    runEffects(table, seat, { code }, actSteps(act, true));
   }
 
   /* 판정 중에 기호 토큰이 나오면 받는 것(구문 「기호면 공포 +1」 — 쭈그러뜨리기). */

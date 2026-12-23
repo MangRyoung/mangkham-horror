@@ -73,6 +73,9 @@
     if (!autoOn(table) || !from || !to || from === to) {
       return true;
     }
+    if (stillStanding(table, seat)) {
+      return false;
+    }
     const barred = frontBar(table, seat, from, to);
     if (barred) {
       log(table, '알림 — ' + seat.name + ': ' + barred + ' 손으로는 장소 창의 「행동 없이 이동」.');
@@ -310,7 +313,8 @@
       }
       if (effect.gone) {
         seat.keys = seat.keys.filter((_, index) => index !== at);
-        log(table, seat.name + ': 열쇠(' + effect.key + ')를 썼어요.');
+        noteSpentKey(table, effect.key);
+        log(table, seat.name + ': 열쇠(' + koreanWord(effect.key) + ')를 썼어요.');
       } else {
         dropKey(table, seat, at);
       }

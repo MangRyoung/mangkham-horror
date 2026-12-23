@@ -859,6 +859,8 @@
         table.lastClueAt = place.uid;
         runForced(table, seat, { code: place.code, place: place.uid }, '마지막 단서');
       }
+    } else if (outcome === 'hit' && enemy && hurtShut(table, seat, enemy)) {
+      /* 12-24 소름 끼치는 “가면”: 알림은 hurtShut 이 남긴다. */
     } else if (outcome === 'hit' && enemy && enemyImmune(table, enemy)) {
       log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요(카드 효과로 줄 때는 적 창의 − + 로).');
     } else if (outcome === 'hit' && enemy) {
@@ -1229,7 +1231,7 @@
   /* atPlace = 장소에 적힌 후퇴(「장소의 [행동] 능력을 쓸 수 없다」에도 막힌다). */
   function resignSeat(table, seat, atPlace = false) {
     const barred = ruleBarred(table, seat, '후퇴', '후퇴할 수 없어요');
-    if (barred || (atPlace && ruleBarred(table, seat, '장소 행동 발동', '이 장소의 후퇴를 쓸 수 없어요'))) {
+    if (barred || (atPlace && (ruleBarred(table, seat, '장소 행동 발동', '이 장소의 후퇴를 쓸 수 없어요') || resignShut(table, seat)))) {
       return;
     }
     spendAction(seat, true);
@@ -1372,6 +1374,7 @@
     delete seat.turnClues;
     clearTurnCounts(seat);
     seatList(table).forEach((one) => dropBans(one, '차례'));
+    dropBans(seat, MY_TURN);
     portalOut(table, seat);
     turnForced(table, seat, '차례 시작');
     turnBeginsHere(table, seat);
@@ -1911,6 +1914,7 @@
     weaknessPool,
     packsOf,
     packLines,
+    crossLines,
     discardEncounterTop,
     settleBoard,
     keepSky,

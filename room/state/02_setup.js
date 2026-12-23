@@ -330,7 +330,7 @@
   }
 
   /* 탐사(잊힌 시대): 더미 위에서부터, 지금 장소와 이어진 장소이거나 장소가 아닌 카드가 나올 때까지 넘긴다. 넘긴 카드는 더미에 도로 섞는다. 행동 1. */
-  function explorePile(table, seat, name) {
+  function explorePile(table, seat, name, how = {}) {
     if (ruleBarred(table, seat, '탐사', '여기서 탐사할 수 없어요')) {
       return -1;
     }
@@ -352,11 +352,19 @@
       return -1;
     }
     /* 12-20 흔들다리 · 무너진 통로 · 갈림길 「탐사하려 할 때」 · 뱀 소굴 「탐사한 뒤」: 떠나기 전 장소의 강제. */
-    exploreForced(table, seat, here, '탐사할 때');
+    if (!how.past && exploreHeld(table, seat, here)) {
+      return -1;
+    }
+    if (!how.past) {
+      exploreForced(table, seat, here, '탐사할 때');
+      spendAction(seat, true);
+    }
     const [code] = pile.splice(index, 1);
-    pile.splice(0, pile.length, ...shuffle(pile));
-    spendAction(seat, true);
     log(table, seat.name + ': 탐사 — ' + index + '장을 넘기고 「' + nameOf(code) + '」을(를) 찾았어요.');
+    if (how.twice && (MKH.data.card(code) || {}).type_code === 'location') {
+      return exploreBoth(table, seat, here, code, fits);
+    }
+    pile.splice(0, pile.length, ...shuffle(pile));
     const found = exploreFound(table, seat, here, code, name);
     exploreForced(table, seat, here, '탐사 뒤');
     if ((MKH.data.card(code) || {}).type_code === 'location') {

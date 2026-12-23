@@ -38,7 +38,8 @@
 
   function recordFits(table, ask) {
     const seen = MKH.tablejudge && MKH.tablejudge.peek(table);
-    const fits = seen ? RECORD_ASKS[ask.kind](seen, ask, table) : undefined;
+    /* 12-24 탐사대원: 이 게임에서 지워진 이름(table.crossed)은 진행이 없어도 안다. */
+    const fits = seen || ask.kind === 'person' ? RECORD_ASKS[ask.kind](seen || { rows: [] }, ask, table) : undefined;
     return fits === undefined ? undefined : fits !== Boolean(ask.no);
   }
 

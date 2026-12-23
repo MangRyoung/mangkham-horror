@@ -1480,7 +1480,11 @@
       await Promise.all([MKH.logbook.load(), MKH.store.load()]);
       const run = structuredClone(MKH.store.get('campaigns', pick.run));
       const key = pick.interlude ? story().entryKey(pick.interlude) : endingKey(pick);
-      entry.placed = MKH.logbook.record(run, entry.camp, (pick.interlude ? [] : rules().packLines(current)).concat(pick.lines || []));
+      entry.placed = MKH.logbook.record(
+        run,
+        entry.camp,
+        (pick.interlude ? [] : rules().packLines(current)).concat(pick.lines || [], pick.interlude ? [] : rules().crossLines(current)),
+      );
       MKH.logbook.addCounts(run, entry.camp, pick.interlude ? {} : current.logCounts);
       run.log = Object.assign({}, run.log, { [key]: Object.assign({}, (run.log || {})[key], entry) });
       await MKH.store.putRun(run);

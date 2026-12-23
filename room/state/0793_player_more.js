@@ -1328,6 +1328,7 @@
     clearBlanks(table, '차례');
     clearShrouds(table, '차례');
     seat.baseSets = (seat.baseSets || []).filter((one) => one.until !== '차례');
+    passBaseSets(seat);
     delete seat.turnKinds;
     delete seat.grants;
     delete seat.farFight;

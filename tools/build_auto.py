@@ -3097,7 +3097,9 @@ def flip_defeat_lines(card, text):
     if card.get('type_code') == 'enemy' and 'Flip it over and resolve the text on its other side' in text and card.get('back_link'):
         out.append('쓰러지면 뒤집기')
     cross = re.search(r'Forced - If .+? is defeated: Cross (?:his|her|its|their) name off in (.+?)\.', re.sub(r'<[^>]+>', '', text))
-    if card.get('type_code') == 'enemy' and cross:
+    # 12-24 망령 「2해」: 손으로 「기록지에서 대원 지우기」를 적은 적(탐사대원 아홉)은 끝내기 창이 줄을 긋는다 — 알림을 만들지 않는다.
+    crossed = any('기록지에서 대원 지우기' in line for line in manual_card_lines(card.get('code')))
+    if card.get('type_code') == 'enemy' and cross and not crossed:
         where = cross.group(1)
         out.append('쓰러지면 알림: 캠페인 기록지' + ('' if 'Campaign Log' in where else ' 「' + where + '」') + '에서 이 이름을 지워요')
     shield = re.search(r'\[\[(\w[\w ]*?)\]\] enemies cannot be damaged', text)

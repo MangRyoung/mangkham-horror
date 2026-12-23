@@ -297,8 +297,8 @@
   }
 
   function hurtEnemy(table, seat, enemy, count) {
-    if (enemyImmune(table, enemy)) {
-      log(table, '알림 — 「' + nameOf(enemy.code) + '」은(는) 피해를 받지 않아요.');
+    if (foeUnhurt(table, seat, enemy)) {
+      tellImmune(table, enemy);
       return;
     }
     const dealt = cappedDamage(table, enemy, count, false);
