@@ -4489,15 +4489,18 @@ MKH.table = (function () {
       return;
     }
     const after = (item) => story().isAfter(item, table(), data);
-    const middle = story()
-      .asidesOf(data, table(), MKH.store.get('campaigns', table().run))
+    const asides = story().asidesOf(data, table(), MKH.store.get('campaigns', table().run));
+    const entries = asides.some((item) => item.entry) ? [['entryList', '캠페인 안내의 항목 읽기(서고 · 회상)…']] : [];
+    const middle = asides
+      .filter((item) => !item.entry)
       .map((item) => ['midOpen', '이 시나리오 도중 — ' + item.name + ((table().asides || {})[item.id] ? ' (마침)' : ''), { id: item.id }]);
     const ordered = interludes.filter(after).concat(interludes.filter((item) => !after(item)));
     openDialog('sheet', {
       title: '막간 진행',
       code: '',
       note: '진행할 막간을 골라 주세요. 「이 시나리오 뒤」가 지금 탁자의 시나리오 바로 다음 막간이에요.',
-      primary: middle.concat(
+      primary: entries.concat(
+        middle,
         ordered.map((item) => ['interludeOpen', (after(item) ? '이 시나리오 뒤 — ' : '') + item.name, { id: item.id, primary: after(item) }]),
       ),
       secondary: [['dialogClose', '닫기']],
@@ -4546,11 +4549,27 @@ MKH.table = (function () {
     }
   }
 
+  /* 이 시나리오에서 읽을 수 있는 안내의 항목들(서고 · 회상) — 카드가 여는 것을 손으로도. 지금 보는 자리의 조사자가 읽는다. */
+  function openEntryList() {
+    const { data } = story().readyFor(table().ref) || {};
+    const rows = data ? story().asidesOf(data, table(), MKH.store.get('campaigns', table().run)) : [];
+    const done = table().asides || {};
+    openDialog('sheet', {
+      title: '캠페인 안내의 항목 읽기',
+      code: '',
+      note: '카드가 읽으라고 한 항목을 골라 주세요. 아직 안 나온 항목은 열지 않는 편이 좋아요(이야기가 들어 있어요).',
+      primary: rows
+        .filter((item) => item.entry)
+        .map((item) => ['midOpen', item.name.replace(/:.*$/, '') + (done[item.id] ? ' (읽음)' : ''), { id: item.id }]),
+      secondary: [['dialogClose', '닫기']],
+    });
+  }
+
   /* 시나리오 도중의 막간(room/story.js walkAside) — 메뉴에서 손으로 여는 길. 뒷면이 여는 길은 세팅 일 「중간 막간 …」(state 079999_zzasides). */
   function openMiddle(id) {
     ui.interludeFold = false;
     dialogs().close();
-    change((next) => rules().beginAside(next, id));
+    change((next) => rules().beginAside(next, id, (shownSeat(table()) || {}).id));
     toInterlude();
   }
 
@@ -4571,9 +4590,9 @@ MKH.table = (function () {
         .asidesOf(found.data, current, MKH.store.get('campaigns', current.run))
         .find((one) => one.id === asked.aside);
     if (!row) {
-      return dialogs().interludeWaitHtml({ name: '시나리오 막간' });
+      return dialogs().interludeWaitHtml({ name: '캠페인 안내', missing: true });
     }
-    return dialogs().middleBoardHtml(current, row.name, story().walkAside(current, found.data), found.data, Boolean(ui.interludeFold));
+    return dialogs().middleBoardHtml(current, row, story().walkAside(current, found.data), found.data, Boolean(ui.interludeFold));
   }
 
   /* 「이야기를 마치고 계속하기」: 이어 둔 진행이 있으면 거기 적고(경험치 · 외상 · 카드 · 기록지), 카드 · 외상 · 주머니와 이어지는 자동 처리는 이 탁자에.
@@ -4595,7 +4614,7 @@ MKH.table = (function () {
     let rows = settleBlank();
     if (run) {
       const lines = walk.lines.filter((line) => line.kind !== 'bag');
-      await writeStory({ id: scene, aside: asked.aside, name }, run, Object.assign({}, walk, { lines }));
+      await writeStory({ id: scene, aside: asked.aside, nth: asked.nth, name }, run, Object.assign({}, walk, { lines }));
       if (!dialogs().finishPick.done) {
         return;
       }
@@ -4605,7 +4624,7 @@ MKH.table = (function () {
     }
     dialogs().close();
     change((next) => {
-      rules().endAside(next, asked.aside, { name, bag, rows, lost, marks: walk.marks, answers: asked.answers });
+      rules().endAside(next, asked.aside, { name, bag, rows, lost, marks: walk.marks, trail: walk.trail, answers: asked.answers });
       return says().line('막간', '「' + name + '」을(를) 마치고 게임을 이어 가요.');
     });
   }
@@ -5647,7 +5666,8 @@ MKH.table = (function () {
       ui.interludeFold = !ui.interludeFold;
       show();
     },
-    interludeClose: () => change((next) => delete next.interlude),
+    interludeClose: () => change((next) => rules().closeInterlude(next)),
+    entryList: openEntryList,
     interludeWrite: writeInterlude,
     midOpen: (data) => openMiddle(data.id),
     midWrite: writeMiddle,

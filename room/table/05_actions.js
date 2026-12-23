@@ -336,7 +336,8 @@
       ui.interludeFold = !ui.interludeFold;
       show();
     },
-    interludeClose: () => change((next) => delete next.interlude),
+    interludeClose: () => change((next) => rules().closeInterlude(next)),
+    entryList: openEntryList,
     interludeWrite: writeInterlude,
     midOpen: (data) => openMiddle(data.id),
     midWrite: writeMiddle,

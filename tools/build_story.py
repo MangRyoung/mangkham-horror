@@ -155,6 +155,47 @@ def aside_rows(scenario, words):
     return rows
 
 
+# 카드가 「캠페인 안내의 [서고] 8 · 회상 II 를 읽습니다」라고 하는 항목: 앱은 「진행」 차례(또는 거기서 여는 「codex」 차례)의 고르기로 띄운다.
+ENTRY_STEPS = ('codex', '$play_scenario')
+ENTRY_ID = re.compile(r'^(codex|flashback)[ _]')
+
+
+def entry_key(row):
+    """카드가 부르는 이름: 「8」 · 「Θ」 · 「A」 · 「회상_II」."""
+    word = row.get('text') or ''
+    return word.replace('Flashback ', '회상_').replace('Codex ', '')
+
+
+def entry_name(row, words):
+    """화면에 보일 이름 — 「서고 8: 테오 피터스」 · 「회상 II」(번역이 없거나 어긋난 것은 부르는 이름으로)."""
+    key = entry_key(row).replace('_', ' ')
+    said = korean(row.get('description'), words) if row.get('description') else ''
+    return said or (key if ' ' in key else '서고 ' + key)
+
+
+def entry_rows(scenario, words):
+    """안내의 항목들 [{ id: 'entry:8', entry: '8', name, steps: ['entry:8'] }]과 그 항목을 여는 차례. 형편에 따라 읽을 글이 다른 항목(계획했나 · 다시 읽나)은 한 차례의 선택지로 모으고, 걸을 때 맞는 것 하나를 읽는다."""
+    rows, made = {}, {}
+
+    def gather(node):
+        if isinstance(node, list):
+            for item in node:
+                gather(item)
+        if isinstance(node, dict):
+            if ENTRY_ID.match(str(node.get('id'))) and node.get('steps'):
+                key = entry_key(node)
+                step_id = 'entry:' + key
+                rows.setdefault(key, {'id': step_id, 'entry': key, 'name': entry_name(node, words), 'steps': [step_id]})
+                step = made.setdefault(step_id, {'id': step_id, 'input': {'type': 'entry', 'choices': []}})
+                step['input']['choices'].append(translated(node, words))
+                return
+            for value in node.values():
+                gather(value)
+
+    gather([step for step in scenario.get('steps') or [] if step.get('id') in ENTRY_STEPS])
+    return list(rows.values()), made
+
+
 class Folder:
     """캠페인 폴더 하나."""
 
@@ -181,7 +222,9 @@ class Folder:
         rows = [resolution_row(item, words) for item in scenario.get('resolutions') or []] or (base or {}).get('resolutions') or []
         setup = (scenario.get('setup') or (base or {}).get('setup') or []) if kind in ('interlude', 'epilogue') else []
         prep = [] if setup else [item for item in scenario.get('setup') or (base or {}).get('setup') or [] if item not in PREP_SKIPPED]
-        asides = aside_rows(scenario, words) or (base or {}).get('asides') or []
+        entries, opened = entry_rows(scenario, words)
+        steps.update(opened)
+        asides = aside_rows(scenario, words) + entries or (base or {}).get('asides') or []
         starts = setup + prep + [item for row in rows + asides for item in row['steps']]
         made, shared = reached(starts, steps, {row['id']: row for row in rows}, self.core)
         self.shared.update(shared)

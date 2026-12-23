@@ -12,9 +12,11 @@ MKH.tablestory = (function () {
   const interludeKey = (id) => '막간:' + id;
   /* 두 갈래를 함께 걷는 막간(room/storypair.js)은 현실 세계 쪽 기록을 따로 — 이름이 같아 서로 덮는다. */
   const SIDE_MARK = { b: '~b' };
+  /* 시나리오 도중의 막간 · 안내의 항목 — 여러 번 읽는 항목은 몇 번째인지까지. */
+  const asideKey = ({ id, aside, nth }) => 'aside:' + id + ':' + aside + (nth > 1 ? '#' + nth : '');
   /* 진행 기록의 열쇠 — 세계지도의 여행은 한 막간(travelling)을 여러 번 걸으니 몇 번째인지까지. */
   const entryKey = (interlude) =>
-    interludeKey(interlude.trip ? '여행 ' + interlude.trip.n : interlude.aside ? 'aside:' + interlude.id + ':' + interlude.aside : interlude.id) +
+    interludeKey(interlude.trip ? '여행 ' + interlude.trip.n : interlude.aside ? asideKey(interlude) : interlude.id) +
     (SIDE_MARK[interlude.side] || '');
   const interludeDone = (run, id) => ['', SIDE_MARK.b].some((mark) => Boolean((((run || {}).log || {})[interludeKey(id) + mark] || {}).done));
   /* 바로 뒤에 이어지는 막간만 — 세계지도의 도시(data.places)는 거기 닿아야 한다. */
@@ -112,8 +114,9 @@ MKH.tablestory = (function () {
     const scene = sceneOf(data, table, run);
     const asked = table.interlude;
     const marks = Object.assign({}, walkPrep(table, data, scene).marks, asideMarks(table));
-    const ctx = contextOf(table, { run, data, skip: entryKey({ id: scene, aside: asked.aside }), playing: true, marks });
+    const ctx = contextOf(table, { run, data, skip: entryKey({ id: scene, aside: asked.aside, nth: asked.nth }), playing: true, marks });
     ctx.said = Object.values(table.answers || {});
+    ctx.reader = asked.by || '';
     return MKH.guiderun.play(data, scene, MKH.guiderun.ASIDE + asked.aside, ctx, asked.answers);
   }
 
@@ -587,9 +590,12 @@ MKH.tablestory = (function () {
     return `<div class="stcarry ${from.kind}${text ? '' : ' wait'}">${MKH.twoways.icon(from.kind)}<small>${from.name}에서 ${text ? '온 소식' : '올 소식을 기다려요'}</small><b>${words}</b></div>`;
   }
 
+  /* 막간 칸의 글 가운데 탁자가 대신 하는 것(시나리오 줄 「막간 뒤 글/<차례>: …」 — state 079999_zzasides endAside). */
+  const doneByTable = (table, step) => Boolean(step && table.interlude && table.interlude.aside && MKH.tablestate.textSteps(table, [step]).length);
+
   const NODES = {
     title: (node) => lineHtml('title', node.text),
-    text: (node) => lineHtml('text', node.text),
+    text: (node, ctx) => lineHtml('text', node.text) + (doneByTable(ctx.table, node.step) ? '<p class="stauto">마치면 탁자가 해요</p>' : ''),
     story: (node) => lineHtml('story', node.text),
     bullet: (node) => lineHtml('bullet', node.text),
     sets: (node) =>

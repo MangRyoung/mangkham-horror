@@ -449,11 +449,13 @@
   }
 
   function stepAgendaSwapTo(table, step) {
-    const doom = step.keep ? table.agenda.doom || 0 : step.doom * (step.per ? table.order.length : 1);
+    const deckName = step.deck || 'agenda';
+    const deck = table[deckName];
+    const doom = step.keep ? deck.doom || 0 : step.doom * (step.per ? table.order.length : 1);
     takeAside(table, step.code);
-    log(table, '「' + nameOf(step.code) + '」 → ' + threadSwap(table, 'agenda', step.code) + '.');
-    Object.assign(table.agenda, { doom, clues: 0 });
-    delete table.agenda.limitBy;
+    log(table, '「' + nameOf(step.code) + '」 → ' + threadSwap(table, deckName, step.code) + '.');
+    Object.assign(deck, { doom, clues: 0 });
+    delete deck.limitBy;
   }
 
   Object.assign(SETUP_STEPS, {

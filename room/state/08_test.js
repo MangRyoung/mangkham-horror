@@ -1891,6 +1891,8 @@
     takePrep,
     beginAside,
     endAside,
+    closeInterlude,
+    textSteps,
     weaknessPool,
     packsOf,
     discardEncounterTop,

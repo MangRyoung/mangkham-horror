@@ -5898,6 +5898,15 @@ img.gi {
   opacity: 0.7;
   font-style: normal;
 }
+/* 이 글의 일은 막간을 마치면 탁자가 한다. */
+.stauto {
+  margin: -4px 0 8px;
+  color: #a9cf9c;
+  font-size: 12px;
+}
+.stauto::before {
+  content: '✓ ';
+}
 /* 이 막간 · 결말로 적히는 것. */
 .stdid {
   display: inline-flex;

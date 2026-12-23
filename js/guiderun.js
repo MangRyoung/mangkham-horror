@@ -20,6 +20,7 @@ MKH.guiderun = (function () {
       answers,
       state: null,
       nodes: [],
+      trail: [],
       lines: [],
       facts: [],
       told: {},
@@ -76,7 +77,7 @@ MKH.guiderun = (function () {
     }
     /* 「한 갈래만 하고 있습니까?」는 이미 답을 아는 물음이라 글을 보이지 않는다(js/guidelink.js). */
     if (one.text && !(one.type === 'branch' && walk.state.knowsSides(one.condition))) {
-      walk.push({ kind: one.type === 'story' ? 'story' : 'text', text: one.text });
+      walk.push({ kind: one.type === 'story' ? 'story' : 'text', text: one.text, step: walk.stepKey });
     }
     if (one.encounter_sets) {
       walk.push({ kind: 'sets', names: one.encounter_sets });
@@ -402,6 +403,16 @@ MKH.guiderun = (function () {
     });
   }
 
+  /* 카드가 읽으라는 안내의 항목(서고 · 회상 — tools/build_story.py entry_rows): 지금 형편에 맞는 글 하나를 읽은 조사자(ctx.reader)의 일로 걷는다. */
+  function guideEntry(walk, one, ask, input) {
+    const [found] = choicesOf(walk, ask.choices);
+    if (!found) {
+      walk.push({ kind: 'text', text: '이 시나리오에서 이미 읽은 항목이에요(항목마다 한 번).' });
+      return;
+    }
+    follow(walk, found, Object.assign({}, input, walk.ctx.reader ? { seats: [walk.ctx.reader] } : {}));
+  }
+
   const quiet = () => {};
   const INPUTS = {
     choose_one: chooseOne,
@@ -419,6 +430,7 @@ MKH.guiderun = (function () {
     send_campaign_link: sendLink,
     play_scenario: playScenario,
     prologue_randomizer: prologueRandomizer,
+    entry: guideEntry,
     upgrade_decks: quiet,
     save_decks: quiet,
     scenario_investigators: quiet,
@@ -427,6 +439,13 @@ MKH.guiderun = (function () {
   };
 
   /* ── 차례 하나 ── 글 → 효과 → 물음 · 갈림 → 이어지는 차례. */
+  /* 「…면:」 머리글인데 그 갈래에 할 일이 없으면(조건이 안 맞음) 머리글도 걷는다. */
+  function dropIdleHeading(walk, one, heading) {
+    if (/:(<\/b>)?\s*$/.test(one.text || '') && walk.nodes.length === heading && walk.nodes[heading - 1].step === walk.stepKey) {
+      walk.nodes.pop();
+    }
+  }
+
   function step(walk, id, input) {
     const one = walk.step(id);
     if (!one || walk.stopped || walk.left <= 0) {
@@ -434,6 +453,7 @@ MKH.guiderun = (function () {
     }
     walk.left -= 1;
     walk.stepKey = id;
+    walk.trail.push(id);
     tellText(walk, one);
     act(walk, one.effects, input);
     onward(walk, id, input);
@@ -441,7 +461,9 @@ MKH.guiderun = (function () {
       noted(walk, () => effects.travel(walk));
     }
     if (one.type === 'branch') {
+      const heading = walk.nodes.length;
       branch(walk, one, input || {});
+      dropIdleHeading(walk, one, heading);
     }
     if (one.input && INPUTS[one.input.type]) {
       INPUTS[one.input.type](walk, one, one.input, input || {});
@@ -481,7 +503,15 @@ MKH.guiderun = (function () {
       MKH.guidelink.askSides(walk);
       walk.steps(walk.setup, {});
     }
-    return { nodes: walk.nodes, lines: walk.lines, open: walk.open, stopped: walk.stopped, marks: walk.state.over, stuck: walk.left <= 0 };
+    return {
+      nodes: walk.nodes,
+      lines: walk.lines,
+      open: walk.open,
+      stopped: walk.stopped,
+      marks: walk.state.over,
+      stuck: walk.left <= 0,
+      trail: walk.trail,
+    };
   }
 
   /* 갈림 하나만 물어본다(펴기 전 물음 — room/judged.js): 차례 id 의 조건, 「칸/이름」이면 거기 적혀 있나.

@@ -935,7 +935,7 @@ def reveal_put_lines(card, text):
             made = next((build(hit) for pattern, build in PUT_EXTRA for hit in [pattern.match(placed.group(1))] if hit), None)
         extra = (made or []) + put_rest(card, rest if made is not None else ['X'] + rest)
         if codex:
-            extra.append('알림 캠페인 안내의 「' + codex.group(1) + '」 항목' + ('(' + codex.group(2) + '쪽)' if codex.group(2) else '') + '을 읽어 주세요')
+            extra.append('안내 항목 ' + codex.group(1))
         return ['판에 들어옴'] + (['폭로: ' + '; '.join(extra)] if extra else [])
     if kind == 'treachery' and not reveal_line(own_name(card, text)) and len(parts) == 1:
         named = NAMED_ATTACH.match(head)
@@ -2264,7 +2264,7 @@ PARLEY_DOES = (
      lambda card, found: ['이 적의 공격'] if card.get('type_code') == 'enemy' else None),
     (re.compile(r'^[Ff]lip %s(?: over)? and resolve (?:its|his|her|the) (?:text|other side)(?: on (?:its|his|her) other side)?$' % PARLEY_SELF),
      lambda card, found: ['뒷면 이야기']),
-    (re.compile(r'^CODEX:(\w+)$'), lambda card, found: ['알림 캠페인 안내의 「%s」 항목을 읽어 주세요' % found.group(1)]),
+    (re.compile(r'^CODEX:(\w+)$'), lambda card, found: ['안내 항목 %s' % found.group(1)]),
     # 12-20 망령 「어 뭐 해봐」([행동] 카드 전용 단추 — action_line): 교섭 · 판정이 아닌 [행동] 능력에 자주 나오는 문장.
     (re.compile(r'^[Hh]eal (\d+) (damage|horror)$'), lambda card, found: [TAKE_WORDS[found.group(2)] + ' -' + found.group(1)]),
     (re.compile(r'^[Hh]eal (\d+) damage and (\d+) horror$'), lambda card, found: ['피해 -' + found.group(1), '공포 -' + found.group(2)]),
@@ -2392,10 +2392,10 @@ def parley_line(card, ability):
 
 def parley_label(done):
     """판정이 없는 교섭 단추의 이름: 첫 일을 짧게(「승점 더미로」 · 「단서 가져오기 1」 · 「조종하기」), 못 읽었으면 「카드 글대로」."""
-    first = next((step for step in done or [] if not step.startswith('알림 ')), '')
-    codex = next((step for step in done or [] if step.startswith('알림 캠페인 안내')), '')
+    first = next((step for step in done or [] if not step.startswith(('알림 ', '안내 항목 '))), '')
+    codex = next((step for step in done or [] if step.startswith('안내 항목 ')), '')
     if not first and codex:
-        return '캠페인 안내 ' + re.search(r'「\w+」', codex).group(0)
+        return '캠페인 안내 ' + '「' + codex.split(' ')[-1] + '」'
     if first.startswith('조종하기 '):
         return '조종하기'
     # 12-20: 「이 카드 단서 +2」(카드 위에 놓기)는 「단서 2 얻기」가 아니다.
