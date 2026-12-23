@@ -25,6 +25,8 @@ MKH.autoblocks = (function () {
     ['회피', '회피할 때'],
   ];
   const USES = ['탄약', '충전', '비밀', '보급품', '자원', '공물'];
+  /* 고르는 칸이면서 제 말도 적는 칸(12-23 시험 방 「설화 결계」의 「냉기」 — 커스텀 카드는 토큰에 제 이름을 붙인다). */
+  const open = (list) => Object.assign(list, { open: true });
   const SLOTS = ['손', '마법', '액세서리', '신체', '조력자', '타로'];
 
   const few = { n: [1, 5] };
@@ -37,8 +39,8 @@ MKH.autoblocks = (function () {
     { key: 'hand', text: '필요 손 {n}; 손 {n}장 골라 버리기', say: '손 카드 {n}장', fields: few },
     { key: 'tap', text: '필요 준비됨; 소진', say: '소진', only: ['asset'] },
     /* u = 그 토큰을 부르는 이름(단추 이름의 괄호에만 적힌다 — 구문은 어느 토큰이든 같다). */
-    { key: 'use', text: '필요 토큰 > 0; 토큰 -1', say: '{u} 1', fields: { u: ['토큰'].concat(USES) }, only: ['asset'] },
-    { key: 'uses', text: '필요 토큰 >= {n}; 토큰 -{n}', say: '{u} {n}', fields: { u: ['토큰'].concat(USES), n: [2, 5] }, only: ['asset'] },
+    { key: 'use', text: '필요 토큰 > 0; 토큰 -1', say: '{u} 1', fields: { u: open(['토큰'].concat(USES)) }, only: ['asset'] },
+    { key: 'uses', text: '필요 토큰 >= {n}; 토큰 -{n}', say: '{u} {n}', fields: { u: open(['토큰'].concat(USES)), n: [2, 5] }, only: ['asset'] },
     { key: 'hurt', text: '피해 +{n}', say: '피해 {n}', fields: few },
     { key: 'fear', text: '공포 +{n}', say: '공포 {n}', fields: few },
   ];
@@ -309,7 +311,14 @@ MKH.autoblocks = (function () {
       hosts: ['investigator', 'asset', 'treachery'],
       ask: '무엇을',
       modes: [
-        { key: 'uses', name: '사용 횟수', whole: '사용: {u} {n}', say: '{u} {n}개를 얹고 시작', fields: { u: USES, n: [1, 9, 4] }, only: ['asset'] },
+        {
+          key: 'uses',
+          name: '사용 횟수',
+          whole: '사용: {u} {n}',
+          say: '{u} {n}개를 얹고 시작',
+          fields: { u: open(USES.slice()), n: [1, 9, 4] },
+          only: ['asset'],
+        },
         { key: 'stat', name: '능력치', whole: '능력치: {s} +{n}[ {d} 중]', say: '{s} +{n} ({d})', fields: { s: SKILLS, n: [1, 5], d: DURING } },
         {
           key: 'perstat',
@@ -407,12 +416,14 @@ MKH.autoblocks = (function () {
             ? '([^;{}]+)'
             : isNumber(field)
               ? '(\\d+)'
-              : '(' +
-                optionsOf(field)
-                  .map(([value]) => escaped(value))
-                  .filter(Boolean)
-                  .join('|') +
-                ')';
+              : field.open
+                ? '([^;{} ]+)'
+                : '(' +
+                  optionsOf(field)
+                    .map(([value]) => escaped(value))
+                    .filter(Boolean)
+                    .join('|') +
+                  ')';
         })
         .join('');
       patterns.set(text, { names, source });
@@ -561,11 +572,14 @@ MKH.autoblocks = (function () {
 
   /* 괄호의 「탄약 1」 · 「충전」에서 토큰을 부르는 이름을 가져온다. */
   function nameTokens(recipe, tags) {
-    const word = USES.find((use) => tags.some((tag) => tag === use || tag.startsWith(use + ' ')));
-    const cost = word && recipe.costs.find((one) => one.v.u);
-    if (cost) {
-      cost.v.u = word;
+    const cost = recipe.costs.find((one) => one.v.u);
+    if (!cost) {
+      return;
     }
+    const others = tagsOf(recipe);
+    const own = tags.filter((tag) => !others.includes(tag)).map((tag) => (tag.match(/^([가-힣]+)(?: (\d+))?$/) || []).slice(1));
+    const found = own.find(([word, count]) => word && Number(count || 1) === (cost.v.n || 1));
+    cost.v.u = USES.find((use) => tags.some((tag) => tag === use || tag.startsWith(use + ' '))) || (found ? found[0] : cost.v.u);
   }
 
   function withSteps(host, frame, mode, lead, label = { name: '', limit: '', tags: [] }) {

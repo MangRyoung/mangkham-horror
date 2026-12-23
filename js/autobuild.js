@@ -83,6 +83,13 @@ MKH.autobuild = (function () {
       );
     }
     const options = blocks.optionsOf(field);
+    if (field.open) {
+      const own = options.some(([word]) => word === value) ? '' : value;
+      return (
+        `<span class="abpicks">${options.map(([word]) => pick('set', path + ':' + word, escape(word), word === value)).join('')}</span>` +
+        `<input class="abown" data-abtext="${path}" value="${escape(own)}" placeholder="직접 적기" aria-label="토큰 이름 직접 적기">`
+      );
+    }
     if (options.length <= FEW_CHOICES) {
       return `<span class="abpicks">${options.map(([own, word]) => pick('set', path + ':' + own, escape(word), own === value)).join('')}</span>`;
     }
@@ -267,8 +274,7 @@ MKH.autobuild = (function () {
   function newCost(key, lines) {
     const cost = blocks.item(blocks.rowOf(blocks.COSTS, key));
     const used = (lines.join('\n').match(/^사용: (\S+)/m) || [])[1];
-    const known = cost.v.u && blocks.optionsOf(blocks.rowOf(blocks.COSTS, key).fields.u).some(([word]) => word === used);
-    return known ? Object.assign(cost, { v: Object.assign(cost.v, { u: used }) }) : cost;
+    return cost.v.u && used ? Object.assign(cost, { v: Object.assign(cost.v, { u: used }) }) : cost;
   }
 
   function toggleCost(key, lines) {
@@ -403,7 +409,8 @@ MKH.autobuild = (function () {
     if (abtext === 'name') {
       draft.recipe.name = text.replace(/[()]/g, '');
     } else {
-      setAt(abtext, text || ' ');
+      /* 토큰 이름은 한 낱말 — 지우는 중이면 「토큰」. */
+      setAt(abtext, element.classList.contains('abown') ? text.replace(/[ ()]/g, '') || '토큰' : text || ' ');
     }
     element.closest('.abdraft').querySelector('[data-abresult]').innerHTML = resultHtml(draft.recipe);
     return 'text';

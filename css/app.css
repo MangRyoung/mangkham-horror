@@ -2786,6 +2786,9 @@ input.title {
   padding: 4px 8px;
   font-size: 13px;
 }
+.abfield .abown {
+  width: 6.5em;
+}
 .abdoes {
   width: 100%;
   counter-reset: step;
@@ -2871,6 +2874,17 @@ input.title {
     gap: 6px;
     padding: 5px 6px 5px 8px;
     font-size: 13px;
+  }
+  /* 12-23: 딱지와 단추가 글을 한 낱말 폭으로 밀던 것 — 딱지 · 단추는 윗줄, 글은 아랫줄을 다 쓴다. */
+  .abrow:has(> .abkind) {
+    flex-wrap: wrap;
+  }
+  .abkind + .abwords {
+    flex: 1 1 100%;
+    order: 1;
+  }
+  .abkind ~ .abbtns {
+    margin-left: auto;
   }
 }
 .autofx {
