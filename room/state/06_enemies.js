@@ -362,25 +362,39 @@
   }
 
   /* 적 단계의 사냥꾼 이동: 준비됐고 교전하지 않은 사냥꾼이 가장 가까운 조사자 쪽으로 한 걸음. 길이 하나로 정해질 때만 옮긴다 —
-     12-09 23:52 망령 「너무 자동화 하려다가 에러나는 것도 별로니까 좀 확실한 것만」: 같은 거리의 길이 여럿이거나 길을 모르면 알리기만 한다. 닿으면 교전(engageIfAlone). */
-  function hunterMoves(table, enemy, goals) {
+     12-09 23:52 망령 「너무 자동화 하려다가 에러나는 것도 별로니까 좀 확실한 것만」: 같은 거리의 길이 여럿이면 판 위 띠에서 고르고(0756_forks askStep), 길을 모르면 알린다. 닿으면 교전(engageIfAlone). */
+  function hunterMoves(table, enemy, goals, how = {}) {
     const here = placeOf(table, enemy.at);
     if (!here || !goals.length || goals.includes(enemy.at)) {
       return;
     }
     const steps = stepsToward(table, here, goals, enemy);
-    if (steps.length !== 1) {
-      const why = steps.length ? '갈 수 있는 길이 여럿이에요' : '조사자에게 가는 길을 찾지 못했어요';
-      log(table, '알림 — 사냥꾼 「' + nameOf(enemy.code) + '」: ' + why + '. 손으로 옮겨 주세요.');
-      return;
+    if (steps.length > 1) {
+      askStep(table, enemy, steps, Object.assign({ word: '사냥꾼', goals }, how));
+    } else if (steps.length) {
+      hunterArrives(table, enemy, steps[0], goals);
+    } else {
+      log(table, '알림 — 사냥꾼 「' + nameOf(enemy.code) + '」: 조사자에게 가는 길을 찾지 못했어요. 손으로 옮겨 주세요.');
     }
-    enemy.at = steps[0].uid;
-    autoLog(table, '사냥꾼 「' + nameOf(enemy.code) + '」이(가) 「' + placeWord(steps[0]) + '」(으)로 이동했어요.');
+  }
+
+  function hunterArrives(table, enemy, place, goals) {
+    enemy.at = place.uid;
+    autoLog(table, '사냥꾼 「' + nameOf(enemy.code) + '」이(가) 「' + placeWord(place) + '」(으)로 이동했어요.');
     /* 무념무상의 무희: 사냥꾼으로 텅 빈 공간에 들어갔으면 한 번 더(라운드에 한 번). */
-    if (isGap(steps[0]) && enemy.leapt !== table.round) {
+    if (isGap(place) && enemy.leapt !== table.round) {
       enemy.leapt = table.round;
       hunterMoves(table, enemy, goals);
     }
+  }
+
+  /* 사냥꾼이 갈 곳: 먹잇감에 맞는 가장 가까운 조사자들의 장소. */
+  function hunterGoals(table, enemy) {
+    return nearestPrey(
+      table,
+      enemy,
+      standingSeats(table).filter((seat) => seat.at && preyFits(enemy, seat)),
+    ).map((seat) => seat.at);
   }
 
   /* 규칙: 사냥꾼은 가장 가까운 조사자에게 — 같은 거리에 여럿이면 먹잇감에 맞는 조사자에게 간다. */
@@ -392,27 +406,21 @@
     return near.length > 1 ? chasePrey(table, enemy, preyTop(enemy, near)) : seats;
   }
 
-  function huntersMove(table) {
+  function huntersMove(table, how = {}) {
     if (!autoOn(table)) {
       return;
     }
-    const goalsOf = (enemy) =>
-      nearestPrey(
-        table,
-        enemy,
-        standingSeats(table).filter((seat) => seat.at && preyFits(enemy, seat)),
-      ).map((seat) => seat.at);
     table.enemies
       .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && foeKeyword(table, enemy, KEYWORD_HUNTER))
       .filter((enemy) => !attachedRule(enemy, '이동 안 함') && !marksOf(enemy, '이동 안 함') && !foeRule(table, enemy, '이동 안 함'))
       .forEach((enemy) => {
-        hunterMoves(table, enemy, goalsOf(enemy));
+        hunterMoves(table, enemy, hunterGoals(table, enemy), how);
         engageIfAlone(table, enemy, null);
       });
     table.enemies
       .filter((enemy) => !enemy.exhausted && !table.seats[enemy.engaged] && enemy.at && patrolRule(table, enemy))
       .filter((enemy) => !foeKeyword(table, enemy, KEYWORD_HUNTER) && !marksOf(enemy, '이동 안 함') && !foeRule(table, enemy, '이동 안 함'))
-      .forEach((enemy) => patrolMoves(table, enemy));
+      .forEach((enemy) => patrolMoves(table, enemy, how));
     warringMoves(table);
   }
 
@@ -439,7 +447,7 @@
     return chasePatrol(table, enemy) || (given.length ? given[0].patrol : MKH.auto.patrol(enemy.code));
   }
 
-  function patrolMoves(table, enemy) {
+  function patrolMoves(table, enemy, how = {}) {
     const rule = patrolRule(table, enemy);
     const goals = patrolGoals(table, enemy, rule);
     const here = placeOf(table, enemy.at);
@@ -460,7 +468,11 @@
     }
     const steps = stepsToward(table, here, uids, enemy);
     if (steps.length !== 1) {
-      log(table, '알림 — 순찰 「' + nameOf(enemy.code) + '」: 갈 길이 ' + (steps.length ? '여럿이에요' : '없어요') + '. 손으로 옮겨 주세요.');
+      if (steps.length) {
+        askStep(table, enemy, steps, { word: '순찰', strike: how.strike });
+      } else {
+        log(table, '알림 — 순찰 「' + nameOf(enemy.code) + '」: 갈 길이 없어요. 손으로 옮겨 주세요.');
+      }
       return;
     }
     patrolStep(table, enemy, steps[0]);

@@ -172,7 +172,7 @@
           enemy.at = steps[0].uid;
           autoLog(table, '전쟁 「' + nameOf(enemy.code) + '」이(가) 다른 세력 적 쪽으로 「' + nameOf(steps[0].code) + '」에 갔어요.');
         } else if (steps.length > 1) {
-          log(table, '알림 — 전쟁 「' + nameOf(enemy.code) + '」: 갈 길이 여럿이에요. 대표 조사자가 골라 손으로 옮겨 주세요.');
+          askStep(table, enemy, steps, { word: '전쟁' });
         }
       });
   }
@@ -193,9 +193,16 @@
         const least = Math.min(...foes.map((other) => healthLeft(table, other)));
         const weakest = foes.filter((other) => healthLeft(table, other) === least);
         if (weakest.length > 1) {
-          log(
+          askOne(
             table,
-            '알림 — 전쟁 「' + nameOf(enemy.code) + '」: 칠 적(남은 체력 ' + least + ')이 여럿이에요. 대표 조사자가 골라 손으로 처리해 주세요.',
+            standingSeats(table)[0] || seatList(table)[0],
+            enemy,
+            weakest.map((other) => ({
+              text: nameOf(other.code),
+              tile: { enemy: other.uid },
+              effects: [{ op: 'warHit', from: enemy.uid, uid: other.uid }],
+            })),
+            '칠 적이 없어요.',
           );
           return;
         }

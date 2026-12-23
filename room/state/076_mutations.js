@@ -39,7 +39,7 @@
     return pool.filter((enemy) => reach(enemy) === best);
   }
 
-  /* 「변이 +n 가장 가까운|모든 <영어 특성>」: 조사자에게서 가장 가까운(같은 거리가 여럿이면 첫 적에 넣고 알림) · 판의 모든 그 특성 적에. */
+  /* 「변이 +n 가장 가까운|모든 <영어 특성>」: 조사자에게서 가장 가까운(같은 거리가 여럿이면 고른 적에) · 판의 모든 그 특성 적에. */
   function effectMutateTrait(table, seat, item, effect) {
     const pool = table.enemies.filter((enemy) => hasTraitCode(enemy.code, effect.trait));
     if (!pool.length) {
@@ -50,10 +50,9 @@
       pool.forEach((enemy) => addMutations(table, enemy, effect.count));
       return;
     }
-    const near = nearestEnemies(table, seat, pool);
-    addMutations(table, near[0], effect.count);
-    if (near.length > 1) {
-      log(table, '알림 — 가장 가까운 ' + MKH.data.traitName(effect.trait) + ' 적이 여럿이에요. 다른 적이면 적 창의 변이 − + 로 옮겨 주세요.');
+    const enemy = oneFoe(table, seat, item, effect, nearestEnemies(table, seat, pool));
+    if (enemy) {
+      addMutations(table, enemy, effect.count);
     }
   }
 

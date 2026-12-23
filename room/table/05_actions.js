@@ -658,7 +658,7 @@
       openEncTop(ui.encTop);
     },
     encTopMove: (data) => openMove({ from: 'deck', index: Number(data.id), code: table().enc.deck[Number(data.id)] }),
-    enemyAttacks: () => change((next) => rules().enemyAttacks(next) || says().lastLog('적 단계', next)),
+    enemyAttacks: () => thenDecide(() => change((next) => rules().enemyAttacks(next) || says().lastLog('적 단계', next))),
     tokenDraw: () => thenDecide(() => change(drawToken)),
     drawnToken: (data) => {
       ui.drawnPick = ui.drawnPick === Number(data.id) ? -1 : Number(data.id);

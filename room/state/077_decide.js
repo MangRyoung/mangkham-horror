@@ -408,22 +408,23 @@
     drawEncounter(table, seat, true);
   }
 
-  /* 포식자의 부름: 가장 가까운 그 세력 적에 붙인다(같은 거리면 첫 적 — 알림). 변이체면 변이. 그 세력 적이 없으면 급증. 붙은 수치는 「적 보정 붙은: …」. */
+  /* 포식자의 부름: 가장 가까운 그 세력 적에 붙인다(같은 거리면 고른 적). 변이체면 변이. 그 세력 적이 없으면 급증. 붙은 수치는 「적 보정 붙은: …」. */
   function effectAttachNearestFaction(table, seat, item, effect) {
     const pool = table.enemies.filter((enemy) => enemy.at && MKH.auto.faction(enemy.code) === effect.name);
     if (!pool.length) {
       surgeFor(table, seat, item, effect.name + ' 적이 없어');
       return;
     }
-    const near = nearestEnemies(table, seat, pool);
-    if (item.shown !== undefined) {
-      shownToCard(table, item.shown, 'enemy:' + near[0].uid);
+    const enemy = oneFoe(table, seat, item, effect, nearestEnemies(table, seat, pool));
+    if (!enemy) {
+      return;
     }
-    if (near.length > 1) {
-      log(table, '알림 — 가장 가까운 ' + effect.name + ' 적이 여럿이라 「' + nameOf(near[0].code) + '」에 붙였어요. 다른 적이면 손으로 옮겨 주세요.');
+    const { shown = item.shown } = shownAgain(table, item.code);
+    if (shown !== undefined) {
+      shownToCard(table, shown, 'enemy:' + enemy.uid);
     }
-    if (effect.mutate && hasTraitCode(near[0].code, MUTATED)) {
-      addMutations(table, near[0], effect.mutate);
+    if (effect.mutate && hasTraitCode(enemy.code, MUTATED)) {
+      addMutations(table, enemy, effect.mutate);
     }
   }
 
@@ -433,7 +434,7 @@
     return enemyValue(table, enemy, 'fight');
   }
 
-  /* 추적: 전투값이 가장 높은 그 특성 적(같으면 첫 적 — 알림)에 변이를 놓고, 준비시켜 내 장소로 데려와 교전 · 공격. 없으면 급증. */
+  /* 추적: 전투값이 가장 높은 그 특성 적(같으면 고른 적)에 변이를 놓고, 준비시켜 내 장소로 데려와 교전 · 공격. 없으면 급증. */
   function effectHuntDown(table, seat, item, effect) {
     const pool = table.enemies.filter((enemy) => enemy.at && hasTraitCode(enemy.code, effect.trait));
     if (!pool.length || !seat || !seat.at) {
@@ -442,9 +443,9 @@
     }
     const top = Math.max(...pool.map((enemy) => enemyFight(table, enemy)));
     const best = pool.filter((enemy) => enemyFight(table, enemy) === top);
-    const hunter = best[0];
-    if (best.length > 1) {
-      log(table, '알림 — 전투값이 가장 높은 적이 여럿이라 「' + nameOf(hunter.code) + '」로 했어요. 다른 적이면 손으로 고쳐 주세요.');
+    const hunter = oneFoe(table, seat, item, effect, best);
+    if (!hunter) {
+      return;
     }
     addMutations(table, hunter, effect.mutate);
     hunter.exhausted = false;

@@ -4595,6 +4595,32 @@ MKH.auto = (function () {
     [/^조우 덱에서 꺼내 출현 (\S+) @ (\S+)$/, 'deckFoeAt', (found) => ({ code: found[1], place: found[2] })],
   );
   MORE_IF_CONDS.push([/^방금 카드 번호 (\S+)$/, (found) => ({ kind: 'eventCodeIs', want: true, codes: found[1].split('|') })]);
+  /* ── 조각 01_effects_world_zytally.js — 기호 토큰이 부르는 일: 장소에 토큰 놓기 · 손의 니알라토텝 하나 · 그림자 속 측근(실행 room/state 079999_zztally) ── */
+  /* 12-23 09:35 망령 「뒷면과 토큰 몇 장이 남았어요. 마저 하다」. */
+  EFFECTS.push(
+    [
+      /^(무작위|판정) 토큰 적 장소에 (\S+)$/,
+      'tokenToFoePlace',
+      (found) => ({ drawn: found[1] === '판정', codes: found[2].split('|') }),
+      ['주머니의 무작위(또는 이 판정에 나온) 토큰을 그 적이 있는 장소에 — 표시가 있는 장소일 때만', '무작위 토큰 적 장소에 90023'],
+    ],
+    [
+      /^손의 (\S+) 하나 공격하고 조우 덱에 섞기$/,
+      'handStrikeOne',
+      (found) => ({ codes: found[1].split('|') }),
+      ['손에 숨긴 그 적 가운데 고른 하나가 나를 공격하고 조우 덱으로', '손의 06306|06307 하나 공격하고 조우 덱에 섞기'],
+    ],
+    [
+      /^가까운 적의 공격 그림자까지 특성 (\S+)$/,
+      'nearStrikeShade',
+      (found) => ({ trait: found[1] }),
+      ['가장 가까운 그 특성 적의 공격 — 그림자 속 적은 그 적의 은폐 카드가 있는 곳으로 잼', '가까운 적의 공격 그림자까지 특성 Coterie'],
+    ],
+  );
+  MORE_IF_CONDS.push(
+    [/^쓰러진 조사자 카드 (\S+)$/, (found) => ({ kind: 'seatCodeDown', want: true, codes: found[1].split('|') })],
+    [/^내 장소 조사자 카드 (\S+)$/, (found) => ({ kind: 'seatCodeHere', want: true, codes: found[1].split('|') })],
+  );
   /* ── 조각 01_effects_world_zytold.js — 참조 카드의 토큰 글에 남아 있던 알림을 일로(실행 room/state 079999_zztold) ── */
   /* 12-23 03:34 망령 「시나리오 특수 기믹 있는거 그 외 있으면 정비 해두고」: 은폐 카드 다시 섞기 · 시나리오 더미가 삼키기 · 포식 주머니 · 정해진 조사자에게 · 조사자 카드의 파멸. */
   EFFECTS.push(
@@ -6932,7 +6958,7 @@ MKH.auto = (function () {
     ],
     /* 12-22 22:12 갈리는 뒷면이 갈래마다 맡길 카드가 다를 때(박물관 · 에즈틀리의 황야) — 조건을 붙일 수 있는 「넘기면 맡기기」. */
     [
-      /^세팅: 맡기기 (\S+)( 손으로| 덱에 섞기| 칸 없이)?$/,
+      /^세팅: 맡기기 (\S+)( 손으로| 덱에 섞기| 칸 없이| 혼자면 칸 없이)?$/,
       'step',
       (found) => ({ op: 'giveAsk', codes: found[1].split('|'), to: (found[2] || '').trim() }),
       ['따로 둔 카드를 누구에게 줄지 고르기(조건을 붙일 수 있음 — 손으로 · 덱에 섞기 · 슬롯 칸을 안 쓰는 자산으로)', '세팅: 맡기기 02139'],
@@ -8178,6 +8204,22 @@ MKH.auto = (function () {
       ['막간에서 잃은 그 대원을 조종하던(없었으면 대표) 조사자가 하는 일', '세팅: 잃은 대원의 조사자 08715: 공포 +1'],
     ],
     [/^표시 이름: (.+)$/, 'markName', (found) => ({ name: found[1] }), ['이 시나리오에서 장소의 표시 토큰을 부르는 이름', '표시 이름: 표적']],
+    /* 12-23 09:35 「토큰 몇 장」 — 기억을 두고 겨루기(나쁜 피). 실행 079999_zztally. */
+    [
+      /^표시 토큰 합: (\d+) (\S+) (\S+)$/,
+      'markTally',
+      (found) => ({ limit: Number(found[1]), code: found[2], counter: found[3] }),
+      [
+        '장소에 놓인 혼돈 토큰의 합(부호 무시)이 그만큼이면 토큰을 주머니로 돌리고 그 장소의 표시를 그 적의 수치로',
+        '표시 토큰 합: 6 90023 엘스페스_기억',
+      ],
+    ],
+    [
+      /^세팅: 탐사 성공마다 조우 덱 위 카드 섞기$/,
+      'step',
+      () => ({ op: 'exploreFeeds' }),
+      ['이 시나리오 동안 탐사에 성공할 때마다 조우 덱 맨 위 카드를 탐사 덱에', '세팅: 탐사 성공마다 조우 덱 위 카드 섞기'],
+    ],
     /* 막간 · 준비 안내의 물음 가운데 탁자가 아는 답(숨겨 둔 카드 · 지금 주요사건 …)을 미리 골라 둔다. 막간 id 자리의 「준비」는 펴기 전 안내. */
     [
       /^안내 답 (\S+) (\S+): (.+)$/,
@@ -10214,6 +10256,11 @@ MKH.auto = (function () {
     return (effects('scen', referenceCode, 'markName')[0] || { name: '' }).name;
   }
 
+  /* 「표시 토큰 합: 6 90023 엘스페스_기억」 — { limit, code, counter }, 없으면 undefined. */
+  function markTally(referenceCode) {
+    return effects('scen', referenceCode, 'markTally')[0];
+  }
+
   /* 「침습: 3 균열」 — { limit, name }, 없으면 undefined. */
   function incursion(code) {
     return effects('cards', code, 'incursion')[0];
@@ -10938,6 +10985,7 @@ MKH.auto = (function () {
     guideAnswers,
     guideCounts,
     markName,
+    markTally,
     around,
     count,
     assets: () => db.assets,

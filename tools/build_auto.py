@@ -3869,6 +3869,16 @@ def hoist_piles(out):
 SETUP_LINE = re.compile(r'^(?:\[[^\]]+\] )*(?:세팅|시작 적|알림|기록[^:]*): ')
 
 
+def drop_twice_asked(out):
+    """저절로 만든 「손으로」 줄 가운데 손으로 적은 줄이 대신하는 것을 걷는다: 순찰 갈 곳 ·
+    「넘기면 갈림」으로 묻는 뒷면에 남은 「넘기면 고르기: 손으로 | 손으로」 · 「나머지는 손으로」 알림을 걷는다(12-23 — 같은 물음이 두 번 떴다)."""
+    for lines in out['cards'].values():
+        if len([line for line in lines if line.startswith('순찰: ')]) > 1:
+            lines[:] = [line for line in lines if line != '순찰: 손으로']
+        if any(line.startswith('넘기면 갈림: ') for line in lines):
+            lines[:] = [line for line in lines if not re.fullmatch(r'넘기면 고르기: 손으로( \| 손으로)*', line) and '뒷면의 나머지 일은 카드 뒷면을' not in line]
+
+
 def settle_order(out):
     here = os.path.dirname(os.path.abspath(__file__))
     for reference, wanted in load(os.path.join(here, 'auto_manual.json')).get('scen', {}).items():
@@ -4077,6 +4087,7 @@ def main():
     merge_text_lines(out)
     merge_guide_starts(out)
     settle_order(out)
+    drop_twice_asked(out)
     hoist_piles(out)
     seat_after_places(out)
     drop_settled_notes(out)

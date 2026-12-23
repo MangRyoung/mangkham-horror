@@ -402,8 +402,11 @@
       (enemy) => seat.at && enemy.at === seat.at && (effect.all || !elite(enemy)) && (!effect.trait || hasTraitCode(enemy.code, effect.trait)),
     );
     if (!effect.all && here.length > 1) {
-      log(table, '알림 — 「' + nameOf(item.code) + '」: 회피할 적이 여럿이에요. 적 창에서 하나를 소진 · 교전 해제해 주세요.');
-      return;
+      const picked = oneFoe(table, seat, item, effect, here);
+      if (!picked) {
+        return;
+      }
+      here.splice(0, here.length, picked);
     }
     here.forEach((enemy) => slipAway(table, enemy));
     here.forEach((enemy) => evadedForced(table, seat, enemy));
@@ -638,10 +641,13 @@
     });
   }
 
-  /* 12-19 중심 차원 관문 면: 그 특성의 적에게 피해(구문 「특성 적 피해 …」). 여럿이면 첫 적에게 넣고 알린다(옮기는 것은 사람이). */
+  /* 12-19 중심 차원 관문 면: 그 특성의 적에게 피해(구문 「특성 적 피해 …」). 여럿이면 고른 적에게. */
   function effectTraitEnemyHit(table, seat, item, effect) {
     const targets = table.enemies.filter((enemy) => hasTraitCode(enemy.code, effect.trait));
-    const enemy = targets[0];
+    const enemy = oneFoe(table, seat, item, effect, targets);
+    if (!enemy && targets.length) {
+      return;
+    }
     if (!enemy || enemyImmune(table, enemy)) {
       log(
         table,
@@ -657,17 +663,7 @@
     }
     const count = effect.margin && (item.margin || 0) >= effect.margin ? effect.bigCount : effect.count;
     enemy.damage += count;
-    autoLog(
-      table,
-      '「' +
-        nameOf(item.code) +
-        '」 — 「' +
-        nameOf(enemy.code) +
-        '」에게 피해 ' +
-        count +
-        '.' +
-        (targets.length > 1 ? ' 그 특성의 적이 여럿이에요 — 다른 적이면 옮겨 주세요.' : ''),
-    );
+    autoLog(table, '「' + nameOf(item.code) + '」 — 「' + nameOf(enemy.code) + '」에게 피해 ' + count + '.');
     defeatIfDead(table, enemy);
   }
 
@@ -1312,7 +1308,11 @@
       .forEach((enemy) => {
         const steps = stepsToward(table, placeOf(table, enemy.at), uids, enemy);
         if (steps.length !== 1) {
-          log(table, '알림 — 「' + nameOf(enemy.code) + '」: 갈 길이 ' + (steps.length ? '여럿이에요' : '없어요') + '. 손으로 옮겨 주세요.');
+          if (steps.length) {
+            askStep(table, enemy, steps);
+          } else {
+            log(table, '알림 — 「' + nameOf(enemy.code) + '」: 갈 길이 없어요. 손으로 옮겨 주세요.');
+          }
           return;
         }
         enemy.at = steps[0].uid;
@@ -1972,6 +1972,7 @@
     nearDoom: effectNearDoom,
     hereTraitDoom: effectHereTraitDoom,
     floodNear: effectFloodNear,
+    floodThat: effectFloodUp,
     placeCluesHere: effectPlaceCluesHere,
     healHere: effectHealHere,
     eachHere: effectEachHere,

@@ -229,7 +229,7 @@
     const exhausted = new Map(table.enemies.map((enemy) => [enemy.uid, enemy.exhausted]));
     const others = table.enemies.filter((enemy) => !enemies.includes(enemy));
     table.enemies = enemies.filter((enemy) => !enemy.exhausted);
-    enemyAttacks(table);
+    enemyAttacks(table, true);
     table.enemies = others.concat(enemies.filter((enemy) => table.enemies.includes(enemy) || enemy.exhausted));
     table.enemies.forEach((enemy) => (enemy.exhausted = exhausted.get(enemy.uid)));
   }

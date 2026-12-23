@@ -192,9 +192,12 @@
         : word === '무작위'
           ? shuffle(neighbors(table, here)).slice(0, 1)
           : stepsToward(table, here, goals, enemy);
-    if (steps.length !== 1) {
-      const why = steps.length ? '갈 수 있는 길이 여럿이에요' : '갈 곳을 찾지 못했어요';
-      log(table, '알림 — 「' + nameOf(enemy.code) + '」 이동: ' + why + '. 손으로 옮겨 주세요.');
+    if (steps.length > 1) {
+      askStep(table, enemy, steps);
+      return;
+    }
+    if (!steps.length) {
+      log(table, '알림 — 「' + nameOf(enemy.code) + '」 이동: 갈 곳을 찾지 못했어요. 손으로 옮겨 주세요.');
       return;
     }
     putFoe(table, enemy, steps[0].uid);
@@ -310,7 +313,7 @@
       if (steps.length === 1) {
         putFoe(table, enemy, steps[0].uid);
       } else if (steps.length) {
-        log(table, '알림 — 「' + nameOf(enemy.code) + '」 이동: 갈 수 있는 길이 여럿이에요. 손으로 옮겨 주세요.');
+        askStep(table, enemy, steps);
       }
     }),
     pickedStrike: picked((table, seat, enemy) => strikeFrom(table, seat, enemy, false)),
@@ -398,7 +401,7 @@
       const spots = () => table.enemies.map((enemy) => enemy.uid + enemy.at).join();
       const before = spots();
       huntersMove(table);
-      if (spots() === before) {
+      if (spots() === before && !foeAsks(table).length) {
         runEffects(table, seat, item, effect.none);
       }
     },

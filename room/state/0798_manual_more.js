@@ -334,20 +334,24 @@
     }
   }
 
-  /* 판의 그 적을 그 장소 쪽으로 한 걸음 — 첫 걸음이 하나로 정해질 때만(실험체 → 기숙사). */
+  /* 판의 그 적을 그 장소 쪽으로 한 걸음 — 길이 갈리면 고른다(실험체 → 기숙사). */
   function stepFoeStep(table, step) {
     const goal = boardPlaceOf(table, step.places);
     table.enemies
       .filter((enemy) => step.codes.includes(enemy.code) && enemy.at)
       .forEach((enemy) => {
         const steps = goal && enemy.at !== goal.uid ? stepsToward(table, placeOf(table, enemy.at), [goal.uid], enemy) : [];
-        if (steps.length !== 1) {
+        if (steps.length > 1) {
+          askStep(table, enemy, steps);
+          return;
+        }
+        if (!steps.length) {
           log(
             table,
             '알림 — 「' +
               nameOf(enemy.code) +
               '」을(를) ' +
-              (goal ? '한 걸음 옮길 길이 하나로 정해지지 않아요' : '옮길 장소가 판에 없어요') +
+              (goal ? '한 걸음 옮길 길이 없어요' : '옮길 장소가 판에 없어요') +
               '. 손으로 옮겨 주세요.',
           );
           return;

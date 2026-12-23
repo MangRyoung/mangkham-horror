@@ -102,8 +102,11 @@
     step.codes.forEach((code) => liftBeside(table, code));
     step.codes.filter((code) => !table.aside.includes(code) && pullFace(table, code)).forEach((code) => table.aside.push(code));
     table.giveAsk = Array.from(new Set((table.giveAsk || []).concat(step.codes))).filter((code) => table.aside.includes(code));
-    if (step.to) {
-      table.giveTo = Object.assign({}, table.giveTo, Object.fromEntries(step.codes.map((code) => [code, step.to])));
+    /* 헴록 베일의 랜턴 「1인 게임이면 손 칸을 쓰지 않는다」. */
+    const alone = step.to === '혼자면 칸 없이';
+    const to = alone ? (table.order.length === 1 ? '칸 없이' : '') : step.to;
+    if (to) {
+      table.giveTo = Object.assign({}, table.giveTo, Object.fromEntries(step.codes.map((code) => [code, to])));
     }
   }
 

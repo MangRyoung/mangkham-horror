@@ -369,6 +369,7 @@
       seat.did = (seat.did || []).concat('탐사 성공');
       moveSeat(table, seat, place.uid, false);
       settleBoard(table);
+      feedExplore(table);
       autoLog(table, seat.name + ': 탐사 — 「' + nameOf(code) + '」을(를) 옆에 놓고 그리로 이동했어요.');
       return -1;
     }

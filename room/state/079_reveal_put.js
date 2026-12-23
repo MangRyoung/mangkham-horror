@@ -102,7 +102,7 @@
     autoLog(table, '「' + placeWord(place) + '」에 파멸 +' + effect.by + ' (지금 ' + place.doom + ').');
   }
 
-  function enemyTarget(table, seat, item, pool, what, surge) {
+  function enemyTarget(table, seat, item, effect, pool, what, surge) {
     const free = pool.filter((enemy) => enemy.at && !hasCopy(enemy.attached, item.code));
     if (!free.length) {
       if (surge) {
@@ -113,33 +113,31 @@
       }
       return null;
     }
-    const near = nearestEnemies(table, seat, free);
-    if (near.length > 1) {
-      log(table, '알림 — 가장 가까운 ' + what + ' 적이 여럿이라 「' + nameOf(near[0].code) + '」에 붙였어요. 다른 적이면 손으로 옮겨 주세요.');
-    }
-    return near[0];
+    return oneFoe(table, seat, item, effect, nearestEnemies(table, seat, free));
   }
 
   /* 가장 가까운 그 특성 적에 붙이기(어둠 속의 방적자 · 협상 결렬). 같은 카드가 붙은 적은 빼고, 없으면 급증 · 알림. */
   function effectAttachNearestTrait(table, seat, item, effect) {
-    if (item.shown === undefined) {
+    const { shown = item.shown } = shownAgain(table, item.code);
+    if (shown === undefined) {
       return;
     }
     const pool = table.enemies.filter((enemy) => hasTraitCode(enemy.code, effect.trait));
-    const enemy = enemyTarget(table, seat, item, pool, MKH.data.traitName(effect.trait), effect.surge);
+    const enemy = enemyTarget(table, seat, item, effect, pool, MKH.data.traitName(effect.trait), effect.surge);
     if (enemy) {
-      shownToCard(table, item.shown, 'enemy:' + enemy.uid);
+      shownToCard(table, shown, 'enemy:' + enemy.uid);
     }
   }
 
   /* 이름이 적힌 적에 붙이기(채울 수 없는 피의 갈망 → 루가루). */
   function effectAttachEnemyCode(table, seat, item, effect) {
-    if (item.shown === undefined) {
+    const { shown = item.shown } = shownAgain(table, item.code);
+    if (shown === undefined) {
       return;
     }
     const pool = table.enemies.filter((enemy) => effect.codes.includes(enemy.code));
-    const enemy = enemyTarget(table, seat, item, pool, '「' + nameOf(effect.codes[0]) + '」', false);
+    const enemy = enemyTarget(table, seat, item, effect, pool, '「' + nameOf(effect.codes[0]) + '」', false);
     if (enemy) {
-      shownToCard(table, item.shown, 'enemy:' + enemy.uid);
+      shownToCard(table, shown, 'enemy:' + enemy.uid);
     }
   }

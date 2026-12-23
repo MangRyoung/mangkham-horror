@@ -1253,8 +1253,9 @@
     const before = { attack: table.lastAttack, damage: enemyDamage(table), count: table.enemies.length - elites.length };
     delete table.lastAttack;
     table.enemies = table.enemies.filter((enemy) => !elites.includes(enemy));
-    enemyAttacks(table);
-    const attacked = Boolean(table.lastAttack) || enemyDamage(table) !== before.damage || table.enemies.length < before.count;
+    enemyAttacks(table, true);
+    const attacked =
+      foeAsks(table).length > 0 || Boolean(table.lastAttack) || enemyDamage(table) !== before.damage || table.enemies.length < before.count;
     table.enemies.forEach((enemy) => exhausted.has(enemy.uid) && (enemy.exhausted = exhausted.get(enemy.uid)));
     table.enemies = table.enemies.concat(elites);
     if (!attacked) {
@@ -1269,11 +1270,22 @@
     return table.enemies.reduce((sum, enemy) => sum + (enemy.damage || 0), 0);
   }
 
-  function enemyAttacks(table) {
-    huntersMove(table);
-    if (currentThreadCodes(table).some((code) => MKH.auto.huntTwice(code))) {
-      huntersMove(table);
+  /* now: 적 단계 밖에서 「적 단계처럼」(고른 적은 고른 자리에서 바로 공격) — 그 밖에는 갈림길을 다 고를 때까지 공격을 미룬다. */
+  function enemyAttacks(table, now = false) {
+    if (!now && table.strikeWait && holdAttacks(table)) {
+      return;
     }
+    const twice = currentThreadCodes(table).some((code) => MKH.auto.huntTwice(code));
+    huntersMove(table, { strike: now, again: twice });
+    if (twice) {
+      huntersMove(table, { strike: now });
+    }
+    if (now || !holdAttacks(table)) {
+      strikeAll(table);
+    }
+  }
+
+  function strikeAll(table) {
     const struck = massiveAttacks(table);
     warringAttacks(table);
     const attackers = table.enemies.filter(

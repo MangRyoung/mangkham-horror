@@ -68,6 +68,7 @@
   /* 12-19 망령 「마지막 주요사건의 「고대의 존재를 쓰러뜨리면 결말」」: 주요사건 카드에도 목표를 둘 수 있다 — 그때는 주요목적이 이미 치워져 있다.
      「목표: … → 결말 Rn」은 넘기지 않고 결말을 적어 둔다. 12-22 「차례대로 전부」: 목표 줄은 여럿 둘 수 있고(하나라도 이루면), 주요사건도 결말이 없는 목표면 넘긴다. */
   function checkObjective(table, event = {}) {
+    sweepTally(table);
     eachAct(table, () => checkDeckObjective(table, 'act', event));
     checkDeckObjective(table, 'agenda', event);
     checkPlaceObjectives(table, event);

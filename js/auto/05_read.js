@@ -657,6 +657,11 @@
     return (effects('scen', referenceCode, 'markName')[0] || { name: '' }).name;
   }
 
+  /* 「표시 토큰 합: 6 90023 엘스페스_기억」 — { limit, code, counter }, 없으면 undefined. */
+  function markTally(referenceCode) {
+    return effects('scen', referenceCode, 'markTally')[0];
+  }
+
   /* 「침습: 3 균열」 — { limit, name }, 없으면 undefined. */
   function incursion(code) {
     return effects('cards', code, 'incursion')[0];
@@ -1381,6 +1386,7 @@
     guideAnswers,
     guideCounts,
     markName,
+    markTally,
     around,
     count,
     assets: () => db.assets,

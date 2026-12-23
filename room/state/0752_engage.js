@@ -9,6 +9,7 @@
 
   function engageSweep(before, after) {
     dropEngageAsks(after);
+    dropMoveAsks(after);
     after.enemies.forEach((enemy) => {
       const was = ((before && before.enemies) || []).find((one) => one.uid === enemy.uid);
       settleCalm(before, after, was, enemy);
@@ -16,6 +17,9 @@
         engageIfAlone(after, enemy, null);
       }
     });
+    if (before) {
+      resumeAttacks(after);
+    }
   }
 
   function settleCalm(before, after, was, enemy) {

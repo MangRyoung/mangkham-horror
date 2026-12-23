@@ -117,29 +117,21 @@
     surgeFor(table, seat, item, '조건대로');
   }
 
-  /* 가장 가까운 그 특성 적 하나(같은 거리에 여럿이면 null — 알림). */
+  /* 가장 가까운 그 특성 적 하나(같은 거리에 여럿이면 고르게 하고 null). */
   /* 12-20 요제프의 침실 「라운드 끝에 … 가장 가까운 은빛 황혼회 적에 파멸」: 조사자가 없는 판의 강제(장소)면 그 장소에서 센다. */
-  function nearestTraitEnemy(table, seat, item, trait) {
+  function nearestTraitEnemy(table, seat, item, effect) {
+    const { trait } = effect;
     const pool = table.enemies.filter((enemy) => enemy.at && hasTraitCode(enemy.code, trait));
     const from = seat && seat.at ? seat : item.place ? { at: item.place } : seat;
     const near = pool.length ? nearestEnemies(table, from, pool) : [];
-    if (near.length !== 1) {
-      log(
-        table,
-        '알림 — 「' +
-          nameOf(item.code) +
-          '」: ' +
-          (near.length
-            ? '가장 가까운 ' + MKH.data.traitName(trait) + ' 적이 여럿이에요. 골라서 카드대로 해 주세요.'
-            : MKH.data.traitName(trait) + ' 적이 판에 없어요.'),
-      );
-      return null;
+    if (!near.length) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: ' + MKH.data.traitName(trait) + ' 적이 판에 없어요.');
     }
-    return near[0];
+    return oneFoe(table, seat, item, effect, near);
   }
 
   function effectNearTraitDoom(table, seat, item, effect) {
-    const enemy = nearestTraitEnemy(table, seat, item, effect.trait);
+    const enemy = nearestTraitEnemy(table, seat, item, effect);
     if (enemy) {
       enemy.doom = Math.max(0, (enemy.doom || 0) + effect.by);
       autoLog(table, '「' + nameOf(enemy.code) + '」에 파멸 ' + signedOf(effect.by) + ' (지금 ' + enemy.doom + ').');
@@ -157,7 +149,7 @@
   }
 
   function effectNearTraitStrike(table, seat, item, effect) {
-    const enemy = seat.at ? nearestTraitEnemy(table, seat, item, effect.trait) : null;
+    const enemy = seat.at ? nearestTraitEnemy(table, seat, item, effect) : null;
     if (enemy) {
       strikeFrom(table, seat, enemy, false);
     }
@@ -261,18 +253,14 @@
   function effectNearDoom(table, seat, item, effect) {
     const pool = doomlessEnemies(table, effect);
     const near = pool.length ? nearestEnemies(table, seat, pool) : [];
-    if (near.length !== 1) {
-      log(
-        table,
-        '알림 — 「' +
-          nameOf(item.code) +
-          '」: ' +
-          (near.length ? '가장 가까운 적이 여럿이에요. 골라서 파멸을 놓아 주세요.' : '파멸을 놓을 적이 없어요.'),
-      );
-      return;
+    if (!near.length) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 파멸을 놓을 적이 없어요.');
     }
-    near[0].doom = (near[0].doom || 0) + effect.by;
-    autoLog(table, '「' + nameOf(near[0].code) + '」에 파멸 ' + signedOf(effect.by) + ' (지금 ' + near[0].doom + ').');
+    const enemy = oneFoe(table, seat, item, effect, near);
+    if (enemy) {
+      enemy.doom = (enemy.doom || 0) + effect.by;
+      autoLog(table, '「' + nameOf(enemy.code) + '」에 파멸 ' + signedOf(effect.by) + ' (지금 ' + enemy.doom + ').');
+    }
   }
 
   function effectHereTraitDoom(table, seat, item, effect) {
@@ -290,25 +278,28 @@
     return !place.noFlood && (place.flood || 0) < (cap === null ? FLOOD_MAX : cap);
   }
 
-  /* 차오르는 물 · 물속의 무언가: 내 장소부터 가장 가까운, 범람을 올릴 수 있는 장소 — 같은 거리에 여럿이면 알림. */
+  /* 차오르는 물 · 물속의 무언가: 내 장소부터 가장 가까운, 범람을 올릴 수 있는 장소 — 같은 거리에 여럿이면 고른 곳. */
   function effectFloodNear(table, seat, item) {
     const here = placeOf(table, seat.at);
     const far = here ? distancesFrom(table, [here]) : new Map();
     const pool = table.places.filter((place) => canFlood(place) && far.has(place.uid));
     const best = Math.min(...pool.map((place) => far.get(place.uid)));
     const near = pool.filter((place) => far.get(place.uid) === best);
-    if (near.length !== 1) {
-      log(
-        table,
-        '알림 — 「' +
-          nameOf(item.code) +
-          '」: ' +
-          (near.length ? '범람을 올릴 가장 가까운 장소가 여럿이에요. 골라서 올려 주세요.' : '범람을 올릴 장소가 없어요.'),
-      );
-      return;
+    askOne(
+      table,
+      seat,
+      item,
+      near.map((place) => ({ text: placeWord(place), tile: { place: place.uid }, effects: [{ op: 'floodThat', place: place.uid }] })),
+      '범람을 올릴 장소가 없어요.',
+    );
+  }
+
+  function effectFloodUp(table, seat, item, effect) {
+    const place = placeOf(table, effect.place);
+    if (place && canFlood(place)) {
+      setFlood(place, (place.flood || 0) + 1);
+      autoLog(table, '「' + placeWord(place) + '」의 범람을 한 단계 올렸어요.');
     }
-    setFlood(near[0], (near[0].flood || 0) + 1);
-    autoLog(table, '「' + nameOf(near[0].code) + '」의 범람을 한 단계 올렸어요.');
   }
 
   function effectPlaceCluesHere(table, seat, item, effect) {
