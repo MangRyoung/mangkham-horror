@@ -3046,15 +3046,20 @@ img.gi {
   gap: 4px;
   min-width: 0;
 }
-.moodrow.emotes {
+/* 12-23 휴대폰: 표정이 여럿이면 단추가 좁아져 글자가 한 자씩 세로로 꺾였다 — 두 줄 다 꺾지 않고 옆으로 민다. */
+.moodrow {
   overflow-x: auto;
   scrollbar-width: none;
+}
+.moodrow small,
+.moodrow .mood:not(.sayoff) {
+  flex: none;
+  white-space: nowrap;
 }
 .moodrow.emotes .mood {
   flex: 1 0 auto;
   padding: 2px 7px;
   font-size: 12px;
-  white-space: nowrap;
 }
 /* 주요사건 · 주요목적 창: 큰 가로 그림 + 오른쪽 수치와 글. */
 .actart.wideart {
