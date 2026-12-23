@@ -1616,14 +1616,15 @@ MKH.auto = (function () {
       ['올린 이 카드를 버리는 대신', '이 올린 카드 판정 뒤 손으로'],
     ],
     [
-      /^자산 고르기( 같은 장소)?(?: 특성 (\S+))?(?: 종류 (\S+))?( 라운드 한 번씩)?: (.+)$/,
+      /^자산 고르기( 같은 장소)?(?: 특성 (\S+))?(?: 종류 (\S+))?( 칸 있는)?( 라운드 한 번씩)?: (.+)$/,
       'withAsset',
       (found) => ({
         here: Boolean(found[1]),
         traits: found[2] ? found[2].split('|') : [],
         uses: found[3] ? found[3].split('|') : [],
-        once: Boolean(found[4]),
-        effects: parseLinked(found[5]),
+        slotted: Boolean(found[4]),
+        once: Boolean(found[5]),
+        effects: parseLinked(found[6]),
       }),
       ['내(같은 장소 조사자의) 자산을 하나 골라 「고른 자산 …」 일들을', '자산 고르기 같은 장소 특성 Spell|Relic: 고른 자산 토큰 +3'],
     ],
@@ -4783,6 +4784,33 @@ MKH.auto = (function () {
     ],
     [/^열쇠 든 조사자 쓰러짐 (\S+)$/, (found) => ({ kind: 'keyLost', want: true, codes: found[1].split('|') })],
   );
+  /* ── 조각 01_effects_world_zzreveal.js — 폭로에 끝까지 「손으로」 남아 있던 일(실행 room/state 079999_zzreveal) ── */
+  /* 12-23 09:35 망령 「마저 하다」: 과거로 되돌리기 · 미끼를 더해 섞기 · 그림자 속 적의 공격 · 랜턴을 끄고 먼 곳에. */
+  EFFECTS.push(
+    [
+      /^특성 장소 골라 더미 (\S+)에 섞고 밑 장소로 (\S+)$/,
+      'placeToPast',
+      (found) => ({ name: found[1], trait: found[2] }),
+      [
+        '그 특성의 장소 하나를 골라 더미에 섞고, 그 밑에 있던(따로 둔 같은 기호의) 장소를 그 자리에',
+        '특성 장소 골라 더미 탐사에 섞고 밑 장소로 Ancient',
+      ],
+    ],
+    [
+      /^은폐 카드 가장 많은 장소에 미끼 놓고 섞기$/,
+      'decoyMost',
+      () => ({}),
+      ['은폐 카드가 가장 많은 장소에 미끼를 더하고 그곳의 은폐 카드를 모두 덮어 섞기', '은폐 카드 가장 많은 장소에 미끼 놓고 섞기'],
+    ],
+    [/^그림자 적 모두의 공격$/, 'shadeStrikes', () => ({}), ['그림자 속 적이 모두 나를 공격', '그림자 적 모두의 공격']],
+    [
+      /^카드 뒤집어 가장 먼 빈 장소에 (\S+)$/,
+      'castAway',
+      (found) => ({ codes: found[1].split('|') }),
+      ['누가 조종하든 · 어느 장소에 있든 그 카드를 다른 면으로 뒤집어 모두에게서 가장 먼 빈 장소에', '카드 뒤집어 가장 먼 빈 장소에 10610a|10611a'],
+    ],
+  );
+  MORE_IF_CONDS.push([/^그림자 적 (있음|없음)$/, (found) => ({ kind: 'shadeFoe', want: found[1] === '있음' })]);
   /* ── 조각 01_effects_world_zzzwrap.js — 크툴루 판(아컴에 닥친 파멸 2부) · 한겨울 축하연의 남은 일(실행 room/state 079999_zzzzzwrap) ── */
   /* 12-23 09:35 망령 「아직 손으로 하는 것 … 마저 하다」. */
   EFFECTS.push(

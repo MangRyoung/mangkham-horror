@@ -1048,6 +1048,7 @@
     return owners.flatMap((owner) =>
       owner.play
         .filter((asset) => asset.uid !== item.uid && (MKH.data.card(asset.code) || {}).type_code === 'asset' && traitsFit(asset.code, effect.traits))
+        .filter((asset) => !effect.slotted || (MKH.data.card(asset.code) || {}).slot)
         .filter((asset) => !effect.uses.length || effect.uses.includes(MKH.auto.usesLabel(asset.code)))
         .filter((asset) => assetSuits(asset, effect.effects) && !(effect.once && !eachFree(table, item.code + '/' + asset.uid)))
         .map((asset) => ({

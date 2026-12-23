@@ -442,14 +442,15 @@
       ['올린 이 카드를 버리는 대신', '이 올린 카드 판정 뒤 손으로'],
     ],
     [
-      /^자산 고르기( 같은 장소)?(?: 특성 (\S+))?(?: 종류 (\S+))?( 라운드 한 번씩)?: (.+)$/,
+      /^자산 고르기( 같은 장소)?(?: 특성 (\S+))?(?: 종류 (\S+))?( 칸 있는)?( 라운드 한 번씩)?: (.+)$/,
       'withAsset',
       (found) => ({
         here: Boolean(found[1]),
         traits: found[2] ? found[2].split('|') : [],
         uses: found[3] ? found[3].split('|') : [],
-        once: Boolean(found[4]),
-        effects: parseLinked(found[5]),
+        slotted: Boolean(found[4]),
+        once: Boolean(found[5]),
+        effects: parseLinked(found[6]),
       }),
       ['내(같은 장소 조사자의) 자산을 하나 골라 「고른 자산 …」 일들을', '자산 고르기 같은 장소 특성 Spell|Relic: 고른 자산 토큰 +3'],
     ],
