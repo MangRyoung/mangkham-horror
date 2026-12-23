@@ -83,6 +83,9 @@
       log(table, seat.name + ': 「' + nameOf(item.code) + '」 — ' + act.label + '은(는) 지금 쓸 수 없어요(조건이 안 맞아요).');
       return;
     }
+    if (actStopped(table, seat, item, act.fast ? '신속' : '행동')) {
+      return;
+    }
     runEffects(table, seat, item, actSteps(act, false));
     openActTest(table, seat, item.code, act, targetUid, item);
     runEffects(table, seat, item, actSteps(act, true));
@@ -447,6 +450,7 @@
           label: button.label,
           ready:
             !spentWords(table, item.owner, item.code, index) &&
+            !buttonBarred(table, item.owner, item, button) &&
             button.effects.every((effect) => !NEEDS[effect.op] || NEEDS[effect.op](table, item, effect, item.owner)),
           why: unmetWords(table, item.owner, item.id === 'seat' ? null : item, index).join(' · '),
         })),
@@ -553,7 +557,7 @@
       seat.once = false;
       seat.done = false;
       /* 12-22 보아뱀 「다음 정비에 소진된 카드가 준비되지 않는다」. */
-      seat.play.forEach((item) => (item.exhausted = Boolean(seat.stayDown && item.exhausted)));
+      seat.play.forEach((item) => (item.exhausted = Boolean((seat.stayDown || heldDown(table, item)) && item.exhausted)));
       delete seat.stayDown;
       seat.pressed = [];
       upkeepCards(table, seat);

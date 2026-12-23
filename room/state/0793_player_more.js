@@ -1088,7 +1088,7 @@
       owner.backCost = Math.max(0, Number((MKH.data.card(asset.code) || {}).cost) || 0);
       leaveZone(table, owner, 'play', asset.uid, true);
     },
-    준비: (table, owner, asset) => (asset.exhausted = false),
+    준비: (table, owner, asset) => (asset.exhausted = asset.exhausted && heldDown(table, asset)),
     소진: (table, owner, asset) => (asset.exhausted = true),
   };
 

@@ -486,6 +486,7 @@
   function cardDefeat(table, seat) {
     seat.defeated = 'card';
     table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
+    dropHeld(table, seat, '쓰러짐');
     autoLog(table, seat.name + ': 카드 효과로 쓰러져 이번 시나리오에서 빠져요(외상은 카드 · 결말 글대로).');
     noteLeftBehind(table, seat);
   }
@@ -618,6 +619,7 @@
       seat.defeated = 'resign';
       table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
       autoLog(table, seat.name + ': 카드 효과로 후퇴해 이번 시나리오에서 빠져요.');
+      dropHeld(table, seat, '후퇴');
     });
   }
 

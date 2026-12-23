@@ -345,7 +345,7 @@
       effects.filter((effect) => effect.op === 'forcedIf').every((effect) => FORCED_IF[effect.when](table, item, seat, effect.arg));
     const line = autoOn(table) && MKH.auto.insteadDefeat(enemy.code).find(fits);
     if (!line) {
-      return false;
+      return foeSaved(table, seat, enemy);
     }
     autoLog(table, '「' + nameOf(enemy.code) + '」 — 쓰러지는 대신 카드대로 했어요.');
     runEffects(

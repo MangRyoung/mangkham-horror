@@ -711,7 +711,9 @@
     const place = placeOf(table, seat.at);
     const found = Math.min(
       effect.count,
-      place && !clueBarred(table, place, true) && !ruleBarred(table, seat, '단서 찾기', '단서를 발견하지 못해요') ? place.clues : 0,
+      place && !clueBarred(table, place, true) && !ruleBarred(table, seat, '단서 찾기', '단서를 발견하지 못해요')
+        ? clueCap(table, place, place.clues)
+        : 0,
     );
     if (found) {
       place.clues -= found;
@@ -2027,7 +2029,7 @@
     draw: effectDraw,
     mill: effectMill,
     exhaust: (table, seat, item) => (item.exhausted = true),
-    ready: (table, seat, item) => (item.exhausted = false),
+    ready: (table, seat, item) => (item.exhausted = item.exhausted && heldDown(table, item)),
     tokens: (table, seat, item, effect) => (item.tokens = Math.max(0, (item.tokens || 0) + effect.by)),
     hypothesis: (table, seat, item, effect) => {
       item.hypothesis = effect.name;
@@ -2208,7 +2210,8 @@
     const button = MKH.auto.buttons(card.code)[index];
     const unmet = button ? button.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, card, effect, seat)) : [];
     const spent = spentWords(table, seat, card.code, index);
-    return Array.from(new Set((spent ? [spent] : []).concat(unmet.map((effect) => NEED_WORDS[effect.op]))));
+    const barred = button ? buttonBarred(table, seat, card, button) : '';
+    return Array.from(new Set([spent, barred].filter(Boolean).concat(unmet.map((effect) => NEED_WORDS[effect.op]))));
   }
 
   const NEEDS = {
@@ -2330,7 +2333,7 @@
       return;
     }
     const unmet = button.effects.filter((effect) => NEEDS[effect.op] && !NEEDS[effect.op](table, card, effect, seat));
-    if (unmet.length) {
+    if (unmet.length || buttonBarred(table, seat, card, button)) {
       log(
         table,
         seat.name +
@@ -2363,6 +2366,9 @@
     const foe = table.enemies.find((enemy) => enemy.uid === card.uid);
     if (parley && (actBanned(table, seat, '교섭') || (foe && foeRule(table, foe, '교섭 안 됨')))) {
       log(table, '알림 — 「' + nameOf(card.code) + '」: 지금은 교섭할 수 없어요(판에 나온 카드의 효과).');
+      return;
+    }
+    if (parley && !parleyToll(table, seat)) {
       return;
     }
     if (parley) {

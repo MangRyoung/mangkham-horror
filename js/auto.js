@@ -3119,6 +3119,8 @@ MKH.auto = (function () {
     RULE_ACTS,
     '자원 얻기|카드 뽑기|정비 뽑기|정비 자원|단서 찾기|단서 쓰기|올리기|능력 올리기|신속 내기|공포 치유|피해 치유|탑승',
     '자산 내기|이벤트 내기',
+    /* 12-23 참고 글로만 있던 것(room/state 079999_zzzzzzzbars.js). */
+    '신속 발동|장소 (?:신속|행동|반응) 발동|홀수 비용|홀수 아이콘|홀수 낱말|올리기 둘째|둘째 이동|교섭 손 없이',
     '내기 특성 [A-Za-z_|]+',
   ].join('|');
   const SEAT_RULE_PARTS = [
@@ -3165,7 +3167,7 @@ MKH.auto = (function () {
     [/^음수 토큰 두 배$/, () => ({ rule: '음수 두 배' })],
     [/^열쇠 토큰 두 배$/, () => ({ rule: '열쇠 두 배' })],
     /* 적 · 장소에 붙는 규칙. */
-    [/^(이동 안 함|빈 공간 들어감|교전 안 함|교섭 안 됨|조사로만 단서|복수로 침)$/, (found) => ({ rule: found[1] })],
+    [/^(이동 안 함|빈 공간 들어감|교전 안 함|교섭 안 됨|조사로만 단서|복수로 침|단서 하나씩)$/, (found) => ({ rule: found[1] })],
     [/^적 못 들어감(?: 특성 (\S+))?$/, (found) => ({ rule: '적 못 들어감', trait: found[1] || '' })],
     [/^못 들어감 범람 안 된 곳$/, () => ({ rule: '못 들어감', not: false, by: '마른 곳', words: [] })],
     [/^못 들어감 (아님 )?(특성|카드) (\S+)$/, (found) => ({ rule: '못 들어감', not: Boolean(found[1]), by: found[2], words: found[3].split('|') })],
@@ -5018,6 +5020,22 @@ MKH.auto = (function () {
     [/^붙잡힌 조사자 풀기$/, 'freeCaptured', () => ({}), ['내 장소에 붙잡힌 조사자 하나를 풀어 줌', '붙잡힌 조사자 풀기']],
     [/^이 조사자 풀기$/, 'freeMe', () => ({}), ['붙잡힘에서 풀려남', '이 조사자 풀기']],
   );
+  /* ── 조각 01_effects_world_zzzzzbars.js — 막는 규칙의 조건 · 일(능력 막기 · 쓰러지는 대신 · 방해물, 실행 room/state 079999_zzzzzzzbars) ── */
+  EFFECTS.push(
+    [/^이 적 남은 체력 1$/, 'foeToOne', () => ({}), ['이 적의 남은 체력이 1이 될 때까지 피해를 치유', '이 적 남은 체력 1']],
+    [
+      /^내 장소 붙은 카드 버리기 특성 (\S+)$/,
+      'shedHere',
+      (found) => ({ traits: found[1].split('|') }),
+      ['내 장소에 붙은 그 특성 카드를 모두 버리기', '내 장소 붙은 카드 버리기 특성 Obstacle'],
+    ],
+  );
+  MORE_IF_CONDS.push(
+    [/^이 적 유일$/, () => ({ kind: 'uniqueFoe', want: true })],
+    [/^이 적 유일 아님$/, () => ({ kind: 'uniqueFoe', want: false })],
+    [/^조사자 쓰러짐 (\S+)$/, (found) => ({ kind: 'seatFell', want: true, codes: found[1].split('|') })],
+    [/^여기 보급품 없음 (\S+)$/, (found) => ({ kind: 'supplyLacks', want: true, name: found[1] })],
+  );
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [
@@ -5495,7 +5513,12 @@ MKH.auto = (function () {
       ['내 교섭 판정에만 붙는 수', '교섭 난이도: -2'],
     ],
     [
-      /^(손에|위협 영역에) 있는 동안: ((?:올리기|자산 내기|이벤트 내기|이동|자원|뽑기|교섭|조사|전투) 막기|손 크기 -\d+|비용 [+-]\d+|(?:의지|지식|힘|민첩) [+-]\d+)$/,
+      new RegExp(
+        '^(손에|위협 영역에) 있는 동안: ((?:올리기|자산 내기|이벤트 내기|이동|자원|뽑기|교섭|조사|전투) 막기|' +
+          '못 함 (?:공격 특성 \\S+|' +
+          RULE_BANS +
+          ')|손 크기 -\\d+|비용 [+-]\\d+|(?:의지|지식|힘|민첩) [+-]\\d+)$',
+      ),
       'whileHeld',
       (found) => Object.assign({ zone: found[1] === '손에' ? 'hand' : 'threat' }, heldRule(found[2])),
       ['손에 들고 있거나 위협 영역에 있는 동안 걸리는 것(약점)', '손에 있는 동안: 의지 -2'],
@@ -8660,6 +8683,13 @@ MKH.auto = (function () {
       ['따로 둔 그 카드를 셈만큼 더미로', '세팅: 더미 탐사에 복수 점수만큼 더하기 04083'],
     ],
   );
+  /* ── 조각 03_syntax_vubars.js — 장소 · 주요사건이 거는 「적이 쓰러지려 하면 대신 …」(실행 room/state 079999_zzzzzzzbars) ── */
+  SYNTAX.push([
+    /^적 쓰러지는 대신( 여기)?(?: 특성 (\S+))?( 약점 빼고)?: (.+)$/,
+    'foeInstead',
+    (found) => ({ here: Boolean(found[1]), trait: found[2] || '', notWeak: Boolean(found[3]), effects: parseEffects(found[4]) }),
+    ['그 적이(여기 있는 · 그 특성의) 쓰러지려 할 때 대신 하는 일', '적 쓰러지는 대신 특성 Cultist 약점 빼고: 이 적 남은 체력 1'],
+  ]);
   /* ── 조각 04_check.js — 줄 종류 · 추천기 · 본보기 · 구문 확인 ── */
   /* 12-09 14:22 망령 「스크립트도 구문으로 넣을 수 있게」: 커스텀 카드 편집기가 쓰는 것 둘 — 쓸 수 있는 구문의 본보기(cardGuide)와 적은 줄의 확인(check).
      카드에 적을 수 있는 종류는 표 CARD_KINDS(시나리오 준비 · 주머니 구문은 카드에 적어도 탁자가 읽지 않는다). */
@@ -8673,6 +8703,7 @@ MKH.auto = (function () {
     'gate',
     'payBlock',
     'insteadDefeat',
+    'foeInstead',
     'insteadAdvance',
     'insteadDoom',
     'incursion',
@@ -8861,6 +8892,7 @@ MKH.auto = (function () {
     gate: '드나드는 문',
     always: '판에 있는 동안 늘',
     insteadDefeat: '쓰러지는 대신',
+    foeInstead: '적이 쓰러지는 대신',
     insteadAdvance: '파멸로 넘어가는 대신',
     purgeUnder: '떠나면 밑 카드 빼기',
     leavePursuit: '떠나면 추격 영역으로',
@@ -10345,6 +10377,11 @@ MKH.auto = (function () {
     return effects('cards', code, 'haunted').map((line) => line.effects);
   }
 
+  /* 장소 · 주요사건 · 목적이 거는 「적 쓰러지는 대신 …」. */
+  function foeInstead(code) {
+    return effects('cards', code, 'foeInstead');
+  }
+
   /* 이 적이 쓰러지는 대신 하는 일들(구문 「쓰러지는 대신: …」). */
   function insteadDefeat(code) {
     return effects('cards', code, 'insteadDefeat').map((line) => line.effects);
@@ -10951,6 +10988,7 @@ MKH.auto = (function () {
     fixedToken,
     forced,
     insteadDefeat,
+    foeInstead,
     insteadAdvance,
     insteadDoom,
     incursion,

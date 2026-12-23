@@ -3876,6 +3876,9 @@ def drop_twice_asked(out):
     for code, lines in out['cards'].items():
         if len([line for line in lines if line.startswith('순찰: ')]) > 1:
             lines[:] = [line for line in lines if line != '순찰: 손으로']
+        # 12-23: 조사 · 전투 · 회피가 이미 단추로 처리되는 카드(남은 「행동 …」 줄이 없음)에 붙은 보정 알림.
+        if not any(line.startswith('행동 ') for line in lines):
+            lines[:] = [line for line in lines if line != BONUS_NOTE]
         if code in flipped:
             lines[:] = [line for line in lines if not (line.startswith('폭로: 알림 ') and '나머지 폭로는 카드대로' in line)]
         if any(line.startswith('넘기면 갈림: ') for line in lines):

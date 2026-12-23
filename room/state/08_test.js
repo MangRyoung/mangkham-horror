@@ -57,6 +57,7 @@
     log(table, seat.name + ': ' + label + '을(를) 시작했어요' + (usesAction ? '(행동 1)' : '') + '.');
     seat.tests = { round: table.round, count: (seat.tests || {}).round === table.round ? seat.tests.count + 1 : 1 };
     warnBanned(table, seat, label);
+    warnFoeBan(table, seat, kind, targetUid);
     if (usesAction) {
       payExtra(table, seat, TEST_ACTS[kind]);
     }
@@ -97,6 +98,9 @@
     const place = placeOf(table, placeUid);
     const source = code || place.code;
     const test = MKH.auto.placeTests(source)[index];
+    if (actStopped(table, seat, { code: source }, '행동')) {
+      return;
+    }
     startTest(table, seat, test.skill);
     table.test.difficulty = test.difficulty;
     table.test.source = source;
@@ -700,6 +704,10 @@
     if (ban) {
       return '「' + nameOf(ban.code) + '」이(가) 없을 때만';
     }
+    const barred = commitBar(table, seat, code);
+    if (barred) {
+      return barred;
+    }
     return MKH.auto
       .commitRules(code)
       .map((cond) => COMMIT_CHECKS[cond.kind](table, seat, test, cond))
@@ -835,7 +843,7 @@
     if (outcome === 'clue' && place && (clueBarred(table, place) || ruleBan(table, seat, '단서 찾기'))) {
       log(table, '알림 — 「' + placeWord(place) + '」에서는 지금 단서를 발견할 수 없어요(판에 나온 카드의 효과).');
     } else if (outcome === 'clue' && place && place.clues > 0) {
-      const found = Math.min(amount, place.clues);
+      const found = clueCap(table, place, Math.min(amount, place.clues));
       place.clues -= found;
       seat.clues += found;
       noteLog(table, seat.name + ': 단서 ' + found + '개를 발견했어요.');
@@ -925,6 +933,7 @@
     const result = testResult(table);
     const cards = committedCards(table);
     rememberTest(table, result);
+    noteCommits(table);
     table.test.endResult = result;
     if (seatRules(table, seat, '첫 토큰').some(({ part }) => table.drawn.includes(part.token))) {
       table.firstTokenRound = table.round;
@@ -1188,15 +1197,11 @@
   function defeatSeat(table, seat, body, mind) {
     seat.defeated = body && mind ? 'both' : body ? 'body' : 'mind';
     table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
-    const place = placeOf(table, seat.at);
-    if (place && seat.clues) {
-      place.clues += seat.clues;
-    }
-    seat.clues = 0;
     const trauma = [body ? '육체 외상 1' : '', mind ? '정신 외상 1' : ''].filter(Boolean).join(' · ');
     autoLog(table, seat.name + ': 쓰러져 이번 시나리오에서 빠져요.');
     autoLog(table, seat.name + ': ' + trauma + '을(를) 받아요 — 세션 노트 시트에 적어 주세요.');
-    autoLog(table, seat.name + ': 교전하던 적은 그 자리에 남고, 가진 단서는 장소에 놓였어요.');
+    autoLog(table, seat.name + ': 교전하던 적은 그 자리에 남아요.');
+    dropHeld(table, seat, '쓰러짐');
     noteLeftBehind(table, seat);
   }
 
@@ -1216,6 +1221,7 @@
     seat.defeated = 'resign';
     table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.engaged = ''));
     log(table, seat.name + ': 후퇴했어요. 이번 시나리오에서 빠져요.');
+    dropHeld(table, seat, '후퇴');
     noteLeftBehind(table, seat);
     if (!standingSeats(table).length) {
       log(

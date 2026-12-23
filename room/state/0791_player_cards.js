@@ -30,7 +30,7 @@
   }
 
   function isElite(enemy) {
-    return hasTraitCode(enemy.code, 'Elite');
+    return hasTraitCode(enemy.code, 'Elite') || madeElite(enemy);
   }
 
   /* ── 단서 · 카드 · 자원 ── */

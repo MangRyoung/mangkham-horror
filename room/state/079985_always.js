@@ -114,8 +114,8 @@
   }
 
   /* 늘 붙는 키워드: 'gain' · 'lose' · ''. */
-  function alwaysWord(table, enemy, word) {
-    const parts = alwaysForFoe(table, enemy).flatMap(({ line }) => line.parts.filter((part) => part.word === word));
+  function alwaysWord(table, enemy, word, seat = null) {
+    const parts = alwaysForFoe(table, enemy, seat).flatMap(({ line }) => line.parts.filter((part) => part.word === word));
     return parts.some((part) => part.lose) ? 'lose' : parts.length ? 'gain' : '';
   }
 
@@ -128,7 +128,7 @@
     if (marksOf(enemy, word + ' 없음') || marksOf(enemy, '글 없음')) {
       return false;
     }
-    const now = marksOf(enemy, word) ? 'gain' : alwaysWord(table, enemy, word);
+    const now = marksOf(enemy, word) ? 'gain' : alwaysWord(table, enemy, word, table.test ? table.seats[table.test.seat] : null);
     const conditional = MKH.auto.always(enemy.code).some((line) => line.who === '이 적' && line.parts.some((part) => part.word === word));
     const printed = [enemy.code].concat(enemy.merged || []).some((code) => String((MKH.data.card(code) || {}).text || '').includes(word));
     return now ? now === 'gain' : !conditional && printed;

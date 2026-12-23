@@ -1295,7 +1295,7 @@
       );
       return;
     }
-    if (asAction && !throughGates(table, seat, placeUid, true)) {
+    if (asAction && (moveSpent(table, seat) || !throughGates(table, seat, placeUid, true))) {
       return;
     }
     const from = seat.at;
@@ -1303,6 +1303,9 @@
     spendAction(seat, asAction && Boolean(seat.at));
     if (asAction && from) {
       payExtra(table, seat, '이동');
+    }
+    if (from && from !== placeUid) {
+      noteMove(table, seat);
     }
     seat.at = placeUid;
     if (seat.air && (place.flood || 0) < FLOOD_MAX) {

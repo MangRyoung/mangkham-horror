@@ -718,6 +718,11 @@
     return effects('cards', code, 'haunted').map((line) => line.effects);
   }
 
+  /* 장소 · 주요사건 · 목적이 거는 「적 쓰러지는 대신 …」. */
+  function foeInstead(code) {
+    return effects('cards', code, 'foeInstead');
+  }
+
   /* 이 적이 쓰러지는 대신 하는 일들(구문 「쓰러지는 대신: …」). */
   function insteadDefeat(code) {
     return effects('cards', code, 'insteadDefeat').map((line) => line.effects);
@@ -1324,6 +1329,7 @@
     fixedToken,
     forced,
     insteadDefeat,
+    foeInstead,
     insteadAdvance,
     insteadDoom,
     incursion,

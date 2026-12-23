@@ -17,7 +17,8 @@
   /* 그 일을 막는 카드 { code, act } — 없으면 undefined. */
   function ruleBan(table, seat, act) {
     const found = seatRules(table, seat, '못 함').find(({ part }) => part.bans.includes(act));
-    return found && { code: found.source.code, act };
+    const held = !found && seat && autoOn(table) && heldBlock(seat, '못 함 ' + act);
+    return found ? { code: found.source.code, act } : held ? { code: held, act } : undefined;
   }
 
   function ruleBarred(table, seat, act, words) {
@@ -54,7 +55,7 @@
     const card = MKH.data.card(code) || {};
     const shuts = (ban) => (PLAY_BANS[ban] ? PLAY_BANS[ban](card) : ban.startsWith('내기 특성 ') && traitsFit(code, ban.slice(6).split('|')));
     const found = seatRules(table, seat, '못 함').find(({ part }) => part.bans.some(shuts));
-    return found ? found.source.code : heldPlayBan(table, seat, code);
+    return found ? found.source.code : heldPlayBan(table, seat, code) || oddBar(table, seat, code, ODD_PLAY);
   }
 
   /* 못 내는 까닭 한 줄(카드 창의 붉은 줄과 기록 줄이 같이 쓴다) — 막는 카드 또는 카드에 적힌 장수 한도(0754_limits playLimit). */
