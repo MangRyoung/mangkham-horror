@@ -27,7 +27,20 @@
     const origin = { left: inner.left + felt.clientLeft, top: inner.top + felt.clientTop };
     return Array.from(felt.closest('.rboard').querySelectorAll(FLOATING))
       .filter((part) => part.getClientRects().length && getComputedStyle(part).position === 'absolute')
+      .flatMap((part) => (part.classList.contains('many') ? Array.from(part.querySelectorAll('.tcard.pile, .boardscene')) : [part]))
       .map((part) => boxIn(part, origin));
+  }
+
+  /* 확대 단추 · 더미를 양옆으로 비켜 세운다(slim). 세로로 선 더미가 맵 칸보다 길면 여러 줄로(many — css). */
+  function setSlim(frame, on) {
+    const piles = frame.querySelector('.boardpiles');
+    frame.classList.toggle('slim', on);
+    if (piles) {
+      const height = frame.querySelector('.felt').clientHeight;
+      piles.classList.remove('many');
+      piles.style.setProperty('--felt', height + 'px');
+      piles.classList.toggle('many', on && !frame.classList.contains('testing') && piles.offsetHeight > height - 24);
+    }
   }
 
   /* 장소마다 카드 · 말 · 적 · 딱지를 다 감싼 자리(판의 제 크기에서). */
@@ -105,13 +118,14 @@
      그때와, 판이 눈에 띄게(PACK_WORTH 배) 커질 때만 현황판을 한 사람 한 줄로 납작하게(snug) 하고 다시 잰다. */
   function snugSpot(frame, felt, most, plain, places, whole, room, best) {
     const before = frame.className;
-    frame.classList.add('slim', 'snug');
+    frame.classList.add('snug');
+    setSlim(frame, true);
     const least = best ? best.zoom * PACK_WORTH : plain * PACK_TIGHT;
     const spot = largestSpot(most, least, places, whole, floatingBoxes(felt), room);
     if (!spot && best) {
       frame.className = before;
     }
-    frame.classList.toggle('slim', Boolean(spot || (best && best.slim)));
+    setSlim(frame, Boolean(spot || (best && best.slim)));
     return spot ? { ...spot, slim: true, snug: true } : best;
   }
 
@@ -128,17 +142,18 @@
     const places = placeBoxes(map);
     const whole = places.reduce(joined);
     const key = packKey(felt, map);
-    frame.classList.toggle('slim', Boolean(lastPack && lastPack.slim));
+    setSlim(frame, Boolean(lastPack && lastPack.slim));
     frame.classList.toggle('snug', Boolean(lastPack && lastPack.snug));
     if (stays(key, places, whole, floatingBoxes(felt), room)) {
       return putBoard(felt, map, lastPack);
     }
-    frame.classList.remove('slim', 'snug');
+    frame.classList.remove('snug');
+    setSlim(frame, false);
     let best = largestSpot(most, plain * PACK_LESS, places, whole, floatingBoxes(felt), room);
     if (!best || best.zoom < Math.min(1, most) - PACK_ZOOM_STEP) {
-      frame.classList.add('slim');
+      setSlim(frame, true);
       const slim = largestSpot(most, best ? best.zoom + PACK_ZOOM_STEP : plain * PACK_LESS, places, whole, floatingBoxes(felt), room);
-      frame.classList.toggle('slim', Boolean(slim));
+      setSlim(frame, Boolean(slim));
       best = slim ? { ...slim, slim: true } : best;
     }
     if (frame.classList.contains('testing')) {

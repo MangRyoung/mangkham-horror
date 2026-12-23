@@ -151,6 +151,10 @@ MKH.roomdialogs = (function () {
       buttonRow('actsecondary', secondary) +
       (text ? `<div class="acttext">${MKH.text.markup(text)}</div>` : '') +
       (code ? autoHtml(code, textSide, sideways) : '');
+    /* 카드도 그림도 없는 창(배낭)은 그림 자리를 비워 두지 않는다. */
+    if (!code && !art) {
+      return frame(title, `<div class="actside">${side}</div>`);
+    }
     return frame(
       title,
       `<div class="actsheet${sideways ? ' widesheet' : ''}"><div class="actart${sideways ? ' wideart' : ''}">` +
@@ -728,7 +732,7 @@ MKH.roomdialogs = (function () {
       (code) =>
         `<button class="ghost mini gotcard" data-do="finishCard" data-id="${escape(code + '|' + id)}" title="누르면 다음 조사자가 받아요 — 끝까지 가면 아무도 안 받아요">+ ${escape(cardOf(code).name)}</button>`,
     );
-    const lost = (row.drop || []).map((code) => `<span class="hint">덱에서 뺌: ${escape(cardOf(code).name)}</span>`);
+    const lost = (row.drop || []).concat(row.dropOne || []).map((code) => `<span class="hint">덱에서 뺌: ${escape(cardOf(code).name)}</span>`);
     return got.concat(lost).join('');
   }
 
@@ -918,7 +922,7 @@ MKH.roomdialogs = (function () {
   /* 아직 고를 것이 남았으면 흐린 단추로 — 도중에 적어 버리면 그 막간은 끝난 것이 된다. */
   function interludeFoot(table, runs, words, left) {
     const press = left
-      ? '<button class="ghost" data-do="interludeWrite" title="아직 고르지 않은 것이 있어요">덜 고른 채 적기</button>'
+      ? '<button data-do="askGo">안 고른 곳</button><button class="ghost" data-do="interludeWrite" title="아직 고르지 않은 것이 있어요">이대로 적기</button>'
       : '<button data-do="interludeWrite">진행에 적기</button>';
     const write = runs.length ? press : '';
     return `<footer>${words}<div class="bar">${interludeRunHtml(table, runs)}<span class="sp"></span>${write}</div></footer></section>`;

@@ -554,11 +554,18 @@ MKH.tableview = (function () {
   }
 
   /* 라운드 칸 아래의 두 더미: 따로 둔 카드 · 승점 더미. */
+  function packsHtml(table) {
+    const packs = MKH.tablestate.packsOf(table);
+    return packs ? backHtml('배낭', Object.values(packs).flat().length, 'packsOpen') : '';
+  }
+
   function sidePilesHtml(table) {
     return (
       '<div class="sidepiles">' +
       backHtml('따로 둠', table.aside.length, 'asideOpen') +
       `<span class="victorydrop" data-drop="victory" title="승점 더미 — 장소에 부착한 카드를 끌어 놓으면 승점 더미로">${backHtml('승점', table.victory.length, 'victoryOpen')}</span>` +
+      /* 12-23 잊힌 시대: 기록지에 탐험 물자가 적혀 있으면 누가 무엇을 가졌는지(room/packview.js). */
+      packsHtml(table) +
       /* 12-20 진홍색 열쇠의 공허(따로 둔 조사자 카드 — 주인이 있다). */
       (table.hollowOn ? backHtml('공허', (table.hollows || []).length, 'hollowOpen') : '') +
       /* 12-20 16:24 추격 영역(판 밖 적 — 잊힌 시대 · 헴록 베일). */

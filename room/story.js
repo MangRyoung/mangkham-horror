@@ -140,8 +140,7 @@ MKH.tablestory = (function () {
     const waiting = MKH.campaign.pendingSettles(Object.assign({}, sheet, { id: seat.id })).filter((item) => !skip || !item.key.endsWith(':' + skip));
     const rows = waiting.map((item) => item.row).concat(base || []);
     const sum = (field) => rows.reduce((total, row) => total + (row[field] || 0), sheet[field] || 0);
-    const dropped = rows.flatMap((row) => list(row.drop));
-    const own = Object.keys(sheet.deck || {}).filter((code) => sheet.deck[code] > 0);
+    const counts = MKH.campaign.deckAfter(sheet.deck, rows);
     const code = sheet.investigator || seat.code;
     const fates = rows.map((row) => row.fate);
     return {
@@ -150,7 +149,8 @@ MKH.tablestory = (function () {
       code,
       traits: cardOf(code).traits_en || cardOf(code).traits || '',
       status: seat.defeated === 'resign' ? 'resigned' : seat.defeated ? 'defeated' : '',
-      cards: own.filter((one) => !dropped.includes(one)).concat(rows.flatMap((row) => list(row.cards))),
+      cards: Object.keys(counts),
+      counts,
       physical: sum('physical'),
       mental: sum('mental'),
       killed: fates.includes('killed'),
@@ -258,7 +258,8 @@ MKH.tablestory = (function () {
       row.fate = line.fate || row.fate;
     },
     card: (row, line) => (row.cards = list(row.cards).concat(line.code)),
-    drop: (row, line) => (row.drop = Array.from(new Set(list(row.drop).concat(line.code)))),
+    drop: (row, line) =>
+      line.one ? (row.dropOne = list(row.dropOne).concat(line.code)) : (row.drop = Array.from(new Set(list(row.drop).concat(line.code)))),
   };
 
   function outcome(table, lines, seats) {
@@ -411,7 +412,8 @@ MKH.tablestory = (function () {
   function seatcountHtml(node, ctx) {
     const rows = node.rows.map(
       (row) =>
-        `<div class="strow"><b>${escape(ctx.seatName(row.id))}</b>${stepsHtml([node.key, row.id], row.n, { min: node.min, max: row.max === Infinity ? undefined : row.max })}</div>`,
+        `<div class="strow"><b>${escape(ctx.seatName(row.id))}</b>${stepsHtml([node.key, row.id], row.n, { min: node.min, max: row.max === Infinity ? undefined : row.max })}` +
+        `${row.purse === undefined ? '' : `<small class="stnote">재보급 경험치 ${row.purse}</small>`}</div>`,
     );
     const need =
       node.need === undefined ? '' : `<small class="stnote${node.total === node.need ? '' : ' warn'}">합 ${node.total} / ${node.need}</small>`;
@@ -490,21 +492,12 @@ MKH.tablestory = (function () {
     return `<div class="stask"><b class="stq">무작위 기본 약점</b>${rows.join('')}</div>`;
   }
 
-  function shopHtml(node, ctx) {
-    const rows = node.rows.map((row) => {
-      const goods = node.goods.map((good) => {
-        const n = row.own[good.id] || 0;
-        const steps = stepsHtml([node.key, row.id, good.id], n, { max: good.cost <= row.left ? undefined : n });
-        return `<span class="stgood${n ? ' on' : ''}"${good.description ? ` title="${escape(good.description.replace(/<[^>]+>/g, ''))}"` : ''}>${escape(good.name)} <i>${good.cost}</i>${steps}</span>`;
-      });
-      return `<div class="stshop"><b>${escape(ctx.seatName(row.id))}</b> <small class="stnote">남은 점수 ${row.left} / ${node.points}</small><div>${goods.join('')}</div></div>`;
-    });
-    return `<div class="stask"><b class="stq">탐험 물자 사기</b>${rows.join('')}</div>`;
-  }
-
   /* 기록을 보고 저절로 답한 것 — 틀렸으면 눌러 뒤집는다. */
-  function factsHtml(node) {
+  function factsHtml(node, ctx) {
     const pills = node.facts.map((fact) => {
+      if (fact.supply) {
+        return MKH.packview.factHtml(fact, ctx);
+      }
       const where = fact.section ? `<i>${escape(fact.section)}</i>` : '';
       const text = markup(
         String(fact.text)
@@ -540,6 +533,7 @@ MKH.tablestory = (function () {
   /* 한 일의 종류 → 딱지 글([앞말, 글]). 없으면 안 보인다(안쪽 표시). */
   const DID_WORDS = {
     xp: (line, ctx) => ['경험치 ' + signed(line.by), ctx.whoWord(line.seats)],
+    purse: (line, ctx) => ['재보급 경험치 ' + signed(line.by), ctx.whoWord(line.seats)],
     trauma: (line, ctx) => [
       [line.physical ? '육체 외상 ' + signed(line.physical) : '', line.mental ? '정신 외상 ' + signed(line.mental) : '', FATES[line.fate] || '']
         .filter(Boolean)
@@ -547,7 +541,7 @@ MKH.tablestory = (function () {
       ctx.whoWord(line.seats),
     ],
     card: (line, ctx) => ['카드 「' + cardOf(line.code).name + '」', ctx.whoWord(line.seats)],
-    drop: (line, ctx) => ['덱에서 뺌 「' + cardOf(line.code).name + '」', ctx.whoWord(line.seats)],
+    drop: (line, ctx) => ['덱에서 ' + (line.one ? '한 장 ' : '') + '뺌 「' + cardOf(line.code).name + '」', ctx.whoWord(line.seats)],
     log: (line) => ['기록지', line.text],
     strike: (line) => ['줄 긋기', (line.texts[0] || '').replace(/#X#|#name#/g, '…')],
     count: (line, ctx) => [ctx.sectionName(line.sec), String(line.n)],
@@ -611,7 +605,11 @@ MKH.tablestory = (function () {
     people: peopleHtml,
     pals: palsHtml,
     weak: weakHtml,
-    shop: shopHtml,
+    /* 탐험 물자(잊힌 시대) — room/packview.js. */
+    shop: (node, ctx) => MKH.packview.shopHtml(node, ctx),
+    meal: (node, ctx) => MKH.packview.mealHtml(node, ctx),
+    dose: (node, ctx) => MKH.packview.doseHtml(node, ctx),
+    spent: (node, ctx) => MKH.packview.spentHtml(node, ctx),
     carry: carryHtml,
     did: didHtml,
   };
@@ -630,6 +628,12 @@ MKH.tablestory = (function () {
     };
   }
 
+  /* 아직 안 고른 물음에는 data-wait — 막간 칸 아래 「안 고른 곳」가 그리로 굴린다(room/table/04_flow.js askGo). */
+  function nodeHtml(node, ctx) {
+    const html = NODES[node.kind](node, ctx);
+    return node.waiting ? html.replace(/^<(\w+)/, '<$1 data-wait="1"') : html;
+  }
+
   /* walk = MKH.guiderun.play 의 결과(오리지널 시나리오의 안내는 줄만 — data 없음). fold = 이야기 글을 접는다(할 일 · 물음만). */
   function nodesHtml(walk, table, data, fold = false) {
     const ctx = wordsOf(table, data);
@@ -637,7 +641,20 @@ MKH.tablestory = (function () {
     const waits = walk.open
       ? `<p class="stopen">${walk.stopped ? '위에서 고르면 그다음이 이어져요.' : `아직 고르지 않은 것이 ${walk.open}개 있어요.`}</p>`
       : '';
-    return `<div class="guide story">${nodes.map((node) => NODES[node.kind](node, ctx)).join('')}${waits}</div>`;
+    return `<div class="guide story">${nodes.map((node) => nodeHtml(node, ctx)).join('')}${waits}</div>`;
+  }
+
+  /* 탐험 물자는 조사자마다 한 묶음: 「로랜드: 비상식량 ×2, 밧줄 얻음」 */
+  function suppliesWords(lines, ctx) {
+    return ['gain', 'lose']
+      .flatMap((way) =>
+        ctx.table.order.map((id) => {
+          const names = lines.filter((line) => line.kind === 'supply' && line.seat === id && line[way]).map((line) => line[way]);
+          const items = MKH.supplies.grouped(names).map(({ name, n }) => name + (n > 1 ? ' ×' + n : ''));
+          return items.length ? `${ctx.seatName(id)}: ${items.join(', ')} ${way === 'gain' ? '얻음' : '씀'}` : '';
+        }),
+      )
+      .filter(Boolean);
   }
 
   /* 적힐 것 한 줄 — 기록지 줄은 몇 줄인지만(글은 위의 흐름에 이미 있다). */
@@ -645,8 +662,12 @@ MKH.tablestory = (function () {
     const ctx = wordsOf(table, data);
     const shown = (walk.writes || walk.lines).filter((line) => DID_WORDS[line.kind] && line.kind !== 'map');
     const logs = shown.filter((line) => line.kind === 'log').length;
-    const words = shown.filter((line) => line.kind !== 'log').map((line) => DID_WORDS[line.kind](line, ctx).filter(Boolean).join(' '));
-    return (logs ? [`기록지 ${logs}줄`] : []).concat(words).join(' · ');
+    const words = shown
+      .filter((line) => line.kind !== 'log' && line.kind !== 'supply')
+      .map((line) => DID_WORDS[line.kind](line, ctx).filter(Boolean).join(' '));
+    const times = (word) => words.filter((one) => one === word).length;
+    const once = [...new Set(words)].map((word) => word + (times(word) > 1 ? ' ×' + times(word) : ''));
+    return (logs ? [`기록지 ${logs}줄`] : []).concat(once, suppliesWords(shown, ctx)).join(' · ');
   }
 
   return {
@@ -675,6 +696,8 @@ MKH.tablestory = (function () {
     skipScenes,
     nextOf,
     press,
+    pressHtml,
+    wordsOf,
     lineHtml,
     nodesHtml,
     summary,

@@ -317,6 +317,9 @@
     interludeList: openInterludeList,
     interludeOpen: (data) => openInterlude(data.id),
     storyAnswer,
+    packPick,
+    packsOpen: openPacks,
+    askGo,
     interludeRun: (data) => change((next) => (next.interlude = Object.assign({}, next.interlude, { run: data.id }))),
     /* 두 갈래 막간(room/pairview.js): 좁은 칸에서 갈래 바꾸기 · 아직 안 고른 물음으로 가기. */
     pairTab: (data) => {

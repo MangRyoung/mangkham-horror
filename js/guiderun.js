@@ -26,6 +26,7 @@ MKH.guiderun = (function () {
       offered: {},
       given: {},
       gone: {},
+      purses: {},
       open: 0,
       stopped: false,
       left: MOST_STEPS,
@@ -36,8 +37,12 @@ MKH.guiderun = (function () {
       asides: (back && back.asides) || base.asides || [],
       step: (id) => (pools.find((pool) => pool[id]) || {})[id],
       push: (node) => walk.nodes.push(node),
+      /* 방금 넣은 물음이 아직 안 골라졌으면 표시해 둔다(「안 고른 곳」 단추가 찾는다). */
       wait: (missing) => {
-        walk.open += missing ? 1 : 0;
+        if (missing) {
+          walk.open += 1;
+          walk.nodes[walk.nodes.length - 1].waiting = true;
+        }
       },
       /* 같은 차례를 다시 걸어도 열쇠가 겹치지 않게. */
       keyFor: (kind) => {
@@ -45,7 +50,9 @@ MKH.guiderun = (function () {
         seen[name] = (seen[name] || 0) + 1;
         return seen[name] > 1 ? name + '@' + seen[name] : name;
       },
-      hasCard: (seat, code) => list(walk.given[code]).includes(seat.id) || (seat.cards.includes(code) && !walk.gone[seat.id + '|' + code]),
+      hasCard: (seat, code) => list(walk.given[code]).includes(seat.id) || walk.copies(seat, code) > 0,
+      /* 덱에 남은 장수(중독은 두 장일 수 있다 — gone 은 이 막간에서 뺀 장수). */
+      copies: (seat, code) => Math.max(0, ((seat.counts || {})[code] || Number(seat.cards.includes(code))) - (walk.gone[seat.id + '|' + code] || 0)),
       keyName: (id) => (data.keyNames || {})[id] || id,
       steps: (ids, input) => list(ids).forEach((id) => step(walk, id, input)),
     };
@@ -238,7 +245,12 @@ MKH.guiderun = (function () {
     const given = walk.answers[key] || {};
     const topOf = (seat) =>
       Math.min(...[ask.max, { mental_trauma: seat.mental, physical_trauma: seat.physical }[ask.investigator_max]].filter((n) => n !== undefined));
-    const rows = walk.ctx.seats.map((seat) => ({ id: seat.id, n: given[seat.id] === undefined ? ask.min || 0 : given[seat.id], max: topOf(seat) }));
+    const rows = walk.ctx.seats.map((seat) => ({
+      id: seat.id,
+      n: given[seat.id] === undefined ? ask.min || 0 : given[seat.id],
+      max: topOf(seat),
+      purse: ask.show_special_xp ? effects.purse(walk, ask.show_special_xp, seat.id) : undefined,
+    }));
     const total = rows.reduce((sum, row) => sum + row.n, 0);
     walk.push({ kind: 'seatcount', key, title: ask.text, rows, min: ask.min || 0, total, need: ask.required_total });
     walk.wait(ask.required_total !== undefined && total !== ask.required_total);
@@ -341,64 +353,6 @@ MKH.guiderun = (function () {
   }
 
   /* ── 탐험 물자 ── */
-  const ownSupplies = (walk, sec, name) =>
-    walk.ctx.seats.flatMap((seat) =>
-      walk.state
-        .supplies(sec, seat.id)
-        .filter((one) => one.startsWith(name))
-        .map((one) => ({ seat: seat.id, one })),
-    );
-
-  function spendSupplies(walk, ask, n) {
-    ownSupplies(walk, ask.section, ask.name)
-      .slice(0, n)
-      .forEach(({ seat, one }) => {
-        const left = walk.state.supplies(ask.section, seat).slice();
-        left.splice(left.indexOf(one), 1);
-        effects.changeSupplies(walk, seat, ask.section, left, { lose: one });
-      });
-  }
-
-  /* 모두가 하나씩 쓴다: 모자란 만큼 못 받을 조사자를 고른다. */
-  function shareSupplies(walk, ask, input) {
-    const key = walk.keyFor('checks');
-    const seats = walk.ctx.seats.map((seat) => ({ id: seat.id, text: seat.name }));
-    const short = Math.max(0, seats.length - ownSupplies(walk, ask.section, ask.name).length);
-    const picked = list(walk.answers[key]).slice(0, short);
-    spendSupplies(walk, ask, seats.length - short);
-    if (short) {
-      walk.push({
-        kind: 'checks',
-        key,
-        title: ask.name + ' ' + short + '개가 모자라요. 못 받는 조사자를 골라 주세요.',
-        options: seats,
-        picked,
-        max: short,
-        min: short,
-      });
-      walk.wait(picked.length < short);
-    }
-    const lacking = ask.choices.find((choice) => choice.boolCondition === false);
-    if (picked.length && lacking) {
-      follow(walk, lacking, Object.assign({}, input, { seats: picked }));
-    }
-  }
-
-  function useSupplies(walk, one, ask, input) {
-    if (ask.investigator === 'all') {
-      shareSupplies(walk, ask, input);
-      return;
-    }
-    const own = ownSupplies(walk, ask.section, ask.name).length;
-    const key = walk.keyFor('count');
-    const max = Math.min(own, ask.max === undefined ? own : ask.max);
-    const n = Math.min(max, walk.answers[key] || 0);
-    walk.push({ kind: 'count', key, title: ask.name + ' 쓰기 (가진 것 ' + own + ')', n, min: 0, max });
-    spendSupplies(walk, ask, n);
-    const used = ask.choices.find((choice) => choice.boolCondition);
-    Array.from({ length: used ? n : 0 }).forEach(() => follow(walk, used, input));
-  }
-
   function supplyLookout(walk, one, ask, input) {
     const key = walk.keyFor('give');
     const picked = walk.answers[key] || '';
@@ -411,24 +365,9 @@ MKH.guiderun = (function () {
     }
   }
 
-  function supplyShop(walk, one, ask) {
-    const key = walk.keyFor('shop');
-    const given = walk.answers[key] || {};
-    const points = ask.points[Math.min(walk.ctx.seats.length, ask.points.length) - 1];
-    const spent = (own) => ask.supplies.reduce((sum, supply) => sum + supply.cost * ((own || {})[supply.id] || 0), 0);
-    const rows = walk.ctx.seats.map((seat) => ({ id: seat.id, own: given[seat.id] || {}, left: points - spent(given[seat.id]) }));
-    walk.push({ kind: 'shop', key, rows, points, goods: ask.supplies });
-    rows.forEach((row) =>
-      ask.supplies.forEach((supply) =>
-        Array.from({ length: row.own[supply.id] || 0 }).forEach(() =>
-          effects.changeSupplies(walk, row.id, ask.section, walk.state.supplies(ask.section, row.id).concat(supply.name), {
-            gain: supply.name,
-            told: true,
-          }),
-        ),
-      ),
-    );
-  }
+  /* 탐험 물자 쓰기 · 사기는 js/guidepacks.js. */
+  const useSupplies = (walk, one, ask, input) => MKH.guidepacks.use(walk, ask, input, follow);
+  const supplyShop = (walk, one, ask) => MKH.guidepacks.shop(walk, ask);
 
   /* ── 이어진 캠페인(꿈을 먹는 자 — js/guidelink.js) ── */
   function receiveLink(walk, one, ask, input) {

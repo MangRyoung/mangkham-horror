@@ -154,6 +154,9 @@ MKH.logbook = (function () {
     holder[key] = Math.max(0, (holder[key] || 0) + by);
   }
 
+  /* 같은 이름이 여럿이면(비상식량) 누른 것과 같은 형편(줄을 그었나)의 것. */
+  const isPressed = (line, data) => line.text === data.text && (data.was === undefined || Boolean(line.out) === (data.was === 'out'));
+
   const EDITS = {
     map: (run, camp, data) => MKH.atlas.edit(run, data.what, data.id),
     day: (run, camp, data) => {
@@ -167,11 +170,11 @@ MKH.logbook = (function () {
     add: (run, camp, data) => addLine(listFor(run, camp, data), String(data.text || '').trim()),
     drop: (run, camp, data) => {
       const list = listFor(run, camp, data);
-      const at = list.findIndex((line) => line.text === data.text);
+      const at = list.findIndex((line) => isPressed(line, data));
       list.splice(at, at < 0 ? 0 : 1);
     },
     strike: (run, camp, data) => {
-      const line = listFor(run, camp, data).find((item) => item.text === data.text);
+      const line = listFor(run, camp, data).find((item) => isPressed(item, data));
       if (line) {
         line.out = !line.out;
       }
@@ -314,6 +317,18 @@ MKH.logbook = (function () {
     );
   }
 
+  /* 탐험 물자: 이름마다 그림 하나. 누르면 줄을 긋고(다 쓴 것) ✕ 로 지운다. */
+  function packListHtml(list, values) {
+    const items = list.map((line) => {
+      const mine = Object.assign({}, values, { text: line.text, was: line.out ? 'out' : '' });
+      return (
+        `<span class="lbgood${line.out ? ' out' : ''}"><button class="lbline"${attributes(Object.assign({ book: 'strike' }, mine))} title="누르면 줄을 그어요">${MKH.supplies.icon(line.text)}${escape(line.text)}</button>` +
+        `<button class="lbdrop"${attributes(Object.assign({ book: 'drop' }, mine))} title="지우기" aria-label="${escape(line.text)} 지우기">✕</button></span>`
+      );
+    });
+    return `<div class="lbgoods">${items.join('') || '<small class="hint">빈 배낭</small>'}</div>`;
+  }
+
   /* 손으로 적은 줄들: 누르면 줄을 긋고, ✕ 로 지운다. */
   function handListHtml(list, values) {
     const rows = (list || []).map((line) => {
@@ -366,14 +381,14 @@ MKH.logbook = (function () {
         .map(({ id, name }) => {
           const values = { camp, sec: section.id, id };
           const mine = (valueOf(run, camp, section.id) || {})[id] || [];
-          const chips = (section.items || [])
-            .filter((item) => !mine.some((line) => line.text === item.name))
-            .map(
-              (item) => `<button class="pick"${attributes(Object.assign({ book: 'add', text: item.name }, values))}>+ ${escape(item.name)}</button>`,
-            );
+          /* 비상식량 · 약품 · 휘발유는 여럿일 수 있으니 이미 있는 것도 더할 수 있다. */
+          const chips = (section.items || []).map(
+            (item) =>
+              `<button class="pick lbgive"${attributes(Object.assign({ book: 'add', text: item.name }, values))}>${MKH.supplies.icon(item.name)}${escape(item.name)}</button>`,
+          );
           return (
-            `<div class="lbseat"><b>${escape(name)}</b>${handListHtml(mine, values)}` +
-            `<details><summary>더하기</summary><div class="chips">${chips.join('')}</div>${addHtml(values, '그 밖의 것')}</details></div>`
+            `<div class="lbseat"><b>${escape(name)}</b>${packListHtml(mine, values)}` +
+            `<details><summary>물자 더하기</summary><div class="chips">${chips.join('')}</div>${addHtml(values, '그 밖의 것')}</details></div>`
           );
         })
         .join('') || NO_PEOPLE,

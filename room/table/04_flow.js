@@ -397,7 +397,9 @@
   /* 뒷면의 물음에 답할 캠페인 안내 자료를 미리 받아 둔다(진행을 이어 둔 탁자만, 한 번). */
   function warmRecords(current) {
     if (current.run) {
-      MKH.tablejudge.need(current.ref, () => {}).catch(() => {});
+      /* 받고 나야 기록지의 물자를 읽으니, 배낭이 있으면 더미가 뜨게 한 번 다시 그린다. */
+      const drawPacks = () => table() && rules().packsOf(table()) && show();
+      MKH.tablejudge.need(current.ref, drawPacks).catch(() => {});
     }
   }
 
@@ -976,6 +978,16 @@
     }
   }
 
+  /* 막간 칸에서 아직 안 고른 첫 물음으로 굴리고 잠깐 밝힌다. */
+  function askGo() {
+    const spot = Array.from(root().querySelectorAll('.interboard [data-wait]')).find((part) => part.getClientRects().length);
+    if (spot) {
+      spot.scrollIntoView({ block: 'center' });
+      spot.classList.add('lit');
+      setTimeout(() => spot.classList.remove('lit'), 1600);
+    }
+  }
+
   /* 시나리오 도중의 막간(room/story.js walkAside) — 메뉴에서 손으로 여는 길. 뒷면이 여는 길은 세팅 일 「중간 막간 …」(state 079999_zzasides). */
   function openMiddle(id) {
     ui.interludeFold = false;
@@ -1155,6 +1167,29 @@
   }
 
   /* 막간 · 결말 · 준비의 답 하나(room/story.js 의 단추): 끝내기 창이 열려 있으면 그 결말의 답, 캠페인 안내 창이면 준비의 답(탁자에), 아니면 판 위 막간의 답(탁자에 적어 모두에게 보인다). */
+  /* 어느 배낭을 채울지(room/packview.js)는 이 화면에서만 — 탁자는 그대로 두고 다시 그린다. */
+  function packPick(data) {
+    MKH.packview.choose(data.id);
+    if (dialogs().openKind() === 'finish') {
+      openDialog('finish', { table: table() });
+    } else if (dialogs().openKind() === 'guide') {
+      openGuide(true);
+    } else {
+      show();
+    }
+  }
+
+  /* 누가 어떤 탐험 물자를 가졌나 — 고치는 것은 기록지에서. */
+  async function openPacks() {
+    await MKH.store.load();
+    await MKH.tablejudge.need(table().ref, () => {});
+    openDialog('sheet', {
+      title: '배낭',
+      body: MKH.packview.bagsHtml(table(), rules().packsOf(table()) || {}),
+      secondary: [['logbookOpen', '기록지에서 고치기']],
+    });
+  }
+
   function storyAnswer(data) {
     if (dialogs().openKind() === 'finish') {
       const pick = dialogs().finishPick;
@@ -1298,7 +1333,16 @@
     Object.entries(pick.seats)
       .filter(([id]) => current.seats[id])
       /* 막간은 받은 것이 있는 조사자만(경험치 +0 정산이 세션 노트에 쌓이지 않게). */
-      .filter(([, row]) => !pick.interlude || row.xp || row.physical || row.mental || (row.cards || []).length || (row.drop || []).length || row.fate)
+      .filter(
+        ([, row]) =>
+          !pick.interlude ||
+          row.xp ||
+          row.physical ||
+          row.mental ||
+          (row.cards || []).length ||
+          (row.drop || []).concat(row.dropOne || []).length ||
+          row.fate,
+      )
       .forEach(([id, row]) => (settle[id] = Object.assign({ name: current.seats[id].name }, row)));
     const entry = {
       done: true,

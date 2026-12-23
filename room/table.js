@@ -950,7 +950,20 @@ MKH.table = (function () {
     const origin = { left: inner.left + felt.clientLeft, top: inner.top + felt.clientTop };
     return Array.from(felt.closest('.rboard').querySelectorAll(FLOATING))
       .filter((part) => part.getClientRects().length && getComputedStyle(part).position === 'absolute')
+      .flatMap((part) => (part.classList.contains('many') ? Array.from(part.querySelectorAll('.tcard.pile, .boardscene')) : [part]))
       .map((part) => boxIn(part, origin));
+  }
+
+  /* 확대 단추 · 더미를 양옆으로 비켜 세운다(slim). 세로로 선 더미가 맵 칸보다 길면 여러 줄로(many — css). */
+  function setSlim(frame, on) {
+    const piles = frame.querySelector('.boardpiles');
+    frame.classList.toggle('slim', on);
+    if (piles) {
+      const height = frame.querySelector('.felt').clientHeight;
+      piles.classList.remove('many');
+      piles.style.setProperty('--felt', height + 'px');
+      piles.classList.toggle('many', on && !frame.classList.contains('testing') && piles.offsetHeight > height - 24);
+    }
   }
 
   /* 장소마다 카드 · 말 · 적 · 딱지를 다 감싼 자리(판의 제 크기에서). */
@@ -1028,13 +1041,14 @@ MKH.table = (function () {
      그때와, 판이 눈에 띄게(PACK_WORTH 배) 커질 때만 현황판을 한 사람 한 줄로 납작하게(snug) 하고 다시 잰다. */
   function snugSpot(frame, felt, most, plain, places, whole, room, best) {
     const before = frame.className;
-    frame.classList.add('slim', 'snug');
+    frame.classList.add('snug');
+    setSlim(frame, true);
     const least = best ? best.zoom * PACK_WORTH : plain * PACK_TIGHT;
     const spot = largestSpot(most, least, places, whole, floatingBoxes(felt), room);
     if (!spot && best) {
       frame.className = before;
     }
-    frame.classList.toggle('slim', Boolean(spot || (best && best.slim)));
+    setSlim(frame, Boolean(spot || (best && best.slim)));
     return spot ? { ...spot, slim: true, snug: true } : best;
   }
 
@@ -1051,17 +1065,18 @@ MKH.table = (function () {
     const places = placeBoxes(map);
     const whole = places.reduce(joined);
     const key = packKey(felt, map);
-    frame.classList.toggle('slim', Boolean(lastPack && lastPack.slim));
+    setSlim(frame, Boolean(lastPack && lastPack.slim));
     frame.classList.toggle('snug', Boolean(lastPack && lastPack.snug));
     if (stays(key, places, whole, floatingBoxes(felt), room)) {
       return putBoard(felt, map, lastPack);
     }
-    frame.classList.remove('slim', 'snug');
+    frame.classList.remove('snug');
+    setSlim(frame, false);
     let best = largestSpot(most, plain * PACK_LESS, places, whole, floatingBoxes(felt), room);
     if (!best || best.zoom < Math.min(1, most) - PACK_ZOOM_STEP) {
-      frame.classList.add('slim');
+      setSlim(frame, true);
       const slim = largestSpot(most, best ? best.zoom + PACK_ZOOM_STEP : plain * PACK_LESS, places, whole, floatingBoxes(felt), room);
-      frame.classList.toggle('slim', Boolean(slim));
+      setSlim(frame, Boolean(slim));
       best = slim ? { ...slim, slim: true } : best;
     }
     if (frame.classList.contains('testing')) {
@@ -3940,7 +3955,9 @@ MKH.table = (function () {
   /* 뒷면의 물음에 답할 캠페인 안내 자료를 미리 받아 둔다(진행을 이어 둔 탁자만, 한 번). */
   function warmRecords(current) {
     if (current.run) {
-      MKH.tablejudge.need(current.ref, () => {}).catch(() => {});
+      /* 받고 나야 기록지의 물자를 읽으니, 배낭이 있으면 더미가 뜨게 한 번 다시 그린다. */
+      const drawPacks = () => table() && rules().packsOf(table()) && show();
+      MKH.tablejudge.need(current.ref, drawPacks).catch(() => {});
     }
   }
 
@@ -4519,6 +4536,16 @@ MKH.table = (function () {
     }
   }
 
+  /* 막간 칸에서 아직 안 고른 첫 물음으로 굴리고 잠깐 밝힌다. */
+  function askGo() {
+    const spot = Array.from(root().querySelectorAll('.interboard [data-wait]')).find((part) => part.getClientRects().length);
+    if (spot) {
+      spot.scrollIntoView({ block: 'center' });
+      spot.classList.add('lit');
+      setTimeout(() => spot.classList.remove('lit'), 1600);
+    }
+  }
+
   /* 시나리오 도중의 막간(room/story.js walkAside) — 메뉴에서 손으로 여는 길. 뒷면이 여는 길은 세팅 일 「중간 막간 …」(state 079999_zzasides). */
   function openMiddle(id) {
     ui.interludeFold = false;
@@ -4698,6 +4725,29 @@ MKH.table = (function () {
   }
 
   /* 막간 · 결말 · 준비의 답 하나(room/story.js 의 단추): 끝내기 창이 열려 있으면 그 결말의 답, 캠페인 안내 창이면 준비의 답(탁자에), 아니면 판 위 막간의 답(탁자에 적어 모두에게 보인다). */
+  /* 어느 배낭을 채울지(room/packview.js)는 이 화면에서만 — 탁자는 그대로 두고 다시 그린다. */
+  function packPick(data) {
+    MKH.packview.choose(data.id);
+    if (dialogs().openKind() === 'finish') {
+      openDialog('finish', { table: table() });
+    } else if (dialogs().openKind() === 'guide') {
+      openGuide(true);
+    } else {
+      show();
+    }
+  }
+
+  /* 누가 어떤 탐험 물자를 가졌나 — 고치는 것은 기록지에서. */
+  async function openPacks() {
+    await MKH.store.load();
+    await MKH.tablejudge.need(table().ref, () => {});
+    openDialog('sheet', {
+      title: '배낭',
+      body: MKH.packview.bagsHtml(table(), rules().packsOf(table()) || {}),
+      secondary: [['logbookOpen', '기록지에서 고치기']],
+    });
+  }
+
   function storyAnswer(data) {
     if (dialogs().openKind() === 'finish') {
       const pick = dialogs().finishPick;
@@ -4841,7 +4891,16 @@ MKH.table = (function () {
     Object.entries(pick.seats)
       .filter(([id]) => current.seats[id])
       /* 막간은 받은 것이 있는 조사자만(경험치 +0 정산이 세션 노트에 쌓이지 않게). */
-      .filter(([, row]) => !pick.interlude || row.xp || row.physical || row.mental || (row.cards || []).length || (row.drop || []).length || row.fate)
+      .filter(
+        ([, row]) =>
+          !pick.interlude ||
+          row.xp ||
+          row.physical ||
+          row.mental ||
+          (row.cards || []).length ||
+          (row.drop || []).concat(row.dropOne || []).length ||
+          row.fate,
+      )
       .forEach(([id, row]) => (settle[id] = Object.assign({ name: current.seats[id].name }, row)));
     const entry = {
       done: true,
@@ -5569,6 +5628,9 @@ MKH.table = (function () {
     interludeList: openInterludeList,
     interludeOpen: (data) => openInterlude(data.id),
     storyAnswer,
+    packPick,
+    packsOpen: openPacks,
+    askGo,
     interludeRun: (data) => change((next) => (next.interlude = Object.assign({}, next.interlude, { run: data.id }))),
     /* 두 갈래 막간(room/pairview.js): 좁은 칸에서 갈래 바꾸기 · 아직 안 고른 물음으로 가기. */
     pairTab: (data) => {

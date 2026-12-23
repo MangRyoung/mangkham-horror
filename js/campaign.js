@@ -571,7 +571,21 @@ MKH.campaign = (function () {
     return { killed: '사망 — 새 조사자로', insane: '광기 — 새 조사자로' }[row.fate] || '';
   }
 
+  /* 덱의 장수에 정산 줄들을 차례대로 얹은 것 { 카드: 장수 } — 빼라는 카드(drop)는 있는 만큼 모두, dropOne 은 한 장씩, 얻은 카드는 한 장씩.
+     시트의 「정산 넣기」(js/sheet.js)와 막간 · 결말이 보는 덱(room/story.js)이 같이 쓴다. */
+  function deckAfter(deck, rows) {
+    const counts = Object.assign({}, deck);
+    rows.forEach((row) => {
+      const cards = row.cards || [];
+      (row.drop || []).filter((code) => !cards.includes(code)).forEach((code) => delete counts[code]);
+      (row.dropOne || []).forEach((code) => (counts[code] = Math.max(0, (counts[code] || 0) - 1)));
+      cards.forEach((code) => (counts[code] = (counts[code] || 0) + 1));
+    });
+    return Object.fromEntries(Object.entries(counts).filter(([, n]) => n > 0));
+  }
+
   return {
+    deckAfter,
     current,
     fateWord,
     traumaWords,

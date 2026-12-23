@@ -186,7 +186,7 @@ MKH.guidecond = (function () {
       const key = 'fact:supplies/' + seat.id + '/' + cond.id;
       const own = walk.state.supplies(cond.section, seat.id).some((name) => name.startsWith(cond.name));
       const on = walk.state.answers[key] === undefined ? own : Boolean(walk.state.answers[key]);
-      walk.facts.push({ kind: 'fact', key, on, text: seat.name + ': ' + cond.name, section: '' });
+      walk.facts.push({ kind: 'fact', key, on, text: cond.name, seat: seat.id, supply: true, section: '' });
       return on;
     };
     const seats = seatsOf(walk, cond.investigator);

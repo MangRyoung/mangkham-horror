@@ -42390,6 +42390,7 @@ MKH.tablestate = (function () {
     beginAside,
     endAside,
     weaknessPool,
+    packsOf,
     discardEncounterTop,
     settleBoard,
     keepSky,

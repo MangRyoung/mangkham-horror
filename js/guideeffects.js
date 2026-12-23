@@ -30,11 +30,33 @@ MKH.guideeffects = (function () {
     return picked && picked !== NONE ? [picked] : [];
   }
 
+  /* ── 따로 세는 경험치 ── 「돌아온」 운명의 실타래: 재보급에만 쓰는 경험치(먼저 쓰고, 모자라면 진짜 경험치에서) · 경험치로 산 물자 점수.
+     12-23 14:38 망령 「손으로 남은거 못해본 것 다 해봐」: 전에는 세지 않아 치료가 공짜였고 산 점수가 사라졌다. */
+  const PURSES = ['resupply_points', 'supply_points'];
+  const purse = (walk, kind, seatId) => walk.purses[kind + '/' + seatId] || 0;
+
+  function intoPurse(walk, effect, input, by) {
+    const kind = effect.special_xp;
+    const seats = targets(walk, effect, input, '경험치 ' + by);
+    seats.forEach((id) => {
+      const next = purse(walk, kind, id) + by;
+      walk.purses[kind + '/' + id] = Math.max(0, next);
+      if (next < 0) {
+        add(walk, { kind: 'xp', seats: [id], by: next });
+      }
+    });
+    if (by > 0 && kind === 'resupply_points') {
+      add(walk, { kind: 'purse', seats, by });
+    }
+  }
+
   /* ── 경험치 · 트라우마 ── 승점 더미의 승점은 끝내기 창이 따로 세니, 여기는 덤만. */
   function earnXp(walk, effect, input) {
     const given = input.victory || input.n === undefined ? 0 : input.n * (effect.input_scale || 1);
     const by = given + (effect.bonus || 0);
-    if (by && (!effect.special_xp || effect.special_xp === 'unspect_xp')) {
+    if (by && PURSES.includes(effect.special_xp)) {
+      intoPurse(walk, effect, input, by);
+    } else if (by && (!effect.special_xp || effect.special_xp === 'unspect_xp')) {
       add(walk, { kind: 'xp', seats: targets(walk, effect, input, '경험치 ' + by), by });
     }
   }
@@ -117,13 +139,20 @@ MKH.guideeffects = (function () {
     }
   }
 
+  /* 덱에서 한 장만(약품 하나에 중독 한 장). */
+  function dropOne(walk, seatId, code) {
+    const key = seatId + '|' + code;
+    walk.gone[key] = (walk.gone[key] || 0) + 1;
+    add(walk, { kind: 'drop', code, seats: [seatId], one: true });
+  }
+
   function removeCard(walk, effect, input) {
     const codes = effect.card === '$input_value' ? list(input.cards) : [effect.card];
     codes.forEach((code) => {
       const seats = effect.investigator ? seatsOf(walk, effect.investigator, input, effect) : walk.ctx.seats;
       const holders = seats.filter((seat) => walk.hasCard(seat, code));
       if (holders.length) {
-        holders.forEach((seat) => (walk.gone[seat.id + '|' + code] = true));
+        holders.forEach((seat) => (walk.gone[seat.id + '|' + code] = Infinity));
         add(walk, { kind: 'drop', code, seats: ids(effect.investigator === 'choice' ? holders.slice(0, 1) : holders), exile: Boolean(effect.exile) });
       }
     });
@@ -132,7 +161,7 @@ MKH.guideeffects = (function () {
   function replaceCard(walk, effect, input) {
     const holders = seatsOf(walk, effect.investigator, input, effect).filter((seat) => walk.hasCard(seat, effect.has_card || effect.old_card));
     if (holders.length) {
-      holders.forEach((seat) => (walk.gone[seat.id + '|' + effect.old_card] = true));
+      holders.forEach((seat) => (walk.gone[seat.id + '|' + effect.old_card] = Infinity));
       add(walk, { kind: 'drop', code: effect.old_card, seats: ids(holders) });
       giveCard(walk, effect.new_card, ids(holders));
     }
@@ -432,5 +461,5 @@ MKH.guideeffects = (function () {
     });
   }
 
-  return { run, add, travel, changeSupplies, NONE, HIDDEN, known: (effect) => Boolean(DOES[effect.type]) };
+  return { run, add, travel, changeSupplies, dropOne, purse, NONE, HIDDEN, known: (effect) => Boolean(DOES[effect.type]) };
 })();

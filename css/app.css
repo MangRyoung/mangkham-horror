@@ -4583,3 +4583,41 @@ button.danger {
   background: var(--waking) !important;
   color: var(--waking-ink) !important;
 }
+
+/* 기록지의 탐험 물자(js/logbook.js packListHtml) */
+.lbgoods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 5px 0;
+}
+.lbgood {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 3px 2px 7px;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+}
+.logbook .lbgood .lbline,
+.logbook .lbgive {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.logbook .supart {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lbgood.out {
+  border-style: dashed;
+  color: var(--pen-sub);
+}
+.lbgood.out .lbline {
+  text-decoration: line-through;
+}

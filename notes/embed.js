@@ -27,6 +27,7 @@ MKH.notes = (function () {
     'js/atlas.js',
     'js/vale.js',
     'js/twoways.js',
+    'js/supplies.js',
     'js/logbook.js',
     'js/campaign.js',
     'js/results.js',

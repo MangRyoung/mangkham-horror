@@ -5865,36 +5865,6 @@ img.gi {
 .stgot .stcard {
   width: 40px;
 }
-.stshop {
-  padding: 5px 0;
-}
-.stshop > div {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-  gap: 4px;
-  margin-top: 4px;
-}
-.stgood {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border: 1px solid rgba(217, 184, 106, 0.2);
-  border-radius: 8px;
-  font-size: 12.5px;
-}
-.stgood.on {
-  border-color: var(--gold);
-  background: rgba(217, 184, 106, 0.14);
-}
-.stgood i {
-  color: var(--gold);
-  font-style: normal;
-  font-weight: 700;
-}
-.stgood .ststeps {
-  margin-left: auto;
-}
 .stfacts,
 .stdids {
   display: flex;
@@ -5961,6 +5931,12 @@ img.gi {
 }
 .stnote.warn {
   color: #ef9d7f;
+}
+[data-wait] {
+  transition: box-shadow 0.3s;
+}
+[data-wait].lit {
+  box-shadow: 0 0 0 3px var(--gold);
 }
 .stopen {
   margin: 4px 0 0;
@@ -6809,6 +6785,30 @@ img.gi {
     bottom: 12px;
     max-width: 210px;
   }
+  /* 세로로 다 못 서면(막간 칸이 펴져 맵 칸이 낮을 때) 두 줄 이상으로 — room/table/021_pack.js foldPiles. */
+  .rboard.slim:not(.testing) > .boardpiles.many {
+    display: grid;
+    grid-template-rows: repeat(auto-fill, 40px);
+    grid-auto-flow: column;
+    align-content: end;
+    height: calc(var(--felt) - 24px);
+    max-width: 440px;
+    direction: rtl;
+    pointer-events: none;
+  }
+  .rboard.slim:not(.testing) > .boardpiles.many > .boardscene {
+    grid-row: span 2;
+    direction: ltr;
+    pointer-events: auto;
+  }
+  .rboard.slim:not(.testing) > .boardpiles.many > :not(.boardscene),
+  .rboard.slim:not(.testing) > .boardpiles.many .piles {
+    display: contents;
+  }
+  .rboard.slim:not(.testing) > .boardpiles.many .tcard.pile {
+    direction: ltr;
+    pointer-events: auto;
+  }
   .rboard.slim:not(.testing) > .boardpiles .tcard.pile .cardback {
     justify-content: flex-start;
     width: 100%;
@@ -7328,5 +7328,439 @@ button.pwstate.open {
   .pairwalk[data-shown='a'] .pwside[data-side='b'],
   .pairwalk[data-shown='b'] .pwside[data-side='a'] {
     display: none;
+  }
+}
+
+/* ── 탐험 물자(잊힌 시대) ── 12-23 16:55 망령 「개별적으로 신경 많이 써야 된다」: 가죽 배낭 + 천막 천 진열대. 그림은 js/supplies.js, 조각은 room/packview.js. */
+.packroom {
+  display: grid;
+  gap: 12px;
+  container: packroom / inline-size;
+  --leather: linear-gradient(180deg, #5b3d24, #3c2716 70%);
+  --leather-edge: #8a6238;
+  --brass: #e2b95f;
+  --canvas: #262b1d;
+  --canvas-edge: #59633f;
+  --khaki: #dfe0c2;
+}
+.packroom .face.tiny,
+.supuse .face.tiny,
+.supfact .face.tiny {
+  position: static;
+  flex: none;
+}
+.packs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.pack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 104px;
+  border: 1px solid var(--leather-edge);
+  border-radius: 14px 14px 18px 18px;
+  background: var(--leather);
+  color: #f6e6c8;
+}
+.pack.on {
+  border-color: var(--brass);
+  box-shadow: 0 0 0 2px var(--brass);
+}
+/* 배낭 덮개: 아래가 둥글고 박음질이 있다. */
+.packroom .packflap {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 8px;
+  width: 100%;
+  min-height: 0;
+  padding: 9px 12px 11px;
+  border: 0;
+  border-radius: 13px 13px 26px 26px;
+  background: linear-gradient(180deg, #7c5530, #5d3e22) !important;
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.4);
+  color: #fff1d6 !important;
+  font-weight: 400;
+  text-align: left;
+}
+.packflap b {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.packflap small {
+  color: #f4d9ab;
+  font-size: 12px;
+}
+.packflap .studs {
+  grid-column: 1 / -1;
+}
+.studs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.studs i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+}
+.studs i.on {
+  background: radial-gradient(circle at 35% 30%, #fff0bd, var(--brass) 55%, #8f6722);
+}
+.packin {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 5px;
+  padding: 10px 11px 12px;
+}
+.packnone {
+  color: rgba(246, 230, 200, 0.7);
+  font-size: 12.5px;
+}
+.supart {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.supitem,
+.packroom button.supitem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  padding: 4px 9px 4px 6px;
+  border: 1px solid rgba(246, 230, 200, 0.28);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28) !important;
+  color: #ffeecb !important;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.supitem b {
+  font-weight: 600;
+}
+.supitem i {
+  color: var(--brass);
+  font-style: normal;
+  font-weight: 700;
+}
+.supitem.had {
+  border-style: dashed;
+  background: none !important;
+}
+.packroom button.supitem:hover {
+  border-color: var(--brass);
+}
+/* 진열대 */
+.shelf {
+  padding: 0 11px 11px;
+  border: 1px solid var(--canvas-edge);
+  border-radius: 12px;
+  background: var(--canvas);
+  color: var(--khaki);
+}
+.shelf > header {
+  position: sticky;
+  z-index: 2;
+  top: -1px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+  margin: 0 -11px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--canvas-edge);
+  border-radius: 11px 11px 0 0;
+  background: #30371f;
+}
+.shelf > header b {
+  color: var(--khaki);
+  font-size: 14px;
+}
+.shelf > header small {
+  color: var(--brass);
+  font-weight: 700;
+}
+.goods {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+}
+.packroom button.good {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
+  align-items: center;
+  gap: 1px 9px;
+  min-height: 84px;
+  padding: 9px 10px;
+  border: 1px solid var(--canvas-edge);
+  border-radius: 10px;
+  background: #1b2013 !important;
+  color: var(--khaki) !important;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+.packroom button.good:hover:not(:disabled) {
+  border-color: var(--brass);
+}
+.packroom button.good.on {
+  border-color: var(--brass);
+  background: #3b3416 !important;
+}
+.packroom button.good:disabled {
+  opacity: 0.55;
+}
+.packroom button.good.on:disabled {
+  opacity: 0.85;
+}
+.good > .supart {
+  grid-row: 1 / span 2;
+  width: 38px;
+  height: 38px;
+  stroke-width: 1.25;
+}
+.good > b {
+  font-size: 14px;
+}
+.good > small {
+  grid-column: 1 / -1;
+  align-self: start;
+  margin-top: 4px;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+.good > em {
+  grid-column: 3;
+  grid-row: 1;
+  color: var(--brass);
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 700;
+}
+.good > em.had {
+  color: inherit;
+  font-weight: 400;
+}
+.goodcost {
+  display: inline-flex;
+  gap: 3px;
+  grid-column: 2;
+  grid-row: 2;
+}
+.goodcost i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff0bd, var(--brass) 55%, #8f6722);
+}
+.goodwho {
+  display: inline-flex;
+  grid-column: 3;
+  grid-row: 2;
+}
+.goodwho .face + .face {
+  margin-left: -5px;
+}
+/* ── 물자 쓰기 ── */
+.supuse {
+  padding: 9px 12px 11px;
+  border: 1px solid #59633f;
+  border-radius: 11px;
+  background: #262b1d;
+  color: #dfe0c2;
+}
+.supuse.ask {
+  border-color: var(--gold);
+}
+.supuse > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+  margin: 0;
+}
+.supuse > header .supart {
+  width: 24px;
+  height: 24px;
+}
+.interboard .supuse > header b,
+.interboard .shelf > header b {
+  flex: none;
+  font-size: 14px;
+}
+.supuse > header small {
+  color: inherit;
+  font-size: 12.5px;
+  opacity: 0.88;
+}
+.supuse.none {
+  border-style: dashed;
+  background: none;
+}
+.eaters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+.doser {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.supuse .eater {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 12px 5px 7px;
+  border: 1px solid #59633f;
+  border-radius: 999px;
+  background: #1b2013 !important;
+  color: #dfe0c2 !important;
+  font-size: 13px;
+  font-weight: 400;
+}
+.supuse button.eater:hover:not(:disabled) {
+  border-color: var(--gold);
+}
+.supuse .eater small {
+  color: inherit;
+  opacity: 0.85;
+}
+.supuse .eater.hungry {
+  border-color: #d98b73;
+  background: #4a231a !important;
+  color: #ffd9cd !important;
+}
+.supuse .eater.sick {
+  border-color: #a5c45a;
+}
+.supuse .eater.given {
+  border-color: var(--gold);
+  background: #3b3416 !important;
+}
+.supuse .eater.well:not(.given) {
+  opacity: 0.6;
+}
+.supfact {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.supfact .supart {
+  width: 16px;
+  height: 16px;
+}
+@container packroom (max-width: 690px) {
+  .packs[data-n='4'] {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@container packroom (max-width: 560px) {
+  .shelf > header {
+    flex-wrap: nowrap;
+  }
+  .shelf > header b {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .shelf > header .studs,
+  .shelf > header .goingin,
+  .packflap .leftword {
+    display: none;
+  }
+  .packs {
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .packs[data-n='1'] {
+    grid-template-columns: 1fr;
+  }
+  .pack {
+    min-height: 0;
+  }
+  .shelf {
+    padding: 0 8px 8px;
+  }
+  .shelf > header {
+    margin: 0 -8px;
+  }
+  .goods {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .packroom button.good {
+    padding: 8px;
+  }
+  .good > .supart {
+    width: 26px;
+    height: 26px;
+  }
+  .good b {
+    white-space: nowrap;
+  }
+}
+/* 휴대폰: 조사자 단추는 한 줄에 둘 — 이름 아래에 상태. */
+@media (max-width: 640px) {
+  .eaters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .supuse .eater {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0 7px;
+    border-radius: 14px;
+    text-align: left;
+  }
+  .doser {
+    min-width: 0;
+  }
+  .doser > .eater {
+    flex: 1;
+    min-width: 0;
+  }
+  .supuse .eater > :first-child {
+    grid-row: 1 / 3;
+  }
+  .supuse .eater > b {
+    grid-area: 1 / 2 / 2 / 4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .supuse .eater > small {
+    grid-area: 2 / 2;
+  }
+  .supuse .eater > .supart {
+    grid-area: 2 / 3;
+  }
+}
+/* 「배낭」 더미는 카드 뒷면 대신 가죽 배낭 색으로. */
+@media (min-width: 1200px) {
+  .boardpiles .tcard.pile[data-do='packsOpen'] .cardback::before {
+    border-radius: 6px 6px 8px 8px;
+    background: linear-gradient(180deg, #8a5a30 0 42%, #5a3518 42% 46%, #6e4422 46%);
   }
 }

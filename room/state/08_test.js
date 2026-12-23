@@ -1889,6 +1889,7 @@
     beginAside,
     endAside,
     weaknessPool,
+    packsOf,
     discardEncounterTop,
     settleBoard,
     keepSky,
