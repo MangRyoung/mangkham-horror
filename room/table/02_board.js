@@ -795,7 +795,7 @@
     thenDecide(() => {
       changeSeat((seat, next) => {
         rules().playAct(next, seat, ui.focus.index, pay, targetUid, ui.focus.act || 0);
-        return says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
+        return says().card('카드 플레이', seat, code, pay ? '자원 ' + pay : '');
       });
       dialogs().close();
     });
@@ -818,8 +818,9 @@
       0,
       (Number(card.cost) || 0) + rules().customOf(seat, card.code).cost + ((MKH.data.tabooOf(card.code) || {}).cost || 0) - cut,
     );
+    /* 12-24 01:40 망령 「내기 → 플레이」: 카드를 내는 단추의 이름은 「플레이」(행동 종류 이름과 같게 — 구문 머리 「내면:」과 기록의 「냈어요」는 그대로). */
     /* 12-15 16:16 망령 「'자원은 그대로 내기' 버튼은 '비용 없이 내기'로」: 자원을 안 쓰고 내는 단추(카드 효과로 비용이 없을 때). */
-    const free = [['handPlay', '비용 없이 내기', { by: '0' }]];
+    const free = [['handPlay', '비용 없이 플레이', { by: '0' }]];
     const test = current.test;
     const assist =
       test && test.seat !== seat.id && current.seats[test.seat] ? [['handAssist', current.seats[test.seat].name + '의 판정에 올리기']] : [];
@@ -833,7 +834,7 @@
       warn: barredBy ? barredBy + '.' : '',
       body: view().upgradesHtml(seat, card.code) + view().tabooNote(card.code),
       note:
-        (MKH.auto.discardPlayOnly(card.code) ? '손에서는 못 내는 카드예요(버린 더미 창의 「여기서 내기」로). ' : '') +
+        (MKH.auto.discardPlayOnly(card.code) ? '손에서는 못 내는 카드예요(버린 더미 창의 「여기서 플레이」로). ' : '') +
         (cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : ''),
       primary: commit.concat(
         assist,
@@ -842,7 +843,7 @@
         [
           [
             'handPlay',
-            (cost ? '내기 — 자원 ' + cost : '내기') + (rules().nextCutFree(seat, card.code) ? ' · 행동 없이' : ''),
+            (cost ? '플레이 — 자원 ' + cost : '플레이') + (rules().nextCutFree(seat, card.code) ? ' · 행동 없이' : ''),
             { primary: !MKH.auto.acts(card.code).length && !barredBy, by: String(cost) },
           ],
         ],
@@ -935,7 +936,7 @@
   function playForButtons(current, seat, code, cost) {
     return rules()
       .othersToPlayFor(current, seat, code)
-      .map((other) => ['handPlayFor', other.name + '의 영역에 내기', { id: other.id, by: String(cost) }]);
+      .map((other) => ['handPlayFor', other.name + '의 영역에 플레이', { id: other.id, by: String(cost) }]);
   }
 
   /* 12-19 어맨다 샤프: 손 카드를 밑에 놓는 단추(조사 단계 시작에 고르라고 할 때는 앞에 — seat.beneathAsk). */
@@ -1052,7 +1053,7 @@
     ui.focus = { reopen: () => openAttachedCard(id), host, attached: Number(index) };
     const playable = MKH.auto.attachedPlay(found.code);
     const play = playable
-      ? [['cardAttachedPlay', '손에 있는 것처럼 내기' + (playable.exhaust ? ' (「' + cardOf(found.code).name + '」 소진)' : ''), { primary: true }]]
+      ? [['cardAttachedPlay', '손에 있는 것처럼 플레이' + (playable.exhaust ? ' (「' + cardOf(found.code).name + '」 소진)' : ''), { primary: true }]]
       : [];
     openDialog('sheet', {
       title: cardOf(attached.code).name,
@@ -1100,10 +1101,10 @@
     openDialog('pile', {
       title: '「' + cardOf(found.code).name + '」에 붙은 카드 ' + shown.length + '장',
       codes: shown.map(({ entry }) => entry.code),
-      takes: (playable ? [['attachedPlayAt', '손에 있는 것처럼 내기' + (playable.exhaust ? ' (소진)' : '')]] : []).concat([
+      takes: (playable ? [['attachedPlayAt', '손에 있는 것처럼 플레이' + (playable.exhaust ? ' (소진)' : '')]] : []).concat([
         ['attachedCardAt', '보기 · 떼기'],
       ]),
-      note: playable ? '낼 카드의 「손에 있는 것처럼 내기」를 눌러 주세요 — 손으로 옮기고 내기 창이 열려요.' : '',
+      note: playable ? '낼 카드의 「손에 있는 것처럼 플레이」를 눌러 주세요 — 손으로 옮기고 그 카드 창이 열려요.' : '',
     });
   }
 
@@ -1174,7 +1175,7 @@
         '」 ' +
         (ask.spec.play ? '덱에서 낼 카드' : '붙일 카드 (' + got + ' / ' + ask.spec.count + ')'),
       codes: ask.pool,
-      takes: [['attachPick', ask.spec.play ? '비용 내고 내기' : '붙이기']],
+      takes: [['attachPick', ask.spec.play ? '비용 내고 플레이' : '붙이기']],
       note: ask.spec.play
         ? '카드 글대로 고른 카드를 덱에서 찾아 내요.'
         : '카드 글대로 골라 주세요. 다 고르면 덱을 섞고' + (ask.seat.openingLeft ? ' 시작 카드를 뽑아요.' : ' 끝나요.'),

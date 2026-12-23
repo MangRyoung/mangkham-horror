@@ -125,7 +125,9 @@
   /* 카드 창의 「붙은 카드 n장 — 내기 · 보기」(12-17 03:51). */
   function attachedButton(item) {
     const shown = (item.attached || []).filter((entry) => !entry.hidden).length;
-    return shown ? [['attachedCards', '붙은 카드 ' + shown + '장 — 내기 · 보기', { primary: true, id: shownSeat(table()).id + ':' + item.uid }]] : [];
+    return shown
+      ? [['attachedCards', '붙은 카드 ' + shown + '장 — 플레이 · 보기', { primary: true, id: shownSeat(table()).id + ':' + item.uid }]]
+      : [];
   }
 
   /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 체력 · 정신력이 있는 자산에 직접 놓는 피해 · 공포(광란에 빠진 광부 「주민 자산마다 피해 1」 · 직접 공포 …) —

@@ -561,7 +561,7 @@
       openDialog('pile', {
         title: '암시장 — 누구나 손에 있는 것처럼 낼 수 있어요',
         codes: (table().blackMarket || []).map((entry) => entry.code),
-        takes: [['bmTake', '내기']],
+        takes: [['bmTake', '플레이']],
         note: '다음 조사 단계가 시작되면 남은 카드는 주인의 덱에 섞여요. 내는 사람은 지금 매트에 보이는(또는 내) 조사자예요.',
       }),
     bmTake: (data) => {
@@ -1392,7 +1392,7 @@
           ['discardToDeck', '덱 위로'],
           ['discardToBottom', '덱 밑으로'],
           ['discardMove', '옮기기…'],
-        ].concat(seat.discard.some((code) => MKH.auto.discardPlay(code)) ? [['discardPlayHere', '여기서 내기 (버린 더미에서 내는 카드)']] : []),
+        ].concat(seat.discard.some((code) => MKH.auto.discardPlay(code)) ? [['discardPlayHere', '여기서 플레이 (버린 더미에서 내는 카드)']] : []),
         foot: seat.discard.length ? '<button data-do="discardShuffleIn">모두 덱에 넣고 섞기</button>' : '',
       });
     },

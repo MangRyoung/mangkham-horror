@@ -1640,7 +1640,7 @@
     const code = seat.hand[index];
     const barred = rules().playWhy(next, seat, code);
     rules().playCard(next, seat, index, pay, target);
-    return barred ? '' : says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
+    return barred ? '' : says().card('카드 플레이', seat, code, pay ? '자원 ' + pay : '');
   }
 
   /* 소진(사용)하면 채팅에 알리고, 준비시키는 것은 조용히. */

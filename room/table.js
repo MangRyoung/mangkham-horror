@@ -2233,7 +2233,7 @@ MKH.table = (function () {
     thenDecide(() => {
       changeSeat((seat, next) => {
         rules().playAct(next, seat, ui.focus.index, pay, targetUid, ui.focus.act || 0);
-        return says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
+        return says().card('카드 플레이', seat, code, pay ? '자원 ' + pay : '');
       });
       dialogs().close();
     });
@@ -2256,8 +2256,9 @@ MKH.table = (function () {
       0,
       (Number(card.cost) || 0) + rules().customOf(seat, card.code).cost + ((MKH.data.tabooOf(card.code) || {}).cost || 0) - cut,
     );
+    /* 12-24 01:40 망령 「내기 → 플레이」: 카드를 내는 단추의 이름은 「플레이」(행동 종류 이름과 같게 — 구문 머리 「내면:」과 기록의 「냈어요」는 그대로). */
     /* 12-15 16:16 망령 「'자원은 그대로 내기' 버튼은 '비용 없이 내기'로」: 자원을 안 쓰고 내는 단추(카드 효과로 비용이 없을 때). */
-    const free = [['handPlay', '비용 없이 내기', { by: '0' }]];
+    const free = [['handPlay', '비용 없이 플레이', { by: '0' }]];
     const test = current.test;
     const assist =
       test && test.seat !== seat.id && current.seats[test.seat] ? [['handAssist', current.seats[test.seat].name + '의 판정에 올리기']] : [];
@@ -2271,7 +2272,7 @@ MKH.table = (function () {
       warn: barredBy ? barredBy + '.' : '',
       body: view().upgradesHtml(seat, card.code) + view().tabooNote(card.code),
       note:
-        (MKH.auto.discardPlayOnly(card.code) ? '손에서는 못 내는 카드예요(버린 더미 창의 「여기서 내기」로). ' : '') +
+        (MKH.auto.discardPlayOnly(card.code) ? '손에서는 못 내는 카드예요(버린 더미 창의 「여기서 플레이」로). ' : '') +
         (cost > seat.resources ? '자원이 모자라요(가진 자원 ' + seat.resources + ').' : ''),
       primary: commit.concat(
         assist,
@@ -2280,7 +2281,7 @@ MKH.table = (function () {
         [
           [
             'handPlay',
-            (cost ? '내기 — 자원 ' + cost : '내기') + (rules().nextCutFree(seat, card.code) ? ' · 행동 없이' : ''),
+            (cost ? '플레이 — 자원 ' + cost : '플레이') + (rules().nextCutFree(seat, card.code) ? ' · 행동 없이' : ''),
             { primary: !MKH.auto.acts(card.code).length && !barredBy, by: String(cost) },
           ],
         ],
@@ -2373,7 +2374,7 @@ MKH.table = (function () {
   function playForButtons(current, seat, code, cost) {
     return rules()
       .othersToPlayFor(current, seat, code)
-      .map((other) => ['handPlayFor', other.name + '의 영역에 내기', { id: other.id, by: String(cost) }]);
+      .map((other) => ['handPlayFor', other.name + '의 영역에 플레이', { id: other.id, by: String(cost) }]);
   }
 
   /* 12-19 어맨다 샤프: 손 카드를 밑에 놓는 단추(조사 단계 시작에 고르라고 할 때는 앞에 — seat.beneathAsk). */
@@ -2490,7 +2491,7 @@ MKH.table = (function () {
     ui.focus = { reopen: () => openAttachedCard(id), host, attached: Number(index) };
     const playable = MKH.auto.attachedPlay(found.code);
     const play = playable
-      ? [['cardAttachedPlay', '손에 있는 것처럼 내기' + (playable.exhaust ? ' (「' + cardOf(found.code).name + '」 소진)' : ''), { primary: true }]]
+      ? [['cardAttachedPlay', '손에 있는 것처럼 플레이' + (playable.exhaust ? ' (「' + cardOf(found.code).name + '」 소진)' : ''), { primary: true }]]
       : [];
     openDialog('sheet', {
       title: cardOf(attached.code).name,
@@ -2538,10 +2539,10 @@ MKH.table = (function () {
     openDialog('pile', {
       title: '「' + cardOf(found.code).name + '」에 붙은 카드 ' + shown.length + '장',
       codes: shown.map(({ entry }) => entry.code),
-      takes: (playable ? [['attachedPlayAt', '손에 있는 것처럼 내기' + (playable.exhaust ? ' (소진)' : '')]] : []).concat([
+      takes: (playable ? [['attachedPlayAt', '손에 있는 것처럼 플레이' + (playable.exhaust ? ' (소진)' : '')]] : []).concat([
         ['attachedCardAt', '보기 · 떼기'],
       ]),
-      note: playable ? '낼 카드의 「손에 있는 것처럼 내기」를 눌러 주세요 — 손으로 옮기고 내기 창이 열려요.' : '',
+      note: playable ? '낼 카드의 「손에 있는 것처럼 플레이」를 눌러 주세요 — 손으로 옮기고 그 카드 창이 열려요.' : '',
     });
   }
 
@@ -2612,7 +2613,7 @@ MKH.table = (function () {
         '」 ' +
         (ask.spec.play ? '덱에서 낼 카드' : '붙일 카드 (' + got + ' / ' + ask.spec.count + ')'),
       codes: ask.pool,
-      takes: [['attachPick', ask.spec.play ? '비용 내고 내기' : '붙이기']],
+      takes: [['attachPick', ask.spec.play ? '비용 내고 플레이' : '붙이기']],
       note: ask.spec.play
         ? '카드 글대로 고른 카드를 덱에서 찾아 내요.'
         : '카드 글대로 골라 주세요. 다 고르면 덱을 섞고' + (ask.seat.openingLeft ? ' 시작 카드를 뽑아요.' : ' 끝나요.'),
@@ -2912,7 +2913,9 @@ MKH.table = (function () {
   /* 카드 창의 「붙은 카드 n장 — 내기 · 보기」(12-17 03:51). */
   function attachedButton(item) {
     const shown = (item.attached || []).filter((entry) => !entry.hidden).length;
-    return shown ? [['attachedCards', '붙은 카드 ' + shown + '장 — 내기 · 보기', { primary: true, id: shownSeat(table()).id + ':' + item.uid }]] : [];
+    return shown
+      ? [['attachedCards', '붙은 카드 ' + shown + '장 — 플레이 · 보기', { primary: true, id: shownSeat(table()).id + ':' + item.uid }]]
+      : [];
   }
 
   /* 12-20 15:56 망령 「수동 조작이 불가한 것들」: 체력 · 정신력이 있는 자산에 직접 놓는 피해 · 공포(광란에 빠진 광부 「주민 자산마다 피해 1」 · 직접 공포 …) —
@@ -5530,7 +5533,7 @@ MKH.table = (function () {
     const code = seat.hand[index];
     const barred = rules().playWhy(next, seat, code);
     rules().playCard(next, seat, index, pay, target);
-    return barred ? '' : says().card('카드 내기', seat, code, pay ? '자원 ' + pay : '');
+    return barred ? '' : says().card('카드 플레이', seat, code, pay ? '자원 ' + pay : '');
   }
 
   /* 소진(사용)하면 채팅에 알리고, 준비시키는 것은 조용히. */
@@ -6322,7 +6325,7 @@ MKH.table = (function () {
       openDialog('pile', {
         title: '암시장 — 누구나 손에 있는 것처럼 낼 수 있어요',
         codes: (table().blackMarket || []).map((entry) => entry.code),
-        takes: [['bmTake', '내기']],
+        takes: [['bmTake', '플레이']],
         note: '다음 조사 단계가 시작되면 남은 카드는 주인의 덱에 섞여요. 내는 사람은 지금 매트에 보이는(또는 내) 조사자예요.',
       }),
     bmTake: (data) => {
@@ -7153,7 +7156,7 @@ MKH.table = (function () {
           ['discardToDeck', '덱 위로'],
           ['discardToBottom', '덱 밑으로'],
           ['discardMove', '옮기기…'],
-        ].concat(seat.discard.some((code) => MKH.auto.discardPlay(code)) ? [['discardPlayHere', '여기서 내기 (버린 더미에서 내는 카드)']] : []),
+        ].concat(seat.discard.some((code) => MKH.auto.discardPlay(code)) ? [['discardPlayHere', '여기서 플레이 (버린 더미에서 내는 카드)']] : []),
         foot: seat.discard.length ? '<button data-do="discardShuffleIn">모두 덱에 넣고 섞기</button>' : '',
       });
     },

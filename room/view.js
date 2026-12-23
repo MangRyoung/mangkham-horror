@@ -1005,7 +1005,7 @@ MKH.tableview = (function () {
       );
     const all = asks.concat(attaches, market, shown, moves, loci, doomEchoHtml(table));
     const open = (table.blackMarket || []).length
-      ? `<p class="startask"><b>암시장 ${table.blackMarket.length}장</b> <button data-do="bmOpen">펴 둔 카드 보기 · 내기</button></p>`
+      ? `<p class="startask"><b>암시장 ${table.blackMarket.length}장</b> <button data-do="bmOpen">펴 둔 카드 보기 · 플레이</button></p>`
       : '';
     return (all.length ? `<p class="startask"><b>고를 것이 있어요.</b> ${all.join('')}</p>` : '') + open;
   }
@@ -1758,7 +1758,7 @@ MKH.tableview = (function () {
   function attachedCountHtml(seat, item) {
     const shown = (item.attached || []).filter((entry) => !entry.hidden).length;
     return shown
-      ? `<button class="attchip permatt" data-do="attachedCards" data-id="${escape(seat.id + ':' + item.uid)}" title="붙은 카드 — 눌러서 내기 · 보기">붙음 ${shown}</button>`
+      ? `<button class="attchip permatt" data-do="attachedCards" data-id="${escape(seat.id + ':' + item.uid)}" title="붙은 카드 — 눌러서 플레이 · 보기">붙음 ${shown}</button>`
       : '';
   }
 

@@ -110,6 +110,7 @@ MKH.roomlog = (function () {
   const LINE_TONES = {
     '카드 이동': 'move',
     '카드 내기': 'play',
+    '카드 플레이': 'play',
     '카드 사용': 'play',
     '적의 공격': 'foe',
     '적 단계': 'foe',
