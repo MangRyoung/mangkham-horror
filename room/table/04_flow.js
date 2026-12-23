@@ -47,6 +47,33 @@
     lookAtBoard();
   }
 
+  /* 장소 하나를 다른 칸으로: 빈 칸을 누르면 그 칸으로, 다른 장소를 누르면 자리 맞바꾸기(12-23 22:17). */
+  function pickPlaceCell(uid) {
+    pickSlot(
+      '「' + MKH.data.placeName(rules().placeOf(table(), uid)) + '」을(를) 옮길 칸을 골라 주세요. 다른 장소를 누르면 자리를 맞바꿔요.',
+      (next, row, col) => {
+        Object.assign(rules().placeOf(next, uid), { row, col });
+      },
+    );
+    ui.pick.swap = uid;
+  }
+
+  /* 판의 장소를 눌렀을 때: 고르는 중이면 그 답, 「장소 옮기기」를 켰으면 옮길 칸 고르기, 아니면 장소 창. */
+  function pressPlace(uid) {
+    const moving = ui.pick && ui.pick.swap;
+    if (moving) {
+      ui.pick = null;
+      change((next) => rules().swapPlacesByHand(next, moving, uid));
+      show();
+    } else if (ui.placePick) {
+      finishPlacePick(uid);
+    } else if (ui.movePlaces && !ui.pick) {
+      pickPlaceCell(uid);
+    } else {
+      openPlace(uid);
+    }
+  }
+
   /* 칸 고르기 중엔 판이 한 칸 오른쪽 아래로 밀려 그려진다(drawSlots) — 좁은 화면에서 보던 자리가 그대로 보이게 그만큼 넘긴다. */
   function keepSight() {
     const felt = root().querySelector('.felt');

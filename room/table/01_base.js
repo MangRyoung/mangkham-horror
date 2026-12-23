@@ -850,7 +850,7 @@ MKH.table = (function () {
      장소를 잡고 끌어도 판이 넘어간다(장소 옮기기는 판 왼쪽 아래 「장소 옮기기」를 켜거나 Shift + 끌기). 장소 안의 적 · 조사자 · 붙은 카드 · 단추는 전처럼 제 일. */
   function panBlocked(event) {
     const blocker = event.target.closest(PAN_SKIP);
-    const place = blocker && blocker.matches('[data-drag="place"]') && !(ui.movePlaces || event.shiftKey);
+    const place = blocker && blocker.matches('.place[data-drag="place"]') && !(ui.movePlaces || event.shiftKey);
     return Boolean(blocker) && !place;
   }
 

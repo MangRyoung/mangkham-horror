@@ -15974,6 +15974,13 @@ MKH.tablestate = (function () {
 
   const PLACE_MIXES = {
     all: ['판의 모든 장소', () => true],
+    backs: [
+      '공개 전 장소를 뒷면이 같은 것끼리',
+      (place, table) =>
+        sameBacks(table.places.filter((one) => !one.revealed))
+          .flat()
+          .includes(place),
+    ],
     hidden: ['공개 전 장소만', (place) => !place.revealed],
     shown: ['공개한 장소만', (place) => place.revealed],
     empty: ['조사자가 없는 장소만', (place, table) => !seatList(table).some((seat) => seat.at === place.uid)],
@@ -15988,8 +15995,10 @@ MKH.tablestate = (function () {
   function mixPlaces(table, kind) {
     const [label, fits] = PLACE_MIXES[kind];
     const places = table.places.filter((place) => fits(place, table));
-    const cells = shuffle(places.map(({ row, col }) => ({ row, col })));
-    places.forEach((place, index) => Object.assign(place, cells[index]));
+    (kind === 'backs' ? sameBacks(places) : [places]).forEach((group) => {
+      const cells = shuffle(group.map(({ row, col }) => ({ row, col })));
+      group.forEach((place, index) => Object.assign(place, cells[index]));
+    });
     log(table, label + ' ' + places.length + '곳의 자리를 무작위로 섞었어요.');
   }
 
@@ -17545,6 +17554,8 @@ MKH.tablestate = (function () {
     /* 급조 무기 · 어떻게든 해보자: 버린 더미 창의 「여기서 내기」로 낸 것(discardPlayHere 가 적는다). */
     replayed: (table, seat, cond, item) => seat.replayed === item.code,
     anyCommitted: (table) => COUNT_OF['올린 카드'](table) > 0,
+    /* 한 조작에서 같은 일이 여럿 생겨도 한 번만 — 세는 것은 fireEvent(07997_events). */
+    together: () => true,
     selfReady: (table, seat, cond, item) => !(selfSpot(table, item) || { card: item }).card.exhausted,
     countAtLeast: (table, seat, cond, item) => (countOf(table, seat, item, cond.word) || 0) >= cond.count,
     tokenTwin: (table) => lastTokens(table).some((token) => (table.sideTokens || []).includes(token)),
@@ -19152,9 +19163,46 @@ MKH.tablestate = (function () {
     happened = [];
   }
 
+  /* 12-23 22:17 망령 「파멸이 기다리는 곳」 방 기록에서 찾음: 한 조작에서 조우 카드를 두 장 뽑아도(급증 · 모두 뽑기) 「…을 뽑은 뒤」 강제가 첫 장만 보고 끝났다 —
+     같은 일이 여러 번 일어나면 하나하나 따로 센다(nth). 카드 뽑기는 「1장 이상 뽑은 뒤」(카드 뽑음 — 모아서 한 번)와 「그 카드를 뽑은 뒤」(카드마다 뽑음)를 가른다. */
+  const EACH_TIME = ['조우 카드 뽑음', '카드마다 뽑음', '적 쓰러짐', '붙은 적 쓰러짐', '자산 쓰러짐'];
+  let eachTime = 0;
+
   /* what = 사건 이름(구문 「강제 <사건> 뒤」), detail = { seat, enemy, place, count, codes, margin … }. */
   function happen(what, detail) {
+    if (what === '카드 뽑음') {
+      drewOne(detail);
+      return;
+    }
+    if (EACH_TIME.includes(what)) {
+      eachTime += 1;
+      happened.push(Object.assign({ what, nth: 'n' + eachTime }, detail));
+      return;
+    }
     happened.push(Object.assign({ what }, detail));
+  }
+
+  function drewOne(detail) {
+    const same = happened.find((event) => event.what === '카드 뽑음' && event.seat === detail.seat);
+    if (same) {
+      same.codes = same.codes.concat(detail.codes);
+      same.count += detail.codes.length;
+    } else {
+      happened.push(Object.assign({ what: '카드 뽑음', count: detail.codes.length }, detail));
+    }
+    detail.codes.forEach((code) => happen('카드마다 뽑음', Object.assign({}, detail, { codes: [code] })));
+  }
+
+  /* 같은 줄을 다시 할지 가르는 「무엇에 일어난 일인가」 — 그 적 · 그 카드마다 따로. */
+  function eventMark(event) {
+    return [event.enemy || event.foe || '', event.enemy ? '' : (event.codes || []).join('+'), event.nth || ''].join('/');
+  }
+
+  /* 한꺼번에 여럿이어도 한 번만 하는 줄: 「조건 한꺼번에 1회」(심판·XX) · 소진해야 쓰는 카드(「조건 이 카드 준비됨」). */
+  function onceTogether(code, when) {
+    return MKH.auto
+      .forced(code, when)
+      .some((effects) => effects.some((effect) => effect.op === 'forcedCond' && ['together', 'selfReady'].includes((effect.cond || {}).kind)));
   }
 
   const SEAT_GAINS = [
@@ -19436,8 +19484,9 @@ MKH.tablestate = (function () {
     eventListeners(table, event).forEach(([scope, item, seat]) => {
       const when = scope + event.what + ' 뒤';
       /* nth: 한 번에 여러 칸을 도는 적은 칸마다 따로(아틀락나차). */
-      const key = [when, seat ? seat.id : '', item.code, item.uid || item.key || item.place || item.host || '', event.nth || ''].join('/');
-      if (done.has(key) || !MKH.auto.forced(item.code, when).length) {
+      const line = [when, seat ? seat.id : '', item.code, item.uid || item.key || item.place || item.host || ''].join('/');
+      const key = line + '/' + eventMark(event);
+      if (done.has(line) || done.has(key) || !MKH.auto.forced(item.code, when).length) {
         return;
       }
       done.add(key);
@@ -19446,7 +19495,9 @@ MKH.tablestate = (function () {
       if (event.margin !== undefined) {
         table.lastMargin = event.margin;
       }
-      runForced(table, seat, item, when);
+      if (runForced(table, seat, item, when) && onceTogether(item.code, when)) {
+        done.add(line);
+      }
     });
     delete table.event;
     ['target', 'margin'].forEach((key) => {
@@ -29420,10 +29471,33 @@ MKH.tablestate = (function () {
   }
 
   /* ── 장소 자리 ── */
-  function mixPlacesOf(table, places) {
+  function mixPlacesOf(table, places, name = '장소') {
     const cells = shuffle(places.map((place) => [place.row, place.col]));
     places.forEach((place, index) => Object.assign(place, { row: cells[index][0], col: cells[index][1] }));
-    autoLog(table, '장소 ' + places.length + '곳의 자리를 섞었어요.');
+    autoLog(table, name + ' ' + places.length + '곳의 자리를 섞었어요.');
+  }
+
+  /* 12-23 22:17 망령 「공간의 틈새 … 맵 전체의 배치를 섞어서」: 섞을 장소에서 그 특성을 빼고(아직 공개 안 한 파수꾼 언덕 정상까지 섞였다),
+     공개 전 이름이 다른 것(갈림길 · 달라진 길)끼리는 섞지 않는다 — 뒷면이 달라 어차피 구별되고, 길이 이어지는 곳도 다르다. */
+  function effectMixPlaces(table, seat, item, effect) {
+    const places = table.places.filter((place) => MIX_KINDS[effect.kind](place) && !(effect.not && hasTraitCode(place.code, effect.not)));
+    if (!effect.byBack) {
+      mixPlacesOf(table, places);
+      return;
+    }
+    sameBacks(places).forEach((group) =>
+      mixPlacesOf(table, group, '「' + MKH.data.placeName(Object.assign({}, group[0], { revealed: false })) + '」'),
+    );
+  }
+
+  /* 공개 전 이름이 같은 장소끼리의 묶음(둘 이상인 것만). */
+  function sameBacks(places) {
+    const groups = new Map();
+    places.forEach((place) => {
+      const back = MKH.data.placeName(Object.assign({}, place, { revealed: false }));
+      groups.set(back, (groups.get(back) || []).concat(place));
+    });
+    return [...groups.values()].filter((group) => group.length > 1);
   }
 
   const MIX_KINDS = { hidden: (place) => !place.revealed, shown: (place) => place.revealed, all: () => true };
@@ -29615,7 +29689,7 @@ MKH.tablestate = (function () {
     charmBreak: effectCharmBreak,
     charmBreakAt: effectCharmBreakAt,
     topPlaceDown: effectTopPlaceDown,
-    mixPlaces: (table, seat, item, effect) => mixPlacesOf(table, table.places.filter(MIX_KINDS[effect.kind])),
+    mixPlaces: effectMixPlaces,
     selfAsPlace: effectSelfAsPlace,
     foeAtRoundEnd: effectFoeAtRoundEnd,
     foeByUid: effectFoeByUid,
@@ -35636,7 +35710,20 @@ MKH.tablestate = (function () {
       effectHealSplit(table, seat, item, { kinds: [kind], scope: { who: '나만' }, one: false, each: [], count: -by });
       return;
     }
-    seat[kind] = Math.max(0, seat[kind] + by);
+    const was = seat[kind];
+    seat[kind] = Math.max(0, was + by);
+    tellWound(table, seat, item, kind, seat[kind] - was);
+  }
+
+  /* 12-23 22:17 망령 「내상 약점이 … 신화단계 시점에 피해를 줌」: 방 기록을 보니 그 피해는 「파수꾼 언덕 정상」의 강제였는데 줄에 「강제」만 적혀 누구 때문인지 알 수 없었다 —
+     카드 때문에 받은 피해 · 공포는 몇을, 무엇 때문인지 적는다. */
+  function tellWound(table, seat, item, kind, got) {
+    if (got > 0 && item && item.code) {
+      autoLog(
+        table,
+        seat.name + ': ' + (kind === 'damage' ? '피해 ' : '공포 ') + got + '을(를) 받았어요 — 「' + nameOf(item.code) + '」 때문이에요.',
+      );
+    }
   }
 
   function frostSweep(table) {
@@ -44068,9 +44155,11 @@ MKH.tablestate = (function () {
 
   /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 카드 하나의 그 때 강제 효과(구문 「강제 <때>: …」)를 한다.
      확실할 때만 — 앞의 조건이 안 맞으면 말없이 지나가고, 모르는 일이 든 줄, 판정을 여는데 다른 판정이 열려 있거나 판정할 조사자가 없는 줄은 알림만 남긴다. */
+  /* 돌려주는 값: 조건이 맞아 한 줄이라도 했으면 true(fireEvent 가 「한꺼번에 한 번」을 센다). */
   function runForced(table, seat, item, when) {
+    let ran = false;
     if (isBlank(table, item) || facedownAt(table, item)) {
-      return;
+      return ran;
     }
     MKH.auto.forced(item.code, when).forEach((effects) => {
       const opensTest = hasTestEffect(effects);
@@ -44078,6 +44167,7 @@ MKH.tablestate = (function () {
       if (alreadyOnce || !forcedFits(table, seat, item, effects)) {
         return;
       }
+      ran = true;
       if (opensTest && table.test && seat && autoOn(table)) {
         queueTest(table, seat, item, effects);
         return;
@@ -44089,6 +44179,7 @@ MKH.tablestate = (function () {
       autoLog(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(item.code) + '」 강제 — ' + when + '.');
       runEffects(table, seat, item, effects);
     });
+    return ran;
   }
 
   /* 차례 끝: 구문이 있는 카드는 탁자가 하고, 구문 없이 글에만 「차례 끝에」 강제가 있는 카드는 알린다. */

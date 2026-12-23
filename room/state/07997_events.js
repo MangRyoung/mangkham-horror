@@ -9,9 +9,46 @@
     happened = [];
   }
 
+  /* 12-23 22:17 망령 「파멸이 기다리는 곳」 방 기록에서 찾음: 한 조작에서 조우 카드를 두 장 뽑아도(급증 · 모두 뽑기) 「…을 뽑은 뒤」 강제가 첫 장만 보고 끝났다 —
+     같은 일이 여러 번 일어나면 하나하나 따로 센다(nth). 카드 뽑기는 「1장 이상 뽑은 뒤」(카드 뽑음 — 모아서 한 번)와 「그 카드를 뽑은 뒤」(카드마다 뽑음)를 가른다. */
+  const EACH_TIME = ['조우 카드 뽑음', '카드마다 뽑음', '적 쓰러짐', '붙은 적 쓰러짐', '자산 쓰러짐'];
+  let eachTime = 0;
+
   /* what = 사건 이름(구문 「강제 <사건> 뒤」), detail = { seat, enemy, place, count, codes, margin … }. */
   function happen(what, detail) {
+    if (what === '카드 뽑음') {
+      drewOne(detail);
+      return;
+    }
+    if (EACH_TIME.includes(what)) {
+      eachTime += 1;
+      happened.push(Object.assign({ what, nth: 'n' + eachTime }, detail));
+      return;
+    }
     happened.push(Object.assign({ what }, detail));
+  }
+
+  function drewOne(detail) {
+    const same = happened.find((event) => event.what === '카드 뽑음' && event.seat === detail.seat);
+    if (same) {
+      same.codes = same.codes.concat(detail.codes);
+      same.count += detail.codes.length;
+    } else {
+      happened.push(Object.assign({ what: '카드 뽑음', count: detail.codes.length }, detail));
+    }
+    detail.codes.forEach((code) => happen('카드마다 뽑음', Object.assign({}, detail, { codes: [code] })));
+  }
+
+  /* 같은 줄을 다시 할지 가르는 「무엇에 일어난 일인가」 — 그 적 · 그 카드마다 따로. */
+  function eventMark(event) {
+    return [event.enemy || event.foe || '', event.enemy ? '' : (event.codes || []).join('+'), event.nth || ''].join('/');
+  }
+
+  /* 한꺼번에 여럿이어도 한 번만 하는 줄: 「조건 한꺼번에 1회」(심판·XX) · 소진해야 쓰는 카드(「조건 이 카드 준비됨」). */
+  function onceTogether(code, when) {
+    return MKH.auto
+      .forced(code, when)
+      .some((effects) => effects.some((effect) => effect.op === 'forcedCond' && ['together', 'selfReady'].includes((effect.cond || {}).kind)));
   }
 
   const SEAT_GAINS = [
@@ -293,8 +330,9 @@
     eventListeners(table, event).forEach(([scope, item, seat]) => {
       const when = scope + event.what + ' 뒤';
       /* nth: 한 번에 여러 칸을 도는 적은 칸마다 따로(아틀락나차). */
-      const key = [when, seat ? seat.id : '', item.code, item.uid || item.key || item.place || item.host || '', event.nth || ''].join('/');
-      if (done.has(key) || !MKH.auto.forced(item.code, when).length) {
+      const line = [when, seat ? seat.id : '', item.code, item.uid || item.key || item.place || item.host || ''].join('/');
+      const key = line + '/' + eventMark(event);
+      if (done.has(line) || done.has(key) || !MKH.auto.forced(item.code, when).length) {
         return;
       }
       done.add(key);
@@ -303,7 +341,9 @@
       if (event.margin !== undefined) {
         table.lastMargin = event.margin;
       }
-      runForced(table, seat, item, when);
+      if (runForced(table, seat, item, when) && onceTogether(item.code, when)) {
+        done.add(line);
+      }
     });
     delete table.event;
     ['target', 'margin'].forEach((key) => {

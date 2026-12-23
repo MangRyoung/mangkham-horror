@@ -19,7 +19,9 @@ MKH.tabledrag = (function () {
     }
     /* 묶음 안의 카드(적 · 손 · 영역 카드)가 먼저, 없으면 data-drag 가 달린 것 자체(스탠디 · 장소). */
     const piece = target.closest('.tcard[data-id]') || (item.dataset.id ? item : null);
-    return piece ? { kind: item.dataset.drag, id: piece.dataset.id, piece } : null;
+    /* 장소 모서리의 손잡이: 끄는 것은 그 장소 칸(손가락으로도 — css touch-action). */
+    const grip = item.matches('.placegrip');
+    return piece ? { kind: item.dataset.drag, id: piece.dataset.id, piece: grip ? item.closest('.place') : piece, grip } : null;
   }
 
   /* 판의 적 카드(장소 칸 안의 것). */
@@ -63,8 +65,9 @@ MKH.tabledrag = (function () {
   }
 
   function onDown(event) {
-    const found = event.pointerType === 'mouse' && event.button === 0 ? grabbable(event.target) : null;
-    const grabbed = found && rules.allow(found.kind, event) ? found : null;
+    const found = event.button === 0 ? grabbable(event.target) : null;
+    const allowed = found && (found.grip || (event.pointerType === 'mouse' && rules.allow(found.kind, event)));
+    const grabbed = allowed ? found : null;
     held = grabbed ? Object.assign(grabbed, { x: event.clientX, y: event.clientY, ghost: null, over: null }) : null;
   }
 

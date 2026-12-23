@@ -494,10 +494,33 @@
   }
 
   /* ── 장소 자리 ── */
-  function mixPlacesOf(table, places) {
+  function mixPlacesOf(table, places, name = '장소') {
     const cells = shuffle(places.map((place) => [place.row, place.col]));
     places.forEach((place, index) => Object.assign(place, { row: cells[index][0], col: cells[index][1] }));
-    autoLog(table, '장소 ' + places.length + '곳의 자리를 섞었어요.');
+    autoLog(table, name + ' ' + places.length + '곳의 자리를 섞었어요.');
+  }
+
+  /* 12-23 22:17 망령 「공간의 틈새 … 맵 전체의 배치를 섞어서」: 섞을 장소에서 그 특성을 빼고(아직 공개 안 한 파수꾼 언덕 정상까지 섞였다),
+     공개 전 이름이 다른 것(갈림길 · 달라진 길)끼리는 섞지 않는다 — 뒷면이 달라 어차피 구별되고, 길이 이어지는 곳도 다르다. */
+  function effectMixPlaces(table, seat, item, effect) {
+    const places = table.places.filter((place) => MIX_KINDS[effect.kind](place) && !(effect.not && hasTraitCode(place.code, effect.not)));
+    if (!effect.byBack) {
+      mixPlacesOf(table, places);
+      return;
+    }
+    sameBacks(places).forEach((group) =>
+      mixPlacesOf(table, group, '「' + MKH.data.placeName(Object.assign({}, group[0], { revealed: false })) + '」'),
+    );
+  }
+
+  /* 공개 전 이름이 같은 장소끼리의 묶음(둘 이상인 것만). */
+  function sameBacks(places) {
+    const groups = new Map();
+    places.forEach((place) => {
+      const back = MKH.data.placeName(Object.assign({}, place, { revealed: false }));
+      groups.set(back, (groups.get(back) || []).concat(place));
+    });
+    return [...groups.values()].filter((group) => group.length > 1);
   }
 
   const MIX_KINDS = { hidden: (place) => !place.revealed, shown: (place) => place.revealed, all: () => true };
@@ -689,7 +712,7 @@
     charmBreak: effectCharmBreak,
     charmBreakAt: effectCharmBreakAt,
     topPlaceDown: effectTopPlaceDown,
-    mixPlaces: (table, seat, item, effect) => mixPlacesOf(table, table.places.filter(MIX_KINDS[effect.kind])),
+    mixPlaces: effectMixPlaces,
     selfAsPlace: effectSelfAsPlace,
     foeAtRoundEnd: effectFoeAtRoundEnd,
     foeByUid: effectFoeByUid,

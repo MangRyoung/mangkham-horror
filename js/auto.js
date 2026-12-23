@@ -1726,6 +1726,7 @@ MKH.auto = (function () {
     [/^버린 더미에서 냄$/, () => ({ kind: 'replayed', want: true })],
     [/^올린 카드 있음$/, () => ({ kind: 'anyCommitted', want: true })],
     [/^이 카드 준비됨$/, () => ({ kind: 'selfReady', want: true })],
+    [/^한꺼번에 1회$/, () => ({ kind: 'together', want: true })],
     [/^셈 (.+) 이상 (\d+)$/, (found) => ({ kind: 'countAtLeast', want: true, word: found[1], count: Number(found[2]) })],
     [/^무시한 토큰과 같음$/, () => ({ kind: 'tokenTwin', want: true })],
   ];
@@ -2105,6 +2106,7 @@ MKH.auto = (function () {
     '판정 실패',
     '카드 냄',
     '카드 뽑음',
+    '카드마다 뽑음',
     '조우 카드 뽑음',
     '토큰 공개',
     '맞음',
@@ -4231,10 +4233,10 @@ MKH.auto = (function () {
       ['맨 위 장소의 조사자 · 적을 아래로 옮기고, 그 장소를 덮어 맨 아래로', '맨 위 장소를 맨 아래로'],
     ],
     [
-      /^장소 자리 섞기 (덮인|공개된|모두)$/,
+      /^장소 자리 섞기 (덮인|공개된|모두)(?: 특성 아닌 (\S+))?( 뒷면 같은 것끼리)?$/,
       'mixPlaces',
-      (found) => ({ kind: { 덮인: 'hidden', 공개된: 'shown', 모두: 'all' }[found[1]] }),
-      ['장소 카드들의 자리를 무작위로', '장소 자리 섞기 덮인'],
+      (found) => ({ kind: { 덮인: 'hidden', 공개된: 'shown', 모두: 'all' }[found[1]], not: found[2] || '', byBack: Boolean(found[3]) }),
+      ['장소 카드들의 자리를 무작위로', '장소 자리 섞기 덮인 뒷면 같은 것끼리'],
     ],
     [
       /^이 카드 장소로 놓기 장막 (\d+) 단서 (\d+) @ (\S+)$/,

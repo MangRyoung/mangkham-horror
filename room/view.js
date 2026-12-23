@@ -757,7 +757,11 @@ MKH.tableview = (function () {
       sealedHtml(place) +
       ((place.under || []).length ? `<span class="tok under" title="밑에 뒤집힌 카드">밑 ${place.under.length}</span>` : '') +
       minisHtml(table, place);
+    /* 12-23 22:17 망령 「장소 카드를 수동으로 이동시키기도 안 됨. 권한이 뺏김」: 장소를 잡고 끌면 판이 넘어가게 된 뒤(12-21) 옮기는 길이 안 보였다 —
+       장소마다 손잡이를 둔다. 끌면 옮기고(다른 장소 위면 맞바꾸기), 누르면 옮길 칸을 고른다. 마우스를 올렸을 때 · 「장소 옮기기」를 켰을 때 보인다. */
+    const grip = `<button class="placegrip" data-do="placeGrip" data-drag="place" data-id="${place.uid}" title="끌면 장소를 옮겨요(다른 장소 위에 놓으면 자리를 맞바꿔요). 누르면 옮길 칸을 골라요." aria-label="장소 옮기기">✥</button>`;
     return (
+      grip +
       `<div class="toks">${tokens}</div>` +
       ridesHtml(table, place) +
       `<div class="standees${here.length > 2 ? ' crowd' : ''}">${here.map((seat) => standeeHtml(table, seat)).join('')}</div>` +
@@ -918,7 +922,7 @@ MKH.tableview = (function () {
       ? `<p class="pickhint">${escape(picking)} ${outside}<button class="ghost mini" data-do="cancelPick">그만두기</button></p>`
       : '';
     /* 16:50 망령 「스킬체크 … 결국 맵을 좀 가려버리니까 차라리 저 오른쪽 사이드 빈 공간에 띄우자」: 판정 띠(extra.test)는 판 칸 안 — 넓은 화면에서는 맵 오른쪽 위 모서리에 뜬다(좁은 화면은 맵 아래). */
-    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + forkAskHtml(table) + spawnAskHtml(table) + giveAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places, { road: MKH.tablestate.onlyRoads(table), also: (from, to) => MKH.tablestate.boardLinked(table, from, to), cells: cellMinis(table).map((mini) => mini.cell), over: cellMinisHtml(table, extra.pickMini) + windMarksHtml(table) }) || '<div class="felt"><div class="mapbox"></div></div>'}${extra.test || ''}</section>`;
+    return `<section class="rboard${picking ? ' picking' : ''}${pickingPlace ? ' pickplace' : ''}${extra.movePlaces ? ' moving' : ''}${extra.test ? (extra.testFolded ? ' testfold' : ' testing') : ''}">${hint}${picking ? '' : startAskHtml(table) + forkAskHtml(table) + spawnAskHtml(table) + giveAskHtml(table) + decideAskHtml(table) + buttonAskHtml(table)}${zoomBarHtml(places, extra.movePlaces, extra.matPin)}${boardPilesHtml(table)}${cornersHtml(table, extra)}${extra.interlude || ''}${MKH.locmap.board(places, { road: MKH.tablestate.onlyRoads(table), also: (from, to) => MKH.tablestate.boardLinked(table, from, to), cells: cellMinis(table).map((mini) => mini.cell), over: cellMinisHtml(table, extra.pickMini) + windMarksHtml(table) }) || '<div class="felt"><div class="mapbox"></div></div>'}${extra.test || ''}</section>`;
   }
 
   /* 12-14 망령 「시작 장소 자료에 없으면 걍 손으로 할게. 정확힌 지정해서 배치할 수 있는 버튼을 만들어두던가」:
@@ -1031,7 +1035,7 @@ MKH.tableview = (function () {
     /* 12-21: 장소를 잡고 끌면 판이 넘어간다 — 장소를 옮기려면 이 단추를 켠다(Shift + 끌기도). */
     const move =
       `<button class="ghost mini movetoggle${movePlaces ? ' on' : ''}" data-do="placeMoveToggle" aria-pressed="${movePlaces ? 'true' : 'false'}" ` +
-      'title="켜면 장소를 끌어 자리를 옮겨요. 끄면 장소를 잡고 끌어도 판이 넘어가요(Shift + 끌기는 늘 장소 옮기기).">장소 옮기기</button>';
+      'title="켜면 장소를 끌거나 눌러 자리를 옮겨요. 끄면 장소를 잡고 끌어도 판이 넘어가요(장소 모서리의 손잡이 · Shift + 끌기는 늘 장소 옮기기).">장소 옮기기</button>';
     /* 12-21 16:35 망령 「체크로 보드판 고정을 시킬지 말지 고를 수 있게」: 켜면 보드 칸이 맵 아래, 끄면 채팅 칸의 「보드」 탭에서만(room/embed.js matPin — 채팅을 오른쪽에 따로 둔 넓은 화면에서만 뜬다). */
     const pin =
       matPin && matPin.can

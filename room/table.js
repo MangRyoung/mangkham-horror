@@ -851,7 +851,7 @@ MKH.table = (function () {
      장소를 잡고 끌어도 판이 넘어간다(장소 옮기기는 판 왼쪽 아래 「장소 옮기기」를 켜거나 Shift + 끌기). 장소 안의 적 · 조사자 · 붙은 카드 · 단추는 전처럼 제 일. */
   function panBlocked(event) {
     const blocker = event.target.closest(PAN_SKIP);
-    const place = blocker && blocker.matches('[data-drag="place"]') && !(ui.movePlaces || event.shiftKey);
+    const place = blocker && blocker.matches('.place[data-drag="place"]') && !(ui.movePlaces || event.shiftKey);
     return Boolean(blocker) && !place;
   }
 
@@ -3635,6 +3635,33 @@ MKH.table = (function () {
     lookAtBoard();
   }
 
+  /* 장소 하나를 다른 칸으로: 빈 칸을 누르면 그 칸으로, 다른 장소를 누르면 자리 맞바꾸기(12-23 22:17). */
+  function pickPlaceCell(uid) {
+    pickSlot(
+      '「' + MKH.data.placeName(rules().placeOf(table(), uid)) + '」을(를) 옮길 칸을 골라 주세요. 다른 장소를 누르면 자리를 맞바꿔요.',
+      (next, row, col) => {
+        Object.assign(rules().placeOf(next, uid), { row, col });
+      },
+    );
+    ui.pick.swap = uid;
+  }
+
+  /* 판의 장소를 눌렀을 때: 고르는 중이면 그 답, 「장소 옮기기」를 켰으면 옮길 칸 고르기, 아니면 장소 창. */
+  function pressPlace(uid) {
+    const moving = ui.pick && ui.pick.swap;
+    if (moving) {
+      ui.pick = null;
+      change((next) => rules().swapPlacesByHand(next, moving, uid));
+      show();
+    } else if (ui.placePick) {
+      finishPlacePick(uid);
+    } else if (ui.movePlaces && !ui.pick) {
+      pickPlaceCell(uid);
+    } else {
+      openPlace(uid);
+    }
+  }
+
   /* 칸 고르기 중엔 판이 한 칸 오른쪽 아래로 밀려 그려진다(drawSlots) — 좁은 화면에서 보던 자리가 그대로 보이게 그만큼 넘긴다. */
   function keepSight() {
     const felt = root().querySelector('.felt');
@@ -6127,7 +6154,8 @@ MKH.table = (function () {
       ui.opened = true;
       change((next) => rules().changeBag(next, data.id, Number(data.by)));
     },
-    place: (data) => (ui.placePick ? finishPlacePick(data.id) : openPlace(data.id)),
+    place: (data) => pressPlace(data.id),
+    placeGrip: (data) => pickPlaceCell(data.id),
     pickOutside: () => finishPlacePick(''),
     asideGive: (data) => change((next) => rules().giveAside(next, ui.focus.index, data.id)),
     placeMove: () => changeActor((seat, next) => rules().moveSeat(next, seat, ui.focus.uid, true)),
@@ -6197,10 +6225,7 @@ MKH.table = (function () {
     threadRes: (data) => change((next) => (next[data.id].res = step(next[data.id].res || 0, data.by))),
     placeExpose: exposeHere,
     placeDoom: (data) => change((next) => doomChange(next, focusPlace(next), data.by)),
-    placeShift: () => {
-      const uid = ui.focus.uid;
-      pickSlot('옮길 칸을 골라 주세요.', (next, row, col) => Object.assign(rules().placeOf(next, uid), { row, col }) && undefined);
-    },
+    placeShift: () => pickPlaceCell(ui.focus.uid),
     gapAway: () => {
       dialogs().close();
       change((next) => rules().gapAway(next, focusPlace(next)));

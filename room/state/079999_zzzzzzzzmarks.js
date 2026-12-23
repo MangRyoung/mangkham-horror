@@ -232,7 +232,20 @@
       effectHealSplit(table, seat, item, { kinds: [kind], scope: { who: '나만' }, one: false, each: [], count: -by });
       return;
     }
-    seat[kind] = Math.max(0, seat[kind] + by);
+    const was = seat[kind];
+    seat[kind] = Math.max(0, was + by);
+    tellWound(table, seat, item, kind, seat[kind] - was);
+  }
+
+  /* 12-23 22:17 망령 「내상 약점이 … 신화단계 시점에 피해를 줌」: 방 기록을 보니 그 피해는 「파수꾼 언덕 정상」의 강제였는데 줄에 「강제」만 적혀 누구 때문인지 알 수 없었다 —
+     카드 때문에 받은 피해 · 공포는 몇을, 무엇 때문인지 적는다. */
+  function tellWound(table, seat, item, kind, got) {
+    if (got > 0 && item && item.code) {
+      autoLog(
+        table,
+        seat.name + ': ' + (kind === 'damage' ? '피해 ' : '공포 ') + got + '을(를) 받았어요 — 「' + nameOf(item.code) + '」 때문이에요.',
+      );
+    }
   }
 
   function frostSweep(table) {

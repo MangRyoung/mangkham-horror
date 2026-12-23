@@ -750,7 +750,8 @@
       ui.opened = true;
       change((next) => rules().changeBag(next, data.id, Number(data.by)));
     },
-    place: (data) => (ui.placePick ? finishPlacePick(data.id) : openPlace(data.id)),
+    place: (data) => pressPlace(data.id),
+    placeGrip: (data) => pickPlaceCell(data.id),
     pickOutside: () => finishPlacePick(''),
     asideGive: (data) => change((next) => rules().giveAside(next, ui.focus.index, data.id)),
     placeMove: () => changeActor((seat, next) => rules().moveSeat(next, seat, ui.focus.uid, true)),
@@ -820,10 +821,7 @@
     threadRes: (data) => change((next) => (next[data.id].res = step(next[data.id].res || 0, data.by))),
     placeExpose: exposeHere,
     placeDoom: (data) => change((next) => doomChange(next, focusPlace(next), data.by)),
-    placeShift: () => {
-      const uid = ui.focus.uid;
-      pickSlot('옮길 칸을 골라 주세요.', (next, row, col) => Object.assign(rules().placeOf(next, uid), { row, col }) && undefined);
-    },
+    placeShift: () => pickPlaceCell(ui.focus.uid),
     gapAway: () => {
       dialogs().close();
       change((next) => rules().gapAway(next, focusPlace(next)));

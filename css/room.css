@@ -6075,6 +6075,39 @@ img.gi {
     padding: 2px 6px;
   }
 }
+/* 12-23 장소마다의 손잡이: 마우스를 올렸을 때, 「장소 옮기기」를 켰을 때 보인다. 손가락으로는 켰을 때만. */
+.placegrip {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  z-index: 6;
+  width: 48px;
+  height: 34px;
+  margin-left: -24px;
+  padding: 0;
+  display: none;
+  place-items: center;
+  font-size: 24px;
+  line-height: 1;
+  color: #241a08;
+  background: var(--gold);
+  border: 1px solid #6e5522;
+  border-radius: 8px;
+  cursor: grab;
+  touch-action: none;
+}
+@media (hover: hover) {
+  .place:hover .placegrip {
+    display: grid;
+  }
+}
+.rboard.moving .placegrip {
+  display: grid;
+}
+.dragghost .placegrip,
+.rboard.picking .placegrip {
+  display: none;
+}
 /* 12-21 「장소 옮기기」 단추(판 크기 단추 옆): 켜져 있으면 금색. 넓은 화면에서 장소 위의 손 모양도 판 넘기기(grab)로. */
 .zoombar .movetoggle.on {
   background: var(--gold);

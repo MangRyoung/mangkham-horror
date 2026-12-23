@@ -1433,9 +1433,11 @@
 
   /* 12-14 망령 「조우카드 자동화 해볼법한건 시도해」: 카드 하나의 그 때 강제 효과(구문 「강제 <때>: …」)를 한다.
      확실할 때만 — 앞의 조건이 안 맞으면 말없이 지나가고, 모르는 일이 든 줄, 판정을 여는데 다른 판정이 열려 있거나 판정할 조사자가 없는 줄은 알림만 남긴다. */
+  /* 돌려주는 값: 조건이 맞아 한 줄이라도 했으면 true(fireEvent 가 「한꺼번에 한 번」을 센다). */
   function runForced(table, seat, item, when) {
+    let ran = false;
     if (isBlank(table, item) || facedownAt(table, item)) {
-      return;
+      return ran;
     }
     MKH.auto.forced(item.code, when).forEach((effects) => {
       const opensTest = hasTestEffect(effects);
@@ -1443,6 +1445,7 @@
       if (alreadyOnce || !forcedFits(table, seat, item, effects)) {
         return;
       }
+      ran = true;
       if (opensTest && table.test && seat && autoOn(table)) {
         queueTest(table, seat, item, effects);
         return;
@@ -1454,6 +1457,7 @@
       autoLog(table, (seat ? seat.name + ': ' : '') + '「' + nameOf(item.code) + '」 강제 — ' + when + '.');
       runEffects(table, seat, item, effects);
     });
+    return ran;
   }
 
   /* 차례 끝: 구문이 있는 카드는 탁자가 하고, 구문 없이 글에만 「차례 끝에」 강제가 있는 카드는 알린다. */

@@ -311,6 +311,13 @@
 
   const PLACE_MIXES = {
     all: ['판의 모든 장소', () => true],
+    backs: [
+      '공개 전 장소를 뒷면이 같은 것끼리',
+      (place, table) =>
+        sameBacks(table.places.filter((one) => !one.revealed))
+          .flat()
+          .includes(place),
+    ],
     hidden: ['공개 전 장소만', (place) => !place.revealed],
     shown: ['공개한 장소만', (place) => place.revealed],
     empty: ['조사자가 없는 장소만', (place, table) => !seatList(table).some((seat) => seat.at === place.uid)],
@@ -325,8 +332,10 @@
   function mixPlaces(table, kind) {
     const [label, fits] = PLACE_MIXES[kind];
     const places = table.places.filter((place) => fits(place, table));
-    const cells = shuffle(places.map(({ row, col }) => ({ row, col })));
-    places.forEach((place, index) => Object.assign(place, cells[index]));
+    (kind === 'backs' ? sameBacks(places) : [places]).forEach((group) => {
+      const cells = shuffle(group.map(({ row, col }) => ({ row, col })));
+      group.forEach((place, index) => Object.assign(place, cells[index]));
+    });
     log(table, label + ' ' + places.length + '곳의 자리를 무작위로 섞었어요.');
   }
 

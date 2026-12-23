@@ -552,6 +552,7 @@
     [/^버린 더미에서 냄$/, () => ({ kind: 'replayed', want: true })],
     [/^올린 카드 있음$/, () => ({ kind: 'anyCommitted', want: true })],
     [/^이 카드 준비됨$/, () => ({ kind: 'selfReady', want: true })],
+    [/^한꺼번에 1회$/, () => ({ kind: 'together', want: true })],
     [/^셈 (.+) 이상 (\d+)$/, (found) => ({ kind: 'countAtLeast', want: true, word: found[1], count: Number(found[2]) })],
     [/^무시한 토큰과 같음$/, () => ({ kind: 'tokenTwin', want: true })],
   ];
