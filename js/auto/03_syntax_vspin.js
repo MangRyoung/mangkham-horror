@@ -73,6 +73,12 @@
       ['그 더미에 남은 카드를 모두 게임에서 뺌', '세팅: 더미 버려진_탑 비우기'],
     ],
     [
+      /^세팅: 놓인 카드 승점 더미로 (\S+)$/,
+      'step',
+      (found) => ({ op: 'laidToVictory', codes: found[1].split('|') }),
+      ['장소에 놓인 그 카드들을 모두 승점 더미로', '세팅: 놓인 카드 승점 더미로 09653a|09653b'],
+    ],
+    [
       /^세팅: 잃은 대원의 조사자 (\S+): (.+)$/,
       'step',
       (found) => ({ op: 'lostHolder', code: found[1], effects: parseLinked(found[2]) }),
@@ -86,7 +92,21 @@
       (found) => ({ aside: found[1], ask: found[2], picks: pairsWithGuard(found[3]) }),
       ['안내의 물음에서 조건이 맞는 답을 미리 고름', '안내 답 raw_deal raw_deal_ask_agenda: one=[주요사건 1] | two=[주요사건 2]'],
     ],
+    [
+      /^안내 수 (\S+) (\S+): (.+)$/,
+      'guideCount',
+      (found) => ({ aside: found[1], ask: found[2], picks: countsWithGuard(found[3]) }),
+      ['안내의 수를 적는 물음에 탁자가 센 수를 미리 넣음(「결말」 = 끝내기 창)', '안내 수 결말 ask_guest_assets_controlled: 팀 자산 Guest'],
+    ],
   );
+
+  /* 「[조건] 셈」들을 「 | 」로 — 셈은 카드 줄의 「셈 …」과 같은 말. */
+  function countsWithGuard(text) {
+    return text.split(' | ').map((part) => {
+      const found = part.match(/^((?:\[[^\]]+\] )*)(.+)$/);
+      return { when: found[1].trim(), word: found[2] };
+    });
+  }
 
   /* 「답=[조건]」들을 「 | 」로 — 조건은 세팅 일 앞에 붙이는 것과 같다. */
   function pairsWithGuard(text) {

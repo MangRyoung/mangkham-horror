@@ -555,6 +555,7 @@
     };
     table.places = startPlaces(table, scene);
     sheets.forEach((sheet) => addSeat(table, sheet));
+    const onward = run && !carry ? MKH.campaign.carriedInto(run, id) : [];
     if (carry) {
       takePrelude(table, carry);
     }
@@ -568,6 +569,8 @@
     /* 준비에서 놓은 적도 「판에 들어왔다」 — 들어오며 얹는 파멸 · 단서 · 열쇠 · 무리(한밤의 가면의 사교도가 파멸 없이 서 있었다). */
     enemiesEntered(null, table);
     doomedAtStart(table);
+    applyOnward(table, onward);
+    bareStartPlace(table);
     delete table.noted;
     delete table.told;
     settleBoard(table);
@@ -817,7 +820,7 @@
     }
     log(table, seat.name + ': 「' + card.name + '」을(를) 냈어요' + (pay ? '(자원 ' + pay + ').' : '.'));
     const effects = MKH.auto.onPlay(code);
-    if (effects.length && autoOn(table)) {
+    if (autoOn(table) && !eventVoided(table, seat, code) && effects.length) {
       autoLog(table, seat.name + ': 「' + card.name + '」 — 낸 효과를 받았어요.');
       table.target = target;
       runEffects(table, seat, { code }, effects);

@@ -847,7 +847,7 @@
     const run = MKH.store.get('campaigns', pick.run);
     const marks = Object.assign({}, (pick.prep || {}).marks, story().asideMarks(table()));
     const ctx = story().contextOf(table(), { run, data: pick.data, skip: endingKey(pick), playing: true, base, xp: pick.xp, marks });
-    return MKH.guiderun.play(pick.data, pick.scene, found.id, ctx, pick.answers);
+    return MKH.guiderun.play(pick.data, pick.scene, found.id, ctx, Object.assign(rules().endingAnswers(table()), pick.answers));
   }
 
   /* 12-14 망령 「시나리오마다 있는 선택지들은 자동화 다 되있어?」 → 「계속 계속 해」 · 12-23 01:59 「이런 케이스들 다 검토해」:

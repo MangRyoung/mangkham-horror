@@ -1698,6 +1698,7 @@ MKH.auto = (function () {
     [/^얹은 자산 있음$/, () => ({ kind: 'hasRiders', want: true })],
     [/^붙은 카드 있음$/, () => ({ kind: 'hasTucked', want: true })],
     [/^이 카드 토큰 없음$/, () => ({ kind: 'noTokens', want: true })],
+    [/^이 카드 토큰 최대 (체력|정신력) 이상$/, (found) => ({ kind: 'tokensAtMax', want: true, stat: found[1] === '체력' ? 'health' : 'sanity' })],
     [/^(쓰러뜨림|마지막 단서)$/, (found) => ({ kind: found[1] === '쓰러뜨림' ? 'beaten' : 'lastClue', want: true })],
     [/^차이 (\d+)( 이상| 미만)?$/, (found) => ({ kind: 'wonBy', want: true, count: Number(found[1]), how: (found[2] || '').trim() })],
     [/^실패 차이 (\d+)$/, (found) => ({ kind: 'lostBy', want: true, count: Number(found[1]) })],
@@ -4745,6 +4746,53 @@ MKH.auto = (function () {
     ],
     [/^열쇠 든 조사자 쓰러짐 (\S+)$/, (found) => ({ kind: 'keyLost', want: true, codes: found[1].split('|') })],
   );
+  /* ── 조각 01_effects_world_zzzwrap.js — 크툴루 판(아컴에 닥친 파멸 2부) · 한겨울 축하연의 남은 일(실행 room/state 079999_zzzzzwrap) ── */
+  /* 12-23 09:35 망령 「아직 손으로 하는 것 … 마저 하다」. */
+  EFFECTS.push(
+    [
+      /^(여기|고른 적에서 가까운) 조사자에게 (.+)$/,
+      'seatNearFoe',
+      (found) => ({ from: found[1], effects: parseLinked(found[2]) }),
+      ['이 카드의 장소에 선 · 고른 적에게 가장 가까운 조사자(여럿이면 고름)에게', '고른 적에서 가까운 조사자에게 공포 +1'],
+    ],
+    [
+      /^고른 적에서 가까운 장소 특성 (\S+): (.+)$/,
+      'placeFrom',
+      (found) => ({ trait: found[1], effects: parseLinked(found[2]) }),
+      ['고른 적에게 가장 가까운 그 특성 장소(여럿이면 고름)에 「그 장소 …」 일들을', '고른 적에서 가까운 장소 특성 Rooftop: 그 장소 표시 +1'],
+    ],
+    [
+      /^하나라도 실패하면: (.+)$/,
+      'anyFailed',
+      (found) => ({ effects: parseLinked(found[1]) }),
+      ['바로 앞의 「조사자마다 판정」을 모두 마친 뒤 한 사람이라도 실패했으면', '하나라도 실패하면: 더미 크툴루에서 조우 카드 뽑기'],
+    ],
+    [
+      /^이 카드 더미 (\S+)에 버린 카드와 섞기$/,
+      'selfIntoPile',
+      (found) => ({ name: found[1] }),
+      ['이 카드와 그 더미의 버린 카드를 더미에 섞기', '이 카드 더미 크툴루에 버린 카드와 섞기'],
+    ],
+    [
+      /^승점 더미 적 골라 되돌리기 (\S+) @ (\S+)$/,
+      'scoredBack',
+      (found) => ({ codes: found[1].split('|'), at: found[2].split('|') }),
+      ['승점 더미의 그 적 하나를 골라 적힌 면으로 되돌려 놓기', '승점 더미 적 골라 되돌리기 11702b|11703b|11704b @ 11701'],
+    ],
+    [
+      /^차례로 따로 둔 자산 하나씩 특성 (\S+)$/,
+      'asideRound',
+      (found) => ({ trait: found[1] }),
+      ['조사자마다 차례로 따로 둔 자산 하나를 칸 없이 조종(안 받아도 됨)', '차례로 따로 둔 자산 하나씩 특성 Ally'],
+    ],
+    [/^떠난 카드 매혹$/, 'goneCharmed', () => ({}), ['방금 판을 떠난 이 카드를 버린 더미 대신 뒤집어 내 장소에', '떠난 카드 매혹']],
+    [/^방금 버린 조우 카드 뽑기$/, 'drawThrown', () => ({}), ['조우 버린 더미 맨 위 카드를 뽑기', '방금 버린 조우 카드 뽑기']],
+  );
+
+  MORE_IF_CONDS.push(
+    [/^내 장소에 놓임 (\S+)$/, (found) => ({ kind: 'laidHere', want: true, codes: found[1].split('|') })],
+    [/^장소 (\S+)에서 조종 (\S+)$/, (found) => ({ kind: 'heldAt', want: true, places: found[1].split('|'), codes: found[2].split('|') })],
+  );
   /* ── 조각 02_parts.js — 행동 꾸밈 · 올리기 · 아이콘 조건 · 「만약」 조건 · 난이도 셈과 읽는 함수들 ── */
   /* 「행동 <이름>: …」의 조각 하나하나 — 판정을 꾸미는 것. 표에 없는 조각은 누를 때 먼저 하는 일(EFFECTS — 탄약 쓰기 · 소진 · 조건)로 읽는다. */
   const ACT_PARTS = [
@@ -6441,7 +6489,7 @@ MKH.auto = (function () {
       (found) => ({ op: 'seatsToCell', row: Number(found[1]), col: Number(found[2]) }),
       ['모두를 그 칸의 장소에(장소가 무작위로 놓일 때)', '세팅: 조사자 이동 칸 0,0'],
     ],
-    [/^세팅: 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purge', codes: found[1].split('|') })],
+    [/^세팅: 게임에서 빼기 (\S+)( 어디든)?$/, 'step', (found) => ({ op: 'purge', codes: found[1].split('|'), zones: Boolean(found[2]) })],
     [/^세팅: 조사자 단서 비우기$/, 'step', () => ({ op: 'seatCluesClear' })],
     /* 12-17 01:11 주요사건 · 목적 뒷면 「(→R1)」: 그 결말을 적어 둔다(끝내기 창이 미리 고른다 — 탁자는 시나리오를 끝내지 않는다). */
     [/^세팅: 결말 R(\d+)$/, 'step', (found) => ({ op: 'resolution', at: 'R' + found[1] })],
@@ -7930,6 +7978,12 @@ MKH.auto = (function () {
       ['그 더미에 남은 카드를 모두 게임에서 뺌', '세팅: 더미 버려진_탑 비우기'],
     ],
     [
+      /^세팅: 놓인 카드 승점 더미로 (\S+)$/,
+      'step',
+      (found) => ({ op: 'laidToVictory', codes: found[1].split('|') }),
+      ['장소에 놓인 그 카드들을 모두 승점 더미로', '세팅: 놓인 카드 승점 더미로 09653a|09653b'],
+    ],
+    [
       /^세팅: 잃은 대원의 조사자 (\S+): (.+)$/,
       'step',
       (found) => ({ op: 'lostHolder', code: found[1], effects: parseLinked(found[2]) }),
@@ -7943,7 +7997,21 @@ MKH.auto = (function () {
       (found) => ({ aside: found[1], ask: found[2], picks: pairsWithGuard(found[3]) }),
       ['안내의 물음에서 조건이 맞는 답을 미리 고름', '안내 답 raw_deal raw_deal_ask_agenda: one=[주요사건 1] | two=[주요사건 2]'],
     ],
+    [
+      /^안내 수 (\S+) (\S+): (.+)$/,
+      'guideCount',
+      (found) => ({ aside: found[1], ask: found[2], picks: countsWithGuard(found[3]) }),
+      ['안내의 수를 적는 물음에 탁자가 센 수를 미리 넣음(「결말」 = 끝내기 창)', '안내 수 결말 ask_guest_assets_controlled: 팀 자산 Guest'],
+    ],
   );
+
+  /* 「[조건] 셈」들을 「 | 」로 — 셈은 카드 줄의 「셈 …」과 같은 말. */
+  function countsWithGuard(text) {
+    return text.split(' | ').map((part) => {
+      const found = part.match(/^((?:\[[^\]]+\] )*)(.+)$/);
+      return { when: found[1].trim(), word: found[2] };
+    });
+  }
 
   /* 「답=[조건]」들을 「 | 」로 — 조건은 세팅 일 앞에 붙이는 것과 같다. */
   function pairsWithGuard(text) {
@@ -9932,6 +10000,11 @@ MKH.auto = (function () {
     [/^\[더미 (\S+) (\S+)\] (.+)$/, (found) => ({ pileHas: { name: found[1], codes: found[2].split('|') } })],
     [/^\[적 자원 (없음|있음) (\S+)\] (.+)$/, (found) => ({ foeEmpty: { none: found[1] === '없음', codes: found[2].split('|') } })],
     [/^\[장소 단서 (없음|있음) (\S+)\] (.+)$/, (found) => ({ placeClues: { none: found[1] === '없음', codes: found[2].split('|') } })],
+    /* 12-23 한겨울 축하연 점수 — 탁자가 셀 수 있는 것(「3인원」 = 조사자마다 3). */
+    [
+      /^\[셈 (.+?) (이상|이하) (\d+)(인원)?\] (.+)$/,
+      (found) => ({ counted: [{ word: found[1], least: found[2] === '이상', count: Number(found[3]), each: Boolean(found[4]) }] }),
+    ],
     [/^\[판에 없음 (\S+)\] (.+)$/, (found) => ({ offBoard: found[1].split('|') })],
     [/^\[판에 (\S+)\] (.+)$/, (found) => ({ onBoard: found[1].split('|') })],
   ];
@@ -9940,7 +10013,10 @@ MKH.auto = (function () {
     const guard = STEP_GUARDS.map(([pattern, read]) => [text.match(pattern), read]).find(([found]) => found);
     if (guard) {
       /* 조건은 겹쳐 적을 수 있다: 「[옆에 X] [판에 Y] 일」 = 둘 다 맞을 때. */
-      return Object.assign(sceneStep(guard[0][guard[0].length - 1]), { line: text }, guard[1](guard[0]));
+      const inner = sceneStep(guard[0][guard[0].length - 1]);
+      const more = guard[1](guard[0]);
+      /* 「[셈 …]」은 여럿을 겹칠 수 있다. */
+      return Object.assign(inner, { line: text }, more, more.counted ? { counted: more.counted.concat(inner.counted || []) } : {});
     }
     return parsePlain(WHOLE_STEP_HEADS.some((head) => text.startsWith(head)) ? text : '세팅: ' + text);
   }
@@ -9969,7 +10045,14 @@ MKH.auto = (function () {
   function guideAnswers(referenceCode, aside) {
     return effects('scen', referenceCode, 'guideAnswer')
       .filter((row) => row.aside === aside)
-      .map(({ ask, picks }) => ({ ask, picks: picks.map(({ answer, when }) => ({ answer, step: sceneStep(when + ' 알림: ' + answer) })) }));
+      .map(({ ask, picks }) => ({ ask, picks: picks.map(({ answer, when }) => ({ answer, step: sceneStep((when + ' 알림: ' + answer).trim()) })) }));
+  }
+
+  /* 수를 적는 물음에 미리 넣을 셈(줄 「안내 수 …」): [{ ask, picks: [{ word, step }] }] — 앞에서부터 조건이 맞는 첫 셈. */
+  function guideCounts(referenceCode, aside) {
+    return effects('scen', referenceCode, 'guideCount')
+      .filter((row) => row.aside === aside)
+      .map(({ ask, picks }) => ({ ask, picks: picks.map(({ word, when }) => ({ word, step: sceneStep((when + ' 알림: ' + word).trim()) })) }));
   }
 
   /* 수를 적는 꼴: 숫자, 「인원」, 「인원+1」, 「인원-1」. */
@@ -10210,6 +10293,7 @@ MKH.auto = (function () {
     sceneButtons,
     asideSteps,
     guideAnswers,
+    guideCounts,
     markName,
     around,
     count,

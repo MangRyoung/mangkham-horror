@@ -375,6 +375,7 @@
       return;
     }
     followHosts(after);
+    settleWatch(after);
     const done = new Set();
     let last = before;
     for (let round = 0; round < EVENT_ROUNDS; round += 1) {

@@ -23,12 +23,23 @@
     return most > 0 ? table.places.filter((place) => far.get(place.uid) === most) : [];
   }
 
+  /* 인쇄된 특성이 아니라 카드 글이 이름으로 부르는 무리: 뒷면 이름(카타콤 · 조수 동굴), 카드 이름(요원 수칙), 대원(얼음 대륙 탐사대).
+     12-23: 특성 칸에는 없는 말이라 이 말을 쓰는 카드가 아무것도 못 찾고 있었다. */
+  const NAMED_KINDS = {
+    Catacombs: (card) => card.back_name === '카타콤',
+    'Tidal Tunnel': (card) => card.back_name === '조수 동굴',
+    'Unfathomable Depths': (card) => card.back_name === '무저갱의 해저',
+    Directive: (card) => card.name_en === 'Directive',
+    Partner: (card) => card.type_code === 'asset' && (card.encounter_code === 'expedition_team' || /\bResolute\b/.test(card.traits_en || '')),
+  };
+
   /* 12-20 끝없는 순환: 「|」 로 여럿(Omen|Curse — 어느 하나), 띄어 쓴 특성은 「_」(Silver_Twilight)로도. */
   function hasTrait(place, trait) {
     const traits = String((MKH.data.card(place.code) || {}).traits_en || '').split(/\.\s*/);
     return String(trait)
       .split('|')
-      .some((one) => traits.includes(one.replace(/_/g, ' ')));
+      .map((one) => one.replace(/_/g, ' '))
+      .some((one) => traits.includes(one) || (NAMED_KINDS[one] || (() => false))(MKH.data.card(place.code) || {}));
   }
 
   function byMarks(table, pick) {

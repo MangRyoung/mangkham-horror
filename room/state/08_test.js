@@ -997,6 +997,7 @@
     const ended = table.test;
     delete table.test;
     testHappened(table, ended, result);
+    noteWatched(table, result);
     drawAfterTest(table, drawAfter);
     laterEffects(table, thenDo);
     tokenDos.forEach((rule) => doTokenRule(table, seat, rule, '판정을 끝낸 뒤 ', result.success ? testMargin({ test: ended }, result) : 0));
@@ -1811,6 +1812,7 @@
     barrierSides,
     flipFaceOf,
     guideAnswers,
+    endingAnswers,
     flipEnemy,
     flipPlace,
     dropMemo,

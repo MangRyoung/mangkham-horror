@@ -443,7 +443,8 @@
     log(table, '「' + nameOf(before) + '」이(가) 폐허가 됐어요(공개 전 면 · 단서와 부착 카드는 버림).');
     const ruined = table.places.filter((one) => hasTrait(one, 'Ruined')).length;
     if (ruined >= RUIN_END) {
-      log(table, '알림 — 폐허 장소가 ' + ruined + '곳이에요. 조사자는 모두 죽어요(카드 글대로).');
+      log(table, '알림 — 폐허 장소가 ' + ruined + '곳이에요. 조사자는 모두 죽어요(사망 — 끝내기 창에서 적어 주세요).');
+      runSteps(table, '', MKH.auto.parseSteps('모두 쓰러짐'));
     }
   }
 

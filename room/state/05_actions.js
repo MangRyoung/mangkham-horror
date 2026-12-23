@@ -804,6 +804,10 @@
   }
 
   function drawEncounter(table, seat, keepShown) {
+    /* 12-23 과제 「믿음의 길을 따라」: 첫 조우 카드 대신 자기 덱에서 뽑을 수 있다(0772_onward). */
+    if (asksOwnDraw(table, seat)) {
+      return [];
+    }
     /* 12-22 「죗값」: 혼령계 장소의 조사자는 둘째 조우 덱에서 뽑는다(079999_yonder). */
     if (usesSecond(table, seat)) {
       return inSecond(table, () => drawEncounter(table, seat, keepShown));
@@ -880,7 +884,8 @@
     const drawn = [{ code, seat: seat ? seat.id : '' }];
     const failed = foe && foe.gone && spawnFails(table, foe, table.enc.shown[table.enc.shown.length - 1]);
     const surged = autoOn(table) ? ruleSurge(table, seat, code) : '';
-    if (failed || surged || (autoOn(table) && MKH.auto.hasKeyword(code, KEYWORD_SURGE))) {
+    const firstSurge = firstDrawSurges(seat) && autoOn(table);
+    if (failed || surged || firstSurge || (autoOn(table) && MKH.auto.hasKeyword(code, KEYWORD_SURGE))) {
       autoLog(table, '「' + card.name + '」 — 급증' + (surged ? '(「' + nameOf(surged) + '」)' : '') + ': 한 장 더 뽑아요.');
       return drawn.concat(drawEncounter(table, seat, true));
     }

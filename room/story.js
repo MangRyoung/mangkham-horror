@@ -547,6 +547,7 @@ MKH.tablestory = (function () {
     map: (line, ctx) => [ctx.placeName(line.value), MAP_WORDS[line.what] || ''],
     result: (line) => [{ win: '캠페인 승리', lose: '캠페인 패배' }[line.value] || '캠페인 끝', ''],
     next: (line, ctx) => ['다음 시나리오', ctx.sceneName(line.scenario)],
+    carry: (line, ctx) => ['다음 시나리오에 ' + MKH.guidecarry.words(line.what), ctx.whoWord(line.seats)],
     skip: (line, ctx) => ['건너뜀', ctx.sceneName(line.scenario)],
   };
 

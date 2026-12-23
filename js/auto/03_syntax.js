@@ -1316,7 +1316,7 @@
       (found) => ({ op: 'seatsToCell', row: Number(found[1]), col: Number(found[2]) }),
       ['모두를 그 칸의 장소에(장소가 무작위로 놓일 때)', '세팅: 조사자 이동 칸 0,0'],
     ],
-    [/^세팅: 게임에서 빼기 (\S+)$/, 'step', (found) => ({ op: 'purge', codes: found[1].split('|') })],
+    [/^세팅: 게임에서 빼기 (\S+)( 어디든)?$/, 'step', (found) => ({ op: 'purge', codes: found[1].split('|'), zones: Boolean(found[2]) })],
     [/^세팅: 조사자 단서 비우기$/, 'step', () => ({ op: 'seatCluesClear' })],
     /* 12-17 01:11 주요사건 · 목적 뒷면 「(→R1)」: 그 결말을 적어 둔다(끝내기 창이 미리 고른다 — 탁자는 시나리오를 끝내지 않는다). */
     [/^세팅: 결말 R(\d+)$/, 'step', (found) => ({ op: 'resolution', at: 'R' + found[1] })],

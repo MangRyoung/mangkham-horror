@@ -652,6 +652,9 @@
       happen('장 떠남', { items: (deck.attached || []).map((one) => ({ code: one.code, thread: deckName })), seat: table.active || table.order[0] });
       shedThreadAttached(table, deckName);
       deck.at += 1;
+      if (deckName === 'agenda') {
+        endFirstAgenda(table);
+      }
       /* 12-17 08:43: 「넘길 때 파멸 이어 가기」 주요사건(잊혀진 섬 · 09502 …)은 파멸을 다음 장으로 옮긴다. */
       if (isAgendaDeck(deckName) && deck.doom && MKH.auto.doomCarry(deck.codes[deck.at - 1])) {
         log(table, '「' + nameOf(deck.codes[deck.at - 1]) + '」의 파멸 ' + deck.doom + '개를 다음 주요사건으로 옮겼어요.');

@@ -524,6 +524,7 @@
     [/^얹은 자산 있음$/, () => ({ kind: 'hasRiders', want: true })],
     [/^붙은 카드 있음$/, () => ({ kind: 'hasTucked', want: true })],
     [/^이 카드 토큰 없음$/, () => ({ kind: 'noTokens', want: true })],
+    [/^이 카드 토큰 최대 (체력|정신력) 이상$/, (found) => ({ kind: 'tokensAtMax', want: true, stat: found[1] === '체력' ? 'health' : 'sanity' })],
     [/^(쓰러뜨림|마지막 단서)$/, (found) => ({ kind: found[1] === '쓰러뜨림' ? 'beaten' : 'lastClue', want: true })],
     [/^차이 (\d+)( 이상| 미만)?$/, (found) => ({ kind: 'wonBy', want: true, count: Number(found[1]), how: (found[2] || '').trim() })],
     [/^실패 차이 (\d+)$/, (found) => ({ kind: 'lostBy', want: true, count: Number(found[1]) })],

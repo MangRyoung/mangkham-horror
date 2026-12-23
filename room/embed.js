@@ -34,6 +34,7 @@ MKH.room = (function () {
     'js/guidestate.js',
     'js/guidecond.js',
     'js/guideeffects.js',
+    'js/guidecarry.js',
     'js/guiderun.js',
     'room/state.js',
     'room/scene.js',

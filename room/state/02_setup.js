@@ -196,10 +196,22 @@
     seatList(table).forEach((seat) => (seat.clues += step.count));
   }
 
+  /* 면이 둘인 카드(「09655a|09655b」)는 한 장만, 판에 있는 적이면 판에서 거두고, 이미 승점 더미에 있으면 그대로. */
   function stepToVictory(table, step) {
-    step.codes.forEach((code) => {
-      takeAside(table, code);
-      table.victory.push(code);
+    const sides = {};
+    step.codes.forEach((code) => (sides[code.slice(0, 5)] = (sides[code.slice(0, 5)] || []).concat(code)));
+    Object.keys(sides).forEach((base) => {
+      const foe = table.enemies.find((enemy) => sides[base].includes(enemy.code));
+      const code = foe ? foe.code : sides[base][0];
+      if (foe) {
+        shedAttached(table, foe);
+        table.enemies = table.enemies.filter((enemy) => enemy !== foe);
+      } else {
+        sides[base].some((side) => takeAside(table, side));
+      }
+      if (!table.victory.some((one) => sides[base].includes(one))) {
+        table.victory.push(code);
+      }
     });
   }
 
@@ -626,6 +638,10 @@
     table.enemies = table.enemies.filter((enemy) => stays(enemy.code));
     /* 12-20 운명의 언덕 주요목적 「따로 둔 세스 비숍을 게임에서 뺀다」: 따로 둔 카드에서도. */
     table.aside = table.aside.filter(stays);
+    /* 12-23 한겨울 축하연 「모든 플레이 영역에서도 찾아」. */
+    if (step.zones) {
+      seatList(table).forEach((seat) => (seat.threat = seat.threat.filter((item) => stays(item.code))));
+    }
   }
 
   /* 따로 둔 카드에서 조우 덱에 섞기: 따로 둔 카드에 있는 것만 꺼내 섞는다(여러 번 눌러도 늘어나지 않는다). */

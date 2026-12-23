@@ -42,6 +42,7 @@
     hasRiders: (table, seat, cond, item) => seat.play.some((asset) => asset.rides && asset.rides === item.uid),
     hasTucked: (table, seat, cond, item) => ((zoneItem(seat, 'play', item.uid) || {}).attached || []).length > 0,
     noTokens: (table, seat, cond, item) => !(zoneItem(seat, 'play', item.uid) || {}).tokens,
+    tokensAtMax: (table, seat, cond, item) => ((zoneItem(seat, 'play', item.uid) || {}).tokens || 0) >= seatStat(seat, cond.stat),
   });
 
   function effectIfThen(table, seat, item, effect) {

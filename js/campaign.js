@@ -234,6 +234,18 @@ MKH.campaign = (function () {
     return timeline(run).filter((row) => row.camp === camp && row.code !== scen);
   }
 
+  /* 12-23 09:35 막간 · 결말 · 과제에서 고른 「다음 시나리오에서 …」(js/guidecarry.js) — 바로 앞 시나리오를 끝내며 적힌 것과 그 뒤의 막간 것만.
+     이 시나리오를 다시 펴는 것이면 처음 폈을 때 넘어온 것 그대로(그 기록보다 앞의 것만). 막 시작한 시나리오의 준비(막간:prep)에서 고른 것은 그다음 시나리오 몫이다. */
+  function carriedInto(run, scen) {
+    const again = timeline(run).find((row) => row.code === scen);
+    const rows = campaignRows(run, scen).filter((row) => !again || (row.entry.at || 0) < (again.entry.at || 0));
+    const last = rows.map((row) => !row.code.startsWith('막간:')).lastIndexOf(true);
+    return rows
+      .slice(Math.max(0, last))
+      .filter((row) => !row.code.startsWith('막간:prep:'))
+      .flatMap((row) => MKH.guidecarry.readMarks(row.entry.marks));
+  }
+
   /* 12-23 01:42 망령 「새 캠페인을 열었으면 진행을 새로 만들거나 덮어씌워야지」: 펼 시나리오의 캠페인이 이 진행에 한 번도 없었고 다른 캠페인의 기록이 있으면 true. */
   function isNewCampaign(run, scen) {
     return Boolean(campaignOf(scen) && timeline(run).some((row) => row.camp) && !playsCampaign(run, scen));
@@ -593,6 +605,7 @@ MKH.campaign = (function () {
     historyOf,
     pendingSettles,
     usedLimits,
+    carriedInto,
     isDone,
     wasDone,
     settleKey,

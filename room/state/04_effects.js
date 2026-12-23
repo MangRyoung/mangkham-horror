@@ -1342,7 +1342,7 @@
   }
 
   function phaseMod(seat, key) {
-    return ((seat.phaseMods || {})[key] || 0) + ((seat.roundMods || {})[key] || 0);
+    return ((seat.phaseMods || {})[key] || 0) + ((seat.roundMods || {})[key] || 0) + firstAgendaMod(seat, key);
   }
 
   function clearPhaseBoosts(table) {

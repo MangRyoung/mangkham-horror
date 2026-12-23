@@ -3603,8 +3603,19 @@ def drop_same_tests(kept, lines):
     kept[:] = [line for line in kept if line in lines or not (line.startswith('장소 판정: ') and '판정 ' + line[len('장소 판정: '):].split('; ')[0] in asked)]
 
 
+def drop_same_reactions(kept, lines):
+    """12-23 믿음의 길을 따라 · 숨겨진 회합 · 60177: 손으로 적은 강제 줄이 이미 하는 반응은 글에서 만든 「때 · 조건은 카드 글」 단추를 걷는다."""
+    forced = ' '.join(line for line in lines if line.startswith('강제 '))
+    kept[:] = [
+        line
+        for line in kept
+        if line in lines or '때 · 조건은 카드 글): ' not in line or not all(step in forced for step in line.split('): ', 1)[1].split('; '))
+    ]
+
+
 def replace_acts(kept, lines):
     drop_same_tests(kept, lines)
+    drop_same_reactions(kept, lines)
     heads = {ACT_LINE.match(line).group() for line in lines if ACT_LINE.match(line)}
     # 12-22 일진광풍 · 「여기로 와 보시지!」: 손으로 「내면:」만 적은 카드는 글에서 만든 행동 줄을 모두 걷는다(내면 하는 일이 판정까지 연다).
     if not heads and any(line.startswith('내면:') for line in lines):

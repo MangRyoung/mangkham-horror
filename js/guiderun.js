@@ -91,9 +91,15 @@ MKH.guiderun = (function () {
     }
   }
 
+  /* 이 차례 · 선택지가 「다음 시나리오에서 …」이면 진행에 표시한다(js/guidecarry.js). */
+  const onward = (walk, key, input) => noted(walk, () => MKH.guidecarry.note(walk, key, input));
+
   /* ── 갈림 ── */
   function follow(walk, option, input) {
     act(walk, option.effects, input);
+    if (option.id) {
+      onward(walk, walk.stepKey + ':' + option.id, input);
+    }
     walk.steps(option.steps, input);
   }
 
@@ -496,6 +502,7 @@ MKH.guiderun = (function () {
     walk.stepKey = id;
     tellText(walk, one);
     act(walk, one.effects, input);
+    onward(walk, id, input);
     if (one.type === 'travel_cost') {
       noted(walk, () => effects.travel(walk));
     }

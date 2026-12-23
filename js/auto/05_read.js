@@ -1036,6 +1036,11 @@
     [/^\[더미 (\S+) (\S+)\] (.+)$/, (found) => ({ pileHas: { name: found[1], codes: found[2].split('|') } })],
     [/^\[적 자원 (없음|있음) (\S+)\] (.+)$/, (found) => ({ foeEmpty: { none: found[1] === '없음', codes: found[2].split('|') } })],
     [/^\[장소 단서 (없음|있음) (\S+)\] (.+)$/, (found) => ({ placeClues: { none: found[1] === '없음', codes: found[2].split('|') } })],
+    /* 12-23 한겨울 축하연 점수 — 탁자가 셀 수 있는 것(「3인원」 = 조사자마다 3). */
+    [
+      /^\[셈 (.+?) (이상|이하) (\d+)(인원)?\] (.+)$/,
+      (found) => ({ counted: [{ word: found[1], least: found[2] === '이상', count: Number(found[3]), each: Boolean(found[4]) }] }),
+    ],
     [/^\[판에 없음 (\S+)\] (.+)$/, (found) => ({ offBoard: found[1].split('|') })],
     [/^\[판에 (\S+)\] (.+)$/, (found) => ({ onBoard: found[1].split('|') })],
   ];
@@ -1044,7 +1049,10 @@
     const guard = STEP_GUARDS.map(([pattern, read]) => [text.match(pattern), read]).find(([found]) => found);
     if (guard) {
       /* 조건은 겹쳐 적을 수 있다: 「[옆에 X] [판에 Y] 일」 = 둘 다 맞을 때. */
-      return Object.assign(sceneStep(guard[0][guard[0].length - 1]), { line: text }, guard[1](guard[0]));
+      const inner = sceneStep(guard[0][guard[0].length - 1]);
+      const more = guard[1](guard[0]);
+      /* 「[셈 …]」은 여럿을 겹칠 수 있다. */
+      return Object.assign(inner, { line: text }, more, more.counted ? { counted: more.counted.concat(inner.counted || []) } : {});
     }
     return parsePlain(WHOLE_STEP_HEADS.some((head) => text.startsWith(head)) ? text : '세팅: ' + text);
   }
@@ -1073,7 +1081,14 @@
   function guideAnswers(referenceCode, aside) {
     return effects('scen', referenceCode, 'guideAnswer')
       .filter((row) => row.aside === aside)
-      .map(({ ask, picks }) => ({ ask, picks: picks.map(({ answer, when }) => ({ answer, step: sceneStep(when + ' 알림: ' + answer) })) }));
+      .map(({ ask, picks }) => ({ ask, picks: picks.map(({ answer, when }) => ({ answer, step: sceneStep((when + ' 알림: ' + answer).trim()) })) }));
+  }
+
+  /* 수를 적는 물음에 미리 넣을 셈(줄 「안내 수 …」): [{ ask, picks: [{ word, step }] }] — 앞에서부터 조건이 맞는 첫 셈. */
+  function guideCounts(referenceCode, aside) {
+    return effects('scen', referenceCode, 'guideCount')
+      .filter((row) => row.aside === aside)
+      .map(({ ask, picks }) => ({ ask, picks: picks.map(({ word, when }) => ({ word, step: sceneStep((when + ' 알림: ' + word).trim()) })) }));
   }
 
   /* 수를 적는 꼴: 숫자, 「인원」, 「인원+1」, 「인원-1」. */
@@ -1314,6 +1329,7 @@
     sceneButtons,
     asideSteps,
     guideAnswers,
+    guideCounts,
     markName,
     around,
     count,
