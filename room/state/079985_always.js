@@ -302,9 +302,8 @@
     '버린 덱 카드 비용': (table, seat) => sumBy(seat.milled || [], (code) => Math.max(0, Number((MKH.data.card(code) || {}).cost) || 0)),
     '승점 이야기': (table) => table.victory.filter((code) => (MKH.data.card(code) || {}).type_code === 'story').length,
     '복수 점수': (table) =>
-      sumBy(
-        table.victory.concat(table.places.filter((place) => placeRule(table, place, '복수로 침')).map((place) => place.code)),
-        (code) => (MKH.data.card(code) || {}).vengeance,
+      sumBy(table.victory.concat(table.places.filter((place) => placeRule(table, place, '복수로 침')).map((place) => place.code)), (code) =>
+        vengeanceOf(table, code),
       ),
     '내 장소 이야기 자산': (table, seat) => storyAssetsAt(table, seat.at).length,
   });

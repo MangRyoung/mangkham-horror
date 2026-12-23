@@ -75,7 +75,16 @@ MKH.locmap = (function () {
   }
 
   /* 놓인 장소들 사이의 길: A 의 연결 기호에 B 의 기호가 있으면 A → B. 양쪽이면 한 줄로 합친다. */
-  function connections(places) {
+  /* road = 지금 장이 연결 기호 대신 거는 길(room/state onlyRoads) — 있으면 그것만 긋는다. */
+  function connections(places, road) {
+    if (road) {
+      return places.flatMap((from, index) =>
+        places
+          .slice(index + 1)
+          .filter((to) => road(from, to))
+          .map((to) => ({ from, to, mutual: true })),
+      );
+    }
     const lines = [];
     places.forEach((from, fromIndex) => {
       places.forEach((to, toIndex) => {
@@ -136,8 +145,8 @@ MKH.locmap = (function () {
     return '<path class="roadhead" transform="translate(' + x + ',' + y + ') rotate(' + turn + ')" d="M-10,-13 L15,0 L-10,13 z"/>';
   }
 
-  function linesSvg(places, width, height) {
-    const paths = connections(places).map((line) => {
+  function linesSvg(places, width, height, road) {
+    const paths = connections(places, road).map((line) => {
       const start = center(line.from);
       const end = center(line.to);
       /* 12-20 방벽(탁자 place.barriers): 길 가운데에 수를 그린다. */
@@ -164,7 +173,7 @@ MKH.locmap = (function () {
 
   /* places: [{ code, row, col, revealed, label(보일 이름 — 덮인 장소), inner(카드 위에 얹을 HTML), attrs(칸에 붙일 속성 글) }]
      cells: 장소가 없어도 판에 들어와야 할 칸 [[줄, 칸]], over: 판 위에 얹을 HTML(탁자의 은폐 카드 — 그림자 속 장소). */
-  function board(places, { cells = [], over = '' } = {}) {
+  function board(places, { cells = [], over = '', road = null } = {}) {
     if (!places.length) {
       return '';
     }
@@ -197,7 +206,7 @@ MKH.locmap = (function () {
       'px;height:' +
       height +
       'px">' +
-      linesSvg(places, width, height) +
+      linesSvg(places, width, height, road) +
       cards.join('') +
       over +
       '</div></div>'

@@ -1874,6 +1874,7 @@
     asideSetByHand,
     discardHandRandom,
     jumpThread,
+    onlyRoads,
     swapAct,
     startPlaceTest,
     ANY_TRAIT,

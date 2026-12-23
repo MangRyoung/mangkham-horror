@@ -677,6 +677,10 @@
     const place = boardPlaceOf(table, [step.code]);
     const here = place ? standingSeats(table).filter((seat) => seat.at === place.uid) : [];
     const seat = here.find((one) => one.id === table.active) || here[0];
+    /* 12-23 경계 너머: 아무도 없는 곳에 장소가 들어오면 「여기 조사자마다」 는 할 일이 없다. */
+    if (!seat && place && step.effects.every((effect) => effect.op === 'eachHere')) {
+      return;
+    }
     if (!seat) {
       log(table, '알림 — 「' + nameOf(step.code) + '」을(를) 공개한 조사자를 몰라요. 카드 글대로 손으로 해 주세요.');
       return;
@@ -1055,8 +1059,19 @@
 
   function stepLeadDo(table, step) {
     const lead = table.seats[table.order[0]];
-    if (lead) {
-      runEffects(table, lead, { code: table.stepFrom || table.ref }, step.effects);
+    const item = { code: table.stepFrom || table.ref };
+    const [first, ...rest] = step.effects;
+    if (lead && first && first.op === 'pickSeat') {
+      const pool = standingSeats(table).filter((seat) => !first.other || seat !== lead);
+      askOne(
+        table,
+        lead,
+        item,
+        pool.map((seat) => seatOption(seat, [{ op: 'asSeat', seat: seat.id, effects: rest }])),
+        '맡을 조사자가 없어요.',
+      );
+    } else if (lead) {
+      runEffects(table, lead, item, step.effects);
     }
   }
 

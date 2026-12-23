@@ -94,7 +94,7 @@
     hand: (table, seat) => seat.hand.length,
     horror: (table, seat) => seat.horror,
     actStage: (table) => ((MKH.data.card(table.act.codes[table.act.at]) || {}).stage || 0) + 1,
-    vengeance: (table) => table.victory.reduce((sum, code) => sum + ((MKH.data.card(code) || {}).vengeance || 0), 1),
+    vengeance: (table) => table.victory.reduce((sum, code) => sum + vengeanceOf(table, code), 1),
   });
 
   function enemyValue(table, enemy, stat, seat) {

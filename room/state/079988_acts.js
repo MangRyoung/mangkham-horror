@@ -257,6 +257,11 @@
   /* 바로 넘기기 — 그 장의 뒷면 일 없이(「2b 는 처리하지 않는다」). 파멸을 옮기라면 그대로 가져간다. */
   function stepThreadJump(table, step) {
     const deck = table[step.thread];
+    /* 12-23 경계 너머: 따로 둔 장이면 그 덱의 끝에 넣고 바로 간다. */
+    const set = step.codes.find((code) => !deck.codes.includes(code) && table.aside.includes(code));
+    if (set && takeAside(table, set)) {
+      deck.codes.push(set);
+    }
     const at = deck.codes.findIndex((code) => step.codes.includes(code));
     if (at < 0) {
       log(

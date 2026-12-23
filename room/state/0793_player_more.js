@@ -1430,7 +1430,7 @@
       seat.deck = effect.bury ? seat.deck : shuffle(seat.deck);
       return;
     }
-    askOne(table, seat, item, found, '');
+    askOne(table, seat, item, effect.upTo ? found.concat({ text: '그만 고르기', effects: done }) : found, '');
   }
 
   function effectDeckTake(table, seat, item, effect) {

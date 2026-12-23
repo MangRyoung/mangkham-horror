@@ -298,7 +298,19 @@
     });
   }
 
+  /* 12-23 영겁의 파멸 「모든 장소 연결을 무시하고 대신 …」(판 연결 … 기호 대신): 지금 장의 연결만 있으면 그 판정 함수, 아니면 null. */
+  function onlyRoads(table) {
+    const links = linkingThreads(table)
+      .map((code) => MKH.auto.boardLink(code))
+      .filter((link) => link && link.only);
+    return links.length ? (place, other) => links.some((link) => BOARD_LINKS[link.how](place, other, link)) : null;
+  }
+
   function neighbors(table, place) {
+    const road = onlyRoads(table);
+    if (road) {
+      return table.places.filter((other) => other !== place && road(place, other));
+    }
     const side = (links) => links && links[place.revealed ? 1 : 0];
     const mine = side(MKH.data.locationLinks(place.code));
     return table.places.filter((other) => {
