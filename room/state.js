@@ -36931,13 +36931,36 @@ MKH.tablestate = (function () {
     if (before.round !== after.round || before.phase !== after.phase || PHASES[before.phase] !== '조사') {
       return;
     }
+    const spentNow = {};
     seatList(after).forEach((seat) => {
       const was = before.seats[seat.id];
       const spent = was ? was.actions - seat.actions : 0;
       if (spent > 0) {
         seat.actsSpent = (seat.actsSpent || 0) + spent;
+        spentNow[seat.id] = spent;
       }
     });
+    notePhaseActs(after, spentNow);
+  }
+
+  /* 12-28 망령 「선수치기: 이번 턴에 수행된 행동 갯수만큼 ? 아이콘을 잃는 효과 미구현」: 이번 조사 단계에 모든 조사자가 쓴 행동 수.
+     seat.actsSpent 는 제 차례가 다시 올 때까지 남아 단계의 합으로 못 쓴다. 판정을 연 조작에서 쓴 행동은 아직 끝나지 않은 행동이라 그 판정에 적어 둔다. */
+  function notePhaseActs(table, spentNow) {
+    const total = Object.values(spentNow).reduce((sum, spent) => sum + spent, 0);
+    if (total > 0) {
+      const book = table.phaseActs && table.phaseActs.round === table.round ? table.phaseActs : { round: table.round, spent: 0 };
+      table.phaseActs = { round: book.round, spent: book.spent + total };
+    }
+    if (table.test && !table.test.actNoted) {
+      table.test.actNoted = true;
+      table.test.actSpent = spentNow[table.test.seat] || 0;
+    }
+  }
+
+  function phaseActsDone(table, seat, test) {
+    const book = table.phaseActs || {};
+    const counts = book.round === table.round && PHASES[table.phase] === '조사';
+    return counts ? Math.max(0, book.spent - ((test || {}).actSpent || 0)) : 0;
   }
 
   function clearTurnCounts(seat) {
@@ -45605,6 +45628,8 @@ MKH.tablestate = (function () {
     /* 12-23 위험성 계산 · 비정함: 이번 차례에 쓴 행동(지금 판정의 것까지) · 이번 라운드에 성공한 공격. */
     '이번 차례 쓴 행동': (table, seat) => seat.actsSpent || 0,
     '이번 라운드 성공한 공격': roundHits,
+    /* 12-28 선수치기: 이번 단계에 누구든 끝낸 행동(지금 판정을 연 행동은 빼고). */
+    '이번 단계 끝난 행동': phaseActsDone,
   });
   const SOURCE_COUNT = '판정한 카드 ';
 
