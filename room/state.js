@@ -5171,13 +5171,6 @@ MKH.tablestate = (function () {
       );
       return;
     }
-    /* 12-22 단추 맨 앞의 「조건 …」: 안 맞으면 쓴 것으로 치지 않고 말한다. */
-    const lead = button.effects.findIndex((effect) => effect.op !== 'forcedCond');
-    const conds = button.effects.slice(0, lead < 0 ? button.effects.length : lead);
-    if (!conds.every((effect) => condMet(table, seat, effect.cond, card))) {
-      log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 지금 쓸 수 없어요 — 카드에 적힌 조건이 안 맞아요.');
-      return;
-    }
     if (noTargetLeft(table, seat, card, button.effects)) {
       log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 지금 쓸 수 없어요 — 고를 적 · 자산이 없어요.');
       return;
@@ -5190,6 +5183,15 @@ MKH.tablestate = (function () {
     const foe = table.enemies.find((enemy) => enemy.uid === card.uid);
     if (parley && (actBanned(table, seat, '협상') || (foe && foeRule(table, foe, '협상 안 됨')))) {
       log(table, '알림 — 「' + nameOf(card.code) + '」: 지금은 협상할 수 없어요(판에 나온 카드의 효과).');
+      return;
+    }
+    /* 12-22 단추 맨 앞의 「조건 …」: 안 맞으면 쓴 것으로 치지 않고 말한다.
+       12-28 「민티판 … 조건 안 맞는다고 안 켜져요」: 횟수를 세는 조건(「… 라운드 1회」)은 물을 때 쓴 것으로 적으므로 딱 한 번만 묻는다 —
+       전에는 여기서 묻고 일을 할 때 또 물어, 두 번째에 「이미 썼다」가 돼 아무 일도 안 했다(민 티 판 · 불 지르기). 대상 고르기보다 뒤에 묻는다. */
+    const lead = button.effects.findIndex((effect) => effect.op !== 'forcedCond');
+    const conds = button.effects.slice(0, lead < 0 ? button.effects.length : lead);
+    if (!conds.every((effect) => condMet(table, seat, effect.cond, card))) {
+      log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 지금 쓸 수 없어요 — 카드에 적힌 조건이 안 맞아요.');
       return;
     }
     if (parley && !parleyToll(table, seat)) {
@@ -5224,7 +5226,7 @@ MKH.tablestate = (function () {
       table,
       seat,
       card,
-      button.effects.filter((effect) => !NEEDS[effect.op]),
+      button.effects.slice(conds.length).filter((effect) => !NEEDS[effect.op]),
     );
     delete table.target;
     if (table.test !== testBefore && parley) {
@@ -5680,6 +5682,8 @@ MKH.tablestate = (function () {
     '판정 실패': [true, (table, result) => !result.success],
     '적 쓰러뜨림': [true, (table) => table.test.kind === 'fight' && Boolean(table.test.defeated)],
     '카드 1장 올림': [false, (table) => table.test.committed.length === 1],
+    /* 12-28 「민티판 조사자 능력이 작동을 안 하는 듯?」: 「카드를 올린 뒤」(몇 장이든 · 남이 올린 것도) — 「딱 1장」과 가른다. */
+    '카드 올림': [false, (table) => committedCards(table).length > 0],
   };
 
   function whenNow(table, effect) {
@@ -9103,7 +9107,13 @@ MKH.tablestate = (function () {
     return mine
       .concat(place)
       .filter((cut) => cutFits(cut, code))
-      .reduce((sum, cut) => sum + cut.by, selfCut(table, seat, code) - ruleCost(table, seat, code) - handTax(seat, code));
+      .reduce((sum, cut) => sum + cut.by, selfCut(table, seat, code) - ruleCost(table, seat, code) - handTax(seat, code) - xCost(seat, code));
+  }
+
+  /* 12-28 「비용 X도 제대로 적용 안 되고 무조건 0으로 들어가요」(우연한 발견): 인쇄 비용 X 가운데 탁자가 셀 수 있는 것 —
+     카드 줄 「카드 규칙: 비용 X 버린 더미 같은 카드」. 손에 있을 때 세므로 버린 더미의 같은 이름이 곧 「다른 사본」이다. */
+  function xCost(seat, code) {
+    return MKH.auto.hasCardRule(code, '비용 X 버린 더미 같은 카드') ? seat.discard.filter((one) => nameOf(one) === nameOf(code)).length : 0;
   }
 
   /* 의례복: 라운드의 첫 그 카드에만 깎는다 — 쓴 라운드를 적어 둔다(seat.firstCuts). playCard 가 낼 때마다 부른다. */
@@ -13154,7 +13164,7 @@ MKH.tablestate = (function () {
     '받은 공격': (table, seat) => (table.lastAttack && table.lastAttack.seat === seat.id ? table.lastAttack.damage + table.lastAttack.horror : 0),
     '붙은 카드': (table, seat, item) => ((zoneItem(seat, 'play', item.uid) || {}).attached || []).length,
     '고른 적 받은 피해': (table) => (targetEnemy(table) || {}).damage || 0,
-    '버린 더미 같은 카드': (table, seat, item) => seat.discard.filter((code) => nameOf(code) === nameOf(item.code)).length,
+    '버린 더미 같은 카드': otherCopiesInDiscard,
     의지: (table, seat) => seatStat(seat, 'willpower'),
     지식: (table, seat) => seatStat(seat, 'intellect'),
     힘: (table, seat) => seatStat(seat, 'combat'),
@@ -13386,6 +13396,14 @@ MKH.tablestate = (function () {
   }
 
   /* 판정을 끝낼 때 적어 둔다 — 「그러면서 배우는 거지」 · 신념의 증표가 다시 열고 그 토큰을 센다. */
+  /* 12-28 「우연한 발견은 자기 자신 외의 … 사본 개수만큼 … 자기 자신 포함해서 세버려요」: 낸 이벤트는 처리되는 동안 이미 버린 더미에 있다 —
+     「다른 사본」을 세는 것이라 그 한 장은 뺀다. */
+  function otherCopiesInDiscard(table, seat, item) {
+    const copies = seat.discard.filter((code) => nameOf(code) === nameOf(item.code)).length;
+    const self = (MKH.data.card(item.code) || {}).type_code === 'event' ? 1 : 0;
+    return Math.max(0, copies - self);
+  }
+
   /* 12-28 「카르코사의 첨탑 … 단서를 발견하는 대신 파멸을 제거하는 데, 둘 다 하는 버그」: 「판정 결과 넣지 않기」가 끝내기의 자동 결과만 막고
      판정 칸의 「단서 발견 · 피해 · 회피」 단추는 남겨 두어 눌리면 둘 다 됐다 — 단추도 같이 걷는다(test.noOutcome). */
   function effectNoOutcome(table) {
@@ -35737,7 +35755,16 @@ MKH.tablestate = (function () {
     const spends = button.effects.some((effect) => effect.op === 'actions' && effect.by < 0);
     const written = ['신속', '반응'].find((word) => button.label.includes(word));
     const printed = String((MKH.data.card(code) || {}).text || '').match(/\[(fast|free)\]/) ? '신속' : '';
-    return written || (spends ? '행동' : printed);
+    return written || (spends ? '행동' : askedByForced(button, code) ? '' : printed);
+  }
+
+  /* 12-28 「머릿속의 속삭임(불안)은 … 실험적 가설의 '강제' 효과(준거 선택)까지 막아버립니다」: 강제가 띄운 고르기 창(「고르기 창 준거 고르기」)의
+     답 단추는 능력이 아니다 — 카드 글에 [fast] 가 있다고 신속 능력으로 보지 않는다. */
+  function askedByForced(button, code) {
+    return MKH.auto.linesOf('cards', code).some((line) => {
+      const found = /고르기 창 ([^;]+)/.exec(line);
+      return Boolean(found) && button.label.startsWith(found[1].trim());
+    });
   }
 
   /* 그 카드의 능력(때 — 신속 · 반응 · 행동)을 지금 쓸 수 없게 하는 카드. */

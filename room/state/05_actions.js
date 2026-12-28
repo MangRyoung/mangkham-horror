@@ -442,6 +442,8 @@
     '판정 실패': [true, (table, result) => !result.success],
     '적 쓰러뜨림': [true, (table) => table.test.kind === 'fight' && Boolean(table.test.defeated)],
     '카드 1장 올림': [false, (table) => table.test.committed.length === 1],
+    /* 12-28 「민티판 조사자 능력이 작동을 안 하는 듯?」: 「카드를 올린 뒤」(몇 장이든 · 남이 올린 것도) — 「딱 1장」과 가른다. */
+    '카드 올림': [false, (table) => committedCards(table).length > 0],
   };
 
   function whenNow(table, effect) {

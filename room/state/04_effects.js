@@ -2381,13 +2381,6 @@
       );
       return;
     }
-    /* 12-22 단추 맨 앞의 「조건 …」: 안 맞으면 쓴 것으로 치지 않고 말한다. */
-    const lead = button.effects.findIndex((effect) => effect.op !== 'forcedCond');
-    const conds = button.effects.slice(0, lead < 0 ? button.effects.length : lead);
-    if (!conds.every((effect) => condMet(table, seat, effect.cond, card))) {
-      log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 지금 쓸 수 없어요 — 카드에 적힌 조건이 안 맞아요.');
-      return;
-    }
     if (noTargetLeft(table, seat, card, button.effects)) {
       log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 지금 쓸 수 없어요 — 고를 적 · 자산이 없어요.');
       return;
@@ -2400,6 +2393,15 @@
     const foe = table.enemies.find((enemy) => enemy.uid === card.uid);
     if (parley && (actBanned(table, seat, '협상') || (foe && foeRule(table, foe, '협상 안 됨')))) {
       log(table, '알림 — 「' + nameOf(card.code) + '」: 지금은 협상할 수 없어요(판에 나온 카드의 효과).');
+      return;
+    }
+    /* 12-22 단추 맨 앞의 「조건 …」: 안 맞으면 쓴 것으로 치지 않고 말한다.
+       12-28 「민티판 … 조건 안 맞는다고 안 켜져요」: 횟수를 세는 조건(「… 라운드 1회」)은 물을 때 쓴 것으로 적으므로 딱 한 번만 묻는다 —
+       전에는 여기서 묻고 일을 할 때 또 물어, 두 번째에 「이미 썼다」가 돼 아무 일도 안 했다(민 티 판 · 불 지르기). 대상 고르기보다 뒤에 묻는다. */
+    const lead = button.effects.findIndex((effect) => effect.op !== 'forcedCond');
+    const conds = button.effects.slice(0, lead < 0 ? button.effects.length : lead);
+    if (!conds.every((effect) => condMet(table, seat, effect.cond, card))) {
+      log(table, seat.name + ': 「' + nameOf(card.code) + '」 — ' + button.label + '은(는) 지금 쓸 수 없어요 — 카드에 적힌 조건이 안 맞아요.');
       return;
     }
     if (parley && !parleyToll(table, seat)) {
@@ -2434,7 +2436,7 @@
       table,
       seat,
       card,
-      button.effects.filter((effect) => !NEEDS[effect.op]),
+      button.effects.slice(conds.length).filter((effect) => !NEEDS[effect.op]),
     );
     delete table.target;
     if (table.test !== testBefore && parley) {

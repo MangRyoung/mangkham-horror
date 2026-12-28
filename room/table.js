@@ -2248,13 +2248,14 @@ MKH.table = (function () {
     /* 12-17 03:31 따로 덱에서 펴 둔 카드(조 다이아몬드 직감 덱 — 비용 −2)는 seat.costCut 만큼 깎는다. */
     /* 12-19 고무적인 연설 · 찰스 로스 · 척 퍼거스: 다음 카드 비용 깎기(seat.nextCuts). */
     /* 12-19 명민한 거래 수완 · 아컴 동부 · 골동품 상점: 늘 깎는 비용(rules().standingCut). */
+    /* 12-28 「비용 X도 … 무조건 0으로 들어가요」: 인쇄 비용이 X 인 카드(자료에 음수)는 0 에서 시작하고, 셀 수 있는 X 는 standingCut 이 더한다(우연한 발견). */
     const cut =
       (seat.costCut && seat.costCut.code === card.code ? seat.costCut.by : 0) +
       rules().nextCutFor(seat, card.code) +
       rules().standingCut(current, seat, card.code);
     const cost = Math.max(
       0,
-      (Number(card.cost) || 0) + rules().customOf(seat, card.code).cost + ((MKH.data.tabooOf(card.code) || {}).cost || 0) - cut,
+      Math.max(0, Number(card.cost) || 0) + rules().customOf(seat, card.code).cost + ((MKH.data.tabooOf(card.code) || {}).cost || 0) - cut,
     );
     /* 12-24 01:40 망령 「내기 → 플레이」: 카드를 내는 단추의 이름은 「플레이」(행동 종류 이름과 같게 — 구문 머리 「내면:」과 기록의 「냈어요」는 그대로). */
     /* 12-15 16:16 망령 「'자원은 그대로 내기' 버튼은 '비용 없이 내기'로」: 자원을 안 쓰고 내는 단추(카드 효과로 비용이 없을 때). */

@@ -60,7 +60,7 @@
     '받은 공격': (table, seat) => (table.lastAttack && table.lastAttack.seat === seat.id ? table.lastAttack.damage + table.lastAttack.horror : 0),
     '붙은 카드': (table, seat, item) => ((zoneItem(seat, 'play', item.uid) || {}).attached || []).length,
     '고른 적 받은 피해': (table) => (targetEnemy(table) || {}).damage || 0,
-    '버린 더미 같은 카드': (table, seat, item) => seat.discard.filter((code) => nameOf(code) === nameOf(item.code)).length,
+    '버린 더미 같은 카드': otherCopiesInDiscard,
     의지: (table, seat) => seatStat(seat, 'willpower'),
     지식: (table, seat) => seatStat(seat, 'intellect'),
     힘: (table, seat) => seatStat(seat, 'combat'),
@@ -292,6 +292,14 @@
   }
 
   /* 판정을 끝낼 때 적어 둔다 — 「그러면서 배우는 거지」 · 신념의 증표가 다시 열고 그 토큰을 센다. */
+  /* 12-28 「우연한 발견은 자기 자신 외의 … 사본 개수만큼 … 자기 자신 포함해서 세버려요」: 낸 이벤트는 처리되는 동안 이미 버린 더미에 있다 —
+     「다른 사본」을 세는 것이라 그 한 장은 뺀다. */
+  function otherCopiesInDiscard(table, seat, item) {
+    const copies = seat.discard.filter((code) => nameOf(code) === nameOf(item.code)).length;
+    const self = (MKH.data.card(item.code) || {}).type_code === 'event' ? 1 : 0;
+    return Math.max(0, copies - self);
+  }
+
   /* 12-28 「카르코사의 첨탑 … 단서를 발견하는 대신 파멸을 제거하는 데, 둘 다 하는 버그」: 「판정 결과 넣지 않기」가 끝내기의 자동 결과만 막고
      판정 칸의 「단서 발견 · 피해 · 회피」 단추는 남겨 두어 눌리면 둘 다 됐다 — 단추도 같이 걷는다(test.noOutcome). */
   function effectNoOutcome(table) {

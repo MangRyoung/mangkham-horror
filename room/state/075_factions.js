@@ -282,7 +282,13 @@
     return mine
       .concat(place)
       .filter((cut) => cutFits(cut, code))
-      .reduce((sum, cut) => sum + cut.by, selfCut(table, seat, code) - ruleCost(table, seat, code) - handTax(seat, code));
+      .reduce((sum, cut) => sum + cut.by, selfCut(table, seat, code) - ruleCost(table, seat, code) - handTax(seat, code) - xCost(seat, code));
+  }
+
+  /* 12-28 「비용 X도 제대로 적용 안 되고 무조건 0으로 들어가요」(우연한 발견): 인쇄 비용 X 가운데 탁자가 셀 수 있는 것 —
+     카드 줄 「카드 규칙: 비용 X 버린 더미 같은 카드」. 손에 있을 때 세므로 버린 더미의 같은 이름이 곧 「다른 사본」이다. */
+  function xCost(seat, code) {
+    return MKH.auto.hasCardRule(code, '비용 X 버린 더미 같은 카드') ? seat.discard.filter((one) => nameOf(one) === nameOf(code)).length : 0;
   }
 
   /* 의례복: 라운드의 첫 그 카드에만 깎는다 — 쓴 라운드를 적어 둔다(seat.firstCuts). playCard 가 낼 때마다 부른다. */

@@ -28,7 +28,16 @@
     const spends = button.effects.some((effect) => effect.op === 'actions' && effect.by < 0);
     const written = ['신속', '반응'].find((word) => button.label.includes(word));
     const printed = String((MKH.data.card(code) || {}).text || '').match(/\[(fast|free)\]/) ? '신속' : '';
-    return written || (spends ? '행동' : printed);
+    return written || (spends ? '행동' : askedByForced(button, code) ? '' : printed);
+  }
+
+  /* 12-28 「머릿속의 속삭임(불안)은 … 실험적 가설의 '강제' 효과(준거 선택)까지 막아버립니다」: 강제가 띄운 고르기 창(「고르기 창 준거 고르기」)의
+     답 단추는 능력이 아니다 — 카드 글에 [fast] 가 있다고 신속 능력으로 보지 않는다. */
+  function askedByForced(button, code) {
+    return MKH.auto.linesOf('cards', code).some((line) => {
+      const found = /고르기 창 ([^;]+)/.exec(line);
+      return Boolean(found) && button.label.startsWith(found[1].trim());
+    });
   }
 
   /* 그 카드의 능력(때 — 신속 · 반응 · 행동)을 지금 쓸 수 없게 하는 카드. */
