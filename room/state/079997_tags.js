@@ -58,16 +58,17 @@
   }
 
   /* 장소에 적힌 목표(묘비명 없는 묘지 · 송골매 곶 진입로): 이루면 주요목적을 넘긴다. 같은 주요목적에서 한 번만. */
+  /* 12-28 칸 이름 검토: 한 번 했다는 표시를 주요사건 · 주요목적의 목표(table.objectiveDone — 07_cards.js)와 한 칸에 적어 서로 지웠다 — 둘 다 이룬 판에서는 조작마다 번갈아 다시 울린다. 칸을 가른다(placeGoalDone). */
   function checkPlaceObjectives(table, event) {
     const act = table.act && table.act.codes[table.act.at];
     if (!act || table.act.done || !autoOn(table)) {
       return;
     }
     table.places
-      .filter((place) => place.revealed && table.objectiveDone !== act + '@' + place.code)
+      .filter((place) => place.revealed && table.placeGoalDone !== act + '@' + place.code)
       .forEach((place) => {
         if (MKH.auto.objectives(place.code).some((goal) => OBJECTIVE_MET[goal.goal](table, goal, event, 'act'))) {
-          table.objectiveDone = act + '@' + place.code;
+          table.placeGoalDone = act + '@' + place.code;
           advance(table, 'act');
           autoLog(table, '「' + placeWord(place) + '」에 적힌 목표를 이뤄 주요목적을 넘겼어요.');
         }

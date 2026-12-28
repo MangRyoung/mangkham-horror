@@ -127,7 +127,12 @@
     return table.places.find((place) => (place.attach || []).some((one) => codes.includes(one.code || one))) || null;
   }
 
+  /* 12-28 단추를 마구 눌러 본 시험(달아남 적의 공격): 적힌 장소가 하나도 없으면(달아남 적 거의 모두 — 갈 곳이 따로 안 적혀 있다) 찾을 장소도 없다.
+     12-23 에 아래 「곳:」 줄이 생긴 뒤로 빈 목록에서 멈춰, 달아남 적을 공격하거나 그 적이 공격할 때마다 조작이 들어가지 않았다. */
   function boardPlaceOf(table, codes) {
+    if (!codes.length) {
+      return null;
+    }
     const lead = table.seats[table.order[0]];
     if (codes.includes('대표')) {
       return lead ? placeOf(table, lead.at) : null;

@@ -794,7 +794,12 @@
       openTargets('moveSeat', src.code, whoTargets(rules().seatList(table())), { title: label + ' — 누구?' });
     } else if (need === 'place') {
       const ask = dest === 'replace' ? '과(와) 바꿀 판의 장소를 눌러 주세요.' : '을(를) 둘 장소를 판에서 눌러 주세요.';
-      pickPlace(MKH.text.josa(name + ask), (next, placeUid) => moveAll(next, src, dest, placeUid));
+      /* 12-28 단추를 마구 눌러 본 시험: 판의 장소에 두는 갈 곳(출현 · 뒷면 적 · 부착 · 밑에 · 탑승물)인데 「판 밖에 두기」가 같이 떠서, 누르면 아무 일도 안 됐다 — 판의 장소만 고르게. */
+      pickPlace(
+        MKH.text.josa(name + ask),
+        (next, placeUid) => moveAll(next, src, dest, placeUid),
+        table().places.map((place) => place.uid),
+      );
     } else if (need === 'host') {
       ui.moveDest = dest;
       openHosts('moveSeat', src.code);

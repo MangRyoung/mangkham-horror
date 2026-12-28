@@ -130,7 +130,8 @@
     }
     ui.opened = false;
     ACTIONS[action](data);
-    if (REOPEN.includes(action) && dialogs().isOpen()) {
+    /* 12-28 단추를 마구 눌러 본 시험: 다시 여는 법이 없는 창(더미 · 손 카드)이 떠 있을 때 판의 − + 가 눌리면 여기서 멈췄다 — 그런 창은 닫는다. */
+    if (REOPEN.includes(action) && dialogs().isOpen() && ui.focus && ui.focus.reopen) {
       ui.focus.reopen();
     } else if (!ui.opened && action !== 'dialogClose') {
       dialogs().close();

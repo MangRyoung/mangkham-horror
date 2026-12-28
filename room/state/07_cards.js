@@ -677,7 +677,9 @@
       enterBack(table, flipped);
       flipEffects(table, flipped);
       askFlip(table, flipped);
-      if (!forked) {
+      /* 12-28 단추를 마구 눌러 본 시험(검은 별이 떠오른다): 뒷면의 일이 이 덱을 걷어 내면(「주요사건 덱 대신 주요목적」 — 0766_twin stepAgendaToAct) 다음 장이 없다 —
+         둘째 덱(agenda2)을 넘길 때 여기서 멈춰 「다음 장」이 안 눌렸다. 덱이 그대로일 때만 새 장의 일을 한다. */
+      if (!forked && table[deckName] === deck) {
         threadBegins(table, deckName);
       }
     }

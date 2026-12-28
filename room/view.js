@@ -1287,13 +1287,21 @@ MKH.tableview = (function () {
 
   const TARGET_TILES = { enemy: enemyTileHtml, aim: aimTileHtml, who: whoTileHtml, place: placeTileHtml, sheet: sheetTileHtml, card: cardTileHtml };
 
+  /* 12-28 단추를 마구 눌러 본 시험(엑셀시어 호텔 살인 사건): 고르기를 걸어 둔 뒤 판에서 사라진 적 · 장소 · 조사자의 타일은 그리지 않는다 —
+     하나라도 있으면 고르기 창이 안 열려 「건너뛰기」도 못 눌렀다. */
+  const TILE_THERE = {
+    enemy: (table, item) => table.enemies.some((other) => other.uid === item.enemy),
+    who: (table, item) => Boolean(table.seats[item.who]),
+    place: (table, item) => Boolean(rules().placeOf(table, item.place)),
+  };
+
   /* 후보가 이보다 많으면 타일을 작게(장소 9곳 같은 것 — 창이 너무 길어지지 않게). */
   const COMPACT_TILES = 6;
 
   function targetTilesHtml(table, action, items) {
     const tiles = items.flatMap((item) =>
       Object.keys(TARGET_TILES)
-        .filter((kind) => item[kind])
+        .filter((kind) => item[kind] && (!TILE_THERE[kind] || TILE_THERE[kind](table, item)))
         .map((kind) => TARGET_TILES[kind](table, action, item)),
     );
     const seatIds = Array.from(new Set(items.filter((item) => item.seat).map((item) => item.seat)));

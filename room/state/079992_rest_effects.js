@@ -348,10 +348,18 @@
     });
   }
 
+  /* 12-28 검토: 더미에 「이 더미에서 또 뽑기」 카드 한 장만 남으면(정신적 응징 — 나머지가 판에 나가 있을 때) 그 카드가 저를 끝없이 다시 뽑아 조작이 통째로 멈췄다 — 한 조작 안에서 이어 뽑는 깊이를 세어 멈춘다. */
+  const PILE_CHAIN = 12;
+  let pileDepth = 0;
+
   /* 조우 카드가 아닌 카드(이야기 — 크툴루 덱의 행동)로 된 더미는 제 버린 더미(pile.gone)가 따로 있다. 다 뽑으면 그것을 섞어 다시 만든다.
      뽑은 카드는 pile.own 에 적어 두고, 조우 버린 더미로 간 것을 조작 끝에 제 버린 더미로 옮긴다(sweepPiles — 어디로 버리든 한 곳에서). */
   function pileCard(table, seat, name, bottom) {
     const pile = (table.piles || []).find((one) => one.name === name);
+    if (pileDepth >= PILE_CHAIN) {
+      log(table, '알림 — 더미 「' + name.replace(/_/g, ' ') + '」에서 카드가 끝없이 이어 뽑혀 멈췄어요. 카드대로 해 주세요.');
+      return true;
+    }
     sweepPiles(table);
     if (pile && !pile.codes.length && (pile.gone || []).length) {
       pile.codes.push(...shuffle(pile.gone.splice(0)));
@@ -364,7 +372,12 @@
     if ((MKH.data.card(code) || {}).type_code === 'story') {
       pile.own = Array.from(new Set((pile.own || []).concat(code)));
     }
-    drawThisFor(table, seat, code);
+    pileDepth += 1;
+    try {
+      drawThisFor(table, seat, code);
+    } finally {
+      pileDepth -= 1;
+    }
     return true;
   }
 

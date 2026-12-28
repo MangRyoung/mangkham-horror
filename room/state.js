@@ -16368,7 +16368,12 @@ MKH.tablestate = (function () {
     return table.places.find((place) => (place.attach || []).some((one) => codes.includes(one.code || one))) || null;
   }
 
+  /* 12-28 단추를 마구 눌러 본 시험(달아남 적의 공격): 적힌 장소가 하나도 없으면(달아남 적 거의 모두 — 갈 곳이 따로 안 적혀 있다) 찾을 장소도 없다.
+     12-23 에 아래 「곳:」 줄이 생긴 뒤로 빈 목록에서 멈춰, 달아남 적을 공격하거나 그 적이 공격할 때마다 조작이 들어가지 않았다. */
   function boardPlaceOf(table, codes) {
+    if (!codes.length) {
+      return null;
+    }
     const lead = table.seats[table.order[0]];
     if (codes.includes('대표')) {
       return lead ? placeOf(table, lead.at) : null;
@@ -25128,10 +25133,18 @@ MKH.tablestate = (function () {
     });
   }
 
+  /* 12-28 검토: 더미에 「이 더미에서 또 뽑기」 카드 한 장만 남으면(정신적 응징 — 나머지가 판에 나가 있을 때) 그 카드가 저를 끝없이 다시 뽑아 조작이 통째로 멈췄다 — 한 조작 안에서 이어 뽑는 깊이를 세어 멈춘다. */
+  const PILE_CHAIN = 12;
+  let pileDepth = 0;
+
   /* 조우 카드가 아닌 카드(이야기 — 크툴루 덱의 행동)로 된 더미는 제 버린 더미(pile.gone)가 따로 있다. 다 뽑으면 그것을 섞어 다시 만든다.
      뽑은 카드는 pile.own 에 적어 두고, 조우 버린 더미로 간 것을 조작 끝에 제 버린 더미로 옮긴다(sweepPiles — 어디로 버리든 한 곳에서). */
   function pileCard(table, seat, name, bottom) {
     const pile = (table.piles || []).find((one) => one.name === name);
+    if (pileDepth >= PILE_CHAIN) {
+      log(table, '알림 — 더미 「' + name.replace(/_/g, ' ') + '」에서 카드가 끝없이 이어 뽑혀 멈췄어요. 카드대로 해 주세요.');
+      return true;
+    }
     sweepPiles(table);
     if (pile && !pile.codes.length && (pile.gone || []).length) {
       pile.codes.push(...shuffle(pile.gone.splice(0)));
@@ -25144,7 +25157,12 @@ MKH.tablestate = (function () {
     if ((MKH.data.card(code) || {}).type_code === 'story') {
       pile.own = Array.from(new Set((pile.own || []).concat(code)));
     }
-    drawThisFor(table, seat, code);
+    pileDepth += 1;
+    try {
+      drawThisFor(table, seat, code);
+    } finally {
+      pileDepth -= 1;
+    }
     return true;
   }
 
@@ -27066,16 +27084,17 @@ MKH.tablestate = (function () {
   }
 
   /* 장소에 적힌 목표(묘비명 없는 묘지 · 송골매 곶 진입로): 이루면 주요목적을 넘긴다. 같은 주요목적에서 한 번만. */
+  /* 12-28 칸 이름 검토: 한 번 했다는 표시를 주요사건 · 주요목적의 목표(table.objectiveDone — 07_cards.js)와 한 칸에 적어 서로 지웠다 — 둘 다 이룬 판에서는 조작마다 번갈아 다시 울린다. 칸을 가른다(placeGoalDone). */
   function checkPlaceObjectives(table, event) {
     const act = table.act && table.act.codes[table.act.at];
     if (!act || table.act.done || !autoOn(table)) {
       return;
     }
     table.places
-      .filter((place) => place.revealed && table.objectiveDone !== act + '@' + place.code)
+      .filter((place) => place.revealed && table.placeGoalDone !== act + '@' + place.code)
       .forEach((place) => {
         if (MKH.auto.objectives(place.code).some((goal) => OBJECTIVE_MET[goal.goal](table, goal, event, 'act'))) {
-          table.objectiveDone = act + '@' + place.code;
+          table.placeGoalDone = act + '@' + place.code;
           advance(table, 'act');
           autoLog(table, '「' + placeWord(place) + '」에 적힌 목표를 이뤄 주요목적을 넘겼어요.');
         }
@@ -44566,7 +44585,9 @@ MKH.tablestate = (function () {
       enterBack(table, flipped);
       flipEffects(table, flipped);
       askFlip(table, flipped);
-      if (!forked) {
+      /* 12-28 단추를 마구 눌러 본 시험(검은 별이 떠오른다): 뒷면의 일이 이 덱을 걷어 내면(「주요사건 덱 대신 주요목적」 — 0766_twin stepAgendaToAct) 다음 장이 없다 —
+         둘째 덱(agenda2)을 넘길 때 여기서 멈춰 「다음 장」이 안 눌렸다. 덱이 그대로일 때만 새 장의 일을 한다. */
+      if (!forked && table[deckName] === deck) {
         threadBegins(table, deckName);
       }
     }

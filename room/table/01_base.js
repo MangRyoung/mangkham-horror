@@ -331,20 +331,8 @@ MKH.table = (function () {
     MKH.app.status('다른 사람과 같은 순간에 탁자를 만져서 방금 한 조작은 들어가지 않았어요. 탁자를 확인하고 다시 해 주세요.');
   }
 
-  function change(edit) {
-    if (!host().canAct()) {
-      MKH.app.status('자리에 앉아야 탁자를 만질 수 있어요.');
-      return;
-    }
-    const before = table();
-    const after = structuredClone(before);
-    rules().takeMoves();
-    rules().takeNotes();
-    rules().clearHappened();
-    const made = tryEdit(edit, after);
-    if (made === FAILED) {
-      return;
-    }
+  /* 조작 뒤의 정리(판 맞추기 · 교전 · 받은 묶음 · 쓰러짐 · 목표 …)를 사본에 하고, 채팅에 남길 줄을 돌려준다. */
+  function settleChange(before, after, made) {
     rules().keepSky(after);
     rules().keepSpace(after);
     rules().keepAbyss(after);
@@ -374,6 +362,41 @@ MKH.table = (function () {
       rules().bookBag(before, after, bagWhy(before, after));
     }
     rules().trackUndo(before, after);
+    return line;
+  }
+
+  /* 12-28 망령 「피해 2 버튼이 안 눌려서 진행이 막혔어요」: 조작 뒤의 정리에서 오류가 나면 아무 말 없이 단추만 안 눌렸다(공격에 성공할 때마다 받은 묶음 정리에서 멈춤) —
+     탁자에는 쓰지 않고(사본만 고쳤다) 무슨 오류인지 누른 화면에 띄워, 제보에 까닭이 같이 오게 한다. */
+  const BROKEN_MS = 12000;
+
+  function trySettle(before, after, made) {
+    try {
+      return settleChange(before, after, made);
+    } catch (error) {
+      console.error('[탁자] 조작 뒤 정리 실패', error);
+      rules().takeMoves();
+      rules().takeNotes();
+      show();
+      MKH.app.status('탁자를 정리하다 오류가 나서 방금 조작은 들어가지 않았어요. 이 글을 알려 주세요 — ' + error.message, BROKEN_MS);
+      return FAILED;
+    }
+  }
+
+  function change(edit) {
+    if (!host().canAct()) {
+      MKH.app.status('자리에 앉아야 탁자를 만질 수 있어요.');
+      return;
+    }
+    const before = table();
+    const after = structuredClone(before);
+    rules().takeMoves();
+    rules().takeNotes();
+    rules().clearHappened();
+    const made = tryEdit(edit, after);
+    const line = made === FAILED ? FAILED : trySettle(before, after, made);
+    if (line === FAILED) {
+      return;
+    }
     stampWrite(before, after);
     if (!undoing) {
       remember(before, after);
