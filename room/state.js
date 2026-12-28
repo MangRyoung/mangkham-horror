@@ -12980,7 +12980,9 @@ MKH.tablestate = (function () {
     const pool = shuffle(table.bag.slice());
     const stop = effect.until.length ? pool.findIndex((token) => tokenIn(effect.until, token)) : effect.count - 1;
     const shown = pool.slice(0, stop < 0 ? pool.length : stop + 1);
-    log(table, seat.name + ': 「' + nameOf(item.code) + '」 — 공개한 토큰: ' + shown.map(tokenName).join(' · ') + '(주머니로 돌아가요).');
+    /* 12-28 적 카드를 하나씩 세워 본 시험(에리카 스트랜드): 교전하지 않은 적의 강제는 「나」가 없다 — 이름을 읽다 멈춰 적 단계로 넘어가지 못했다. */
+    const who = seat ? seat.name + ': ' : '';
+    log(table, who + '「' + nameOf(item.code) + '」 — 공개한 토큰: ' + shown.map(tokenName).join(' · ') + '(주머니로 돌아가요).');
     effect.clauses.forEach((clause) => {
       const count = shown.filter((token) => tokenIn(clause.tokens, token)).length;
       const times = PEEK_RUNS[clause.how] ? PEEK_RUNS[clause.how](count) : 1;
