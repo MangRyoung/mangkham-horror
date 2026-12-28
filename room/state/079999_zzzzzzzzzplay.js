@@ -39,7 +39,8 @@
     '회피 차이 이하': (table, enemy, item) => enemyValue(table, enemy, 'evade') <= wonBy(table, item),
   });
 
-  /* 차례 안에서 쓴 행동 · 실패한 판정 수(첫 행동으로만 내는 카드 · 일당 · 구명줄). 차례가 시작될 때 비운다(turnBegins). */
+  /* 차례 안에서 한 행동 · 실패한 판정 수(첫 행동으로만 내는 카드 · 일당 · 구명줄). 차례가 시작될 때 비운다(turnBegins).
+     12-28 「행동 2개 짜리 능력은 행동 2개가 아니라 하나만 세야 해요」: 쓴 행동 수가 아니라 한 조작 = 행동 하나로 센다. */
   function turnActsSweep(before, after) {
     if (before.round !== after.round || before.phase !== after.phase || PHASES[before.phase] !== '조사') {
       return;
@@ -49,14 +50,14 @@
       const was = before.seats[seat.id];
       const spent = was ? was.actions - seat.actions : 0;
       if (spent > 0) {
-        seat.actsSpent = (seat.actsSpent || 0) + spent;
-        spentNow[seat.id] = spent;
+        seat.actsSpent = (seat.actsSpent || 0) + 1;
+        spentNow[seat.id] = 1;
       }
     });
     notePhaseActs(after, spentNow);
   }
 
-  /* 12-28 망령 「선수치기: 이번 턴에 수행된 행동 갯수만큼 ? 아이콘을 잃는 효과 미구현」: 이번 조사 단계에 모든 조사자가 쓴 행동 수.
+  /* 12-28 망령 「선수치기: 이번 턴에 수행된 행동 갯수만큼 ? 아이콘을 잃는 효과 미구현」: 이번 조사 단계에 모든 조사자가 한 행동 수.
      seat.actsSpent 는 제 차례가 다시 올 때까지 남아 단계의 합으로 못 쓴다. 판정을 연 조작에서 쓴 행동은 아직 끝나지 않은 행동이라 그 판정에 적어 둔다. */
   function notePhaseActs(table, spentNow) {
     const total = Object.values(spentNow).reduce((sum, spent) => sum + spent, 0);

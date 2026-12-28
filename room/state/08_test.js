@@ -850,6 +850,10 @@
     const enemy = table.enemies.find((item) => item.uid === test.target);
     /* 12-09 09:26 망령 「피해량 조절은 어떻게 해? 추가 피해가 있을 수도 있잖아」: 성공했을 때 넣을 양(test.amount — 기본 1)을 판정 띠에서 − + 로 정한다. 단서도 같은 칸을 쓴다. */
     const amount = testAmount(table);
+    /* 12-28: 「단서 대신 …」 판정(test.noOutcome)은 보통 결과(단서 · 피해 · 회피)를 넣지 않는다 — 단추가 남은 옛 화면에서 눌려도. */
+    if (test.noOutcome && Object.values(SUCCESS_OUTCOME).includes(outcome)) {
+      return;
+    }
     test.outcomeDone = test.outcomeDone || Object.values(SUCCESS_OUTCOME).includes(outcome) || outcome.startsWith(AIM_EXPOSE);
     if (aimOutcome(table, test, seat, outcome, amount)) {
       return;

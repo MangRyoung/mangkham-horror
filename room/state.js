@@ -13386,6 +13386,14 @@ MKH.tablestate = (function () {
   }
 
   /* 판정을 끝낼 때 적어 둔다 — 「그러면서 배우는 거지」 · 신념의 증표가 다시 열고 그 토큰을 센다. */
+  /* 12-28 「카르코사의 첨탑 … 단서를 발견하는 대신 파멸을 제거하는 데, 둘 다 하는 버그」: 「판정 결과 넣지 않기」가 끝내기의 자동 결과만 막고
+     판정 칸의 「단서 발견 · 피해 · 회피」 단추는 남겨 두어 눌리면 둘 다 됐다 — 단추도 같이 걷는다(test.noOutcome). */
+  function effectNoOutcome(table) {
+    if (table.test) {
+      Object.assign(table.test, { noOutcome: true, outcomeDone: true });
+    }
+  }
+
   const KEEP_FOR_RETEST = ['onSymbol', 'onFail', 'onSuccess', 'successDo', 'failDo', 'amount', 'noOutcome', 'source'];
 
   function rememberTest(table, result) {
@@ -14762,7 +14770,7 @@ MKH.tablestate = (function () {
         effectOnEnemy(table, seat, item, { uid: enemy.uid, effects: effect.effects });
       }
     },
-    noOutcome: (table) => table.test && (table.test.outcomeDone = true),
+    noOutcome: effectNoOutcome,
     amountBy: (table, seat, item, effect) => table.test && (table.test.amount = (table.test.amount || 1) + effect.by),
     commitLater: effectCommitLater,
     withAsset: effectWithAsset,
@@ -36931,7 +36939,8 @@ MKH.tablestate = (function () {
     '회피 차이 이하': (table, enemy, item) => enemyValue(table, enemy, 'evade') <= wonBy(table, item),
   });
 
-  /* 차례 안에서 쓴 행동 · 실패한 판정 수(첫 행동으로만 내는 카드 · 일당 · 구명줄). 차례가 시작될 때 비운다(turnBegins). */
+  /* 차례 안에서 한 행동 · 실패한 판정 수(첫 행동으로만 내는 카드 · 일당 · 구명줄). 차례가 시작될 때 비운다(turnBegins).
+     12-28 「행동 2개 짜리 능력은 행동 2개가 아니라 하나만 세야 해요」: 쓴 행동 수가 아니라 한 조작 = 행동 하나로 센다. */
   function turnActsSweep(before, after) {
     if (before.round !== after.round || before.phase !== after.phase || PHASES[before.phase] !== '조사') {
       return;
@@ -36941,14 +36950,14 @@ MKH.tablestate = (function () {
       const was = before.seats[seat.id];
       const spent = was ? was.actions - seat.actions : 0;
       if (spent > 0) {
-        seat.actsSpent = (seat.actsSpent || 0) + spent;
-        spentNow[seat.id] = spent;
+        seat.actsSpent = (seat.actsSpent || 0) + 1;
+        spentNow[seat.id] = 1;
       }
     });
     notePhaseActs(after, spentNow);
   }
 
-  /* 12-28 망령 「선수치기: 이번 턴에 수행된 행동 갯수만큼 ? 아이콘을 잃는 효과 미구현」: 이번 조사 단계에 모든 조사자가 쓴 행동 수.
+  /* 12-28 망령 「선수치기: 이번 턴에 수행된 행동 갯수만큼 ? 아이콘을 잃는 효과 미구현」: 이번 조사 단계에 모든 조사자가 한 행동 수.
      seat.actsSpent 는 제 차례가 다시 올 때까지 남아 단계의 합으로 못 쓴다. 판정을 연 조작에서 쓴 행동은 아직 끝나지 않은 행동이라 그 판정에 적어 둔다. */
   function notePhaseActs(table, spentNow) {
     const total = Object.values(spentNow).reduce((sum, spent) => sum + spent, 0);
@@ -41205,7 +41214,7 @@ MKH.tablestate = (function () {
     const place = table.test && placeOf(table, table.test.target);
     const count = place ? clueCap(table, place, Math.min(testAmount(table), place.clues)) : 0;
     if (count > 0) {
-      table.test.outcomeDone = true;
+      Object.assign(table.test, { noOutcome: true, outcomeDone: true });
       seat.resources += count * 2;
       log(table, seat.name + ': 단서 ' + count + '개 대신 자원 ' + count * 2 + '을(를) 얻었어요.');
     }
@@ -45739,6 +45748,10 @@ MKH.tablestate = (function () {
     const enemy = table.enemies.find((item) => item.uid === test.target);
     /* 12-09 09:26 망령 「피해량 조절은 어떻게 해? 추가 피해가 있을 수도 있잖아」: 성공했을 때 넣을 양(test.amount — 기본 1)을 판정 띠에서 − + 로 정한다. 단서도 같은 칸을 쓴다. */
     const amount = testAmount(table);
+    /* 12-28: 「단서 대신 …」 판정(test.noOutcome)은 보통 결과(단서 · 피해 · 회피)를 넣지 않는다 — 단추가 남은 옛 화면에서 눌려도. */
+    if (test.noOutcome && Object.values(SUCCESS_OUTCOME).includes(outcome)) {
+      return;
+    }
     test.outcomeDone = test.outcomeDone || Object.values(SUCCESS_OUTCOME).includes(outcome) || outcome.startsWith(AIM_EXPOSE);
     if (aimOutcome(table, test, seat, outcome, amount)) {
       return;

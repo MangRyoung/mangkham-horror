@@ -282,7 +282,7 @@
     const place = table.test && placeOf(table, table.test.target);
     const count = place ? clueCap(table, place, Math.min(testAmount(table), place.clues)) : 0;
     if (count > 0) {
-      table.test.outcomeDone = true;
+      Object.assign(table.test, { noOutcome: true, outcomeDone: true });
       seat.resources += count * 2;
       log(table, seat.name + ': 단서 ' + count + '개 대신 자원 ' + count * 2 + '을(를) 얻었어요.');
     }

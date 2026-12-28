@@ -292,6 +292,14 @@
   }
 
   /* 판정을 끝낼 때 적어 둔다 — 「그러면서 배우는 거지」 · 신념의 증표가 다시 열고 그 토큰을 센다. */
+  /* 12-28 「카르코사의 첨탑 … 단서를 발견하는 대신 파멸을 제거하는 데, 둘 다 하는 버그」: 「판정 결과 넣지 않기」가 끝내기의 자동 결과만 막고
+     판정 칸의 「단서 발견 · 피해 · 회피」 단추는 남겨 두어 눌리면 둘 다 됐다 — 단추도 같이 걷는다(test.noOutcome). */
+  function effectNoOutcome(table) {
+    if (table.test) {
+      Object.assign(table.test, { noOutcome: true, outcomeDone: true });
+    }
+  }
+
   const KEEP_FOR_RETEST = ['onSymbol', 'onFail', 'onSuccess', 'successDo', 'failDo', 'amount', 'noOutcome', 'source'];
 
   function rememberTest(table, result) {
@@ -1668,7 +1676,7 @@
         effectOnEnemy(table, seat, item, { uid: enemy.uid, effects: effect.effects });
       }
     },
-    noOutcome: (table) => table.test && (table.test.outcomeDone = true),
+    noOutcome: effectNoOutcome,
     amountBy: (table, seat, item, effect) => table.test && (table.test.amount = (table.test.amount || 1) + effect.by),
     commitLater: effectCommitLater,
     withAsset: effectWithAsset,
