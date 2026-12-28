@@ -59,12 +59,13 @@
       writeRound(table, seat, 'wonActs', TEST_ACTS[event.test.kind]);
     }
     if (seat && event.what === '판정 성공' && event.test.kind === 'fight') {
-      seat.hits = { round: table.round, count: roundHits(table, seat) + 1 };
+      seat.fightWins = { round: table.round, count: roundHits(table, seat) + 1 };
     }
   }
 
+  /* 12-28 망령 「피해 2 버튼이 안 눌려서 진행이 막혔어요」: 칸 이름이 seat.hits 라 받은 묶음(07993_hits.js 의 목록)과 겹쳐, 공격에 성공할 때마다 조작이 통째로 멈췄다 — fightWins 로 가른다. */
   function roundHits(table, seat) {
-    return seat.hits && seat.hits.round === table.round ? seat.hits.count : 0;
+    return seat.fightWins && seat.fightWins.round === table.round ? seat.fightWins.count : 0;
   }
 
   /* 「수 X 고르기 a~b <글> = <셈>: …」의 셈. 모르면 -1(사람에게 묻는다). */

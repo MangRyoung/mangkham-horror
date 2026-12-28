@@ -7,20 +7,25 @@
   const FUND_RULE = /^받을 때마다 특성 자산에 1까지 (\S+)$/;
   const SHIELD_RULE = '붙은 카드 받을 때 1 취소';
 
+  /* 12-28: 12-24 전에 저장한 탁자는 이 칸에 「성공한 공격 수」({ round, count } — 지금은 seat.fightWins)가 남아 있을 수 있다 — 목록이 아니면 없는 것으로. */
+  function hitsOf(seat) {
+    return Array.isArray(seat.hits) ? seat.hits : [];
+  }
+
   function noteHit(table, seat, code, damage, horror) {
     if (damage + horror <= 0) {
       return;
     }
     table.hitN = (table.hitN || 0) + 1;
     const hit = { id: 'h' + table.hitN, code, damage, horror, left: { damage, horror }, moved: [], shielded: [], stamp: soakStamp(table) };
-    seat.hits = (seat.hits || []).concat(hit);
+    seat.hits = hitsOf(seat).concat(hit);
   }
 
   /* 묶음에 남은 것은 조사자에게 실제로 남은 것을 넘지 않는다(공격 취소 · 치유로 줄었으면 뒤 묶음부터 덜어 낸다). */
   function trimHits(seat) {
     HIT_KINDS.forEach((kind) => {
-      let over = (seat.hits || []).reduce((sum, hit) => sum + hit.left[kind], 0) - Math.max(0, seat[kind]);
-      (seat.hits || [])
+      let over = hitsOf(seat).reduce((sum, hit) => sum + hit.left[kind], 0) - Math.max(0, seat[kind]);
+      hitsOf(seat)
         .slice()
         .reverse()
         .forEach((hit) => {
@@ -40,16 +45,16 @@
       if (!was || moved) {
         return;
       }
-      const known = new Set((was.hits || []).map((hit) => hit.id));
+      const known = new Set(hitsOf(was).map((hit) => hit.id));
       const isNew = (hit) => !known.has(hit.id);
-      const fresh = (seat.hits || []).filter(isNew);
+      const fresh = hitsOf(seat).filter(isNew);
       const rest = HIT_KINDS.map((kind) => Math.max(0, seat[kind] - was[kind] - fresh.reduce((sum, hit) => sum + hit[kind], 0)));
       /* seat.dealt = 카드가 이미 자산까지 나눈 몫, seat.byHand = 사람이 − + 로 고친 것 — 둘 다 나눌 묶음이 아니다. */
       if ((seat.dealt || 0) === (was.dealt || 0) && (seat.byHand || 0) === (was.byHand || 0)) {
         noteHit(after, seat, '', rest[0], rest[1]);
       }
-      const arrived = (seat.hits || []).some(isNew);
-      const stale = (seat.hits || []).filter((hit) => !isNew(hit) && (arrived || hit.stamp !== soakStamp(after)));
+      const arrived = hitsOf(seat).some(isNew);
+      const stale = hitsOf(seat).filter((hit) => !isNew(hit) && (arrived || hit.stamp !== soakStamp(after)));
       settleHits(after, seat, stale);
       trimHits(seat);
       autoShield(after, seat);
@@ -59,16 +64,16 @@
 
   /* 피해 나누기 창을 닫을 때: 조사자 카드의 방패가 아직 안 건 묶음에 건다. 묶음은 그대로 둔다(다시 열어도 같은 묶음 — 새 묶음이 오거나 단계가 바뀌면 치운다). */
   function hitsEnd(table) {
-    seatList(table).forEach((seat) => (seat.hits || []).forEach((hit) => seatShieldSettles(table, seat, hit)));
+    seatList(table).forEach((seat) => hitsOf(seat).forEach((hit) => seatShieldSettles(table, seat, hit)));
   }
 
   function shieldWaits(table) {
-    return seatList(table).some((seat) => (seat.hits || []).some((hit) => seatShieldKinds(table, seat, hit.id).length > 0));
+    return seatList(table).some((seat) => hitsOf(seat).some((hit) => seatShieldKinds(table, seat, hit.id).length > 0));
   }
 
   function settleHits(table, seat, hits) {
     hits.forEach((hit) => seatShieldSettles(table, seat, hit));
-    seat.hits = (seat.hits || []).filter((hit) => !hits.includes(hit));
+    seat.hits = hitsOf(seat).filter((hit) => !hits.includes(hit));
     if (!seat.hits.length) {
       delete seat.hits;
     }
@@ -76,7 +81,7 @@
 
   /* 지금 나누는 묶음: 고른 것(남은 것이 있을 때), 아니면 남은 것이 있는 첫 묶음. */
   function activeHit(seat, hitId) {
-    const open = (seat.hits || []).filter((hit) => hit.left.damage + hit.left.horror > 0);
+    const open = hitsOf(seat).filter((hit) => hit.left.damage + hit.left.horror > 0);
     return open.find((hit) => hit.id === hitId) || open[0] || null;
   }
 
@@ -104,7 +109,7 @@
   function soakWhyNot(table, seat, item, kind, hitId) {
     const hit = activeHit(seat, hitId);
     if (!hit) {
-      return (seat.hits || []).length ? '받은 묶음을 다 나눴어요.' : '';
+      return hitsOf(seat).length ? '받은 묶음을 다 나눴어요.' : '';
     }
     if (hit.left[kind] <= 0) {
       return '이 묶음에는 남은 ' + TAKE_WORDS[kind] + '이(가) 없어요.';
@@ -117,7 +122,7 @@
   function hitMoves(table, seat, item, kind, by, hitId) {
     table.soakMoved = true;
     if (by < 0) {
-      const hits = (seat.hits || []).slice().reverse();
+      const hits = hitsOf(seat).slice().reverse();
       const from =
         hits.find((hit) => hit.id === hitId && hit.moved.some((one) => one.uid === item.uid && one.kind === kind)) ||
         hits.find((hit) => hit.moved.some((one) => one.uid === item.uid && one.kind === kind));
@@ -233,7 +238,7 @@
   /* 대신 받을 자산이 없으면 나누기 창을 열 일이 없다 — 방패가 바로 건다. */
   function autoShield(table, seat) {
     if (shieldOnSeat(table, seat) && !soakItems(seat, table).length) {
-      (seat.hits || []).forEach((hit) => seatShieldSettles(table, seat, hit));
+      hitsOf(seat).forEach((hit) => seatShieldSettles(table, seat, hit));
     }
   }
 
@@ -253,7 +258,7 @@
 
   /* 나누기 창을 열 까닭이 있나: 대신 받을 자산이 있거나, 조사자 카드의 방패가 고를 것을 남겼다. */
   function soakOpens(table, seat) {
-    return soakItems(seat, table).length > 0 || (seat.hits || []).some((hit) => seatShieldKinds(table, seat, hit.id).length > 0);
+    return soakItems(seat, table).length > 0 || hitsOf(seat).some((hit) => seatShieldKinds(table, seat, hit.id).length > 0);
   }
 
   /* 조사자 카드에 붙이며 낸다(「부착: 체력 카드」의 조사자 쪽 — 그 조사자 플레이 영역에 놓고 주인을 적어 둔다). */
