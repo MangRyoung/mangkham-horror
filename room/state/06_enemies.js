@@ -1345,7 +1345,7 @@
       log(
         table,
         '알림 — 「' +
-          nameOf(placeOf(table, seat.at).code) +
+          placeWord(placeOf(table, seat.at)) +
           '」과(와) 「' +
           placeWord(place) +
           '」 사이에 방벽이 있어 이동할 수 없어요. 카드 효과로 넘을 때는 장소 창의 「행동 없이 이동」.',

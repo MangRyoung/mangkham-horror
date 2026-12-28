@@ -171,7 +171,7 @@
       card.shade = { place: effect.place, by: effect.by };
       log(
         table,
-        '「' + nameOf(card.code) + '」이(가) 준비될 때까지 「' + nameOf(placeOf(table, effect.place).code) + '」의 장막값 -' + effect.by + '.',
+        '「' + nameOf(card.code) + '」이(가) 준비될 때까지 「' + placeWord(placeOf(table, effect.place)) + '」의 장막값 -' + effect.by + '.',
       );
     }
   }

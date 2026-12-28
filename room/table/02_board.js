@@ -382,7 +382,7 @@
     const under = (place.under || []).length;
     ui.focus = { reopen: () => openPlace(uid), uid };
     openDialog('sheet', {
-      title: card.name,
+      title: MKH.data.placeName(place),
       code: place.code,
       /* 12-09 망령 「공개 안된 곳 효과는 왜 뜨는 거임?」: 공개 전에는 앞면의 글 · 장막 · 승점을 보이지 않는다. */
       textSide: place.revealed ? '' : 'back',

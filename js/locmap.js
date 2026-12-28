@@ -8,7 +8,7 @@ MKH.locmap = (function () {
   /* 카드 한 장의 그림 칸. 그림이 없으면 빈 글 카드. 묶음 시트의 카드는 잘라 둔 한 장짜리 그림을 쓴다(js/cardimg.js) — big 이면 크게 보기용 원본 크기. */
   function sprite(code, { back = false, label = '', extra = '', big = false } = {}) {
     const image = MKH.data.imageOf(code, back);
-    const name = label || (MKH.data.card(code) || { name: code }).name;
+    const name = label || MKH.data.faceName(code, back);
     if (!image) {
       return faceSprite(code, name, extra, back) || '<div class="pcard blank">' + extra + '<span class="pcname">' + escape(name) + '</span></div>';
     }

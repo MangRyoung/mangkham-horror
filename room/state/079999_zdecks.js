@@ -95,7 +95,7 @@
     const laid = table.places.flatMap((place) =>
       (place.attach || []).map((card) => ({
         code: card.code || card,
-        where: nameOf(place.code),
+        where: placeWord(place),
         ref: { place: place.uid, code: card.code || card },
       })),
     );

@@ -214,7 +214,7 @@
     if (engaged && engaged.at !== placeUid) {
       enemy.engaged = '';
     }
-    autoLog(table, '「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(placeOf(table, placeUid).code) + '」(으)로 이동했어요.');
+    autoLog(table, '「' + nameOf(enemy.code) + '」이(가) 「' + placeWord(placeOf(table, placeUid)) + '」(으)로 이동했어요.');
     engageIfAlone(table, enemy, null);
   }
 
@@ -576,7 +576,7 @@
     }
     seat.at = event.from;
     table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.at = event.from));
-    autoLog(table, seat.name + ': 이동이 취소돼 「' + nameOf(placeOf(table, event.from).code) + '」(으)로 돌아왔어요.');
+    autoLog(table, seat.name + ': 이동이 취소돼 「' + placeWord(placeOf(table, event.from)) + '」(으)로 돌아왔어요.');
   }
 
   Object.assign(CARD_EFFECTS, {
@@ -641,7 +641,7 @@
     const mine = effect.to === '내게' && seat;
     const enemy = { uid: nextUid(table), code, damage: 0, exhausted: Boolean(effect.spent), at, engaged: '' };
     table.enemies.push(enemy);
-    autoLog(table, '「' + nameOf(code) + '」 — 「' + (at ? nameOf(placeOf(table, at).code) : '판 밖') + '」에 출현했어요.');
+    autoLog(table, '「' + nameOf(code) + '」 — 「' + (at ? placeWord(placeOf(table, at)) : '판 밖') + '」에 출현했어요.');
     if (mine && !enemy.exhausted && !foeKeyword(table, enemy, KEYWORD_ALOOF)) {
       enemy.engaged = seat.id;
     } else {

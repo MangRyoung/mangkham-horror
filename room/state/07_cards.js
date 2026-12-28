@@ -308,7 +308,7 @@
     zone: (table, src) => table.seats[src.seat].name + '의 ' + ZONE_WORDS[src.zone],
     place: '판(장소)',
     side: '주요사건 옆',
-    placeAttached: (table, src) => '「' + nameOf(placeOf(table, src.uid).code) + '」',
+    placeAttached: (table, src) => '「' + placeWord(placeOf(table, src.uid)) + '」',
     hostAttached: (table, src) => '「' + nameOf(cardHost(table, src.host).code) + '」',
     threadAttached: '주요사건 · 주요목적',
     shown: '공개한 카드',
@@ -323,7 +323,7 @@
     turned: (table, code, placeUid, src) => {
       const enemy = facedownFoe(table, code, { at: placeUid, owner: src.seat });
       engageIfAlone(table, enemy);
-      return '「' + nameOf(placeOf(table, placeUid).code) + '」(뒷면 적 — 전투 1 · 체력 1 · 회피 1 · 피해 1)';
+      return '「' + placeWord(placeOf(table, placeUid)) + '」(뒷면 적 — 전투 1 · 체력 1 · 회피 1 · 피해 1)';
     },
     /* 12-20 16:28 망령 「시나리오 조작도 검토」: 바꿔 쓰는 장(요스의 심연 3g · 죄의 대가 1a 다른 판 …) · 특수 주요사건(다시 헴록 베일로!)을 덱에 넣기. */
     /* 「X 를 Y 로 바꾼다」(장소 갈아 끼우기): 같은 자리 · 같은 장소로 카드만 — 조사자 · 적 · 단서 · 붙은 카드는 그대로, 원래 카드는 따로 둔다. */
@@ -403,7 +403,7 @@
     },
     vehicle: (table, code, placeUid) => {
       putVehicle(table, code, placeUid);
-      return '「' + nameOf(placeOf(table, placeUid).code) + '」(탑승물로)';
+      return '「' + placeWord(placeOf(table, placeUid)) + '」(탑승물로)';
     },
     attach: (table, code, placeUid) => {
       const place = placeOf(table, placeUid);

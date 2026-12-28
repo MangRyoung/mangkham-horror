@@ -175,7 +175,7 @@ MKH.data = (function () {
     if (!sced) {
       return null;
     }
-    const own = sced.imgKo[KO_SPOT_SWAP[code] || code] || sced.img[code];
+    const own = koSheetSpot(code) || sced.imgKo[KO_SPOT_SWAP[code] || code] || sced.img[code];
     const mine = state.byCode && state.byCode.get(code);
     if (own || !isParallel(mine)) {
       return own || null;
@@ -190,6 +190,43 @@ MKH.data = (function () {
      납치당하다!(07252)는 이야기 면이 TTS 뒷면, 구금실(07252b)이 TTS 앞면에 있다.
      심연(10670)은 장소 면이 TTS 뒷면, 이야기 면(10670b)이 TTS 앞면에 있다(12-09 15시 조우 카드 본문 옮기다 찾음). */
   const KO_SPOT_SWAP = { '08579': '08581', '08581': '08579' };
+  /* 12-28 망령 「로비 출입구 뒷면 카드가 한국어판이랑 영어랑 섞여있음」: 한국어 팩의 묶음 그림에는 있는데 번호가 빠져 영어판이 나오던 카드 —
+     왼쪽 카드와 같은 한국어 묶음 그림에서, 영어판과 같은 칸을 쓴다(칸이 다르면 [번호, 칸]). 그림을 하나씩 보고 확인한 것만 적는다.
+     공개 전 면이 같은 장소들은 판본도 하나로 맞춘다(03055 · 03252 는 한국어 그림이 있어도 판본이 달라 뒷면만 보고 어느 장소인지 알 수 있었다). */
+  const KO_SHEET_MATES = {
+    '03050': ['03053', '03054', '03055'],
+    '03243': ['03048'],
+    '03122': ['03121'],
+    '03253': ['03247', '03248', '03249', '03250', '03251', '03254', ['03252', 21]],
+    '05098': ['05092', '05094', '05099'],
+    '06186': ['06130', '06131', '06132', '06135', '06136', '06137', '06138', '06139', '06140', '06141'],
+    '06313': ['06306', '06307', '06310', '06312', '06314', '06315', '06319', '06321', '06322', '06351', '06353'],
+    '07088': ['07089', '07090', '07091', '07092', '07093'],
+    '07203': ['07204a', '07205b', '07206a'],
+    '07233': ['07238'],
+    '09717': ['09718'],
+    '09597': ['09592', '09593'],
+    '09628': ['09626'],
+    '09639': ['09638'],
+    '09671': ['09664'],
+    '09677': ['09678'],
+    '09687': ['09685', '09686'],
+    10516: ['10515'],
+    54057: ['54035'],
+    70048: ['70043', '70047', '70050'],
+  };
+  const koMates = new Map(
+    Object.entries(KO_SHEET_MATES).flatMap(([mate, codes]) =>
+      codes.map((entry) => (Array.isArray(entry) ? [entry[0], { mate, index: entry[1] }] : [entry, { mate }])),
+    ),
+  );
+
+  function koSheetSpot(code) {
+    const found = koMates.get(code);
+    const sheet = found && state.sced.imgKo[found.mate];
+    const own = found && state.sced.img[code];
+    return sheet && own ? [sheet[0], found.index === undefined ? own[1] : found.index] : null;
+  }
   /* 12-09 16시 조우 카드 본문을 다 옮기고 검토하며 더함: 꿈의 경계(83022a) 장소 면 = TTS 83022b 앞면 · 몽환의 땅으로(83022b) = 그 뒷면,
      저 정도면 잘 맞겠군…(88024) 은 소포 배달 면이 TTS 앞면, 헴록 골짜기 교차로 · 오래된 제분소(10690a/b · 10691a/b)는 TTS 에 번호 하나로 있다. */
   const FACE_FIX = {
@@ -337,12 +374,18 @@ MKH.data = (function () {
   /* 공개 전 장소의 뒷면 이름이 따로 있으면(도로 · 기차칸 …) 그 이름만 보인다 — 어느 장소인지는 들어가 봐야 안다. */
   function placeHidden(place) {
     const info = card(place.code) || {};
-    return !place.revealed && Boolean(info.back_name) && info.back_name !== info.name;
+    return !place.revealed && !openOnly(place.code) && Boolean(info.back_name) && info.back_name !== info.name;
   }
 
   function placeName(place) {
     const info = card(place.code) || { name: place.code };
     return placeHidden(place) ? info.back_name : info.name;
+  }
+
+  /* 12-28 망령 「공개되지 않은 장소의 이름을 아래에 써서 스포함」: 카드 그림에 붙는 이름은 그 면에 적힌 이름 — 장소의 앞면 그림(back 아님)은 공개 전 면이다. */
+  function faceName(code, back) {
+    const info = card(code) || { name: code };
+    return info.type_code === 'location' && !back ? placeName({ code, revealed: false }) : info.name;
   }
 
   /* 12-23 잊힌 시대 · 카르코사 점검: 장소 면이 하나뿐인 카드(탐사로 찾는 장소 · 뒷면이 이야기인 장소 — 168장)는 TTS 자료에 한 면만 적혀 있어,
@@ -650,6 +693,7 @@ MKH.data = (function () {
     linkReaches,
     placeHidden,
     placeName,
+    faceName,
     sceneOf,
     trueCode,
     card,

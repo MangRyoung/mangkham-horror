@@ -2353,7 +2353,7 @@ MKH.tablestate = (function () {
     const target = shuffle(linked.length ? linked : others)[0];
     if (target) {
       enemy.at = target.uid;
-      log(table, '「' + nameOf(enemy.code) + '」이(가) 무작위로 「' + nameOf(target.code) + '」(으)로 이동했어요.');
+      log(table, '「' + nameOf(enemy.code) + '」이(가) 무작위로 「' + placeWord(target) + '」(으)로 이동했어요.');
     }
   }
 
@@ -7914,7 +7914,7 @@ MKH.tablestate = (function () {
       log(
         table,
         '알림 — 「' +
-          nameOf(placeOf(table, seat.at).code) +
+          placeWord(placeOf(table, seat.at)) +
           '」과(와) 「' +
           placeWord(place) +
           '」 사이에 방벽이 있어 이동할 수 없어요. 카드 효과로 넘을 때는 장소 창의 「행동 없이 이동」.',
@@ -10503,7 +10503,7 @@ MKH.tablestate = (function () {
     log(
       table,
       flooded.length
-        ? '기록지에 적힌 침수된 곳의 범람을 한 단계 올렸어요: ' + flooded.map((place) => nameOf(place.code)).join(', ')
+        ? '기록지에 적힌 침수된 곳의 범람을 한 단계 올렸어요: ' + flooded.map((place) => placeWord(place)).join(', ')
         : '알림 — 기록지에 침수된 곳이 적혀 있으면 그 장소의 범람을 한 단계씩 올려 주세요(장소 창).',
     );
   }
@@ -12353,7 +12353,7 @@ MKH.tablestate = (function () {
     if (enemy) {
       enemy.at = effect.place;
       enemy.engaged = '';
-      log(table, '「' + nameOf(enemy.code) + '」을(를) 「' + nameOf(placeOf(table, effect.place).code) + '」(으)로 옮겼어요.');
+      log(table, '「' + nameOf(enemy.code) + '」을(를) 「' + placeWord(placeOf(table, effect.place)) + '」(으)로 옮겼어요.');
     }
   }
 
@@ -16243,7 +16243,7 @@ MKH.tablestate = (function () {
     ],
     enemy: [
       '판의 적',
-      (table) => table.enemies.map((enemy) => nameOf(enemy.code) + (placeOf(table, enemy.at) ? ' @ ' + nameOf(placeOf(table, enemy.at).code) : '')),
+      (table) => table.enemies.map((enemy) => nameOf(enemy.code) + (placeOf(table, enemy.at) ? ' @ ' + placeWord(placeOf(table, enemy.at)) : '')),
     ],
     enemyHere: ['내 장소의 적', (table, seat) => table.enemies.filter((enemy) => seat && enemy.at === seat.at).map((enemy) => nameOf(enemy.code))],
     hand: ['내 손 카드', (table, seat) => (seat ? seat.hand.map((code) => nameOf(code)) : [])],
@@ -18079,7 +18079,7 @@ MKH.tablestate = (function () {
       }
       table.test.target = effect.place;
       table.test.difficulty = testDifficulty(table, 'investigate', effect.place);
-      log(table, seat.name + ': 「' + nameOf(placeOf(table, effect.place).code) + '」을(를) 조사해요(난이도 ' + table.test.difficulty + ').');
+      log(table, seat.name + ': 「' + placeWord(placeOf(table, effect.place)) + '」을(를) 조사해요(난이도 ' + table.test.difficulty + ').');
     }
   }
 
@@ -21981,7 +21981,7 @@ MKH.tablestate = (function () {
     const fresh = shuffle(minisAt(table, item.place).filter((mini) => !mini.seen)).slice(0, effect.count);
     fresh.forEach((mini) => {
       mini.seen = miniFace(table, mini);
-      autoLog(table, seat.name + ': 「' + nameOf(placeOf(table, item.place).code) + '」의 은폐 카드를 봤어요 — ' + miniName(table, mini) + '.');
+      autoLog(table, seat.name + ': 「' + placeWord(placeOf(table, item.place)) + '」의 은폐 카드를 봤어요 — ' + miniName(table, mini) + '.');
     });
     if (!fresh.length) {
       log(table, '알림 — 「' + nameOf(item.code) + '」: 그 장소에는 아직 안 본 은폐 카드가 없어요.');
@@ -22386,7 +22386,7 @@ MKH.tablestate = (function () {
     if (engaged && engaged.at !== placeUid) {
       enemy.engaged = '';
     }
-    autoLog(table, '「' + nameOf(enemy.code) + '」이(가) 「' + nameOf(placeOf(table, placeUid).code) + '」(으)로 이동했어요.');
+    autoLog(table, '「' + nameOf(enemy.code) + '」이(가) 「' + placeWord(placeOf(table, placeUid)) + '」(으)로 이동했어요.');
     engageIfAlone(table, enemy, null);
   }
 
@@ -22748,7 +22748,7 @@ MKH.tablestate = (function () {
     }
     seat.at = event.from;
     table.enemies.filter((enemy) => enemy.engaged === seat.id).forEach((enemy) => (enemy.at = event.from));
-    autoLog(table, seat.name + ': 이동이 취소돼 「' + nameOf(placeOf(table, event.from).code) + '」(으)로 돌아왔어요.');
+    autoLog(table, seat.name + ': 이동이 취소돼 「' + placeWord(placeOf(table, event.from)) + '」(으)로 돌아왔어요.');
   }
 
   Object.assign(CARD_EFFECTS, {
@@ -22813,7 +22813,7 @@ MKH.tablestate = (function () {
     const mine = effect.to === '내게' && seat;
     const enemy = { uid: nextUid(table), code, damage: 0, exhausted: Boolean(effect.spent), at, engaged: '' };
     table.enemies.push(enemy);
-    autoLog(table, '「' + nameOf(code) + '」 — 「' + (at ? nameOf(placeOf(table, at).code) : '판 밖') + '」에 출현했어요.');
+    autoLog(table, '「' + nameOf(code) + '」 — 「' + (at ? placeWord(placeOf(table, at)) : '판 밖') + '」에 출현했어요.');
     if (mine && !enemy.exhausted && !foeKeyword(table, enemy, KEYWORD_ALOOF)) {
       enemy.engaged = seat.id;
     } else {
@@ -26205,7 +26205,7 @@ MKH.tablestate = (function () {
       card.shade = { place: effect.place, by: effect.by };
       log(
         table,
-        '「' + nameOf(card.code) + '」이(가) 준비될 때까지 「' + nameOf(placeOf(table, effect.place).code) + '」의 장막값 -' + effect.by + '.',
+        '「' + nameOf(card.code) + '」이(가) 준비될 때까지 「' + placeWord(placeOf(table, effect.place)) + '」의 장막값 -' + effect.by + '.',
       );
     }
   }
@@ -29105,7 +29105,7 @@ MKH.tablestate = (function () {
     const laid = table.places.flatMap((place) =>
       (place.attach || []).map((card) => ({
         code: card.code || card,
-        where: nameOf(place.code),
+        where: placeWord(place),
         ref: { place: place.uid, code: card.code || card },
       })),
     );
@@ -30136,7 +30136,7 @@ MKH.tablestate = (function () {
       return;
     }
     const options = pool.map(({ place, entry, index }) => ({
-      text: nameOf(entry.code) + ' (' + nameOf(place.code) + ')',
+      text: nameOf(entry.code) + ' (' + placeWord(place) + ')',
       tile: { card: entry.code },
       effects: [{ op: 'charmBreakAt', at: place.uid, index }],
     }));
@@ -42477,7 +42477,7 @@ MKH.tablestate = (function () {
   function hauntsAt(table, seat, place) {
     const sources = place ? hauntSources(table, place) : [];
     if (!sources.length) {
-      autoLog(table, seat.name + ': 「' + (place ? nameOf(place.code) : '?') + '」에는 유령 능력이 없어요.');
+      autoLog(table, seat.name + ': 「' + (place ? placeWord(place) : '?') + '」에는 유령 능력이 없어요.');
       return;
     }
     sources.forEach((item) =>
@@ -44132,7 +44132,7 @@ MKH.tablestate = (function () {
     zone: (table, src) => table.seats[src.seat].name + '의 ' + ZONE_WORDS[src.zone],
     place: '판(장소)',
     side: '주요사건 옆',
-    placeAttached: (table, src) => '「' + nameOf(placeOf(table, src.uid).code) + '」',
+    placeAttached: (table, src) => '「' + placeWord(placeOf(table, src.uid)) + '」',
     hostAttached: (table, src) => '「' + nameOf(cardHost(table, src.host).code) + '」',
     threadAttached: '주요사건 · 주요목적',
     shown: '공개한 카드',
@@ -44147,7 +44147,7 @@ MKH.tablestate = (function () {
     turned: (table, code, placeUid, src) => {
       const enemy = facedownFoe(table, code, { at: placeUid, owner: src.seat });
       engageIfAlone(table, enemy);
-      return '「' + nameOf(placeOf(table, placeUid).code) + '」(뒷면 적 — 전투 1 · 체력 1 · 회피 1 · 피해 1)';
+      return '「' + placeWord(placeOf(table, placeUid)) + '」(뒷면 적 — 전투 1 · 체력 1 · 회피 1 · 피해 1)';
     },
     /* 12-20 16:28 망령 「시나리오 조작도 검토」: 바꿔 쓰는 장(요스의 심연 3g · 죄의 대가 1a 다른 판 …) · 특수 주요사건(다시 헴록 베일로!)을 덱에 넣기. */
     /* 「X 를 Y 로 바꾼다」(장소 갈아 끼우기): 같은 자리 · 같은 장소로 카드만 — 조사자 · 적 · 단서 · 붙은 카드는 그대로, 원래 카드는 따로 둔다. */
@@ -44227,7 +44227,7 @@ MKH.tablestate = (function () {
     },
     vehicle: (table, code, placeUid) => {
       putVehicle(table, code, placeUid);
-      return '「' + nameOf(placeOf(table, placeUid).code) + '」(탑승물로)';
+      return '「' + placeWord(placeOf(table, placeUid)) + '」(탑승물로)';
     },
     attach: (table, code, placeUid) => {
       const place = placeOf(table, placeUid);

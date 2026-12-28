@@ -478,7 +478,7 @@
       return;
     }
     const options = pool.map(({ place, entry, index }) => ({
-      text: nameOf(entry.code) + ' (' + nameOf(place.code) + ')',
+      text: nameOf(entry.code) + ' (' + placeWord(place) + ')',
       tile: { card: entry.code },
       effects: [{ op: 'charmBreakAt', at: place.uid, index }],
     }));

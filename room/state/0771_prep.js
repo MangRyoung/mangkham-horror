@@ -107,7 +107,7 @@
     log(
       table,
       flooded.length
-        ? '기록지에 적힌 침수된 곳의 범람을 한 단계 올렸어요: ' + flooded.map((place) => nameOf(place.code)).join(', ')
+        ? '기록지에 적힌 침수된 곳의 범람을 한 단계 올렸어요: ' + flooded.map((place) => placeWord(place)).join(', ')
         : '알림 — 기록지에 침수된 곳이 적혀 있으면 그 장소의 범람을 한 단계씩 올려 주세요(장소 창).',
     );
   }

@@ -368,7 +368,7 @@
     if (enemy) {
       enemy.at = effect.place;
       enemy.engaged = '';
-      log(table, '「' + nameOf(enemy.code) + '」을(를) 「' + nameOf(placeOf(table, effect.place).code) + '」(으)로 옮겼어요.');
+      log(table, '「' + nameOf(enemy.code) + '」을(를) 「' + placeWord(placeOf(table, effect.place)) + '」(으)로 옮겼어요.');
     }
   }
 

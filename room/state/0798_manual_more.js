@@ -28,7 +28,7 @@
     ],
     enemy: [
       '판의 적',
-      (table) => table.enemies.map((enemy) => nameOf(enemy.code) + (placeOf(table, enemy.at) ? ' @ ' + nameOf(placeOf(table, enemy.at).code) : '')),
+      (table) => table.enemies.map((enemy) => nameOf(enemy.code) + (placeOf(table, enemy.at) ? ' @ ' + placeWord(placeOf(table, enemy.at)) : '')),
     ],
     enemyHere: ['내 장소의 적', (table, seat) => table.enemies.filter((enemy) => seat && enemy.at === seat.at).map((enemy) => nameOf(enemy.code))],
     hand: ['내 손 카드', (table, seat) => (seat ? seat.hand.map((code) => nameOf(code)) : [])],

@@ -128,7 +128,7 @@
       }
       table.test.target = effect.place;
       table.test.difficulty = testDifficulty(table, 'investigate', effect.place);
-      log(table, seat.name + ': 「' + nameOf(placeOf(table, effect.place).code) + '」을(를) 조사해요(난이도 ' + table.test.difficulty + ').');
+      log(table, seat.name + ': 「' + placeWord(placeOf(table, effect.place)) + '」을(를) 조사해요(난이도 ' + table.test.difficulty + ').');
     }
   }
 

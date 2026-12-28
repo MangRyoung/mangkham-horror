@@ -530,7 +530,7 @@
     const target = shuffle(linked.length ? linked : others)[0];
     if (target) {
       enemy.at = target.uid;
-      log(table, '「' + nameOf(enemy.code) + '」이(가) 무작위로 「' + nameOf(target.code) + '」(으)로 이동했어요.');
+      log(table, '「' + nameOf(enemy.code) + '」이(가) 무작위로 「' + placeWord(target) + '」(으)로 이동했어요.');
     }
   }
 

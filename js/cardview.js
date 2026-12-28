@@ -263,8 +263,21 @@ MKH.cardview = (function () {
     return '<div class="cardart cardface' + (back ? ' twofaces' : '') + wide + '">' + MKH.locmap.sprite(card.code) + back + '</div>';
   }
 
+  /* 12-28 망령 「공개되지 않은 장소의 이름을 아래에 써서 스포함」: 공개 전 면을 볼 때는 그 면에 적힌 것만 — 이름은 뒷면 이름으로, 부제 · 특성 · 배경 글 · 카드 번호 · 원문은 뺀다. */
+  function unrevealedFace(card) {
+    return Object.assign({}, card, {
+      name: MKH.data.faceName(card.code, false),
+      subname: '',
+      traits: '',
+      flavor: '',
+      text: '',
+      is_unique: false,
+    });
+  }
+
   function render(source, options = {}) {
-    const card = translated(source);
+    const hidden = options.face === 'unrevealed';
+    const card = hidden ? unrevealedFace(translated(source)) : translated(source);
     const isInvestigator = card.type_code === 'investigator';
     const unique = card.is_unique ? '<span class="uniq" title="고유">✦</span> ' : '';
     const subname = card.subname ? '<small>' + escape(MKH.text.plainSub(card.subname)) + '</small>' : '';
@@ -288,9 +301,9 @@ MKH.cardview = (function () {
       faceHtml(card, options) +
       (card.portrait ? '' : artHtml(card, options.face)) +
       typeLine(card) +
-      (isInvestigator ? skillBoxes(card) : options.face === 'unrevealed' ? '' : statRow(card)) +
+      (isInvestigator ? skillBoxes(card) : hidden ? '' : statRow(card)) +
       '<div class="txt">' +
-      markup(options.face === 'unrevealed' ? card.back_text : card.text) +
+      markup(hidden ? card.back_text : card.text) +
       '</div>' +
       (card.flavor ? '<p class="flavor">' + markup(card.flavor) + '</p>' : '') +
       (isInvestigator ? '' : commitIcons(card)) +
@@ -298,7 +311,7 @@ MKH.cardview = (function () {
       (options.face ? '' : backFace(card)) +
       autoHtml(card, options.face) +
       originalHtml(source, options.face) +
-      footer(source, options) +
+      (hidden ? '' : footer(source, options)) +
       '<div class="art" hidden></div><div class="tredit" hidden></div></article>'
     );
   }

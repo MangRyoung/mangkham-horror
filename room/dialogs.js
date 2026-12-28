@@ -88,7 +88,7 @@ MKH.roomdialogs = (function () {
         ? `<div class="bar"><span class="sp"></span><button class="ghost mini" data-do="zoomBack" data-id="${escape(code)}">뒷면 보기 — 스포일러 주의</button></div>`
         : '';
     const goBack = previous ? '<div class="bar"><button class="mini" data-do="dialogBack">← 돌아가기</button></div>' : '';
-    return frame(card.name, goBack + MKH.cardview.render(card, { face }) + reveal);
+    return frame(MKH.data.faceName(code, face !== 'unrevealed'), goBack + MKH.cardview.render(card, { face }) + reveal);
   }
 
   /* 카드에 적힌 글(팀 번역이 있으면 그것). 동작 창의 그림 옆에 읽기 좋게 풀어 둔다.

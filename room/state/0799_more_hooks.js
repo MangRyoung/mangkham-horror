@@ -147,7 +147,7 @@
   function hauntsAt(table, seat, place) {
     const sources = place ? hauntSources(table, place) : [];
     if (!sources.length) {
-      autoLog(table, seat.name + ': 「' + (place ? nameOf(place.code) : '?') + '」에는 유령 능력이 없어요.');
+      autoLog(table, seat.name + ': 「' + (place ? placeWord(place) : '?') + '」에는 유령 능력이 없어요.');
       return;
     }
     sources.forEach((item) =>
