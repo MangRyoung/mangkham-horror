@@ -97,7 +97,10 @@ MKH.sign = (function () {
 
   function openDialog() {
     const box = MKH.dom.byId('signBox');
-    box.innerHTML = dialogHtml();
+    box.innerHTML = '<div id="signAccount" hidden></div>' + dialogHtml();
+    if (window.OM_DC) {
+      OM_DC.strip(MKH.dom.byId('signAccount'), { tab: true });
+    }
     if (!box.open) {
       box.showModal();
     }
@@ -138,9 +141,20 @@ MKH.sign = (function () {
     }
   }
 
+  /* 계정으로 들어왔으면(12-29 디스코드 로그인) 못 올린 것까지 다시 맞춘다. */
+  async function onAccount() {
+    if (MKH.dom.byId('signBox').open) {
+      openDialog();
+    }
+    await MKH.sync.pull().catch((error) => MKH.app.status(error.message));
+  }
+
   function init() {
     MKH.dom.byId('signBtn').addEventListener('click', openDialog);
     MKH.dom.byId('signBox').addEventListener('click', onClick);
+    if (window.OM_DC) {
+      OM_DC.onChange(onAccount);
+    }
   }
 
   return { me, load, loadGm, canEdit, init };

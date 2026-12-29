@@ -223,3 +223,7 @@
 4. 같은 이름 열쇠 검사: `npx eslint@9 --no-config-lookup --ignore-pattern 'room/state/' --ignore-pattern 'room/table/' --ignore-pattern 'js/auto/' --rule '{"no-dupe-keys":"error","no-redeclare":"error"}' room js notes` 에 「Duplicate key」 · 「already defined」 없음.
 5. 구문을 고쳤으면 `python3 -I tools/check_auto.py` — 「손 줄 빠짐 0 · 겹친 이름 0」(12-22).
 6. push → 라이브(https://mangryoung.github.io/mangkham-horror/)에서 데스크톱 · 모바일 둘 다 확인, 콘솔 오류 없음.
+
+## 로그인
+
+- 로그인 · 저장 잠금(12-29 망령 「디코 인증으로 바꿔서 관리하지?」 · 「DB가 관리 더 중요해」): 웹툴의 `js/dcauth.js`(`OM_DC`) 한 벌을 불러 쓴다. 공유 DB `docs` 에 쓰는 요청은 꼭 `OM_DC.fetch` 를 거친다(로그인 표를 붙인다). 못 올린 문서는 `mkh.unsent.v1` 에 적어 두고 맞추기 때 다시 올린다.

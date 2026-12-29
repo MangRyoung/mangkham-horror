@@ -6,7 +6,8 @@ MKH.share = (function () {
 
   function connect() {
     if (!client && window.supabase && settings().url) {
-      client = window.supabase.createClient(settings().url, settings().key);
+      /* 12-29: 저장 요청에 로그인 표를 붙인다 — docs 는 로그인한 계정만 고칠 수 있다(웹툴 저장소의 js/dcauth.js). */
+      client = window.supabase.createClient(settings().url, settings().key, { global: window.OM_DC ? { fetch: window.OM_DC.fetch } : {} });
     }
     if (!client) {
       throw new Error('공유 DB 에 연결하지 못했어요.');

@@ -6,6 +6,10 @@ MKH.sync = (function () {
   /* 주인이 아니어도 누구나 고쳐 올리는 묶음: 팀 번역 · 파티(12-15 망령 「파티를 여러개 만들어서 관리」 — 다 같이 짜는 것). */
   const ANYONE = ['translations', 'parties'];
   const waiting = new Map();
+  /* 아직 DB 에 닿지 못한 문서(「묶음/번호」). 로그인 안 해서 거절됐거나 올리기 전에 창을 닫은 것 —
+     이것을 모르면 맞출 때 「DB 에 없으니 다른 기기에서 지운 것」으로 읽어 이 브라우저의 것까지 지운다(12-29). */
+  const UNSENT = 'mkh.unsent.v1';
+  const unsent = new Set(JSON.parse(localStorage.getItem(UNSENT) || '[]'));
   let timer = 0;
 
   const me = () => MKH.sign.me;
@@ -14,6 +18,15 @@ MKH.sync = (function () {
   /* 팀 번역 · 파티는 누구나 고친다. 그 밖에는 주인이나 GM 만 올린다. */
   function mayUpload(bucket, doc) {
     return Boolean(kindOf(bucket)) && Boolean(me().hash) && (ANYONE.includes(bucket) || MKH.sign.canEdit(doc));
+  }
+
+  function markUnsent(key, on) {
+    if (on) {
+      unsent.add(key);
+    } else {
+      unsent.delete(key);
+    }
+    localStorage.setItem(UNSENT, JSON.stringify([...unsent]));
   }
 
   async function flush() {
@@ -26,6 +39,7 @@ MKH.sync = (function () {
         } else {
           await MKH.share.remove(kindOf(job.bucket), job.id);
         }
+        markUnsent(job.bucket + '/' + job.id, false);
       } catch (error) {
         MKH.app.status('팀 DB 에 저장하지 못했어요: ' + error.message);
         return;
@@ -36,6 +50,7 @@ MKH.sync = (function () {
 
   function schedule(bucket, id, doc) {
     waiting.set(bucket + '/' + id, { bucket, id, doc });
+    markUnsent(bucket + '/' + id, Boolean(doc));
     clearTimeout(timer);
     timer = setTimeout(flush, 2000);
   }
@@ -85,10 +100,11 @@ MKH.sync = (function () {
     MKH.store.list(bucket).forEach((doc) => {
       const id = doc.id || doc.code;
       const mine = !doc.ownerHash || doc.ownerHash === me().hash;
-      if (!mine || remoteIds.has(id)) {
+      const held = unsent.has(bucket + '/' + id);
+      if (!mine || (remoteIds.has(id) && !held)) {
         return;
       }
-      if (doc.at) {
+      if (doc.at && !held) {
         MKH.store.removeQuiet(bucket, id);
       } else {
         touched(bucket, doc);
