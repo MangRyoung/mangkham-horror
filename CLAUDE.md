@@ -210,6 +210,10 @@
 - 조각은 이름 차례대로 그대로 이어 붙을 뿐이라 조각 하나는 온전한 js 가 아니다(문법 · 정렬 확인은 합친 파일로 — `.prettierignore` 에 `room/state/` · `room/table/` · `js/auto/`). 문장 중간에서 가르지 않는다. 조각 첫 줄의 `── 조각 이름.js — 설명 ──` 주석은 지우지 않는다. 한 조각이 4,000줄을 넘기면 번호 붙은 새 조각으로 가른다.
 - 합친 파일을 통째로 정렬했을 때만 `node tools/parts.js --split` 으로 조각에 되돌린다.
 
+## 보안
+
+- **태그 속 처리기(`onclick=` · `onerror=` …)와 줄 안 `<script>` 를 쓰지 않는다**(12-29 망령 「제작물들 보안조치를 전체적으로 검토하자고」). `js/csp.js` 가 막아서 돌지 않는다 — `data-…` 를 달고 js 에서 addEventListener 로 듣는다. 바깥 주소의 js 를 새로 부르면 `js/csp.js` 의 `FROM` 에 더한다. CSP 를 `index.html` 에 `<meta>` 로 바로 적지 않는다(js 를 미리 못 받아 첫 화면이 몇 배 느려진다).
+
 ## push 전 점검
 
 0. `node tools/parts.js` → `node tools/parts.js --check` (조각으로 나눈 파일 — 아래 「큰 파일은 조각에서」)
