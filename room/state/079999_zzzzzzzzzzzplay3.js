@@ -447,7 +447,7 @@
     if (!looksDeeper(table, seat)) {
       return;
     }
-    const codes = table.enc.deck.slice(0, count + 1).filter((code) => !hasTraitCode(code, 'Elite'));
+    const codes = gloriaMust(table.enc.deck.slice(0, count + 1).filter((code) => !hasTraitCode(code, 'Elite')));
     const options = codes.map((code) => ({
       text: '「' + nameOf(code) + '」',
       tile: { card: code },
@@ -460,7 +460,9 @@
         { code: seat.code, uid: '' },
         {
           ask: '조우 덱 위 ' + Math.min(count + 1, table.enc.deck.length) + '장을 봤어요 — 버리거나 맨 위 · 밑에 놓을 한 장을 골라 주세요.',
-          options: options.map((option) => Object.assign({ manual: false }, option)).concat(STOP_OPTION),
+          options: options
+            .map((option) => Object.assign({ manual: false }, option))
+            .concat(MKH.auto.hasCardRule(codes[0], GLORIA_MUST) ? [] : STOP_OPTION),
           left: 1,
         },
       );
@@ -468,6 +470,9 @@
   }
 
   function effectGloriaPick(table, seat, item, effect) {
+    if (prophecyUnder(table, seat, effect.code)) {
+      return;
+    }
     const ways = [
       { text: '버리기', way: 'discard' },
       { text: '조우 덱 맨 위에', way: 'top' },

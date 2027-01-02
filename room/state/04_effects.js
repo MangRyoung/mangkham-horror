@@ -1724,6 +1724,9 @@
   }
 
   function placeBeneath(table, seat, handIndex) {
+    if (beneathBarred(table, seat, seat.hand[handIndex])) {
+      return;
+    }
     const [code] = seat.hand.splice(handIndex, 1);
     if (!code) {
       return;
@@ -1794,14 +1797,15 @@
         return;
       }
       const code = deck.shift();
-      const shade = (item.attached || []).some((entry) => entry.code === VENGEFUL_SHADE);
+      const shade = !effect.calm && (item.attached || []).some((entry) => entry.code === VENGEFUL_SHADE);
       item.attached = (item.attached || []).concat({ code, owner: seat.id });
       moveLog(table, seat.name + ': ' + effect.name + ' 위 「' + nameOf(code) + '」을(를) 「' + nameOf(item.code) + '」에 붙였어요.', code, { seat });
-      if (shade || code === VENGEFUL_SHADE) {
-        log(table, '알림 — 「' + nameOf(VENGEFUL_SHADE) + '」이(가) ' + seat.name + '을(를) 공격해요(피해 · 공포는 카드대로 손으로).');
+      if (shade || (code === VENGEFUL_SHADE && !effect.calm)) {
+        strikeOffBoard(table, seat, VENGEFUL_SHADE);
       }
-      if (item.attached.length >= 4) {
-        log(table, '알림 — 「' + nameOf(item.code) + '」에 영혼이 ' + item.attached.length + '장이에요. 카드를 뒤집고 뒷면 글을 처리해 주세요.');
+      /* 01-02: 넷이 되면 뒤집어 뒷면 글을 바로 처리한다(전에는 알리기만). 뒷면이 붙인 것(calm)은 다시 부르지 않는다. */
+      if (item.attached.length >= 4 && !effect.calm) {
+        effectBeyondBack(table, seat, item);
       }
     },
     /* 따로 덱 넣기는 화면이 버린 더미 창을 연다(table.js pressSeatButton). */

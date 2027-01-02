@@ -18,7 +18,9 @@
         .filter((item) => !item.blank)
         .map((item) => Object.assign({}, item, { at: seat.at, holder: seat })),
     );
-    return foes.concat(hosted, spots, threads, sides, zones);
+    /* 01-02: 조사자 카드에 적힌 「늘 나 …」도(방황하는 호문쿨루스 — 주문 카드의 판정 +2). */
+    const selves = seatList(table).map((seat) => ({ code: seat.code, uid: 'seat', at: seat.at, holder: seat }));
+    return foes.concat(hosted, spots, threads, sides, zones, selves);
   }
 
   function alwaysSeat(table, source) {

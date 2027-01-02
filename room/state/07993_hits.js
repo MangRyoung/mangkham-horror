@@ -12,12 +12,12 @@
     return Array.isArray(seat.hits) ? seat.hits : [];
   }
 
-  function noteHit(table, seat, code, damage, horror) {
+  function noteHit(table, seat, code, damage, horror, enemy = '') {
     if (damage + horror <= 0) {
       return;
     }
     table.hitN = (table.hitN || 0) + 1;
-    const hit = { id: 'h' + table.hitN, code, damage, horror, left: { damage, horror }, moved: [], shielded: [], stamp: soakStamp(table) };
+    const hit = { id: 'h' + table.hitN, code, damage, horror, left: { damage, horror }, moved: [], shielded: [], stamp: soakStamp(table), enemy };
     seat.hits = hitsOf(seat).concat(hit);
   }
 

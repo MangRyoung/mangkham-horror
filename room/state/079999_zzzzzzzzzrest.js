@@ -145,7 +145,7 @@
       actKinds(entry).forEach((kind) => writeRound(table, seat, 'didActs', kind));
       noteInjury(table, seat, act);
       groupBans(table, seat, actKinds(entry));
-      happen('행동', { seat: id, place: seat.at, codes: code ? [code] : [], twin });
+      happen('행동', { seat: id, place: seat.at, codes: code ? [code] : [], kinds: actKinds(entry), twin });
     });
     happenings(before, table);
   }

@@ -43,7 +43,9 @@
 
   /* 같은 줄을 다시 할지 가르는 「무엇에 일어난 일인가」 — 그 적 · 그 카드마다 따로. */
   function eventMark(event) {
-    return [event.enemy || event.foe || '', event.enemy ? '' : (event.codes || []).join('+'), event.nth || ''].join('/');
+    /* 01-02 사메디 남작: 한꺼번에 둘이 피해를 받으면 저마다 한 번씩. */
+    const hurt = ['피해', '공포', '상처'].includes(event.what) ? event.seat : '';
+    return [event.enemy || event.foe || '', event.enemy ? '' : (event.codes || []).join('+'), event.nth || '', hurt].join('/');
   }
 
   /* 한꺼번에 여럿이어도 한 번만 하는 줄: 「조건 한꺼번에 1회」(심판·XX) · 소진해야 쓰는 카드(「조건 이 카드 준비됨」). */
@@ -256,6 +258,7 @@
         clueEvents(before, after),
         vehicleEvents(before, after, doer),
         testEvents(after),
+        quietEvents(before, after),
       );
   }
 
@@ -343,7 +346,7 @@
   function fireEvent(table, event, done) {
     const saved = { target: table.target, margin: table.lastMargin };
     eventListeners(table, event).forEach(([scope, item, seat]) => {
-      if (hushed(table, item.place)) {
+      if (hushed(table, item.place) || (event.slain && scope)) {
         return;
       }
       const when = scope + event.what + ' 뒤';
@@ -382,6 +385,7 @@
     events.forEach((event) => {
       const seat = table.seats[event.seat];
       noteCounts(table, event);
+      noteSearched(table, event);
       if (seat && table.active === seat.id && !(seat.did || []).includes(event.what)) {
         seat.did = (seat.did || []).concat(event.what);
       }
@@ -394,7 +398,16 @@
   /* 쓰러진 적(판에서 빠진 뒤라 카드 번호 foe 로) · 그 적에 붙어 있던 카드. 받는 조사자는 판정한 · 교전했던 · 차례인 사람. */
   function defeatHappened(table, enemy) {
     const seat = (table.test && table.test.seat) || enemy.engaged || table.active || table.order[0];
-    happen('적 쓰러짐', { seat, place: enemy.at, foe: enemy.code, count: enemy.doom || 0, clues: enemy.clues || 0, res: enemy.res || 0 });
+    happen('적 쓰러짐', {
+      seat,
+      place: enemy.at,
+      foe: enemy.code,
+      count: enemy.doom || 0,
+      clues: enemy.clues || 0,
+      res: enemy.res || 0,
+      gone: enemy.uid,
+      hurt: enemy.damage || 0,
+    });
     const items = (enemy.attached || []).map((one) => ({ code: one.code, place: enemy.at, owner: one.owner }));
     if (items.length) {
       happen('붙은 적 쓰러짐', { seat, place: enemy.at, foe: enemy.code, items });
@@ -461,7 +474,8 @@
     let last = before;
     for (let round = 0; round < EVENT_ROUNDS || (done.repeating && round < REPEAT_ROUNDS); round += 1) {
       done.repeating = false;
-      const events = happened.splice(0).concat(boardEvents(last, after));
+      const seen = happened.splice(0).concat(boardEvents(last, after));
+      const events = seen.concat(slayingBlows(last, seen));
       if (!events.length) {
         break;
       }

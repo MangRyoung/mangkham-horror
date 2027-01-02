@@ -187,6 +187,12 @@
     const before = spot.card[key] || 0;
     const each = effect.per ? Math.max(1, table.order.length) : 1;
     const by = effect.by === 'margin' ? item.margin || 0 : effect.by === null ? null : effect.by * each;
+    /* 01-02: 「사용: …」 카드의 제물 · 생장은 토큰 칸(tokens)에 있다 — 「자원 모두 제거」가 그것을 못 지워 되풀이해 쓸 수 있었다(토트의 피 · 생장 카드 넷). */
+    if (by === null && effect.kind === 'res' && spot.card.tokens > 0) {
+      log(table, whoOf(seat) + '「' + nameOf(item.code) + '」의 토큰 ' + spot.card.tokens + '개를 모두 치웠어요.');
+      spot.card.tokens = 0;
+      return;
+    }
     spot.card[key] = by === null ? 0 : Math.max(0, before + by);
     log(table, whoOf(seat) + '「' + nameOf(item.code) + '」의 ' + SELF_TOKEN_WORDS[effect.kind] + ' ' + before + ' → ' + spot.card[key] + '.');
   }

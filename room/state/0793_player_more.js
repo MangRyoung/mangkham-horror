@@ -157,15 +157,26 @@
     }
   }
 
+  /* 01-02: 「토큰 -X」를 쓰는 고르기는 그 카드에 남은 토큰까지만(전에는 충전 2개로 3을 골라 3만큼 받을 수 있었다). */
+  function askTop(seat, item, effect) {
+    const live = /^\{?토큰 -X(?= |\}|$)/.test(effect.text) && zoneItem(seat, 'play', item.uid);
+    return live ? Math.min(effect.to, live.tokens || 0) : effect.to;
+  }
+
   function effectAskX(table, seat, item, effect) {
+    const top = askTop(seat, item, effect);
+    if (top < effect.from) {
+      log(table, '알림 — 「' + nameOf(item.code) + '」: 쓸 토큰이 남아 있지 않아요.');
+      return;
+    }
     const known = effect.known ? knownCount(table, seat, item, effect.known) : -1;
     if (known >= effect.from) {
-      const value = Math.min(known, effect.to);
+      const value = Math.min(known, top);
       log(table, '「' + nameOf(item.code) + '」 — ' + effect.what + ' ' + value + '.');
       runEffects(table, seat, item, value ? withX(effect.text, value) : []);
       return;
     }
-    const options = numbers(effect.from, effect.to).map((value) => ({
+    const options = numbers(effect.from, top).map((value) => ({
       text: effect.what + ' ' + value,
       effects: value ? withX(effect.text, value) : [],
     }));

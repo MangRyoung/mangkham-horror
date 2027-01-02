@@ -118,25 +118,26 @@
   }
 
   /* 시나리오 카드(장소 · 적 · 주요사건 · 주요목적)에 붙은 내 카드. 꺼내면 붙어 있던 줄에서 빠진다. */
-  function myLaidCards(table, seat) {
+  function myLaidCards(table, seat, here = false) {
     const holders = table.places
+      .filter((place) => !here || place.uid === seat.at)
       .map((place) => ({ list: place.attach || [], host: place.code }))
-      .concat(table.enemies.map((enemy) => ({ list: enemy.attached || [], host: enemy.code })))
-      .concat(['agenda', 'act'].map((name) => table[name] || {}).map((deck) => ({ list: deck.attached || [], host: '' })));
+      .concat((here ? [] : table.enemies).map((enemy) => ({ list: enemy.attached || [], host: enemy.code })))
+      .concat((here ? [] : ['agenda', 'act']).map((name) => table[name] || {}).map((deck) => ({ list: deck.attached || [], host: '' })));
     return holders.flatMap(({ list, host }) => list.filter((entry) => entry.owner === seat.id).map((entry) => ({ list, entry, host })));
   }
 
-  function effectLaidBack(table, seat, item) {
-    const options = myLaidCards(table, seat).map(({ entry, host }, at) => ({
+  function effectLaidBack(table, seat, item, effect) {
+    const options = myLaidCards(table, seat, effect.here).map(({ entry, host }, at) => ({
       text: '「' + nameOf(entry.code) + '」' + (host ? ' (' + nameOf(host) + ')' : ''),
       tile: { card: entry.code, owner: seat.id },
-      effects: [{ op: 'laidBackAt', at }],
+      effects: [{ op: 'laidBackAt', at, here: effect.here }],
     }));
     askOne(table, seat, item, options, '시나리오 카드에 붙은 내 카드가 없어요.');
   }
 
   function effectLaidBackAt(table, seat, item, effect) {
-    const one = myLaidCards(table, seat)[effect.at];
+    const one = myLaidCards(table, seat, effect.here)[effect.at];
     if (one) {
       one.list.splice(one.list.indexOf(one.entry), 1);
       seat.hand.push(one.entry.code);
